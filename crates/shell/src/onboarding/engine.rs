@@ -34,7 +34,11 @@ pub struct EngineBackend {
     workspace: EngineWorkspace,
     settings: Arc<dyn SettingsStore>,
     login: Option<Arc<dyn LoginToggle>>,
+    set_up: Option<SetUp>,
 }
+
+/// Keeps the Capsule set up, so the next launch opens the app.
+pub type SetUp = Arc<dyn Fn() + Send + Sync>;
 
 impl EngineBackend {
     pub fn new(
@@ -47,7 +51,16 @@ impl EngineBackend {
             client,
             settings,
             login,
+            set_up: None,
         }
+    }
+
+    /// Keep the Capsule set up as soon as the person presses Finish, not
+    /// only at handover: quitting while the models download, or a crash
+    /// on the way into the app, then no longer starts onboarding again.
+    pub fn marking_set_up(mut self, set_up: SetUp) -> Self {
+        self.set_up = Some(set_up);
+        self
     }
 }
 
@@ -106,7 +119,11 @@ impl Backend for EngineBackend {
 
     fn finish(&self, choices: Choices) -> Answer<()> {
         let (settings, login) = (Arc::clone(&self.settings), self.login.clone());
+        let set_up = self.set_up.clone();
         off_thread(move || {
+            if let Some(set_up) = set_up {
+                set_up();
+            }
             let mut kept = kept(&choices);
             kept["finished_at"] = now().into();
             settings.set(SETTINGS, "onboarding", kept);
