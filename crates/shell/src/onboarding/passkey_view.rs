@@ -13,13 +13,18 @@ use ui::{
     ParentElement as _, Styled as _, TestSupportExt as _,
 };
 
-use super::flow_bodies::{held, outlined};
+use super::flow_bodies::note;
 use super::flow_view::TUCKED;
 use super::stage::Drawn;
 use super::{flow, passkey, Onboarding};
 
 const TITLE: &str = "Create your account with Face ID";
 const LEAD: &str = "Your account is a passkey. The private key is generated in this Mac's secure enclave and never leaves it \u{2014} Isonomic never sees it, and there is no seed phrase to lose.";
+/// Why there is no password: an aside, so an alert, not a button.
+const WHY_NO_PASSWORD: (&str, &str) = (
+    "Why no password?",
+    "Your passkey is stored in this Mac\u{2019}s secure enclave and unlocked with Face ID. There\u{2019}s nothing to type, reuse or leak, and it never leaves this device.",
+);
 /// What happens next, in order: each step's name and what it means.
 const STEPS: [(&str, &str); 3] = [
     ("Face ID prompt", "macOS asks for your face or fingerprint. This is the OS, not Isonomic."),
@@ -200,11 +205,7 @@ impl Onboarding {
                             )
                             .children((0..STEPS.len()).map(Self::step)),
                     )
-                    .child(div().flex().pt_1().child(held(outlined(
-                        "onboarding-why",
-                        "Why no password?",
-                        None,
-                    )))),
+                    .child(note("onboarding-why", WHY_NO_PASSWORD)),
             )
             .child(
                 div()
