@@ -4,6 +4,14 @@ Newest first.
 
 Older entries: `history-7.md`, then `history-6.md`, then `history-5.md`, `history-4.md`, `history-3.md`, `history-2.md` and `history.md`.
 
+## 2026-11-28 · Self-check step 12 reviews the sample report at once
+
+- **The problem-report notice step** (`self_check/full/more.rs`, `notice_screen`) failed on three of five Mac builds with no change to its code ("no notice opened within 10s"). It only marked reports due, so the review ran on the shell's next draw, and a window that is not on screen may not draw in time. The step now calls `ProblemReports::review` itself after `watch_reports`; the draw's own review finds the notice already chosen and opens nothing more. The app's own behaviour is unchanged. Not yet confirmed on the Mac: the next build's self-check will tell.
+
+## 2026-11-27 · Pins on harness d7d8ab6
+
+- **Pins.** SDK `acacbbb` and Chat `8893743`, both on harness `d7d8ab6`, the engine's (capsule `bd026f9`). With that harness a chat session with nothing connected is not offered the connection tools, so the small local model answers plain requests instead of saying it has no tool connected. No window code change.
+
 ## 2026-11-27 · Onboarding shows the Mac it is on
 
 - **The computer is this Mac's.** Onboarding's 3D computer was always the 13-inch MacBook Pro (2020). It is now the enclosure of the Mac the window is on, from the devices repository: `onboarding::machine` asks the Mac for its model identifier (`sysctl -n hw.model`, off the foreground thread, where the model was already read) and looks it up in `onboarding/machines.rs`, a table of 100 identifiers over 23 enclosures made from that repository's `assets/index.json` at `65e685e`: every MacBook, MacBook Air and MacBook Pro from 2015, the iMacs, the Mac minis, Mac Studio and the Mac Pros. `laptop::Scene::load` reads that enclosure's model and colours it in the finish the table gives it (silver where the Mac comes in silver).
