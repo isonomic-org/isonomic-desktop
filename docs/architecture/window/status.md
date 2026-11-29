@@ -4,6 +4,12 @@ Newest first.
 
 Older entries: `history-7.md`, then `history-6.md`, then `history-5.md`, `history-4.md`, `history-3.md`, `history-2.md` and `history.md`.
 
+## 2026-11-29 · Setup is kept when the person presses Finish
+
+- **The problem:** setup kept starting again from the logo. The Capsule's "set up" marker (`settings/setup-done`) was written only at handover, after the setup step had followed the first model download to its end and the app's window had opened. Quitting while a model downloaded, or anything that stopped the window on the way into the app, left the Capsule not set up, so the next launch showed onboarding again, and with it the ID steps.
+- **Changed:** `EngineBackend::marking_set_up` takes a hook from `main.rs` that writes the marker, and `finish` calls it, off the foreground thread, when the person presses Finish. Handover still writes it too. A write that fails is ignored, as at handover.
+- **Not fixed here:** a launch that fails at the Face ID step, before Finish, still starts again. Making the ID uses the system keychain from the engine; that side is the Capsule's and has its own request.
+
 ## 2026-11-29 · "Why no password?" is an alert, as on frame 04
 
 - **Changed:** the passkey screen's outlined "Why no password?" button is now the info alert of frame 04 (616:87): the grey card with the Carbon "information" icon, its bold title and the line under it, laid out by the same `note` the later steps use. It sits 24 under the card of what happens next, as in the frame.

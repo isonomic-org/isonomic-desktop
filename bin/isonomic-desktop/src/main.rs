@@ -236,8 +236,10 @@ fn main() {
             let login = agent
                 .clone()
                 .map(|agent| Arc::new(AtLogin(agent)) as Arc<dyn LoginToggle>);
-            let settings = Arc::clone(&settings);
-            Arc::new(EngineBackend::new(client.clone(), settings, login)) as Arc<dyn Backend>
+            let (settings, done) = (Arc::clone(&settings), capsule.clone());
+            let set_up = Arc::new(move || drop(done.mark_set_up()));
+            Arc::new(EngineBackend::new(client.clone(), settings, login).marking_set_up(set_up))
+                as Arc<dyn Backend>
         });
         let open_app = move |cx: &mut ui::App| {
             let options = lifecycle::window_options(cx, remembered);
