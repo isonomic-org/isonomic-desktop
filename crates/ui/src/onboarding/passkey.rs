@@ -51,8 +51,6 @@ pub fn faint() -> Hsla {
 pub fn chip() -> Hsla {
     rgb(0xf3f4f6).into()
 }
-/// "Why no password?": 17 either side of its label.
-pub const ASIDE_PAD: f32 = 17.;
 
 /// The order of events, in seconds from the end of the signing. One thing
 /// at a time.
