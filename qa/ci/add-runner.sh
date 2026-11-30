@@ -32,6 +32,10 @@ fi
 # Nothing of the first runner's registration may come along.
 rm -rf "$dir/_work" "$dir/_diag" "$dir"/.runner* "$dir"/.credentials* "$dir/.service"
 chown -R "$user" "$dir"
+# Checkouts with a deploy key read the user's SSH folder; it must be theirs.
+mkdir -p "$home/.ssh"
+chown "$user" "$home/.ssh"
+chmod 700 "$home/.ssh"
 cd "$dir"
 sudo -u "$user" ./config.sh --unattended --replace --url "https://github.com/$repo" \
   --token "$token" --name "$name-desktop" --labels "isonomic-desktop-qa,$name" --work _work
