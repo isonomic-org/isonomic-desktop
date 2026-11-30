@@ -226,6 +226,14 @@ jobs:
       - name: Windows Python
         if: runner.os == 'Windows'
         run: echo "PYTHON=python" >> "$GITHUB_ENV"
+      - name: Mac rustup on the path
+        # The CI Macs install rustup with their package manager, which keeps
+        # the rustc and cargo commands beside rustup, not in ~/.cargo/bin.
+        if: runner.os == 'macOS'
+        run: |
+          for d in /opt/homebrew/opt/rustup/bin /usr/local/opt/rustup/bin; do
+            if [ -x "$d/rustc" ]; then echo "$d" >> "$GITHUB_PATH"; fi
+          done
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.98"

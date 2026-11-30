@@ -40,13 +40,34 @@ cd "$dir"
 sudo -u "$user" ./config.sh --unattended --replace --url "https://github.com/$repo" \
   --token "$token" --name "$name-desktop" --labels "isonomic-desktop-qa,$name" --work _work
 if [ "$(uname -s)" = Darwin ]; then
-  # Installed as the user; loaded by root into the user's session, or its
-  # background domain on a Mac with nobody logged in.
+  # Installed as the user and loaded by root into the user's session. On a
+  # Mac where nobody has logged in yet there is no session, so the same job
+  # runs as a system daemon under the user's name.
   sudo -u "$user" ./svc.sh install
-  plist=$home/Library/LaunchAgents/actions.runner.${repo/\//-}.$name-desktop.plist
+  label=actions.runner.${repo/\//-}.$name-desktop
+  plist=$home/Library/LaunchAgents/$label.plist
   uid=$(id -u "$user")
-  launchctl bootstrap "gui/$uid" "$plist" || launchctl bootstrap "user/$uid" "$plist"
+  if ! launchctl bootstrap "gui/$uid" "$plist"; then
+    daemon=/Library/LaunchDaemons/$label.plist
+    cp "$plist" "$daemon"
+    /usr/libexec/PlistBuddy -c "Add :UserName string $user" "$daemon"
+    /usr/libexec/PlistBuddy -c "Add :SessionCreate bool true" "$daemon"
+    chown root:wheel "$daemon" && chmod 644 "$daemon"
+    launchctl bootstrap system "$daemon"
+  fi
 else
-  ./svc.sh install "$user" && ./svc.sh start
+  ./svc.sh install "$user"
+  # Restart the runner if the kernel stops it for memory, and give the
+  # machine swap so a large link waits instead of being killed.
+  unit=$(cat .service)
+  mkdir -p "/etc/systemd/system/$unit.d"
+  printf '[Service]\nRestart=always\nRestartSec=10\nOOMScoreAdjust=-500\n' \
+    > "/etc/systemd/system/$unit.d/restart.conf"
+  if ! swapon --show | grep -q /swapfile; then
+    fallocate -l 16G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+    grep -q /swapfile /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  fi
+  systemctl daemon-reload
+  ./svc.sh start
 fi
 echo "runner $name-desktop added for $repo"
