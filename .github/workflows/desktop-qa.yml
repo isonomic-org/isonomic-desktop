@@ -6,8 +6,8 @@
 # - by hand (Actions > Desktop QA > Run workflow): the packages you name;
 # - on pull requests from this repository: only the packages the pull request
 #   changed (qa/ci/plan.py), on one machine. Forks never run here. A pull
-#   request that changes the QA set-up itself runs a short check on GitHub's
-#   Linux and Windows machines as well, as a proof of the set-up.
+#   request that changes the QA set-up itself runs on every registered machine
+#   and on GitHub's Linux and Windows machines, as a proof of the set-up.
 #
 # Where it runs
 # - The shared CI machines in qa/ci/machines.json that are marked registered.
@@ -99,7 +99,8 @@ jobs:
               if grep -qE '^(qa/ci/|\.github/workflows/desktop-qa\.yml|\.github/actions/siblings/)' <<< "$files"; then
                 setup=true
               fi
-              machines=$(python3 -I qa/ci/plan.py machines --pr)
+              # A change to the QA set-up proves itself on every machine.
+              [ "$setup" = true ] || machines=$(python3 -I qa/ci/plan.py machines --pr)
               ;;
             workflow_dispatch)
               packages=${PACKAGES:-all}

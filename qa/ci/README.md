@@ -12,6 +12,7 @@ and shares its machines and results bucket.
 | `store.sh` | Copies a job's output to the private results bucket under `runs/desktop/`. |
 | `machines.json` | The shared CI machines. Only entries marked `"registered": true` get jobs. |
 | `add-runner.sh` | Adds this repository's runner next to a machine's existing one. |
+| `bootstrap-mac.sh` | First-boot set-up of a new CI Mac, with `add-runner.sh` put in at launch. |
 | `store-role-trust.json`, `store-role-policy.json` | The role jobs on GitHub's machines assume to write results: this repository only, write only, `runs/desktop/` only. |
 
 ## What runs where
@@ -21,7 +22,7 @@ and shares its machines and results bucket.
 | Nightly, 02:00 UTC | the workspace | every registered machine; GitHub's Linux or Windows machine for an OS with none registered |
 | By hand | the ones named, default all | every registered machine; GitHub's Linux and Windows machines too with "hosted" ticked |
 | Pull request | the ones it changed; all for a pin, lock file or manifest change; none for docs | the first registered machine, else GitHub's Linux machine |
-| Pull request that changes the QA set-up | the workspace | the first registered machine and GitHub's Linux and Windows machines |
+| Pull request that changes the QA set-up | the workspace | every registered machine and GitHub's Linux and Windows machines |
 
 GitHub's macOS machines are never used: they cost about ten times as much,
 and the CI Macs do that job.
@@ -39,9 +40,11 @@ and the CI Macs do that job.
 3. **Machines.** The machines that already run Isonomic UI's checks:
    `mac2-m1`, `mac-m4`, `linux-x64`, `linux-arm64` and `windows-x64`. Each gets a
    second runner for this repository (`add-runner.sh`), then its entry in
-   `machines.json` is set to `"registered": true`. That needs the runner token
-   in `isonomic-parity/github-runner-pat` to cover this repository as well.
-   The Linux machines already have the window's build libraries.
+   `machines.json` is set to `"registered": true`. The runner token in
+   `isonomic-parity/github-runner-pat` covers this repository. The Linux
+   machines have the window's build libraries. On a Mac the runner is loaded
+   by root into the user's session (`launchctl bootstrap`).
+   `mac1-intel` (a new Intel Mac) is set up at launch by `bootstrap-mac.sh`.
 4. **Deploy keys.** The jobs use the same secrets as the `ci` workflow:
    `SDK_DEPLOY_KEY`, `UI_DEPLOY_KEY`, `CHAT_DEPLOY_KEY`, `HARNESS_DEPLOY_KEY`.
    The harness key is kept in the job's temporary folder, never in the
@@ -49,9 +52,10 @@ and the CI Macs do that job.
 
 ## Not covered yet
 
-- **An Intel Mac and a Linux machine with a GPU.** Neither is running; both
-  would be new machines. Until then the screenshot tests skip themselves on
-  Linux, where no renderer starts without a GPU.
+- **A Linux machine with a GPU** (`linux-gpu`) waits on the account's GPU
+  quota, which is 0 until the open increase request is granted. Until then
+  the screenshot tests skip themselves on Linux, where no renderer starts
+  without a GPU.
 - **The self-check on a Mac** needs the engine repository checked out next to
   this one and model files named by `ISONOMIC_QA_MODELS` on the machine. The
   run says so in its table until both exist.

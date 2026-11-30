@@ -22,21 +22,26 @@ pat=$(aws secretsmanager get-secret-value --region us-east-1 \
   --secret-id isonomic-parity/github-runner-pat --query SecretString --output text)
 token=$(curl -fsS -X POST -H "Authorization: Bearer $pat" -H "Accept: application/vnd.github+json" \
   "https://api.github.com/repos/$repo/actions/runners/registration-token" \
-  | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["token"])')
+  | sed -n 's/.*"token": *"\([^"]*\)".*/\1/p')
 
 if [ ! -x "$dir/config.sh" ]; then
   mkdir -p "$dir"
   # The same runner version the machine's first runner already uses.
   cp -R "$home/actions-runner/." "$dir/"
-  rm -rf "$dir/_work" "$dir/_diag" "$dir/.runner" "$dir/.credentials" \
-    "$dir/.credentials_rsaparams" "$dir/.service"
-  chown -R "$user" "$dir"
 fi
+# Nothing of the first runner's registration may come along.
+rm -rf "$dir/_work" "$dir/_diag" "$dir"/.runner* "$dir"/.credentials* "$dir/.service"
+chown -R "$user" "$dir"
 cd "$dir"
 sudo -u "$user" ./config.sh --unattended --replace --url "https://github.com/$repo" \
   --token "$token" --name "$name-desktop" --labels "isonomic-desktop-qa,$name" --work _work
 if [ "$(uname -s)" = Darwin ]; then
-  sudo -u "$user" ./svc.sh install && sudo -u "$user" ./svc.sh start
+  # Installed as the user; loaded by root into the user's session, or its
+  # background domain on a Mac with nobody logged in.
+  sudo -u "$user" ./svc.sh install
+  plist=$home/Library/LaunchAgents/actions.runner.${repo/\//-}.$name-desktop.plist
+  uid=$(id -u "$user")
+  launchctl bootstrap "gui/$uid" "$plist" || launchctl bootstrap "user/$uid" "$plist"
 else
   ./svc.sh install "$user" && ./svc.sh start
 fi
