@@ -1,0 +1,63 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Check out the SDK, Isonomic UI and Chat next to this repository at their
+# pinned commits, and let cargo fetch the private harness over SSH. The same
+# as the shared rust-ci workflow, except that nothing is written to the
+# machine's own SSH settings: the CI machines are shared, so the harness key
+# lives in this job's temporary folder and is gone when the job ends.
+name: Pinned sibling checkouts
+description: SDK, Isonomic UI and Chat at their pins, and the harness over SSH
+inputs:
+  sdk-key: { required: true, description: SDK deploy key }
+  ui-key: { required: true, description: Isonomic UI deploy key }
+  chat-key: { required: true, description: Chat deploy key }
+  harness-key: { required: true, description: harness deploy key }
+runs:
+  using: composite
+  steps:
+    - name: Read the pins
+      id: pins
+      shell: bash
+      working-directory: ${{ github.workspace }}/${{ github.event.repository.name }}
+      run: |
+        echo "sdk=$(tr -d '[:space:]' < SDK_REF)" >> "$GITHUB_OUTPUT"
+        echo "chat=$(tr -d '[:space:]' < CHAT_REF)" >> "$GITHUB_OUTPUT"
+    - uses: actions/checkout@v4
+      with:
+        repository: isonomic-org/isonomic-sdk
+        ref: ${{ steps.pins.outputs.sdk }}
+        path: isonomic-sdk
+        ssh-key: ${{ inputs.sdk-key }}
+    - name: Read the UI pin
+      id: ui
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      run: |
+        f=${{ github.event.repository.name }}/UI_REF
+        [ -f "$f" ] || f=isonomic-sdk/UI_REF
+        echo "ref=$(tr -d '[:space:]' < "$f")" >> "$GITHUB_OUTPUT"
+    - uses: actions/checkout@v4
+      with:
+        repository: isonomic-org/isonomic-ui
+        ref: ${{ steps.ui.outputs.ref }}
+        path: isonomic-ui
+        ssh-key: ${{ inputs.ui-key }}
+    - uses: actions/checkout@v4
+      with:
+        repository: isonomic-org/isonomic-chat
+        ref: ${{ steps.pins.outputs.chat }}
+        path: isonomic-chat
+        ssh-key: ${{ inputs.chat-key }}
+    - name: Harness over SSH, for this job only
+      shell: bash
+      env:
+        KEY: ${{ inputs.harness-key }}
+      run: |
+        d="$RUNNER_TEMP/harness-ssh"
+        mkdir -p "$d"
+        printf '%s\n' "$KEY" > "$d/key"
+        chmod 600 "$d/key"
+        ssh-keyscan -t ed25519,rsa github.com > "$d/known_hosts" 2>/dev/null
+        echo "GIT_SSH_COMMAND=ssh -i '$d/key' -o IdentitiesOnly=yes -o UserKnownHostsFile='$d/known_hosts'" >> "$GITHUB_ENV"
+        echo "CARGO_NET_GIT_FETCH_WITH_CLI=true" >> "$GITHUB_ENV"

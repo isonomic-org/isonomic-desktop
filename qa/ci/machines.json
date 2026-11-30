@@ -1,0 +1,12 @@
+[
+  {"name": "linux-x64", "os": "linux", "registered": false,
+   "labels": ["self-hosted", "Linux", "X64", "isonomic-desktop-qa", "linux-x64"]},
+  {"name": "mac2-m1", "os": "macos", "registered": false,
+   "labels": ["self-hosted", "macOS", "ARM64", "isonomic-desktop-qa", "mac2-m1"]},
+  {"name": "mac-m4", "os": "macos", "registered": false,
+   "labels": ["self-hosted", "macOS", "ARM64", "isonomic-desktop-qa", "mac-m4"]},
+  {"name": "linux-arm64", "os": "linux", "registered": false,
+   "labels": ["self-hosted", "Linux", "ARM64", "isonomic-desktop-qa", "linux-arm64"]},
+  {"name": "windows-x64", "os": "windows", "registered": false,
+   "labels": ["self-hosted", "Windows", "X64", "isonomic-desktop-qa", "windows-x64"]}
+]
