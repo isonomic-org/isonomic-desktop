@@ -1,0 +1,58 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Check out the SDK, Isonomic UI and Chat next to this repository at their
+# pinned commits, and let cargo fetch the private harness over SSH. The same
+# result as the shared rust-ci workflow, but with plain git and each deploy
+# key in this job's temporary folder: the CI machines are shared, so nothing
+# is written to the machine's own SSH settings, and no step depends on the
+# runner's account (a Windows service account cannot have key permissions
+# set on it).
+name: Pinned sibling checkouts
+description: SDK, Isonomic UI and Chat at their pins, and the harness over SSH
+inputs:
+  sdk-key: { required: true, description: SDK deploy key }
+  ui-key: { required: true, description: Isonomic UI deploy key }
+  chat-key: { required: true, description: Chat deploy key }
+  harness-key: { required: true, description: harness deploy key }
+runs:
+  using: composite
+  steps:
+    - name: Pinned sibling checkouts
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        SDK_KEY: ${{ inputs.sdk-key }}
+        UI_KEY: ${{ inputs.ui-key }}
+        CHAT_KEY: ${{ inputs.chat-key }}
+        HARNESS_KEY: ${{ inputs.harness-key }}
+        SELF: ${{ github.event.repository.name }}
+      run: |
+        set -euo pipefail
+        d="$RUNNER_TEMP/sibling-ssh"
+        mkdir -p "$d"
+        ssh-keyscan -t ed25519,rsa github.com > "$d/known_hosts" 2>/dev/null
+        ssh_for() { # key name -> GIT_SSH_COMMAND value
+          printf '%s\n' "$2" > "$d/$1"
+          chmod 600 "$d/$1"
+          echo "ssh -i '$d/$1' -o IdentitiesOnly=yes -o UserKnownHostsFile='$d/known_hosts'"
+        }
+        fetch() { # repository, commit, key name, key
+          local cmd
+          cmd=$(ssh_for "$3" "$4")
+          rm -rf "$1"
+          git init -q "$1"
+          git -C "$1" remote add origin "git@github.com:isonomic-org/$1.git"
+          GIT_SSH_COMMAND="$cmd" git -C "$1" fetch -q --depth 1 origin "$2"
+          GIT_LFS_SKIP_SMUDGE=1 git -C "$1" checkout -q --detach FETCH_HEAD
+          echo "$1 at $(git -C "$1" rev-parse --short HEAD)"
+        }
+        pin() { tr -d '[:space:]' < "$1"; }
+        fetch isonomic-sdk "$(pin "$SELF/SDK_REF")" sdk "$SDK_KEY"
+        ui_ref=$SELF/UI_REF
+        [ -f "$ui_ref" ] || ui_ref=isonomic-sdk/UI_REF
+        fetch isonomic-ui "$(pin "$ui_ref")" ui "$UI_KEY"
+        fetch isonomic-chat "$(pin "$SELF/CHAT_REF")" chat "$CHAT_KEY"
+        # Cargo fetches the harness itself, with this key.
+        echo "GIT_SSH_COMMAND=$(ssh_for harness "$HARNESS_KEY")" >> "$GITHUB_ENV"
+        echo "CARGO_NET_GIT_FETCH_WITH_CLI=true" >> "$GITHUB_ENV"

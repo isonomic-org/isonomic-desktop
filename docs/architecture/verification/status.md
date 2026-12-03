@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-11-30 · Desktop QA runs in CI: nightly, by hand, and per pull request
+
+- **What changed:** `.github/workflows/desktop-qa.yml` runs `cargo test` and the onboarding and Settings screenshot tests (`qa/ci/run.sh`). Set-up and machine list: `qa/ci/README.md`.
+  - Nightly on every registered CI machine; by hand for named packages; on a pull request only for the packages it changed (`qa/ci/plan.py`), on one machine.
+  - It shares Isonomic UI's CI machines (two Macs, Linux x86-64 and ARM64, Windows) through a second runner on each, rather than new machines.
+  - Results go to the private results bucket under `runs/desktop/`, deleted after 90 days, and to a 7-day run artifact.
+- **Deviation:** the self-check is wired for a Mac but skips until a CI Mac has the engine checkout and model files. No Intel Mac and no GPU Linux machine are running yet.
+
 ## 2026-11-16 · The acceptance check runs from the app, with no developer tools
 
 - **What changed:** the app carries the check as `Contents/Resources/acceptance-check`, a POSIX shell script (`packaging/macos/acceptance-check.sh`, shipped by `cargo xtask bundle`).
