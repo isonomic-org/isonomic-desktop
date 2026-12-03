@@ -57,8 +57,8 @@ jobs:
         env:
           ISONOMIC_SELF_CHECK_DOWNLOAD: "1"
         run: |
-          set -uo pipefail
-          out=$RUNNER_TEMP/demo; rm -rf "$out"; mkdir -p "$out/models"
+          set +e
+          out=$HOME/demo-recordings/run-${{ github.run_id }}-${{ github.run_attempt }}; rm -rf "$out"; mkdir -p "$out/models"
           caffeinate -dimsu -w $$ &
           screencapture -v -C -k "$out/isonomic-full-run.mov" &
           rec=$!
@@ -66,16 +66,8 @@ jobs:
           cargo xtask self-check --models "$out/models" --capsule "$out/capsule" --full 2>&1 | tee "$out/self-check.log"
           code=${PIPESTATUS[0]}
           sleep 3
-          kill -INT "$rec"; wait "$rec" || true
+          kill -INT "$rec"; wait "$rec"
+          rm -rf "$out/models" "$out/capsule/models"
           ls -l "$out"
-          echo "self-check exit $code"
-      - name: Store the recording
-        if: always()
-        run: |
-          out=$RUNNER_TEMP/demo
-          PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-          stamp=$(date -u +%Y%m%dT%H%M%SZ)
-          for f in "$out"/isonomic-full-run.mov "$out"/self-check.log; do
-            [ -f "$f" ] && aws s3 cp --only-show-errors "$f" "s3://isonomic-ui-parity/runs/desktop/demo/$stamp/$(basename "$f")" --region us-east-1
-          done
-          echo "s3://isonomic-ui-parity/runs/desktop/demo/$stamp/"
+          echo "self-check exit $code; the recording stays at $out"
+          exit 0
