@@ -1,0 +1,91 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# A live screen recording of the app as a new person meets it, on the M4
+# CI Mac: onboarding, setup and Chat. A person (or a session over SSM)
+# drives it through a command folder while the screen is recorded.
+name: Demo onboarding recording
+on:
+  push:
+    branches: [qa/demo-onboarding]
+jobs:
+  record:
+    runs-on: [self-hosted, macOS, ARM64, isonomic-desktop-qa, mac-m4]
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: ${{ github.event.repository.name }}
+    steps:
+      - name: Build folder outside the checkout
+        working-directory: ${{ runner.workspace }}
+        run: echo "CARGO_TARGET_DIR=$PWD/desktop-qa-target" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          path: ${{ github.event.repository.name }}
+          clean: true
+      - uses: ./isonomic-desktop/.github/actions/siblings
+        with:
+          sdk-key: ${{ secrets.SDK_DEPLOY_KEY }}
+          ui-key: ${{ secrets.UI_DEPLOY_KEY }}
+          chat-key: ${{ secrets.CHAT_DEPLOY_KEY }}
+          harness-key: ${{ secrets.HARNESS_DEPLOY_KEY }}
+      - name: Engine and its siblings
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          get() { # repository, commit or branch
+            rm -rf "$1"; git init -q "$1"
+            git -C "$1" remote add origin "https://github.com/isonomic-org/$1.git"
+            git -C "$1" fetch -q --depth 1 origin "$2"
+            GIT_LFS_SKIP_SMUDGE=1 git -C "$1" checkout -q --detach FETCH_HEAD
+            echo "$1 at $(git -C "$1" rev-parse --short HEAD)"
+          }
+          get isonomic-capsule main
+          get isonomic-id "$(tr -d '[:space:]' < isonomic-capsule/ID_REF)"
+          get isonomic-inference "$(tr -d '[:space:]' < isonomic-capsule/INFERENCE_REF)"
+      - name: Mac rustup on the path
+        run: |
+          for d in /opt/homebrew/opt/rustup/bin /usr/local/opt/rustup/bin; do
+            if [ -x "$d/rustc" ]; then echo "$d" >> "$GITHUB_PATH"; fi
+          done
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98"
+      - name: Build the app as people get it
+      - name: Click tool
+        run: command -v cliclick || /opt/homebrew/bin/brew install cliclick
+      - name: Record while it is driven
+        timeout-minutes: 90
+        run: |
+          set +e
+          out=$HOME/demo-recordings/onboarding-${{ github.run_id }}-${{ github.run_attempt }}
+          ctl=$HOME/demo-ctl
+          rm -rf "$out" "$ctl"; mkdir -p "$out/frames" "$out/capsule" "$ctl"
+          caffeinate -dimsu -w $$ &
+          now() { python3 -c 'import time; print(time.time())'; }
+          first=$(now)
+          ( n=0; while [ ! -f "$ctl/stop" ]; do
+              n=$((n+1)); /usr/sbin/screencapture -x -C -t jpg "$out/frames/$(printf %06d $n).jpg" 2>> "$out/capture.log"
+            done ) &
+          rec=$!
+          sleep 2
+          app="$PWD/dist/Isonomic.app"
+          ISONOMIC_CAPSULE_DIR="$out/capsule" "$app/Contents/MacOS/isonomic-desktop" 2> "$out/app.log" &
+          echo "ready $out" > "$ctl/status"
+          # Each command dropped in the folder runs here, under this runner.
+          while [ ! -f "$ctl/stop" ]; do
+            if [ -f "$ctl/cmd.sh" ]; then
+              mv "$ctl/cmd.sh" "$ctl/run.sh"
+              bash "$ctl/run.sh" > "$ctl/out.txt" 2>&1
+              echo "done $(date +%s)" >> "$ctl/out.txt"
+            fi
+            sleep 0.5
+          done
+          wait "$rec"
+          n=$(ls "$out/frames" | wc -l); last=$(now)
+          fps=$(python3 -c "print(max(1,round($n/($last-$first),2)))")
+          /opt/homebrew/bin/ffmpeg -loglevel error -y -framerate "$fps" -i "$out/frames/%06d.jpg" \
+            -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p" -r 30 -c:v libx264 -crf 23 \
+            -movflags +faststart "$out/isonomic-onboarding-live.mp4" && rm -rf "$out/frames"
+          pkill -f "$app/Contents/MacOS" ; rm -rf "$out/capsule/models"
+          ls -l "$out"; exit 0
