@@ -53,6 +53,7 @@ jobs:
           toolchain: "1.98"
       - name: Check build of the app
         run: cargo xtask bundle --host-only --check-build
+      # Needs the Screen Recording grant for this runner on mac-m4 (given 3 Dec).
       - name: Record the whole run
         env:
           ISONOMIC_SELF_CHECK_DOWNLOAD: "1"
