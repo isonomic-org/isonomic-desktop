@@ -47,7 +47,8 @@ and the CI Macs do that job.
    daemon under the user's name where nobody has logged in. The Linux
    runners restart themselves and have 16 GB of swap, so a large link waits
    instead of being stopped for memory. `mac1-intel` (the Intel Mac) was set
-   up at launch by `bootstrap-mac.sh`.
+   up at launch by `bootstrap-mac.sh`, proved green, then released to save
+   its daily cost; relaunch it with that script for an Intel run.
 4. **Deploy keys.** The jobs use the same secrets as the `ci` workflow:
    `SDK_DEPLOY_KEY`, `UI_DEPLOY_KEY`, `CHAT_DEPLOY_KEY`, `HARNESS_DEPLOY_KEY`.
    The harness key is kept in the job's temporary folder, never in the
