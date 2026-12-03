@@ -60,13 +60,15 @@ jobs:
           set +e
           out=$HOME/demo-recordings/run-${{ github.run_id }}-${{ github.run_attempt }}; rm -rf "$out"; mkdir -p "$out/models"
           caffeinate -dimsu -w $$ &
-          screencapture -v -C -k "$out/isonomic-full-run.mov" &
+          /opt/homebrew/bin/ffmpeg -nostdin -loglevel warning -f avfoundation -capture_cursor 1 \
+            -framerate 30 -i "Capture screen 0:none" -c:v libx264 -preset veryfast \
+            -pix_fmt yuv420p -movflags +faststart "$out/isonomic-full-run.mp4" 2> "$out/ffmpeg.log" &
           rec=$!
           sleep 3
           cargo xtask self-check --models "$out/models" --capsule "$out/capsule" --full 2>&1 | tee "$out/self-check.log"
           code=${PIPESTATUS[0]}
           sleep 3
-          kill -INT "$rec"; wait "$rec"
+          kill -INT "$rec"; wait "$rec"; tail -20 "$out/ffmpeg.log"
           rm -rf "$out/models" "$out/capsule/models"
           ls -l "$out"
           echo "self-check exit $code; the recording stays at $out"
