@@ -52,6 +52,7 @@ jobs:
         with:
           toolchain: "1.98"
       - name: Build the app as people get it
+        run: cargo xtask bundle --host-only
       - name: Click tool
         run: command -v cliclick || /opt/homebrew/bin/brew install cliclick
       - name: Record while it is driven
