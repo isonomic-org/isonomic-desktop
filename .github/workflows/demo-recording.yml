@@ -60,15 +60,25 @@ jobs:
           set +e
           out=$HOME/demo-recordings/run-${{ github.run_id }}-${{ github.run_attempt }}; rm -rf "$out"; mkdir -p "$out/models"
           caffeinate -dimsu -w $$ &
-          /opt/homebrew/bin/ffmpeg -nostdin -loglevel warning -f avfoundation -capture_cursor 1 \
-            -framerate 30 -i "Capture screen 0:none" -c:v libx264 -preset veryfast \
-            -pix_fmt yuv420p -movflags +faststart "$out/isonomic-full-run.mp4" 2> "$out/ffmpeg.log" &
+          mkdir -p "$out/frames"
+          now() { python3 -c 'import time; print(time.time())'; }
+          first=$(now)
+          ( n=0; while [ ! -f "$out/stop" ]; do
+              n=$((n+1)); /usr/sbin/screencapture -x -C -t jpg "$out/frames/$(printf %06d $n).jpg" 2>> "$out/capture.log"
+            done ) &
           rec=$!
           sleep 3
           cargo xtask self-check --models "$out/models" --capsule "$out/capsule" --full 2>&1 | tee "$out/self-check.log"
           code=${PIPESTATUS[0]}
           sleep 3
-          kill -INT "$rec"; wait "$rec"; tail -20 "$out/ffmpeg.log"
+          touch "$out/stop"; wait "$rec"
+          tail -5 "$out/capture.log"; n=$(ls "$out/frames" | wc -l); echo "frames: $n"
+          last=$(now)
+          fps=$(python3 -c "print(max(1,round($n/($last-$first),2)))")
+          echo "capture rate: $fps frames a second"
+          /opt/homebrew/bin/ffmpeg -nostdin -loglevel error -framerate "$fps" -i "$out/frames/%06d.jpg" \
+            -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -pix_fmt yuv420p -r 30 \
+            -movflags +faststart "$out/isonomic-full-run.mp4" && rm -rf "$out/frames"
           rm -rf "$out/models" "$out/capsule/models"
           ls -l "$out"
           echo "self-check exit $code; the recording stays at $out"
