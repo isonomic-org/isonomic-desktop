@@ -1,0 +1,81 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# One screen recording of the whole app on the M4 CI Mac: the check build
+# drives itself from first run (model download included) through Chat, and
+# the screen is recorded the whole time. Runs only on a push to this branch.
+name: Demo recording
+on:
+  push:
+    branches: [qa/demo-recording]
+jobs:
+  record:
+    runs-on: [self-hosted, macOS, ARM64, isonomic-desktop-qa, mac-m4]
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: ${{ github.event.repository.name }}
+    steps:
+      - name: Build folder outside the checkout
+        working-directory: ${{ runner.workspace }}
+        run: echo "CARGO_TARGET_DIR=$PWD/desktop-qa-target" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          path: ${{ github.event.repository.name }}
+          clean: true
+      - uses: ./isonomic-desktop/.github/actions/siblings
+        with:
+          sdk-key: ${{ secrets.SDK_DEPLOY_KEY }}
+          ui-key: ${{ secrets.UI_DEPLOY_KEY }}
+          chat-key: ${{ secrets.CHAT_DEPLOY_KEY }}
+          harness-key: ${{ secrets.HARNESS_DEPLOY_KEY }}
+      - name: Engine and its siblings
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          get() { # repository, commit or branch
+            rm -rf "$1"; git init -q "$1"
+            git -C "$1" remote add origin "https://github.com/isonomic-org/$1.git"
+            git -C "$1" fetch -q --depth 1 origin "$2"
+            GIT_LFS_SKIP_SMUDGE=1 git -C "$1" checkout -q --detach FETCH_HEAD
+            echo "$1 at $(git -C "$1" rev-parse --short HEAD)"
+          }
+          get isonomic-capsule main
+          get isonomic-id "$(tr -d '[:space:]' < isonomic-capsule/ID_REF)"
+          get isonomic-inference "$(tr -d '[:space:]' < isonomic-capsule/INFERENCE_REF)"
+      - name: Mac rustup on the path
+        run: |
+          for d in /opt/homebrew/opt/rustup/bin /usr/local/opt/rustup/bin; do
+            if [ -x "$d/rustc" ]; then echo "$d" >> "$GITHUB_PATH"; fi
+          done
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98"
+      - name: Check build of the app
+        run: cargo xtask bundle --host-only --check-build
+      - name: Record the whole run
+        env:
+          ISONOMIC_SELF_CHECK_DOWNLOAD: "1"
+        run: |
+          set -uo pipefail
+          out=$RUNNER_TEMP/demo; rm -rf "$out"; mkdir -p "$out/models"
+          caffeinate -dimsu -w $$ &
+          screencapture -v -C -k "$out/isonomic-full-run.mov" &
+          rec=$!
+          sleep 3
+          cargo xtask self-check --models "$out/models" --capsule "$out/capsule" --full 2>&1 | tee "$out/self-check.log"
+          code=${PIPESTATUS[0]}
+          sleep 3
+          kill -INT "$rec"; wait "$rec" || true
+          ls -l "$out"
+          echo "self-check exit $code"
+      - name: Store the recording
+        if: always()
+        run: |
+          out=$RUNNER_TEMP/demo
+          PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+          stamp=$(date -u +%Y%m%dT%H%M%SZ)
+          for f in "$out"/isonomic-full-run.mov "$out"/self-check.log; do
+            [ -f "$f" ] && aws s3 cp --only-show-errors "$f" "s3://isonomic-ui-parity/runs/desktop/demo/$stamp/$(basename "$f")" --region us-east-1
+          done
+          echo "s3://isonomic-ui-parity/runs/desktop/demo/$stamp/"
