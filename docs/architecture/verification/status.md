@@ -14,6 +14,14 @@ Newest first.
 - **Not checked here:** the window against the real engine (`cargo xtask e2e`): the engine needs `isonomic-id`, which this run had no checkout of. Nothing on macOS.
 - **Found:** `cargo fmt --all` also formats path dependencies, so it reaches the sibling checkouts. Under rustfmt 1.11 (stable, 2026-11-25) it would rewrite `isonomic-ui`'s `crates/base/src/layout_direction.rs`. CI's toolchain (1.98) leaves it alone, and `cargo +1.98 fmt --all --check` passes. Run fmt with the CI toolchain, or `--check` first, so the siblings stay unedited.
 
+## 2026-11-30 · Desktop QA runs in CI: nightly, by hand, and per pull request
+
+- **What changed:** `.github/workflows/desktop-qa.yml` runs `cargo test` and the onboarding and Settings screenshot tests (`qa/ci/run.sh`). Set-up and machine list: `qa/ci/README.md`.
+  - Nightly on every registered CI machine; by hand for named packages; on a pull request only for the packages it changed (`qa/ci/plan.py`), on one machine.
+  - It shares Isonomic UI's CI machines (two Macs, Linux x86-64 and ARM64, Windows) through a second runner on each, rather than new machines.
+  - Results go to the private results bucket under `runs/desktop/`, deleted after 90 days, and to a 7-day run artifact.
+- **Deviation:** the self-check is wired for a Mac but skips until a CI Mac has the engine checkout and model files. No Intel Mac and no GPU Linux machine are running yet.
+
 ## 2026-11-16 · The acceptance check runs from the app, with no developer tools
 
 - **What changed:** the app carries the check as `Contents/Resources/acceptance-check`, a POSIX shell script (`packaging/macos/acceptance-check.sh`, shipped by `cargo xtask bundle`).
