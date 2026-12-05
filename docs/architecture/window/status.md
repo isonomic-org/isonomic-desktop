@@ -4,6 +4,13 @@ Newest first.
 
 Older entries: `history-7.md`, then `history-6.md`, then `history-5.md`, `history-4.md`, `history-3.md`, `history-2.md` and `history.md`.
 
+## 2026-12-05 · The Mac's name is read off the foreground thread; a report address with `@` is refused
+
+- **Found by the architecture review** (`../review/architecture.md`).
+- **Rule 3:** onboarding ran the system's name program and waited for it while its view was built, on the foreground thread. `onboarding/device.rs` now reads it on a background task; the view says "This Mac" until it arrives, and when it can't be read, as before.
+- **Report sender:** `http://127.0.0.1:80@other.host/` passed as this Mac's loopback, so a report and its key could go to another host in plain HTTP. `reports::send` now refuses an empty host and any address with a name before `@`, for HTTPS too. Only a run-time `ISONOMIC_REPORTS_URL` could have carried one.
+- **Checked.** `onboarding::device` and `tests/send.rs` in `reports`.
+
 ## 2026-11-29 · Setup is kept when the person presses Finish
 
 - **The problem:** setup kept starting again from the logo. The Capsule's "set up" marker (`settings/setup-done`) was written only at handover, after the setup step had followed the first model download to its end and the app's window had opened. Quitting while a model downloaded, or anything that stopped the window on the way into the app, left the Capsule not set up, so the next launch showed onboarding again, and with it the ID steps.
