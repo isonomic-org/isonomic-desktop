@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-12-05 · Desktop QA on Windows: SDK ff492ce and Chat 88b68fb, on one harness
+
+- **What changed:** `SDK_REF` moves to ff492ce (#75, the Windows named-pipe transport) and `CHAT_REF` to Chat main, 88b68fb. Isonomic UI follows the SDK's `UI_REF`, from 6e0c4a5 to cf92803.
+  - The workspace patches the harness so the SDK and Chat share one, d9511fb (the SDK's pin). Chat still pins 67c2c14, and two revisions of one git source give two `harness-core` crates whose types do not meet. Cargo only patches a source from a different source, so the patch writes the same repository with SSH's port, `github.com:22`.
+  - `self_check/full.rs` matches Chat's new routes (`Settings`, `Projects`, `Transcript`): only a chat's route names a chat.
+- **Checked:** Linux arm64 (this machine), with CI's set-up (harness over SSH with its deploy key): clippy with `-D warnings` passes and all 205 tests pass. Windows (`x86_64-pc-windows-gnu`, cross-built): clippy with `-D warnings` passes and every test binary links. The Windows tests were not run: this machine is arm64 and its Wine cannot run x86-64 programs.
+- **Not checked here:** the CI run itself. This session could not push, so the Windows, Mac and Linux jobs of PR 86 have not run on this commit.
+- **Deviation:** the harness patch is temporary. It goes when Chat pins the SDK's harness (Chat on SDK ff492ce or later); that is a request to Chat.
+
 ## 2026-12-05 · Desktop QA on Windows: the window's own code builds; the SDK move waits on Chat
 
 - **What changed:** `engine-link` reaches the engine through `LinkConfig::engine_connector`: the Unix socket on macOS and Linux, and on Windows the SDK's named pipe (`pipe_connector`, `locate::engine_pipe`). A new test (`tests/connector.rs`) connects through it, to a socket on Unix and to a pipe on Windows.
@@ -140,15 +149,3 @@ Newest first.
   - a new chat is first known by a provisional id;
   - the edit field opens only once the turn can be tried again.
   The relaunch, the picker list, Acknowledgements and the screenshots need the Mac.
-
-## 2026-11-16 · The link run is a second launch again
-
-- **Why it's back:** with the engine's isonomic-capsule #75, approving the same app again signs nothing, so a second engine on the same scratch Capsule can open Chat.
-- **Now:** the prompt run gets a fresh scratch Capsule. The link run is a second launch on that same Capsule, as it was before #58, so "first run already done" and a relaunch with an existing ID are tested again.
-- **Confirmed by the engine:** the link run's key check expects two `keys kept in memory: scratch Capsule` lines, one for each engine run on the Capsule.
-- **Kept from #58:**
-  - a failed tab fails the step at once, with its reason;
-  - a failed run prints the last lines of the engine's and the window's logs.
-- **Needs an engine at a6dc338 or later.** With an older engine, the link run fails at once with the engine's key-store refusal.
-
-Older entries: [history.md](history.md).
