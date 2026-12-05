@@ -2,6 +2,21 @@
 
 Newest first.
 
+## 2026-12-05 · The window against the real engine, from a fresh checkout with `isonomic-id`: `cargo xtask e2e` passes headless on Linux arm64
+
+- **Siblings, each cloned next to this repo:** this repo at bed6fd9 (branch `qa/e2e-window-real-engine`); `isonomic-sdk` at `SDK_REF` acacbbb; `isonomic-ui` at its `UI_REF` 6e0c4a5; `isonomic-chat` at `CHAT_REF` 8893743. The engine `isonomic-capsule` at main, 2b992bc, whose `SDK_REF` and `UI_REF` match ours. `isonomic-id` at the engine's `ID_REF` d39a507, and `isonomic-inference` at its `INFERENCE_REF` 6f71866.
+- **Machine:** Linux arm64, 61 GiB, no display (`DISPLAY` and `WAYLAND_DISPLAY` unset), an ordinary user. Toolchain stable 1.100.1.
+- **First run, plain `cargo xtask e2e`: stops as intended.** The engine built with `isonomic-id` in place, and `fetch-sidecars` fetched nothing for `aarch64-unknown-linux-gnu`. The task stopped at once, naming the missing `postgres` and `initdb` and how to supply them (the check from the entry below). Before that check, this was a 90 s timeout.
+- **The database, staged by hand as in the entry below:** `postgresql-18.4.0-aarch64-unknown-linux-gnu.tar.gz`, from the release the engine pins for x86_64. Its sha256 `569984d4…20e5dd` equals the release's `.sha256`. The release's x86_64 `.sha256` equals the engine's pin. It went into a copy of the fetched `sidecars` as `postgres-aarch64-unknown-linux-gnu/{bin,lib,share}`, with only `postgres` and `initdb` in `bin`.
+- **Second run: PASS.** The command was (the bundle is the staged copy):
+  - `env -u DISPLAY -u WAYLAND_DISPLAY ISONOMIC_E2E_BUNDLE=/tmp/e2e-bundle cargo xtask e2e`
+  - `the_window_drives_the_real_engine` passed in 1.28 s. `models.recommended` gave `qwen3.5-4b-q4-k-m` (profile high).
+  - Three earlier runs from another copy of the same bundle, each with a fresh scratch Capsule, passed in 0.69 s, 0.90 s and 1.94 s. No engine or database process was left running after them.
+- **Nothing to fix:** the only failure is the engine's missing arm64 database. The task already reports it. The request for the engine stands: declare an `aarch64-unknown-linux-gnu` postgres in its `sidecars.json`, with the sha256 above.
+- **Seen, not fixed:** cargo 1.100 warns "unused field `license` in `workspace.package`" in this repo and the engine. The rules keep that field, and CI's 1.98 does not warn.
+- **Moved:** the 2026-11-16 entries from "The icon check runs after first run" down are now in `history.md`, to keep this file under 20 KB.
+- **Not checked here:** nothing on macOS; x86_64 Linux, where `fetch-sidecars` supplies the database, was not run.
+
 ## 2026-12-04 · The window against the real engine on Linux arm64: `cargo xtask e2e` passes, given the database by hand
 
 - **Siblings, at the pins:** this repo at d37965a; `isonomic-sdk` at `SDK_REF` acacbbb; `isonomic-ui` at its `UI_REF` 6e0c4a5; `isonomic-chat` at `CHAT_REF` 8893743. The engine `isonomic-capsule` is at main, 2b992bc. Its `SDK_REF` and `UI_REF` match ours. `isonomic-id` is at the engine's `ID_REF` d39a507, and `isonomic-inference` at its `INFERENCE_REF` 6f71866. Each was cloned next to this repo.
@@ -102,54 +117,3 @@ Newest first.
   - the problem-report notice;
   - the running status bar, which is the thread mid-answer shot.
 - **Tested headless:** steps 4–7, 10 and 12 against the SDK's test engine, plus the count a relaunch reads: 2 in memory and 2 in the store after the steps.
-
-## 2026-11-16 · The icon check runs after first run, and is proven with real pixels
-
-- **Why `--full` failed on the Mac (0.9.0-155):** at once, with "no rail-home on screen". The check build's pixel count ran as soon as the engine connected, while first run was on screen and there was no rail yet. No step ran.
-- **Now the icon check has two halves:**
-  - At connect, every self-check checks that the app's asset source serves a known icon, as before.
-  - The pixel count runs at the end of `ready`: after first run finishes, or at once when first run was already done.
-- **The pixel count measures the icon now:**
-  - It counts only the central half of the button, where the icon sits.
-  - Ink is the pixels that differ from that area's commonest colour.
-  - Before, the selected Home button's own fill counted as ink.
-- **Proven for real, headless:** the new check-build test `render_tests` uses GPUI's headless renderer. That's Metal on macOS; on Linux, Mesa's software Vulkan driver (lavapipe), which this session has. It draws the real shell through first run, and:
-  - while first run is up, the check can't run, which is the Mac's failure;
-  - after first run, the Home icon draws 276 pixels;
-  - with an asset source that has no icons, the same button draws 0.
-  - Where no renderer starts, the test is skipped, not failed. Checked with Vulkan hidden.
-- **Pins:** `CHAT_REF` is 5cedc14, Chat's display names without the quantisation tag, on the same SDK, a3ac3bf. Chat's main has since moved to a newer SDK (8f21cb6), which this pin doesn't take.
-
-## 2026-11-16 · `cargo xtask self-check --full`: the function pass, with screenshots
-
-- **How to run it:** `cargo xtask bundle --check-build`, then `cargo xtask self-check --models <dir> --full`. The short check stays the default. `--full` refuses a bundle that isn't the check build.
-- **The check build:** the window's `check-build` feature turns on Isonomic UI's test support, which can click a control by its id and render the window to an image, plus PNG writing. The bundle is marked `Contents/Resources/check-build`. A release never builds it (`dist` sets it off).
-- **Driven from inside the app:** through the window's own dispatch (`dispatch_keystroke`, `dispatch_action`, and clicks by id in the check build) and Chat's own entry points, never the system's mouse or keyboard. Each step prints `full NN name: PASS|FAIL (reason)`; a FAIL doesn't stop the steps after it, and any FAIL fails the run.
-- **The steps, after the prompt, stop and continue steps:**
-  - 4 Try again under turn one's reply: a second version, and the switcher reads 2 / 2, 1 / 2, 2 / 2.
-  - 5 Edit turn one's prompt: select all, type, save. Version 3 of 3, with 1 / 3 and 3 / 3 reachable.
-  - 6 The chat list: two more chats make three. Pin one, and it moves to the top. Rename one by typing, and the name holds after the list is read again. Delete one, and it's gone.
-  - 7 Search: the palette opens, "Renamed" is typed, and Return opens the renamed chat.
-  - 8 The keys, as before.
-  - 9 The relaunch, in the link run on the same Capsule: no first run, the same ID, the same chats, and the first chat's turns. The prompt run prints `state id=… chats=… chat=… turns=…`, and `xtask` hands it to the link run (`ISONOMIC_SELF_CHECK_EXPECT`).
-  - 10 The model picker on Chat's home: an installed model is picked, and the list opens by its trigger's id.
-  - 11 Isonomic › Acknowledgements: the dialog opens, and `NOTICES.txt` has a section for every program in `Resources/sidecars`.
-- **Screenshots:** `<scratch>/screens/NN-name.png`, rendered from the window's own last frame (`Window::render_to_image`), never a capture of the screen. They're taken light at the window's size, and again dark for the main screens: first run, a thread mid-answer, the status bar stopped and done, a finished thread with versions, the sidebar with a pinned chat, search, Chat's home, the model picker, Acknowledgements and a problem-report notice (a sample report kept in the scratch Capsule). `xtask` prints the folder at the end.
-- **Deviations:**
-  - Pin, rename's start and delete go through Chat's shell, not the row menu, and search's row text isn't read. Chat's sidebar rows, their menu and the palette's rows have no test ids, so these are asked of isonomic-chat.
-  - Two status bar states never come up in a passing run, failed and reconnecting, so they aren't captured.
-  - Turn 2's timing never fails the run.
-- **Tested headless:** steps 4 to 7 run the same functions against real Chat in the real shell, on the SDK's test engine, and pass. That run found two faults before the Mac would have:
-  - a new chat is first known by a provisional id;
-  - the edit field opens only once the turn can be tried again.
-  The relaunch, the picker list, Acknowledgements and the screenshots need the Mac.
-
-## 2026-11-16 · The link run is a second launch again
-
-- **Why it's back:** with the engine's isonomic-capsule #75, approving the same app again signs nothing, so a second engine on the same scratch Capsule can open Chat.
-- **Now:** the prompt run gets a fresh scratch Capsule. The link run is a second launch on that same Capsule, as it was before #58, so "first run already done" and a relaunch with an existing ID are tested again.
-- **Confirmed by the engine:** the link run's key check expects two `keys kept in memory: scratch Capsule` lines, one for each engine run on the Capsule.
-- **Kept from #58:**
-  - a failed tab fails the step at once, with its reason;
-  - a failed run prints the last lines of the engine's and the window's logs.
-- **Needs an engine at a6dc338 or later.** With an older engine, the link run fails at once with the engine's key-store refusal.
