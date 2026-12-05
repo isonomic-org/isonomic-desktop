@@ -2,6 +2,19 @@
 
 Newest first.
 
+## 2026-12-05 · Desktop QA on Windows: the tests that could not pass there
+
+- **What changed:** four tests assumed Unix, and one helper cut a Windows path wrongly. Found by reading every test for Windows differences; none of this changes what Linux or macOS check.
+  - `engine-link/tests/link.rs`: the plain-inputs test used roots such as `/data/capsule`, which Windows does not call absolute (the SDK then finds no Capsule). The roots carry a drive on Windows, and the test now also checks that a relative root is refused. The engine that dies on start is a command script on Windows, a shell script elsewhere.
+  - `engine-link/tests/agent.rs`: the moved app's path is compared as the system writes it, not with `/`.
+  - `reports/src/panic.rs`: a panic's place is cut to its crate when the source path has backslashes (`place`, with a test that runs on every system), and keeps its line when the path starts with a drive. Before, a Windows report said `crates\reports\src\panic.rs`.
+  - `shell/tests/onboarding_backend.rs`: each test saves its kit file in its own folder. They shared one name, and Windows refuses to make a file another test is still deleting.
+  - `.gitattributes`: shell scripts are checked out with LF, so `qa/ci/run.sh` runs under bash on Windows whatever the machine's git setting.
+- **Checked:** Linux arm64: fmt, clippy with `-D warnings` and all tests pass (206). Windows (`x86_64-pc-windows-gnu`, cross-built): clippy with `-D warnings` passes. Every test binary also links for `aarch64-pc-windows-gnullvm`.
+- **Not checked here:** no Windows test was run. This machine's Wine hangs on start, for arm64 programs too, and it cannot run x86-64 ones. This session could not push, so PR 86's Windows, Mac and Linux jobs have not run on these commits.
+- **Expected on Windows:** the onboarding and Settings screenshot tests skip (GPUI has no headless renderer there), so the run reports 0 screenshots saved.
+- **Deviation, for the SDK:** `short_path` in the SDK's `reports` crate reads only `/` as a separator. A Windows backtrace line (`at C:\Users\...\file.rs:12`) would keep its full path, with the user's name, and lose its line number. This repository fixes only the panic's place; the backtrace needs a change in `isonomic-sdk`, not yet requested (this session could not file it).
+
 ## 2026-12-05 · Desktop QA on Windows: SDK ff492ce and Chat 88b68fb, on one harness
 
 - **What changed:** `SDK_REF` moves to ff492ce (#75, the Windows named-pipe transport) and `CHAT_REF` to Chat main, 88b68fb. Isonomic UI follows the SDK's `UI_REF`, from 6e0c4a5 to cf92803.
@@ -108,44 +121,3 @@ Newest first.
   - the problem-report notice;
   - the running status bar, which is the thread mid-answer shot.
 - **Tested headless:** steps 4–7, 10 and 12 against the SDK's test engine, plus the count a relaunch reads: 2 in memory and 2 in the store after the steps.
-
-## 2026-11-16 · The icon check runs after first run, and is proven with real pixels
-
-- **Why `--full` failed on the Mac (0.9.0-155):** at once, with "no rail-home on screen". The check build's pixel count ran as soon as the engine connected, while first run was on screen and there was no rail yet. No step ran.
-- **Now the icon check has two halves:**
-  - At connect, every self-check checks that the app's asset source serves a known icon, as before.
-  - The pixel count runs at the end of `ready`: after first run finishes, or at once when first run was already done.
-- **The pixel count measures the icon now:**
-  - It counts only the central half of the button, where the icon sits.
-  - Ink is the pixels that differ from that area's commonest colour.
-  - Before, the selected Home button's own fill counted as ink.
-- **Proven for real, headless:** the new check-build test `render_tests` uses GPUI's headless renderer. That's Metal on macOS; on Linux, Mesa's software Vulkan driver (lavapipe), which this session has. It draws the real shell through first run, and:
-  - while first run is up, the check can't run, which is the Mac's failure;
-  - after first run, the Home icon draws 276 pixels;
-  - with an asset source that has no icons, the same button draws 0.
-  - Where no renderer starts, the test is skipped, not failed. Checked with Vulkan hidden.
-- **Pins:** `CHAT_REF` is 5cedc14, Chat's display names without the quantisation tag, on the same SDK, a3ac3bf. Chat's main has since moved to a newer SDK (8f21cb6), which this pin doesn't take.
-
-## 2026-11-16 · `cargo xtask self-check --full`: the function pass, with screenshots
-
-- **How to run it:** `cargo xtask bundle --check-build`, then `cargo xtask self-check --models <dir> --full`. The short check stays the default. `--full` refuses a bundle that isn't the check build.
-- **The check build:** the window's `check-build` feature turns on Isonomic UI's test support, which can click a control by its id and render the window to an image, plus PNG writing. The bundle is marked `Contents/Resources/check-build`. A release never builds it (`dist` sets it off).
-- **Driven from inside the app:** through the window's own dispatch (`dispatch_keystroke`, `dispatch_action`, and clicks by id in the check build) and Chat's own entry points, never the system's mouse or keyboard. Each step prints `full NN name: PASS|FAIL (reason)`; a FAIL doesn't stop the steps after it, and any FAIL fails the run.
-- **The steps, after the prompt, stop and continue steps:**
-  - 4 Try again under turn one's reply: a second version, and the switcher reads 2 / 2, 1 / 2, 2 / 2.
-  - 5 Edit turn one's prompt: select all, type, save. Version 3 of 3, with 1 / 3 and 3 / 3 reachable.
-  - 6 The chat list: two more chats make three. Pin one, and it moves to the top. Rename one by typing, and the name holds after the list is read again. Delete one, and it's gone.
-  - 7 Search: the palette opens, "Renamed" is typed, and Return opens the renamed chat.
-  - 8 The keys, as before.
-  - 9 The relaunch, in the link run on the same Capsule: no first run, the same ID, the same chats, and the first chat's turns. The prompt run prints `state id=… chats=… chat=… turns=…`, and `xtask` hands it to the link run (`ISONOMIC_SELF_CHECK_EXPECT`).
-  - 10 The model picker on Chat's home: an installed model is picked, and the list opens by its trigger's id.
-  - 11 Isonomic › Acknowledgements: the dialog opens, and `NOTICES.txt` has a section for every program in `Resources/sidecars`.
-- **Screenshots:** `<scratch>/screens/NN-name.png`, rendered from the window's own last frame (`Window::render_to_image`), never a capture of the screen. They're taken light at the window's size, and again dark for the main screens: first run, a thread mid-answer, the status bar stopped and done, a finished thread with versions, the sidebar with a pinned chat, search, Chat's home, the model picker, Acknowledgements and a problem-report notice (a sample report kept in the scratch Capsule). `xtask` prints the folder at the end.
-- **Deviations:**
-  - Pin, rename's start and delete go through Chat's shell, not the row menu, and search's row text isn't read. Chat's sidebar rows, their menu and the palette's rows have no test ids, so these are asked of isonomic-chat.
-  - Two status bar states never come up in a passing run, failed and reconnecting, so they aren't captured.
-  - Turn 2's timing never fails the run.
-- **Tested headless:** steps 4 to 7 run the same functions against real Chat in the real shell, on the SDK's test engine, and pass. That run found two faults before the Mac would have:
-  - a new chat is first known by a provisional id;
-  - the edit field opens only once the turn can be tried again.
-  The relaunch, the picker list, Acknowledgements and the screenshots need the Mac.
