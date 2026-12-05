@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2026-12-05 · Repeat, from a second fresh set of clones: `cargo xtask e2e` passes headless with `isonomic-id`; nothing to fix
+
+- **Siblings:** this repo at d4d72ba (branch `qa/e2e-window-real-engine`), with `isonomic-sdk` acacbbb, `isonomic-ui` 6e0c4a5 and `isonomic-chat` 8893743 already next to it at their pins. Cloned for this run: the engine `isonomic-capsule` at main, 2b992bc; `isonomic-id` at the engine's `ID_REF` d39a507; `isonomic-inference` at its `INFERENCE_REF` 6f71866.
+- **Machine:** Linux arm64, no display, an ordinary user, toolchain stable 1.100.1.
+- **Plain `env -u DISPLAY -u WAYLAND_DISPLAY cargo xtask e2e`:** the engine built with `isonomic-id` in place. `fetch-sidecars` reported "postgres: skipped (no such target declared)", and the task stopped at once naming the missing `postgres` and `initdb`, as in the entry below.
+- **With the database staged: PASS, twice.** The command was:
+  - `env -u DISPLAY -u WAYLAND_DISPLAY ISONOMIC_E2E_BUNDLE=/tmp/e2e-bundle cargo xtask e2e`
+  - `the_window_drives_the_real_engine` passed in 2.17 s and then 0.65 s. `models.recommended` gave `qwen3.5-4b-q4-k-m` (profile high). No engine or database process was left running.
+- **The bundle was reused, not rebuilt:** `/tmp/e2e-bundle` is the directory the entry below staged, still on this machine. Its `postgres --version` says 18.4; the archive's sha256 was not checked again in this run.
+- **Nothing failed, so no code changed.** The request for the engine stands (an `aarch64-unknown-linux-gnu` postgres in its `sidecars.json`).
+- **Not checked here:** nothing on macOS; x86_64 Linux was not run.
+
 ## 2026-12-05 · The window against the real engine, from a fresh checkout with `isonomic-id`: `cargo xtask e2e` passes headless on Linux arm64
 
 - **Siblings, each cloned next to this repo:** this repo at bed6fd9 (branch `qa/e2e-window-real-engine`); `isonomic-sdk` at `SDK_REF` acacbbb; `isonomic-ui` at its `UI_REF` 6e0c4a5; `isonomic-chat` at `CHAT_REF` 8893743. The engine `isonomic-capsule` at main, 2b992bc, whose `SDK_REF` and `UI_REF` match ours. `isonomic-id` at the engine's `ID_REF` d39a507, and `isonomic-inference` at its `INFERENCE_REF` 6f71866.
