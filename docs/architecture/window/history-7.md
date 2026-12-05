@@ -1,6 +1,22 @@
 # Window: status, earlier entries (7)
 
-Moved from `status.md` on 2026-11-27. Newest first. Older still: `history-6.md`.
+Moved from `status.md` on 2026-11-27 and 2026-12-05. Newest first. Older still: `history-6.md`.
+
+## 2026-11-25 · A piece turns the way it goes; no hairline round the moving laptop
+
+- **Turning.** A piece that goes left or right turns about its upright line, that way; one that goes up or down turns head over heels. Was: the laptop went head over heels on its way left to the sidebar and right to the middle, the pen tumbled end over end as it came and went sideways, and the ID card turned about its upright line as it lifted. Now: the laptop turns left on its way to the sidebar and right on its way to the middle (`laptop::Flip`; still head over heels as it comes up from the bottom edge), the pen turns about its upright line, and the ID card flips over backward as it lifts, then slides straight down into the wallet (`flow::Slip::flat`). The wallet, the seal, the clipboard, the holder, the drives and the pills already turned sideways as they went sideways. Going back plays each the other way.
+- **The hairline.** While the laptop moved, a hairline showed along the right and bottom edges of its picture. Moving, it is drawn at half the detail and stretched, and a stretched picture's outermost pixels take a little of whatever lies beside it in the window's memory. Its picture is now shown a point short all round (`laptop::shown`); the canvas is clear there. Seen in captures of the release build before; not in the one moving frame caught after.
+- **A frame's picture is let go once.** With frames kept, the same picture can come twice running (two moments on one tick, a piece at rest); it was let go from the window's memory while still shown. `stage::put` lets the last one go only when the new one is another picture.
+- **device3d: depth in perspective.** Depth was blended evenly across a triangle, which is wrong in perspective: turned about its upright line, the laptop's display showed a black parallelogram, the lid behind it coming through the middle of the display's two large triangles. The inverse of depth is blended now (`render::fill_band`), which is exact for a flat face.
+
+## 2026-11-25 · The mark's intro keeps time with its sound; 3D frames are kept and drawn ahead
+
+- **The mark and its sound.** Was: the intro started on the first frame, but the recording opens with 0.3 s of quiet, so the four locked 0.3 s before the chord; and the sound was faded out at 1.55 s and stopped at 1.8 s of its 4.2 s, as the mark left. Now: the sound plays at its own speed to its own end, the intro starts with its first note (`at::MARK_STARTS`), so the lock lands on the chord, and the mark stays in the centre while the chord rings and leaves at 3.0 s (`at::MARK_LEAVES`). The intro's own keyframes are untouched. Everything after moves later by the same 1.2 s.
+- **Going back no longer leaves a piece showing.** A piece that has gone back under its panel isn't drawn (`flow_view::TUCKED`): the ID card and the wallet, the drives and the pills, the seal, the clipboard and the pen, the holder and the padlock. Before, the panel then slid away and left it sitting there.
+- **Frames are kept.** `stage::frame` keeps what it draws, by what was drawn (model, camera, poses, size, light), up to 384 MB, oldest out first, and forgets it all when onboarding closes. Every loop asks for frames on the screen's ticks (`stage::snap`, sixty a second), so a moment asked for twice is the same frame: a move that has played plays backward, or again, without being drawn.
+- **Frames are drawn ahead.** While the mark plays, the laptop's flight and the terms' coming on are drawn (`terms::warm`); when the terms rest, the signing (`signing::warm`); while it signs, the seal's flight (`Seal::warm`). A press on "Start new account" before its frames are there waits for them, 0.6 s at most.
+- **Measured on the 2020 Intel MacBook Pro, development build:** the first screens' 270 frames are drawn ahead in 3.7 s; the laptop's flight showed 65 of its 99 frames, 54 before. The development build draws the window itself unoptimised, so it is slower than what ships; the test app can be opened from the release build (`UI-Test/open-release.sh`).
+- **Not yet:** the kit's holder is drawn as it plays, not ahead (its frames are kept once drawn); frames are swapped by a timer, not by the screen's own refresh.
 
 ## 2026-11-25 · Onboarding's edge cases, and a second design pass
 

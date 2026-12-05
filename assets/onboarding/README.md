@@ -41,3 +41,5 @@
   GitHub, Linear, Notion, Figma, Dropbox, Hugging Face and Zapier use the design's own pictures above; the three Microsoft connectors use `microsoft.png`. Simple Icons has no icon for Slack, Canva, Salesforce or monday.com: their rows show the name's first letter on a chip, drawn by the window.
 
 All are replaced, never edited: the models from the devices repository, the sound from the brand folder.
+
+`models.sha256` pins every model here: its SHA-256, whether a computer has its logo, and the devices repository commit it came from. Replacing a model replaces its line there too; `crates/device3d/tests/bundled_models.rs` checks the two agree.
