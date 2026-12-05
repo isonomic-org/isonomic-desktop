@@ -29,14 +29,18 @@
 //! like the SDK (`../isonomic-sdk`).
 
 mod bundle;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod check_script;
 mod dist;
 mod e2e;
+// The engine gate signals and inspects processes the Unix way.
+#[cfg(unix)]
 mod gate;
 mod macho;
+#[cfg(unix)]
 mod procs;
 mod release;
+#[cfg(unix)]
 mod report;
 mod selfcheck;
 mod sidecars;
@@ -67,10 +71,13 @@ fn main() -> ExitCode {
         Some("self-check") => {
             selfcheck::Options::parse(&args[1..]).and_then(|o| selfcheck::run(&o))
         }
+        #[cfg(unix)]
         Some("report") => report::run(&report::Options {
             host_only: flag("--host-only"),
             build: !flag("--no-build"),
         }),
+        #[cfg(not(unix))]
+        Some("report") => Err("cargo xtask report runs on macOS and Linux".to_string()),
         _ => Err(USAGE.to_string()),
     };
     match result {

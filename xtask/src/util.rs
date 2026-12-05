@@ -114,6 +114,7 @@ pub fn megabytes(bytes: u64) -> String {
 }
 
 /// Short commit hash of a repo, or `?`.
+#[cfg(unix)]
 pub fn git_rev(dir: &Path) -> String {
     let rev = output("git", &["rev-parse", "--short", "HEAD"], Some(dir));
     let dirty = output("git", &["status", "--porcelain"], Some(dir)).is_some_and(|s| !s.is_empty());

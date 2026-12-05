@@ -60,6 +60,7 @@ pub struct Built {
 
 impl Built {
     /// Measure an app that is already on disk (`report --no-build`).
+    #[cfg(unix)]
     pub fn existing(app: PathBuf) -> Result<Self, String> {
         if !app.join("Contents/Info.plist").is_file() {
             return Err(format!(
