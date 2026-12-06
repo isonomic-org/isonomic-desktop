@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-06 · Second pass: rows 9 and most of 11 done
+
+- **Fixed** (also in `window/status.md`): the window's size is written once a resize settles, in order, by rename (row 9); a link no app opens is no longer written whole to the log, and waiting links are capped (row 11, two of its three parts).
+- **Looked at and left as issues:** row 13 (clearing the recovery words changes onboarding's confirm step, which compares what is typed with them) and row 10 (low impact).
+- **Deviations unchanged.** This job too could work only in this checkout: `isonomic-research` is not beside it, so the document is still here and not a pull request there; no issue was filed, no pull request opened or merged, nothing pushed. Rows 3 to 8 and 10 to 19 of the table are the list to file.
+- **Not measured:** nothing on the Intel Mac.
+
 ## 2026-12-05 · First review of the window, at main d37965a
 
 - **Written:** `architecture.md` in this folder: the shape as built, findings by area (module boundaries, the engine link, identity and onboarding, model management, performance, security, testability) and 19 optimizations ranked by impact and effort.

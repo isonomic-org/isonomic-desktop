@@ -93,9 +93,9 @@ Impact and effort are H, M or L. "Mac" means it needs a timing or a look on the 
 | 6 | Single instance: the lock and the forwarded arguments the spec has | M | M | Issue |
 | 7 | Split onboarding and its 3D out of `shell` into their own crate | M (build and test time, a clear boundary) | M | Issue |
 | 8 | One test program for `shell` (the two picture tests stay apart) | M (CI minutes and disk) | L | Issue |
-| 9 | Save the window size once the bounds settle, in order, by rename | L | L | Issue |
+| 9 | Save the window size once the bounds settle, in order, by rename | L | L | Done here (6 Dec) |
 | 10 | Run the launcher on a blocking thread, not the link's worker | L | L | Issue |
-| 11 | Deep links: log the target, not the link; hold them until setup ends; cap the waiting list | M | L | Issue |
+| 11 | Deep links: log the target, not the link; hold them until setup ends; cap the waiting list | M | L | Logging and the cap done here (6 Dec). Issue: hold them until setup ends |
 | 12 | Compile the self-check and `ISONOMIC_SETTINGS` out of a release; list the rest in `security/` | M | M | Issue |
 | 13 | Clear the recovery words after `kit_saved`; test that a report written then holds none | M | L | Issue |
 | 14 | Move the stray durations into `ui`'s tokens (Rule 2) | L | L | Issue |
@@ -111,6 +111,13 @@ Order to take them: 3, 5, 4, then 6 and 11 together (both are about what arrives
 
 - `crates/shell/src/onboarding/device.rs` (new): the Mac's name, read on a background task; the view shows "This Mac" until it arrives. Test: `a_name_is_trimmed_and_a_missing_one_is_this_mac`.
 - `crates/reports/src/send.rs`: `allowed` refuses an empty host and any address with `@` before the path. Test: `only_https_or_this_macs_loopback_is_a_destination`, with three such addresses and the bracketed loopback.
+
+Second pass, 6 Dec:
+
+- `bin/isonomic-desktop/src/window_size.rs`: `Keeper`, one thread that writes the newest size once a resize has settled, by rename. Tests: `a_drag_keeps_its_last_size_and_leaves_no_half_written_file`, `a_size_is_written_once_the_resize_settles`.
+- `crates/shell/src/apps.rs`: `link_label` (what the log may say of a link) and a cap of 8 on waiting links. Tests: `the_log_names_the_app_a_link_asks_for_and_nothing_else`, `waiting_links_have_an_end_and_the_newest_stay`.
+
+Findings 2.2 (window size) and 2.6 (the link written whole to the log, the list without a limit) describe `main` d37965a, before these.
 
 ## 5. Not checked
 
