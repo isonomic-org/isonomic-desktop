@@ -3,7 +3,7 @@
 
 //! The 3D models onboarding bundles are the ones `assets/onboarding/
 //! models.sha256` names: no file more or less, each one's bytes unchanged,
-//! and each computer's logo there or not as the manifest says.
+//! and every computer with its logo. An older model put back fails here.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -27,13 +27,10 @@ fn manifest() -> BTreeMap<String, Entry> {
             continue;
         }
         let fields: Vec<&str> = line.split_whitespace().collect();
-        let [sha256, mark, _commit, path] = fields[..] else {
-            panic!("a manifest line has four fields: {line:?}");
+        let [sha256, mark, _commit, path, _source] = fields[..] else {
+            panic!("a manifest line has five fields: {line:?}");
         };
-        assert!(
-            ["logo", "no-logo", "-"].contains(&mark),
-            "unknown mark {mark:?} for {path}"
-        );
+        assert!(["logo", "-"].contains(&mark), "{path}: mark {mark:?}");
         let entry = Entry {
             sha256: sha256.to_owned(),
             mark: mark.to_owned(),
@@ -95,31 +92,19 @@ fn every_bundled_model_is_the_pinned_one() {
     }
 }
 
-#[test]
-fn each_computer_has_its_logo_as_the_manifest_says() {
-    let manifest = manifest();
-    for (name, bytes) in bundled() {
-        let mark = manifest[&name].mark.as_str();
-        if mark != "-" {
-            assert_eq!(
-                has_logo(&bytes),
-                mark == "logo",
-                "{name}: manifest says {mark}"
-            );
-        }
-    }
+/// Whether the model at `name` is a computer's.
+fn is_computer(name: &str) -> bool {
+    name.starts_with("macs/") || name.starts_with("macbook-")
 }
 
-/// The target: every computer carries its logo. Ignored while the devices
-/// repository's models of some enclosures have none; run it with
-/// `--ignored` to list them.
 #[test]
-#[ignore = "some bundled computers have no logo yet; see window/status.md"]
 fn every_computer_carries_its_logo() {
-    let missing: Vec<String> = manifest()
-        .into_iter()
-        .filter(|(_, entry)| entry.mark == "no-logo")
-        .map(|(name, _)| name)
-        .collect();
-    assert!(missing.is_empty(), "no logo: {missing:?}");
+    let manifest = manifest();
+    for (name, bytes) in bundled() {
+        let marked = manifest[&name].mark == "logo";
+        assert_eq!(marked, is_computer(&name), "{name}: its mark");
+        if marked {
+            assert!(has_logo(&bytes), "{name} has no logo");
+        }
+    }
 }

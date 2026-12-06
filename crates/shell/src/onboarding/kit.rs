@@ -184,7 +184,9 @@ impl Kit {
             },
         );
         let lock = Model::read(PADLOCK)?;
-        let body = lock.part("lock_body").ok_or_else(lost)?;
+        // The body carries its key cylinder with it.
+        let body =
+            lock.part("lock_body").ok_or_else(lost)?.start..lock.part("plug").ok_or_else(lost)?.end;
         let (least, most) = middle(&lock, &lock.part("shackle").ok_or_else(lost)?);
         let bar = vec3((least.x + most.x) / 2., most.y, least.z + HALF_BAR);
         // The padlock at the holder's own scale.
@@ -296,6 +298,19 @@ mod tests {
         assert!(kit.top.contains(&model.part("plate_0").unwrap().start));
         assert!(kit.top.contains(&model.part("mark").unwrap().start));
         assert_eq!(kit.holder(Pose::OPEN, 1.).size(0).width.0, 220);
+    }
+
+    #[test]
+    fn the_padlock_s_body_is_everything_but_its_shackle() {
+        let kit = Kit::load().unwrap();
+        for part in &kit.lock.0.parts {
+            assert_eq!(
+                kit.body.contains(&part.vertices.start),
+                part.name != "shackle",
+                "{}",
+                part.name
+            );
+        }
     }
 
     #[test]

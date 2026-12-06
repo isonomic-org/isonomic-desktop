@@ -4,6 +4,15 @@ Newest first.
 
 Older entries: `history-7.md`, then `history-6.md`, then `history-5.md`, `history-4.md`, `history-3.md`, `history-2.md` and `history.md`.
 
+## 2026-12-06 · Every computer has its logo; all of onboarding's models are the newest
+
+- **Found:** the devices repository is `isonomic-3d` (readable now). Its `main` at 4d1adbf has the twelve computers re-rendered with their logo (ff2642b, its pull request 66): the Mac mini (2024) and the Mac Studio on top, the 2019 Mac Pro on both side panels, the 2013 Mac Pro on its cylinder, each laptop on its lid. The piece is `apple_logo`, its material `G_body__logo` as on the others, so it takes the finish's colour and stays polished.
+- **Replaced:** 25 of the 40 bundled models were older than `main`: those twelve, the five drives and five pills (re-rendered at 65e685e; one drive's mark again at 4d1adbf; one pill's mark is in its five colours now), the Face ID tile and the holder (65e685e) and the padlock (544b64e, a key cylinder). The other fifteen were already `main`'s bytes. Every one is copied unchanged; the folder now equals `main` file for file.
+- **The padlock's key cylinder** is a new piece, `plug`. It moves with the body (`kit::Kit::load`), or it would stay behind on the shackle as the lock opens.
+- **Also looked at:** the website repository has nine drives and one laptop under `public/assets/vault/`, far smaller copies made for the web, not masters; the component library and the other repositories of the organisation hold no model. The 3D repository's two open pull requests (69, 70) change no model. Its `assets/index.json` differs from 65e685e in one pill's colour only, so `machines.rs` stands.
+- **The check:** `assets/onboarding/models.sha256` names every model's SHA-256, the commit that last changed it and its path in the 3D repository. `crates/device3d/tests/bundled_models.rs` fails when a file is added, removed or not the pinned bytes, and when a computer has no logo piece; the target test is no longer ignored and `no-logo` is no longer a mark.
+- **Seen:** old and new drawn side by side with `device3d` on Linux (the four desktop computers from in front and above, a laptop, the drives, pills, tile, holder and padlock). Not seen in the window on a Mac.
+
 ## 2026-12-05 · Onboarding's models are pinned; twelve computers have no logo
 
 - **The problem:** the Mac mini (2024) onboarding shows has no logo on its lid. Its model, the devices repository's `assets/apple/mac_mini_2024/model.glb` at 65e685e, has no logo piece at all; nor do eleven more of the 23 enclosures (both Mac Pros, Mac Studio, every MacBook Air, the 12-inch MacBook and both 2016 13-inch MacBook Pros). The other eleven and the 13-inch MacBook Pro (2020) have one (`*_logo`).

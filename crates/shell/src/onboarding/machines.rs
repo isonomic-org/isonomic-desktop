@@ -3,8 +3,9 @@
 
 //! The Macs the devices repository has a model of: each one's model
 //! identifier, its enclosure, and the colours of the finish it is shown in.
-//! Made from the repository's `assets/index.json` at 65e685e; the models are
-//! its `assets/apple/<enclosure>/model.glb`, unchanged.
+//! Made from the repository's `assets/index.json` at 65e685e (the same for
+//! the Macs at 4d1adbf); the models are its `assets/apple/<enclosure>/
+//! model.glb` at 4d1adbf, unchanged.
 
 macro_rules! model {
     ($file:literal) => {
