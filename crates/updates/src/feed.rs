@@ -165,9 +165,12 @@ impl Release {
             return url.clone();
         }
         let base = feed_url.split(['?', '#']).next().unwrap_or(feed_url);
-        match base.rfind('/') {
-            Some(slash) => format!("{}{}", &base[..=slash], self.file),
-            None => self.file.clone(),
+        // The last slash of the path, never one of the "//" before the
+        // server's name.
+        let path = base.find("://").map_or(0, |scheme| scheme + 3);
+        match base[path..].rfind('/') {
+            Some(slash) => format!("{}{}", &base[..=path + slash], self.file),
+            None => format!("{base}/{}", self.file),
         }
     }
 }
@@ -358,6 +361,15 @@ mod tests {
             release.location("https://updates.example/stable/updates.json?x=1"),
             "https://updates.example/stable/Isonomic-0.9.1-230-linux-x86_64.tar.gz"
         );
+        // An address with no path is never configured (`Config::new`);
+        // even so, its download is on its server, not on one named
+        // after the file.
+        for bare in ["https://updates.example", "https://updates.example?x=1"] {
+            assert_eq!(
+                release.location(bare),
+                "https://updates.example/Isonomic-0.9.1-230-linux-x86_64.tar.gz"
+            );
+        }
         // The signature is beside the feed, asked for as the feed is.
         let feed = "https://updates.example/stable/updates.json";
         assert_eq!(signature_location(feed), format!("{feed}.sig"));

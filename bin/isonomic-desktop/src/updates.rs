@@ -18,10 +18,10 @@ use isonomic_client::Client;
 use reports::guard::LaunchGuard;
 use shell::updates::{UpdateStage, UpdateStatus};
 use shell::{lifecycle, Shell};
-use ui::{App, AppContext as _, Context};
+use ui::{App, AppContext as _, AsyncApp, Context, WeakEntity};
 use updates::feed::{numbers, Machine, Version};
 use updates::install::{Install, Os};
-use updates::{Config, Stage, State, Updater};
+use updates::{Config, Stage, State, States, Updater};
 
 /// What the rail's button shows for the updater's state.
 fn status(state: &State) -> UpdateStatus {
@@ -72,24 +72,49 @@ fn updater(config: Config, downloads: PathBuf) -> Option<Arc<Updater>> {
     }
 }
 
-/// The click: replace the installed copy off the foreground thread, then
-/// quit as Quit does. A relaunch that fails is in the updater's state,
+/// The click: replace the installed copy (`replace`) off the foreground
+/// thread, then `quit`. A relaunch that fails is in the updater's state,
 /// marked as the click's answer, which the shell shows and says; the
-/// window goes on running.
-fn relaunch(updater: Arc<Updater>, client: Client, guard: Arc<LaunchGuard>, cx: &mut App) {
+/// window goes on running, and the launch is not yet counted a good one.
+fn relaunch(
+    replace: impl FnOnce() -> Result<(), String> + Send + 'static,
+    guard: Arc<LaunchGuard>,
+    quit: impl FnOnce(&mut App) + 'static,
+    cx: &mut App,
+) {
     cx.spawn(async move |cx| {
-        let replaced = cx
-            .background_spawn(async move { updater.relaunch(std::process::id()) })
-            .await;
-        if replaced.is_ok() {
+        if cx.background_spawn(async move { replace() }).await.is_ok() {
             cx.update(|cx| {
                 // A relaunch is a clean quit, and a good launch.
                 guard.survived();
-                lifecycle::quit(client, cx)
+                quit(cx)
             });
         }
     })
     .detach();
+}
+
+/// Join an updater to the shell: a click on the button is `click`, and
+/// the shell shows each state as it comes, for as long as both are there.
+async fn join(
+    mut states: States,
+    click: impl Fn(&mut App) + 'static,
+    shell: WeakEntity<Shell>,
+    cx: &mut AsyncApp,
+) {
+    if shell
+        .update(cx, |shell, _| shell.on_relaunch(click))
+        .is_err()
+    {
+        return;
+    }
+    loop {
+        let latest = status(&states.borrow_and_update());
+        let shown = shell.update(cx, |shell, cx| shell.set_update(latest, cx));
+        if shown.is_err() || states.changed().await.is_err() {
+            break;
+        }
+    }
 }
 
 /// Start looking for updates, and show them on the shell's rail. `capsule`
@@ -104,22 +129,18 @@ pub fn start(capsule: &Path, client: Client, guard: Arc<LaunchGuard>, cx: &mut C
         let Some(updater) = started.await else {
             return;
         };
-        let mut state = updater.state();
-        let wired = shell.update(cx, |shell, _| {
-            shell.on_relaunch(move |cx| {
-                relaunch(Arc::clone(&updater), client.clone(), Arc::clone(&guard), cx)
-            })
-        });
-        if wired.is_err() {
-            return;
-        }
-        loop {
-            let latest = status(&state.borrow_and_update());
-            let shown = shell.update(cx, |shell, cx| shell.set_update(latest, cx));
-            if shown.is_err() || state.changed().await.is_err() {
-                break;
-            }
-        }
+        let states = updater.state();
+        let click = move |cx: &mut App| {
+            let (updater, client) = (Arc::clone(&updater), client.clone());
+            relaunch(
+                // Quit as Quit does, which stops the engine in order.
+                move || updater.relaunch(std::process::id()),
+                Arc::clone(&guard),
+                move |cx| lifecycle::quit(client, cx),
+                cx,
+            )
+        };
+        join(states, click, shell, cx).await;
     })
     .detach();
 }
@@ -133,9 +154,7 @@ mod tests {
         let state = |stage| State {
             stage,
             version: "0.9.1 (231)".into(),
-            problem: None,
-            problems: 0,
-            failed_clicks: 0,
+            ..State::default()
         };
         assert_eq!(status(&State::default()), UpdateStatus::default());
         assert_eq!(status(&State::default()).label(), None);
@@ -163,3 +182,6 @@ mod tests {
         assert_eq!(status(&failed).failed_clicks, 1);
     }
 }
+
+#[cfg(test)]
+mod wiring;

@@ -39,11 +39,12 @@ pub mod fetch;
 pub mod install;
 pub mod refused;
 pub mod relaunch;
+pub mod schedule;
+mod state;
 pub mod verify;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::Duration;
 
 use tokio::sync::watch;
 
@@ -53,60 +54,15 @@ use install::Install;
 use refused::Refused;
 
 pub use config::{Config, ENV_KEY, ENV_URL};
+pub use schedule::{CHECK_EVERY, FIRST_CHECK_AFTER};
+pub use state::{Stage, State};
 
-/// How long after the window starts the first check runs.
-pub const FIRST_CHECK_AFTER: Duration = Duration::from_secs(10);
-/// How long between checks while the window stays open.
-pub const CHECK_EVERY: Duration = Duration::from_secs(6 * 3600);
+/// The state as it changes, for whoever shows it.
+pub type States = watch::Receiver<State>;
+
 /// The largest feed read, and the largest signature.
 pub const MAX_FEED_BYTES: u64 = 1024 * 1024;
 pub const MAX_SIGNATURE_BYTES: u64 = 1024;
-
-/// How far an update has come.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Stage {
-    /// Nothing later than what runs, as far as is known.
-    #[default]
-    UpToDate,
-    /// A later release is being downloaded and checked.
-    Downloading,
-    /// A later release is verified and staged: a relaunch opens it.
-    Ready,
-    /// The relaunch has begun.
-    Relaunching,
-}
-
-/// What the window shows.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct State {
-    pub stage: Stage,
-    /// The release in question, as "0.9.1 (231)"; empty when up to date.
-    pub version: String,
-    /// What went wrong that the person should know and that still holds,
-    /// in words for them. Network trouble is not one: the next check
-    /// retries. Gone once a relaunch begins or a release is staged.
-    pub problem: Option<String>,
-    /// How many times a problem has been said. A failure that repeats in
-    /// the same words is still a new one to tell when this has moved.
-    pub problems: u64,
-    /// How many clicks on "Relaunch to update" have failed. When this
-    /// has moved, `problem` is the answer to a click, to be said where
-    /// the person is; a problem a check found in the background never
-    /// moves it.
-    pub failed_clicks: u64,
-}
-
-impl State {
-    /// A relaunch failed: back to `resting`, with `text` as the click's
-    /// answer. One change, so nobody who follows the state sees the
-    /// button come back before the reason does.
-    fn click_failed(&mut self, resting: (Stage, String), text: String) {
-        (self.stage, self.version) = resting;
-        self.problem = Some(text);
-        self.problems += 1;
-        self.failed_clicks += 1;
-    }
-}
 
 /// Why one round ended without a release ready.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -163,7 +119,7 @@ impl Updater {
     }
 
     /// The state, as it changes.
-    pub fn state(&self) -> watch::Receiver<State> {
+    pub fn state(&self) -> States {
         self.state.subscribe()
     }
 
@@ -190,18 +146,22 @@ impl Updater {
         });
     }
 
-    /// Say `text` to the person, from a check in the background, which
-    /// does not repeat itself: the same words already on show are not
-    /// said again.
-    fn problem(&self, text: String) {
+    /// Say `text` about the release `about` to the person, from a check
+    /// in the background, which does not repeat itself: the same words
+    /// already on show are not said again.
+    fn problem(&self, about: &str, text: String) {
         reports::log::line(&format!("update: {text}"));
+        self.state.send_if_modified(|state| state.say(about, text));
+    }
+
+    /// The feed was read and `newest` is the release it has for this
+    /// machine, if any. A problem said about any other release no longer
+    /// holds and goes, unless it is about the one still on offer.
+    fn settle(&self, newest: Option<&str>) {
+        let (stage, offered) = self.resting();
+        let offered = (stage == Stage::Ready).then_some(offered);
         self.state.send_if_modified(|state| {
-            if state.problem.as_deref() == Some(text.as_str()) {
-                return false;
-            }
-            state.problem = Some(text);
-            state.problems += 1;
-            true
+            state.settle(|about| newest == Some(about) || offered.as_deref() == Some(about))
         });
     }
 
@@ -253,7 +213,13 @@ impl Updater {
         }
         let release = match self.latest().await {
             Ok(Some(release)) => release,
-            Ok(None) => return self.rest(),
+            Ok(None) => {
+                // Nothing later, or the release was withdrawn: what was
+                // said about it is over.
+                self.settle(None);
+                return self.rest();
+            }
+            // The feed was not read: nothing is known to have changed.
             Err(why) => {
                 reports::log::line(&format!("update check: {why}"));
                 return self.rest();
@@ -265,6 +231,7 @@ impl Updater {
             return;
         }
         let label = release.label();
+        self.settle(Some(&label));
         if self.is_staged(&release) {
             return self.offer(Stage::Ready, &label);
         }
@@ -277,9 +244,10 @@ impl Updater {
         // Before the download, not after: a release that cannot be put
         // beside the installed copy is not worth fetching.
         if let Err(why) = self.install.can_stage() {
-            self.problem(format!(
-                "Isonomic {label} is available but cannot be installed here: {why}."
-            ));
+            self.problem(
+                &label,
+                format!("Isonomic {label} is available but cannot be installed here: {why}."),
+            );
             return self.rest();
         }
         reports::log::line(&format!("update: downloading {label}"));
@@ -288,8 +256,7 @@ impl Updater {
             Ok(()) => {
                 reports::log::line(&format!("update: {label} is ready"));
                 self.refused.forget();
-                self.state
-                    .send_if_modified(|state| state.problem.take().is_some());
+                self.state.send_if_modified(State::settled);
                 self.offer(Stage::Ready, &label);
             }
             Err(Trouble::Quiet(why)) => {
@@ -297,18 +264,24 @@ impl Updater {
                 self.rest();
             }
             Err(Trouble::NotDownloaded(why)) => {
-                self.problem(format!(
-                    "Isonomic {label} could not be downloaded: {why}. \
-                     Isonomic will try again at the next check."
-                ));
+                self.problem(
+                    &label,
+                    format!(
+                        "Isonomic {label} could not be downloaded: {why}. \
+                         Isonomic will try again at the next check."
+                    ),
+                );
                 self.rest();
             }
             Err(Trouble::Refused(why)) => {
                 self.refused.note(&release, &why);
-                self.problem(format!(
-                    "Isonomic {label} was not installed: {why}. \
-                     Isonomic will try again later."
-                ));
+                self.problem(
+                    &label,
+                    format!(
+                        "Isonomic {label} was not installed: {why}. \
+                         Isonomic will try again later."
+                    ),
+                );
                 self.rest();
             }
         }
@@ -378,28 +351,6 @@ impl Updater {
         self.offer(stage, &version);
     }
 
-    /// Check now and every [`CHECK_EVERY`] after, on a thread of its own,
-    /// for as long as the window runs.
-    pub fn run(self: &Arc<Self>) -> std::io::Result<()> {
-        let updater = Arc::clone(self);
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()?;
-        std::thread::Builder::new()
-            .name("isonomic-updates".into())
-            .spawn(move || {
-                updater.install.clean(&updater.current);
-                runtime.block_on(async {
-                    tokio::time::sleep(FIRST_CHECK_AFTER).await;
-                    loop {
-                        updater.round().await;
-                        tokio::time::sleep(CHECK_EVERY).await;
-                    }
-                })
-            })
-            .map(drop)
-    }
-
     /// The click: put the staged release in place and start the waiter
     /// that opens it once the process `pid` (this one) has ended. `Ok`:
     /// quit now. `Err`: the installed copy is as it was. A relaunch that
@@ -419,7 +370,7 @@ impl Updater {
             }
             state.stage = Stage::Relaunching;
             // What was said before is about an earlier try.
-            state.problem = None;
+            state.settled();
             version.clone_from(&state.version);
             true
         });
@@ -439,35 +390,8 @@ impl Updater {
             reports::log::line(&format!("update: {text}"));
             let resting = self.resting();
             self.state
-                .send_modify(|state| state.click_failed(resting, text));
+                .send_modify(|state| state.click_failed(resting, &version, text));
         }
         started
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_failed_click_is_one_change_of_state() {
-        let mut state = State {
-            stage: Stage::Relaunching,
-            version: "0.9.1 (231)".into(),
-            problem: None,
-            problems: 4,
-            failed_clicks: 1,
-        };
-        state.click_failed((Stage::Ready, "0.9.1 (231)".into()), "it broke".into());
-        assert_eq!(
-            state,
-            State {
-                stage: Stage::Ready,
-                version: "0.9.1 (231)".into(),
-                problem: Some("it broke".into()),
-                problems: 5,
-                failed_clicks: 2,
-            }
-        );
     }
 }

@@ -57,12 +57,32 @@ impl Config {
         Self::new(url, &key)
     }
 
+    /// `None` for a key that is not one, an address that may not be
+    /// reached, and an address that names no file: the signature and the
+    /// downloads are looked for beside the feed's file, and beside a bare
+    /// `https://host` there is nowhere to look.
     pub fn new(url: String, key: &str) -> Option<Self> {
         let key = PublicKey::from_hex(key)?;
         // A fragment is never sent to a server.
         let url = url.split('#').next().unwrap_or_default().to_string();
+        if !names_a_file(&url) {
+            reports::log::line("updates are off: the feed's address names no file");
+            return None;
+        }
         reports::send::allowed(&url).then_some(Self { url, key })
     }
+}
+
+/// Whether `url` has a server and, after it, a path that ends in a file
+/// name (`https://host/updates.json`, with or without a query).
+fn names_a_file(url: &str) -> bool {
+    let Some((_, rest)) = url.split_once("://") else {
+        return false;
+    };
+    let rest = rest.split('?').next().unwrap_or_default();
+    rest.split_once('/').is_some_and(|(server, path)| {
+        !server.is_empty() && !path.is_empty() && !path.ends_with('/')
+    })
 }
 
 #[cfg(test)]
@@ -117,6 +137,21 @@ mod tests {
         assert!(chosen((some(URL), some("abcd")), (None, None)).is_none());
         let plain = "http://updates.example/updates.json";
         assert!(chosen((some(plain), some(&theirs)), (None, None)).is_none());
+        // An address that names no file, where a signature and a
+        // download could only be looked for on another server: off.
+        for bare in [
+            "https://updates.example",
+            "https://updates.example?x=1",
+            "https://updates.example#top",
+            "https://updates.example/",
+            "https://updates.example/stable/",
+            "https://updates.example/stable/?x=/updates.json",
+            "https:///updates.json",
+            "updates.example/updates.json",
+        ] {
+            assert!(Config::new(bare.into(), &theirs).is_none(), "{bare}");
+        }
+        assert!(Config::new("https://updates.example/updates.json".into(), &theirs).is_some());
         // A query is kept, a fragment is not.
         let config = Config::new(format!("{URL}?channel=beta#top"), &theirs).unwrap();
         assert_eq!(config.url, format!("{URL}?channel=beta"));

@@ -8,12 +8,12 @@ The window keeps itself up to date. It looks for a later release, downloads it i
 - **A button at the foot of the rail**, bottom left, above the gear. It is one of the rail's icon buttons, so its name is its tooltip and its accessibility label:
   - "Update available" while the new version is being downloaded and checked. It shows as busy and does nothing when clicked.
   - "Relaunch to update" once the new version is verified and ready, marked with a dot. A click relaunches into it.
-- **A notice on Home** ("Update not installed") when the folder Isonomic is installed in cannot be written, a download cannot be kept on this machine, fails its check or cannot be unpacked, or the relaunch cannot replace the installed copy. It says which version and why, blocks nothing, and the window goes on running the version it started with. It is there while what it says holds, and goes when a release is staged or a relaunch begins. Network trouble is not said: the next check tries again.
+- **A notice on Home** ("Update not installed") when the folder Isonomic is installed in cannot be written, a download cannot be kept on this machine, fails its check or cannot be unpacked, or the relaunch cannot replace the installed copy. It says which version and why, blocks nothing, and the window goes on running the version it started with. It is there while what it says holds. It goes when a release is staged, when a relaunch begins, and when a check reads a feed that no longer has the release it is about for this machine (nothing later than what runs, the release withdrawn, or another one in its place); a failed click's stays while the staged release is still on offer. A check that could not read the feed changes nothing. Network trouble is not said: the next check tries again.
 - **A passing message over the window** when a click on "Relaunch to update" fails, with the same words as the notice, on whichever tab is open. Every failed click is said, also one that fails exactly as the one before. Only a failed click is: the updater marks the problem that answers a click (`State::failed_clicks`), and the button coming back and the reason arrive as one change. A problem a check finds in the background is Home's notice only, whether or not a click came before it. A click on a button that is out of date (nothing is ready any more) does nothing and says nothing.
 
 ## When it checks
 
-Ten seconds after the window opens, then every six hours while it runs (the window stays resident when closed).
+Ten seconds after the window opens, then every six hours while it runs (the window stays resident when closed). The six hours are by the clock on the wall, not time spent awake: the window looks at the clock once a minute, so a computer that slept past the time checks within a minute of waking.
 
 ## What is not downloaded twice
 
@@ -41,7 +41,7 @@ One place: the address approved releases are published at, which the release com
 
 Only a build that has all of:
 
-- a feed address and the signer's public key (`ISONOMIC_UPDATE_URL`, `ISONOMIC_UPDATE_KEY`), compiled in by the release, or set at run time for a test build that compiled none. What was compiled in is never replaced at run time;
+- a feed address and the signer's public key (`ISONOMIC_UPDATE_URL`, `ISONOMIC_UPDATE_KEY`), compiled in by the release, or set at run time for a test build that compiled none. What was compiled in is never replaced at run time The address names the feed's file (`https://host/folder/updates.json`): one with no path, or that ends in a slash, turns updates off, since the signature and the downloads are looked for beside that file;
 - a build number (`ISONOMIC_BUILD_NUMBER` at compile time); a build from a source tree has none;
 - an installed shape: the app bundle on macOS, a release folder (the programs with `LICENSE` beside them) on Linux and Windows.
 

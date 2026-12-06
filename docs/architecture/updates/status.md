@@ -2,6 +2,23 @@
 
 Newest first.
 
+## 2026-12-06 · A notice that outlived its release, a feed address with no file, checks by the clock (desktop #94)
+
+- **Home's notice stayed after its release was gone.** A check that found nothing later than what runs, or found the release withdrawn, left "Update not installed" on Home until a later release was staged. The state now says which release a problem is about (`State::about`), and a check that reads the feed drops a problem about any release the feed no longer has for this machine (`Updater::settle`). Kept on purpose: a release that is still listed and held back for a day keeps its notice, a failed click's notice stays while the staged release is still on offer, and a check that could not read the feed changes nothing.
+- **A feed address with no file found nothing, silently.** For `https://host` or `https://host?x=1` the download was looked for at `https://<file name>` and the signature at `https://host.sig`. `Config::new` now refuses an address without a path that ends in a file name, with "updates are off: the feed's address names no file" in the log. `Release::location` no longer builds an address on another server even if it is handed one.
+- **"Every six hours" was six hours awake.** A timer does not run while the computer sleeps. The loop now looks at the clock once a minute and checks when six hours have gone by on it (`crates/updates/src/schedule.rs`); six hours awake is enough too, so a clock set back cannot put a check off. Deviation from the first entry below: the period is by the clock on the wall.
+- **The joins in the window had no test.** `bin/isonomic-desktop/src/updates.rs` is now two small pieces that take what they call: `relaunch` (replace, then count the launch good and quit, only when replaced) and `join` (the button's click, and each state shown as it comes). `start` only puts the updater into them.
+- `State`, `Stage` and their changes moved to `crates/updates/src/state.rs`, the check loop to `schedule.rs`, to keep `lib.rs` small.
+- **Checked on Linux** (aarch64), new tests:
+  - `crates/updates/tests/notices.rs`: a refused release's notice through a held-back check and a check that cannot read the feed (stays), then withdrawn (gone, nothing new said); an install folder that cannot be written, then a feed with nothing later (gone); another release in the first one's place whose download does not arrive (gone); a failed click's notice through a check and a withdrawal while the staged copy is on offer (stays).
+  - `crates/updates/src/state.rs`, `schedule.rs`, `config.rs`, `feed.rs`: a problem goes with its release; due by the clock asleep or awake, and with the clock set back; eight shapes of address that name no file; where a download is for an address with no path.
+  - `bin/isonomic-desktop/src/updates/wiring.rs`, in an off-screen window: a click whose replace fails neither quits nor counts the launch good, one that replaces does both, once; the rail shows each state the updater sends, its button calls the click only when ready, a failed click's words and counts arrive whole, and a problem that is gone goes from the window.
+- **Still not run on a Mac.** One command, on the Intel MacBook Pro, from this checkout: `cargo test -p updates --test disk_image -- --ignored`. It makes a real disk image holding an ad-hoc signed app, stages and swaps it, and checks that an app changed after signing is refused; its whole output is what to bring back.
+- **Limits:**
+  - A check that falls due as the computer wakes may run before the network is back. It is logged and the next one is six hours on, as for any check that fails.
+  - The clock is looked at once a minute, so a check can be up to a minute late.
+  - A clock set forward brings the next check early, once.
+
 ## 2026-12-06 · One place to update from, and five more faults fixed (desktop #94)
 
 - **Updates come from the release address only.** New rule: a window updates from the one place approved releases are published, by a signed update manifest, and from nowhere else. What changed to hold it:
