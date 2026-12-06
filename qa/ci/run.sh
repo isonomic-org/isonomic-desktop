@@ -4,7 +4,7 @@
 #
 # One machine's desktop QA run, the same on Linux, macOS and Windows (bash).
 #
-#   QA_PACKAGES="shell xtask"   only these packages; "all" or empty: the workspace
+#   ISONOMIC_QA_PACKAGES="shell xtask"   only these packages; "all" or empty: the workspace
 #   run.sh <out dir>
 #
 # 1. The tests: cargo test, all features.
@@ -18,7 +18,7 @@ set -uo pipefail
 out=$(mkdir -p "$1" && cd "$1" && pwd)
 cd "$(dirname "$0")/../.."
 
-pkgs=${QA_PACKAGES:-all}
+pkgs=${ISONOMIC_QA_PACKAGES:-all}
 if [ "$pkgs" = all ] || [ -z "$pkgs" ]; then
   sel=(--workspace)
 else

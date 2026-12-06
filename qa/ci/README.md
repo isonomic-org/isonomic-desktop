@@ -7,7 +7,8 @@ and shares its machines and results bucket.
 
 | File | What it does |
 | --- | --- |
-| `plan.py` | Picks the packages a pull request changed, and the registered machines. |
+| `plan.sh` | The workflow's plan: whether to run, the packages and the machines. Reads every page of a pull request's changed files. |
+| `plan.py` | Picks the packages a list of changed paths touches, and the registered machines. |
 | `run.sh` | One machine's run: `cargo test`, the onboarding and Settings screenshot tests, and on a prepared Mac the app's self-check. Writes `status.md`. |
 | `store.sh` | Copies a job's output to the private results bucket under `runs/desktop/`. |
 | `machines.json` | The shared CI machines. Only entries marked `"registered": true` get jobs. |
@@ -21,11 +22,22 @@ and shares its machines and results bucket.
 | --- | --- | --- |
 | Nightly, 02:00 UTC | the workspace | every registered machine; GitHub's Linux or Windows machine for an OS with none registered |
 | By hand | the ones named, default all | every registered machine; GitHub's Linux and Windows machines too with "hosted" ticked |
-| Pull request | the ones it changed; all for a pin, lock file or manifest change; none for docs | the first registered machine, else GitHub's Linux machine |
-| Pull request that changes the QA set-up | the workspace | every registered machine and GitHub's Linux and Windows machines |
+| Pull request | the ones it changed; all for a pin, lock file or manifest change; none for docs | the first registered machine |
+| Pull request that changes the QA set-up | the workspace | every registered machine |
+
+A pull request never runs on GitHub's own Linux or Windows machines. The
+repository is private, so they use paid Actions minutes (Windows counts
+double) from a fixed monthly budget; the registered machines cost none. With
+no machine registered, a pull request's QA run tests nothing and says so in
+its plan. Only the short Plan and Report jobs use GitHub's Linux machine.
 
 GitHub's macOS machines are never used: they cost about ten times as much,
 and the CI Macs do that job.
+
+A pull request's changed files are read page by page and counted against
+the pull request's own total. If the list comes back short (it stops at a
+fixed number of files), the run tests the workspace on every registered
+machine.
 
 ## Set-up, as it stands
 
@@ -35,7 +47,7 @@ and the CI Macs do that job.
 2. **Write role.** `isonomic-desktop-qa-store` trusts the account's existing CI
    identity provider for this repository only (both subject formats) and may
    write only `runs/desktop/*`. The workflow names it by default; the
-   repository variable `QA_STORE_ROLE` overrides it. Jobs on the CI machines
+   repository variable `ISONOMIC_QA_STORE_ROLE` overrides it. Jobs on the CI machines
    can also use the machines' own instance role.
 3. **Machines.** The machines that already run Isonomic UI's checks:
    `mac2-m1`, `mac-m4`, `linux-x64`, `linux-arm64` and `windows-x64`. Each gets a
@@ -48,7 +60,10 @@ and the CI Macs do that job.
    runners restart themselves and have 16 GB of swap, so a large link waits
    instead of being stopped for memory. `mac1-intel` (the Intel Mac) was set
    up at launch by `bootstrap-mac.sh`, proved green, then released to save
-   its daily cost; relaunch it with that script for an Intel run.
+   its daily cost; relaunch it with that script for an Intel run. The script
+   stops at the first failed step: `/var/log/isonomic-bootstrap.done` means
+   the whole set-up finished, `/var/log/isonomic-bootstrap.failed` names the
+   line that did not.
 4. **Deploy keys.** The jobs use the same secrets as the `ci` workflow:
    `SDK_DEPLOY_KEY`, `UI_DEPLOY_KEY`, `CHAT_DEPLOY_KEY`, `HARNESS_DEPLOY_KEY`.
    The harness key is kept in the job's temporary folder, never in the

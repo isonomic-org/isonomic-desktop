@@ -2,6 +2,24 @@
 
 Newest first.
 
+## 2026-12-06 · Desktop QA on Windows: run on the Windows machine; pull requests keep to registered machines
+
+- **Run on Windows:** run 47626953484, on commit 3de8897 (this branch before this entry's changes, which touch no Rust code). On the registered `windows-x64` machine all 210 tests passed in 141 s, among them:
+  - `the_connector_reaches_the_engine_pipe` (`engine-link/tests/connector.rs`, through `LinkConfig::engine_connector`'s pipe path);
+  - `an_engine_that_is_missing_or_dies_on_start_says_why` and `the_socket_and_the_engine_binary_come_from_plain_inputs` (`tests/link.rs`, the `.cmd` engine and the drive roots);
+  - `settings_survive_a_reopen_and_stay_per_app`, the one to watch;
+  - `the_place_is_cut_to_its_crate_however_the_path_is_written`, and the xtask tests.
+  - The screenshot tests skipped as expected ("no headless renderer here"), 0 screenshots. Results: `s3://isonomic-ui-parity/runs/desktop/2026-12-06/47626953484-1/windows-x64/`.
+  - The same run passed on `linux-x64`, `linux-arm64`, `mac2-m1`, `mac-m4` and on GitHub's Linux and Windows machines.
+- **What changed, from review:**
+  - A pull request never runs on GitHub's own Linux or Windows machines, not even one that changes the QA set-up: the repository is private and those minutes are paid. It runs on registered machines only. The workflow's comment that called them free is corrected. Nightly and by-hand runs still fall back to them for an OS with no registered machine.
+  - The plan moved from the workflow into `qa/ci/plan.sh`. It reads every page of the changed files and checks the count against the pull request's total; a short list tests the workspace on every registered machine.
+  - Every variable the QA set-up defines has the `ISONOMIC_` prefix: `ISONOMIC_QA_PACKAGES`, `ISONOMIC_QA_STORE_BUCKET`, `_REGION`, `_ROLE`, `ISONOMIC_QA_PYTHON`, and the plan's and the sibling checkout's own. No repository variable was set under the old names.
+  - `qa/ci/bootstrap-mac.sh` stops at the first failed step with a non-zero exit and writes `isonomic-bootstrap.failed`; the done marker means the whole set-up finished.
+- **Checked:** Linux arm64, toolchain 1.98: fmt, clippy with `-D warnings`, and all 206 tests pass. `plan.sh` was run for each event against a stand-in for the API: a pull request always plans no GitHub machine.
+- **Not checked here:** `plan.sh` inside a real run and the renamed variables on each machine; this pull request's own QA run does both, on the registered machines. `bootstrap-mac.sh` was not run: no Mac was launched.
+- **Deviation:** `ONBOARDING_SHOTS` and `SETTINGS_SHOTS`, read by tests already on main, keep their names here; renaming them is a separate change.
+
 ## 2026-12-06 · Desktop QA on Windows: a second read of every test, before the first CI run
 
 - **Where it stands:** the branch has main, SDK ff492ce (#75, the pipe transport) and Chat 88b68fb. SDK main is still ff492ce. Chat main (ba3fb78) still pins harness 67c2c14, so the harness patch in `Cargo.toml` stays.

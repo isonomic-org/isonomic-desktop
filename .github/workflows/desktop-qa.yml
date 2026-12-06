@@ -5,17 +5,19 @@
 # - nightly at 02:00 UTC: the whole workspace on every machine;
 # - by hand (Actions > Desktop QA > Run workflow): the packages you name;
 # - on pull requests from this repository: only the packages the pull request
-#   changed (qa/ci/plan.py), on one machine. Forks never run here. A pull
-#   request that changes the QA set-up itself runs on every registered machine
-#   and on GitHub's Linux and Windows machines, as a proof of the set-up.
+#   changed (qa/ci/plan.sh), on one registered machine. Forks never run here.
+#   A pull request that changes the QA set-up itself runs on every registered
+#   machine, as a proof of the set-up.
 #
 # Where it runs
 # - The shared CI machines in qa/ci/machines.json that are marked registered.
 #   They are the same machines that run Isonomic UI's checks, each with a
 #   second runner for this repository, so they cost no Actions minutes.
-# - GitHub's Linux machine while no Linux CI machine is registered, and
-#   GitHub's Windows machine while no Windows CI machine is registered. Both
-#   cost nothing for a public repository. Never GitHub's macOS machines.
+# - GitHub's own Linux and Windows machines never run for a pull request:
+#   this repository is private, so they use paid Actions minutes (Windows
+#   counts double). They run only nightly or by hand for an OS with no
+#   registered machine, or by hand with "hosted" ticked. Never GitHub's macOS
+#   machines. Plan and Report are a few seconds each on GitHub's Linux machine.
 #
 # Where results go
 # - Every job copies its output to the private results bucket (qa/ci/store.sh),
@@ -33,7 +35,7 @@ on:
         description: "Package names separated by spaces, or all"
         default: "all"
       hosted:
-        description: "Also run on GitHub's Linux and Windows machines"
+        description: "Also run on GitHub's Linux and Windows machines (paid minutes)"
         type: boolean
         default: false
   pull_request:
@@ -59,9 +61,66 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  QA_STORE_BUCKET: ${{ vars.QA_STORE_BUCKET || 'isonomic-ui-parity' }}
-  QA_STORE_REGION: ${{ vars.QA_STORE_REGION || 'us-east-1' }}
-  QA_STORE_ROLE: ${{ vars.QA_STORE_ROLE || 'arn:aws:iam::812132984916:role/isonomic-desktop-qa-store' }}
+  ISONOMIC_QA_STORE_BUCKET: ${{ vars.ISONOMIC_QA_STORE_BUCKET || 'isonomic-ui-parity' }}
+  ISONOMIC_QA_STORE_REGION: ${{ vars.ISONOMIC_QA_STORE_REGION || 'us-east-1' }}
+  ISONOMIC_QA_STORE_ROLE: ${{ vars.ISONOMIC_QA_STORE_ROLE || 'arn:aws:iam::812132984916:role/isonomic-desktop-qa-store' }}
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      packages: ${{ steps.plan.outputs.packages }}
+      hosted: ${{ steps.plan.outputs.hosted }}
+      machines: ${{ steps.plan.outputs.machines }}
+      prefix: ${{ steps.plan.outputs.prefix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISONOMIC_QA_EVENT: ${{ github.event_name }}
+          ISONOMIC_QA_PR: ${{ github.event.pull_request.number }}
+          ISONOMIC_QA_SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+          ISONOMIC_QA_PACKAGES: ${{ inputs.packages }}
+          ISONOMIC_QA_HOSTED: ${{ inputs.hosted }}
+        run: qa/ci/plan.sh >> "$GITHUB_OUTPUT"
+
+  hosted:
+        description: "Also run on GitHub's Linux and Windows machines (paid minutes)"
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - "crates/**"
+      - "bin/**"
+      - "xtask/**"
+      - "assets/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "SDK_REF"
+      - "CHAT_REF"
+      - "qa/ci/**"
+      - ".github/workflows/desktop-qa.yml"
+      - ".github/actions/siblings/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-qa-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  ISONOMIC_QA_STORE_BUCKET: ${{ vars.ISONOMIC_QA_STORE_BUCKET || 'isonomic-ui-parity' }}
+  ISONOMIC_QA_STORE_REGION: ${{ vars.ISONOMIC_QA_STORE_REGION || 'us-east-1' }}
+  ISONOMIC_QA_STORE_ROLE: ${{ vars.ISONOMIC_QA_STORE_ROLE || 'arn:aws:iam::812132984916:role/isonomic-desktop-qa-store' }}
 
 jobs:
   plan:
@@ -128,7 +187,10 @@ jobs:
   hosted:
     name: GitHub ${{ matrix.os }}
     needs: plan
-    if: needs.plan.outputs.run == 'true' && needs.plan.outputs.hosted != '[]'
+    # Paid minutes: never for a pull request, whatever the plan says.
+    if: >-
+      github.event_name != 'pull_request' && needs.plan.outputs.run == 'true'
+      && needs.plan.outputs.hosted != '[]'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     permissions:
@@ -158,7 +220,7 @@ jobs:
           harness-key: ${{ secrets.HARNESS_DEPLOY_KEY }}
       - name: Windows Python
         if: runner.os == 'Windows'
-        run: echo "PYTHON=python" >> "$GITHUB_ENV"
+        run: echo "ISONOMIC_QA_PYTHON=python" >> "$GITHUB_ENV"
       - name: Linux system libraries
         if: runner.os == 'Linux'
         run: |
@@ -175,7 +237,7 @@ jobs:
           key: desktop-qa
       - name: Tests and UI checks
         env:
-          QA_PACKAGES: ${{ needs.plan.outputs.packages }}
+          ISONOMIC_QA_PACKAGES: ${{ needs.plan.outputs.packages }}
         run: |
           code=0
           qa/ci/run.sh qa-out || code=$?
@@ -225,7 +287,7 @@ jobs:
           harness-key: ${{ secrets.HARNESS_DEPLOY_KEY }}
       - name: Windows Python
         if: runner.os == 'Windows'
-        run: echo "PYTHON=python" >> "$GITHUB_ENV"
+        run: echo "ISONOMIC_QA_PYTHON=python" >> "$GITHUB_ENV"
       - name: Mac rustup on the path
         # The CI Macs install rustup with their package manager, which keeps
         # the rustc and cargo commands beside rustup, not in ~/.cargo/bin.
@@ -239,7 +301,7 @@ jobs:
           toolchain: "1.98"
       - name: Tests and UI checks
         env:
-          QA_PACKAGES: ${{ needs.plan.outputs.packages }}
+          ISONOMIC_QA_PACKAGES: ${{ needs.plan.outputs.packages }}
         run: |
           code=0
           qa/ci/run.sh qa-out || code=$?
@@ -283,7 +345,7 @@ jobs:
             echo "# Desktop QA, run $GITHUB_RUN_ID"
             echo
             echo "Packages: ${{ needs.plan.outputs.packages }}"
-            echo "Full results: s3://$QA_STORE_BUCKET/runs/desktop/${{ needs.plan.outputs.prefix }}/"
+            echo "Full results: s3://$ISONOMIC_QA_STORE_BUCKET/runs/desktop/${{ needs.plan.outputs.prefix }}/"
             for d in all/*/; do
               [ -f "$d/status.md" ] || continue
               echo
