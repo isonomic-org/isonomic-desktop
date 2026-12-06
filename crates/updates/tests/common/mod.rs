@@ -8,8 +8,8 @@
 #![allow(dead_code)]
 
 use std::collections::HashMap;
-use std::io::{BufRead as _, BufReader, Write as _};
-use std::net::TcpListener;
+use std::io::{BufRead as _, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex};
@@ -35,44 +35,66 @@ pub struct Site {
     pub signing_key: String,
 }
 
+/// A connection the server reads a request from and answers on.
+pub trait Wire: Read + Write {}
+impl<T: Read + Write> Wire for T {}
+
+/// Read one GET from `wire` and answer it from `routes`.
+fn answer(wire: &mut dyn Wire, routes: &Mutex<HashMap<String, Route>>, asked: &Mutex<Vec<String>>) {
+    let mut reader = BufReader::new(&mut *wire);
+    let mut request = String::new();
+    if reader.read_line(&mut request).is_err() {
+        return;
+    }
+    let mut line = String::new();
+    while reader.read_line(&mut line).is_ok() && !line.trim_end().is_empty() {
+        line.clear();
+    }
+    drop(reader);
+    let path = request.split(' ').nth(1).unwrap_or("").to_string();
+    asked.lock().unwrap().push(path.clone());
+    let route = routes.lock().unwrap().get(&path).cloned();
+    let _ = match route {
+        Some(Route::Body(body)) => write!(
+            wire,
+            "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+            body.len()
+        )
+        .and_then(|()| wire.write_all(&body)),
+        Some(Route::RedirectTo(to)) => write!(
+            wire,
+            "HTTP/1.1 302 Found\r\nlocation: {to}\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
+        ),
+        None => write!(
+            wire,
+            "HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
+        ),
+    };
+    let _ = wire.flush();
+}
+
 impl Site {
+    /// A plain-HTTP server on the loopback.
     pub fn start() -> Self {
+        Self::start_over("http", |stream| Some(Box::new(stream)))
+    }
+
+    /// A server on the loopback reached by `scheme`, where `wire` turns
+    /// each connection into what requests are read from.
+    pub fn start_over(
+        scheme: &str,
+        wire: impl Fn(TcpStream) -> Option<Box<dyn Wire>> + Send + 'static,
+    ) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let base = format!("http://{}", listener.local_addr().unwrap());
+        let base = format!("{scheme}://{}", listener.local_addr().unwrap());
         let routes: Arc<Mutex<HashMap<String, Route>>> = Arc::default();
         let asked: Arc<Mutex<Vec<String>>> = Arc::default();
         let (served, seen) = (Arc::clone(&routes), Arc::clone(&asked));
         std::thread::spawn(move || {
             for stream in listener.incoming().flatten() {
-                let mut reader = BufReader::new(stream.try_clone().unwrap());
-                let mut request = String::new();
-                if reader.read_line(&mut request).is_err() {
-                    continue;
+                if let Some(mut wire) = wire(stream) {
+                    answer(&mut *wire, &served, &seen);
                 }
-                let mut line = String::new();
-                while reader.read_line(&mut line).is_ok() && !line.trim_end().is_empty() {
-                    line.clear();
-                }
-                let path = request.split(' ').nth(1).unwrap_or("").to_string();
-                seen.lock().unwrap().push(path.clone());
-                let route = served.lock().unwrap().get(&path).cloned();
-                let mut stream = stream;
-                let _ = match route {
-                    Some(Route::Body(body)) => write!(
-                        stream,
-                        "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
-                        body.len()
-                    )
-                    .and_then(|()| stream.write_all(&body)),
-                    Some(Route::RedirectTo(to)) => write!(
-                        stream,
-                        "HTTP/1.1 302 Found\r\nlocation: {to}\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
-                    ),
-                    None => write!(
-                        stream,
-                        "HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
-                    ),
-                };
             }
         });
         Self {
@@ -126,16 +148,40 @@ impl Site {
         current: (&str, &str),
         capsule: &Path,
     ) -> Arc<Updater> {
+        let source = Arc::new(updates::fetch::Http);
+        self.updater_with(self.feed_url(), source, install, current, capsule)
+    }
+
+    /// The same, told the feed's address as `url` and fetching through
+    /// `source`.
+    pub fn updater_with(
+        &self,
+        url: String,
+        source: Arc<dyn updates::fetch::Source>,
+        install: &Install,
+        current: (&str, &str),
+        capsule: &Path,
+    ) -> Arc<Updater> {
         let key = verify::public_key_of(&self.signing_key).unwrap();
         Updater::new(
-            Config::new(self.feed_url(), &key).unwrap(),
-            Arc::new(updates::fetch::Http),
+            Config::new(url, &key).unwrap(),
+            source,
             install.clone(),
             Version::parse(current.0, current.1).unwrap(),
             linux(),
             &capsule.join("updates"),
         )
     }
+}
+
+/// A day goes by for the note of a refused release in `capsule`.
+pub fn a_day_passes(capsule: &Path) {
+    let note = capsule.join("updates").join(updates::refused::NOTE);
+    let text = std::fs::read_to_string(&note).unwrap();
+    let mut value: Value = serde_json::from_str(&text).unwrap();
+    let at = value["at"].as_u64().unwrap();
+    value["at"] = json!(at - updates::refused::RETRY_AFTER.as_secs());
+    std::fs::write(&note, value.to_string()).unwrap();
 }
 
 pub fn linux() -> Machine {
@@ -180,9 +226,15 @@ pub struct Package {
 /// build does: one folder in a `.tar.gz`, and a manifest of its size and
 /// SHA-256.
 pub fn package(dir: &Path, version: &str, build: &str) -> Package {
+    package_of(dir, version, build, release_folder)
+}
+
+/// The same, with the folder's files written by `fill`, given the folder
+/// and the release's label.
+pub fn package_of(dir: &Path, version: &str, build: &str, fill: impl Fn(&Path, &str)) -> Package {
     let stem = format!("Isonomic-{version}-{build}-linux-x86_64");
     let stage = dir.join("stage");
-    release_folder(&stage.join(&stem), &format!("{version} ({build})"));
+    fill(&stage.join(&stem), &format!("{version} ({build})"));
     let file = format!("{stem}.tar.gz");
     let archive = dir.join(&file);
     let made = Command::new("tar")

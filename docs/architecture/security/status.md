@@ -15,6 +15,7 @@ Newest first.
 | `ISONOMIC_UPDATE_URL` | Names the feed's address | Stays for test builds; the feed must still carry the compiled key's signature |
 | `ISONOMIC_UPDATE_KEY` | The key a feed is checked with | Read only by a build that compiled none in, so a release cannot be pointed at a feed someone else signed |
 
+- **Certificates.** Fetches trust the system's certificates. A test on Linux serves the feed over TLS on the loopback and checks that a server with an untrusted certificate is read from not at all. Like every program that uses the system's certificates, the window honours `SSL_CERT_FILE`; that widens who can serve a feed, never whose signature it must carry.
 - **Not claimed:** protection from someone who can already write to the folder Isonomic is installed in, where the update is staged; they could replace the app itself.
 - **Open:** the Mac check is the app's signature, not its notarization. An ad-hoc signed build verifies too, so until releases are signed with a Developer ID the feed's signature is the only proof of origin.
 

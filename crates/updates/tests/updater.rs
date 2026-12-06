@@ -12,7 +12,7 @@ mod common;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use common::{installed, installed_label, package, Route, Site};
+use common::{a_day_passes, installed, installed_label, package, Route, Site};
 use updates::fetch::{FetchError, Http, Source as _};
 use updates::{Stage, State};
 
@@ -179,30 +179,48 @@ fn a_download_that_differs_from_the_signed_feed_is_refused_and_said() {
     block_on(updater.round());
     let refused = state(&updater);
     assert_eq!(refused.stage, Stage::UpToDate);
-    let said = refused.problem.unwrap();
+    let said = refused.problem.clone().unwrap();
     assert!(
         said.contains("0.9.1 (231)") && said.contains("SHA-256"),
         "{said}"
     );
     assert_eq!(install.staged(), None);
-    assert!(!dir.path().join("updates").exists());
+    // The download is not kept; only the note of what was refused is.
+    let kept: Vec<_> = std::fs::read_dir(dir.path().join("updates"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(kept, [updates::refused::NOTE]);
     assert!(updater.relaunch(1).is_err());
     assert_eq!(installed_label(&install), "0.9.0 (225)");
 
-    // Longer than the feed lists: stopped, not kept.
+    // The next checks, and the next launch, do not fetch it again, and
+    // say nothing more.
+    block_on(updater.round());
+    block_on(site.updater(&install, ("0.9.0", "225"), dir.path()).round());
+    assert_eq!(site.asked(&archive), 1);
+    assert_eq!(state(&updater), refused);
+
+    // A day on it is tried once more. Longer than the feed lists:
+    // stopped, not kept.
+    a_day_passes(dir.path());
     bytes.extend_from_slice(&[0; 4096]);
     site.serve(&archive, Route::Body(bytes));
     block_on(updater.round());
-    assert!(state(&updater)
-        .problem
-        .unwrap()
-        .contains("more than expected"));
+    assert_eq!(site.asked(&archive), 2);
+    let said = state(&updater).problem.unwrap();
+    assert!(said.contains("more than expected"), "{said}");
+    assert_eq!(state(&updater).problems, 2);
     assert_eq!(install.staged(), None);
 
-    // The right file, at the next check, is taken.
+    // The right file, when it is next tried, is taken: nothing is wrong
+    // any more, and nothing is held back.
+    a_day_passes(dir.path());
     site.release(&new);
     block_on(updater.round());
-    assert_eq!(state(&updater).stage, Stage::Ready);
+    let ready = state(&updater);
+    assert_eq!((ready.stage, ready.problem), (Stage::Ready, None));
+    assert!(!dir.path().join("updates").exists());
 }
 
 #[test]

@@ -18,4 +18,5 @@ sha2.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]
+rustls.workspace = true
 tempfile.workspace = true

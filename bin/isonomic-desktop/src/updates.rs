@@ -34,6 +34,7 @@ fn status(state: &State) -> UpdateStatus {
         },
         version: state.version.clone(),
         problem: state.problem.clone(),
+        problems: state.problems,
     }
 }
 
@@ -131,6 +132,7 @@ mod tests {
             stage,
             version: "0.9.1 (231)".into(),
             problem: None,
+            problems: 0,
         };
         assert_eq!(status(&State::default()), UpdateStatus::default());
         assert_eq!(status(&State::default()).label(), None);
@@ -147,8 +149,11 @@ mod tests {
         );
         let failed = State {
             problem: Some("it broke".into()),
+            problems: 2,
             ..State::default()
         };
         assert_eq!(status(&failed).problem.as_deref(), Some("it broke"));
+        // The same words said again are told apart by their count.
+        assert_eq!(status(&failed).problems, 2);
     }
 }

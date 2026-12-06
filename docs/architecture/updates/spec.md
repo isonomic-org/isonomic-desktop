@@ -8,11 +8,24 @@ The window keeps itself up to date. It looks for a later release, downloads it i
 - **A button at the foot of the rail**, bottom left, above the gear. It is one of the rail's icon buttons, so its name is its tooltip and its accessibility label:
   - "Update available" while the new version is being downloaded and checked. It shows as busy and does nothing when clicked.
   - "Relaunch to update" once the new version is verified and ready, marked with a dot. A click relaunches into it.
-- **A notice on Home** ("Update not installed") when a download fails its check, cannot be unpacked, or the relaunch cannot replace the installed copy. It says which version and why, blocks nothing, and the window goes on running the version it started with. Network trouble is not said: the next check tries again.
+- **A notice on Home** ("Update not installed") when the folder Isonomic is installed in cannot be written, a download fails its check or cannot be unpacked, or the relaunch cannot replace the installed copy. It says which version and why, blocks nothing, and the window goes on running the version it started with. It is there while what it says holds, and goes when a release is staged or a relaunch begins. Network trouble is not said: the next check tries again.
+- **A passing message over the window** when a click on "Relaunch to update" fails, with the same words as the notice, on whichever tab is open. Every failed click is said, also one that fails exactly as the one before.
 
 ## When it checks
 
 Ten seconds after the window opens, then every six hours while it runs (the window stays resident when closed).
+
+## What is not downloaded twice
+
+A release is downloaded only when it can be put to use:
+
+- **The install folder is tried first.** Before a download the window makes its staging folder and writes to it. If it cannot (a standard account and an app in `/Applications`, a folder owned by another account), nothing is downloaded and Home says the release is available but cannot be installed here. The window says it once while it stays open and tries the folder again at every check.
+- **A refused release is left alone for a day.** A download whose size or SHA-256 is wrong, that cannot be unpacked, or whose app signature does not verify is noted in the Capsule's `updates` folder (`refused.json`: the release, its SHA-256, when, why). That release is not downloaded again for 24 hours, by this window or the next launch, and nothing more is said about it. After a day it is tried once more. A release with another SHA-256 is not held back.
+- **A staged release is never downloaded again**, at later checks or later launches.
+
+## The click and a check in flight
+
+A periodic check can be under way when the person clicks. From the click on, the relaunch has the staged copy: a check in flight no longer changes what the button shows, downloads nothing more, and stages nothing over the copy being put in place. If the relaunch fails, checks go on as before.
 
 ## Which builds update
 
@@ -49,7 +62,7 @@ One JSON document, `updates.json`, published with the downloads:
 - **An entry is a release manifest**: the JSON file the release build already writes beside each download, unchanged. The Mac's manifest names no system; it gains `"os": "macos"`.
 - **Optional fields:** `url` (where the file is, when it is not beside the feed), `minimum_macos`. Unknown fields are ignored and an entry that cannot be read is skipped, so a later feed can say more.
 - **Which entry is taken:** the newest one for this system and architecture whose version, then build number, is later than what runs, and whose minimum system this machine meets. Never an older or equal one.
-- **`updates.json.sig`**, beside it: the Ed25519 signature of the feed's exact bytes, in hex.
+- **`updates.json.sig`**, beside it: the Ed25519 signature of the feed's exact bytes, in hex. Its address is the feed's with `.sig` after the path: a query on the feed's address is sent with both (`updates.json?x=1` and `updates.json.sig?x=1`), and a fragment with neither.
 - **Made by** `cargo xtask update-feed <folder>...` from the release artifacts' folders; it signs when `ISONOMIC_UPDATE_SIGNING_KEY` is set. `cargo xtask update-key <file>` makes a key pair.
 
 ## What is checked before the button shows
@@ -59,7 +72,7 @@ One JSON document, `updates.json`, published with the downloads:
 3. The file on disk: its size and SHA-256 against the signed feed.
 4. The unpacked copy: it holds the window's program; on macOS the app's code signature verifies.
 
-Addresses are HTTPS (plain HTTP only to this machine, for a test server); a redirect is followed only to an address that is itself allowed.
+Addresses are HTTPS (plain HTTP only to this machine, for a test server), with the system's trusted certificates. A redirect is followed, up to five times, only to an address that is itself allowed: a whole address, another server by the same scheme (`//files.example/a`), or a path on the same server.
 
 ## How the new version takes the old one's place
 

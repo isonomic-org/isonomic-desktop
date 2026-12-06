@@ -2,6 +2,24 @@
 
 Newest first.
 
+## 2026-12-06 · Five faults in the first build of updates, fixed (desktop #94)
+
+- **A release that cannot be staged was downloaded in full at every check and every launch.** Now the install folder is tried before the download (`Install::can_stage`), and a release refused after its download is noted in the Capsule's `updates/refused.json` and left alone for a day (`crates/updates/src/refused.rs`). The wording when the folder cannot be written is new: "Isonomic 0.9.1 (231) is available but cannot be installed here: …".
+- **A check in flight at the click could undo the relaunch**: the button re-armed while the window was quitting, or the staged copy was deleted before it was put in place. Now a round changes the state only through `Updater::offer`, which never writes over `Relaunching`; it looks again after reading the feed; `prepare` stages nothing once the relaunch has begun; and `relaunch` holds the install's lock from before the state changes until the swap is done.
+- **A second failure in the same words showed nothing.** The state now counts problems said (`State::problems`), and a problem is cleared when a release is staged or a relaunch begins. Home's notice follows the problem (`HomeTab::replace_notice`), and a failed click is also said in a passing message over the window, each time.
+- **A feed address with a query never found its signature** (`updates.json?x=1.sig`). `feed::signature_location` puts `.sig` after the path; a fragment is dropped from the configured address.
+- **A redirect to `//other.example/a` was fetched as a path on the same server.** It now leads to that server by the same scheme. A relative address with `://` inside its query is no longer taken for a whole address.
+- **Checked on Linux** (aarch64), new tests:
+  - `crates/updates/tests/rounds.rs`: an install folder that cannot be written, over three rounds and a second launch, with no download; a release that cannot be unpacked, downloaded once, then again only a day on; the click landing while the feed is read, and while a later release downloads; a relaunch failing twice in the same words; a feed address with a query and a fragment.
+  - `crates/updates/tests/https.rs` (Linux): a TLS server on the loopback with a certificate made for the test and added to the trusted ones. The feed, a download, redirects to a path, to another server by the same scheme and to a whole address, a redirect to plain HTTP refused, a whole round of the updater over HTTPS, and a server with an untrusted certificate, from which nothing is read.
+  - `crates/updates/tests/disk_image.rs`: the Mac's disk-image steps in order (attach, copy under the installed app's name, verify the signature, detach whatever happened) with stand-ins for the three system tools that check the arguments they are given; an app whose signature fails, an image with no app, a file that is not an image.
+  - `crates/shell/tests/updates.rs`: the notice goes when the problem does; a click that fails twice in the same words is said twice; a background failure passes nothing over the window.
+- **Still not run: the Mac's real tools and the Windows waiter.** `disk_image.rs` has a second test for a Mac, off by default because it attaches a disk image: `cargo test -p updates --test disk_image -- --ignored` makes a real image holding an ad-hoc signed app, stages and swaps it, and checks that an app changed after signing is refused. It has not been run. The Windows waiter is still covered only by the command it builds.
+- **Limits that follow from the fixes:**
+  - A refusal that was passing (a full disk while unpacking) also waits a day.
+  - The HTTPS test needs the system's `openssl` to make its certificate, so it runs on Linux only.
+  - `Install::with_tools` exists so the disk-image steps can be run with stand-ins; the window never calls it.
+
 ## 2026-12-06 · Built: check, download, verify, the rail's button, relaunch (desktop #94)
 
 - **What:** everything in `spec.md`. A window with a feed address and key checks ten seconds after it opens and every six hours, downloads a later release into the Capsule's `updates` folder, verifies it, stages it beside the installed copy and shows the button; a click swaps it in and relaunches.
@@ -23,7 +41,7 @@ Newest first.
 **Deviations and limits:**
 
 - **The button is an icon.** The rail is 56 px wide and holds icon buttons only, so "Update available" and "Relaunch to update" are the button's tooltip and accessibility label, not text on it.
-- **The Mac app must be in a folder the person can write.** In `/Applications` that is any administrator. Elsewhere Home says the update was not installed; the window does not ask for a password.
+- **The Mac app must be in a folder the person can write.** In `/Applications` that is any administrator. Elsewhere Home says the update cannot be installed here, and nothing is downloaded; the window does not ask for a password.
 - **No way back.** If the new version does not start, the old one is in `.isonomic-update/old` until the next successful launch removes it; nothing restores it by itself.
 - **A download is not resumed.** One that breaks starts again at the next check.
 - **Files the new release no longer ships stay** in a Linux or Windows folder; only what the new folder holds is replaced.

@@ -4,6 +4,12 @@ Newest first.
 
 Older entries: `history-8.md`, then `history-7.md`, then `history-6.md`, then `history-5.md`, `history-4.md`, `history-3.md`, `history-2.md` and `history.md`.
 
+## 2026-12-06 · A failed update click is said every time (desktop #94)
+
+- **What:** Home's "Update not installed" notice now follows the updater's problem: it is there while the problem holds and goes when a release is staged or a relaunch begins (`HomeTab::replace_notice`). A click on "Relaunch to update" that fails is also said in a passing message over the window, on whichever tab is open, each time it fails, the same words or not.
+- **Why:** the notice was shown once per wording, so a second identical failure left the button going busy and coming back with nothing said.
+- **Checked.** `crates/shell/tests/updates.rs` (four tests).
+
 ## 2026-12-06 · The rail has an update button at its foot (desktop #94)
 
 - **What:** while a later release is being downloaded the foot of the rail shows a busy icon button named "Update available"; once it is verified the button is named "Relaunch to update", carries a dot, and a click relaunches into the new version. It sits above the gear, at the bottom left of the window. Something that went wrong is a notice on Home, "Update not installed".

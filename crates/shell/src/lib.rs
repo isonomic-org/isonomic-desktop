@@ -448,6 +448,7 @@ impl Render for Shell {
                 reports.update(cx, |r, cx| r.review(window, cx));
             });
         }
+        self.tell_update_failure(window, cx);
         // A rail button that takes keyboard focus is scrolled into view,
         // which GPUI and Isonomic UI don't do on their own.
         let focused = self

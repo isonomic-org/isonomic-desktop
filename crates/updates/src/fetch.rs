@@ -4,7 +4,7 @@
 //! Fetching over HTTPS: the feed and its signature into memory, a download
 //! onto disk. Plain HTTP is allowed to this machine only, for a local test
 //! server. A redirect is followed a few times, and only to an address that
-//! is itself allowed.
+//! is itself allowed. The certificates trusted are the system's.
 
 use std::future::Future;
 use std::io::Write as _;
@@ -173,19 +173,32 @@ async fn open(url: &str) -> Result<Response<Incoming>, FetchError> {
     Err(FetchError::Network("too many redirects".into()))
 }
 
-/// Where a redirect from `url` to `location` leads: a whole address, or a
-/// path on the same server. Anything else is not followed.
+/// Where a redirect from `url` to `location` leads:
+///
+/// - a whole address (`https://files.example/a`): there;
+/// - another server by the same scheme (`//files.example/a`): there;
+/// - a path (`/v2/a`): on the same server.
+///
+/// Anything else is not followed.
 fn redirected(url: &str, location: &str) -> Option<String> {
-    if location.contains("://") {
-        return Some(location.to_string());
+    let scheme_end = url.find("://")?;
+    if let Some(rest) = location.strip_prefix("//") {
+        return Some(format!("{}://{rest}", &url[..scheme_end]));
     }
-    let scheme_end = url.find("://")? + 3;
-    let host_end = url[scheme_end..]
-        .find('/')
-        .map_or(url.len(), |slash| scheme_end + slash);
-    location
-        .starts_with('/')
-        .then(|| format!("{}{location}", &url[..host_end]))
+    if location.starts_with('/') {
+        let host_from = scheme_end + 3;
+        let host_end = url[host_from..]
+            .find('/')
+            .map_or(url.len(), |slash| host_from + slash);
+        return Some(format!("{}{location}", &url[..host_end]));
+    }
+    // A scheme, not a "://" somewhere later in a relative address.
+    let (scheme, _) = location.split_once("://")?;
+    let named = !scheme.is_empty()
+        && scheme
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'));
+    named.then(|| location.to_string())
 }
 
 #[cfg(test)]
@@ -207,7 +220,23 @@ mod tests {
             redirected("https://updates.example", "/a").as_deref(),
             Some("https://updates.example/a")
         );
+        // Another server, by the scheme this one was asked with.
+        assert_eq!(
+            redirected(from, "//files.example/a").as_deref(),
+            Some("https://files.example/a")
+        );
+        assert_eq!(
+            redirected("http://127.0.0.1:8000/a", "//localhost:8000/b").as_deref(),
+            Some("http://localhost:8000/b")
+        );
+        // An address inside a path's query is not where the redirect leads.
+        assert_eq!(
+            redirected(from, "/a?next=https://other.example/b").as_deref(),
+            Some("https://updates.example/a?next=https://other.example/b")
+        );
         assert_eq!(redirected(from, "a"), None);
+        assert_eq!(redirected(from, "a?next=https://other.example/b"), None);
+        assert_eq!(redirected(from, "://files.example/a"), None);
     }
 
     #[test]

@@ -10,9 +10,13 @@
 //! | being relaunched into | busy | "Relaunch to update" |
 //!
 //! With nothing newer there is no button. Its name is its tooltip and its
-//! accessibility label, as for every button on the rail. Something that
-//! went wrong is a notice on Home: it stops nothing, and the window goes
-//! on running the version it started with.
+//! accessibility label, as for every button on the rail.
+//!
+//! Something that went wrong is a notice on Home for as long as it holds:
+//! it stops nothing, and the window goes on running the version it
+//! started with. A click that fails is also said where the person is, in
+//! a passing message over whichever tab is open, every time it fails:
+//! the button never just goes busy and comes back.
 //!
 //! The shell knows nothing of feeds, downloads or files: the window tells
 //! it the status ([`Shell::set_update`]) and what a click does
@@ -22,10 +26,11 @@ use std::rc::Rc;
 
 use ui::component::badge::Badge;
 use ui::component::button::{Button, ButtonVariants as _};
-use ui::component::{Icon, Sizable as _};
+use ui::component::notification::Notification;
+use ui::component::{Icon, Sizable as _, WindowExt as _};
 use ui::{
     div, tokens, AnyElement, App, Context, InteractiveElement as _, IntoElement,
-    ParentElement as _, Styled as _, TestSupportExt as _,
+    ParentElement as _, Styled as _, TestSupportExt as _, Window,
 };
 
 use crate::Shell;
@@ -57,8 +62,11 @@ pub struct UpdateStatus {
     pub stage: UpdateStage,
     /// The newer version, as the tooltip names it.
     pub version: String,
-    /// What last went wrong, in words for the person.
+    /// What went wrong and still holds, in words for the person.
     pub problem: Option<String>,
+    /// How many problems have been said so far: the same words under a
+    /// higher count are a failure that happened again.
+    pub problems: u64,
 }
 
 impl UpdateStatus {
@@ -80,6 +88,10 @@ type Relaunch = Rc<dyn Fn(&mut App)>;
 pub struct Slot {
     status: UpdateStatus,
     relaunch: Option<Relaunch>,
+    /// A click on "Relaunch to update" has not been answered yet.
+    clicked: bool,
+    /// A failed click's words, to say over the window at the next draw.
+    to_tell: Option<String>,
 }
 
 impl Shell {
@@ -88,20 +100,40 @@ impl Shell {
         self.updates.relaunch = Some(Rc::new(relaunch));
     }
 
-    /// Show `status`: the button follows its stage, and a problem not
-    /// said before becomes a notice on Home.
+    /// Show `status`: the button follows its stage and Home's notice
+    /// follows its problem, there while the problem holds and gone with
+    /// it. A problem that answers a click is also said over the window,
+    /// each time, the same words or not.
     pub fn set_update(&mut self, status: UpdateStatus, cx: &mut Context<Self>) {
         if status == self.updates.status {
             return;
         }
-        if let Some(problem) = status.problem.clone() {
-            if self.updates.status.problem.as_ref() != Some(&problem) {
-                self.home
-                    .update(cx, |home, cx| home.add_notice(PROBLEM_TITLE, problem, cx));
-            }
+        let shown = &self.updates.status;
+        let said = status.problems != shown.problems;
+        if said || status.problem != shown.problem {
+            let problem = status.problem.clone();
+            self.home.update(cx, |home, cx| {
+                home.replace_notice(PROBLEM_TITLE, problem, cx)
+            });
         }
+        if said && self.updates.clicked {
+            self.updates.to_tell = status.problem.clone();
+        }
+        // Answered, unless the relaunch is still under way.
+        self.updates.clicked &= !said && status.stage == UpdateStage::Relaunching;
         self.updates.status = status;
         cx.notify();
+    }
+
+    /// Say a failed click over the window. Called from the draw, which
+    /// has the window; the message itself opens after it.
+    pub(crate) fn tell_update_failure(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(text) = self.updates.to_tell.take() else {
+            return;
+        };
+        window.defer(cx, move |window, cx| {
+            window.push_notification(Notification::warning(text).title(PROBLEM_TITLE), cx);
+        });
     }
 
     /// The status on show.
@@ -126,7 +158,10 @@ impl Shell {
         }
         if ready {
             if let Some(relaunch) = self.updates.relaunch.clone() {
-                button = button.on_click(cx.listener(move |_, _, _, cx| relaunch(cx)));
+                button = button.on_click(cx.listener(move |shell, _, _, cx| {
+                    shell.updates.clicked = true;
+                    relaunch(cx)
+                }));
             }
         }
         let marked = match ready {

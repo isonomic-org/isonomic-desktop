@@ -171,6 +171,15 @@ impl Release {
     }
 }
 
+/// Where the feed's signature is: the feed's own address with `.sig`
+/// after its path, before any query.
+pub fn signature_location(feed_url: &str) -> String {
+    let end = feed_url.find(['?', '#']).unwrap_or(feed_url.len());
+    let (address, rest) = feed_url.split_at(end);
+    let query = rest.split('#').next().unwrap_or_default();
+    format!("{address}.sig{query}")
+}
+
 /// A file name with no way out of the folder it is written to.
 fn plain_name(name: &str) -> bool {
     !name.is_empty()
@@ -347,6 +356,21 @@ mod tests {
         assert_eq!(
             release.location("https://updates.example/stable/updates.json?x=1"),
             "https://updates.example/stable/Isonomic-0.9.1-230-linux-x86_64.tar.gz"
+        );
+        // The signature is beside the feed, asked for as the feed is.
+        let feed = "https://updates.example/stable/updates.json";
+        assert_eq!(signature_location(feed), format!("{feed}.sig"));
+        assert_eq!(
+            signature_location(&format!("{feed}?x=1&y=/a.b")),
+            format!("{feed}.sig?x=1&y=/a.b")
+        );
+        assert_eq!(
+            signature_location(&format!("{feed}?x=1#top")),
+            format!("{feed}.sig?x=1")
+        );
+        assert_eq!(
+            signature_location(&format!("{feed}#top")),
+            format!("{feed}.sig")
         );
         feed_entry["url"] = json!("https://files.example/a.tar.gz");
         let release = Release::read(&feed_entry).unwrap();

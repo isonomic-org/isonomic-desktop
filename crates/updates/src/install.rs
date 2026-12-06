@@ -62,7 +62,13 @@ pub struct Install {
     pub target: PathBuf,
     /// The window's program, by its file name.
     program: OsString,
+    /// Where the Mac's disk-image tools are; the system's own unless a
+    /// test stands in for them.
+    tools: PathBuf,
 }
+
+/// Where macOS keeps `hdiutil`, `ditto` and `codesign`.
+const MAC_TOOLS: &str = "/usr/bin";
 
 /// The release staged in `.isonomic-update/new`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -97,6 +103,7 @@ impl Install {
             os,
             target,
             program,
+            tools: MAC_TOOLS.into(),
         })
     }
 
@@ -106,7 +113,34 @@ impl Install {
             os,
             target: target.to_path_buf(),
             program: program.to_os_string(),
+            tools: MAC_TOOLS.into(),
         }
+    }
+
+    /// The same copy, with the Mac's disk-image tools taken from `folder`:
+    /// for a test of the disk-image steps on a system without them.
+    pub fn with_tools(mut self, folder: &Path) -> Self {
+        self.tools = folder.to_path_buf();
+        self
+    }
+
+    /// Whether a release could be staged here at all: the staging folder
+    /// can be made and written. Tried before a download, so a copy in a
+    /// folder this account cannot change is not fetched for nothing.
+    pub fn can_stage(&self) -> Result<(), String> {
+        let staging = self.staging();
+        let probe = staging.join("writable");
+        let tried = std::fs::create_dir_all(&staging)
+            .and_then(|()| std::fs::write(&probe, ""))
+            .and_then(|()| std::fs::remove_file(&probe));
+        // Left as it was found: gone again if nothing else is in it.
+        let _ = std::fs::remove_dir(&staging);
+        tried.map_err(|error| {
+            format!(
+                "the folder Isonomic is installed in cannot be written ({})",
+                error.kind()
+            )
+        })
     }
 
     /// The folder whose items are replaced.
@@ -251,10 +285,8 @@ impl Install {
             "-noautoopen",
             "-mountpoint",
         ];
-        run(Command::new("/usr/bin/hdiutil")
-            .args(attach)
-            .arg(&mount)
-            .arg(image))?;
+        let tool = |name: &str| Command::new(self.tools.join(name));
+        run(tool("hdiutil").args(attach).arg(&mount).arg(image))?;
         let copied = (|| {
             let app = std::fs::read_dir(&mount)
                 .ok()
@@ -265,15 +297,13 @@ impl Install {
                 .find(|path| path.extension().is_some_and(|e| e == "app") && path.is_dir())
                 .ok_or("the download does not hold Isonomic")?;
             let copy = new.join(self.target.file_name().unwrap_or_default());
-            run(Command::new("/usr/bin/ditto").arg(app).arg(&copy))?;
+            run(tool("ditto").arg(app).arg(&copy))?;
             // The app's signature seals every file in it.
             let verify = ["--verify", "--deep", "--strict"];
-            run(Command::new("/usr/bin/codesign").args(verify).arg(&copy))
+            run(tool("codesign").args(verify).arg(&copy))
                 .map_err(|_| "the new app's signature is not valid".to_string())
         })();
-        let _ = run(Command::new("/usr/bin/hdiutil")
-            .args(["detach", "-force"])
-            .arg(&mount));
+        let _ = run(tool("hdiutil").args(["detach", "-force"]).arg(&mount));
         let _ = std::fs::remove_dir(&mount);
         copied
     }

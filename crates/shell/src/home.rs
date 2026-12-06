@@ -149,6 +149,20 @@ impl HomeTab {
         }
     }
 
+    /// Take down every notice titled `title`, and show `text` under that
+    /// title if there is one: for a notice that follows something's state.
+    pub fn replace_notice(
+        &mut self,
+        title: impl Into<SharedString>,
+        text: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        let title = title.into();
+        self.notices.retain(|(t, _)| *t != title);
+        self.notices.extend(text.map(|text| (title, text)));
+        cx.notify();
+    }
+
     /// The notices on show: each one's title and text, oldest first.
     pub fn notices(&self) -> &[(SharedString, String)] {
         &self.notices
