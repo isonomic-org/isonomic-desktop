@@ -1,0 +1,238 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Release builds: the downloads for macOS, Linux and Windows, as run
+# artifacts. Nothing is published from here.
+#
+# When it runs
+# - by hand (Actions > release > Run workflow), on the branch or tag chosen;
+# - on a tag "v<version>". The tag must equal the workspace version.
+#
+# Where it runs
+# - Only on this repository's registered machines (label
+#   isonomic-desktop-qa): either Apple Silicon Mac, both Linux machines and
+#   the Windows machine. Never on GitHub's machines, so a release costs no
+#   Actions minutes.
+#
+# What it builds
+# - macos: `cargo xtask release`. The universal app (Intel and Apple
+#   Silicon) with the engine and its services, in a disk image, with its
+#   SHA-256, a manifest and the first-open note.
+# - linux-x64, linux-arm64: packaging/ci/package.sh. The window, the engine
+#   and the services the engine pins for that machine, as a .tar.gz with its
+#   SHA-256 and a manifest.
+# - windows-x64: the same script. The window only, as a .zip: the engine
+#   does not build on Windows yet.
+#
+# Signing, only when its secrets are set
+# - macOS: ISONOMIC_SIGN_P12 (the Developer ID Application certificate and
+#   key, base64) and ISONOMIC_SIGN_P12_PASSWORD sign the app and the disk
+#   image. ISONOMIC_NOTARY_APPLE_ID, ISONOMIC_NOTARY_TEAM_ID and
+#   ISONOMIC_NOTARY_PASSWORD (an app-specific password) also notarize and
+#   staple it. Without the certificate the app is ad-hoc signed, as before.
+# - Windows: ISONOMIC_WINDOWS_PFX (base64), ISONOMIC_WINDOWS_PFX_PASSWORD
+#   and the variable ISONOMIC_WINDOWS_TIMESTAMP_URL sign the program.
+# - Each manifest says what was done ("signed", "notarized").
+#
+# Problem reports: the variable ISONOMIC_REPORTS_URL and the secret
+# ISONOMIC_REPORTS_KEY are compiled into the window when set.
+#
+# The engine is isonomic-capsule at the commit in CAPSULE_REF. Every sibling
+# repository is public and is fetched without a key (packaging/ci/prepare.sh).
+name: release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  # Cargo fetches the harness with git, over HTTPS: the repository is
+  # public, and the machines are shared, so no key and no setting is left
+  # on them.
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: url.https://github.com/isonomic-org/.insteadOf
+  GIT_CONFIG_VALUE_0: ssh://git@github.com/isonomic-org/
+
+jobs:
+  macos:
+    name: macos-universal
+    runs-on: [self-hosted, macOS, ARM64, isonomic-desktop-qa]
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ github.event.repository.name }}
+    steps:
+      - name: Build folder beside the checkout, so builds stay warm
+        working-directory: ${{ github.workspace }}
+        run: echo "CARGO_TARGET_DIR=$PWD/release-target" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          path: ${{ github.event.repository.name }}
+          # The build number is the commit count.
+          fetch-depth: 0
+          clean: true
+      - name: Version, build number and pinned sibling checkouts
+        run: packaging/ci/prepare.sh --engine
+      - name: Mac rustup on the path
+        # The CI Macs install rustup with their package manager, which keeps
+        # the rustc and cargo commands beside rustup, not in ~/.cargo/bin.
+        run: |
+          for d in /opt/homebrew/opt/rustup/bin /usr/local/opt/rustup/bin; do
+            if [ -x "$d/rustc" ]; then echo "$d" >> "$GITHUB_PATH"; fi
+          done
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98"
+          targets: x86_64-apple-darwin, aarch64-apple-darwin
+
+      - name: Signing certificate, when one is set
+        id: sign
+        env:
+          P12: ${{ secrets.ISONOMIC_SIGN_P12 }}
+          P12_PASSWORD: ${{ secrets.ISONOMIC_SIGN_P12_PASSWORD }}
+          APPLE_ID: ${{ secrets.ISONOMIC_NOTARY_APPLE_ID }}
+          TEAM_ID: ${{ secrets.ISONOMIC_NOTARY_TEAM_ID }}
+          NOTARY_PASSWORD: ${{ secrets.ISONOMIC_NOTARY_PASSWORD }}
+        run: |
+          if [ -z "$P12" ]; then
+            echo "No ISONOMIC_SIGN_P12 secret: the app stays ad-hoc signed."
+            exit 0
+          fi
+          # The certificate lives in a keychain of this run only, put in
+          # front of the account's own keychains and removed at the end.
+          keychain=$RUNNER_TEMP/isonomic-release.keychain-db
+          password=$(openssl rand -hex 24)
+          security list-keychains -d user | sed -e 's/^ *"//' -e 's/"$//' > "$RUNNER_TEMP/keychains.before"
+          echo "keychain=$keychain" >> "$GITHUB_OUTPUT"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/sign.p12"
+          security import "$RUNNER_TEMP/sign.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          rm -f "$RUNNER_TEMP/sign.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain" > /dev/null
+          before=()
+          while IFS= read -r line; do
+            if [ -n "$line" ]; then before+=("$line"); fi
+          done < "$RUNNER_TEMP/keychains.before"
+          security list-keychains -d user -s "$keychain" ${before[@]+"${before[@]}"}
+          echo "flag=--sign" >> "$GITHUB_OUTPUT"
+          if [ -n "$APPLE_ID" ] && [ -n "$TEAM_ID" ] && [ -n "$NOTARY_PASSWORD" ]; then
+            xcrun notarytool store-credentials isonomic-release --apple-id "$APPLE_ID" \
+              --team-id "$TEAM_ID" --password "$NOTARY_PASSWORD" --keychain "$keychain"
+            echo "ISONOMIC_NOTARY_PROFILE=isonomic-release" >> "$GITHUB_ENV"
+            echo "ISONOMIC_NOTARY_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          else
+            echo "No notary secrets: the disk image is signed and not notarized."
+          fi
+
+      - name: The release folder
+        env:
+          ISONOMIC_REPORTS_URL: ${{ vars.ISONOMIC_REPORTS_URL }}
+          ISONOMIC_REPORTS_KEY: ${{ secrets.ISONOMIC_REPORTS_KEY }}
+          SIGN: ${{ steps.sign.outputs.flag }}
+        run: cargo xtask release $SIGN
+
+      - name: Remove the signing keychain
+        if: always() && steps.sign.outputs.keychain != ''
+        env:
+          KEYCHAIN: ${{ steps.sign.outputs.keychain }}
+        run: |
+          before=()
+          while IFS= read -r line; do
+            if [ -n "$line" ]; then before+=("$line"); fi
+          done < "$RUNNER_TEMP/keychains.before"
+          security list-keychains -d user -s ${before[@]+"${before[@]}"}
+          security delete-keychain "$KEYCHAIN" || true
+
+      - name: What was built
+        run: |
+          {
+            echo "### macos-universal"
+            echo '```json'
+            cat dist/release/*.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: isonomic-macos-universal
+          path: ${{ github.event.repository.name }}/dist/release
+          if-no-files-found: error
+          retention-days: 30
+
+  package:
+    name: ${{ matrix.machine.name }}
+    runs-on: ${{ matrix.machine.labels }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        machine:
+          - name: linux-x64
+            labels: [self-hosted, Linux, X64, isonomic-desktop-qa]
+            prepare: --engine
+          - name: linux-arm64
+            labels: [self-hosted, Linux, ARM64, isonomic-desktop-qa]
+            prepare: --engine
+          - name: windows-x64
+            labels: [self-hosted, Windows, X64, isonomic-desktop-qa]
+            prepare: ""
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ github.event.repository.name }}
+    steps:
+      - name: Build folder beside the checkout, so builds stay warm
+        working-directory: ${{ github.workspace }}
+        env:
+          WORKSPACE: ${{ github.workspace }}
+        # The runner's own spelling of the path, which cargo reads on Windows.
+        run: echo "CARGO_TARGET_DIR=$WORKSPACE/release-target" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          path: ${{ github.event.repository.name }}
+          # The build number is the commit count.
+          fetch-depth: 0
+          clean: true
+      - name: Version, build number and pinned sibling checkouts
+        env:
+          PREPARE: ${{ matrix.machine.prepare }}
+        run: packaging/ci/prepare.sh $PREPARE
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98"
+      - name: The release folder
+        env:
+          ISONOMIC_REPORTS_URL: ${{ vars.ISONOMIC_REPORTS_URL }}
+          ISONOMIC_REPORTS_KEY: ${{ secrets.ISONOMIC_REPORTS_KEY }}
+          ISONOMIC_WINDOWS_PFX: ${{ runner.os == 'Windows' && secrets.ISONOMIC_WINDOWS_PFX || '' }}
+          ISONOMIC_WINDOWS_PFX_PASSWORD: ${{ runner.os == 'Windows' && secrets.ISONOMIC_WINDOWS_PFX_PASSWORD || '' }}
+          ISONOMIC_WINDOWS_TIMESTAMP_URL: ${{ vars.ISONOMIC_WINDOWS_TIMESTAMP_URL }}
+        run: packaging/ci/package.sh
+      - name: What was built
+        env:
+          NAME: ${{ matrix.machine.name }}
+        run: |
+          {
+            echo "### $NAME"
+            echo '```json'
+            cat dist/release/*.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: isonomic-${{ matrix.machine.name }}
+          path: ${{ github.event.repository.name }}/dist/release
+          if-no-files-found: error
+          retention-days: 30

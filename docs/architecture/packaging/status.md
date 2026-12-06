@@ -4,6 +4,40 @@ The engine side of packaging (install shapes, bundled services) is recorded in `
 
 Newest first. Changes to this repo's `cargo xtask bundle` and the app bundle go below.
 
+## 2026-12-06 · Release builds in CI: the `release` workflow
+
+- **What:** `.github/workflows/release.yml` builds the downloads and keeps them as run artifacts for 30 days. It starts by hand (Actions > release > Run workflow) or on a tag `v<version>`; a tag that differs from the workspace version is refused. It publishes nothing.
+- **Where:** only this repository's registered machines (label `isonomic-desktop-qa`), never GitHub's own, so a release costs no Actions minutes.
+
+| Job | Machine | Artifact | Holds |
+| --- | --- | --- | --- |
+| `macos-universal` | either Apple Silicon Mac | `isonomic-macos-universal` | `cargo xtask release`: the `.dmg`, its `.sha256`, the manifest, the first-open note |
+| `linux-x64` | `linux-x64` | `isonomic-linux-x64` | `Isonomic-<version>-<build>-linux-x86_64.tar.gz`, its `.sha256`, a manifest |
+| `linux-arm64` | `linux-arm64` | `isonomic-linux-arm64` | the same for `aarch64` |
+| `windows-x64` | `windows-x64` | `isonomic-windows-x64` | `Isonomic-<version>-<build>-windows-x86_64.zip`, its `.sha256`, a manifest |
+
+- **The engine is pinned:** new file `CAPSULE_REF`, the isonomic-capsule commit a release ships (now 3d4d6ae, its `main` on 6 Dec). `packaging/ci/prepare.sh` checks out the SDK, Isonomic UI and Chat at this repository's pins, the engine at `CAPSULE_REF`, and isonomic-id and isonomic-inference at the engine's own pins. It refuses an engine whose `SDK_REF` differs from ours, since one SDK checkout serves both.
+- **No keys:** every sibling repository is public, so the checkouts and cargo's fetch of the harness go over HTTPS. Nothing is written to a machine's git or SSH settings.
+- **Build number:** the commit count, set as `ISONOMIC_BUILD_NUMBER` on every machine, so the four downloads of one run carry one number.
+- **Linux and Windows (`packaging/ci/package.sh`):** one folder in an archive. On Linux: the window, the engine beside it, `sidecars/` beside the engine with the services the engine pins for that target (the database on x86_64, none on aarch64 today), `NOTICES.txt` when a service ships, and `LICENSE`. On Windows: the window and `LICENSE` only.
+- **Signing, when its secrets are set:**
+  - macOS: `ISONOMIC_SIGN_P12` and `ISONOMIC_SIGN_P12_PASSWORD` put the Developer ID certificate in a keychain of that run only, and the job runs `cargo xtask release --sign`. Adding `ISONOMIC_NOTARY_APPLE_ID`, `ISONOMIC_NOTARY_TEAM_ID` and `ISONOMIC_NOTARY_PASSWORD` notarizes and staples the disk image.
+  - Windows: `ISONOMIC_WINDOWS_PFX`, `ISONOMIC_WINDOWS_PFX_PASSWORD` and the variable `ISONOMIC_WINDOWS_TIMESTAMP_URL` sign the program.
+  - None is set today, so the Mac app is ad-hoc signed and the others unsigned. Each manifest says which (`signed`, `notarized`).
+- **`cargo xtask release --sign`** (`xtask/src/developer_id.rs`) is the real signing the dry run described: hardened runtime and secure timestamp on every program and library in the app (all Mach-O files, where the dry run's `find` listed only executable ones), the engine and the app with the entitlements, then the disk image; with `ISONOMIC_NOTARY_PROFILE` (and `ISONOMIC_NOTARY_KEYCHAIN`) it submits, staples and asks Gatekeeper. All of it runs before the image is hashed. `--sign` with no certificate fails before the build. Without `--sign` nothing changed.
+- **`.gitattributes`:** shell scripts are checked out with LF, so they run under bash on Windows. The same file as in the open Windows work (desktop #91).
+- **Problem reports:** the variable `ISONOMIC_REPORTS_URL` and the secret `ISONOMIC_REPORTS_KEY` reach the build when set. Neither is set today.
+
+**Checked on Linux arm64:** `prepare.sh --engine` from a clean clone; `package.sh` end to end (`Isonomic-0.9.0-225-linux-aarch64.tar.gz`, 43.7 MB: the window, the engine, both licences; its hash verifies); the x86_64 database tree and its notices copied by the same loop; the signing plan, the notary arguments and the manifest are unit-tested.
+
+**Not checked, and why:**
+
+- **Nothing here has run on a Mac or on Windows.** The first run of the workflow is the test.
+- **Windows is expected to fail** until the Windows work (desktop #91) merges: `main` was never built there, and that pull request lists what it had to change.
+- **Signing and notarization** have no certificate to run with. The keychain steps assume the runner's account has a user keychain list; a runner started as a system daemon may not.
+- **The Mac's universal build on Apple Silicon:** the earlier releases were built on the Intel Mac. The engine builds some services from source for both architectures, which this machine has not done before.
+- **The Linux package is not an installer:** no desktop entry, no icon, and the engine has no model server pinned for Linux.
+
 ## 2026-11-16 · The bundle carries the acceptance check
 
 - `Contents/Resources/acceptance-check` (mode 755), from `packaging/macos/acceptance-check.sh`, copied before signing, so the signature seals it. See verification's status.

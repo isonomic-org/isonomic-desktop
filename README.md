@@ -36,6 +36,10 @@ cargo xtask bundle --host-only   # this Mac's architecture only, faster
 
 It builds the window and the sibling engine repo in release mode for both architectures, fuses each pair with `lipo`, copies both PostgreSQL trees (fetched and verified by the engine repo's `cargo xtask fetch-sidecars`), writes `Info.plist` (`com.isonomic.desktop`) and signs everything ad hoc. Cross-building needs both targets: `rustup target add x86_64-apple-darwin aarch64-apple-darwin`.
 
+## Release builds
+
+The `release` workflow (Actions > release > Run workflow, or a tag `v<version>`) builds the downloads on the registered machines and keeps them as run artifacts: the Mac disk image (`cargo xtask release`), and the Linux and Windows archives (`packaging/ci/package.sh`). The engine it ships is isonomic-capsule at the commit in `CAPSULE_REF`. Signing runs only when its secrets are set; `docs/architecture/packaging/status.md` lists them.
+
 ## Run the gate
 
 ```
