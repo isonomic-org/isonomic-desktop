@@ -4,6 +4,16 @@ Newest first.
 
 Older entries: `history-8.md`, then `history-7.md`, then `history-6.md`, then `history-5.md`, `history-4.md`, `history-3.md`, `history-2.md` and `history.md`.
 
+## 2026-12-06 · Third review pass: the version program is not waited for; the kit file is its owner's; a link has a longest size
+
+- **Found by the architecture review** (`../review/architecture.md`, F2, F7, F5).
+- **Launch.** Problem reports ran the system's version program and waited for it before the window opened. It now runs on its own thread (`problems::version_later`) and fills the version in when it answers.
+- **Deviation.** A report written in the first moments of a launch, before the program answers, names the system ("macos") and not its version.
+- **Kit file.** `onboarding/calls.rs` writes it readable and writable by its owner only, also over a file already there.
+- **Deep links.** `apps::link_target` answers nothing for a link over 4096 bytes (`LINK_MAX`), so it is handed to no app and not kept.
+- **Not done:** the login agent's sync still runs before the window opens (F2 says what has to wait for it).
+- **Checked.** One test each: `problems` in the binary; `onboarding::calls` and `apps` in `shell`.
+
 ## 2026-12-06 · The window's size is written once a resize settles; a link from outside is not written to the log
 
 - **Found by the architecture review** (`../review/architecture.md`, rows 9 and 11).

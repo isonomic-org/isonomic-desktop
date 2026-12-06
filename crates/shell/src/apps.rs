@@ -40,7 +40,11 @@ pub fn link_segment(id: &str) -> &str {
 }
 
 /// The segment a deep link names, if it is an `isonomic://` link.
+/// `None` too for one longer than [`LINK_MAX`]: no app is handed it.
 pub fn link_target(url: &str) -> Option<&str> {
+    if url.len() > LINK_MAX {
+        return None;
+    }
     let rest = url.strip_prefix("isonomic://")?;
     let segment = rest.split(['/', '?', '#']).next()?;
     (!segment.is_empty()).then_some(segment)
@@ -64,6 +68,10 @@ pub fn link_label(url: &str) -> &str {
         None => "nothing",
     }
 }
+
+/// The longest link an app is handed, in bytes. A link comes from outside
+/// and is kept while its app is built, so its size has an end too.
+pub const LINK_MAX: usize = 4096;
 
 /// The longest app name [`link_label`] repeats.
 const LINK_NAME_MAX: usize = 32;
@@ -352,6 +360,16 @@ mod tests {
         assert_eq!(link_label(&long), "an unusual name");
         assert_eq!(link_label("isonomic://"), "nothing");
         assert_eq!(link_label("https://chat/x"), "nothing");
+    }
+
+    #[test]
+    fn a_link_past_the_longest_names_no_app() {
+        let fits = format!("isonomic://chat/{}", "a".repeat(LINK_MAX - 16));
+        assert_eq!(fits.len(), LINK_MAX);
+        assert_eq!(link_target(&fits), Some("chat"));
+        let long = format!("{fits}a");
+        assert_eq!(link_target(&long), None);
+        assert_eq!(link_label(&long), "nothing");
     }
 
     #[test]
