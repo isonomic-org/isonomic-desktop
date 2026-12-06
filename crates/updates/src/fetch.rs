@@ -3,8 +3,9 @@
 
 //! Fetching over HTTPS: the feed and its signature into memory, a download
 //! onto disk. Plain HTTP is allowed to this machine only, for a local test
-//! server. A redirect is followed a few times, and only to an address that
-//! is itself allowed. The certificates trusted are the system's.
+//! server. A redirect is followed a few times, and only on the server
+//! that was asked: updates come from one place ([`server`]). The
+//! certificates trusted are the system's.
 
 use std::future::Future;
 use std::io::Write as _;
@@ -26,7 +27,7 @@ pub const MAX_REDIRECTS: usize = 5;
 /// Why a fetch failed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FetchError {
-    /// Not HTTPS, or not an address at all.
+    /// Not HTTPS, not an address at all, or a redirect to another server.
     NotAllowed,
     /// No answer, or the connection broke: worth trying again later.
     Network(String),
@@ -41,7 +42,7 @@ pub enum FetchError {
 impl std::fmt::Display for FetchError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::NotAllowed => write!(f, "the address is not HTTPS"),
+            Self::NotAllowed => write!(f, "the address is not one updates may come from"),
             Self::Network(what) => write!(f, "{what}"),
             Self::Status(code) => write!(f, "the server answered {code}"),
             Self::TooLarge => write!(f, "the server sent more than expected"),
@@ -159,38 +160,56 @@ async fn open(url: &str) -> Result<Response<Incoming>, FetchError> {
         if status.is_success() {
             return Ok(response);
         }
-        let next = response
+        if !status.is_redirection() {
+            return Err(FetchError::Status(status.as_u16()));
+        }
+        let to = response
             .headers()
             .get(header::LOCATION)
             .and_then(|to| to.to_str().ok())
-            .filter(|_| status.is_redirection())
-            .and_then(|to| redirected(&url, to));
-        match next {
-            Some(next) => url = next,
-            None => return Err(FetchError::Status(status.as_u16())),
-        }
+            .ok_or(FetchError::Status(status.as_u16()))?;
+        url = redirected(&url, to).ok_or(FetchError::NotAllowed)?;
     }
     Err(FetchError::Network("too many redirects".into()))
 }
 
-/// Where a redirect from `url` to `location` leads:
+/// The server `url` is on: its scheme, host and port, as far as the path,
+/// query or fragment. `None` for what is not an address.
+pub fn server(url: &str) -> Option<&str> {
+    let host_from = url.find("://")? + 3;
+    let end = url[host_from..]
+        .find(['/', '?', '#'])
+        .map_or(url.len(), |end| host_from + end);
+    (end > host_from).then(|| &url[..end])
+}
+
+/// Whether two addresses are on the same server: the same scheme, host
+/// and port, as written. Updates come from one place: the feed, its
+/// signature, every download and every redirect stay on it.
+pub fn same_server(a: &str, b: &str) -> bool {
+    match (server(a), server(b)) {
+        (Some(a), Some(b)) => a.eq_ignore_ascii_case(b),
+        _ => false,
+    }
+}
+
+/// Where a redirect from `url` to `location` leads. Only ever somewhere
+/// on the server that was asked:
 ///
-/// - a whole address (`https://files.example/a`): there;
-/// - another server by the same scheme (`//files.example/a`): there;
-/// - a path (`/v2/a`): on the same server.
+/// - a path (`/v2/a`): that path, in place of the path and query asked;
+/// - the same server named in full (`https://updates.example/a`), or
+///   without its scheme (`//updates.example/a`): there.
 ///
-/// Anything else is not followed.
+/// Another server, and anything else, is not followed.
 fn redirected(url: &str, location: &str) -> Option<String> {
-    let scheme_end = url.find("://")?;
+    let from = server(url)?;
     if let Some(rest) = location.strip_prefix("//") {
-        return Some(format!("{}://{rest}", &url[..scheme_end]));
+        let scheme_end = url.find("://")?;
+        let to = format!("{}://{rest}", &url[..scheme_end]);
+        return same_server(url, &to).then_some(to);
     }
     if location.starts_with('/') {
-        let host_from = scheme_end + 3;
-        let host_end = url[host_from..]
-            .find('/')
-            .map_or(url.len(), |slash| host_from + slash);
-        return Some(format!("{}{location}", &url[..host_end]));
+        return Some(format!("{from}{location}"));
     }
     // A scheme, not a "://" somewhere later in a relative address.
     let (scheme, _) = location.split_once("://")?;
@@ -198,7 +217,7 @@ fn redirected(url: &str, location: &str) -> Option<String> {
         && scheme
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'));
-    named.then(|| location.to_string())
+    (named && same_server(url, location)).then(|| location.to_string())
 }
 
 #[cfg(test)]
@@ -206,28 +225,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_redirect_leads_to_a_whole_address_or_a_path_on_the_same_server() {
+    fn a_redirect_leads_only_somewhere_on_the_server_that_was_asked() {
         let from = "https://updates.example/stable/updates.json";
-        assert_eq!(
-            redirected(from, "https://files.example/a").as_deref(),
-            Some("https://files.example/a")
-        );
         assert_eq!(
             redirected(from, "/v2/a").as_deref(),
             Some("https://updates.example/v2/a")
         );
+        // The same server, named in full or without its scheme.
         assert_eq!(
-            redirected("https://updates.example", "/a").as_deref(),
+            redirected(from, "https://updates.example/a").as_deref(),
             Some("https://updates.example/a")
         );
-        // Another server, by the scheme this one was asked with.
         assert_eq!(
-            redirected(from, "//files.example/a").as_deref(),
-            Some("https://files.example/a")
+            redirected(from, "//Updates.Example/a").as_deref(),
+            Some("https://Updates.Example/a")
         );
+        // Another server, another port or another scheme: not followed.
+        assert_eq!(redirected(from, "https://files.example/a"), None);
+        assert_eq!(redirected(from, "//files.example/a"), None);
+        assert_eq!(redirected(from, "https://updates.example:8443/a"), None);
+        assert_eq!(redirected(from, "http://updates.example/a"), None);
+        assert_eq!(redirected(from, "https://updates.example.other/a"), None);
+        assert_eq!(redirected(from, "https://updates.example@other/a"), None);
         assert_eq!(
-            redirected("http://127.0.0.1:8000/a", "//localhost:8000/b").as_deref(),
-            Some("http://localhost:8000/b")
+            redirected("http://127.0.0.1:8000/a", "//localhost:8000/b"),
+            None
         );
         // An address inside a path's query is not where the redirect leads.
         assert_eq!(
@@ -237,6 +259,37 @@ mod tests {
         assert_eq!(redirected(from, "a"), None);
         assert_eq!(redirected(from, "a?next=https://other.example/b"), None);
         assert_eq!(redirected(from, "://files.example/a"), None);
+    }
+
+    #[test]
+    fn a_path_takes_the_place_of_whatever_followed_the_server() {
+        // A path, a query with no path, a fragment, or nothing at all.
+        for asked in [
+            "https://updates.example",
+            "https://updates.example/",
+            "https://updates.example?x=1",
+            "https://updates.example?next=/b/c",
+            "https://updates.example#top",
+            "https://updates.example/stable/updates.json?x=1#top",
+        ] {
+            assert_eq!(
+                redirected(asked, "/a").as_deref(),
+                Some("https://updates.example/a"),
+                "{asked}"
+            );
+        }
+        assert_eq!(
+            server("https://updates.example:8443?x=1"),
+            Some("https://updates.example:8443")
+        );
+        assert_eq!(server("https://"), None);
+        assert_eq!(server("updates.example/a"), None);
+        assert!(same_server(
+            "https://updates.example?x=1",
+            "https://UPDATES.example/a"
+        ));
+        assert!(!same_server("https://a.example/x", "https://b.example/x"));
+        assert!(!same_server("nonsense", "nonsense"));
     }
 
     #[test]

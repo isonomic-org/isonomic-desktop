@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-06 · In-app updates: one place they come from (desktop #94)
+
+- **One server.** The update manifest, its signature and every download come from the server of the address the release compiled in. A signed entry on another server is not taken and a redirect to another server is not followed, so a mistake in a signed manifest or on the server cannot send windows elsewhere for a download.
+- **Not steered from outside.** `ISONOMIC_UPDATE_URL` at run time is read only by a build that compiled no address, as `ISONOMIC_UPDATE_KEY` already was. This replaces the table's line below that kept the run-time address for release builds.
+- **Unchanged:** the signature of the manifest, and the size and SHA-256 of the download against it, are checked before the window offers to relaunch.
+
 ## 2026-12-06 · In-app updates: what is trusted (desktop #94)
 
 - **The signer's key, nothing else.** The window carries an Ed25519 public key. It reads the update feed only when the feed's signature verifies with it, and takes a download only when its size and SHA-256 are the ones that signed feed lists. The server, the network and any redirect are not trusted. The signing key is kept outside every repository and build.

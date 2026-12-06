@@ -3,8 +3,9 @@
 
 //! Rounds that follow one another, and a round that meets the click:
 //! a release that cannot be staged is not downloaded again and again, a
-//! check in flight never undoes a relaunch that has begun, and a feed
-//! whose address has a query finds its signature.
+//! check in flight never undoes a relaunch that has begun, a failed
+//! relaunch is one change of state, and a feed whose address has a query
+//! finds its signature.
 
 #![cfg(unix)]
 
@@ -293,6 +294,7 @@ fn a_relaunch_that_fails_the_same_way_twice_is_said_twice() {
     assert_eq!(once.problem, twice.problem);
     assert!(twice.problem.unwrap().contains("could not relaunch"));
     assert_eq!((once.problems, twice.problems), (1, 2));
+    assert_eq!((once.failed_clicks, twice.failed_clicks), (1, 2));
     assert_eq!((once.stage, twice.stage), (Stage::Ready, Stage::Ready));
 
     // The click that works takes the old failure down with it.
@@ -303,6 +305,152 @@ fn a_relaunch_that_fails_the_same_way_twice_is_said_twice() {
     assert_eq!((begun.stage, begun.problem), (Stage::Relaunching, None));
     drop(old.stdin.take());
     old.wait().unwrap();
+}
+
+#[test]
+fn a_failed_relaunch_is_never_seen_as_the_button_back_without_its_reason() {
+    let dir = tempfile::tempdir().unwrap();
+    let site = Site::start();
+    let install = installed(dir.path(), "0.9.0 (225)");
+    site.release(&package(dir.path(), "0.9.1", "231"));
+    let updater = site.updater(&install, ("0.9.0", "225"), dir.path());
+    block_on(updater.round());
+    std::fs::write(install.staging().join("old"), "in the way").unwrap();
+
+    // Someone follows the state as the window does, as fast as it can,
+    // while click after click fails.
+    let seen = updater.state();
+    let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let stop = Arc::clone(&done);
+    let watcher = std::thread::spawn(move || {
+        let mut states = Vec::new();
+        while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+            let now = seen.borrow().clone();
+            if states.last() != Some(&now) {
+                states.push(now);
+            }
+        }
+        states.push(seen.borrow().clone());
+        states
+    });
+    const CLICKS: u64 = 300;
+    for _ in 0..CLICKS {
+        assert!(updater.relaunch(1).is_err());
+    }
+    done.store(true, std::sync::atomic::Ordering::Relaxed);
+    let states = watcher.join().unwrap();
+
+    // Whatever it caught: a relaunch under way with nothing said, or the
+    // button back together with the reason. Never the button back with
+    // the reason still to come.
+    for state in &states {
+        assert_eq!(state.problems, state.failed_clicks, "{state:?}");
+        match state.stage {
+            Stage::Relaunching => assert_eq!(state.problem, None, "{state:?}"),
+            Stage::Ready => assert_eq!(
+                state.problem.is_some(),
+                state.failed_clicks > 0,
+                "{state:?}"
+            ),
+            other => panic!("{other:?} while clicks fail: {state:?}"),
+        }
+    }
+    let last = states.last().unwrap();
+    assert_eq!((last.stage, last.failed_clicks), (Stage::Ready, CLICKS));
+    assert_eq!(installed_label(&install), "0.9.0 (225)");
+}
+
+#[test]
+fn a_download_that_cannot_be_written_is_said_as_that_and_tried_at_the_next_check() {
+    let dir = tempfile::tempdir().unwrap();
+    let site = Site::start();
+    let install = installed(dir.path(), "0.9.0 (225)");
+    let new = package(dir.path(), "0.9.1", "231");
+    site.release(&new);
+    let archive = format!("/stable/{}", new.file);
+    // The folder downloads are kept in cannot be made: a file is there.
+    let downloads = dir.path().join("updates");
+    std::fs::write(&downloads, "in the way").unwrap();
+
+    let updater = site.updater(&install, ("0.9.0", "225"), dir.path());
+    block_on(updater.round());
+    let first = state(&updater);
+    assert_eq!(first.stage, Stage::UpToDate);
+    let said = first.problem.clone().unwrap();
+    // Nothing was downloaded, and the words do not say something was.
+    assert!(
+        said.contains("0.9.1 (231) could not be downloaded: the file could not be written")
+            && said.contains("at the next check")
+            && !said.contains("not installed"),
+        "{said}"
+    );
+    assert_eq!((first.problems, first.failed_clicks), (1, 0));
+    assert_eq!(site.asked(&archive), 0);
+    assert_eq!(std::fs::read_to_string(&downloads).unwrap(), "in the way");
+
+    // The same at the next check: tried again, said once.
+    block_on(updater.round());
+    assert_eq!(state(&updater), first);
+
+    // The release is not held back for a day: once the folder can be
+    // made, the very next check takes it, in this window or the next.
+    std::fs::remove_file(&downloads).unwrap();
+    block_on(updater.round());
+    let ready = state(&updater);
+    assert_eq!((ready.stage, ready.problem), (Stage::Ready, None));
+    assert_eq!(site.asked(&archive), 1);
+}
+
+#[test]
+fn a_download_is_taken_only_from_the_server_the_feed_is_on() {
+    let dir = tempfile::tempdir().unwrap();
+    let site = Site::start();
+    let other = Site::start();
+    let install = installed(dir.path(), "0.9.0 (225)");
+    let new = package(dir.path(), "0.9.1", "231");
+    let bytes = std::fs::read(&new.archive).unwrap();
+    let archive = format!("/stable/{}", new.file);
+    other.serve(&archive, Route::Body(bytes.clone()));
+    let updater = site.updater(&install, ("0.9.0", "225"), dir.path());
+
+    // A signed entry that says its download is on another server is not
+    // a release for this window: nothing is fetched and nothing is said.
+    let mut away = new.manifest.clone();
+    away["url"] = format!("{}{archive}", other.base).into();
+    site.publish(vec![away]);
+    block_on(updater.round());
+    assert_eq!(state(&updater), State::default());
+    assert_eq!(other.asked(&archive), 0);
+
+    // Beside the feed, but the server sends the window elsewhere for it:
+    // not followed. Said, and tried again at the next check.
+    site.publish(vec![new.manifest.clone()]);
+    site.serve(
+        &archive,
+        Route::RedirectTo(format!("{}{archive}", other.base)),
+    );
+    block_on(updater.round());
+    let refused = state(&updater);
+    assert_eq!(refused.stage, Stage::UpToDate);
+    let said = refused.problem.clone().unwrap();
+    assert!(
+        said.contains("could not be downloaded") && said.contains("not one updates may come from"),
+        "{said}"
+    );
+    assert_eq!(other.asked(&archive), 0);
+    assert_eq!(install.staged(), None);
+
+    // Another folder of the feed's own server is fine, named in full.
+    let kept = format!("/files/{}", new.file);
+    site.serve(&kept, Route::Body(bytes));
+    let mut moved = new.manifest.clone();
+    moved["url"] = format!("{}{kept}", site.base).into();
+    site.publish(vec![moved]);
+    block_on(updater.round());
+    let ready = state(&updater);
+    assert_eq!((ready.stage, ready.problem), (Stage::Ready, None));
+    assert_eq!(site.asked(&kept), 1);
+    assert_eq!(other.asked(&archive), 0);
 }
 
 #[test]

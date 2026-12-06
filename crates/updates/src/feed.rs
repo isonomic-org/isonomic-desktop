@@ -24,8 +24,8 @@
 //!
 //! An entry is the manifest the release build writes beside each download
 //! ([`entry`] makes one from it), so the two cannot drift. Optional fields:
-//! `url` (where the file is, when it is not beside the feed) and
-//! `minimum_macos`. Fields this window does not know are ignored, and an
+//! `url` (where the file is, when it is not beside the feed; always on the
+//! feed's own server, or the entry is not taken) and `minimum_macos`. Fields this window does not know are ignored, and an
 //! entry it cannot read is skipped, so a later feed can say more.
 
 use serde_json::{json, Value};
@@ -95,7 +95,8 @@ pub struct Release {
     pub at: Version,
     /// The download's file name: a plain name, never a path.
     pub file: String,
-    /// Where the file is, when it is not beside the feed.
+    /// Where the file is, when it is not beside the feed. The updater
+    /// takes it only from the feed's own server.
     pub url: Option<String>,
     pub size: u64,
     /// The file's SHA-256, 64 lowercase hex digits.

@@ -67,6 +67,10 @@ pub struct UpdateStatus {
     /// How many problems have been said so far: the same words under a
     /// higher count are a failure that happened again.
     pub problems: u64,
+    /// How many clicks on "Relaunch to update" have failed so far. When
+    /// it has moved, the problem answers a click and is said over the
+    /// window; whoever sets the status knows which problems do.
+    pub failed_clicks: u64,
 }
 
 impl UpdateStatus {
@@ -88,8 +92,6 @@ type Relaunch = Rc<dyn Fn(&mut App)>;
 pub struct Slot {
     status: UpdateStatus,
     relaunch: Option<Relaunch>,
-    /// A click on "Relaunch to update" has not been answered yet.
-    clicked: bool,
     /// A failed click's words, to say over the window at the next draw.
     to_tell: Option<String>,
 }
@@ -102,8 +104,10 @@ impl Shell {
 
     /// Show `status`: the button follows its stage and Home's notice
     /// follows its problem, there while the problem holds and gone with
-    /// it. A problem that answers a click is also said over the window,
-    /// each time, the same words or not.
+    /// it. A problem that answers a click (the count of failed clicks
+    /// has moved) is also said over the window, each time, the same
+    /// words or not, whatever was shown in between. A problem found in
+    /// the background never is, whether or not a click came before it.
     pub fn set_update(&mut self, status: UpdateStatus, cx: &mut Context<Self>) {
         if status == self.updates.status {
             return;
@@ -116,11 +120,9 @@ impl Shell {
                 home.replace_notice(PROBLEM_TITLE, problem, cx)
             });
         }
-        if said && self.updates.clicked {
+        if status.failed_clicks != shown.failed_clicks && status.problem.is_some() {
             self.updates.to_tell = status.problem.clone();
         }
-        // Answered, unless the relaunch is still under way.
-        self.updates.clicked &= !said && status.stage == UpdateStage::Relaunching;
         self.updates.status = status;
         cx.notify();
     }
@@ -158,10 +160,7 @@ impl Shell {
         }
         if ready {
             if let Some(relaunch) = self.updates.relaunch.clone() {
-                button = button.on_click(cx.listener(move |shell, _, _, cx| {
-                    shell.updates.clicked = true;
-                    relaunch(cx)
-                }));
+                button = button.on_click(cx.listener(move |_, _, _, cx| relaunch(cx)));
             }
         }
         let marked = match ready {

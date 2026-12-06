@@ -4,6 +4,12 @@ The engine side of packaging (install shapes, bundled services) is recorded in `
 
 Newest first. Changes to this repo's `cargo xtask bundle` and the app bundle go below.
 
+## 2026-12-06 · Where a release's update feed and downloads must be (desktop #94)
+
+- **One server.** A window takes the feed, its signature and every download from the server of the `ISONOMIC_UPDATE_URL` it was built with, and from nowhere else. So the feed is published where approved releases are, with the downloads beside it or in another folder of the same server; `--base-url` must name that server, or no window takes the entries.
+- **A release's address cannot be changed afterwards** from its environment. A build made to test updating compiles no address and is told one when it runs.
+- **Still not done:** nothing publishes the feed, and no build sets `ISONOMIC_UPDATE_URL`.
+
 ## 2026-12-06 · The update feed is made from the release manifests (desktop #94)
 
 - **`cargo xtask update-feed <folder>... [--base-url <url>] [--out <folder>]`** reads every manifest in the folders (one folder per release artifact) and writes `updates.json`: the manifests unchanged, the Mac's with `"os": "macos"` added. With `ISONOMIC_UPDATE_SIGNING_KEY` set it writes `updates.json.sig` too; a window reads only a signed feed.

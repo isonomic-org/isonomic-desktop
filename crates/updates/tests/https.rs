@@ -3,8 +3,9 @@
 
 //! Fetching over real HTTPS: a TLS server on this machine's loopback
 //! whose certificate the test adds to the ones trusted. The feed, a
-//! download, a redirect to another server by the same scheme, a whole
-//! round of the updater, and a server whose certificate is not trusted.
+//! download, redirects on the same server, a redirect to another server
+//! refused, a whole round of the updater, and a server whose certificate
+//! is not trusted.
 //!
 //! One test, because the trusted certificates are named to the whole
 //! process before the first fetch. Linux only: the certificate is made
@@ -135,33 +136,39 @@ fn the_feed_and_the_download_are_fetched_over_https_from_a_trusted_server_only()
     block_on(Http.download(big, to.clone(), 5000)).unwrap();
     assert_eq!(std::fs::read(&to).unwrap(), vec![7; 5000]);
 
-    // A redirect to a path, and one to another server by the same
-    // scheme: the same machine under its name, not a path on this one.
+    // A redirect on this server: to a path, to this server by the same
+    // scheme, and to its whole address.
     site.serve("/moved", Route::RedirectTo("/big".into()));
     let moved = block_on(Http.get(format!("{}/moved", site.base), 5000));
     assert_eq!(moved.unwrap().len(), 5000);
-    let elsewhere = format!("//localhost:{port}/files/a");
-    site.serve("/elsewhere", Route::RedirectTo(elsewhere.clone()));
     site.serve("/files/a", Route::Body(b"there".to_vec()));
-    let there = block_on(Http.get(format!("{}/elsewhere", site.base), 10));
+    let same = format!("//127.0.0.1:{port}/files/a");
+    site.serve("/same", Route::RedirectTo(same.clone()));
+    let there = block_on(Http.get(format!("{}/same", site.base), 10));
     assert_eq!(there.unwrap(), b"there");
-    assert_eq!(site.asked("/files/a"), 1);
-    assert_eq!(site.asked(&elsewhere), 0);
-    // And one to a whole HTTPS address.
-    let whole = format!("https://localhost:{port}/files/a");
+    assert_eq!(site.asked(&same), 0);
+    let whole = format!("{}/files/a", site.base);
     site.serve("/whole", Route::RedirectTo(whole));
     let there = block_on(Http.get(format!("{}/whole", site.base), 10));
     assert_eq!(there.unwrap(), b"there");
-    // From HTTPS to plain HTTP anywhere else is not followed.
-    let plain = "http://updates.example/a".to_string();
-    site.serve("/plain", Route::RedirectTo(plain));
-    assert_eq!(
-        block_on(Http.get(format!("{}/plain", site.base), 10)),
-        Err(FetchError::NotAllowed)
-    );
+    assert_eq!(site.asked("/files/a"), 2);
+    // Another server is not followed to, even one whose certificate is
+    // trusted: here the same machine under its name.
+    for elsewhere in [
+        format!("//localhost:{port}/files/a"),
+        format!("https://localhost:{port}/files/a"),
+        "http://updates.example/a".to_string(),
+    ] {
+        site.serve("/elsewhere", Route::RedirectTo(elsewhere));
+        assert_eq!(
+            block_on(Http.get(format!("{}/elsewhere", site.base), 10)),
+            Err(FetchError::NotAllowed)
+        );
+    }
+    assert_eq!(site.asked("/files/a"), 2);
 
     // A whole round: the feed, its signature and the download, the last
-    // by a redirect to the other name.
+    // by a redirect to another folder of the same server.
     let install = installed(dir.path(), "0.9.0 (225)");
     let new = package(dir.path(), "0.9.1", "231");
     site.release(&new);
@@ -169,7 +176,7 @@ fn the_feed_and_the_download_are_fetched_over_https_from_a_trusted_server_only()
     let kept = format!("/files/{}", new.file);
     site.serve(
         &format!("/stable/{}", new.file),
-        Route::RedirectTo(format!("//localhost:{port}{kept}")),
+        Route::RedirectTo(format!("//127.0.0.1:{port}{kept}")),
     );
     site.serve(&kept, Route::Body(bytes));
     let updater = site.updater(&install, ("0.9.0", "225"), dir.path());

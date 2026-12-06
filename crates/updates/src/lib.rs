@@ -17,6 +17,8 @@
 //!   [`install`] and [`relaunch`].
 //!
 //! Where the feed is, and whose signature it must carry: [`config`].
+//! Updates come from that one place: a download or a redirect on any
+//! other server is not taken ([`fetch::same_server`]).
 //!
 //! Two things keep a release that cannot be installed from being
 //! downloaded over and over. Before a download, the folder the release
@@ -87,6 +89,23 @@ pub struct State {
     /// How many times a problem has been said. A failure that repeats in
     /// the same words is still a new one to tell when this has moved.
     pub problems: u64,
+    /// How many clicks on "Relaunch to update" have failed. When this
+    /// has moved, `problem` is the answer to a click, to be said where
+    /// the person is; a problem a check found in the background never
+    /// moves it.
+    pub failed_clicks: u64,
+}
+
+impl State {
+    /// A relaunch failed: back to `resting`, with `text` as the click's
+    /// answer. One change, so nobody who follows the state sees the
+    /// button come back before the reason does.
+    fn click_failed(&mut self, resting: (Stage, String), text: String) {
+        (self.stage, self.version) = resting;
+        self.problem = Some(text);
+        self.problems += 1;
+        self.failed_clicks += 1;
+    }
 }
 
 /// Why one round ended without a release ready.
@@ -94,8 +113,14 @@ pub struct State {
 pub enum Trouble {
     /// Worth a line in the log only; the next check tries again.
     Quiet(String),
-    /// The person should know.
-    Shown(String),
+    /// The download did not arrive, for a reason on this machine or in
+    /// the address: the person should know, and the next check tries
+    /// again.
+    NotDownloaded(String),
+    /// What the server sent is not the release the feed lists, or cannot
+    /// be installed: the person should know, and the release is left
+    /// alone for a while.
+    Refused(String),
 }
 
 pub struct Updater {
@@ -165,14 +190,13 @@ impl Updater {
         });
     }
 
-    /// Say `text` to the person. `again`: say it even when the same words
-    /// are already on show, because the person just asked for something
-    /// and should see it fail. A check in the background does not repeat
-    /// itself.
-    fn problem(&self, text: String, again: bool) {
+    /// Say `text` to the person, from a check in the background, which
+    /// does not repeat itself: the same words already on show are not
+    /// said again.
+    fn problem(&self, text: String) {
         reports::log::line(&format!("update: {text}"));
         self.state.send_if_modified(|state| {
-            if !again && state.problem.as_deref() == Some(text.as_str()) {
+            if state.problem.as_deref() == Some(text.as_str()) {
                 return false;
             }
             state.problem = Some(text);
@@ -200,7 +224,11 @@ impl Updater {
             .key
             .verify(&feed, &signature)
             .map_err(|error| format!("the feed is not trusted: {error}"))?;
-        let feed = Feed::parse(&feed)?;
+        let mut feed = Feed::parse(&feed)?;
+        // A download is taken from the feed's own server, wherever a
+        // signed entry says it is.
+        feed.releases
+            .retain(|release| fetch::same_server(&release.location(url), url));
         Ok(feed.newest_for(&self.machine, &self.current).cloned())
     }
 
@@ -249,10 +277,9 @@ impl Updater {
         // Before the download, not after: a release that cannot be put
         // beside the installed copy is not worth fetching.
         if let Err(why) = self.install.can_stage() {
-            self.problem(
-                format!("Isonomic {label} is available but cannot be installed here: {why}."),
-                false,
-            );
+            self.problem(format!(
+                "Isonomic {label} is available but cannot be installed here: {why}."
+            ));
             return self.rest();
         }
         reports::log::line(&format!("update: downloading {label}"));
@@ -269,15 +296,19 @@ impl Updater {
                 reports::log::line(&format!("update: {label} not downloaded: {why}"));
                 self.rest();
             }
-            Err(Trouble::Shown(why)) => {
+            Err(Trouble::NotDownloaded(why)) => {
+                self.problem(format!(
+                    "Isonomic {label} could not be downloaded: {why}. \
+                     Isonomic will try again at the next check."
+                ));
+                self.rest();
+            }
+            Err(Trouble::Refused(why)) => {
                 self.refused.note(&release, &why);
-                self.problem(
-                    format!(
-                        "Isonomic {label} was downloaded but not installed: {why}. \
-                         Isonomic will try again later."
-                    ),
-                    false,
-                );
+                self.problem(format!(
+                    "Isonomic {label} was not installed: {why}. \
+                     Isonomic will try again later."
+                ));
                 self.rest();
             }
         }
@@ -286,14 +317,23 @@ impl Updater {
     /// Download, verify and stage `release`. Nothing is staged once a
     /// relaunch has begun: the staged copy is the relaunch's from then on.
     pub async fn prepare(&self, release: &Release) -> Result<(), Trouble> {
+        use fetch::FetchError;
         let archive = self.download(release).await.map_err(|error| match error {
-            fetch::FetchError::Network(_) | fetch::FetchError::Status(_) => {
-                Trouble::Quiet(error.to_string())
+            FetchError::Network(_) | FetchError::Status(_) => Trouble::Quiet(error.to_string()),
+            // Nothing arrived: this machine could not keep it, or the
+            // address led away from the feed's server.
+            FetchError::Disk(_) | FetchError::NotAllowed => {
+                Trouble::NotDownloaded(error.to_string())
             }
-            other => Trouble::Shown(other.to_string()),
+            // The server sent more than the signed feed lists: not the
+            // release, however many times it is asked for.
+            FetchError::TooLarge => Trouble::Refused(format!(
+                "the server sent more than the {} bytes the release lists",
+                release.size
+            )),
         })?;
         let staged = verify::archive(&archive, release)
-            .map_err(Trouble::Shown)
+            .map_err(Trouble::Refused)
             .and_then(|()| {
                 let _busy = self.busy();
                 if self.relaunching() {
@@ -301,7 +341,7 @@ impl Updater {
                 }
                 self.install
                     .stage(&archive, release)
-                    .map_err(Trouble::Shown)
+                    .map_err(Trouble::Refused)
             });
         // Staged or refused, the download has done its work.
         self.refused.clear_downloads();
@@ -362,10 +402,11 @@ impl Updater {
 
     /// The click: put the staged release in place and start the waiter
     /// that opens it once the process `pid` (this one) has ended. `Ok`:
-    /// quit now. `Err`:
-    /// the installed copy is as it was, and the state says what happened.
-    /// Renames files and starts a program: call it off the foreground
-    /// thread.
+    /// quit now. `Err`: the installed copy is as it was. A relaunch that
+    /// began and failed is in the state, as the click's answer; a click
+    /// that found nothing ready (the button it was made on is out of
+    /// date) changes nothing and has nothing to say. Renames files and
+    /// starts a program: call it off the foreground thread.
     pub fn relaunch(&self, pid: u32) -> Result<(), String> {
         // Held from before the state says so until the install is
         // replaced: a round in flight neither stages over the copy being
@@ -391,19 +432,42 @@ impl Updater {
             .and_then(|swap| relaunch::start(&self.install, pid).inspect_err(|_| swap.undo()));
         if let Err(why) = &started {
             // The click's own: back to what holds, and said every time.
-            let (stage, staged) = self.resting();
-            self.state.send_modify(|state| {
-                state.stage = stage;
-                state.version = staged;
-            });
-            self.problem(
-                format!(
-                    "Isonomic could not relaunch into {version}: {why}. \
-                     It is still running the version it started with."
-                ),
-                true,
+            let text = format!(
+                "Isonomic could not relaunch into {version}: {why}. \
+                 It is still running the version it started with."
             );
+            reports::log::line(&format!("update: {text}"));
+            let resting = self.resting();
+            self.state
+                .send_modify(|state| state.click_failed(resting, text));
         }
         started
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_failed_click_is_one_change_of_state() {
+        let mut state = State {
+            stage: Stage::Relaunching,
+            version: "0.9.1 (231)".into(),
+            problem: None,
+            problems: 4,
+            failed_clicks: 1,
+        };
+        state.click_failed((Stage::Ready, "0.9.1 (231)".into()), "it broke".into());
+        assert_eq!(
+            state,
+            State {
+                stage: Stage::Ready,
+                version: "0.9.1 (231)".into(),
+                problem: Some("it broke".into()),
+                problems: 5,
+                failed_clicks: 2,
+            }
+        );
     }
 }

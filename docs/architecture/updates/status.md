@@ -2,6 +2,28 @@
 
 Newest first.
 
+## 2026-12-06 · One place to update from, and five more faults fixed (desktop #94)
+
+- **Updates come from the release address only.** New rule: a window updates from the one place approved releases are published, by a signed update manifest, and from nowhere else. What changed to hold it:
+  - **Downloads stay on the feed's server.** A signed entry whose `url` names another server is not taken (`Updater::latest`), and a redirect to another server is not followed (`fetch::redirected`, `fetch::same_server`). Deviation from the last entry here: a redirect to `//other.example/a` or to a whole address elsewhere, followed since then, is now refused.
+  - **The compiled address wins**, as the compiled key already did (`Config::choose`). A run-time `ISONOMIC_UPDATE_URL` counts only in a build that compiled none.
+  - The update manifest is the feed of `spec.md`, unchanged: the release build's own manifests, signed as a whole. The signature and each download's size and SHA-256 were already checked before "Relaunch to update" shows.
+- **A failed relaunch changed the state twice** (the button back, then the reason). A window that saw the first alone forgot the click and never said the failure over itself. Now it is one change (`State::click_failed`).
+- **The window guessed which problem answered a click**, from a flag set at the click. A click that changed nothing (nothing was ready any more) left the flag set, and the next background problem was said over the window as if it were the click's. The updater now marks the click's own failures (`State::failed_clicks`) and the shell keeps no flag: it says a problem over the window exactly when that count has moved.
+- **A download that never arrived was said as "downloaded but not installed" and held back a day.** A file that cannot be written, or an address that leads off the feed's server, is now "could not be downloaded", with no note: the next check tries again (`Trouble::NotDownloaded`). A server that sends more than the feed lists is still a refused release, left alone for a day so it is not fetched at every check, and is now said as "was not installed: the server sent more than the N bytes the release lists". The other refusals read "was not installed" too.
+- **A redirect to a path from an address with a query and no path** (`https://host?x=1`) was put after the query. The path now takes the place of everything after the server.
+- **Checked on Linux** (aarch64), new tests:
+  - `crates/updates/tests/rounds.rs`: 300 failing clicks while another thread follows the state as fast as it can, which never sees the button back without the reason (it fails every time when the two-step change is put back); a download folder that cannot be made, said as not downloaded, not noted, and taken at the next check once it can; a signed entry on another server not taken, a redirect to another server not followed, another folder of the same server taken.
+  - `crates/updates/tests/updater.rs`: a download longer than listed, its words, that no part is kept and that it is not fetched again; a click with nothing ready changes no state; a redirect from an address with a query and no path, over the loopback.
+  - `crates/updates/tests/https.rs`: redirects on the same server followed; to the same machine under another name, refused although its certificate is trusted.
+  - `crates/updates/src/fetch.rs`, `config.rs`: where a redirect leads for every shape of address asked; the compiled address against a run-time one.
+  - `crates/shell/tests/updates.rs`: the button seen back before the reason (three states) is still said; a click that changed nothing, then background problems, passes nothing over the window, and a failed click after that is said.
+- **Limits:**
+  - Two names for one server (a default port written out, `https://host:443`) count as two servers. The feed, its downloads and its redirects must use one spelling.
+  - `cargo xtask update-feed --base-url` must name a folder on the feed's server, or no window takes the entries.
+  - A release build can no longer be pointed at a test feed from its environment; a test of updating needs a build that compiled no address.
+  - A disk that fills during a download is tried again at every check (six hours), each time up to the release's size.
+
 ## 2026-12-06 · Five faults in the first build of updates, fixed (desktop #94)
 
 - **A release that cannot be staged was downloaded in full at every check and every launch.** Now the install folder is tried before the download (`Install::can_stage`), and a release refused after its download is noted in the Capsule's `updates/refused.json` and left alone for a day (`crates/updates/src/refused.rs`). The wording when the folder cannot be written is new: "Isonomic 0.9.1 (231) is available but cannot be installed here: …".

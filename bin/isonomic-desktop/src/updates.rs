@@ -35,6 +35,7 @@ fn status(state: &State) -> UpdateStatus {
         version: state.version.clone(),
         problem: state.problem.clone(),
         problems: state.problems,
+        failed_clicks: state.failed_clicks,
     }
 }
 
@@ -72,8 +73,9 @@ fn updater(config: Config, downloads: PathBuf) -> Option<Arc<Updater>> {
 }
 
 /// The click: replace the installed copy off the foreground thread, then
-/// quit as Quit does. A failure is in the updater's state, which the
-/// shell shows; the window goes on running.
+/// quit as Quit does. A relaunch that fails is in the updater's state,
+/// marked as the click's answer, which the shell shows and says; the
+/// window goes on running.
 fn relaunch(updater: Arc<Updater>, client: Client, guard: Arc<LaunchGuard>, cx: &mut App) {
     cx.spawn(async move |cx| {
         let replaced = cx
@@ -133,6 +135,7 @@ mod tests {
             version: "0.9.1 (231)".into(),
             problem: None,
             problems: 0,
+            failed_clicks: 0,
         };
         assert_eq!(status(&State::default()), UpdateStatus::default());
         assert_eq!(status(&State::default()).label(), None);
@@ -150,10 +153,13 @@ mod tests {
         let failed = State {
             problem: Some("it broke".into()),
             problems: 2,
+            failed_clicks: 1,
             ..State::default()
         };
         assert_eq!(status(&failed).problem.as_deref(), Some("it broke"));
         // The same words said again are told apart by their count.
         assert_eq!(status(&failed).problems, 2);
+        // And one that answers a click by the count of failed clicks.
+        assert_eq!(status(&failed).failed_clicks, 1);
     }
 }

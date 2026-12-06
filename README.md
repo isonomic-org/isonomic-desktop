@@ -38,7 +38,7 @@ It builds the window and the sibling engine repo in release mode for both archit
 
 ## Updates
 
-A release built with `ISONOMIC_UPDATE_URL` (the feed's address) and `ISONOMIC_UPDATE_KEY` (the signer's public key) keeps itself up to date: it downloads a later release in the background, verifies it, and shows a button at the bottom left to relaunch into it. `cargo xtask update-feed` makes the feed from the release manifests and `cargo xtask update-key` makes the key pair. `docs/architecture/updates/` has the format and the checks.
+A release built with `ISONOMIC_UPDATE_URL` (the address approved releases are published at) and `ISONOMIC_UPDATE_KEY` (the signer's public key) keeps itself up to date, from that address only: it reads the signed update manifest there, downloads a later release in the background, verifies it, and shows a button at the bottom left to relaunch into it. `cargo xtask update-feed` makes the feed from the release manifests and `cargo xtask update-key` makes the key pair. `docs/architecture/updates/` has the format and the checks.
 
 ## Run the gate
 

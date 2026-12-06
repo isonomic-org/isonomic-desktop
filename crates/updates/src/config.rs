@@ -3,11 +3,13 @@
 
 //! Where the feed is and whose signature it must carry.
 //!
-//! A release sets `ISONOMIC_UPDATE_URL` (the feed's address) and
+//! A release sets `ISONOMIC_UPDATE_URL` (the feed's address: where
+//! approved releases are published, and nowhere else) and
 //! `ISONOMIC_UPDATE_KEY` (the signer's public key) when it compiles the
-//! window; a test build may set the same names when it runs. A compiled
-//! key is never replaced at run time. Without an address and a key,
-//! nothing is checked and nothing is fetched.
+//! window; a test build that compiled neither may set the same names
+//! when it runs. What was compiled in is never replaced at run time, so
+//! a release updates from the one place it was built for. Without an
+//! address and a key, nothing is checked and nothing is fetched.
 
 use crate::verify::PublicKey;
 
@@ -40,18 +42,17 @@ impl Config {
     /// The address and key to use, from the run-time variables and what
     /// the release compiled in.
     ///
-    /// - The address: the run-time one when set (a test build's feed),
-    ///   else the compiled one.
-    /// - The key: the compiled one whenever there is one. A run-time key
-    ///   counts only in a build that compiled none, so a release cannot
-    ///   be pointed from its environment at a feed someone else signed.
+    /// The compiled one of each whenever there is one. A run-time value
+    /// counts only in a build that compiled none, so a release cannot be
+    /// pointed from its environment at another server, or at a feed
+    /// someone else signed.
     fn choose(
         run_time: (Option<String>, Option<String>),
         compiled: (Option<&str>, Option<&str>),
     ) -> Option<Self> {
         let set = |value: Option<String>| value.filter(|v| !v.is_empty());
         let built = |value: Option<&str>| set(value.map(String::from));
-        let url = set(run_time.0).or_else(|| built(compiled.0))?;
+        let url = built(compiled.0).or_else(|| set(run_time.0))?;
         let key = built(compiled.1).or_else(|| set(run_time.1))?;
         Self::new(url, &key)
     }
@@ -77,7 +78,7 @@ mod tests {
     }
 
     #[test]
-    fn updates_need_an_address_and_a_key_and_a_compiled_key_always_wins() {
+    fn updates_need_an_address_and_a_key_and_what_was_compiled_always_wins() {
         let (ours, theirs) = (key(1), key(2));
         let some = |text: &str| Some(text.to_string());
         let chosen = |run_time: (Option<String>, Option<String>), compiled| {
@@ -92,10 +93,17 @@ mod tests {
             chosen((None, None), release),
             Some((URL.into(), ours_key.clone()))
         );
-        // Pointed elsewhere at run time, it still trusts only its own key.
+        // Pointed elsewhere at run time, it still reads only its own
+        // address and trusts only its own key.
         let local = "http://127.0.0.1:8000/updates.json";
         assert_eq!(
             chosen((some(local), some(&theirs)), release),
+            Some((URL.into(), ours_key.clone()))
+        );
+        // A build that compiled a key and no address takes the address
+        // it is told, and still only its own key.
+        assert_eq!(
+            chosen((some(local), some(&theirs)), (None, Some(ours.as_str()))),
             Some((local.into(), ours_key))
         );
         // A test build compiled nothing and is told both when it runs.

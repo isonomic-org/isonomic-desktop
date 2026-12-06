@@ -8,8 +8,8 @@ The window keeps itself up to date. It looks for a later release, downloads it i
 - **A button at the foot of the rail**, bottom left, above the gear. It is one of the rail's icon buttons, so its name is its tooltip and its accessibility label:
   - "Update available" while the new version is being downloaded and checked. It shows as busy and does nothing when clicked.
   - "Relaunch to update" once the new version is verified and ready, marked with a dot. A click relaunches into it.
-- **A notice on Home** ("Update not installed") when the folder Isonomic is installed in cannot be written, a download fails its check or cannot be unpacked, or the relaunch cannot replace the installed copy. It says which version and why, blocks nothing, and the window goes on running the version it started with. It is there while what it says holds, and goes when a release is staged or a relaunch begins. Network trouble is not said: the next check tries again.
-- **A passing message over the window** when a click on "Relaunch to update" fails, with the same words as the notice, on whichever tab is open. Every failed click is said, also one that fails exactly as the one before.
+- **A notice on Home** ("Update not installed") when the folder Isonomic is installed in cannot be written, a download cannot be kept on this machine, fails its check or cannot be unpacked, or the relaunch cannot replace the installed copy. It says which version and why, blocks nothing, and the window goes on running the version it started with. It is there while what it says holds, and goes when a release is staged or a relaunch begins. Network trouble is not said: the next check tries again.
+- **A passing message over the window** when a click on "Relaunch to update" fails, with the same words as the notice, on whichever tab is open. Every failed click is said, also one that fails exactly as the one before. Only a failed click is: the updater marks the problem that answers a click (`State::failed_clicks`), and the button coming back and the reason arrive as one change. A problem a check finds in the background is Home's notice only, whether or not a click came before it. A click on a button that is out of date (nothing is ready any more) does nothing and says nothing.
 
 ## When it checks
 
@@ -20,18 +20,28 @@ Ten seconds after the window opens, then every six hours while it runs (the wind
 A release is downloaded only when it can be put to use:
 
 - **The install folder is tried first.** Before a download the window makes its staging folder and writes to it. If it cannot (a standard account and an app in `/Applications`, a folder owned by another account), nothing is downloaded and Home says the release is available but cannot be installed here. The window says it once while it stays open and tries the folder again at every check.
-- **A refused release is left alone for a day.** A download whose size or SHA-256 is wrong, that cannot be unpacked, or whose app signature does not verify is noted in the Capsule's `updates` folder (`refused.json`: the release, its SHA-256, when, why). That release is not downloaded again for 24 hours, by this window or the next launch, and nothing more is said about it. After a day it is tried once more. A release with another SHA-256 is not held back.
+- **A refused release is left alone for a day.** A download whose size or SHA-256 is wrong, that is longer than the feed lists (it is stopped there), that cannot be unpacked, or whose app signature does not verify is noted in the Capsule's `updates` folder (`refused.json`: the release, its SHA-256, when, why). That release is not downloaded again for 24 hours, by this window or the next launch, and nothing more is said about it. After a day it is tried once more. A release with another SHA-256 is not held back.
 - **A staged release is never downloaded again**, at later checks or later launches.
+- **A download that never arrived is not a refused release.** When the file cannot be written in the Capsule's `updates` folder, or the server sends the window to another server for it, Home says the release "could not be downloaded" and why. Nothing is noted: the next check tries again, and says it again only if the words have changed.
 
 ## The click and a check in flight
 
 A periodic check can be under way when the person clicks. From the click on, the relaunch has the staged copy: a check in flight no longer changes what the button shows, downloads nothing more, and stages nothing over the copy being put in place. If the relaunch fails, checks go on as before.
 
+## Where updates come from
+
+One place: the address approved releases are published at, which the release compiles in as `ISONOMIC_UPDATE_URL`. Nothing else is ever read:
+
+- **The update manifest** (`updates.json`, the feed below) and its signature are fetched from that address.
+- **Every download is on the same server** (the same scheme, host and port). A signed entry that names another server is not taken, and a redirect to another server is not followed.
+- **What was compiled in is not replaced at run time**, the address no more than the key. A release cannot be pointed from its environment at another server.
+- **Never from anywhere else:** not from a release page of the source repository, not from the artifacts of a build, and not from where nightly or test builds are kept. A build that is not a release has no address and does not update.
+
 ## Which builds update
 
 Only a build that has all of:
 
-- a feed address and the signer's public key (`ISONOMIC_UPDATE_URL`, `ISONOMIC_UPDATE_KEY`), compiled in by the release, or set at run time for a test build. A key that was compiled in is never replaced at run time;
+- a feed address and the signer's public key (`ISONOMIC_UPDATE_URL`, `ISONOMIC_UPDATE_KEY`), compiled in by the release, or set at run time for a test build that compiled none. What was compiled in is never replaced at run time;
 - a build number (`ISONOMIC_BUILD_NUMBER` at compile time); a build from a source tree has none;
 - an installed shape: the app bundle on macOS, a release folder (the programs with `LICENSE` beside them) on Linux and Windows.
 
@@ -39,7 +49,7 @@ A self-check run and an app opened from its disk image without being moved do no
 
 ## The feed
 
-One JSON document, `updates.json`, published with the downloads:
+The signed update manifest: one JSON document, `updates.json`, published with the downloads:
 
 ```json
 {
@@ -60,7 +70,7 @@ One JSON document, `updates.json`, published with the downloads:
 ```
 
 - **An entry is a release manifest**: the JSON file the release build already writes beside each download, unchanged. The Mac's manifest names no system; it gains `"os": "macos"`.
-- **Optional fields:** `url` (where the file is, when it is not beside the feed), `minimum_macos`. Unknown fields are ignored and an entry that cannot be read is skipped, so a later feed can say more.
+- **Optional fields:** `url` (where the file is, when it is not beside the feed: another folder of the same server, never another server), `minimum_macos`. Unknown fields are ignored and an entry that cannot be read is skipped, so a later feed can say more.
 - **Which entry is taken:** the newest one for this system and architecture whose version, then build number, is later than what runs, and whose minimum system this machine meets. Never an older or equal one.
 - **`updates.json.sig`**, beside it: the Ed25519 signature of the feed's exact bytes, in hex. Its address is the feed's with `.sig` after the path: a query on the feed's address is sent with both (`updates.json?x=1` and `updates.json.sig?x=1`), and a fragment with neither.
 - **Made by** `cargo xtask update-feed <folder>...` from the release artifacts' folders; it signs when `ISONOMIC_UPDATE_SIGNING_KEY` is set. `cargo xtask update-key <file>` makes a key pair.
@@ -72,7 +82,9 @@ One JSON document, `updates.json`, published with the downloads:
 3. The file on disk: its size and SHA-256 against the signed feed.
 4. The unpacked copy: it holds the window's program; on macOS the app's code signature verifies.
 
-Addresses are HTTPS (plain HTTP only to this machine, for a test server), with the system's trusted certificates. A redirect is followed, up to five times, only to an address that is itself allowed: a whole address, another server by the same scheme (`//files.example/a`), or a path on the same server.
+Only after all four does the button say "Relaunch to update".
+
+Addresses are HTTPS (plain HTTP only to this machine, for a test server), with the system's trusted certificates. A redirect is followed, up to five times, only on the server that was asked: a path (which takes the place of the path and query asked, also when the address had a query and no path), or that same server named in full or as `//host/path`.
 
 ## How the new version takes the old one's place
 

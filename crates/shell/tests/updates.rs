@@ -75,22 +75,24 @@ fn click(cx: &mut TestAppContext, window: AnyWindowHandle, id: &'static str) {
 }
 
 fn set(cx: &mut TestAppContext, shell: &Entity<Shell>, stage: UpdateStage, problem: Option<&str>) {
-    said(cx, shell, stage, problem, problem.is_some() as u64);
+    said(cx, shell, stage, problem, (problem.is_some() as u64, 0));
 }
 
-/// The status with `problem`, the `problems`th thing to go wrong.
+/// The status with `problem`, after `counts`: how many problems have been
+/// said, and how many clicks have failed.
 fn said(
     cx: &mut TestAppContext,
     shell: &Entity<Shell>,
     stage: UpdateStage,
     problem: Option<&str>,
-    problems: u64,
+    (problems, failed_clicks): (u64, u64),
 ) {
     let status = UpdateStatus {
         stage,
         version: "0.9.1 (231)".into(),
         problem: problem.map(str::to_string),
         problems,
+        failed_clicks,
     };
     shell.update(cx, |shell, cx| shell.set_update(status, cx));
     cx.run_until_parked();
@@ -180,7 +182,7 @@ fn the_button_sits_at_the_bottom_left_above_the_gear(cx: &mut TestAppContext) {
 #[ui::test]
 fn a_failure_is_a_notice_on_home_and_blocks_nothing(cx: &mut TestAppContext) {
     let (window, shell) = open(cx);
-    let said = "Isonomic 0.9.1 (231) was downloaded but not installed: the download's \
+    let said = "Isonomic 0.9.1 (231) was not installed: the download's \
                 SHA-256 is not the one the release lists. Isonomic will try again later.";
     set(cx, &shell, UpdateStage::None, Some(said));
     assert!(shown(cx, window, "home-notice"));
@@ -225,6 +227,12 @@ fn passing(cx: &mut TestAppContext, window: AnyWindowHandle) -> usize {
         .unwrap()
 }
 
+const FAILED: &str = "Isonomic could not relaunch into 0.9.1 (231): the installed copy could \
+                      not be replaced (permission denied). It is still running the version it \
+                      started with.";
+const BACKGROUND: &str = "Isonomic 0.9.2 (240) was not installed: the download could not be \
+                          unpacked. Isonomic will try again later.";
+
 #[ui::test]
 fn a_click_that_fails_is_said_every_time_even_in_the_same_words(cx: &mut TestAppContext) {
     let (window, shell) = open(cx);
@@ -233,41 +241,84 @@ fn a_click_that_fails_is_said_every_time_even_in_the_same_words(cx: &mut TestApp
     shell.update(cx, |shell, _| {
         shell.on_relaunch(move |_| counted.set(counted.get() + 1))
     });
-    let failed = "Isonomic could not relaunch into 0.9.1 (231): the installed copy could \
-                  not be replaced (permission denied). It is still running the version it \
-                  started with.";
     set(cx, &shell, UpdateStage::Ready, None);
 
     // The click fails: said over the window, and kept on Home.
     click(cx, window, "rail-button-update");
-    said(cx, &shell, UpdateStage::Ready, Some(failed), 1);
+    said(cx, &shell, UpdateStage::Ready, Some(FAILED), (1, 1));
     assert_eq!(passing(cx, window), 1);
-    assert_eq!(notices(cx, &shell), [failed]);
+    assert_eq!(notices(cx, &shell), [FAILED]);
 
     // A second click fails the same way, so quickly that the window sees
-    // nothing in between but the count. It is said again, and Home does
+    // nothing in between but the counts. It is said again, and Home does
     // not show the same notice twice.
     click(cx, window, "rail-button-update");
     assert_eq!(clicks.get(), 2);
-    said(cx, &shell, UpdateStage::Ready, Some(failed), 2);
+    said(cx, &shell, UpdateStage::Ready, Some(FAILED), (2, 2));
     assert_eq!(passing(cx, window), 2);
-    assert_eq!(notices(cx, &shell), [failed]);
+    assert_eq!(notices(cx, &shell), [FAILED]);
 
     // A third, this time seen relaunching first, which takes the notice
     // down until the failure is known.
     click(cx, window, "rail-button-update");
-    said(cx, &shell, UpdateStage::Relaunching, None, 2);
+    said(cx, &shell, UpdateStage::Relaunching, None, (2, 2));
     assert!(notices(cx, &shell).is_empty());
     assert_eq!(passing(cx, window), 2);
-    said(cx, &shell, UpdateStage::Ready, Some(failed), 3);
+    said(cx, &shell, UpdateStage::Ready, Some(FAILED), (3, 3));
     assert_eq!(passing(cx, window), 3);
-    assert_eq!(notices(cx, &shell), [failed]);
+    assert_eq!(notices(cx, &shell), [FAILED]);
 
     // Something going wrong in the background, with no click to answer,
     // changes Home's notice and passes nothing over the window.
-    let later = "Isonomic 0.9.2 (240) was downloaded but not installed: the download \
-                 could not be unpacked. Isonomic will try again later.";
-    said(cx, &shell, UpdateStage::Ready, Some(later), 4);
-    assert_eq!(notices(cx, &shell), [later]);
+    said(cx, &shell, UpdateStage::Ready, Some(BACKGROUND), (4, 3));
+    assert_eq!(notices(cx, &shell), [BACKGROUND]);
     assert_eq!(passing(cx, window), 3);
+}
+
+#[ui::test]
+fn a_failed_click_is_said_even_when_the_button_is_seen_back_before_the_reason(
+    cx: &mut TestAppContext,
+) {
+    let (window, shell) = open(cx);
+    shell.update(cx, |shell, _| shell.on_relaunch(|_| {}));
+    set(cx, &shell, UpdateStage::Ready, None);
+
+    // The click, the relaunch under way, then the button back with no
+    // reason yet, and only then the reason: three states, not two.
+    click(cx, window, "rail-button-update");
+    said(cx, &shell, UpdateStage::Relaunching, None, (0, 0));
+    said(cx, &shell, UpdateStage::Ready, None, (0, 0));
+    assert_eq!(passing(cx, window), 0);
+    said(cx, &shell, UpdateStage::Ready, Some(FAILED), (1, 1));
+    assert_eq!(passing(cx, window), 1);
+    assert_eq!(notices(cx, &shell), [FAILED]);
+}
+
+#[ui::test]
+fn a_click_that_changed_nothing_does_not_claim_a_later_background_problem(cx: &mut TestAppContext) {
+    let (window, shell) = open(cx);
+    let clicks = Rc::new(Cell::new(0));
+    let counted = Rc::clone(&clicks);
+    shell.update(cx, |shell, _| {
+        shell.on_relaunch(move |_| counted.set(counted.get() + 1))
+    });
+    set(cx, &shell, UpdateStage::Ready, None);
+
+    // The click finds nothing ready any more (the button was out of
+    // date): no state follows it.
+    click(cx, window, "rail-button-update");
+    assert_eq!(clicks.get(), 1);
+    assert_eq!(passing(cx, window), 0);
+
+    // Hours later a check in the background has something to say. It is
+    // Home's notice, and nothing passes over the window: no click failed.
+    said(cx, &shell, UpdateStage::Ready, Some(BACKGROUND), (1, 0));
+    assert_eq!(notices(cx, &shell), [BACKGROUND]);
+    assert_eq!(passing(cx, window), 0);
+    said(cx, &shell, UpdateStage::None, Some(FAILED), (2, 0));
+    assert_eq!(passing(cx, window), 0);
+
+    // A click that does fail after that is still said.
+    said(cx, &shell, UpdateStage::Ready, Some(FAILED), (3, 1));
+    assert_eq!(passing(cx, window), 1);
 }

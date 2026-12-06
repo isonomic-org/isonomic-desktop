@@ -4,6 +4,12 @@ Newest first.
 
 Older entries: `history-8.md`, then `history-7.md`, then `history-6.md`, then `history-5.md`, `history-4.md`, `history-3.md`, `history-2.md` and `history.md`.
 
+## 2026-12-06 · Only a failed update click is said over the window (desktop #94)
+
+- **What:** the shell no longer remembers that "Relaunch to update" was clicked. `UpdateStatus` carries the count of failed clicks, and `Shell::set_update` passes a message over the window exactly when that count has moved.
+- **Why:** the remembered click was dropped when the button was seen back before the reason, so that failure was never said; and it was kept when a click changed nothing, so a later background problem was said as if it answered a click.
+- **Checked.** `crates/shell/tests/updates.rs` (six tests): both cases, and the ones before.
+
 ## 2026-12-06 · A failed update click is said every time (desktop #94)
 
 - **What:** Home's "Update not installed" notice now follows the updater's problem: it is there while the problem holds and goes when a release is staged or a relaunch begins (`HomeTab::replace_notice`). A click on "Relaunch to update" that fails is also said in a passing message over the window, on whichever tab is open, each time it fails, the same words or not.

@@ -209,9 +209,24 @@ fn a_download_that_differs_from_the_signed_feed_is_refused_and_said() {
     block_on(updater.round());
     assert_eq!(site.asked(&archive), 2);
     let said = state(&updater).problem.unwrap();
-    assert!(said.contains("more than expected"), "{said}");
+    // Said as what it is: not the release, and not "downloaded".
+    assert!(
+        said.contains("was not installed: the server sent more than the")
+            && said.contains("bytes the release lists")
+            && !said.contains("downloaded"),
+        "{said}"
+    );
     assert_eq!(state(&updater).problems, 2);
+    assert_eq!(state(&updater).failed_clicks, 0);
     assert_eq!(install.staged(), None);
+    // No part of it is kept, and it is not fetched again at every check.
+    let kept: Vec<_> = std::fs::read_dir(dir.path().join("updates"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(kept, [updates::refused::NOTE]);
+    block_on(updater.round());
+    assert_eq!(site.asked(&archive), 2);
 
     // The right file, when it is next tried, is taken: nothing is wrong
     // any more, and nothing is held back.
@@ -280,8 +295,10 @@ fn a_relaunch_that_cannot_replace_the_install_says_so_and_keeps_running() {
     let new = package(dir.path(), "0.9.1", "231");
     site.release(&new);
     let updater = site.updater(&install, ("0.9.0", "225"), dir.path());
-    // Nothing is ready yet: a click (there is no button) does nothing.
+    // Nothing is ready yet: a click (there is no button) does nothing,
+    // and the state says nothing about it.
     assert!(updater.relaunch(1).is_err());
+    assert_eq!(state(&updater), State::default());
     block_on(updater.round());
 
     // The place the old copy is set aside to cannot be made.
@@ -290,6 +307,8 @@ fn a_relaunch_that_cannot_replace_the_install_says_so_and_keeps_running() {
     assert!(why.contains("could not be replaced"), "{why}");
     let after = state(&updater);
     assert_eq!(after.stage, Stage::Ready);
+    // The problem is the click's answer.
+    assert_eq!((after.problems, after.failed_clicks), (1, 1));
     let said = after.problem.unwrap();
     assert!(
         said.contains("could not relaunch into 0.9.1 (231)"),
@@ -344,6 +363,16 @@ fn fetching_takes_https_only_and_never_more_than_allowed() {
         Err(FetchError::NotAllowed)
     );
     // A server that redirects for ever is given up on.
+    // Nor is a redirect to another server, HTTPS or not.
+    site.serve("/away", Route::RedirectTo("https://files.example/a".into()));
+    assert_eq!(
+        block_on(Http.get(format!("{}/away", site.base), 10)),
+        Err(FetchError::NotAllowed)
+    );
+    // A path takes the place of a query asked with no path.
+    site.serve("/?x=1", Route::RedirectTo("/big".into()));
+    let from_query = block_on(Http.get(format!("{}?x=1", site.base), 5000));
+    assert_eq!(from_query.unwrap().len(), 5000);
     site.serve("/loop", Route::RedirectTo("/loop".into()));
     assert!(matches!(
         block_on(Http.get(format!("{}/loop", site.base), 10)),

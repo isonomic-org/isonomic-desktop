@@ -13,7 +13,8 @@
 //! the first folder). With `ISONOMIC_UPDATE_SIGNING_KEY` set it also
 //! writes `updates.json.sig`; a window reads only a signed feed.
 //! `--base-url` says where the downloads are published when that is not
-//! beside the feed.
+//! beside the feed: another folder of the feed's own server. A window
+//! takes no download from any other server.
 //!
 //! ```text
 //! cargo xtask update-key <file>
