@@ -30,6 +30,7 @@
 # certificate issuer's timestamp server) set, the program is signed;
 # without the certificate it is not, and the manifest says which.
 set -euo pipefail
+. "$(dirname "$0")/common.sh"
 
 case "$(uname -s)" in
   Linux) os=linux; exe=""; archive=tar.gz ;;
@@ -40,11 +41,7 @@ esac
 
 host=$(rustc -vV | sed -n 's/^host: //p')
 arch=${host%%-*}
-version=$(awk '
-  { sub(/\r$/, "") }
-  /^\[/ { inside = ($0 == "[workspace.package]") }
-  inside && /^version[ \t]*=/ { gsub(/[^0-9A-Za-z.+-]/, "", $3); print $3; exit }
-' Cargo.toml)
+version=$(workspace_version)
 build=${ISONOMIC_BUILD_NUMBER:-$(git rev-list --count HEAD)}
 export ISONOMIC_BUILD_NUMBER=$build
 stem=Isonomic-$version-$build-$os-$arch

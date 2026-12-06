@@ -22,9 +22,9 @@
 # Every repository is public, so the checkouts need no key and nothing is
 # written to the machine's own git or SSH settings.
 #
-# Outside a workflow run the script never removes a sibling folder it did
-# not make itself: see fetch below.
+# The script never deletes a sibling folder: see fetch below.
 set -euo pipefail
+. "$(dirname "$0")/common.sh"
 
 engine=false
 for arg in "$@"; do
@@ -36,11 +36,7 @@ done
 
 [ -f SDK_REF ] && [ -f Cargo.toml ] || { echo "run this from the repository's root" >&2; exit 2; }
 
-version=$(awk '
-  { sub(/\r$/, "") }
-  /^\[/ { inside = ($0 == "[workspace.package]") }
-  inside && /^version[ \t]*=/ { gsub(/[^0-9A-Za-z.+-]/, "", $3); print $3; exit }
-' Cargo.toml)
+version=$(workspace_version)
 [ -n "$version" ] || { echo "Cargo.toml names no workspace version" >&2; exit 1; }
 
 if [ "${GITHUB_REF_TYPE:-}" = tag ] && [ "${GITHUB_REF_NAME:-}" != "v$version" ]; then
@@ -60,11 +56,16 @@ fi
 
 pin() { tr -d '[:space:]' < "$1"; }
 
-# A sibling folder that already exists is replaced only when it is safe to:
+# A sibling folder that already exists is never deleted. It is moved to the
+# pinned commit where it stands, and only when that is safe:
 # - in a workflow run, when it lies in the run's own work folder, which holds
-#   nothing but the checkouts jobs made;
-# - anywhere else, when this script made it (it leaves a mark in the
-#   checkout's .git) and nothing in it was changed since.
+#   nothing but the checkouts jobs made. Changed and new files are dropped;
+#   ignored files (the services the engine fetched or built) stay, so the
+#   next build starts warm.
+# - anywhere else, when this script made the checkout and nothing was done
+#   in it since: it records the commit it checked out in the checkout's
+#   .git, and HEAD must still be that commit, with no branch, tag or stash,
+#   no change and no new file.
 # A folder already at the pinned commit is kept as it is. Any other folder
 # is somebody's work: the script stops and touches nothing.
 mark=isonomic-release-checkout
@@ -74,30 +75,64 @@ in_run_folder() {
     && [ "$(cd .. && pwd -P)" = "$(cd "$GITHUB_WORKSPACE" && pwd -P)" ]
 }
 
-untouched() { # folder: made here, no local branch, no change, no new file
+head_of() { git -C "$1" rev-parse -q --verify 'HEAD^{commit}' 2> /dev/null || true; }
+
+untouched() { # folder: made here, still at the recorded commit (none,
+  # when its first fetch failed), nothing added
   [ -f "$1/.git/$mark" ] \
-    && [ -z "$(git -C "$1" for-each-ref refs/heads refs/stash)" ] \
+    && [ "$(tr -d '[:space:]' < "$1/.git/$mark")" = "$(head_of "$1")" ] \
+    && [ -z "$(git -C "$1" for-each-ref)" ] \
     && [ -z "$(git -C "$1" status --porcelain)" ]
 }
 
+move_to() { # folder, repository, commit, then checkout's extra arguments
+  local dir=$1 repo=$2 commit=$3
+  shift 3
+  git -C "$dir" remote remove origin 2> /dev/null || true
+  git -C "$dir" remote add origin "https://github.com/isonomic-org/$repo.git"
+  git -C "$dir" fetch -q --depth 1 origin "$commit"
+  git -C "$dir" checkout -q "$@" --detach FETCH_HEAD
+  git -C "$dir" rev-parse HEAD > "$dir/.git/$mark"
+}
+
+refuse() { # folder, why
+  echo "::error::$1 $2: move it away or check out the pinned commit there. Nothing was removed." >&2
+  exit 1
+}
+
 fetch() { # repository, commit
-  local dir=../$1
-  if [ -e "$dir" ] || [ -L "$dir" ]; then
-    if in_run_folder || { [ ! -L "$dir" ] && untouched "$dir"; }; then
-      rm -rf "$dir"
-    elif [ "$(git -C "$dir" rev-parse HEAD 2> /dev/null)" = "$2" ]; then
-      echo "$1 kept: already at ${2:0:12}"
-      return
+  local dir=../$1 was
+  if [ -L "$dir" ]; then
+    refuse "$dir" "is a link, not a checkout"
+  elif [ ! -e "$dir" ]; then
+    git init -q "$dir"
+    # Ours from the start, so a fetch that fails can be tried again.
+    : > "$dir/.git/$mark"
+    move_to "$dir" "$1" "$2"
+  elif in_run_folder; then
+    [ -d "$dir" ] || refuse "$dir" "is not a folder"
+    was=""
+    if [ -d "$dir/.git" ]; then was=$(head_of "$dir"); else git init -q "$dir"; fi
+    if [ "$was" = "$2" ]; then
+      git -C "$dir" checkout -q --force --detach "$2"
+      echo "$2" > "$dir/.git/$mark"
     else
-      echo "::error::$dir exists, is not at the pinned commit $2 and is not a checkout this script made (or was changed since): move it away or check out the pin there. Nothing was removed."
-      exit 1
+      move_to "$dir" "$1" "$2" --force
     fi
+    # Not -x: what the checkout ignores is the engine's fetched services.
+    git -C "$dir" clean -q -f -d
+  elif [ ! -d "$dir/.git" ]; then
+    refuse "$dir" "exists and is not a checkout"
+  elif [ "$(head_of "$dir")" = "$2" ]; then
+    echo "$1 kept: already at ${2:0:12}"
+    return
+  elif untouched "$dir"; then
+    was=$(head_of "$dir")
+    move_to "$dir" "$1" "$2"
+    echo "$1 moved from ${was:0:12}"
+  else
+    refuse "$dir" "is not at the pinned commit $2 and is not a checkout this script made and left alone"
   fi
-  git init -q "$dir"
-  git -C "$dir" remote add origin "https://github.com/isonomic-org/$1.git"
-  git -C "$dir" fetch -q --depth 1 origin "$2"
-  git -C "$dir" checkout -q --detach FETCH_HEAD
-  : > "$dir/.git/$mark"
   echo "$1 at $(git -C "$dir" rev-parse --short=12 HEAD)"
 }
 

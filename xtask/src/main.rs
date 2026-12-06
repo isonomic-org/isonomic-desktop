@@ -33,6 +33,8 @@
 mod bundle;
 #[cfg(test)]
 mod check_script;
+#[cfg(test)]
+mod ci_scripts;
 mod developer_id;
 mod dist;
 mod e2e;
