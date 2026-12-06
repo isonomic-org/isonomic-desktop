@@ -2,6 +2,17 @@
 
 Newest first.
 
+## 2026-12-06 · Desktop QA on Windows: a second read of every test, before the first CI run
+
+- **Where it stands:** the branch has main, SDK ff492ce (#75, the pipe transport) and Chat 88b68fb. SDK main is still ff492ce. Chat main (ba3fb78) still pins harness 67c2c14, so the harness patch in `Cargo.toml` stays.
+- **What changed:** three xtask tests (`bundle.rs`, `sidecars.rs`, `util.rs`) no longer fail when their scratch folder cannot be removed at the end. Windows refuses to delete a file that a scanner or indexer still holds; the other xtask tests already ignored that.
+- **Read for Windows, nothing found to fix:** every test in `engine-link`, `reports`, `shell`, `ui`, `device3d`, `xtask` and the window's own program, with the code it reaches. Paths are compared as paths, embedded text files are parsed rather than compared, and no test needs a Unix program without a fallback.
+  - The screenshot tests start GPUI's headless Windows platform, find no headless renderer, and skip.
+- **Checked:** Linux arm64, toolchain 1.98: fmt, clippy with `-D warnings`, and all 206 tests pass. Windows (`x86_64-pc-windows-gnullvm`, cross-built): clippy with `-D warnings` passes for every target, tests included.
+- **Not checked here:** no Windows test was run, and the Windows test binaries were not linked this time (the disk filled). PR 86's Windows, Mac and Linux jobs run when the job runner pushes this branch.
+- **Watch on the first Windows run:** `engine-link`'s `settings_survive_a_reopen_and_stay_per_app` reads the settings files while the writer renames a new one over them. Current Windows allows that; if it ever fails there with "access denied", the writer needs a retry.
+- **Still open, for the SDK:** `short_path` and Windows backtrace lines (the 2026-12-05 entry below). Not filed: this session could not write to `isonomic-sdk`.
+
 ## 2026-12-05 · Desktop QA on Windows: the tests that could not pass there
 
 - **What changed:** four tests assumed Unix, and one helper cut a Windows path wrongly. Found by reading every test for Windows differences; none of this changes what Linux or macOS check.
@@ -11,7 +22,7 @@ Newest first.
   - `shell/tests/onboarding_backend.rs`: each test saves its kit file in its own folder. They shared one name, and Windows refuses to make a file another test is still deleting.
   - `.gitattributes`: shell scripts are checked out with LF, so `qa/ci/run.sh` runs under bash on Windows whatever the machine's git setting.
 - **Checked:** Linux arm64: fmt, clippy with `-D warnings` and all tests pass (206). Windows (`x86_64-pc-windows-gnu`, cross-built): clippy with `-D warnings` passes. Every test binary also links for `aarch64-pc-windows-gnullvm`.
-- **Not checked here:** no Windows test was run. This machine's Wine hangs on start, for arm64 programs too, and it cannot run x86-64 ones. This session could not push, so PR 86's Windows, Mac and Linux jobs have not run on these commits.
+- **Not checked here:** no Windows test was run. This machine cannot run Windows programs. This session could not push, so PR 86's Windows, Mac and Linux jobs have not run on these commits.
 - **Expected on Windows:** the onboarding and Settings screenshot tests skip (GPUI has no headless renderer there), so the run reports 0 screenshots saved.
 - **Deviation, for the SDK:** `short_path` in the SDK's `reports` crate reads only `/` as a separator. A Windows backtrace line (`at C:\Users\...\file.rs:12`) would keep its full path, with the user's name, and lose its line number. This repository fixes only the panic's place; the backtrace needs a change in `isonomic-sdk`, not yet requested (this session could not file it).
 
@@ -20,7 +31,7 @@ Newest first.
 - **What changed:** `SDK_REF` moves to ff492ce (#75, the Windows named-pipe transport) and `CHAT_REF` to Chat main, 88b68fb. Isonomic UI follows the SDK's `UI_REF`, from 6e0c4a5 to cf92803.
   - The workspace patches the harness so the SDK and Chat share one, d9511fb (the SDK's pin). Chat still pins 67c2c14, and two revisions of one git source give two `harness-core` crates whose types do not meet. Cargo only patches a source from a different source, so the patch writes the same repository with SSH's port, `github.com:22`.
   - `self_check/full.rs` matches Chat's new routes (`Settings`, `Projects`, `Transcript`): only a chat's route names a chat.
-- **Checked:** Linux arm64 (this machine), with CI's set-up (harness over SSH with its deploy key): clippy with `-D warnings` passes and all 205 tests pass. Windows (`x86_64-pc-windows-gnu`, cross-built): clippy with `-D warnings` passes and every test binary links. The Windows tests were not run: this machine is arm64 and its Wine cannot run x86-64 programs.
+- **Checked:** Linux arm64 (this machine), with CI's set-up (harness over SSH with its deploy key): clippy with `-D warnings` passes and all 205 tests pass. Windows (`x86_64-pc-windows-gnu`, cross-built): clippy with `-D warnings` passes and every test binary links. The Windows tests were not run: this machine is arm64 and cannot run x86-64 Windows programs.
 - **Not checked here:** the CI run itself. This session could not push, so the Windows, Mac and Linux jobs of PR 86 have not run on this commit.
 - **Deviation:** the harness patch is temporary. It goes when Chat pins the SDK's harness (Chat on SDK ff492ce or later); that is a request to Chat.
 
