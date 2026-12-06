@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Which Mac this is, and the 3D model that stands for it on the
-//! onboarding window: its own enclosure from the devices repository, in
+//! onboarding window: its own enclosure from the 3D repository, in
 //! the finish that enclosure is shown in.
 //!
 //! The Mac says its model identifier (`hw.model`). A Mac the table does

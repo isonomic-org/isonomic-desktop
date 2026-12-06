@@ -6,7 +6,7 @@
 //! the Face ID seal turns over as it comes out from under it into the
 //! sidebar, where rings of light breathe around it.
 //!
-//! The seal is the devices repository's 3D model. Its rings of light are
+//! The seal is the 3D repository's 3D model. Its rings of light are
 //! the model's too, but they are see-through, which `device3d` doesn't
 //! draw, so the window draws them, breathing as the model's own animation
 //! does.

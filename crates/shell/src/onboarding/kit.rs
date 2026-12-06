@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The recovery kit's titanium holder and its padlock: their 3D models
-//! from the devices repository, drawn from above as they lie.
+//! from the 3D repository, drawn from above as they lie.
 //!
 //! The holder is two plates on a hinge, each with twelve words of four
 //! letter tiles. Its top plate folds over onto the bottom one, which
@@ -13,7 +13,7 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use device3d::{vec3, Camera, Framing, Model, ModelError, Transform, Vec3};
+use device3d::{vec3, Camera, Framing, Model, ModelError, Part, Transform, Vec3};
 use ui::onboarding::kit::{self as design, at};
 use ui::onboarding::terms::CLIPBOARD_ELEVATION as FROM_ABOVE;
 use ui::{motion, RenderImage};
@@ -45,6 +45,8 @@ const FACE: &str = "G_face";
 const FACE_LIGHT: f32 = 1.75;
 const BODY: &str = "G_body";
 const BODY_LIGHT: f32 = 1.5;
+const SHACKLE: &str = "shackle";
+const LOCK_BODY: &str = "lock_body";
 const TILE: &str = "tile_";
 const TOP_TILE: &str = "tile_0_";
 
@@ -109,6 +111,13 @@ fn moved(by: Vec3) -> Transform {
     }
 }
 
+/// The pieces of the padlock that slide along its shackle: each one's
+/// vertices, whatever order the file holds them in.
+fn body(parts: &[Part]) -> Vec<Range<u32>> {
+    let slides = parts.iter().filter(|part| part.name != SHACKLE);
+    slides.map(|part| part.vertices.clone()).collect()
+}
+
 fn middle(model: &Model, vertices: &Range<u32>) -> (Vec3, Vec3) {
     let mut least = vec3(f32::MAX, f32::MAX, f32::MAX);
     let mut most = vec3(f32::MIN, f32::MIN, f32::MIN);
@@ -129,7 +138,8 @@ pub struct Kit {
     /// Where the hole of the bottom plate's loop is.
     hole: Vec3,
     lock: (Model, Camera),
-    body: Range<u32>,
+    /// The pieces that slide along the shackle: all but the shackle.
+    body: Vec<Range<u32>>,
     /// The middle of the top of the shackle's bar.
     bar: Vec3,
 }
@@ -184,8 +194,11 @@ impl Kit {
             },
         );
         let lock = Model::read(PADLOCK)?;
-        let body = lock.part("lock_body").ok_or_else(lost)?;
-        let (least, most) = middle(&lock, &lock.part("shackle").ok_or_else(lost)?);
+        let (least, most) = middle(&lock, &lock.part(SHACKLE).ok_or_else(lost)?);
+        // The body is every piece but the shackle, each by its own name,
+        // wherever the file holds it: the key cylinder goes with it.
+        lock.part(LOCK_BODY).ok_or_else(lost)?;
+        let body = body(&lock.parts);
         let bar = vec3((least.x + most.x) / 2., most.y, least.z + HALF_BAR);
         // The padlock at the holder's own scale.
         let (lock_wide, lock_tall) = design::LOCK_CANVAS;
@@ -253,8 +266,13 @@ impl Kit {
     pub fn lock(&self, clipped: f32, scale: f32) -> Arc<RenderImage> {
         let (model, camera) = &self.lock;
         let hangs = moved(vec3(0., 0., LOCK_OPEN * (1. - clipped)));
+        let poses: Vec<_> = self
+            .body
+            .iter()
+            .map(|piece| (piece.clone(), hangs))
+            .collect();
         stage::frame(
-            (model, camera, &[(self.body.clone(), hangs)]),
+            (model, camera, &poses),
             Transform::IDENTITY,
             true,
             design::LOCK_CANVAS,
@@ -296,6 +314,45 @@ mod tests {
         assert!(kit.top.contains(&model.part("plate_0").unwrap().start));
         assert!(kit.top.contains(&model.part("mark").unwrap().start));
         assert_eq!(kit.holder(Pose::OPEN, 1.).size(0).width.0, 220);
+    }
+
+    #[test]
+    fn the_padlock_s_body_is_every_vertex_but_its_shackle_s() {
+        let kit = Kit::load().unwrap();
+        let lock = &kit.lock.0;
+        let shackle = lock.part(SHACKLE).unwrap();
+        assert!(!shackle.is_empty() && !lock.part(LOCK_BODY).unwrap().is_empty());
+        for vertex in 0..lock.vertices.len() as u32 {
+            let moves = kit
+                .body
+                .iter()
+                .filter(|piece| piece.contains(&vertex))
+                .count();
+            assert_eq!(moves, usize::from(!shackle.contains(&vertex)), "{vertex}");
+        }
+    }
+
+    #[test]
+    fn the_padlock_s_body_does_not_depend_on_the_order_of_its_pieces() {
+        let pieces = |names: &[&str]| -> Vec<Part> {
+            let named = |(at, name): (usize, &&str)| Part {
+                name: (*name).to_owned(),
+                vertices: at as u32 * 3..at as u32 * 3 + 3,
+            };
+            names.iter().enumerate().map(named).collect()
+        };
+        assert_eq!(
+            body(&pieces(&["lock_body", "plug", "shackle"])),
+            [0..3, 3..6]
+        );
+        assert_eq!(
+            body(&pieces(&["plug", "shackle", "lock_body"])),
+            [0..3, 6..9]
+        );
+        assert_eq!(
+            body(&pieces(&["shackle", "plug", "lock_body"])),
+            [3..6, 6..9]
+        );
     }
 
     #[test]
