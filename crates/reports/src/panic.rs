@@ -93,6 +93,14 @@ pub fn install(context: Arc<Context>) {
     }));
 }
 
+/// Where a panic was raised, cut to its crate: `reports/src/panic.rs:12`.
+/// Windows writes the source path with backslashes, which the SDK's
+/// `short_path` does not read as separators, so they are turned first. The
+/// line goes on afterwards: a drive's colon would have it taken for a column.
+fn place(file: &str, line: u32) -> String {
+    format!("{}:{line}", short_path(&file.replace('\\', "/")))
+}
+
 fn from_panic(info: &PanicHookInfo<'_>, apps: &[AppCrate]) -> Report {
     let payload = info.payload();
     let message = payload
@@ -102,7 +110,7 @@ fn from_panic(info: &PanicHookInfo<'_>, apps: &[AppCrate]) -> Report {
         .unwrap_or_else(|| "a panic with no message".into());
     let at = info
         .location()
-        .map(|l| format!(" at {}", short_path(&format!("{}:{}", l.file(), l.line()))))
+        .map(|l| format!(" at {}", place(l.file(), l.line())))
         .unwrap_or_default();
     let backtrace = frames(&std::backtrace::Backtrace::force_capture().to_string());
     let kind = if CONTAINED.with(|c| c.get()) {
@@ -183,6 +191,22 @@ mod tests {
             }
         );
         assert_eq!(blame(&frames[3..], &chat()), Component::Window);
+    }
+
+    #[test]
+    fn the_place_is_cut_to_its_crate_however_the_path_is_written() {
+        assert_eq!(
+            place("crates/reports/src/panic.rs", 12),
+            "reports/src/panic.rs:12"
+        );
+        assert_eq!(
+            place(r"crates\reports\src\panic.rs", 12),
+            "reports/src/panic.rs:12"
+        );
+        assert_eq!(
+            place(r"C:\Users\u\desktop\crates\shell\src\window.rs", 7),
+            "shell/src/window.rs:7"
+        );
     }
 
     #[test]

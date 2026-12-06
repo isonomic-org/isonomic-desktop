@@ -2,6 +2,37 @@
 
 Newest first. Earlier entries: [history-2.md](history-2.md), then [history.md](history.md).
 
+## 2026-12-06 · Desktop QA: one workflow, started nightly or by hand; the plan has tests
+
+- **What was wrong:** `.github/workflows/desktop-qa.yml` held a second copy of an older workflow inside it (a job with input fields, the trigger, permissions and a `plan` job twice). The file was invalid, so run 47635065469 started no job.
+- **What changed:**
+  - The file is one workflow: Plan (`qa/ci/plan.sh`), GitHub's machines, the listed machines, Report.
+  - It starts nightly or by hand, and no longer on pull requests. By hand it takes package names, `all`, or `changed`: the packages the chosen branch changed against main, the workspace for a shared file or a QA set-up change, nothing for docs alone.
+  - The machines are the ones the repository variable `ISONOMIC_QA_MACHINES` lists; `plan.py` checks each entry (a name, a system, labels). GitHub's Linux or Windows machine stands in for a system with none listed. No machine is named in this repository.
+  - Steps kept outside this repository run through `.github/actions/extra-steps`, before and after a run, when `ISONOMIC_QA_EXTRA_REPO` and `ISONOMIC_QA_EXTRA_KEY` are set. They never fail a run. The run artifact (7 days) holds each machine's `status.md`, logs and screenshots.
+  - Package names are checked whatever they came from (by-hand input, or a package's own `Cargo.toml`), and machine names and labels too. The workflow hands plan outputs to commands as variables, never pasted into the command.
+  - `xtask/src/qa_plan.rs` tests this in `cargo test`: the packages a change touches, `changed` against a stand-in `git`, which of GitHub's machines stand in, refused names and machine entries, and the workflow's shape (each top-level key and job once; nightly and by hand only; no expression inside a command; `ISONOMIC_`-prefixed variables). The shape tests fail on the invalid file.
+  - Every variable the QA set-up defines has the `ISONOMIC_` prefix.
+- **Checked:** Linux arm64, toolchain 1.98: the workflow linter passes on all three workflow files; fmt, clippy with `-D warnings` and `cargo test --all-features` pass.
+- **Not checked:** the new workflow file in a real run, on any system. The Windows result below is from the earlier workflow.
+- **Docs:** the two 2026-12-04 entries moved from this file to `history-2.md`, to keep it under 20 KB.
+- **Deviation:** a pull request gets no Desktop QA run of its own; a by-hand run on its branch with `changed` does that job. `qa_plan.rs` skips (and says so) on a system other than Linux that has no `python3`. `ONBOARDING_SHOTS` and `SETTINGS_SHOTS`, read by tests already on main, keep their names.
+
+## 2026-12-06 · The window's code and tests on Windows: 210 tests pass there
+
+- **What changed:**
+  - `SDK_REF` moves to ff492ce (#75, the Windows named-pipe transport) and `CHAT_REF` to 88b68fb. Isonomic UI follows the SDK's `UI_REF`. `self_check/full.rs` matches Chat's new routes (`Settings`, `Projects`, `Transcript`).
+  - `engine-link` reaches the engine through `LinkConfig::engine_connector`: the Unix socket on macOS and Linux, the SDK's named pipe on Windows. `tests/connector.rs` connects through it on each system.
+  - xtask's engine gate (`report`, `gate`, `procs`) and the acceptance-check script test are Unix-only; on Windows `report` says so. The bundle steps use no Unix file modes or symlinks on Windows.
+  - Tests that assumed Unix: `engine-link/tests/link.rs` roots carry a drive on Windows and a relative root is refused, and the engine that dies on start is a command script there; `tests/agent.rs` compares the moved app's path as the system writes it; `reports/src/panic.rs` cuts a panic's place to its crate when the path has backslashes; each `shell/tests/onboarding_backend.rs` test saves its kit file in its own folder; three xtask tests no longer fail when their scratch folder cannot be removed.
+  - `.gitattributes`: shell scripts are checked out with LF, so `qa/ci/run.sh` runs under bash on Windows.
+- **Run on Windows:** run 47626953484: all 210 tests passed on Windows in 141 s, with `the_connector_reaches_the_engine_pipe`, `an_engine_that_is_missing_or_dies_on_start_says_why`, `settings_survive_a_reopen_and_stay_per_app` and `the_place_is_cut_to_its_crate_however_the_path_is_written` among them. The same run passed on Linux x86-64 and ARM64 and on two Apple Silicon Macs. No Rust code that Windows builds has changed since.
+- **Expected on Windows:** the onboarding and Settings screenshot tests skip (no headless renderer there), so a run reports 0 screenshots saved.
+- **Deviations:**
+  - The workspace patches the harness to the SDK's revision (d9511fb): Chat still pins 67c2c14, and one git source at two revisions gives two `harness-core` crates whose types do not meet. The patch goes when Chat pins the SDK's harness.
+  - `short_path` in the SDK's `reports` crate reads only `/` as a separator, so a Windows backtrace line keeps its full path and loses its line number. This repository fixes the panic's place only; the backtrace needs a change in `isonomic-sdk`.
+  - The self-check is wired for a Mac but skips until the Mac has the engine checkout and model files.
+
 ## 2026-12-06 · Review follow-up: the staged bundle's path is made absolute, an empty or unrunnable database program is refused, and the request for the engine is written out
 
 - **Fixed in `xtask/src/e2e.rs`, from the review of the entry below:**
@@ -78,34 +109,3 @@ Newest first. Earlier entries: [history-2.md](history-2.md), then [history.md](h
 - **Seen, not fixed:** cargo 1.100 warns "unused field `license` in `workspace.package`" in this repo and the engine. The rules keep that field, and CI's 1.98 does not warn.
 - **Moved:** the 2026-11-16 entries from "The icon check runs after first run" down are now in `history.md`, to keep this file under 20 KB.
 - **Not checked here:** nothing on macOS; x86_64 Linux, where `fetch-sidecars` supplies the database, was not run.
-
-## 2026-12-04 · The window against the real engine on Linux arm64: `cargo xtask e2e` passes, given the database by hand
-
-- **Siblings, at the pins:** this repo at d37965a; `isonomic-sdk` at `SDK_REF` acacbbb; `isonomic-ui` at its `UI_REF` 6e0c4a5; `isonomic-chat` at `CHAT_REF` 8893743. The engine `isonomic-capsule` is at main, 2b992bc. Its `SDK_REF` and `UI_REF` match ours. `isonomic-id` is at the engine's `ID_REF` d39a507, and `isonomic-inference` at its `INFERENCE_REF` 6f71866. Each was cloned next to this repo.
-- **First run, plain `cargo xtask e2e`: FAIL.** The engine built and `fetch-sidecars` ran. The test then timed out after 90 s, "waiting for the engine to answer".
-  - **Why:** the engine's `sidecars.json` declares the database only for the two Macs and `x86_64-unknown-linux-gnu`. On `aarch64-unknown-linux-gnu` nothing is fetched. The engine opens its socket, finds no database server in its `aarch64-unknown-linux-gnu` tree, and exits with "fatal: io error: No such file or directory".
-  - The cache has no Linux build either, as on x86_64 (history, 2026-11-15). That is not fatal.
-- **Fixed here, in `xtask/src/e2e.rs`:**
-  - The task now checks for this machine's database (its two programs) before the test. If either is missing, it stops at once and names the machine, the missing paths and how to supply them. Before, the test waited 90 s and then blamed the connection.
-  - An `ISONOMIC_E2E_BUNDLE` that is already set is used as the services directory, and nothing is fetched. A machine the engine declares no database for can then still run the test.
-  - Three unit tests cover the target names, a bundle holding only another machine's database, and a bundle missing the second program.
-- **The database, staged by hand:** the engine's own Linux source (the same project and release, 18.4.0, that its `x86_64-unknown-linux-gnu` entry pins), in its arm64 archive.
-  - sha256 `569984d426365c6ca3c197d2b3a999b73161ff1f3abc963824a8c3624620e5dd`, equal to the release's published `.sha256`. The x86_64 `.sha256` from the same release equals the engine's pin.
-  - Laid out as the engine lays it out: `<database>-aarch64-unknown-linux-gnu/{bin,lib,share}`, with only the engine's two programs kept in `bin`. It went into a copy of the fetched `sidecars` directory, outside the engine's checkout.
-- **Second run: PASS**, headless (no display), as an ordinary user. The command was:
-  - `ISONOMIC_E2E_BUNDLE=/tmp/e2e-bundle cargo xtask e2e`
-  - `the_window_drives_the_real_engine` passed in 4.3 s: the link started the engine, `welcome` named it, the database came up healthy, the profile answered, and `models.recommended` named a model (profile high, 123.5 GiB). The app grant was refused models, and Quit stopped the engine.
-- **For the engine:** declare an `aarch64-unknown-linux-gnu` database in `sidecars.json`, from the same release with the sha256 above. Plain `cargo xtask e2e` then passes on Linux arm64 with no staging. The request for the engine (an `aarch64-unknown-linux-gnu` database in its `sidecars.json`) is written out in the 2026-12-06 entry "Review follow-up" above.
-- **Not checked here:** nothing on macOS. The checks CI runs passed; the toolchain was 1.98, as in CI.
-
-## 2026-12-04 · A clean-checkout check of main (ca806c0) on Linux arm64: all pass, nothing to fix
-
-- **Build:** `cargo build --release --workspace --all-features --locked` passes, with no warnings. The siblings are at `SDK_REF`, `CHAT_REF` and the SDK's `UI_REF`.
-- **Tests:** `cargo test --all-features --locked`: 204 pass, none fail. Three passed without running their real checks: `real_engine` needs `ISONOMIC_E2E_ENGINE`; the onboarding and settings screenshots need a folder named.
-- **Onboarding logic:** the headless tests cover account creation (`accepting_keeps_the_terms_and_face_id_makes_the_id`, the refusal test), the recovery kit (`a_kit_that_does_not_come_holds_the_step_until_it_does`), choosing a model (`the_catalogue_says_which_models_fit_and_why`, `a_mac_short_of_memory_fetches_no_model`) and setting up the workspace (`finishing_keeps_the_choices_and_fetches_the_models_switched_on`). All pass.
-- **The local model, headless:** the engine's pinned inference commit (`INFERENCE_REF` 6f71866), `cargo xtask smoke`. The model server was the engine's pinned build (b12387, its Linux arm64 build). The model was the small one the engine recommends, `qwen3.5-2b-q4-k-m`, matching the manifest's sha256. The run had a network namespace with loopback only (`unshare -rn`).
-  - The model loaded in 7.1 s and the server enforced its secret (401 without it).
-  - A streamed answer came back, ending in `stop`, first token at 3.0 s.
-  - An embedding came back too (1 × 2048). PASS with no network.
-- **Not checked here:** the window against the real engine (`cargo xtask e2e`): the engine needs `isonomic-id`, which this run had no checkout of. Nothing on macOS.
-- **Found:** `cargo fmt --all` also formats path dependencies, so it reaches the sibling checkouts. Under rustfmt 1.11 (stable, 2026-11-25) it would rewrite `isonomic-ui`'s `crates/base/src/layout_direction.rs`. CI's toolchain (1.98) leaves it alone, and `cargo +1.98 fmt --all --check` passes. Run fmt with the CI toolchain, or `--check` first, so the siblings stay unedited.

@@ -61,11 +61,15 @@ pub const SCRIPT_NAME: &str = "acceptance-check";
 
 /// Put the acceptance check in the app's `Contents/Resources`.
 pub fn ship_script(desktop: &Path, resources: &Path) -> Result<(), String> {
-    use std::os::unix::fs::PermissionsExt as _;
     let to = resources.join(SCRIPT_NAME);
     std::fs::copy(desktop.join(SCRIPT), &to).map_err(|e| format!("{}: {e}", to.display()))?;
-    std::fs::set_permissions(&to, std::fs::Permissions::from_mode(0o755))
-        .map_err(|e| format!("{}: {e}", to.display()))
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(&to, std::fs::Permissions::from_mode(0o755))
+            .map_err(|e| format!("{}: {e}", to.display()))?;
+    }
+    Ok(())
 }
 
 pub struct Options {

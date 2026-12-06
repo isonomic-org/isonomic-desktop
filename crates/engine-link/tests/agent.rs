@@ -110,7 +110,9 @@ fn a_moved_app_reloads_the_agent_with_the_new_engine() {
     assert_eq!(calls[1], "bootout gui/501/com.isonomic.engine");
     assert!(calls[2].starts_with("bootstrap gui/501 "));
     let plist = std::fs::read_to_string(moved.plist_path()).unwrap();
-    assert!(plist.contains("Applications/Isonomic.app"));
+    // The path as this system writes it: Windows joins with a backslash.
+    let app = dir.path().join("Applications").join("Isonomic.app");
+    assert!(plist.contains(&app.display().to_string()));
 }
 
 #[test]
