@@ -1,0 +1,144 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The update button at the foot of the rail, bottom left of the window.
+//!
+//! | The update is | The button | Named |
+//! | --- | --- | --- |
+//! | being downloaded and checked | busy, not clickable | "Update available" |
+//! | verified and ready | marked with a dot | "Relaunch to update" |
+//! | being relaunched into | busy | "Relaunch to update" |
+//!
+//! With nothing newer there is no button. Its name is its tooltip and its
+//! accessibility label, as for every button on the rail. Something that
+//! went wrong is a notice on Home: it stops nothing, and the window goes
+//! on running the version it started with.
+//!
+//! The shell knows nothing of feeds, downloads or files: the window tells
+//! it the status ([`Shell::set_update`]) and what a click does
+//! ([`Shell::on_relaunch`]).
+
+use std::rc::Rc;
+
+use ui::component::badge::Badge;
+use ui::component::button::{Button, ButtonVariants as _};
+use ui::component::{Icon, Sizable as _};
+use ui::{
+    div, tokens, AnyElement, App, Context, InteractiveElement as _, IntoElement,
+    ParentElement as _, Styled as _, TestSupportExt as _,
+};
+
+use crate::Shell;
+
+/// The button's name while an update is on its way.
+pub const AVAILABLE: &str = "Update available";
+/// The button's name once a click opens the new version.
+pub const RELAUNCH: &str = "Relaunch to update";
+/// The title of Home's notice when an update went wrong.
+pub const PROBLEM_TITLE: &str = "Update not installed";
+
+/// How far an update has come.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum UpdateStage {
+    /// Nothing newer: no button.
+    #[default]
+    None,
+    /// A newer version is being downloaded and checked.
+    Available,
+    /// It is verified: a click relaunches into it.
+    Ready,
+    /// The click has been made.
+    Relaunching,
+}
+
+/// What the window knows about updates.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct UpdateStatus {
+    pub stage: UpdateStage,
+    /// The newer version, as the tooltip names it.
+    pub version: String,
+    /// What last went wrong, in words for the person.
+    pub problem: Option<String>,
+}
+
+impl UpdateStatus {
+    /// The button's name, when there is a button.
+    pub fn label(&self) -> Option<&'static str> {
+        match self.stage {
+            UpdateStage::None => None,
+            UpdateStage::Available => Some(AVAILABLE),
+            UpdateStage::Ready | UpdateStage::Relaunching => Some(RELAUNCH),
+        }
+    }
+}
+
+/// What a click on "Relaunch to update" does.
+type Relaunch = Rc<dyn Fn(&mut App)>;
+
+/// The window's hold on updates.
+#[derive(Default)]
+pub struct Slot {
+    status: UpdateStatus,
+    relaunch: Option<Relaunch>,
+}
+
+impl Shell {
+    /// What a click on "Relaunch to update" does.
+    pub fn on_relaunch(&mut self, relaunch: impl Fn(&mut App) + 'static) {
+        self.updates.relaunch = Some(Rc::new(relaunch));
+    }
+
+    /// Show `status`: the button follows its stage, and a problem not
+    /// said before becomes a notice on Home.
+    pub fn set_update(&mut self, status: UpdateStatus, cx: &mut Context<Self>) {
+        if status == self.updates.status {
+            return;
+        }
+        if let Some(problem) = status.problem.clone() {
+            if self.updates.status.problem.as_ref() != Some(&problem) {
+                self.home
+                    .update(cx, |home, cx| home.add_notice(PROBLEM_TITLE, problem, cx));
+            }
+        }
+        self.updates.status = status;
+        cx.notify();
+    }
+
+    /// The status on show.
+    pub fn update_status(&self) -> &UpdateStatus {
+        &self.updates.status
+    }
+
+    /// The button, when there is an update to show.
+    pub(crate) fn update_button(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        let status = &self.updates.status;
+        let label = status.label()?;
+        let ready = status.stage == UpdateStage::Ready;
+        let mut button = Button::new("rail-button-update")
+            .ghost()
+            .small()
+            .size(tokens::rail_button())
+            .loading(!ready)
+            .tooltip(format!("{label}: Isonomic {}", status.version))
+            .accessibility_label(label);
+        if let Some(icon) = crate::catalog_icon("update-now") {
+            button = button.icon(Icon::from(icon));
+        }
+        if ready {
+            if let Some(relaunch) = self.updates.relaunch.clone() {
+                button = button.on_click(cx.listener(move |_, _, _, cx| relaunch(cx)));
+            }
+        }
+        let marked = match ready {
+            true => Badge::new().dot().child(button).into_any_element(),
+            false => button.into_any_element(),
+        };
+        Some(
+            div()
+                .id("rail-update")
+                .test_support()
+                .child(marked)
+                .into_any_element(),
+        )
+    }
+}

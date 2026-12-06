@@ -1,0 +1,378 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The installed copy of Isonomic, and how a verified download takes its
+//! place.
+//!
+//! | System | Installed as | Download | What is replaced |
+//! | --- | --- | --- | --- |
+//! | macOS | `Isonomic.app` | disk image | the app, whole |
+//! | Linux | a folder with the window, the engine and `LICENSE` | `.tar.gz` | everything the new folder holds |
+//! | Windows | a folder with the window and `LICENSE` | `.zip` | the same |
+//!
+//! A build run from a source tree is neither, and never updates itself.
+//!
+//! Two steps, so the click is quick and nothing is half replaced:
+//!
+//! 1. [`Install::stage`], in the background: unpack the download into
+//!    `.isonomic-update/new` on the same disk as the installed copy, check
+//!    it holds the window's program, and note which release it is.
+//! 2. [`Install::swap`], at the click: move each installed item aside into
+//!    `.isonomic-update/old` and the new one into its place. Renames only;
+//!    if one fails, those already done are undone ([`Swap::undo`]).
+//!
+//! The next launch removes what was left behind ([`Install::clean`]).
+
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use serde_json::json;
+
+use crate::feed::{Release, Version};
+
+/// The working folder beside (macOS) or inside (elsewhere) the install.
+pub const STAGING: &str = ".isonomic-update";
+const MARKER: &str = "ready.json";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Os {
+    Mac,
+    Linux,
+    Windows,
+}
+
+impl Os {
+    /// The system this window was built for, if it is one that updates.
+    pub fn this() -> Option<Self> {
+        match std::env::consts::OS {
+            "macos" => Some(Self::Mac),
+            "linux" => Some(Self::Linux),
+            "windows" => Some(Self::Windows),
+            _ => None,
+        }
+    }
+}
+
+/// The installed copy.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Install {
+    pub os: Os,
+    /// The app bundle on macOS, the folder elsewhere.
+    pub target: PathBuf,
+    /// The window's program, by its file name.
+    program: OsString,
+}
+
+/// The release staged in `.isonomic-update/new`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Staged {
+    pub version: String,
+    pub build: String,
+    pub sha256: String,
+}
+
+impl Install {
+    /// The installed copy the program at `exe` runs from, or `None` when
+    /// it is not installed in a shape a release has.
+    pub fn find(os: Os, exe: &Path) -> Option<Self> {
+        let program = exe.file_name()?.to_os_string();
+        let folder = exe.parent()?;
+        let target = match os {
+            Os::Mac => {
+                let contents = folder.parent()?;
+                let app = contents.parent()?;
+                let bundle = folder.ends_with("Contents/MacOS")
+                    && app.extension().is_some_and(|e| e == "app");
+                bundle.then(|| app.to_path_buf())?
+            }
+            // A release folder carries the licence beside the programs; a
+            // build folder does not.
+            Os::Linux | Os::Windows => folder
+                .join("LICENSE")
+                .is_file()
+                .then(|| folder.to_path_buf())?,
+        };
+        Some(Self {
+            os,
+            target,
+            program,
+        })
+    }
+
+    /// The copy at `target`, whose window program is called `program`.
+    pub fn at(os: Os, target: &Path, program: &std::ffi::OsStr) -> Self {
+        Self {
+            os,
+            target: target.to_path_buf(),
+            program: program.to_os_string(),
+        }
+    }
+
+    /// The folder whose items are replaced.
+    fn root(&self) -> PathBuf {
+        match self.os {
+            Os::Mac => self.target.parent().unwrap_or(&self.target).to_path_buf(),
+            Os::Linux | Os::Windows => self.target.clone(),
+        }
+    }
+
+    pub fn staging(&self) -> PathBuf {
+        self.root().join(STAGING)
+    }
+
+    /// What is started to open the installed copy: the app on macOS, the
+    /// window's program elsewhere.
+    pub fn launch_path(&self) -> PathBuf {
+        match self.os {
+            Os::Mac => self.target.clone(),
+            Os::Linux | Os::Windows => self.target.join(&self.program),
+        }
+    }
+
+    /// The window's program inside an unpacked copy at `new`.
+    fn program_in(&self, new: &Path) -> PathBuf {
+        match self.os {
+            Os::Mac => new
+                .join(self.target.file_name().unwrap_or_default())
+                .join("Contents/MacOS")
+                .join(&self.program),
+            Os::Linux | Os::Windows => new.join(&self.program),
+        }
+    }
+
+    /// The release that is staged and whole, if any.
+    pub fn staged(&self) -> Option<Staged> {
+        let staging = self.staging();
+        let text = std::fs::read_to_string(staging.join(MARKER)).ok()?;
+        let value: serde_json::Value = serde_json::from_str(&text).ok()?;
+        let field = |key: &str| value[key].as_str().map(str::to_string);
+        self.program_in(&staging.join("new"))
+            .is_file()
+            .then_some(())?;
+        Some(Staged {
+            version: field("version")?,
+            build: field("build")?,
+            sha256: field("sha256")?,
+        })
+    }
+
+    /// At launch: remove what the last update left behind, and a staged
+    /// release that is not later than `current`.
+    pub fn clean(&self, current: &Version) {
+        let staging = self.staging();
+        if !staging.is_dir() {
+            return;
+        }
+        for left in ["old", "unpack", "mount"] {
+            let _ = std::fs::remove_dir_all(staging.join(left));
+        }
+        let later = self
+            .staged()
+            .and_then(|staged| Version::parse(&staged.version, &staged.build))
+            .is_some_and(|staged| staged > *current);
+        if !later {
+            let _ = std::fs::remove_dir_all(&staging);
+        }
+    }
+
+    /// Unpack the verified download at `archive` into the staging folder
+    /// and check it. Runs the system's own tools and waits for them: call
+    /// it off the foreground thread.
+    pub fn stage(&self, archive: &Path, release: &Release) -> Result<(), String> {
+        let staging = self.staging();
+        let (new, unpack) = (staging.join("new"), staging.join("unpack"));
+        let _ = std::fs::remove_file(staging.join(MARKER));
+        for stale in [&new, &unpack] {
+            let _ = std::fs::remove_dir_all(stale);
+        }
+        std::fs::create_dir_all(&unpack).map_err(|error| {
+            format!(
+                "the folder Isonomic is installed in cannot be written ({})",
+                error.kind()
+            )
+        })?;
+        let unpacked = match self.os {
+            Os::Mac => self.copy_from_image(archive, &staging, &new),
+            Os::Linux | Os::Windows => self.unpack_archive(archive, &unpack, &new),
+        };
+        let _ = std::fs::remove_dir_all(&unpack);
+        unpacked?;
+        if !self.program_in(&new).is_file() {
+            let _ = std::fs::remove_dir_all(&new);
+            return Err("the download does not hold Isonomic".into());
+        }
+        let marker = json!({
+            "version": release.version,
+            "build": release.build,
+            "sha256": release.sha256,
+        });
+        std::fs::write(staging.join(MARKER), marker.to_string())
+            .map_err(|error| format!("the update could not be kept ({})", error.kind()))
+    }
+
+    /// A `.tar.gz` or `.zip` holding one folder: that folder becomes `new`.
+    fn unpack_archive(&self, archive: &Path, unpack: &Path, new: &Path) -> Result<(), String> {
+        let tool = match self.os {
+            // The system's own, which reads both archive kinds; one found
+            // on the path first may read only one.
+            Os::Windows => std::env::var_os("SystemRoot")
+                .map(|root| PathBuf::from(root).join("System32").join("tar.exe"))
+                .unwrap_or_else(|| "tar.exe".into()),
+            _ => "tar".into(),
+        };
+        run(Command::new(tool)
+            .arg("-xf")
+            .arg(archive)
+            .arg("-C")
+            .arg(unpack))?;
+        let mut items = std::fs::read_dir(unpack)
+            .map_err(|_| "the download could not be unpacked".to_string())?
+            .filter_map(Result::ok)
+            .map(|entry| entry.path());
+        match (items.next(), items.next()) {
+            (Some(folder), None) if folder.is_dir() => std::fs::rename(folder, new)
+                .map_err(|error| format!("the update could not be kept ({})", error.kind())),
+            _ => Err("the download does not hold Isonomic".into()),
+        }
+    }
+
+    /// A disk image holding the app: the app is copied to `new`, under the
+    /// installed app's own name, and its seal is checked.
+    fn copy_from_image(&self, image: &Path, staging: &Path, new: &Path) -> Result<(), String> {
+        let mount = staging.join("mount");
+        std::fs::create_dir_all(&mount)
+            .and_then(|()| std::fs::create_dir_all(new))
+            .map_err(|error| format!("the update could not be kept ({})", error.kind()))?;
+        let attach = [
+            "attach",
+            "-nobrowse",
+            "-readonly",
+            "-noautoopen",
+            "-mountpoint",
+        ];
+        run(Command::new("/usr/bin/hdiutil")
+            .args(attach)
+            .arg(&mount)
+            .arg(image))?;
+        let copied = (|| {
+            let app = std::fs::read_dir(&mount)
+                .ok()
+                .into_iter()
+                .flatten()
+                .filter_map(Result::ok)
+                .map(|entry| entry.path())
+                .find(|path| path.extension().is_some_and(|e| e == "app") && path.is_dir())
+                .ok_or("the download does not hold Isonomic")?;
+            let copy = new.join(self.target.file_name().unwrap_or_default());
+            run(Command::new("/usr/bin/ditto").arg(app).arg(&copy))?;
+            // The app's signature seals every file in it.
+            let verify = ["--verify", "--deep", "--strict"];
+            run(Command::new("/usr/bin/codesign").args(verify).arg(&copy))
+                .map_err(|_| "the new app's signature is not valid".to_string())
+        })();
+        let _ = run(Command::new("/usr/bin/hdiutil")
+            .args(["detach", "-force"])
+            .arg(&mount));
+        let _ = std::fs::remove_dir(&mount);
+        copied
+    }
+
+    /// Put the staged release in the installed copy's place. Renames only.
+    pub fn swap(&self) -> Result<Swap, String> {
+        self.staged().ok_or("no update is ready")?;
+        let (root, staging) = (self.root(), self.staging());
+        let (new, old) = (staging.join("new"), staging.join("old"));
+        let failed = |error: std::io::Error| {
+            format!(
+                "the installed copy could not be replaced ({})",
+                error.kind()
+            )
+        };
+        let _ = std::fs::remove_dir_all(&old);
+        std::fs::create_dir_all(&old).map_err(failed)?;
+        let mut names: Vec<OsString> = std::fs::read_dir(&new)
+            .map_err(failed)?
+            .filter_map(Result::ok)
+            .map(|entry| entry.file_name())
+            .filter(|name| name != STAGING)
+            .collect();
+        names.sort();
+        let mut swap = Swap {
+            root,
+            new,
+            old,
+            moved: Vec::new(),
+        };
+        for name in names {
+            if let Err(error) = swap.replace(&name) {
+                swap.undo();
+                return Err(failed(error));
+            }
+        }
+        Ok(swap)
+    }
+}
+
+/// A replacement that has been made, and can still be undone.
+#[derive(Debug)]
+pub struct Swap {
+    root: PathBuf,
+    new: PathBuf,
+    old: PathBuf,
+    /// Each item replaced, and whether there was one before it.
+    moved: Vec<(OsString, bool)>,
+}
+
+impl Swap {
+    fn replace(&mut self, name: &OsString) -> std::io::Result<()> {
+        let installed = self.root.join(name);
+        let had = installed.symlink_metadata().is_ok();
+        if had {
+            std::fs::rename(&installed, self.old.join(name))?;
+        }
+        // Counted before the second rename, so a failure there is undone.
+        self.moved.push((name.clone(), had));
+        std::fs::rename(self.new.join(name), &installed)
+    }
+
+    /// Put the installed copy back as it was; the release stays staged.
+    pub fn undo(self) {
+        for (name, had) in self.moved.iter().rev() {
+            let installed = self.root.join(name);
+            if !self.new.join(name).exists() {
+                let _ = std::fs::rename(&installed, self.new.join(name));
+            }
+            if *had {
+                let _ = std::fs::rename(self.old.join(name), &installed);
+            }
+        }
+    }
+}
+
+/// Run a tool to its end. What it printed goes to the window's log, not
+/// to the person.
+fn run(command: &mut Command) -> Result<(), String> {
+    let tool = Path::new(command.get_program())
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_string();
+    let output = command.stdin(Stdio::null()).output();
+    match output {
+        Ok(output) if output.status.success() => Ok(()),
+        Ok(output) => {
+            let said = String::from_utf8_lossy(&output.stderr);
+            let said = said.lines().next().unwrap_or("");
+            reports::log::line(&format!(
+                "update: {tool} failed ({}): {said}",
+                output.status
+            ));
+            Err("the download could not be unpacked".into())
+        }
+        Err(error) => {
+            reports::log::line(&format!("update: {tool} did not start: {}", error.kind()));
+            Err("the download could not be unpacked".into())
+        }
+    }
+}

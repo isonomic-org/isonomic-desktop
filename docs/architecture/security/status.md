@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 2026-12-06 · In-app updates: what is trusted (desktop #94)
+
+- **The signer's key, nothing else.** The window carries an Ed25519 public key. It reads the update feed only when the feed's signature verifies with it, and takes a download only when its size and SHA-256 are the ones that signed feed lists. The server, the network and any redirect are not trusted. The signing key is kept outside every repository and build.
+- **Never backwards.** Only a release later than the one running is taken, so an old signed feed cannot bring an old version back to a newer window. It can hold a window on a version that is no longer the newest.
+- **Addresses** are HTTPS; plain HTTP only to this machine. A redirect to anything else is refused.
+- **Archives** are unpacked by the system's own tool into a folder of their own; a file name in the feed is a plain name, never a path. On macOS the new app's code signature is verified before it is offered.
+- **New run-time variables in a release build:**
+
+| Variable | What it does | Wanted |
+| --- | --- | --- |
+| `ISONOMIC_UPDATE_URL` | Names the feed's address | Stays for test builds; the feed must still carry the compiled key's signature |
+| `ISONOMIC_UPDATE_KEY` | The key a feed is checked with | Read only by a build that compiled none in, so a release cannot be pointed at a feed someone else signed |
+
+- **Not claimed:** protection from someone who can already write to the folder Isonomic is installed in, where the update is staged; they could replace the app itself.
+- **Open:** the Mac check is the app's signature, not its notarization. An ad-hoc signed build verifies too, so until releases are signed with a Developer ID the feed's signature is the only proof of origin.
+
 ## 2026-12-06 · Third pass: the kit file, a link's size, and what steers a release from outside
 
 - **The kit file** was written with the account's default mode, so every account on the Mac could read it. It is now written for its owner only, and a file already at that path is narrowed.

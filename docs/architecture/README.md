@@ -32,6 +32,7 @@ They talk over one local socket using one API (`isonomic-sdk`). Apps never touch
 | `data-identity-backups/` | Data model, identity, payments, backups | 7 to 9 |
 | `security/` | Security model, stated honestly | 10 |
 | `packaging/` | The universal app and bundled binaries | 11 |
+| `updates/` | In-app updates: the feed, its checks, the relaunch | none (added later) |
 | `verification/` | Tests and the one-command report | 12 |
 | `plan/` | Milestones, gates, risks, open decisions | 13 to 15 |
 

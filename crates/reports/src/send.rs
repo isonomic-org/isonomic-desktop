@@ -84,7 +84,8 @@ impl Destination {
     }
 }
 
-fn allowed(url: &str) -> bool {
+/// Whether `url` may be reached: HTTPS, or plain HTTP to this machine.
+pub fn allowed(url: &str) -> bool {
     let (rest, local_only) = match url.strip_prefix("https://") {
         Some(rest) => (rest, false),
         None => match url.strip_prefix("http://") {

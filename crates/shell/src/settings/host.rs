@@ -1,8 +1,9 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Settings in the window: a gear at the foot of the rail, and the pages
-//! in the place of the tabs until a tab is chosen again.
+//! Settings in the window: a gear at the foot of the rail (below the
+//! update button, when there is one), and the pages in the place of the
+//! tabs until a tab is chosen again.
 //!
 //! The window offers Settings only when it is told to (`offer_settings`):
 //! the pages hold the design's sample contents until they are connected.
@@ -53,23 +54,28 @@ impl Shell {
         self.settings.view.as_ref().filter(|_| self.settings.shown)
     }
 
-    /// The foot of the rail, where Settings has been offered: the space
-    /// that pushes it down, and the gear.
+    /// The foot of the rail: the space that pushes it down, the update
+    /// button while there is an update, and the gear where Settings has
+    /// been offered.
     pub(crate) fn rail_foot(&self, cx: &Context<Self>) -> Vec<AnyElement> {
-        if self.settings.store.is_none() {
-            return Vec::new();
+        let mut foot: Vec<AnyElement> = self.update_button(cx).into_iter().collect();
+        if self.settings.store.is_some() {
+            let gear = Button::new("rail-button-settings")
+                .ghost()
+                .small()
+                .size(tokens::rail_button())
+                .selected(self.settings.shown)
+                .icon(marks::icon("settings"))
+                .tooltip("Settings")
+                .accessibility_label("Settings")
+                .on_click(cx.listener(|shell, _, window, cx| shell.show_settings(window, cx)));
+            let gear = div().id("rail-settings").test_support().child(gear);
+            foot.push(gear.into_any_element());
         }
-        let gear = Button::new("rail-button-settings")
-            .ghost()
-            .small()
-            .size(tokens::rail_button())
-            .selected(self.settings.shown)
-            .icon(marks::icon("settings"))
-            .tooltip("Settings")
-            .accessibility_label("Settings")
-            .on_click(cx.listener(|shell, _, window, cx| shell.show_settings(window, cx)));
-        let gear = div().id("rail-settings").test_support().child(gear);
-        vec![div().flex_1().into_any_element(), gear.into_any_element()]
+        if !foot.is_empty() {
+            foot.insert(0, div().flex_1().into_any_element());
+        }
+        foot
     }
 
     /// What stands beside the rail: Settings, or the chosen tab.

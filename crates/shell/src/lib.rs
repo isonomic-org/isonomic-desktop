@@ -25,6 +25,7 @@ pub mod menubar;
 pub mod onboarding;
 pub mod problems;
 pub mod settings;
+pub mod updates;
 pub mod workspace;
 
 use std::sync::Arc;
@@ -93,6 +94,7 @@ pub struct Shell {
     reports_due: bool,
     /// Settings, where the window offers it.
     settings: settings::host::Slot,
+    updates: updates::Slot,
 }
 
 impl Shell {
@@ -125,6 +127,7 @@ impl Shell {
             reports: None,
             reports_due: false,
             settings: Default::default(),
+            updates: Default::default(),
         }
     }
 

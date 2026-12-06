@@ -3864,6 +3864,7 @@ dependencies = [
  "shell",
  "tempfile",
  "tokio",
+ "updates",
 ]
 
 [[package]]
@@ -7796,6 +7797,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
 
 [[package]]
+name = "updates"
+version = "0.9.0"
+dependencies = [
+ "http-body-util",
+ "hyper",
+ "hyper-rustls",
+ "hyper-util",
+ "reports",
+ "ring",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "url"
 version = "2.5.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9157,7 +9174,9 @@ dependencies = [
  "libc",
  "serde_json",
  "sha2 0.10.9",
+ "tempfile",
  "tokio",
+ "updates",
 ]
 
 [[package]]

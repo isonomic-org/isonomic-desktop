@@ -15,3 +15,7 @@ sha2 = "0.10"
 # The app icon: placing the artwork on the macOS icon grid, and the iconset.
 image = { version = "0.25", default-features = false, features = ["png"] }
 tokio.workspace = true
+updates.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

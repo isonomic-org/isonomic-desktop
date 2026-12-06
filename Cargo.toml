@@ -5,6 +5,7 @@ members = [
     "crates/engine-link",
     "crates/shell",
     "crates/reports",
+    "crates/updates",
     "crates/device3d",
     "bin/isonomic-desktop",
     "xtask",
@@ -21,6 +22,7 @@ ui = { path = "crates/ui", package = "desktop-ui" }
 engine-link = { path = "crates/engine-link" }
 shell = { path = "crates/shell" }
 reports = { path = "crates/reports" }
+updates = { path = "crates/updates" }
 device3d = { path = "crates/device3d" }
 # The SDK is a sibling checkout (../isonomic-sdk). CI checks it out at the
 # commit in SDK_REF.
@@ -49,6 +51,8 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["std", 
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSData"] }
 serde_json = "1"
 sha2 = "0.10"
+# The update feed's signature: the version the HTTPS client already builds.
+ring = "0.17"
 # The full self-check's screenshots, in the check build only: the version
 # GPUI already builds.
 image = { version = "0.25", default-features = false, features = ["png"] }

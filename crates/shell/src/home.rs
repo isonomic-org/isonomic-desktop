@@ -149,6 +149,11 @@ impl HomeTab {
         }
     }
 
+    /// The notices on show: each one's title and text, oldest first.
+    pub fn notices(&self) -> &[(SharedString, String)] {
+        &self.notices
+    }
+
     /// Follow the engine link's problems: shown while not connected.
     pub fn follow_problems(
         &mut self,

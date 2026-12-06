@@ -4,6 +4,14 @@ Newest first.
 
 Older entries: `history-8.md`, then `history-7.md`, then `history-6.md`, then `history-5.md`, `history-4.md`, `history-3.md`, `history-2.md` and `history.md`.
 
+## 2026-12-06 · The rail has an update button at its foot (desktop #94)
+
+- **What:** while a later release is being downloaded the foot of the rail shows a busy icon button named "Update available"; once it is verified the button is named "Relaunch to update", carries a dot, and a click relaunches into the new version. It sits above the gear, at the bottom left of the window. Something that went wrong is a notice on Home, "Update not installed".
+- **Where:** `shell::updates` (the button, `Shell::set_update`, `Shell::on_relaunch`); `rail_foot` now holds it and the gear. The window's `updates.rs` feeds it from the `updates` crate. The area is `../updates/`.
+- **Deviation.** The names are the tooltip and the accessibility label: the rail holds icon buttons only.
+- **Off the foreground thread:** finding the installed copy, the checks, the download, the swap and starting the waiter. The click only starts a task.
+- **Checked.** `crates/shell/tests/updates.rs` (three tests), one test in the binary; the rest is in `../updates/status.md`.
+
 ## 2026-12-06 · Every computer has its logo; onboarding's models are the 3D repository's newest, and pinned
 
 - **The problem:** the Mac mini (2024) onboarding shows had no logo on its lid. Its model had no logo piece at all; nor had eleven more of the 23 enclosures (both Mac Pros, the Mac Studio, every MacBook Air, the 12-inch MacBook and both 2016 13-inch MacBook Pros).

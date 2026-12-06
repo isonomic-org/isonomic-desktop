@@ -1,0 +1,154 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! In-app updates in the window: the updater (`updates` crate) joined to
+//! the button at the foot of the rail (`shell::updates`).
+//!
+//! Updates are on only for a release that was built with a feed address
+//! and its key, carries a build number, and runs from an installed copy.
+//! The first check runs shortly after the window opens, then every few
+//! hours. A click on "Relaunch to update" puts the new version in place,
+//! then quits as Quit does, which stops the engine in order; the new
+//! version opens once this one has gone.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use isonomic_client::Client;
+use reports::guard::LaunchGuard;
+use shell::updates::{UpdateStage, UpdateStatus};
+use shell::{lifecycle, Shell};
+use ui::{App, AppContext as _, Context};
+use updates::feed::{numbers, Machine, Version};
+use updates::install::{Install, Os};
+use updates::{Config, Stage, State, Updater};
+
+/// What the rail's button shows for the updater's state.
+fn status(state: &State) -> UpdateStatus {
+    UpdateStatus {
+        stage: match state.stage {
+            Stage::UpToDate => UpdateStage::None,
+            Stage::Downloading => UpdateStage::Available,
+            Stage::Ready => UpdateStage::Ready,
+            Stage::Relaunching => UpdateStage::Relaunching,
+        },
+        version: state.version.clone(),
+        problem: state.problem.clone(),
+    }
+}
+
+/// The updater for this window, started; `None`, with a line in the log,
+/// when this copy does not update itself. Reads files and may run the
+/// system's version program: called off the foreground thread.
+fn updater(config: Config, downloads: PathBuf) -> Option<Arc<Updater>> {
+    let off = |why: &str| {
+        reports::log::line(&format!("updates are off: {why}"));
+        None
+    };
+    let Some(current) = Version::parse(env!("CARGO_PKG_VERSION"), env!("ISONOMIC_REPORT_BUILD"))
+    else {
+        return off("this build has no build number");
+    };
+    let install = Os::this()
+        .zip(std::env::current_exe().ok())
+        .and_then(|(os, exe)| Install::find(os, &exe));
+    let Some(install) = install else {
+        return off("Isonomic is not running from an installed copy");
+    };
+    let system = crate::problems::macos_version().and_then(|version| numbers(&version));
+    let updater = Updater::new(
+        config,
+        Arc::new(updates::fetch::Http),
+        install,
+        current,
+        Machine::this(system),
+        &downloads,
+    );
+    match updater.run() {
+        Ok(()) => Some(updater),
+        Err(error) => off(&format!("no thread for them ({})", error.kind())),
+    }
+}
+
+/// The click: replace the installed copy off the foreground thread, then
+/// quit as Quit does. A failure is in the updater's state, which the
+/// shell shows; the window goes on running.
+fn relaunch(updater: Arc<Updater>, client: Client, guard: Arc<LaunchGuard>, cx: &mut App) {
+    cx.spawn(async move |cx| {
+        let replaced = cx
+            .background_spawn(async move { updater.relaunch(std::process::id()) })
+            .await;
+        if replaced.is_ok() {
+            cx.update(|cx| {
+                // A relaunch is a clean quit, and a good launch.
+                guard.survived();
+                lifecycle::quit(client, cx)
+            });
+        }
+    })
+    .detach();
+}
+
+/// Start looking for updates, and show them on the shell's rail. `capsule`
+/// is the Capsule's folder, where a download is kept until it is checked.
+pub fn start(capsule: &Path, client: Client, guard: Arc<LaunchGuard>, cx: &mut Context<Shell>) {
+    let Some(config) = Config::configured() else {
+        return;
+    };
+    let downloads = capsule.join("updates");
+    cx.spawn(async move |shell, cx| {
+        let started = cx.background_spawn(async move { updater(config, downloads) });
+        let Some(updater) = started.await else {
+            return;
+        };
+        let mut state = updater.state();
+        let wired = shell.update(cx, |shell, _| {
+            shell.on_relaunch(move |cx| {
+                relaunch(Arc::clone(&updater), client.clone(), Arc::clone(&guard), cx)
+            })
+        });
+        if wired.is_err() {
+            return;
+        }
+        loop {
+            let latest = status(&state.borrow_and_update());
+            let shown = shell.update(cx, |shell, cx| shell.set_update(latest, cx));
+            if shown.is_err() || state.changed().await.is_err() {
+                break;
+            }
+        }
+    })
+    .detach();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_button_follows_the_updater() {
+        let state = |stage| State {
+            stage,
+            version: "0.9.1 (231)".into(),
+            problem: None,
+        };
+        assert_eq!(status(&State::default()), UpdateStatus::default());
+        assert_eq!(status(&State::default()).label(), None);
+        let downloading = status(&state(Stage::Downloading));
+        assert_eq!(downloading.label(), Some("Update available"));
+        assert_eq!(downloading.version, "0.9.1 (231)");
+        assert_eq!(
+            status(&state(Stage::Ready)).label(),
+            Some("Relaunch to update")
+        );
+        assert_eq!(
+            status(&state(Stage::Relaunching)).stage,
+            UpdateStage::Relaunching
+        );
+        let failed = State {
+            problem: Some("it broke".into()),
+            ..State::default()
+        };
+        assert_eq!(status(&failed).problem.as_deref(), Some("it broke"));
+    }
+}
