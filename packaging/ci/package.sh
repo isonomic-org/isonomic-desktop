@@ -110,13 +110,40 @@ if [ "$os" = windows ] && [ -n "${ISONOMIC_WINDOWS_PFX:-}" ]; then
   [ -n "$signtool" ] || { echo "a signing certificate is set but this machine has no signtool" >&2; exit 1; }
   [ -n "${ISONOMIC_WINDOWS_TIMESTAMP_URL:-}" ] || { echo "a signing certificate is set but ISONOMIC_WINDOWS_TIMESTAMP_URL is not" >&2; exit 1; }
   pfx=${RUNNER_TEMP:-${TMPDIR:-/tmp}}/isonomic-sign.pfx
-  trap 'rm -f "$pfx"' EXIT
-  printf '%s' "$ISONOMIC_WINDOWS_PFX" | base64 -d > "$pfx"
+  thumb=""
+  # The PowerShell reaches the program with single quotes only (the one
+  # double-quoted word is swapped below), so it arrives as written
+  # whatever the shell does to double quotes on the way.
+  ps_import='$ErrorActionPreference = "Stop"
+    if ($env:ISONOMIC_WINDOWS_PFX_PASSWORD) { $password = ConvertTo-SecureString $env:ISONOMIC_WINDOWS_PFX_PASSWORD -AsPlainText -Force }
+    else { $password = New-Object System.Security.SecureString }
+    $imported = Import-PfxCertificate -FilePath $env:ISONOMIC_SIGN_PFX_FILE -CertStoreLocation Cert:\CurrentUser\My -Password $password
+    ($imported | Select-Object -Last 1).Thumbprint'
+  ps_import=${ps_import//\"/\'}
+  ps_forget='Remove-Item -Path (Join-Path Cert:\CurrentUser\My $env:ISONOMIC_SIGN_THUMBPRINT) -DeleteKey'
+  forget() {
+    rm -f "$pfx"
+    if [ -n "$thumb" ]; then
+      ISONOMIC_SIGN_THUMBPRINT=$thumb powershell -NoProfile -NonInteractive -Command "$ps_forget" || true
+    fi
+  }
+  trap forget EXIT
+  (umask 077 && printf '%s' "$ISONOMIC_WINDOWS_PFX" | base64 -d > "$pfx")
+  # The certificate goes into this account's store for the length of the
+  # signing, and the program is signed by its thumbprint. The password is
+  # read from the environment inside the import, so it is on no command
+  # line, where every account on the machine could read it.
+  thumb=$(ISONOMIC_SIGN_PFX_FILE=$(cygpath -w "$pfx") \
+    powershell -NoProfile -NonInteractive -Command "$ps_import" | tr -d '\r' | tail -1)
+  rm -f "$pfx"
+  case $thumb in
+    "" | *[!0-9A-Fa-f]*) thumb=""; echo "the signing certificate could not be imported" >&2; exit 1 ;;
+  esac
   # MSYS_NO_PATHCONV keeps the /switches from being read as paths.
   MSYS_NO_PATHCONV=1 "$signtool" sign /fd SHA256 /td SHA256 /tr "$ISONOMIC_WINDOWS_TIMESTAMP_URL" \
-    /f "$(cygpath -w "$pfx")" /p "${ISONOMIC_WINDOWS_PFX_PASSWORD:-}" \
-    "$(cygpath -w "$stage/isonomic-desktop.exe")"
-  rm -f "$pfx"
+    /sha1 "$thumb" "$(cygpath -w "$stage/isonomic-desktop.exe")"
+  forget
+  thumb=""
   signed=authenticode
 fi
 echo "signing: $signed"

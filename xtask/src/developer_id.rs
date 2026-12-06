@@ -170,7 +170,7 @@ mod tests {
     fn nested_code_is_signed_before_the_engine_and_the_app_is_last() {
         let app = Path::new("/x/Isonomic.app");
         let macos = app.join("Contents/MacOS");
-        let library = app.join("Contents/Resources/sidecars/db/lib/libpq.dylib");
+        let library = app.join("Contents/Resources/sidecars/db/lib/libdb.dylib");
         let code = [
             macos.join(WINDOW_BIN),
             macos.join(ENGINE_BIN),

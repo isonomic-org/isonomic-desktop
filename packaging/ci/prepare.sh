@@ -21,6 +21,9 @@
 #
 # Every repository is public, so the checkouts need no key and nothing is
 # written to the machine's own git or SSH settings.
+#
+# Outside a workflow run the script never removes a sibling folder it did
+# not make itself: see fetch below.
 set -euo pipefail
 
 engine=false
@@ -57,13 +60,44 @@ fi
 
 pin() { tr -d '[:space:]' < "$1"; }
 
+# A sibling folder that already exists is replaced only when it is safe to:
+# - in a workflow run, when it lies in the run's own work folder, which holds
+#   nothing but the checkouts jobs made;
+# - anywhere else, when this script made it (it leaves a mark in the
+#   checkout's .git) and nothing in it was changed since.
+# A folder already at the pinned commit is kept as it is. Any other folder
+# is somebody's work: the script stops and touches nothing.
+mark=isonomic-release-checkout
+
+in_run_folder() {
+  [ "${GITHUB_ACTIONS:-}" = true ] && [ -n "${GITHUB_WORKSPACE:-}" ] \
+    && [ "$(cd .. && pwd -P)" = "$(cd "$GITHUB_WORKSPACE" && pwd -P)" ]
+}
+
+untouched() { # folder: made here, no local branch, no change, no new file
+  [ -f "$1/.git/$mark" ] \
+    && [ -z "$(git -C "$1" for-each-ref refs/heads refs/stash)" ] \
+    && [ -z "$(git -C "$1" status --porcelain)" ]
+}
+
 fetch() { # repository, commit
   local dir=../$1
-  rm -rf "$dir"
+  if [ -e "$dir" ] || [ -L "$dir" ]; then
+    if in_run_folder || { [ ! -L "$dir" ] && untouched "$dir"; }; then
+      rm -rf "$dir"
+    elif [ "$(git -C "$dir" rev-parse HEAD 2> /dev/null)" = "$2" ]; then
+      echo "$1 kept: already at ${2:0:12}"
+      return
+    else
+      echo "::error::$dir exists, is not at the pinned commit $2 and is not a checkout this script made (or was changed since): move it away or check out the pin there. Nothing was removed."
+      exit 1
+    fi
+  fi
   git init -q "$dir"
   git -C "$dir" remote add origin "https://github.com/isonomic-org/$1.git"
   git -C "$dir" fetch -q --depth 1 origin "$2"
   git -C "$dir" checkout -q --detach FETCH_HEAD
+  : > "$dir/.git/$mark"
   echo "$1 at $(git -C "$dir" rev-parse --short=12 HEAD)"
 }
 
