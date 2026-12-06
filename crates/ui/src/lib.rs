@@ -51,6 +51,12 @@ pub mod tokens {
         std::time::Duration::from_secs(3)
     }
 
+    /// How long the window's size has to stay the same before it is
+    /// written down, so a drag writes the file once.
+    pub fn window_size_settle() -> std::time::Duration {
+        std::time::Duration::from_millis(400)
+    }
+
     /// A rail button, square: the design's 28 px ghost icon button.
     pub fn rail_button() -> Pixels {
         px(28.)

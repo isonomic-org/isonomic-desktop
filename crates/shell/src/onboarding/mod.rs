@@ -22,6 +22,7 @@
 mod art;
 pub mod backend;
 mod calls;
+mod device;
 pub mod engine;
 mod flow;
 mod flow_bodies;
@@ -190,19 +191,6 @@ pub struct Onboarding {
     setup_shown: bool,
 }
 
-/// The name this Mac was given, or "This Mac" when it can't be read.
-fn computer_name() -> String {
-    std::process::Command::new("scutil")
-        .args(["--get", "ComputerName"])
-        .output()
-        .ok()
-        .filter(|output| output.status.success())
-        .and_then(|output| String::from_utf8(output.stdout).ok())
-        .map(|name| name.trim().to_owned())
-        .filter(|name| !name.is_empty())
-        .unwrap_or_else(|| "This Mac".to_owned())
-}
-
 impl EventEmitter<Chosen> for Onboarding {}
 
 impl Drop for Onboarding {
@@ -221,6 +209,12 @@ impl Onboarding {
     pub fn over(backend: Arc<dyn Backend>, cx: &mut Context<Self>) -> Self {
         // Read the model while the mark plays.
         cx.spawn(async move |view, cx| {
+            // The Mac's name is asked of a program, so never on this thread.
+            let name = cx.background_spawn(async { device::name() }).await;
+            let _ = view.update(cx, |view, cx| {
+                view.device = name.into();
+                cx.notify();
+            });
             let scene = cx.background_spawn(async { Scene::load() }).await;
             let _ = view.update(cx, |view, _| view.scene = scene.ok().map(Arc::new));
             let props = cx.background_spawn(async { Props::load() }).await;
@@ -281,7 +275,7 @@ impl Onboarding {
             words: None,
             words_stale: false,
             wants_words: false,
-            device: computer_name().into(),
+            device: device::THIS_MAC.into(),
             backend,
             trouble: None,
             account: None,

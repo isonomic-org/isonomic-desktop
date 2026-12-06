@@ -41,14 +41,35 @@ fn build() -> Build {
     }
 }
 
-fn macos_version() -> String {
+/// The system's version, from its own program. `None` where there is no
+/// such program or it fails.
+fn macos_version() -> Option<String> {
     Command::new("sw_vers")
         .arg("-productVersion")
         .output()
         .ok()
         .filter(|out| out.status.success())
         .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
-        .unwrap_or_else(|| std::env::consts::OS.to_string())
+        .filter(|version| !version.is_empty())
+}
+
+/// Put the system's version into `context` once `read` has it, on a thread
+/// of its own: `read` runs a program and waits for it, and the window must
+/// not open later for that. A report written before it answers names the
+/// system only.
+fn version_later(
+    context: &Arc<Context>,
+    read: impl FnOnce() -> Option<String> + Send + 'static,
+) -> Option<std::thread::JoinHandle<()>> {
+    let context = Arc::clone(context);
+    std::thread::Builder::new()
+        .name("os-version".into())
+        .spawn(move || {
+            if let (Some(version), Ok(mut system)) = (read(), context.system.lock()) {
+                system.os_version = version;
+            }
+        })
+        .ok()
 }
 
 /// The Capsule's format number, from its `capsule.json`.
@@ -59,8 +80,8 @@ fn capsule_format(root: &Path) -> Option<u32> {
 }
 
 /// Before the window opens: count this launch, open the log, install the
-/// hook and start the watchdog. Blocks briefly on the disk; call it before
-/// the event loop. A self-check never starts safe.
+/// hook and start the watchdog. Blocks briefly on the disk, never on a
+/// program; call it before the event loop. A self-check never starts safe.
 pub fn start(root: &Path, apps: Vec<AppCrate>, check: bool) -> Problems {
     WindowLog::in_capsule(root).install();
     let guard = LaunchGuard::in_capsule(root);
@@ -75,7 +96,7 @@ pub fn start(root: &Path, apps: Vec<AppCrate>, check: bool) -> Problems {
         store,
         build: build(),
         system: Mutex::new(System {
-            os_version: macos_version(),
+            os_version: std::env::consts::OS.to_string(),
             capsule_format: capsule_format(root),
             ..System::default()
         }),
@@ -85,6 +106,7 @@ pub fn start(root: &Path, apps: Vec<AppCrate>, check: bool) -> Problems {
         started: Instant::now(),
     });
     reports::panic::install(Arc::clone(&context));
+    version_later(&context, macos_version);
     let beat = watchdog::start(Arc::clone(&context));
     if safe {
         reports::log::line(&format!(
@@ -104,5 +126,40 @@ pub fn profile_known(context: &Context, profile: &str, total_memory_bytes: u64) 
     if let Ok(mut system) = context.system.lock() {
         system.profile = Some(profile.to_string());
         system.memory_gb = Some((total_memory_bytes + (1 << 29)) >> 30);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_systems_version_arrives_later_and_nothing_waits_for_it() {
+        let capsule = tempfile::tempdir().unwrap();
+        let context = Arc::new(Context {
+            store: Store::in_capsule(capsule.path()),
+            build: Build::default(),
+            system: Mutex::new(System {
+                os_version: "macos".into(),
+                ..System::default()
+            }),
+            home: None,
+            apps: vec![],
+            tab: Mutex::new(None),
+            started: Instant::now(),
+        });
+        let version = |context: &Context| context.system.lock().unwrap().os_version.clone();
+
+        // The program has not answered: the call is back, the name stands.
+        let (answer, asked) = std::sync::mpsc::channel::<Option<String>>();
+        let reading = version_later(&context, move || asked.recv().unwrap()).unwrap();
+        assert_eq!(version(&context), "macos");
+        answer.send(Some("15.1".into())).unwrap();
+        reading.join().unwrap();
+        assert_eq!(version(&context), "15.1");
+
+        // A program that fails leaves what was there.
+        version_later(&context, || None).unwrap().join().unwrap();
+        assert_eq!(version(&context), "15.1");
     }
 }

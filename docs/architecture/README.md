@@ -35,6 +35,8 @@ They talk over one local socket using one API (`isonomic-sdk`). Apps never touch
 | `verification/` | Tests and the one-command report | 12 |
 | `plan/` | Milestones, gates, risks, open decisions | 13 to 15 |
 
+`review/` holds the architecture review of the window as built (`architecture.md`) and its status.
+
 ## Decisions
 
 | # | Decision | Choice |

@@ -132,6 +132,16 @@ fn only_https_or_this_macs_loopback_is_a_destination() {
     assert!(Destination::new("http://reports.example.test/".into(), None).is_none());
     assert!(Destination::new("ftp://x/".into(), None).is_none());
     assert!(Destination::new("https://".into(), None).is_none());
+    assert!(Destination::new("https:///v1".into(), None).is_none());
+    // A name before `@` is not the host: these would go to the one after.
+    for other in [
+        "http://127.0.0.1:80@reports.example.test/",
+        "http://localhost@reports.example.test/",
+        "https://reports.example.test@other.example.test/v1",
+    ] {
+        assert!(Destination::new(other.into(), None).is_none(), "{other}");
+    }
+    assert!(Destination::new("http://[::1]:8080/".into(), None).is_some());
     let to = Destination::new("https://reports.example.test:443/v1?x".into(), None).unwrap();
     assert_eq!(to.host(), "reports.example.test:443");
 }

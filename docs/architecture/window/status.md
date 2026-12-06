@@ -2,7 +2,33 @@
 
 Newest first.
 
-Older entries: `history-7.md`, then `history-6.md`, then `history-5.md`, `history-4.md`, `history-3.md`, `history-2.md` and `history.md`.
+Older entries: `history-8.md`, then `history-7.md`, then `history-6.md`, then `history-5.md`, `history-4.md`, `history-3.md`, `history-2.md` and `history.md`.
+
+## 2026-12-06 · Third review pass: the version program is not waited for; the kit file is its owner's; a link has a longest size
+
+- **Found by the architecture review** (`../review/architecture.md`, F2, F7, F5).
+- **Launch.** Problem reports ran the system's version program and waited for it before the window opened. It now runs on its own thread (`problems::version_later`) and fills the version in when it answers.
+- **Deviation.** A report written in the first moments of a launch, before the program answers, names the system ("macos") and not its version.
+- **Kit file.** `onboarding/calls.rs` writes it readable and writable by its owner only, also over a file already there.
+- **Deep links.** `apps::link_target` answers nothing for a link over 4096 bytes (`LINK_MAX`), so it is handed to no app and not kept.
+- **Not done:** the login agent's sync still runs before the window opens (F2 says what has to wait for it).
+- **Checked.** One test each: `problems` in the binary; `onboarding::calls` and `apps` in `shell`.
+
+## 2026-12-06 · The window's size is written once a resize settles; a link from outside is not written to the log
+
+- **Found by the architecture review** (`../review/architecture.md`, rows 9 and 11).
+- **Window size.** Every bounds event started its own background task that wrote `settings/window.json`, so a drag wrote it many times a second, two writes could land out of order and keep an older size, and a crash mid-write could leave half a file. `window_size::Keeper` is one thread: it writes the newest size once none has followed it for `ui::tokens::window_size_settle()` (400 ms), by rename.
+- **Deviation.** A size changed in the last 400 ms before Quit is not kept; the one before it is.
+- **Deep links.** A link no app opens was written whole to the window log, which a problem report can quote. The log now says only the app the link names, and only when that is a short plain name (`apps::link_label`). Links waiting for an app that is not built yet are capped at 8, newest kept (`apps::PENDING_LINKS_MAX`).
+- **Not done:** links still reach an app while onboarding is in front (row 11's third part).
+- **Checked.** `window_size` (two tests) in the binary; `apps` (two tests) in `shell`.
+
+## 2026-12-05 · The Mac's name is read off the foreground thread; a report address with `@` is refused
+
+- **Found by the architecture review** (`../review/architecture.md`).
+- **Rule 3:** onboarding ran the system's name program and waited for it while its view was built, on the foreground thread. `onboarding/device.rs` now reads it on a background task; the view says "This Mac" until it arrives, and when it can't be read, as before.
+- **Report sender:** `http://127.0.0.1:80@other.host/` passed as this Mac's loopback, so a report and its key could go to another host in plain HTTP. `reports::send` now refuses an empty host and any address with a name before `@`, for HTTPS too. Only a run-time `ISONOMIC_REPORTS_URL` could have carried one.
+- **Checked.** `onboarding::device` and `tests/send.rs` in `reports`.
 
 ## 2026-11-29 · Setup is kept when the person presses Finish
 
@@ -47,37 +73,3 @@ Older entries: `history-7.md`, then `history-6.md`, then `history-5.md`, `histor
 - **Not checked live.** The connector addresses come from the vendors' documentation, not from a call to each.
 - **Checked.** `tests/workspace.rs` against the SDK's test engine: the catalogue's pills, their reasons and tabs; two models downloaded and one removed, with the engine's refusal as said; a token connector ready with its secret; a browser connector signed in, its change and a failure followed, and removed. `tests/onboarding_backend.rs`: every model switched on fetched, a browser connector added with its sign-in page opened, and a token connector that asks for its token first, never signs in, and keeps no token in the choices.
 
-## 2026-11-25 · Onboarding works over the engine
-
-- **One thing to ask.** Everything real is asked of `onboarding::backend::Backend`: the terms kept as accepted, the Isonomic ID, its recovery kit, the local models and their downloads, whether Isonomic starts at login, and the choices kept at the end. The window's is `engine::EngineBackend`, over the shell's client, the Capsule's settings and the login agent; `backend::Sample` answers with the design's samples, for tests and the headless pictures. `onboarding::open` takes the backend.
-- **Pins.** SDK `123d0b4` (Isonomic UI `6e0c4a5`) and Chat `67150eb`; a release needs the engine at `07f1831` or later, for the recovery kit's calls. The self-check's delete step now answers Chat's new "Delete chat?" dialog.
-- **Accept and continue** keeps `terms { version, accepted_at }` in the Capsule's settings, under `isonomic`.
-- **Continue with Face ID** asks the engine for the ID (`identity.get`, which makes it on a new Capsule). The sheet stays up its time and until the ID is here. A refusal takes the sheet down and is said between the step's two buttons, in the engine's own words, and the press can be made again. No passkey is made and Face ID is not asked for: the sheet is drawn, and the keys are the engine's.
-- **Your account exists.** shows the ID, and "Copy" copies it.
-- **Save your recovery kit** asks for the kit when the step comes on (`identity.kit_export`, `person_asked: true`) and shows its 24 words. "Save kit file" asks where and writes the kit's document, which never holds the words (`Isonomic Recovery Kit.json`). "Continue" waits for the kit, its file and the tick. "Print" is gone, as approved for V1. The words are never logged and never put on the pasteboard; they are let go with the window.
-- **Confirm your recovery kit** checks the three words against the real ones, then tells the engine (`identity.kit_saved`) before the holder closes. A refusal holds the step.
-- **Turn on local AI models.** The engine lists only the models a Mac has, so the list is the one it would start with (`models.recommended`) and whatever is installed, each with its size and licence. Under the engine's memory floor a note says so and no switch can be put on. A model switched on is fetched by "Setting up your workspace".
-- **Integrations** are kept as choices; nothing connects yet.
-- **Finish.** "Start Isonomic at login" is the login agent's switch, and stays off where a build has no agent (run from a source tree). The other two switches are kept as choices only.
-- **Setting up your workspace** keeps the choices (`onboarding` in the settings), starts each download, and follows the first to its end, with how far it is under the pill and "Continue while it downloads" (the download is the engine's). A failed download is said for four seconds, then onboarding goes on; Chat offers the model again.
-- **Calls never block a frame.** An answer waits only on the engine, so it is polled on the foreground thread; what blocks on a settings file or the login agent runs on a thread of its own (`backend::off_thread`), and the kit's file is written on the background threads ahead of everything else. Those threads are busy with frames: in turn behind them, saving the kit's file waited over three seconds in the development build. A call gives up after 30 s.
-- **Words changed from the design, because the real kit made them untrue:** the kit step's lead and its note (the words and the file together restore the ID; keep them apart), the confirm step's note (a written copy, not a printed one), the ID's caption and the line under it, and the kit's small print.
-- **Still the design's words, and not true yet:** the passkey, the secure enclave and its syncing (and the "Why no password?" alert); the smart account; the four "workspace root" rows; "This Mac · Touch ID"; the Finish step's notes on what starts. "Why no password?" now explains itself as an alert (2026-11-29). "Add another passkey", "Import model", "Custom integration", "Learn more" and "Recover existing account" do nothing: the first four have nothing behind them, and recovery (`identity.kit_restore`) has no screens designed.
-- **Checked.** `tests/onboarding_backend.rs`: the ID made, a refused ID said and tried again, a kit that does not come, a refused `kit_saved`, the choices kept and the models fetched, a Mac short of memory. Run on the Intel Mac against the engine at `07f1831` on a scratch Capsule with its keys in memory: the ID made, the kit exported and its file written, the words confirmed, the recommended model (1.3 GB) downloading with its progress said. The login agent was not touched. Pictures of the refusals: `ONBOARDING_SHOTS_TROUBLE=1` with `ONBOARDING_SHOTS`.
-- **Not yet:** the holder's engraved letters are the model's, not the kit's; the engine has no list of models to install, so a new Mac is offered one.
-
-## 2026-11-25 · A piece turns the way it goes; no hairline round the moving laptop
-
-- **Turning.** A piece that goes left or right turns about its upright line, that way; one that goes up or down turns head over heels. Was: the laptop went head over heels on its way left to the sidebar and right to the middle, the pen tumbled end over end as it came and went sideways, and the ID card turned about its upright line as it lifted. Now: the laptop turns left on its way to the sidebar and right on its way to the middle (`laptop::Flip`; still head over heels as it comes up from the bottom edge), the pen turns about its upright line, and the ID card flips over backward as it lifts, then slides straight down into the wallet (`flow::Slip::flat`). The wallet, the seal, the clipboard, the holder, the drives and the pills already turned sideways as they went sideways. Going back plays each the other way.
-- **The hairline.** While the laptop moved, a hairline showed along the right and bottom edges of its picture. Moving, it is drawn at half the detail and stretched, and a stretched picture's outermost pixels take a little of whatever lies beside it in the window's memory. Its picture is now shown a point short all round (`laptop::shown`); the canvas is clear there. Seen in captures of the release build before; not in the one moving frame caught after.
-- **A frame's picture is let go once.** With frames kept, the same picture can come twice running (two moments on one tick, a piece at rest); it was let go from the window's memory while still shown. `stage::put` lets the last one go only when the new one is another picture.
-- **device3d: depth in perspective.** Depth was blended evenly across a triangle, which is wrong in perspective: turned about its upright line, the laptop's display showed a black parallelogram, the lid behind it coming through the middle of the display's two large triangles. The inverse of depth is blended now (`render::fill_band`), which is exact for a flat face.
-
-## 2026-11-25 · The mark's intro keeps time with its sound; 3D frames are kept and drawn ahead
-
-- **The mark and its sound.** Was: the intro started on the first frame, but the recording opens with 0.3 s of quiet, so the four locked 0.3 s before the chord; and the sound was faded out at 1.55 s and stopped at 1.8 s of its 4.2 s, as the mark left. Now: the sound plays at its own speed to its own end, the intro starts with its first note (`at::MARK_STARTS`), so the lock lands on the chord, and the mark stays in the centre while the chord rings and leaves at 3.0 s (`at::MARK_LEAVES`). The intro's own keyframes are untouched. Everything after moves later by the same 1.2 s.
-- **Going back no longer leaves a piece showing.** A piece that has gone back under its panel isn't drawn (`flow_view::TUCKED`): the ID card and the wallet, the drives and the pills, the seal, the clipboard and the pen, the holder and the padlock. Before, the panel then slid away and left it sitting there.
-- **Frames are kept.** `stage::frame` keeps what it draws, by what was drawn (model, camera, poses, size, light), up to 384 MB, oldest out first, and forgets it all when onboarding closes. Every loop asks for frames on the screen's ticks (`stage::snap`, sixty a second), so a moment asked for twice is the same frame: a move that has played plays backward, or again, without being drawn.
-- **Frames are drawn ahead.** While the mark plays, the laptop's flight and the terms' coming on are drawn (`terms::warm`); when the terms rest, the signing (`signing::warm`); while it signs, the seal's flight (`Seal::warm`). A press on "Start new account" before its frames are there waits for them, 0.6 s at most.
-- **Measured on the 2020 Intel MacBook Pro, development build:** the first screens' 270 frames are drawn ahead in 3.7 s; the laptop's flight showed 65 of its 99 frames, 54 before. The development build draws the window itself unoptimised, so it is slower than what ships; the test app can be opened from the release build (`UI-Test/open-release.sh`).
-- **Not yet:** the kit's holder is drawn as it plays, not ahead (its frames are kept once drawn); frames are swapped by a timer, not by the screen's own refresh.
