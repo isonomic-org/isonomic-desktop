@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The art in the sidebar for each of onboarding's later steps, as
-//! sprites: a picture and where it rests. Where the devices repository has
+//! sprites: a picture and where it rests. Where the 3D repository has
 //! a 3D model the sprite is that model drawn once: the pills of "Add
 //! integrations", the wallet and the ID card from above, the drives of
 //! "Local AI models" tilted as the design has them. Where it has none

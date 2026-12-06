@@ -53,8 +53,6 @@ Newest first. Moved from `status.md` to keep each file under 20 KB; new entries 
   - a failed run prints the last lines of the engine's and the window's logs.
 - **Needs an engine at a6dc338 or later.** With an older engine, the link run fails at once with the engine's key-store refusal.
 
-Older entries: [history.md](history.md).
-
 ## 2026-11-16 · The link run fails on a second engine with in-memory keys: each run gets its own scratch Capsule
 
 - **Build 143:** the link run failed twice with "timed out after 180s waiting for the app to open". Build 134 passed it.
@@ -83,6 +81,8 @@ Older entries: [history.md](history.md).
   - Without it, the run fails with `keys: FAIL, the engine did not confirm a memory key store`, followed by the engine's refusal if it logged one.
 - **Not touched:** the items earlier runs left in the keychain. Removing them is Omar's call.
 - **Tested:** the fresh Capsule is marked scratch, and the engine's log lines are read for confirmation or refusal.
+
+Older entries: [history.md](history.md).
 
 ## 2026-11-16 · Acceptance check from the disk image alone (Apple Silicon)
 

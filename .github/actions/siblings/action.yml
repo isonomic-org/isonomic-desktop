@@ -2,12 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Check out the SDK, Isonomic UI and Chat next to this repository at their
-# pinned commits, and let cargo fetch the private harness over SSH. The same
-# result as the shared rust-ci workflow, but with plain git and each deploy
-# key in this job's temporary folder: the CI machines are shared, so nothing
-# is written to the machine's own SSH settings, and no step depends on the
-# runner's account (a Windows service account cannot have key permissions
-# set on it).
+# pinned commits, and let cargo fetch the harness over SSH. Plain git, with
+# each deploy key in this job's temporary folder: nothing is written to the
+# machine's own SSH settings, on any system.
 name: Pinned sibling checkouts
 description: SDK, Isonomic UI and Chat at their pins, and the harness over SSH
 inputs:

@@ -22,7 +22,9 @@
 //!
 //! cargo xtask e2e
 //!     Build the engine, fetch its services, and run the window's engine
-//!     link against it in a scratch Capsule. Not as root.
+//!     link against it in a scratch Capsule. Not as root. With
+//!     `ISONOMIC_E2E_BUNDLE` set, that directory holds the services and
+//!     nothing is fetched.
 //! ```
 //!
 //! The engine repo must be cloned next to this one (`../isonomic-capsule`),
@@ -39,6 +41,8 @@ mod gate;
 mod macho;
 #[cfg(unix)]
 mod procs;
+#[cfg(all(test, unix))]
+mod qa_plan;
 mod release;
 #[cfg(unix)]
 mod report;

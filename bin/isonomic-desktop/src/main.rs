@@ -257,11 +257,9 @@ fn main() {
                 lifecycle::hide_on_close(window, cx);
                 cx.new(|cx| {
                     // The size the person leaves the window at is the next one.
-                    let size_root = size_root.clone();
-                    cx.observe_window_bounds(window, move |_, window, cx| {
-                        let (root, now) = (size_root.clone(), window.bounds().size);
-                        cx.background_spawn(async move { window_size::save(&root, now) })
-                            .detach();
+                    let sizes = window_size::Keeper::start(&size_root);
+                    cx.observe_window_bounds(window, move |_, window, _| {
+                        sizes.keep(window.bounds().size)
                     })
                     .detach();
                     let mut shell = Shell::new(live, Arc::new(logs), cx);
@@ -419,7 +417,8 @@ fn main() {
                         let handled =
                             link_shell.update(cx, |shell, cx| shell.open_link(&url, window, cx));
                         if !handled {
-                            reports::log::line(&format!("no app opens {url}"));
+                            let name = shell::apps::link_label(&url);
+                            reports::log::line(&format!("no app opens a link to {name}"));
                         }
                     });
                 }
