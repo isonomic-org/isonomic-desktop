@@ -1,0 +1,53 @@
+# Every 3D model onboarding bundles, pinned. One line each:
+#   <SHA-256>  <mark>  <commit>  <path under assets/onboarding>  <source path>
+# The source is the 3D repository (isonomic-3d) at the `pin` commit below,
+# its `main`: <source path> is the file there, byte for byte, and <commit>
+# is the last commit up to the pin to change it.
+# <mark> is `logo` for a computer, whose model has a piece named `*_logo`,
+# and `-` for every other model.
+# `crates/device3d/tests/bundled_models.rs` checks this file against the
+# folder (the same files, the same bytes, a logo on every computer, a source
+# that fits the file) and, given a checkout of the 3D repository, against
+# that: see `every_line_matches_the_3d_repository` there.
+# Replacing a model means replacing its line here in the same change.
+pin 4d1adbf9f72b1fa88f9daae7797ef0799c27de6f
+479901d44b639a49322009eff40544a7bd9a8b34f833a2497faa1b6bed3a5ca5  -     65e685e  anud-pen.glb                      assets/onboarding/anud_pen/model.glb
+bea06b0cd68c2de357e758b782b6229be0a15c8fbde68ffdfc5344bd97e51e1f  -     65e685e  clipboard-white.glb               assets/onboarding/clipboard_white/model.glb
+f31db9c63de29ebc4643cec83850a21665fdcf9cf6241bbdcea1b68148aeec44  -     4d1adbf  drive-gemma.glb                   assets/drives/drive_gemma/model.glb
+ccdb1b31e340a20225bff576872fbfc255244d80f24953c65d524ec6e2e7895f  -     65e685e  drive-hugging-face.glb            assets/drives/drive_hugging_face/model.glb
+a547566499aabe27281e355ddc58e51bf8ff951a18790885c174a0c8ae97b439  -     65e685e  drive-microsoft.glb               assets/drives/drive_microsoft/model.glb
+617c85e7d4c686edaed26fc797f57e3705f3c1a1945d081ab86e046b3cf1e7e0  -     65e685e  drive-mistral.glb                 assets/drives/drive_mistral/model.glb
+8ccaebdd375adda5760e7182c467cce9606b28e0bd88aa950a3018855755144f  -     65e685e  drive-qwen.glb                    assets/drives/drive_qwen/model.glb
+13afa338369a35e946cbfb5ef5da0ea0b1598351a628a5ae62420ddb35e1a50d  -     65e685e  face-id-seal.glb                  assets/onboarding/tile_faceid/model.glb
+eafe3a86a04574985f27a5232efe6f0e5085ce80d7b5c59be2dec7ed4f371b1c  -     65e685e  id-card-black.glb                 assets/onboarding/idcard_black/model.glb
+30d6b764019efa389a671eabd604d528f9b15a410a169b0551908120a2a2369e  logo  65e685e  macbook-pro-13-2020.glb           assets/apple/macbook_pro13_2020/model.glb
+de60be98f17cf995f5c7f5b1bd7406fbe6b6efa0745388282b5b2bc0e82d39a9  logo  65e685e  macs/imac21-2012.glb              assets/apple/imac21_2012/model.glb
+20570073d366d7786e341adf546fee9d2458e46afbce301cb4984c583c90277a  logo  65e685e  macs/imac24-2021.glb              assets/apple/imac24_2021/model.glb
+5b64bb0849f09ee346ee17b676f6a784c8b226b0f30609f2e193e19e9ea30719  logo  65e685e  macs/imac27-2012.glb              assets/apple/imac27_2012/model.glb
+a30400d40d9b39ede89b32b6d11bc8b985db4bf50ed89e388b9d6d9b74a5b44f  logo  65e685e  macs/mac-mini-2010.glb            assets/apple/mac_mini_2010/model.glb
+b83e6405a34476906a64ef697d7a0d1ae1d7b45815daba37fc238ed5812da4fa  logo  ff2642b  macs/mac-mini-2024.glb            assets/apple/mac_mini_2024/model.glb
+39403b30859b1e571914a1f5034d5e6664e6971159ced798059a1345da3d707e  logo  ff2642b  macs/mac-pro-2013.glb             assets/apple/mac_pro_2013/model.glb
+5bed4f488cfdd8ff0856ac8ffb097b60d236d754c8c7a2690a4481a7ae1ee53b  logo  ff2642b  macs/mac-pro-2019.glb             assets/apple/mac_pro_2019/model.glb
+e2d910148d0fb94411328b423885e869653924c5ad172fbdfb9409607bab87a7  logo  ff2642b  macs/mac-studio-2022.glb          assets/apple/mac_studio_2022/model.glb
+7dfb0a99c58ab683dbc1b4d49ef7168b2077b5eabd718359cd6f58dfc220d74b  logo  ff2642b  macs/macbook-air13-2010.glb       assets/apple/macbook_air13_2010/model.glb
+712dc9ae91e92a7dc9f603725f21fe301b65c9df3c031e370c13c36683948d5f  logo  ff2642b  macs/macbook-air13-2018.glb       assets/apple/macbook_air13_2018/model.glb
+f11150ab205255701be4bc78626aa3210b5044d043a155662d6435e240444345  logo  ff2642b  macs/macbook-air13-2020.glb       assets/apple/macbook_air13_2020/model.glb
+7df86a4c511e999ab54306d32311349df1716acedfaeb8fe27e87d8a8e23168e  logo  ff2642b  macs/macbook-air13-2022.glb       assets/apple/macbook_air13_2022/model.glb
+841ee6a411045cde91988d0bc265051d32b281bf837e5deabe696566bc1a873c  logo  ff2642b  macs/macbook-air15-2023.glb       assets/apple/macbook_air15_2023/model.glb
+c8cd27feff325552adda513ad95de60215e1714a7e471c79f6fcadd370059015  logo  ff2642b  macs/macbook-pro13-2016-fn.glb    assets/apple/macbook_pro13_2016_fn/model.glb
+0fbca0fe70cff76f88b8ce948ec4b8c1af866ddb7c1b38659d0083acdc313918  logo  ff2642b  macs/macbook-pro13-2016-tb.glb    assets/apple/macbook_pro13_2016_tb/model.glb
+9637997da3955ddcaaf3b492ff6f8c95048d079e78872641dae9adc58506a92a  logo  65e685e  macs/macbook-pro14-2021.glb       assets/apple/macbook_pro14_2021/model.glb
+45432171975c9b59ba880d603c9eae00c59bb6bdf867e100c14a3a9b045b1569  logo  65e685e  macs/macbook-pro14-2026-oled.glb  assets/apple/macbook_pro14_2026_oled/model.glb
+78a267638eb2c808278cca9b1ac991eafcc3ff167443aa95007e8131f801b8e2  logo  65e685e  macs/macbook-pro15-2016.glb       assets/apple/macbook_pro15_2016/model.glb
+ae4dcd5e71305962c55faea7cf5e6b5a88fe303491b0aa3e37e71804b11489a4  logo  65e685e  macs/macbook-pro16-2019.glb       assets/apple/macbook_pro16_2019/model.glb
+973ad660fc73ecf66cfc0ba997b9ddada4c1f7324e48d30a811d5a9429e82d3b  logo  65e685e  macs/macbook-pro16-2021.glb       assets/apple/macbook_pro16_2021/model.glb
+056160d0b5b7123083b788553894c84e1ade4193fc308e078ddae0985fff1d21  logo  65e685e  macs/macbook-pro16-2026-oled.glb  assets/apple/macbook_pro16_2026_oled/model.glb
+2546b3ee93118579b30008d5e68b970cdfe41a54cead522201f71d45442f8242  logo  ff2642b  macs/macbook12-2015.glb           assets/apple/macbook12_2015/model.glb
+204bbb21a91a13adf7d9978fb1d01e51679f817cc1d3374590d749598aba5d94  -     65e685e  pill-asana.glb                    assets/pills/pill_asana/model.glb
+e57ace098bb7590e77ca5749b309dd18f1929248109022dd465687e9618bf832  -     65e685e  pill-dropbox.glb                  assets/pills/pill_dropbox/model.glb
+efd6dc048dea06d4cca6b032df1e60480db19d1dc4736ef2b323d59e17541d5f  -     65e685e  pill-figma.glb                    assets/pills/pill_figma/model.glb
+82992e673232bd6f8184c35b59ed6cdde5baa3b7ba1edbe6dfe6e7ab8b6bf4e8  -     65e685e  pill-github.glb                   assets/pills/pill_github/model.glb
+bc71c2a9e17243843dd3a1b27154ab492b22ef934db0d02f7ab8dc5196de2d46  -     65e685e  pill-linear.glb                   assets/pills/pill_linear/model.glb
+24bd958ed3d4589f41988fd8991e25d4e5ceb9461317c2df6279136f1ab95574  -     65e685e  recovery-kit-holder.glb           assets/onboarding/holder_titanium/model.glb
+a7f077ec2e1e7955c6eb99ad4229783cafb4c6e62f7e96bf1fb77eda10447099  -     544b64e  recovery-kit-padlock.glb          assets/onboarding/padlock_black/model.glb
+2ee98367edf264f46b0151b2a0106eedb4864a33a7060e3de45c428272631438  -     65e685e  wallet-cream.glb                  assets/onboarding/wallet_cream/model.glb

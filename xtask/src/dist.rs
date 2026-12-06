@@ -238,6 +238,7 @@ fn disk_image(app: &Path, note: &Path, version: &str, dmg: &Path) -> Result<(), 
             .arg(stage.join(format!("{APP_NAME}.app"))),
         "copying the app",
     )?;
+    #[cfg(unix)]
     std::os::unix::fs::symlink("/Applications", stage.join("Applications"))
         .map_err(|e| format!("linking Applications: {e}"))?;
     std::fs::copy(note, stage.join(FIRST_OPEN_NAME)).map_err(|e| format!("the note: {e}"))?;

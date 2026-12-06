@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The clipboard and the pen of onboarding's third screen: their 3D models
-//! from the devices repository, each with the camera it rests under. They
+//! from the 3D repository, each with the camera it rests under. They
 //! turn over on the way in and out, and stay as their last drawn frame.
 //!
 //! The clipboard's pages lift by their bottom right corner and curl back

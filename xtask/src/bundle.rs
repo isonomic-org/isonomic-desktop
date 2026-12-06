@@ -60,6 +60,7 @@ pub struct Built {
 
 impl Built {
     /// Measure an app that is already on disk (`report --no-build`).
+    #[cfg(unix)]
     pub fn existing(app: PathBuf) -> Result<Self, String> {
         if !app.join("Contents/Info.plist").is_file() {
             return Err(format!(
@@ -514,7 +515,7 @@ mod tests {
         assert!(is_mach_o(&thin));
         assert!(is_mach_o(&fat));
         assert!(!is_mach_o(&text));
-        std::fs::remove_dir_all(&dir).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

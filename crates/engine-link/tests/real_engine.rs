@@ -111,3 +111,9 @@ fn unsafe_uid() -> u32 {
     // SAFETY: getuid has no preconditions and cannot fail.
     unsafe { libc::getuid() }
 }
+
+/// Windows has no user id; the engine's pipe is named from the Capsule.
+#[cfg(not(unix))]
+fn unsafe_uid() -> u32 {
+    0
+}

@@ -1,0 +1,253 @@
+# Desktop QA: the window's tests and its UI checks (the onboarding and
+# Settings screenshot tests, and on a prepared Mac the app's self-check).
+#
+# When it runs
+# - nightly at 02:00 UTC: the whole workspace;
+# - by hand (Actions > Desktop QA > Run workflow), on any branch of this
+#   repository: the packages you name, "all", or "changed" for the packages
+#   the branch changed against main.
+# It does not start on pull requests.
+#
+# Where it runs
+# - On each machine listed in the repository variable ISONOMIC_QA_MACHINES.
+# - On GitHub's own Linux and Windows machines for a system with no machine
+#   listed, or by hand with "hosted" ticked. Never GitHub's macOS machines.
+#
+# Screenshots and status tables are a run artifact for 7 days. qa/ci/README.md
+# has the rest.
+name: Desktop QA
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: "Package names separated by spaces, all, or changed"
+        default: "all"
+      hosted:
+        description: "Also run on GitHub's Linux and Windows machines"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-qa-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      packages: ${{ steps.plan.outputs.packages }}
+      hosted: ${{ steps.plan.outputs.hosted }}
+      machines: ${{ steps.plan.outputs.machines }}
+      prefix: ${{ steps.plan.outputs.prefix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: plan
+        env:
+          ISONOMIC_QA_EVENT: ${{ github.event_name }}
+          ISONOMIC_QA_PACKAGES: ${{ inputs.packages }}
+          ISONOMIC_QA_HOSTED: ${{ inputs.hosted }}
+          ISONOMIC_QA_MACHINES: ${{ vars.ISONOMIC_QA_MACHINES }}
+        run: qa/ci/plan.sh >> "$GITHUB_OUTPUT"
+
+  hosted:
+    name: GitHub ${{ matrix.os }}
+    needs: plan
+    if: needs.plan.outputs.run == 'true' && needs.plan.outputs.hosted != '[]'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.plan.outputs.hosted) }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ github.event.repository.name }}
+    steps:
+      - name: Free disk space
+        if: runner.os == 'Linux'
+        working-directory: ${{ github.workspace }}
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - uses: actions/checkout@v4
+        with:
+          path: ${{ github.event.repository.name }}
+      - uses: ./isonomic-desktop/.github/actions/siblings
+        with:
+          sdk-key: ${{ secrets.SDK_DEPLOY_KEY }}
+          ui-key: ${{ secrets.UI_DEPLOY_KEY }}
+          chat-key: ${{ secrets.CHAT_DEPLOY_KEY }}
+          harness-key: ${{ secrets.HARNESS_DEPLOY_KEY }}
+      - name: Windows Python
+        if: runner.os == 'Windows'
+        run: echo "ISONOMIC_QA_PYTHON=python" >> "$GITHUB_ENV"
+      - name: Linux system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mesa-vulkan-drivers libvulkan-dev libxkbcommon-dev \
+            libxkbcommon-x11-dev libwayland-dev libxcb1-dev libx11-xcb-dev libasound2-dev \
+            libfontconfig-dev libfreetype-dev libssl-dev
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ${{ github.event.repository.name }}
+          key: desktop-qa
+      - name: Tests and UI checks
+        env:
+          ISONOMIC_QA_PACKAGES: ${{ needs.plan.outputs.packages }}
+        run: |
+          code=0
+          qa/ci/run.sh qa-out || code=$?
+          cat qa-out/status.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          exit $code
+      - uses: ./isonomic-desktop/.github/actions/extra-steps
+        if: always()
+        with:
+          repository: ${{ vars.ISONOMIC_QA_EXTRA_REPO }}
+          key: ${{ secrets.ISONOMIC_QA_EXTRA_KEY }}
+          step: after-run
+          folder: qa-out
+          name: ${{ needs.plan.outputs.prefix }}/github-${{ runner.os }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-github-${{ runner.os }}
+          path: ${{ github.event.repository.name }}/qa-out
+          retention-days: 7
+          if-no-files-found: ignore
+
+  machines:
+    name: ${{ matrix.machine.name }}
+    needs: plan
+    if: needs.plan.outputs.run == 'true' && needs.plan.outputs.machines != '[]'
+    runs-on: ${{ matrix.machine.labels }}
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: ${{ fromJSON(needs.plan.outputs.machines) }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ github.event.repository.name }}
+    steps:
+      - name: Build folder outside the checkout, so builds stay warm
+        working-directory: ${{ github.workspace }}
+        run: echo "CARGO_TARGET_DIR=$(cd .. && pwd)/desktop-qa-target" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          path: ${{ github.event.repository.name }}
+          clean: true
+      - uses: ./isonomic-desktop/.github/actions/siblings
+        with:
+          sdk-key: ${{ secrets.SDK_DEPLOY_KEY }}
+          ui-key: ${{ secrets.UI_DEPLOY_KEY }}
+          chat-key: ${{ secrets.CHAT_DEPLOY_KEY }}
+          harness-key: ${{ secrets.HARNESS_DEPLOY_KEY }}
+      - name: Windows Python
+        if: runner.os == 'Windows'
+        run: echo "ISONOMIC_QA_PYTHON=python" >> "$GITHUB_ENV"
+      - uses: ./isonomic-desktop/.github/actions/extra-steps
+        with:
+          repository: ${{ vars.ISONOMIC_QA_EXTRA_REPO }}
+          key: ${{ secrets.ISONOMIC_QA_EXTRA_KEY }}
+          step: before-run
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98"
+      - name: Tests and UI checks
+        env:
+          ISONOMIC_QA_PACKAGES: ${{ needs.plan.outputs.packages }}
+        run: |
+          code=0
+          qa/ci/run.sh qa-out || code=$?
+          cat qa-out/status.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          exit $code
+      - uses: ./isonomic-desktop/.github/actions/extra-steps
+        if: always()
+        with:
+          repository: ${{ vars.ISONOMIC_QA_EXTRA_REPO }}
+          key: ${{ secrets.ISONOMIC_QA_EXTRA_KEY }}
+          step: after-run
+          folder: qa-out
+          name: ${{ needs.plan.outputs.prefix }}/${{ matrix.machine.name }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-${{ matrix.machine.name }}
+          path: ${{ github.event.repository.name }}/qa-out
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Remove this run's output
+        if: always()
+        run: rm -rf qa-out
+
+  report:
+    name: Report
+    needs: [plan, hosted, machines]
+    if: always() && needs.plan.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ github.event.repository.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ${{ github.event.repository.name }}
+          sparse-checkout: .github/actions
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: qa-*
+          path: ${{ github.event.repository.name }}/all
+      - name: One table for the run
+        env:
+          ISONOMIC_QA_PACKAGES: ${{ needs.plan.outputs.packages }}
+        run: |
+          mkdir -p summary
+          {
+            echo "# Desktop QA, run $GITHUB_RUN_ID"
+            echo
+            echo "Packages: $ISONOMIC_QA_PACKAGES"
+            for d in all/*/; do
+              [ -f "$d/status.md" ] || continue
+              echo
+              echo "## $(basename "$d")"
+              echo
+              cat "$d/status.md"
+            done
+          } > summary/index.md
+          cat summary/index.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: ./isonomic-desktop/.github/actions/extra-steps
+        with:
+          repository: ${{ vars.ISONOMIC_QA_EXTRA_REPO }}
+          key: ${{ secrets.ISONOMIC_QA_EXTRA_KEY }}
+          step: after-run
+          folder: summary
+          name: ${{ needs.plan.outputs.prefix }}
