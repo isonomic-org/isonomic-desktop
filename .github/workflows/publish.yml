@@ -3,40 +3,32 @@
 #
 # Publish one build: the only way a build becomes public.
 #
-# The release workflow puts every build in the private builds bucket. This
-# one copies a chosen build to the release bucket, which the download
-# address serves, and points a channel's signed update manifest at it
-# (packaging/ci/publish.sh says what it writes).
+# The release workflow puts every build in the private store. This one
+# copies a chosen build to the release store, which the download address
+# serves, and points a channel's signed update manifest at it
+# (packaging/ci/publish.sh says what it checks and writes).
 #
 # Who can publish
 # - The job runs in the environment "release". That environment must name
 #   the release owner as its required reviewer: the run then waits until the
 #   owner approves it. The script asks whether the rule is there and refuses
 #   to publish without it.
-# - Keep ISONOMIC_RELEASE_BUCKET and ISONOMIC_UPDATE_SIGNING_KEY as secrets
-#   of that environment, not of the repository, so that no other job can
-#   read them.
+# - Keep ISONOMIC_UPDATE_SIGNING_KEY as a secret of that environment, not of
+#   the repository, so that no other job can read it.
 #
 # Settings
-# - ISONOMIC_BUILDS_BUCKET, ISONOMIC_AWS_ROLE, ISONOMIC_AWS_REGION: as in the
-#   release workflow. The role must be able to read the builds bucket and
-#   write the release bucket.
-# - ISONOMIC_RELEASE_BUCKET: the bucket the download address serves.
+# - ISONOMIC_STORE_REPO, ISONOMIC_STORE_KEY, ISONOMIC_STORE_REF: as in the
+#   release workflow.
 # - ISONOMIC_UPDATE_SIGNING_KEY: an Ed25519 private key in PEM (or that in
 #   base64). The run's summary prints the public key the manifest verifies
 #   with.
-# - ISONOMIC_RELEASE_DISTRIBUTION, optional: the distribution in front of
-#   the release bucket, told to drop its copies of what changed.
-# Each is read as a secret, or as a variable when there is no such secret.
-#
-# It runs on a registered Linux machine, so it costs no Actions minutes.
 name: publish
 
 on:
   workflow_dispatch:
     inputs:
       build:
-        description: "The build's folder in the builds bucket, as the release run's summary names it (tags/0.9.0-225-0123456789ab)"
+        description: "The build's key in the private store, as the release run's summary names it (tags/0.9.0-225-0123456789ab)"
         type: string
         required: true
       channel:
@@ -46,7 +38,7 @@ on:
 
 permissions:
   contents: read
-  # The run signs in to the storage account as itself.
+  # The run reaches the store as itself.
   id-token: write
 
 concurrency:
@@ -56,28 +48,19 @@ concurrency:
 jobs:
   publish:
     name: publish
-    runs-on: [self-hosted, Linux, isonomic-desktop-qa]
+    runs-on: ubuntu-latest
     environment: release
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          # The same folder as the release workflow's checkout: the machine's
-          # work folder also holds that workflow's sibling checkouts and
-          # build folder, which a checkout into its root would clean away.
-          path: isonomic-desktop
-      - name: Copy the build to the release bucket and sign the update manifest
-        shell: bash
-        working-directory: isonomic-desktop
+      - name: Copy the build to the release store and sign the update manifest
         env:
-          BUILD: ${{ inputs.build }}
-          CHANNEL: ${{ inputs.channel }}
+          ISONOMIC_PUBLISH_BUILD: ${{ inputs.build }}
+          ISONOMIC_PUBLISH_CHANNEL: ${{ inputs.channel }}
           ISONOMIC_ENVIRONMENT: release
-          GITHUB_TOKEN: ${{ github.token }}
-          ISONOMIC_BUILDS_BUCKET: ${{ secrets.ISONOMIC_BUILDS_BUCKET || vars.ISONOMIC_BUILDS_BUCKET }}
-          ISONOMIC_RELEASE_BUCKET: ${{ secrets.ISONOMIC_RELEASE_BUCKET || vars.ISONOMIC_RELEASE_BUCKET }}
+          ISONOMIC_RUN_TOKEN: ${{ github.token }}
+          ISONOMIC_STORE_REPO: ${{ vars.ISONOMIC_STORE_REPO }}
+          ISONOMIC_STORE_REF: ${{ vars.ISONOMIC_STORE_REF }}
+          ISONOMIC_STORE_KEY: ${{ secrets.ISONOMIC_STORE_KEY }}
           ISONOMIC_UPDATE_SIGNING_KEY: ${{ secrets.ISONOMIC_UPDATE_SIGNING_KEY }}
-          ISONOMIC_RELEASE_DISTRIBUTION: ${{ secrets.ISONOMIC_RELEASE_DISTRIBUTION || vars.ISONOMIC_RELEASE_DISTRIBUTION }}
-          ISONOMIC_AWS_ROLE: ${{ secrets.ISONOMIC_AWS_ROLE || vars.ISONOMIC_AWS_ROLE }}
-          ISONOMIC_AWS_REGION: ${{ secrets.ISONOMIC_AWS_REGION || vars.ISONOMIC_AWS_REGION }}
-        run: packaging/ci/publish.sh "$BUILD" "$CHANNEL"
+        run: packaging/ci/publish.sh "$ISONOMIC_PUBLISH_BUILD" "$ISONOMIC_PUBLISH_CHANNEL"

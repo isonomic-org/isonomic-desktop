@@ -331,7 +331,7 @@ fn only_plain_names_reach_the_jobs() {
 
 /// The keys at one indent under a line, in order (a plain reading of the
 /// workflow's layout; no YAML parser is needed for that).
-fn keys(text: &str, under: Option<&str>, indent: usize) -> Vec<String> {
+pub(crate) fn keys(text: &str, under: Option<&str>, indent: usize) -> Vec<String> {
     let mut inside = under.is_none();
     let mut out = Vec::new();
     for line in text.lines() {
@@ -391,8 +391,14 @@ fn the_workflow_is_one_workflow() {
 fn the_workflow_plans_with_the_script_and_prefixed_names() {
     let text = workflow();
     assert!(text.contains("run: qa/ci/plan.sh >> \"$GITHUB_OUTPUT\""));
-    // No step pastes a plan output or an input into a command: they reach
-    // commands as variables.
+    commands_take_variables_with_prefixed_names(&text, &["CARGO_TERM_COLOR"]);
+}
+
+/// No step of a workflow pastes an expression into a command (inputs and
+/// outputs reach commands as variables), and every variable the workflow
+/// itself defines carries the prefix, apart from `known`: the ones other
+/// tools read under their own names.
+pub(crate) fn commands_take_variables_with_prefixed_names(text: &str, known: &[&str]) {
     let mut in_command = false;
     for line in text.lines() {
         let depth = line.len() - line.trim_start().len();
@@ -406,9 +412,6 @@ fn the_workflow_plans_with_the_script_and_prefixed_names() {
             in_command = false;
         }
     }
-    // Every variable the workflow itself defines carries the prefix, apart
-    // from the ones other tools read under their own names.
-    let known = ["CARGO_TERM_COLOR"];
     for block in text
         .split("\n")
         .collect::<Vec<_>>()
@@ -417,6 +420,9 @@ fn the_workflow_plans_with_the_script_and_prefixed_names() {
     {
         let indent = block[0].len() - block[0].trim_start().len();
         for line in block {
+            if line.trim().starts_with('#') {
+                continue;
+            }
             if line.len() - line.trim_start().len() != indent {
                 break;
             }

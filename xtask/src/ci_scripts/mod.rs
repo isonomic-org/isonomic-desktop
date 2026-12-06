@@ -4,14 +4,17 @@
 //! The release scripts in `packaging/ci`, run for real in a scratch folder:
 //! against stand-in repositories for the checkouts, and against stand-in
 //! commands for the tools a test machine does not have (the compiler, the
-//! Mac's and Windows' signing tools, the bucket's command line). Every
+//! Mac's and Windows' signing tools, the storage step). Every
 //! stand-in writes down the arguments it was given, so a test can say what
 //! was never on a command line.
 
 mod keychain;
 mod package;
+mod plan;
 mod prepare;
 mod store;
+mod store_fetch;
+mod workflows;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

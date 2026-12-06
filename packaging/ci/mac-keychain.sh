@@ -8,20 +8,20 @@
 #   packaging/ci/mac-keychain.sh remove   after it, whatever happened
 #
 # add reads, from the environment:
-#   P12, P12_PASSWORD       the Developer ID Application certificate and key
+#   ISONOMIC_SIGN_P12, ISONOMIC_SIGN_P12_PASSWORD
+#                           the Developer ID Application certificate and key
 #                           (base64) and its password
-#   NOTARY_KEY, NOTARY_KEY_ID, NOTARY_ISSUER
+#   ISONOMIC_NOTARY_KEY, ISONOMIC_NOTARY_KEY_ID, ISONOMIC_NOTARY_ISSUER
 #                           a notary API key (the .p8 file, base64), its id
 #                           and its issuer; all three, or no notarization
 # and writes for the later steps (GITHUB_OUTPUT, GITHUB_ENV):
 #   keychain=<path>         once a keychain exists, so remove can run
 #   flag=--sign             once the certificate is in it
 #   ISONOMIC_NOTARY_PROFILE, ISONOMIC_NOTARY_KEYCHAIN   once the key is stored
-# With no P12 it does nothing, and the app stays ad-hoc signed.
+# With no certificate it does nothing, and the app stays ad-hoc signed.
 #
-# The machines are shared and a command line can be read by every account
-# on them, so no password is ever an argument: the keychain commands are
-# read by `security -i` from its input, and the notary key is a file.
+# No password is ever a command's argument: the keychain commands are read
+# by `security -i` from its input, and the notary key is a file.
 set -euo pipefail
 
 temp=${RUNNER_TEMP:?RUNNER_TEMP is not set}
@@ -38,12 +38,12 @@ earlier() {
 }
 
 add() {
-  if [ -z "${P12:-}" ]; then
+  if [ -z "${ISONOMIC_SIGN_P12:-}" ]; then
     echo "No ISONOMIC_SIGN_P12 secret: the app stays ad-hoc signed."
     return
   fi
   umask 077
-  case ${P12_PASSWORD:-} in
+  case ${ISONOMIC_SIGN_P12_PASSWORD:-} in
     *'"'* | *\\* | *$'\n'*)
       echo "::error::ISONOMIC_SIGN_P12_PASSWORD holds a double quote, a backslash or a line break, which the keychain import cannot be given safely: export the certificate with another password" >&2
       exit 1 ;;
@@ -54,12 +54,12 @@ add() {
   password=$(openssl rand -hex 24)
   security list-keychains -d user | sed -e 's/^ *"//' -e 's/"$//' > "$before"
   echo "keychain=$keychain" >> "$GITHUB_OUTPUT"
-  printf '%s' "$P12" | base64 --decode > "$temp/sign.p12"
+  printf '%s' "$ISONOMIC_SIGN_P12" | base64 --decode > "$temp/sign.p12"
   security -i > /dev/null << COMMANDS || true
 create-keychain -p "$password" "$keychain"
 set-keychain-settings -lut 21600 "$keychain"
 unlock-keychain -p "$password" "$keychain"
-import "$temp/sign.p12" -P "${P12_PASSWORD:-}" -A -t cert -f pkcs12 -k "$keychain"
+import "$temp/sign.p12" -P "${ISONOMIC_SIGN_P12_PASSWORD:-}" -A -t cert -f pkcs12 -k "$keychain"
 set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain"
 COMMANDS
   rm -f "$temp/sign.p12"
@@ -71,11 +71,11 @@ COMMANDS
   earlier
   security list-keychains -d user -s "$keychain" ${list[@]+"${list[@]}"}
   echo "flag=--sign" >> "$GITHUB_OUTPUT"
-  if [ -n "${NOTARY_KEY:-}" ] && [ -n "${NOTARY_KEY_ID:-}" ] && [ -n "${NOTARY_ISSUER:-}" ]; then
-    printf '%s' "$NOTARY_KEY" | base64 --decode > "$temp/notary.p8"
+  if [ -n "${ISONOMIC_NOTARY_KEY:-}" ] && [ -n "${ISONOMIC_NOTARY_KEY_ID:-}" ] && [ -n "${ISONOMIC_NOTARY_ISSUER:-}" ]; then
+    printf '%s' "$ISONOMIC_NOTARY_KEY" | base64 --decode > "$temp/notary.p8"
     # The key id and the issuer are names, not secrets.
     xcrun notarytool store-credentials isonomic-release --key "$temp/notary.p8" \
-      --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" --keychain "$keychain"
+      --key-id "$ISONOMIC_NOTARY_KEY_ID" --issuer "$ISONOMIC_NOTARY_ISSUER" --keychain "$keychain"
     rm -f "$temp/notary.p8"
     echo "ISONOMIC_NOTARY_PROFILE=isonomic-release" >> "$GITHUB_ENV"
     echo "ISONOMIC_NOTARY_KEYCHAIN=$keychain" >> "$GITHUB_ENV"

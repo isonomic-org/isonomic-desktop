@@ -129,7 +129,7 @@ if [ "$os" = windows ] && [ -n "${ISONOMIC_WINDOWS_PFX:-}" ]; then
   # The certificate goes into this account's store for the length of the
   # signing, and the program is signed by its thumbprint. The password is
   # read from the environment inside the import, so it is on no command
-  # line, where every account on the machine could read it.
+  # line.
   thumb=$(ISONOMIC_SIGN_PFX_FILE=$(cygpath -w "$pfx") \
     powershell -NoProfile -NonInteractive -Command "$ps_import" | tr -d '\r' | tail -1)
   rm -f "$pfx"

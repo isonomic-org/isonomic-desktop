@@ -320,6 +320,41 @@ fn a_run_moves_its_checkouts_and_keeps_what_the_engine_built() {
 }
 
 #[test]
+fn a_run_names_a_commit_it_did_not_check_out_before_it_moves_on() {
+    let world = World::new("kept");
+    assert!(world.prepare_in_a_run(&[]).ok);
+    // Somebody commits in the run's checkout.
+    world.scratch.write("work/isonomic-sdk/work.txt", "work");
+    let made = world.scratch.commit(&sdk_of(&world), "work");
+    world.move_the_pin();
+    let ran = world.prepare_in_a_run(&[]);
+    assert!(ran.ok, "{}", ran.text);
+    assert_eq!(world.head("isonomic-sdk"), world.sdk[1]);
+    let kept = format!("refs/isonomic/kept/{made}");
+    assert!(ran.text.contains(&kept), "{}", ran.text);
+    assert_eq!(
+        world.scratch.git(&sdk_of(&world), &["rev-parse", &kept]),
+        made
+    );
+    assert_eq!(
+        world
+            .scratch
+            .git(&sdk_of(&world), &["show", &format!("{kept}:work.txt")]),
+        "work"
+    );
+
+    // The commit the script itself checked out needs no name.
+    world.scratch.write(
+        "work/isonomic-desktop/SDK_REF",
+        &format!("{}\n", world.sdk[0]),
+    );
+    let ran = world.prepare_in_a_run(&[]);
+    assert!(ran.ok && !ran.text.contains("kept"), "{}", ran.text);
+    let refs = world.scratch.git(&sdk_of(&world), &["for-each-ref"]);
+    assert_eq!(refs.lines().count(), 1, "{refs}");
+}
+
+#[test]
 fn a_fetch_that_failed_can_be_tried_again() {
     let world = World::new("again");
     world

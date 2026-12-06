@@ -19,8 +19,7 @@
 #   isonomic-inference at the commits the engine pins. The engine builds
 #   against the same SDK checkout, so its SDK pin must equal this one.
 #
-# Every repository is public, so the checkouts need no key and nothing is
-# written to the machine's own git or SSH settings.
+# Every repository is public, so the checkouts need no key.
 #
 # The script never deletes a sibling folder: see fetch below.
 set -euo pipefail
@@ -59,9 +58,12 @@ pin() { tr -d '[:space:]' < "$1"; }
 # A sibling folder that already exists is never deleted. It is moved to the
 # pinned commit where it stands, and only when that is safe:
 # - in a workflow run, when it lies in the run's own work folder, which holds
-#   nothing but the checkouts jobs made. Changed and new files are dropped;
-#   ignored files (the services the engine fetched or built) stay, so the
-#   next build starts warm.
+#   nothing but the checkouts jobs made. The commit it stands at is checked
+#   against the one this script recorded first: any other commit (another
+#   job's checkout, or a commit somebody made there) is given a name under
+#   refs/isonomic/kept before the move, so no commit is ever lost. Changed
+#   and new files are dropped; ignored files (the services the engine
+#   fetched or built) stay, so the next build starts warm.
 # - anywhere else, when this script made the checkout and nothing was done
 #   in it since: it records the commit it checked out in the checkout's
 #   .git, and HEAD must still be that commit, with no branch, tag or stash,
@@ -77,10 +79,23 @@ in_run_folder() {
 
 head_of() { git -C "$1" rev-parse -q --verify 'HEAD^{commit}' 2> /dev/null || true; }
 
+recorded() { # folder: the commit this script checked out there, if any
+  if [ -f "$1/.git/$mark" ]; then tr -d '[:space:]' < "$1/.git/$mark"; fi
+}
+
+keep() { # folder: name a commit this script did not check out
+  local was
+  was=$(head_of "$1")
+  if [ -n "$was" ] && [ "$was" != "$(recorded "$1")" ]; then
+    git -C "$1" update-ref "refs/isonomic/kept/$was" "$was"
+    echo "$1 stood at ${was:0:12}, which this script did not check out: kept as refs/isonomic/kept/$was"
+  fi
+}
+
 untouched() { # folder: made here, still at the recorded commit (none,
   # when its first fetch failed), nothing added
   [ -f "$1/.git/$mark" ] \
-    && [ "$(tr -d '[:space:]' < "$1/.git/$mark")" = "$(head_of "$1")" ] \
+    && [ "$(recorded "$1")" = "$(head_of "$1")" ] \
     && [ -z "$(git -C "$1" for-each-ref)" ] \
     && [ -z "$(git -C "$1" status --porcelain)" ]
 }
@@ -117,6 +132,7 @@ fetch() { # repository, commit
       git -C "$dir" checkout -q --force --detach "$2"
       echo "$2" > "$dir/.git/$mark"
     else
+      keep "$dir"
       move_to "$dir" "$1" "$2" --force
     fi
     # Not -x: what the checkout ignores is the engine's fetched services.

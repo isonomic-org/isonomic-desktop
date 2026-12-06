@@ -6,9 +6,9 @@ Newest first. Changes to this repo's `cargo xtask bundle` and the app bundle go 
 
 ## 2026-12-06 · Release builds in CI: private builds, published on approval
 
-**Rule:** every build goes to a private bucket and nowhere else: no run artifact, no release page. A build becomes public only when the release owner approves publishing it; nightlies stay private.
+**Rule:** every build goes to the private store and nowhere else: no run artifact, no release page. A build becomes public only when the release owner approves publishing it; nightlies stay private.
 
-- **`release` workflow** (`.github/workflows/release.yml`): starts every night on `main` (once the variable `ISONOMIC_NIGHTLY` is `true`), by hand, or on a tag `v<version>` (a tag that differs from the workspace version is refused). It runs only on this repository's registered machines (label `isonomic-desktop-qa`), so it costs no Actions minutes.
+- **`release` workflow** (`.github/workflows/release.yml`): starts every night on `main` (once the variable `ISONOMIC_NIGHTLY` is `true`), by hand, or on a tag `v<version>` (a tag that differs from the workspace version is refused). `packaging/ci/plan.sh` decides whether a run builds, the build's kind and its machines (this repository's registered ones); only that plan runs on one of GitHub's machines.
 
 | Job | Holds |
 | --- | --- |
@@ -16,46 +16,45 @@ Newest first. Changes to this repo's `cargo xtask bundle` and the app bundle go 
 | `linux-x64`, `linux-arm64` | `packaging/ci/package.sh`: `Isonomic-<version>-<build>-linux-<arch>.tar.gz`, its `.sha256`, a manifest |
 | `windows-x64`, only when a hand-started run ticks `windows` | the same script: a `.zip` with the window only |
 
-- **Where a build goes** (`packaging/ci/upload.sh`): `s3://<ISONOMIC_BUILDS_BUCKET>/<kind>/<version>-<build>-<commit>/`, with `<kind>` `nightly` for `main`, `tags` for a tag, `branches` otherwise. Every machine of a run uploads into the same folder and the run's summary lists the keys; the bucket's name is masked in the log. A run with no bucket set, or that cannot sign in, stops before it builds.
-- **Publishing** (`.github/workflows/publish.yml`, `packaging/ci/publish.sh`): started by hand with a build's folder and a channel (`stable` unless named). The job runs in the environment `release`, whose required reviewer is the release owner, and the script refuses to publish when that environment has no required reviewer. It fetches the build, checks every file against its manifest and `.sha256`, and writes to the release bucket: `releases/<version>-<build>-<commit>/<files>`, then `updates/<channel>.json` (version, build, commit, time, path, and each download's manifest with its hash) and `updates/<channel>.json.sig`, the Ed25519 signature of that file's bytes in base64. The run's summary prints the public key. With `ISONOMIC_RELEASE_DISTRIBUTION` set, the distribution in front of the bucket is told to drop its copies.
-- **Settings**, each a secret, or a variable when there is no such secret:
+- **Where a build goes** (`packaging/ci/upload.sh`): the private store, under `<kind>/<version>-<build>-<commit>/`, with `<kind>` `nightly` for `main`, `tags` for a tag, `branches` otherwise. Every machine of a run uploads under the same key and the run's summary lists the keys. A run that cannot reach the store stops before it builds.
+- **The store is reached through a step kept outside this repository** (`packaging/ci/common.sh`): the scripts ask it to check, put, get, release, point and refresh, and know nothing else about where builds are kept. The key that reads the step is a file only while the step is fetched, and the step is handed neither that key nor the update signing key.
+- **Publishing** (`.github/workflows/publish.yml`, `packaging/ci/publish.sh`): started by hand with a build's key and a channel (`stable` unless named). The job runs in the environment `release`, whose required reviewer is the release owner, and the script refuses to publish when that environment has no required reviewer. It fetches the build and checks each manifest's download against the manifest's hash and the `.sha256` beside it. **Only what passed is published**: each download, its `.sha256` and its manifest go to `releases/<version>-<build>-<commit>/`; a file no manifest names (the first-open note among them) stays private and the summary lists it. Then `updates/<channel>.json.sig` (the Ed25519 signature, base64) and `updates/<channel>.json` (version, build, commit, time, path, each download's manifest with its hash) are written, and the distribution is told what changed. The summary prints the public key.
+- **Settings:**
 
 | Name | For |
 | --- | --- |
-| `ISONOMIC_BUILDS_BUCKET` | the private bucket |
-| `ISONOMIC_AWS_ROLE` | optional: the role a run takes with its own identity token; without it the machine's own sign-in is used |
-| `ISONOMIC_AWS_REGION` | optional: the region |
-| `ISONOMIC_RELEASE_BUCKET` | the bucket the download address serves; keep it in the environment `release` |
-| `ISONOMIC_UPDATE_SIGNING_KEY` | an Ed25519 private key in PEM (or that in base64); secret, in the environment `release` |
-| `ISONOMIC_RELEASE_DISTRIBUTION` | optional: the distribution in front of the release bucket |
+| `ISONOMIC_STORE_REPO` | variable: where the storage step is kept (owner/name) |
+| `ISONOMIC_STORE_KEY` | secret: the key that may read it |
+| `ISONOMIC_STORE_REF` | variable, optional: the commit of the step to use |
+| `ISONOMIC_UPDATE_SIGNING_KEY` | secret of the environment `release`: an Ed25519 private key in PEM (or that in base64) |
 | `ISONOMIC_NIGHTLY` | variable: `true` switches the nightly on |
 
-- **None of these is set today, and the environment `release` does not exist.** Until they are, a run stops at its first check and nothing is uploaded or published. The machines also need the `aws` command.
-- **The engine is pinned:** `CAPSULE_REF` is the isonomic-capsule commit a release ships. `packaging/ci/prepare.sh` checks out the SDK, Isonomic UI and Chat at this repository's pins, the engine at `CAPSULE_REF`, and isonomic-id and isonomic-inference at the engine's own pins, over HTTPS without a key. It refuses an engine whose `SDK_REF` differs from ours.
-- **`prepare.sh` deletes no folder.** A sibling that exists is moved to its pin where it stands: in a workflow run's own work folder always (changed and new files are dropped, ignored ones stay, so the services the engine built are still there and the next build starts warm); anywhere else only when the script made the checkout and nothing was done in it since. It records the commit it checked out in the checkout's `.git`, and HEAD must still be that commit, with no branch, tag or stash, no change and no new file. A folder already at the pin is kept; any other makes it stop, with nothing touched.
+- **The engine is pinned:** `CAPSULE_REF` is the isonomic-capsule commit a release ships. `packaging/ci/prepare.sh` checks out the SDK, Isonomic UI and Chat at this repository's pins, the engine at `CAPSULE_REF`, and isonomic-id and isonomic-inference at the engine's own pins, over HTTPS without a key. It refuses an engine whose `SDK_REF` differs from ours. Cargo reaches the harness over HTTPS too, under both spellings of its address.
+- **`prepare.sh` deletes no folder and loses no commit.** A sibling that exists is moved to its pin where it stands. In a workflow run's own work folder: the commit it stands at is compared with the one the script recorded, and any other commit is named under `refs/isonomic/kept/` before the move; changed and new files are dropped, ignored ones stay, so the services the engine built are still there and the next build starts warm. Anywhere else: only when the script made the checkout and HEAD is still the recorded commit, with no branch, tag or stash, no change and no new file. A folder already at the pin is kept; any other makes it stop, with nothing touched.
 - **Build number:** the commit count, set as `ISONOMIC_BUILD_NUMBER`, so the downloads of one run carry one number.
 - **Signing, when its secrets are set:**
   - macOS (`packaging/ci/mac-keychain.sh`): `ISONOMIC_SIGN_P12` and `ISONOMIC_SIGN_P12_PASSWORD` put the Developer ID certificate in a keychain of that run only, and the job runs `cargo xtask release --sign`. `ISONOMIC_NOTARY_KEY` (the `.p8` file, base64), `ISONOMIC_NOTARY_KEY_ID` and `ISONOMIC_NOTARY_ISSUER` also notarize and staple the disk image.
   - Windows: `ISONOMIC_WINDOWS_PFX`, `ISONOMIC_WINDOWS_PFX_PASSWORD` and the variable `ISONOMIC_WINDOWS_TIMESTAMP_URL`: the certificate is in the account's store for the length of the signing, and the program is signed by thumbprint.
-  - **No password, key or token is a command's argument:** the machines are shared and every account on them can read a command line. They go in on a command's input, in its environment, or as a file.
-  - None is set today, so the Mac app is ad-hoc signed and the others unsigned. Each manifest says which (`signed`, `notarized`).
+  - **No password, key or token is a command's argument.** They go in on a command's input, in its environment, or as a file.
+  - Without them the Mac app is ad-hoc signed and the others unsigned. Each manifest says which (`signed`, `notarized`).
 - **`cargo xtask release --sign`** (`xtask/src/developer_id.rs`): hardened runtime and secure timestamp on every program and library in the app, the engine and the app with the entitlements, then the disk image; with `ISONOMIC_NOTARY_PROFILE` it submits, staples and asks Gatekeeper, all before the image is hashed. `--sign` with no certificate fails before the build.
-- **Problem reports:** the variable `ISONOMIC_REPORTS_URL` and the secret `ISONOMIC_REPORTS_KEY` reach the build when set. Neither is set today.
-- **Actions are pinned to commits** in both workflows. **`.gitattributes`:** shell scripts are checked out with LF, so they run under bash on Windows.
+- **Problem reports:** the variable `ISONOMIC_REPORTS_URL` and the secret `ISONOMIC_REPORTS_KEY` reach the build when set.
+- **Names:** every variable the workflows and scripts define starts with `ISONOMIC_`. Actions are pinned to commits in both workflows. **`.gitattributes`:** shell scripts are checked out with LF, so they run under bash on Windows.
 
 **Tested in `cargo test`** (`xtask/src/ci_scripts/`, `xtask/src/dist_tests.rs`): the scripts run for real in a scratch folder, against stand-in repositories and stand-in commands that write down their arguments.
 
-- `prepare.sh`: first run, kept, moved, each refusal (a commit made in its checkout, a change, a new file, a branch, a tag, somebody's clone, a plain folder, a link), a run's folder keeping the engine's services, a failed fetch tried again, the tag and shallow-clone refusals.
+- `plan.sh`: the nightly switch, the kind for a branch and a tag, Windows only when a hand-started run asks, every machine a registered one.
+- The two workflows' shape: when each starts, that both building jobs wait for the plan and take their machines and kind from it, the order prepare, check, build, store, the keychain removed whatever happened, no run artifact, pinned actions, prefixed variables with no expression inside a command, and publishing in the environment `release`.
+- `prepare.sh`: first run, kept, moved, each refusal (a commit made in its checkout, a change, a new file, a branch, a tag, somebody's clone, a plain folder, a link), a run's folder keeping the engine's services and naming a commit it did not check out, a failed fetch tried again, the tag and shallow-clone refusals.
 - `package.sh`: the archive's files, hash and manifest, with and without the engine; the Windows signing with stand-in tools.
-- `mac-keychain.sh`, `upload.sh`, `publish.sh`: what each tool is given, that no secret is on a command line, every refusal, and the update manifest's signature checked with the public key.
+- `mac-keychain.sh`, `upload.sh`, `publish.sh`: what each tool and the storage step are asked, that no secret is on a command line or handed to the step, the step fetched with its key, every refusal, a file no manifest names left unpublished, and the update manifest's signature checked with the public key.
 - `dist`: the order of a signed release (certificate, build, sign the app, image, sign and staple, then hash).
 
 **Not checked, and why:**
 
-- **No upload or publish has run against a real bucket:** none exists yet. The sign-in with a run's identity token is tested against a stand-in only.
+- **No upload or publish has run against the real store:** the storage step has only met a stand-in here.
 - **Nothing here has run on a Mac or on Windows.** The Mac keychain commands and the Windows certificate import have only met stand-ins; the first signed run is their real test. The keychain steps assume the runner's account has a user keychain list.
-- **Windows is expected to fail** when asked for, until the Windows work (desktop #91) merges.
-- **The Mac's universal build on Apple Silicon:** the earlier releases were built on the Intel Mac, and this machine has not built the engine's from-source services for both architectures before.
+- **The Mac's universal build on Apple Silicon:** the earlier releases were built on the Intel Mac.
 - **The window does not read the update manifest yet:** nothing in the app checks for updates.
 - **The Linux package is not an installer:** no desktop entry, no icon, and the engine has no model server pinned for Linux.
 

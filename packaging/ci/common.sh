@@ -17,7 +17,7 @@ workspace_version() {
   ' Cargo.toml
 }
 
-# Where one build's files go, in the builds bucket and in the release bucket:
+# The key one build's files are kept under, in the private store:
 #   <kind>/<version>-<build>-<first twelve of the commit>
 # ISONOMIC_BUILD_KIND is nightly (the main branch), tags or branches.
 build_key() {
@@ -32,51 +32,56 @@ build_key() {
   echo "$kind/$version-$build-$(git rev-parse --short=12 HEAD)"
 }
 
-# Sign in to the storage account, for the `aws` commands that follow.
+# Where builds are kept is set up outside this repository, as one step:
+# desktop-release/store.sh in the folder ISONOMIC_STORE_STEPS, or, when that
+# is not set, in the repository ISONOMIC_STORE_REPO (owner/name), read with
+# the key ISONOMIC_STORE_KEY at ISONOMIC_STORE_REF (its newest commit unless
+# named). The scripts here ask it for:
 #
-# - With ISONOMIC_AWS_ROLE (a role's ARN), the run's own identity token is
-#   exchanged for an hour's keys of that role. The job needs the permission
-#   `id-token: write`, and the role must trust this repository's runs.
-# - Without it, the machine's own sign-in is used.
-# - ISONOMIC_AWS_REGION names the region, when the machine has no default.
+#   check builds|release       can this run reach that store?
+#   put <folder> <key>         the folder's files into the private store
+#   get <key> <folder>         one build's files out of the private store
+#   release <folder> <key>     the folder's files into the release store
+#   point <file> <key> <type>  one file into the release store that readers
+#                              must always get fresh
+#   refresh <path>...          the distribution drops its copies of these
 #
-# No token is ever a command's argument: the machines are shared, and a
-# command line can be read by every account on them.
-store_login() {
-  command -v aws > /dev/null || fail "this machine has no aws command, which the bucket uploads need: install the AWS command line tools on it"
-  if [ -n "${ISONOMIC_AWS_REGION:-}" ]; then
-    export AWS_REGION=$ISONOMIC_AWS_REGION AWS_DEFAULT_REGION=$ISONOMIC_AWS_REGION
+# Without the step a run stops: a build is never left with nowhere to go.
+store_step=""
+
+store_ready() {
+  [ -z "$store_step" ] || return 0
+  local dir=${ISONOMIC_STORE_STEPS:-}
+  if [ -z "$dir" ]; then
+    local repo=${ISONOMIC_STORE_REPO:-} ref=${ISONOMIC_STORE_REF:-HEAD} temp
+    [ -n "$repo" ] && [ -n "${ISONOMIC_STORE_KEY:-}" ] \
+      || fail "no storage step is set up, so this build would go nowhere: set ISONOMIC_STORE_REPO (a variable) and ISONOMIC_STORE_KEY (a secret)"
+    [[ $repo =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9_.-]+$ ]] || fail "ISONOMIC_STORE_REPO is not owner/name"
+    [[ $ref =~ ^[A-Za-z0-9][A-Za-z0-9_./-]*$ ]] || fail "ISONOMIC_STORE_REF is not a branch, a tag or a commit"
+    temp=${RUNNER_TEMP:-${TMPDIR:-/tmp}}/isonomic-store
+    dir=$temp/steps
+    if [ ! -d "$dir/.git" ]; then
+      rm -rf "$temp"
+      (
+        umask 077
+        mkdir -p "$temp" \
+          && ssh-keyscan -t ed25519,rsa github.com > "$temp/known_hosts" 2> /dev/null \
+          && printf '%s\n' "$ISONOMIC_STORE_KEY" > "$temp/key" \
+          && git init -q "$dir" \
+          && git -C "$dir" remote add origin "git@github.com:$repo.git" \
+          && GIT_SSH_COMMAND="ssh -i '$temp/key' -o IdentitiesOnly=yes -o UserKnownHostsFile='$temp/known_hosts'" \
+            git -C "$dir" fetch -q --depth 1 origin "$ref" \
+          && git -C "$dir" checkout -q --detach FETCH_HEAD
+      ) || { rm -rf "$temp"; fail "the storage step could not be fetched from ISONOMIC_STORE_REPO with ISONOMIC_STORE_KEY"; }
+      rm -f "$temp/key"
+    fi
   fi
-  if [ -n "${ISONOMIC_AWS_ROLE:-}" ]; then
-    if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] || [ -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]; then
-      fail "ISONOMIC_AWS_ROLE is set and this run cannot ask for an identity token: give the job the permission id-token: write"
-    fi
-    local token keys
-    token=$(umask 077 && mktemp "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/isonomic-identity.XXXXXX")
-    if ! curl -sS --fail --config - << CONFIG | sed -n 's/.*"value" *: *"\([^"]*\)".*/\1/p' | tr -d '\n' > "$token"; then
-url = "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com"
-header = "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN"
-CONFIG
-      rm -f "$token"
-      fail "the run's identity token could not be fetched"
-    fi
-    if [ ! -s "$token" ]; then
-      rm -f "$token"
-      fail "the run's identity token could not be read"
-    fi
-    # The token goes in as a file. On Windows the program wants the
-    # path spelled with a drive.
-    local path=$token
-    if command -v cygpath > /dev/null; then path=$(cygpath -m "$token"); fi
-    keys=$(aws sts assume-role-with-web-identity --role-arn "$ISONOMIC_AWS_ROLE" \
-      --role-session-name isonomic-release --web-identity-token "file://$path" \
-      --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' --output text) || keys=""
-    rm -f "$token"
-    [ -n "$keys" ] || fail "the role in ISONOMIC_AWS_ROLE could not be taken with this run's identity"
-    local id secret session
-    read -r id secret session <<< "$keys"
-    export AWS_ACCESS_KEY_ID=$id AWS_SECRET_ACCESS_KEY=$secret AWS_SESSION_TOKEN=$session
-  fi
-  aws sts get-caller-identity > /dev/null \
-    || fail "this machine cannot sign in to the storage account: set ISONOMIC_AWS_ROLE, or sign the machine in"
+  [ -f "$dir/desktop-release/store.sh" ] || fail "the storage step is not there: desktop-release/store.sh is missing"
+  store_step=$dir/desktop-release/store.sh
+}
+
+store() {
+  store_ready
+  # The step is given what it asks for and none of this repository's keys.
+  env -u ISONOMIC_STORE_KEY -u ISONOMIC_UPDATE_SIGNING_KEY bash "$store_step" "$@"
 }

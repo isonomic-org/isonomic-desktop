@@ -42,13 +42,13 @@ fn keychain(scratch: &Scratch, step: &str, env: &[(&str, &str)]) -> Ran {
 
 /// "the certificate" and "the notary key", in base64.
 const SIGN: [(&str, &str); 2] = [
-    ("P12", "dGhlIGNlcnRpZmljYXRl"),
-    ("P12_PASSWORD", P12_PASSWORD),
+    ("ISONOMIC_SIGN_P12", "dGhlIGNlcnRpZmljYXRl"),
+    ("ISONOMIC_SIGN_P12_PASSWORD", P12_PASSWORD),
 ];
 const NOTARY: [(&str, &str); 3] = [
-    ("NOTARY_KEY", "dGhlIG5vdGFyeSBrZXk="),
-    ("NOTARY_KEY_ID", "KEYID"),
-    ("NOTARY_ISSUER", "ISSUER"),
+    ("ISONOMIC_NOTARY_KEY", "dGhlIG5vdGFyeSBrZXk="),
+    ("ISONOMIC_NOTARY_KEY_ID", "KEYID"),
+    ("ISONOMIC_NOTARY_ISSUER", "ISSUER"),
 ];
 
 #[test]
@@ -151,7 +151,7 @@ fn a_certificate_that_did_not_import_stops_the_run() {
 fn a_password_the_import_cannot_take_is_refused() {
     for password in ["a\"b", "a\\b", "a\nb"] {
         let scratch = world("bad-password");
-        let env = [SIGN[0], ("P12_PASSWORD", password)];
+        let env = [SIGN[0], ("ISONOMIC_SIGN_P12_PASSWORD", password)];
         let ran = keychain(&scratch, "add", &env);
         assert!(
             !ran.ok && ran.text.contains("another password"),

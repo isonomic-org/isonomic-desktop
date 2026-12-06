@@ -2,56 +2,55 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! `packaging/ci/upload.sh` and `publish.sh` against a stand-in for the
-//! buckets' command line, which keeps a bucket as a folder: where a build
-//! goes, what publishing checks and writes, and that the update manifest's
-//! signature is a real one.
+//! storage step, which keeps each store as a folder: where a build goes,
+//! how the step is fetched, what publishing checks and writes, and that the
+//! update manifest's signature is a real one.
 
 use std::path::PathBuf;
 
 use super::{desktop, run, script, Ran, Scratch};
 use crate::dist::sha256_hex;
 
-/// `aws`, with `s3://<bucket>/<key>` kept as `$STORE/<bucket>/<key>`.
-const AWS: &str = r#"at() { echo "$1" | sed "s|^s3://|$STORE/|"; }
-case "$1 $2" in
-"sts get-caller-identity")
-    [ -z "${NO_SIGN_IN:-}" ] || exit 1
-    echo "signed in as ${AWS_ACCESS_KEY_ID:-the machine}" >> "$SEEN" ;;
-"sts assume-role-with-web-identity")
-    # The run's identity token arrives as a file.
-    echo "token: $(cat "${8#file://}")" >> "$SEEN"
-    echo "KEYID SECRET SESSION" ;;
-"s3 cp")
-    from=$(at "$3"); to=$(at "$4")
-    case "$*" in
-    *--recursive*) [ -d "$from" ] || exit 0; mkdir -p "$to"; cp -R "$from/." "$to/" ;;
-    *) mkdir -p "$(dirname "$to")"; cp "$from" "$to" ;;
-    esac ;;
-esac"#;
+/// The storage step: the private store is `$STORE/builds`, the release
+/// store `$STORE/release`. It writes down what it was asked and whether it
+/// was handed a key.
+pub const STEP: &str = r#"echo "store $*" >> "$CALLS"
+echo "keys: ${ISONOMIC_STORE_KEY:-}${ISONOMIC_UPDATE_SIGNING_KEY:-}" >> "$SEEN"
+case $1 in
+check) [ "${NO_STORE:-}" != "$2" ] ;;
+put) mkdir -p "$STORE/builds/$3" && cp -R "$2/." "$STORE/builds/$3/" ;;
+get) [ ! -d "$STORE/builds/$2" ] || cp -R "$STORE/builds/$2/." "$3/" ;;
+release) mkdir -p "$STORE/release/$3" && cp -R "$2/." "$STORE/release/$3/" ;;
+point) mkdir -p "$(dirname "$STORE/release/$3")" && cp "$2" "$STORE/release/$3" ;;
+refresh) ;;
+*) exit 2 ;;
+esac
+"#;
 
-const BUILDS: &str = "the-builds-bucket";
-const RELEASE: &str = "the-release-bucket";
+const BUILDS: &str = "builds";
+const RELEASE: &str = "release";
 const COMMIT: &str = "0123456789ab";
 
-struct World {
-    scratch: Scratch,
+pub struct World {
+    pub scratch: Scratch,
     desktop: PathBuf,
 }
 
 impl World {
-    fn new(name: &str) -> Self {
+    pub fn new(name: &str) -> Self {
         let scratch = Scratch::new(name);
         let desktop = desktop(&scratch, "work/isonomic-desktop");
         scratch.commit(&desktop, "the window");
-        scratch.tool("aws", AWS);
+        scratch.write("steps/desktop-release/store.sh", STEP);
         Self { scratch, desktop }
     }
 
-    fn script(&self, name: &str, args: &[&str], env: &[(&str, &str)]) -> Ran {
+    pub fn script(&self, name: &str, args: &[&str], env: &[(&str, &str)]) -> Ran {
         let mut command = self.scratch.command("bash", &self.desktop);
         command
             .arg(script(name))
             .args(args)
+            .env("ISONOMIC_STORE_STEPS", self.scratch.path("steps"))
             .env("STORE", self.scratch.path("store"))
             .env("SEEN", self.scratch.path("seen"))
             .env("RUNNER_TEMP", &self.scratch.0)
@@ -63,7 +62,7 @@ impl World {
         self.scratch.path("store").join(key)
     }
 
-    /// This checkout's folder in the builds bucket, for `kind`.
+    /// This checkout's key in the private store, for `kind`.
     fn key(&self, kind: &str) -> String {
         let head = self
             .scratch
@@ -73,16 +72,13 @@ impl World {
 }
 
 #[test]
-fn a_build_goes_to_the_private_bucket_under_its_kind_and_commit() {
+fn a_build_goes_to_the_private_store_under_its_kind_and_commit() {
     let world = World::new("upload");
     world.scratch.write(
         "work/isonomic-desktop/dist/release/Isonomic.tar.gz",
         "archive",
     );
-    let env = [
-        ("ISONOMIC_BUILDS_BUCKET", BUILDS),
-        ("ISONOMIC_BUILD_KIND", "nightly"),
-    ];
+    let env = [("ISONOMIC_BUILD_KIND", "nightly")];
     let key = world.key("nightly");
     let ran = world.script("upload.sh", &["--check"], &env);
     assert!(
@@ -101,35 +97,43 @@ fn a_build_goes_to_the_private_bucket_under_its_kind_and_commit() {
         "{}",
         ran.text
     );
-    // The bucket's name is hidden from the log before anything names it.
-    let mask = format!("::add-mask::{BUILDS}");
-    assert!(ran.text.find(&mask).unwrap() <= ran.text.find(BUILDS).unwrap());
+    // Nothing went to the release store.
+    assert!(!world.stored(RELEASE).exists());
+    assert!(!world.scratch.calls().contains("store release"));
 
-    // A tag's build, and any other branch's, have their own folders.
+    // A tag's build, and any other branch's, have their own keys.
     let ran = world.script(
         "upload.sh",
         &["--check"],
-        &[env[0], ("ISONOMIC_BUILD_KIND", "tags")],
+        &[("ISONOMIC_BUILD_KIND", "tags")],
     );
     assert!(ran.text.contains(&world.key("tags")), "{}", ran.text);
-    let ran = world.script("upload.sh", &["--check"], &[env[0]]);
+    let ran = world.script("upload.sh", &["--check"], &[]);
     assert!(ran.text.contains(&world.key("branches")), "{}", ran.text);
 }
 
 #[test]
 fn a_build_with_nowhere_to_go_stops_before_it_is_made() {
     let world = World::new("nowhere");
-    let ran = world.script("upload.sh", &["--check"], &[]);
+    // No storage step is set up.
+    let ran = world.script("upload.sh", &["--check"], &[("ISONOMIC_STORE_STEPS", "")]);
     assert!(
-        !ran.ok && ran.text.contains("ISONOMIC_BUILDS_BUCKET is not set"),
+        !ran.ok && ran.text.contains("no storage step is set up"),
         "{}",
         ran.text
     );
-
-    let bucket = ("ISONOMIC_BUILDS_BUCKET", BUILDS);
-    let ran = world.script("upload.sh", &["--check"], &[bucket, ("NO_SIGN_IN", "1")]);
+    // A folder that does not hold the step.
+    let empty = world.scratch.path("empty");
+    let ran = world.script(
+        "upload.sh",
+        &["--check"],
+        &[("ISONOMIC_STORE_STEPS", empty.to_str().unwrap())],
+    );
+    assert!(!ran.ok && ran.text.contains("is missing"), "{}", ran.text);
+    // The step cannot reach the store.
+    let ran = world.script("upload.sh", &["--check"], &[("NO_STORE", "builds")]);
     assert!(
-        !ran.ok && ran.text.contains("cannot sign in"),
+        !ran.ok && ran.text.contains("cannot reach the private store"),
         "{}",
         ran.text
     );
@@ -137,7 +141,7 @@ fn a_build_with_nowhere_to_go_stops_before_it_is_made() {
     let ran = world.script(
         "upload.sh",
         &["--check"],
-        &[bucket, ("ISONOMIC_BUILD_KIND", "public")],
+        &[("ISONOMIC_BUILD_KIND", "public")],
     );
     assert!(
         !ran.ok && ran.text.contains("nightly, tags or branches"),
@@ -146,71 +150,17 @@ fn a_build_with_nowhere_to_go_stops_before_it_is_made() {
     );
 
     // Nothing built: nothing to upload.
-    let ran = world.script("upload.sh", &[], &[bucket]);
+    let ran = world.script("upload.sh", &[], &[]);
     assert!(
         !ran.ok && ran.text.contains("nothing was built"),
         "{}",
         ran.text
     );
-
-    // A role needs the run's identity token.
-    let ran = world.script(
-        "upload.sh",
-        &["--check"],
-        &[bucket, ("ISONOMIC_AWS_ROLE", "a-role")],
-    );
-    assert!(
-        !ran.ok && ran.text.contains("id-token: write"),
-        "{}",
-        ran.text
-    );
+    assert!(!world.stored(BUILDS).exists());
 }
 
-#[test]
-fn a_role_is_taken_with_the_runs_identity_and_no_token_on_a_command_line() {
-    let world = World::new("role");
-    world.scratch.tool(
-        "curl",
-        "cat >> \"$SEEN\"; echo '{\"count\":1,\"value\":\"the-identity\"}'",
-    );
-    let ran = world.script(
-        "upload.sh",
-        &["--check"],
-        &[
-            ("ISONOMIC_BUILDS_BUCKET", BUILDS),
-            ("ISONOMIC_AWS_ROLE", "a-role"),
-            ("ISONOMIC_AWS_REGION", "a-region"),
-            ("ACTIONS_ID_TOKEN_REQUEST_URL", "https://token.test/?v=1"),
-            ("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "the-request-token"),
-        ],
-    );
-    assert!(ran.ok, "{}", ran.text);
-    let seen = world.scratch.read("seen");
-    // The request's own token went to curl on its input.
-    assert!(
-        seen.contains("Authorization: bearer the-request-token"),
-        "{seen}"
-    );
-    assert!(seen.contains("token: the-identity\n"), "{seen}");
-    // What follows is signed in with the role's keys.
-    assert!(seen.ends_with("signed in as KEYID\n"), "{seen}");
-    let calls = world.scratch.calls();
-    assert!(calls.contains("--role-arn a-role"), "{calls}");
-    for secret in ["the-request-token", "the-identity", "SECRET", "SESSION"] {
-        assert!(!calls.contains(secret), "{calls}");
-        assert!(!ran.text.contains(secret), "{}", ran.text);
-    }
-    // The token's file is gone.
-    let left: Vec<_> = std::fs::read_dir(&world.scratch.0)
-        .unwrap()
-        .flatten()
-        .filter(|entry| entry.file_name().to_string_lossy().contains("identity"))
-        .collect();
-    assert!(left.is_empty());
-}
-
-/// A build in the builds bucket, as the Mac and a Linux machine upload it,
-/// and a signing key. Returns the build's folder.
+/// A build in the private store, as the Mac and a Linux machine upload it,
+/// and a signing key. Returns the build's key.
 fn a_build(world: &World) -> String {
     let build = format!("tags/0.9.0-225-{COMMIT}");
     let put = |file: &str, text: &str| {
@@ -262,11 +212,7 @@ fn a_build(world: &World) -> String {
 
 fn publish(world: &World, build: &str, env: &[(&str, &str)]) -> Ran {
     let key = world.scratch.read("key.pem");
-    let mut all = vec![
-        ("ISONOMIC_BUILDS_BUCKET", BUILDS),
-        ("ISONOMIC_RELEASE_BUCKET", RELEASE),
-        ("ISONOMIC_UPDATE_SIGNING_KEY", key.as_str()),
-    ];
+    let mut all = vec![("ISONOMIC_UPDATE_SIGNING_KEY", key.as_str())];
     all.extend_from_slice(env);
     world.script("publish.sh", &[build], &all)
 }
@@ -275,18 +221,41 @@ fn publish(world: &World, build: &str, env: &[(&str, &str)]) -> Ran {
 fn publishing_copies_the_build_and_signs_the_update_manifest() {
     let world = World::new("publish");
     let build = a_build(&world);
-    let ran = publish(&world, &build, &[("ISONOMIC_RELEASE_DISTRIBUTION", "DIST")]);
+    // A file no manifest names, as anyone who can write to the private
+    // store could add one.
+    world
+        .scratch
+        .write(&format!("store/{BUILDS}/{build}/stray.txt"), "unchecked");
+    let ran = publish(&world, &build, &[]);
     assert!(ran.ok, "{}", ran.text);
 
+    // Each download, its hash file and its manifest are published, and
+    // nothing else: the note and the stray file stay private, and the
+    // summary says so.
     let folder = format!("{RELEASE}/releases/0.9.0-225-{COMMIT}");
-    for file in [
-        "Isonomic-0.9.0-225.dmg",
-        "Isonomic-0.9.0-225-linux-x86_64.tar.gz",
-        "Opening Isonomic the first time.md",
-    ] {
+    let mut published: Vec<String> = std::fs::read_dir(world.stored(&folder))
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().to_string())
+        .collect();
+    published.sort();
+    assert_eq!(
+        published,
+        [
+            "Isonomic-0.9.0-225-linux-x86_64.json",
+            "Isonomic-0.9.0-225-linux-x86_64.tar.gz",
+            "Isonomic-0.9.0-225-linux-x86_64.tar.gz.sha256",
+            "Isonomic-0.9.0-225.dmg",
+            "Isonomic-0.9.0-225.dmg.sha256",
+            "Isonomic-0.9.0-225.json",
+        ]
+    );
+    let not_published = ran.text.split("Not published").nth(1).unwrap_or_default();
+    for file in ["stray.txt", "Opening Isonomic the first time.md"] {
         assert!(
-            world.stored(&format!("{folder}/{file}")).is_file(),
-            "{file}"
+            not_published.contains(&format!("- `{file}`")),
+            "{}",
+            ran.text
         );
     }
     let manifest = world.stored(&format!("{RELEASE}/updates/stable.json"));
@@ -323,7 +292,7 @@ fn publishing_copies_the_build_and_signs_the_update_manifest() {
     assert!(!verify(&manifest));
 
     // The summary gives the public key; the key itself was a file only
-    // while it signed, and never an argument. Both buckets are hidden.
+    // while it signed, never an argument, and never handed to the step.
     assert!(
         ran.text.contains("-----BEGIN PUBLIC KEY-----"),
         "{}",
@@ -333,10 +302,33 @@ fn publishing_copies_the_build_and_signs_the_update_manifest() {
     let secret = world.scratch.read("key.pem");
     let secret = secret.lines().nth(1).unwrap();
     assert!(!calls.contains(secret) && !ran.text.contains(secret));
-    assert!(ran.text.contains(&format!("::add-mask::{RELEASE}")));
-    assert!(calls.contains(
-        "aws cloudfront create-invalidation --distribution-id DIST --paths /releases/0.9.0-225-0123456789ab/* /updates/stable.json /updates/stable.json.sig"
-    ), "{calls}");
+    assert!(!world.scratch.read("seen").contains(secret));
+    // The signature goes up before the manifest, and the distribution is
+    // told what changed last.
+    let asked: Vec<&str> = calls
+        .lines()
+        .filter(|line| line.starts_with("store "))
+        .collect();
+    let id = format!("0.9.0-225-{COMMIT}");
+    assert_eq!(asked[0], "store check release");
+    assert!(
+        asked[1].starts_with(&format!("store get {build} ")),
+        "{calls}"
+    );
+    assert!(asked[2].ends_with(&format!(" releases/{id}")), "{calls}");
+    assert!(
+        asked[3].ends_with(" updates/stable.json.sig text/plain"),
+        "{calls}"
+    );
+    assert!(
+        asked[4].ends_with(" updates/stable.json application/json"),
+        "{calls}"
+    );
+    assert_eq!(
+        asked[5],
+        format!("store refresh /releases/{id}/* /updates/stable.json /updates/stable.json.sig")
+    );
+    assert_eq!(asked.len(), 6, "{calls}");
     // Nothing is left behind.
     let left: Vec<_> = std::fs::read_dir(&world.scratch.0)
         .unwrap()
@@ -354,11 +346,7 @@ fn publishing_copies_the_build_and_signs_the_update_manifest() {
     let ran = world.script(
         "publish.sh",
         &[&build, "beta"],
-        &[
-            ("ISONOMIC_BUILDS_BUCKET", BUILDS),
-            ("ISONOMIC_RELEASE_BUCKET", RELEASE),
-            ("ISONOMIC_UPDATE_SIGNING_KEY", &encoded),
-        ],
+        &[("ISONOMIC_UPDATE_SIGNING_KEY", &encoded)],
     );
     assert!(ran.ok, "{}", ran.text);
     assert!(verify(
@@ -393,6 +381,26 @@ fn nothing_is_published_that_does_not_check_out() {
             world.scratch.write(&name, "00  x\n");
         },
         "is missing or differs",
+    );
+    refused(
+        "longer-hash-file",
+        &|world, build| {
+            let name = file(build, "Isonomic-0.9.0-225-linux-x86_64.tar.gz.sha256");
+            let text = format!("{}another line\n", world.scratch.read(&name));
+            world.scratch.write(&name, &text);
+        },
+        "is missing or differs",
+    );
+    refused(
+        "named-twice",
+        &|world, build| {
+            let name = file(build, "Isonomic-0.9.0-225.json");
+            let text = world.scratch.read(&name);
+            world
+                .scratch
+                .write(&file(build, "Isonomic-0.9.0-225-again.json"), &text);
+        },
+        "does not hold",
     );
     refused(
         "missing-file",
@@ -446,9 +454,9 @@ fn nothing_is_published_that_does_not_check_out() {
     // What the script will not start with.
     let world = World::new("settings");
     let build = a_build(&world);
-    let ran = publish(&world, &build, &[("ISONOMIC_RELEASE_BUCKET", BUILDS)]);
+    let ran = publish(&world, &build, &[("NO_STORE", "release")]);
     assert!(
-        !ran.ok && ran.text.contains("builds must stay private"),
+        !ran.ok && ran.text.contains("cannot reach the release store"),
         "{}",
         ran.text
     );
@@ -469,7 +477,7 @@ fn a_run_publishes_only_from_an_environment_with_a_reviewer() {
         ("GITHUB_ACTIONS", "true"),
         ("GITHUB_API_URL", "https://api.test"),
         ("GITHUB_REPOSITORY", "isonomic-org/isonomic-desktop"),
-        ("GITHUB_TOKEN", "the-run-token"),
+        ("ISONOMIC_RUN_TOKEN", "the-run-token"),
         ("ISONOMIC_ENVIRONMENT", "release"),
     ];
     // An environment nobody set up approves everything: refused.
