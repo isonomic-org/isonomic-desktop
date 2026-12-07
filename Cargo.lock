@@ -3858,6 +3858,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "isonomic-conformance"
+version = "0.0.1"
+dependencies = [
+ "isonomic-client",
+ "isonomic-proto",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "isonomic-desktop"
 version = "0.9.0"
 dependencies = [
@@ -6820,11 +6830,13 @@ version = "0.9.0"
 dependencies = [
  "desktop-ui",
  "device3d",
+ "engine-link",
  "futures",
  "hello-app",
  "image",
  "isonomic-app",
  "isonomic-client",
+ "isonomic-conformance",
  "isonomic-proto",
  "isonomic-testkit",
  "objc2 0.6.5",

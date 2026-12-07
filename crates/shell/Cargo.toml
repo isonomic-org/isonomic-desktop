@@ -33,6 +33,9 @@ isonomic-testkit.workspace = true
 hello-app.workspace = true
 isonomic-app = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
+# The feature tests start the real engine the way the window does.
+engine-link.workspace = true
+isonomic-conformance.workspace = true
 
 # Pictures of onboarding's screens. It has its own `main`: the Mac's
 # platform starts only on the main thread, which the test harness keeps.

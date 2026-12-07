@@ -27,6 +27,12 @@
 //!     link against it in a scratch Capsule. Not as root. With
 //!     `ISONOMIC_E2E_BUNDLE` set, that directory holds the services and
 //!     nothing is fetched.
+//!
+//! cargo xtask features
+//!     The same engine, built for release, and the window's feature tests
+//!     (`crates/shell/tests/features`) against it, one engine at a time.
+//!     `ISONOMIC_E2E_MODELS`, `ISONOMIC_E2E_NETWORK` and
+//!     `ISONOMIC_E2E_TOKEN_<KEY>` choose what more runs.
 //! ```
 //!
 //! The engine repo must be cloned next to this one (`../isonomic-capsule`),
@@ -62,6 +68,7 @@ const USAGE: &str = "usage:
   cargo xtask report [--host-only] [--no-build]
   cargo xtask release [--sign]
   cargo xtask e2e
+  cargo xtask features
   cargo xtask self-check --models <dir> [--capsule <dir>] [--prompt <text>] [--full]";
 
 fn main() -> ExitCode {
@@ -75,7 +82,8 @@ fn main() -> ExitCode {
             check_build: flag("--check-build"),
         })
         .map(|built| built.print()),
-        Some("e2e") => e2e::run(),
+        Some("e2e") => e2e::run(e2e::Suite::Link),
+        Some("features") => e2e::run(e2e::Suite::Features),
         Some("release") => dist::run(flag("--sign")),
         Some("self-check") => {
             selfcheck::Options::parse(&args[1..]).and_then(|o| selfcheck::run(&o))

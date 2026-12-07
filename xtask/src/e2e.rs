@@ -20,6 +20,10 @@
 //! which programs that is comes from the engine's `sidecars.json`.
 //!
 //! The database refuses to run as root, so the task does too.
+//!
+//! `cargo xtask features` builds the engine for release (a model download
+//! hashes far faster) and runs `crates/shell/tests/features` instead, one
+//! test at a time: each test starts its own engine.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -30,7 +34,41 @@ use crate::util;
 const ENGINE_BIN: &str = "isonomic-capsule";
 const BUNDLE_VAR: &str = "ISONOMIC_E2E_BUNDLE";
 
-pub fn run() -> Result<(), String> {
+/// Which tests run against the engine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Suite {
+    /// `engine-link`'s `real_engine`, on a debug engine.
+    Link,
+    /// The shell's `features`, on a release engine.
+    Features,
+}
+
+impl Suite {
+    fn profile(self) -> &'static str {
+        match self {
+            Suite::Link => "debug",
+            Suite::Features => "release",
+        }
+    }
+
+    /// `cargo test`'s arguments after `test`.
+    fn test_args(self) -> &'static [&'static str] {
+        match self {
+            Suite::Link => &["--package", "engine-link", "--test", "real_engine", "--", "--nocapture"],
+            Suite::Features => &[
+                "--package",
+                "shell",
+                "--test",
+                "features",
+                "--",
+                "--nocapture",
+                "--test-threads=1",
+            ],
+        }
+    }
+}
+
+pub fn run(suite: Suite) -> Result<(), String> {
     if running_as_root() {
         return Err(
             "run as an ordinary user: the engine's database refuses to start as root".into(),
@@ -39,10 +77,12 @@ pub fn run() -> Result<(), String> {
     let triple = host_triple()?;
     let capsule = util::capsule_root()?;
     let database = Database::of(&capsule)?;
-    util::run(
-        util::cargo(&capsule).args(["build", "--package", ENGINE_BIN, "--bin", ENGINE_BIN]),
-        "building the engine",
-    )?;
+    let mut build = util::cargo(&capsule);
+    build.args(["build", "--package", ENGINE_BIN, "--bin", ENGINE_BIN]);
+    if suite == Suite::Features {
+        build.arg("--release");
+    }
+    util::run(&mut build, "building the engine")?;
     let here = std::env::current_dir().map_err(|e| format!("the current directory: {e}"))?;
     let bundle = match staged_bundle(std::env::var_os(BUNDLE_VAR), &here) {
         Some(dir) => dir,
@@ -58,21 +98,16 @@ pub fn run() -> Result<(), String> {
     if !unusable.is_empty() {
         return Err(database.not_ready(&bundle, triple, &unusable));
     }
-    let engine = util::target_dir(&capsule).join("debug").join(ENGINE_BIN);
+    let engine = util::target_dir(&capsule)
+        .join(suite.profile())
+        .join(ENGINE_BIN);
     util::run(
         util::cargo(&util::desktop_root())
-            .args([
-                "test",
-                "--package",
-                "engine-link",
-                "--test",
-                "real_engine",
-                "--",
-                "--nocapture",
-            ])
+            .arg("test")
+            .args(suite.test_args())
             .env("ISONOMIC_E2E_ENGINE", &engine)
             .env(BUNDLE_VAR, &bundle),
-        "the end-to-end test",
+        "the tests against the engine",
     )
 }
 
