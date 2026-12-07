@@ -130,9 +130,17 @@ fn a_failed_click_stays_said_while_its_release_is_still_on_offer() {
     block_on(updater.round());
     assert_eq!(state(&updater), failed);
 
-    // Withdrawn from the feed, the staged copy is still on offer, and
-    // the click on it still failed.
+    // Withdrawn from the feed: the staged copy is no longer offered, and
+    // what was said about the click on it is over.
     site.publish(Vec::new());
     block_on(updater.round());
-    assert_eq!(state(&updater), failed);
+    assert_eq!(
+        state(&updater),
+        State {
+            problems: 1,
+            failed_clicks: 1,
+            ..State::default()
+        }
+    );
+    assert_eq!(install.staged(), None);
 }

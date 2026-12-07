@@ -3,10 +3,11 @@
 
 //! Opening the new version once this one has gone.
 //!
-//! The window starts a small waiter and then quits as it always does,
-//! which stops the engine in order. The waiter watches for this process
-//! to end and only then opens the installed copy, so the new window never
-//! meets the old engine on its way down, and two windows never show.
+//! The window starts a small waiter, stops the engine in order as Quit
+//! does, and quits once the engine has stopped. The waiter watches for
+//! this process to end and only then opens the installed copy, so the new
+//! window never meets the old engine on its way down, and two windows
+//! never show.
 
 use std::process::{Command, Stdio};
 
@@ -14,6 +15,11 @@ use crate::install::{Install, Os};
 
 /// Wait for the process in `$0` to end, then become the command given.
 const WAIT_THEN_RUN: &str = r#"while kill -0 "$0" 2>/dev/null; do sleep 0.2; done; exec "$@""#;
+
+/// The system's own shell on Windows, under its `SystemRoot`, and by its
+/// name alone when that is not known.
+const WINDOWS_SHELL: &str = "System32\\WindowsPowerShell\\v1.0\\powershell.exe";
+const WINDOWS_SHELL_NAME: &str = "powershell.exe";
 
 /// The waiter for `install`: it opens the installed copy once the process
 /// `pid` has ended.
@@ -33,11 +39,8 @@ pub fn waiter(install: &Install, pid: u32) -> Command {
         }
         Os::Windows => {
             let shell = std::env::var_os("SystemRoot")
-                .map(|root| {
-                    std::path::PathBuf::from(root)
-                        .join("System32\\WindowsPowerShell\\v1.0\\powershell.exe")
-                })
-                .unwrap_or_else(|| "powershell.exe".into());
+                .map(|root| std::path::PathBuf::from(root).join(WINDOWS_SHELL))
+                .unwrap_or_else(|| WINDOWS_SHELL_NAME.into());
             // A quote in a path is doubled inside a quoted string.
             let path = open.to_string_lossy().replace('\'', "''");
             let script = format!(
@@ -129,7 +132,7 @@ mod tests {
 
         let windows = installed(Os::Windows, "C:/Users/o'neil/Isonomic/isonomic-desktop.exe");
         let words_windows = words(&waiter(&windows, 43));
-        assert!(words_windows[0].ends_with("powershell.exe"));
+        assert!(words_windows[0].ends_with(WINDOWS_SHELL_NAME));
         assert_eq!(
             words_windows.last().unwrap(),
             "Wait-Process -Id 43 -ErrorAction SilentlyContinue; \

@@ -94,10 +94,12 @@ Addresses are HTTPS (plain HTTP only to this machine, for a test server), with t
 | Linux | `.tar.gz` holding one folder | every item that folder holds: window, engine, services, licences |
 | Windows | `.zip` holding one folder | the same |
 
-- **Staged in the background:** unpacked into `.isonomic-update/new`, beside the app on macOS and inside the folder elsewhere, so it is on the same disk. A staged release survives a quit and is offered again at the next launch without a second download.
-- **Swapped at the click:** each installed item is renamed into `.isonomic-update/old` and the new one into its place. Renames only. If one fails, those done are undone and Home says so.
-- **Relaunch:** the window starts a small waiter, then quits as Quit does, which stops the engine in order. The waiter opens the installed copy once the old window's process has ended, so the new window never meets the old engine on its way down.
-- **Cleaned at the next launch:** `.isonomic-update` is removed.
+- **Staged in the background:** unpacked into `.isonomic-update/next` and checked, then made `.isonomic-update/new`; on macOS the folder is beside the app and carries its name (`.isonomic-update-Isonomic`), elsewhere it is inside the folder, so it is on the same disk. A release that fails its checks leaves one staged before it as it was. A staged release survives a quit and is offered again at the next launch without a second download.
+- **On offer while it is listed:** a staged release stays the button, and can be clicked, while a later one downloads. Once a check reads a feed that no longer lists it for this machine (withdrawn, or another build in its place), it is removed and not offered.
+- **Swapped at the click:** each installed item is renamed into `old` in that folder and the new one into its place. Renames only. If one fails, those done are undone and Home says so. A second click while the first is on its way does nothing.
+- **Relaunch:** the window starts a small waiter, stops the engine in order as Quit does, and quits once the engine has stopped, however long that takes (Quit from the menu meanwhile quits as usual). The waiter opens the installed copy once the old window's process has ended, so the new window never meets the old engine on its way down.
+- **Not installed:** an app opened from a mounted volume (`/Volumes`), such as its disk image, does not update.
+- **Cleaned at the next launch:** the working folder is removed.
 
 ## Where the code is
 

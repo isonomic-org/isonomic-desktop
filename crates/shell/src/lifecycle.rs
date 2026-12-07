@@ -83,6 +83,20 @@ pub fn quit(client: Client, cx: &mut App) {
     .detach();
 }
 
+/// Stop the engine in order, and quit only once it has, however long that
+/// takes: for a relaunch into a new version, which must not meet the old
+/// engine. Quit from the menu meanwhile still quits as [`quit`] does.
+pub fn quit_once_stopped(client: Client, cx: &mut App) {
+    cx.spawn(async move |cx: &mut AsyncApp| {
+        let mut live = client.live();
+        if live.borrow().connected && client.shutdown().await.is_ok() {
+            let _ = live.wait_for(|view| !view.connected).await;
+        }
+        cx.update(|cx| cx.quit());
+    })
+    .detach();
+}
+
 /// Ask the engine to shut down and wait until it has dropped the
 /// connection, or `QUIT_WAIT` passes. Nothing to do if it is not connected.
 async fn stop_engine(client: &Client, cx: &mut AsyncApp) {

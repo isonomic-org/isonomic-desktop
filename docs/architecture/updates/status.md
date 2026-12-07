@@ -2,6 +2,20 @@
 
 Newest first.
 
+## 2026-12-07 · A staged release kept, withdrawn or clickable as the feed moves; the engine waited for (desktop #94)
+
+- **A later release that failed to stage threw away the one already staged.** `Install::stage` unpacks into `next` and replaces `new` only once the copy has passed its checks (`crates/updates/src/install.rs`).
+- **A withdrawn release stayed on offer.** A check that reads the feed removes a staged release it no longer lists for this machine (`Updater::withdraw`, `Feed::lists`), so a click can no longer install it.
+- **The button went busy while a later release downloaded**, and a click on it just then did nothing. A staged release now stays "Relaunch to update" until a later one has taken its place.
+- **The new version could meet the old engine.** Quit gives up waiting for the engine after 20 s; a relaunch now quits only once the engine has stopped (`lifecycle::quit_once_stopped`). Deviation from the spec's first text: the relaunch has no time limit.
+- **A double click relaunched twice** (two tries, two warnings when it failed). A click while one is on its way does nothing.
+- **"1.0" sorted before "1.0.0".** Trailing zeros no longer count in a version or a minimum system.
+- **Two Mac copies in one folder shared their staging** and could remove each other's. The folder beside the app carries its name: `.isonomic-update-<app name>`. Deviation: it was `.isonomic-update`.
+- **An app run from a mounted volume** (`/Volumes`, such as its disk image without translocation) counted as installed and said "cannot be installed here" at each check. It no longer updates.
+- **The build's update settings were read on the foreground thread**, which could write the log. Now in the background with the rest of the start.
+- **Checked on Linux:** `crates/updates/tests/staged.rs` (a failing later release leaves the staged one on offer and clickable during its download; withdrawn or replaced by another build, a staged release goes), `tests/install.rs` (a failed stage keeps the staged copy; the Mac's folder name; `/Volumes`), `feed.rs` (trailing zeros), `wiring.rs` (a double click is one try). Changed: `tests/notices.rs` now expects a failed click's notice to go when its staged release is withdrawn (it stayed, with the release, before).
+- **Not checked:** the relaunch's wait on a real engine.
+
 ## 2026-12-06 · A notice that outlived its release, a feed address with no file, checks by the clock (desktop #94)
 
 - **Home's notice stayed after its release was gone.** A check that found nothing later than what runs, or found the release withdrawn, left "Update not installed" on Home until a later release was staged. The state now says which release a problem is about (`State::about`), and a check that reads the feed drops a problem about any release the feed no longer has for this machine (`Updater::settle`). Kept on purpose: a release that is still listed and held back for a day keeps its notice, a failed click's notice stays while the staged release is still on offer, and a check that could not read the feed changes nothing.

@@ -15,8 +15,10 @@
 //! Two steps, so the click is quick and nothing is half replaced:
 //!
 //! 1. [`Install::stage`], in the background: unpack the download into
-//!    `.isonomic-update/new` on the same disk as the installed copy, check
-//!    it holds the window's program, and note which release it is.
+//!    `.isonomic-update/next` on the same disk as the installed copy, check
+//!    it holds the window's program, and only then make it
+//!    `.isonomic-update/new` and note which release it is. A release that
+//!    fails its checks leaves the one staged before it as it was.
 //! 2. [`Install::swap`], at the click: move each installed item aside into
 //!    `.isonomic-update/old` and the new one into its place. Renames only;
 //!    if one fails, those already done are undone ([`Swap::undo`]).
@@ -31,7 +33,8 @@ use serde_json::json;
 
 use crate::feed::{Release, Version};
 
-/// The working folder beside (macOS) or inside (elsewhere) the install.
+/// The working folder inside the install, and the start of its name
+/// beside the app on macOS ([`Install::staging`]).
 pub const STAGING: &str = ".isonomic-update";
 const MARKER: &str = "ready.json";
 
@@ -88,8 +91,11 @@ impl Install {
             Os::Mac => {
                 let contents = folder.parent()?;
                 let app = contents.parent()?;
+                // An app opened from its disk image, or anywhere else on a
+                // mounted volume, is not installed.
                 let bundle = folder.ends_with("Contents/MacOS")
-                    && app.extension().is_some_and(|e| e == "app");
+                    && app.extension().is_some_and(|e| e == "app")
+                    && !app.starts_with("/Volumes");
                 bundle.then(|| app.to_path_buf())?
             }
             // A release folder carries the licence beside the programs; a
@@ -151,8 +157,18 @@ impl Install {
         }
     }
 
+    /// The working folder. Beside the app on macOS it carries the app's
+    /// name, so two copies in one folder never share it.
     pub fn staging(&self) -> PathBuf {
-        self.root().join(STAGING)
+        match self.os {
+            Os::Mac => {
+                let app = self.target.file_stem().unwrap_or_default();
+                let mut name = OsString::from(format!("{STAGING}-"));
+                name.push(app);
+                self.root().join(name)
+            }
+            Os::Linux | Os::Windows => self.root().join(STAGING),
+        }
     }
 
     /// What is started to open the installed copy: the app on macOS, the
@@ -198,7 +214,7 @@ impl Install {
         if !staging.is_dir() {
             return;
         }
-        for left in ["old", "unpack", "mount"] {
+        for left in ["old", "next", "unpack", "mount"] {
             let _ = std::fs::remove_dir_all(staging.join(left));
         }
         let later = self
@@ -215,9 +231,11 @@ impl Install {
     /// it off the foreground thread.
     pub fn stage(&self, archive: &Path, release: &Release) -> Result<(), String> {
         let staging = self.staging();
-        let (new, unpack) = (staging.join("new"), staging.join("unpack"));
-        let _ = std::fs::remove_file(staging.join(MARKER));
-        for stale in [&new, &unpack] {
+        // Unpacked beside what is staged, which is replaced only once the
+        // new copy has passed its checks: a release that fails here
+        // leaves one staged earlier on offer.
+        let (next, unpack) = (staging.join("next"), staging.join("unpack"));
+        for stale in [&next, &unpack] {
             let _ = std::fs::remove_dir_all(stale);
         }
         std::fs::create_dir_all(&unpack).map_err(|error| {
@@ -227,22 +245,35 @@ impl Install {
             )
         })?;
         let unpacked = match self.os {
-            Os::Mac => self.copy_from_image(archive, &staging, &new),
-            Os::Linux | Os::Windows => self.unpack_archive(archive, &unpack, &new),
+            Os::Mac => self.copy_from_image(archive, &staging, &next),
+            Os::Linux | Os::Windows => self.unpack_archive(archive, &unpack, &next),
         };
         let _ = std::fs::remove_dir_all(&unpack);
-        unpacked?;
-        if !self.program_in(&new).is_file() {
-            let _ = std::fs::remove_dir_all(&new);
-            return Err("the download does not hold Isonomic".into());
+        let checked = unpacked.and_then(|()| match self.program_in(&next).is_file() {
+            true => Ok(()),
+            false => Err("the download does not hold Isonomic".to_string()),
+        });
+        if let Err(why) = checked {
+            let _ = std::fs::remove_dir_all(&next);
+            return Err(why);
         }
+        let kept =
+            |error: std::io::Error| format!("the update could not be kept ({})", error.kind());
+        self.discard_staged();
+        std::fs::rename(&next, staging.join("new")).map_err(kept)?;
         let marker = json!({
             "version": release.version,
             "build": release.build,
             "sha256": release.sha256,
         });
-        std::fs::write(staging.join(MARKER), marker.to_string())
-            .map_err(|error| format!("the update could not be kept ({})", error.kind()))
+        std::fs::write(staging.join(MARKER), marker.to_string()).map_err(kept)
+    }
+
+    /// Stop offering the staged release: its marker and its copy go.
+    pub fn discard_staged(&self) {
+        let staging = self.staging();
+        let _ = std::fs::remove_file(staging.join(MARKER));
+        let _ = std::fs::remove_dir_all(staging.join("new"));
     }
 
     /// A `.tar.gz` or `.zip` holding one folder: that folder becomes `new`.

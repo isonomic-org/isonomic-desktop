@@ -168,6 +168,13 @@ impl Updater {
     /// Check: the newest release for this machine that is later than what
     /// runs, from a feed whose signature verifies. `Ok(None)`: up to date.
     pub async fn latest(&self) -> Result<Option<Release>, String> {
+        let feed = self.feed().await?;
+        Ok(feed.newest_for(&self.machine, &self.current).cloned())
+    }
+
+    /// The feed, read and verified, with only the releases on its own
+    /// server.
+    async fn feed(&self) -> Result<Feed, String> {
         let url = &self.config.url;
         let feed = self
             .source
@@ -189,7 +196,24 @@ impl Updater {
         // signed entry says it is.
         feed.releases
             .retain(|release| fetch::same_server(&release.location(url), url));
-        Ok(feed.newest_for(&self.machine, &self.current).cloned())
+        Ok(feed)
+    }
+
+    /// A staged release the feed no longer has for this machine was
+    /// withdrawn: it is no longer offered. Not once a relaunch has it.
+    fn withdraw(&self, feed: &Feed) {
+        let _busy = self.busy();
+        let Some(staged) = self.install.staged() else {
+            return;
+        };
+        if self.relaunching() || feed.lists(&self.machine, &staged) {
+            return;
+        }
+        reports::log::line(&format!(
+            "update: {} ({}) is no longer in the feed and is not offered",
+            staged.version, staged.build
+        ));
+        self.install.discard_staged();
     }
 
     /// Download `release` into the downloads folder: the file's path.
@@ -211,7 +235,14 @@ impl Updater {
         if self.relaunching() {
             return;
         }
-        let release = match self.latest().await {
+        let feed = match self.feed().await {
+            Ok(feed) => {
+                self.withdraw(&feed);
+                Ok(feed.newest_for(&self.machine, &self.current).cloned())
+            }
+            Err(why) => Err(why),
+        };
+        let release = match feed {
             Ok(Some(release)) => release,
             Ok(None) => {
                 // Nothing later, or the release was withdrawn: what was
@@ -251,7 +282,11 @@ impl Updater {
             return self.rest();
         }
         reports::log::line(&format!("update: downloading {label}"));
-        self.offer(Stage::Downloading, &label);
+        // A release staged earlier stays on offer, and can be clicked,
+        // until this one has taken its place.
+        if self.resting().0 != Stage::Ready {
+            self.offer(Stage::Downloading, &label);
+        }
         match self.prepare(&release).await {
             Ok(()) => {
                 reports::log::line(&format!("update: {label} is ready"));

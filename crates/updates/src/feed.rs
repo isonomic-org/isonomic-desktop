@@ -62,7 +62,15 @@ pub fn numbers(text: &str) -> Option<Vec<u64>> {
     if text.is_empty() {
         return None;
     }
-    text.split('.').map(|part| part.parse().ok()).collect()
+    let mut numbers: Vec<u64> = text
+        .split('.')
+        .map(|part| part.parse().ok())
+        .collect::<Option<_>>()?;
+    // "1.0" and "1.0.0" are one version.
+    while numbers.last() == Some(&0) {
+        numbers.pop();
+    }
+    Some(numbers)
 }
 
 /// The machine a download has to suit.
@@ -216,6 +224,16 @@ impl Feed {
         Ok(Self { releases })
     }
 
+    /// Whether the feed has the release `staged` for `machine`.
+    pub fn lists(&self, machine: &Machine, staged: &crate::install::Staged) -> bool {
+        self.releases.iter().any(|release| {
+            release.suits(machine)
+                && release.version == staged.version
+                && release.build == staged.build
+                && release.sha256 == staged.sha256
+        })
+    }
+
     /// The newest download for `machine` that is later than `current`.
     pub fn newest_for(&self, machine: &Machine, current: &Version) -> Option<&Release> {
         self.releases
@@ -296,6 +314,9 @@ mod tests {
         assert!(v("0.10.0", "1") > v("0.9.9", "500"));
         assert!(v("0.9.0", "226") > v("0.9.0", "225"));
         assert!(v("1.0", "1") < v("1.0.1", "1"));
+        assert!(v("0.10", "5") > v("0.10.0", "1"));
+        assert_eq!(v("1.0", "3"), v("1.0.0", "3"));
+        assert!(numbers("14") >= numbers("14.0"));
         assert_eq!(Version::parse("0.9.0", "dev"), None);
         assert_eq!(Version::parse("0.9.0-rc1", "3"), None);
         assert_eq!(Version::parse("", "3"), None);

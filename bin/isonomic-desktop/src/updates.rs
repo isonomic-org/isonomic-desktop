@@ -12,6 +12,7 @@
 //! version opens once this one has gone.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use isonomic_client::Client;
@@ -76,12 +77,18 @@ fn updater(config: Config, downloads: PathBuf) -> Option<Arc<Updater>> {
 /// thread, then `quit`. A relaunch that fails is in the updater's state,
 /// marked as the click's answer, which the shell shows and says; the
 /// window goes on running, and the launch is not yet counted a good one.
+/// While `pending` is set a click is already on its way, and another one
+/// does nothing: a double click is one relaunch.
 fn relaunch(
     replace: impl FnOnce() -> Result<(), String> + Send + 'static,
     guard: Arc<LaunchGuard>,
     quit: impl FnOnce(&mut App) + 'static,
+    pending: Arc<AtomicBool>,
     cx: &mut App,
 ) {
+    if pending.swap(true, Ordering::SeqCst) {
+        return;
+    }
     cx.spawn(async move |cx| {
         if cx.background_spawn(async move { replace() }).await.is_ok() {
             cx.update(|cx| {
@@ -89,6 +96,8 @@ fn relaunch(
                 guard.survived();
                 quit(cx)
             });
+        } else {
+            pending.store(false, Ordering::SeqCst);
         }
     })
     .detach();
@@ -120,23 +129,25 @@ async fn join(
 /// Start looking for updates, and show them on the shell's rail. `capsule`
 /// is the Capsule's folder, where a download is kept until it is checked.
 pub fn start(capsule: &Path, client: Client, guard: Arc<LaunchGuard>, cx: &mut Context<Shell>) {
-    let Some(config) = Config::configured() else {
-        return;
-    };
     let downloads = capsule.join("updates");
     cx.spawn(async move |shell, cx| {
-        let started = cx.background_spawn(async move { updater(config, downloads) });
+        // Reads the build's settings and may write the log: off the
+        // foreground thread, like the rest of the start.
+        let started = cx.background_spawn(async move { updater(Config::configured()?, downloads) });
         let Some(updater) = started.await else {
             return;
         };
         let states = updater.state();
+        let pending = Arc::new(AtomicBool::new(false));
         let click = move |cx: &mut App| {
             let (updater, client) = (Arc::clone(&updater), client.clone());
             relaunch(
-                // Quit as Quit does, which stops the engine in order.
+                // Stops the engine in order, as Quit does, and quits only
+                // once it has: the new version must not meet it.
                 move || updater.relaunch(std::process::id()),
                 Arc::clone(&guard),
-                move |cx| lifecycle::quit(client, cx),
+                move |cx| lifecycle::quit_once_stopped(client, cx),
+                Arc::clone(&pending),
                 cx,
             )
         };

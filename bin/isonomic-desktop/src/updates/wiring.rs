@@ -59,7 +59,8 @@ fn clicked(
         let quits = Rc::clone(&quits);
         move |_: &mut ui::App| quits.set(quits.get() + 1)
     };
-    cx.update(|cx| relaunch(move || replaced, Arc::clone(guard), quit, cx));
+    let pending = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    cx.update(|cx| relaunch(move || replaced, Arc::clone(guard), quit, pending, cx));
     cx.run_until_parked();
     quits.get()
 }
@@ -77,6 +78,32 @@ fn a_click_quits_only_once_the_install_was_replaced(cx: &mut TestAppContext) {
     // Replaced: a good launch, then the quit, once.
     assert_eq!(clicked(cx, &guard, Ok(())), 1);
     assert_eq!(launches(), "0");
+}
+
+#[ui::test]
+fn a_double_click_is_one_relaunch(cx: &mut TestAppContext) {
+    let capsule = tempfile::tempdir().unwrap();
+    let (guard, _) = counted_launch(capsule.path());
+    let pending = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let tries = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let click = |cx: &mut TestAppContext| {
+        let tries = Arc::clone(&tries);
+        let replace = move || {
+            tries.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Err("it broke".to_string())
+        };
+        let (guard, pending) = (Arc::clone(&guard), Arc::clone(&pending));
+        cx.update(|cx| relaunch(replace, guard, |_| {}, pending, cx));
+    };
+    // Two clicks before the first has been answered: one try.
+    click(cx);
+    click(cx);
+    cx.run_until_parked();
+    assert_eq!(tries.load(std::sync::atomic::Ordering::SeqCst), 1);
+    // Answered, and failed: the next click tries again.
+    click(cx);
+    cx.run_until_parked();
+    assert_eq!(tries.load(std::sync::atomic::Ordering::SeqCst), 2);
 }
 
 fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Shell>) {

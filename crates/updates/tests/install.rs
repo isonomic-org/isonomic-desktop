@@ -29,7 +29,11 @@ fn only_an_installed_release_updates_itself() {
     )
     .unwrap();
     assert_eq!(mac.target, Path::new("/Applications/Isonomic 2.app"));
-    assert_eq!(mac.staging(), Path::new("/Applications").join(STAGING));
+    // Beside the app, under the app's own name.
+    assert_eq!(
+        mac.staging(),
+        Path::new("/Applications").join(format!("{STAGING}-Isonomic 2"))
+    );
     assert_eq!(mac.launch_path(), mac.target);
     // A release folder on Linux and Windows.
     let linux = installed(dir.path(), "0.9.0 (225)");
@@ -51,6 +55,14 @@ fn only_an_installed_release_updates_itself() {
     );
     assert_eq!(
         Install::find(Os::Mac, Path::new("/x/Contents/MacOS/isonomic-desktop")),
+        None
+    );
+    // An app opened from its disk image.
+    assert_eq!(
+        Install::find(
+            Os::Mac,
+            Path::new("/Volumes/Isonomic/Isonomic.app/Contents/MacOS/isonomic-desktop")
+        ),
         None
     );
 }
@@ -140,6 +152,28 @@ fn a_download_that_is_not_isonomic_is_not_staged() {
     assert_eq!(install.staged(), None);
     assert!(install.swap().is_err());
     assert_eq!(installed_label(&install), "0.9.0 (225)");
+}
+
+#[test]
+fn a_later_download_that_fails_leaves_the_staged_release_as_it_was() {
+    let dir = tempfile::tempdir().unwrap();
+    let install = installed(dir.path(), "0.9.0 (225)");
+    let first = package(dir.path(), "0.9.1", "231");
+    install.stage(&first.archive, &release(&first)).unwrap();
+    let staged = install.staged().unwrap();
+
+    let later = package(dir.path(), "0.9.2", "240");
+    let junk = dir.path().join("junk.tar.gz");
+    std::fs::write(&junk, b"not an archive").unwrap();
+    assert!(install.stage(&junk, &release(&later)).is_err());
+    assert_eq!(install.staged(), Some(staged));
+    assert!(!install.staging().join("next").exists());
+
+    // One that passes takes its place.
+    install.stage(&later.archive, &release(&later)).unwrap();
+    assert_eq!(install.staged().unwrap().build, "240");
+    install.discard_staged();
+    assert_eq!(install.staged(), None);
 }
 
 #[test]
