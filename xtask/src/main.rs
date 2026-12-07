@@ -12,9 +12,11 @@
 //!     Build, start the engine against a scratch Capsule, run the Milestone 0
 //!     gate, and print one block to paste back.
 //!
-//! cargo xtask release
+//! cargo xtask release [--sign]
 //!     The release folder: the universal app in a disk image, its SHA-256,
-//!     a JSON manifest and the first-open note. macOS only.
+//!     a JSON manifest and the first-open note. macOS only. With --sign,
+//!     signed with the Developer ID in the keychain, and notarized when
+//!     ISONOMIC_NOTARY_PROFILE is set.
 //!
 //! cargo xtask self-check --models <dir>
 //!     The acceptance check for a built app: the window drives itself
@@ -33,6 +35,9 @@
 mod bundle;
 #[cfg(all(test, unix))]
 mod check_script;
+#[cfg(test)]
+mod ci_scripts;
+mod developer_id;
 mod dist;
 mod e2e;
 // The engine gate signals and inspects processes the Unix way.
@@ -55,7 +60,7 @@ use std::process::ExitCode;
 const USAGE: &str = "usage:
   cargo xtask bundle [--host-only] [--example-app] [--sign-dry-run] [--check-build]
   cargo xtask report [--host-only] [--no-build]
-  cargo xtask release
+  cargo xtask release [--sign]
   cargo xtask e2e
   cargo xtask self-check --models <dir> [--capsule <dir>] [--prompt <text>] [--full]";
 
@@ -71,7 +76,7 @@ fn main() -> ExitCode {
         })
         .map(|built| built.print()),
         Some("e2e") => e2e::run(),
-        Some("release") => dist::run(),
+        Some("release") => dist::run(flag("--sign")),
         Some("self-check") => {
             selfcheck::Options::parse(&args[1..]).and_then(|o| selfcheck::run(&o))
         }

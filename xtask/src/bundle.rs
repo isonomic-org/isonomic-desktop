@@ -440,7 +440,7 @@ fn sign(app: &Path) -> Result<(), String> {
     )
 }
 
-fn collect_mach_o(dir: &Path, out: &mut Vec<PathBuf>) {
+pub fn collect_mach_o(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };

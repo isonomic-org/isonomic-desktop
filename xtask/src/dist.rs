@@ -12,9 +12,11 @@
 //!   Opening Isonomic the first time.md      the same note, beside the download
 //! ```
 //!
-//! The app is universal and ad-hoc signed (`bundle`). Developer ID signing,
-//! notarization and stapling run as a dry run: skipped with no certificate,
-//! printed with one. Nothing here links to or knows about a website.
+//! The app is universal and ad-hoc signed (`bundle`). Without `--sign`,
+//! Developer ID signing, notarization and stapling run as a dry run:
+//! skipped with no certificate, printed with one. With `--sign` they run
+//! for real (`developer_id`), before the image is hashed. Nothing here
+//! links to or knows about a website.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -22,49 +24,96 @@ use std::process::Command;
 use sha2::{Digest, Sha256};
 
 use crate::bundle::{self, APP_NAME, MINIMUM_MACOS};
-use crate::{release, util};
+use crate::{developer_id, release, util};
 
 /// The note a person reads before opening the app the first time.
 pub const FIRST_OPEN: &str = "packaging/macos/first-open.md";
 pub const FIRST_OPEN_NAME: &str = "Opening Isonomic the first time.md";
 
-pub fn run() -> Result<(), String> {
-    let built = bundle::run(&bundle::Options {
-        host_only: false,
-        example_app: false,
-        sign_dry_run: true,
-        // A release is never the check build.
-        check_build: false,
-    })?;
-    let desktop = util::desktop_root();
-    let version = env!("CARGO_PKG_VERSION");
-    let build = release::build_number(&desktop);
-    let out = desktop.join("dist/release");
-    let _ = std::fs::remove_dir_all(&out);
-    std::fs::create_dir_all(&out).map_err(|e| format!("creating {}: {e}", out.display()))?;
+/// The steps of a release that touch the Mac's tools. `assemble` decides
+/// their order, and the tests check that order against stand-ins.
+pub trait Steps {
+    /// The Developer ID to sign with, or why there is none.
+    fn identity(&mut self) -> Result<String, String>;
+    /// Build the app; `sign_dry_run` prints what signing would run.
+    fn bundle(&mut self, sign_dry_run: bool) -> Result<bundle::Built, String>;
+    fn sign_app(&mut self, app: &Path, identity: &str) -> Result<(), String>;
+    fn disk_image(
+        &mut self,
+        app: &Path,
+        note: &Path,
+        version: &str,
+        dmg: &Path,
+    ) -> Result<(), String>;
+    /// Sign the image, and notarize and staple it when asked. Returns
+    /// whether it was notarized. Changes the file.
+    fn finish_image(&mut self, dmg: &Path, identity: &str) -> Result<bool, String>;
+}
 
-    let stem = file_stem(version, &build);
-    let dmg = out.join(format!("{stem}.dmg"));
-    disk_image(&built.app, &desktop.join(FIRST_OPEN), version, &dmg)?;
-    let bytes = std::fs::read(&dmg).map_err(|e| format!("reading {}: {e}", dmg.display()))?;
-    let hash = sha256_hex(&bytes);
-    let name = format!("{stem}.dmg");
-    std::fs::write(
-        out.join(format!("{name}.sha256")),
-        format!("{hash}  {name}\n"),
-    )
-    .map_err(|e| format!("writing the hash: {e}"))?;
-    let arches: Vec<&str> = built
-        .targets
-        .iter()
-        .map(|t| t.split('-').next().unwrap_or(t))
-        .collect();
-    let manifest = manifest(version, &build, &name, bytes.len() as u64, &hash, &arches);
-    std::fs::write(out.join(format!("{stem}.json")), manifest)
-        .map_err(|e| format!("writing the manifest: {e}"))?;
-    std::fs::copy(desktop.join(FIRST_OPEN), out.join(FIRST_OPEN_NAME))
-        .map_err(|e| format!("copying the first-open note: {e}"))?;
-    release::notarize_dry_run(&dmg);
+/// The real steps.
+struct Mac;
+
+impl Steps for Mac {
+    fn identity(&mut self) -> Result<String, String> {
+        developer_id::identity()
+    }
+
+    fn bundle(&mut self, sign_dry_run: bool) -> Result<bundle::Built, String> {
+        bundle::run(&bundle::Options {
+            host_only: false,
+            example_app: false,
+            sign_dry_run,
+            // A release is never the check build.
+            check_build: false,
+        })
+    }
+
+    fn sign_app(&mut self, app: &Path, identity: &str) -> Result<(), String> {
+        developer_id::sign_app(app, identity)
+    }
+
+    fn disk_image(
+        &mut self,
+        app: &Path,
+        note: &Path,
+        version: &str,
+        dmg: &Path,
+    ) -> Result<(), String> {
+        disk_image(app, note, version, dmg)
+    }
+
+    fn finish_image(&mut self, dmg: &Path, identity: &str) -> Result<bool, String> {
+        developer_id::finish_image(dmg, identity)
+    }
+}
+
+/// What a release is made from and where it goes.
+pub struct Release<'a> {
+    pub sign: bool,
+    pub version: &'a str,
+    pub build: &'a str,
+    /// The first-open note.
+    pub note: &'a Path,
+    /// The release folder, emptied first.
+    pub out: &'a Path,
+}
+
+pub fn run(sign: bool) -> Result<(), String> {
+    let desktop = util::desktop_root();
+    let out = desktop.join("dist/release");
+    let dmg = assemble(
+        &mut Mac,
+        &Release {
+            sign,
+            version: env!("CARGO_PKG_VERSION"),
+            build: &release::build_number(&desktop),
+            note: &desktop.join(FIRST_OPEN),
+            out: &out,
+        },
+    )?;
+    if !sign {
+        release::notarize_dry_run(&dmg);
+    }
     println!("release folder: {}", out.display());
     for entry in std::fs::read_dir(&out)
         .map_err(|e| e.to_string())?
@@ -80,6 +129,64 @@ pub fn run() -> Result<(), String> {
     Ok(())
 }
 
+/// Make the release folder; returns the disk image. The order matters:
+/// - a release asked to be signed needs its certificate, so that is asked
+///   before the long build;
+/// - the app is signed before it goes into the image;
+/// - signing and stapling change the image, so they come before its hash.
+pub fn assemble(steps: &mut dyn Steps, release: &Release) -> Result<PathBuf, String> {
+    let identity = match release.sign {
+        true => Some(steps.identity()?),
+        false => None,
+    };
+    let built = steps.bundle(!release.sign)?;
+    if let Some(identity) = &identity {
+        steps.sign_app(&built.app, identity)?;
+    }
+    let (version, out) = (release.version, release.out);
+    let _ = std::fs::remove_dir_all(out);
+    std::fs::create_dir_all(out).map_err(|e| format!("creating {}: {e}", out.display()))?;
+
+    let stem = file_stem(version, release.build);
+    let dmg = out.join(format!("{stem}.dmg"));
+    steps.disk_image(&built.app, release.note, version, &dmg)?;
+    let notarized = match &identity {
+        Some(identity) => steps.finish_image(&dmg, identity)?,
+        None => false,
+    };
+    let signed = match identity {
+        Some(_) => "developer-id",
+        None => "ad-hoc",
+    };
+    let bytes = std::fs::read(&dmg).map_err(|e| format!("reading {}: {e}", dmg.display()))?;
+    let hash = sha256_hex(&bytes);
+    let name = format!("{stem}.dmg");
+    std::fs::write(
+        out.join(format!("{name}.sha256")),
+        format!("{hash}  {name}\n"),
+    )
+    .map_err(|e| format!("writing the hash: {e}"))?;
+    let arches: Vec<&str> = built
+        .targets
+        .iter()
+        .map(|t| t.split('-').next().unwrap_or(t))
+        .collect();
+    let download = Download {
+        file: &name,
+        size: bytes.len() as u64,
+        sha256: &hash,
+        architectures: &arches,
+        signed,
+        notarized,
+    };
+    let manifest = manifest(version, release.build, &download);
+    std::fs::write(out.join(format!("{stem}.json")), manifest)
+        .map_err(|e| format!("writing the manifest: {e}"))?;
+    std::fs::copy(release.note, out.join(FIRST_OPEN_NAME))
+        .map_err(|e| format!("copying the first-open note: {e}"))?;
+    Ok(dmg)
+}
+
 /// `Isonomic-<version>-<build>`: stable, sortable, and carries the version.
 pub fn file_stem(version: &str, build: &str) -> String {
     format!("{APP_NAME}-{version}-{build}")
@@ -92,25 +199,29 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
         .collect()
 }
 
-pub fn manifest(
-    version: &str,
-    build: &str,
-    file: &str,
-    size: u64,
-    sha256: &str,
-    architectures: &[&str],
-) -> String {
+/// What the manifest says about the disk image.
+pub struct Download<'a> {
+    pub file: &'a str,
+    pub size: u64,
+    pub sha256: &'a str,
+    pub architectures: &'a [&'a str],
+    /// `ad-hoc` or `developer-id`.
+    pub signed: &'a str,
+    pub notarized: bool,
+}
+
+pub fn manifest(version: &str, build: &str, download: &Download) -> String {
     let value = serde_json::json!({
         "name": APP_NAME,
         "version": version,
         "build": build,
-        "file": file,
-        "size_bytes": size,
-        "sha256": sha256,
+        "file": download.file,
+        "size_bytes": download.size,
+        "sha256": download.sha256,
         "minimum_macos": MINIMUM_MACOS,
-        "architectures": architectures,
-        "signed": "ad-hoc",
-        "notarized": false,
+        "architectures": download.architectures,
+        "signed": download.signed,
+        "notarized": download.notarized,
     });
     serde_json::to_string_pretty(&value).expect("a JSON value") + "\n"
 }
@@ -150,51 +261,5 @@ fn disk_image(app: &Path, note: &Path, version: &str, dmg: &Path) -> Result<(), 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_name_carries_the_version_and_build() {
-        assert_eq!(file_stem("0.0.1", "214"), "Isonomic-0.0.1-214");
-    }
-
-    #[test]
-    fn the_hash_is_sha256_in_hex() {
-        assert_eq!(
-            sha256_hex(b"abc"),
-            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-        );
-    }
-
-    #[test]
-    fn the_manifest_says_what_the_download_is() {
-        let text = manifest(
-            "0.0.1",
-            "214",
-            "Isonomic-0.0.1-214.dmg",
-            1234,
-            "ab",
-            &["x86_64", "aarch64"],
-        );
-        let value: serde_json::Value = serde_json::from_str(&text).unwrap();
-        assert_eq!(value["version"], "0.0.1");
-        assert_eq!(value["build"], "214");
-        assert_eq!(value["size_bytes"], 1234);
-        assert_eq!(value["minimum_macos"], MINIMUM_MACOS);
-        assert_eq!(value["architectures"][1], "aarch64");
-        assert_eq!(value["notarized"], false);
-    }
-
-    #[test]
-    fn the_first_open_note_names_the_steps() {
-        let note = std::fs::read_to_string(util::desktop_root().join(FIRST_OPEN)).unwrap();
-        for step in [
-            "Applications",
-            "Privacy & Security",
-            "Open Anyway",
-            "shasum -a 256",
-        ] {
-            assert!(note.contains(step), "{step}");
-        }
-    }
-}
+#[path = "dist_tests.rs"]
+mod tests;

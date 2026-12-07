@@ -1,0 +1,259 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Release builds: the downloads for macOS, Linux and Windows. Every build
+# goes to the private store and nowhere else: no run artifact, no release
+# page. A build becomes public only through the publish workflow, which the
+# release owner approves.
+#
+# When it runs
+# - every night, on the main branch (a nightly), once the variable
+#   ISONOMIC_NIGHTLY is "true";
+# - by hand (Actions > release > Run workflow), on the branch or tag chosen;
+# - on a tag "v<version>". The tag must equal the workspace version.
+#
+# Where it runs
+# - packaging/ci/plan.sh says whether a run builds and on which machines:
+#   this repository's registered ones. Only the plan itself, a few seconds,
+#   runs on one of GitHub's.
+#
+# What it builds
+# - macos: `cargo xtask release`. The universal app (Intel and Apple
+#   Silicon) with the engine and its services, in a disk image, with its
+#   SHA-256, a manifest and the first-open note.
+# - linux-x64, linux-arm64: packaging/ci/package.sh. The window, the engine
+#   and the services the engine pins for that machine, as a .tar.gz with its
+#   SHA-256 and a manifest.
+# - windows-x64: the same script. The window only, as a .zip: the engine
+#   does not build on Windows yet. Built only when a run started by hand
+#   ticks "windows".
+#
+# Where a build goes (packaging/ci/upload.sh)
+# - Into the private store, under <kind>/<version>-<build>-<commit>/, where
+#   <kind> is nightly for the main branch, tags for a tag and branches for
+#   anything else. Every machine of a run uploads under the same key, and
+#   the run's summary lists the keys.
+# - The store is reached through a step kept outside this repository: the
+#   variable ISONOMIC_STORE_REPO names where, the secret ISONOMIC_STORE_KEY
+#   may read it, and the variable ISONOMIC_STORE_REF, when set, names the
+#   commit to use (packaging/ci/common.sh).
+# - A run that has no such step, or cannot reach the store, stops before it
+#   builds: a build that would go nowhere is not made.
+#
+# Signing, only when its secrets are set
+# - macOS (packaging/ci/mac-keychain.sh): ISONOMIC_SIGN_P12 (the Developer
+#   ID Application certificate and key, base64) and
+#   ISONOMIC_SIGN_P12_PASSWORD sign the app and the disk image.
+#   ISONOMIC_NOTARY_KEY (a notary API key, the .p8 file, base64),
+#   ISONOMIC_NOTARY_KEY_ID and ISONOMIC_NOTARY_ISSUER also notarize and
+#   staple it. Without the certificate the app is ad-hoc signed.
+# - Windows: ISONOMIC_WINDOWS_PFX (base64), ISONOMIC_WINDOWS_PFX_PASSWORD
+#   and the variable ISONOMIC_WINDOWS_TIMESTAMP_URL sign the program.
+# - Each manifest says what was done ("signed", "notarized").
+# - No password is ever a command's argument.
+#
+# Problem reports: the variable ISONOMIC_REPORTS_URL and the secret
+# ISONOMIC_REPORTS_KEY are compiled into the window when set.
+#
+# Every action is pinned to a commit: these jobs hold the signing secrets.
+#
+# The engine is isonomic-capsule at the commit in CAPSULE_REF. Every sibling
+# repository is public and is fetched without a key (packaging/ci/prepare.sh).
+# A sibling checkout from an earlier run is moved to its pin where it stands,
+# so the services the engine built stay and the next build starts warm.
+name: release
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+    inputs:
+      windows:
+        description: Also build the Windows download
+        type: boolean
+        default: false
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  # A run reaches the store as itself.
+  id-token: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  # Cargo fetches the harness with git, over HTTPS: the repository is
+  # public, so no key is needed. Both spellings of its address are covered.
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+  GIT_CONFIG_COUNT: "2"
+  GIT_CONFIG_KEY_0: url.https://github.com/isonomic-org/.insteadOf
+  GIT_CONFIG_VALUE_0: ssh://git@github.com/isonomic-org/
+  GIT_CONFIG_KEY_1: url.https://github.com/isonomic-org/.insteadOf
+  GIT_CONFIG_VALUE_1: ssh://git@github.com:22/isonomic-org/
+  # Where the build goes: see the top of this file.
+  ISONOMIC_STORE_REPO: ${{ vars.ISONOMIC_STORE_REPO }}
+  ISONOMIC_STORE_REF: ${{ vars.ISONOMIC_STORE_REF }}
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      kind: ${{ steps.plan.outputs.kind }}
+      mac: ${{ steps.plan.outputs.mac }}
+      machines: ${{ steps.plan.outputs.machines }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - id: plan
+        env:
+          ISONOMIC_RELEASE_EVENT: ${{ github.event_name }}
+          ISONOMIC_RELEASE_REF_TYPE: ${{ github.ref_type }}
+          ISONOMIC_RELEASE_REF_NAME: ${{ github.ref_name }}
+          ISONOMIC_NIGHTLY: ${{ vars.ISONOMIC_NIGHTLY }}
+          ISONOMIC_RELEASE_WINDOWS: ${{ inputs.windows }}
+        run: packaging/ci/plan.sh >> "$GITHUB_OUTPUT"
+
+  macos:
+    name: macos-universal
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    runs-on: ${{ fromJSON(needs.plan.outputs.mac) }}
+    timeout-minutes: 180
+    env:
+      ISONOMIC_BUILD_KIND: ${{ needs.plan.outputs.kind }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: isonomic-desktop
+    steps:
+      - name: Build folder beside the checkout, so builds stay warm
+        working-directory: ${{ github.workspace }}
+        run: echo "CARGO_TARGET_DIR=$PWD/release-target" >> "$GITHUB_ENV"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: isonomic-desktop
+          # The build number is the commit count.
+          fetch-depth: 0
+          clean: true
+      - name: Version, build number and pinned sibling checkouts
+        run: packaging/ci/prepare.sh --engine
+      - name: The build has somewhere to go
+        env:
+          ISONOMIC_STORE_KEY: ${{ secrets.ISONOMIC_STORE_KEY }}
+        run: packaging/ci/upload.sh --check
+      - name: Mac rustup on the path
+        # Where a package manager keeps the rustc and cargo commands: beside
+        # rustup, not in ~/.cargo/bin.
+        run: |
+          for d in /opt/homebrew/opt/rustup/bin /usr/local/opt/rustup/bin; do
+            if [ -x "$d/rustc" ]; then echo "$d" >> "$GITHUB_PATH"; fi
+          done
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 15 Nov 2026
+        with:
+          toolchain: "1.98"
+          targets: x86_64-apple-darwin, aarch64-apple-darwin
+
+      - name: Signing certificate, when one is set
+        id: sign
+        env:
+          ISONOMIC_SIGN_P12: ${{ secrets.ISONOMIC_SIGN_P12 }}
+          ISONOMIC_SIGN_P12_PASSWORD: ${{ secrets.ISONOMIC_SIGN_P12_PASSWORD }}
+          ISONOMIC_NOTARY_KEY: ${{ secrets.ISONOMIC_NOTARY_KEY }}
+          ISONOMIC_NOTARY_KEY_ID: ${{ secrets.ISONOMIC_NOTARY_KEY_ID }}
+          ISONOMIC_NOTARY_ISSUER: ${{ secrets.ISONOMIC_NOTARY_ISSUER }}
+        run: packaging/ci/mac-keychain.sh add
+
+      - name: The release folder
+        env:
+          ISONOMIC_REPORTS_URL: ${{ vars.ISONOMIC_REPORTS_URL }}
+          ISONOMIC_REPORTS_KEY: ${{ secrets.ISONOMIC_REPORTS_KEY }}
+          ISONOMIC_SIGN_FLAG: ${{ steps.sign.outputs.flag }}
+        run: cargo xtask release $ISONOMIC_SIGN_FLAG
+
+      - name: Remove the signing keychain
+        if: always() && steps.sign.outcome != 'skipped'
+        run: packaging/ci/mac-keychain.sh remove
+
+      - name: What was built
+        run: |
+          {
+            echo "### macos-universal"
+            echo '```json'
+            cat dist/release/*.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: To the private store
+        env:
+          ISONOMIC_STORE_KEY: ${{ secrets.ISONOMIC_STORE_KEY }}
+        run: packaging/ci/upload.sh
+
+  package:
+    name: ${{ matrix.machine.name }}
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    runs-on: ${{ matrix.machine.labels }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: ${{ fromJSON(needs.plan.outputs.machines) }}
+    env:
+      ISONOMIC_BUILD_KIND: ${{ needs.plan.outputs.kind }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: isonomic-desktop
+    steps:
+      - name: Build folder beside the checkout, so builds stay warm
+        working-directory: ${{ github.workspace }}
+        env:
+          ISONOMIC_WORK_FOLDER: ${{ github.workspace }}
+        # The runner's own spelling of the path, which cargo reads on Windows.
+        run: echo "CARGO_TARGET_DIR=$ISONOMIC_WORK_FOLDER/release-target" >> "$GITHUB_ENV"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: isonomic-desktop
+          # The build number is the commit count.
+          fetch-depth: 0
+          clean: true
+      - name: Version, build number and pinned sibling checkouts
+        env:
+          ISONOMIC_PREPARE_ARGUMENTS: ${{ matrix.machine.prepare }}
+        run: packaging/ci/prepare.sh $ISONOMIC_PREPARE_ARGUMENTS
+      - name: The build has somewhere to go
+        env:
+          ISONOMIC_STORE_KEY: ${{ secrets.ISONOMIC_STORE_KEY }}
+        run: packaging/ci/upload.sh --check
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 15 Nov 2026
+        with:
+          toolchain: "1.98"
+      - name: The release folder
+        env:
+          ISONOMIC_REPORTS_URL: ${{ vars.ISONOMIC_REPORTS_URL }}
+          ISONOMIC_REPORTS_KEY: ${{ secrets.ISONOMIC_REPORTS_KEY }}
+          ISONOMIC_WINDOWS_PFX: ${{ runner.os == 'Windows' && secrets.ISONOMIC_WINDOWS_PFX || '' }}
+          ISONOMIC_WINDOWS_PFX_PASSWORD: ${{ runner.os == 'Windows' && secrets.ISONOMIC_WINDOWS_PFX_PASSWORD || '' }}
+          ISONOMIC_WINDOWS_TIMESTAMP_URL: ${{ vars.ISONOMIC_WINDOWS_TIMESTAMP_URL }}
+        run: packaging/ci/package.sh
+      - name: What was built
+        env:
+          ISONOMIC_DOWNLOAD_NAME: ${{ matrix.machine.name }}
+        run: |
+          {
+            echo "### $ISONOMIC_DOWNLOAD_NAME"
+            echo '```json'
+            cat dist/release/*.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: To the private store
+        env:
+          ISONOMIC_STORE_KEY: ${{ secrets.ISONOMIC_STORE_KEY }}
+        run: packaging/ci/upload.sh
