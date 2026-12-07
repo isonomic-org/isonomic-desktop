@@ -1,6 +1,21 @@
 # Verification: status
 
-Newest first. Earlier entries: [history-2.md](history-2.md), then [history.md](history.md).
+Newest first. Earlier entries: [history-3.md](history-3.md), then [history-2.md](history-2.md), then [history.md](history.md).
+
+## 2026-12-07 · Feature tests against the real engine, committed: 339 of 351 checks pass, 12 known, none fail; two issues filed
+
+- **What changed:**
+  - `crates/shell/tests/features/`: the window's features end to end against the real engine, through the window's own crates and the SDK. One test per area (`core`, `identity`, `apps` with the SDK's conformance checks, `models`, `connectors`), each on its own scratch Capsule with its own engine, one at a time. Every check prints a PASS, FAIL, KNOWN (with its open issue) or SKIP line. Skipped unless `ISONOMIC_E2E_ENGINE` and `ISONOMIC_E2E_BUNDLE` are set.
+  - `cargo xtask features`: as `cargo xtask e2e`, with the engine built for release, then the feature tests. `ISONOMIC_E2E_MODELS`, `ISONOMIC_E2E_NETWORK`, `ISONOMIC_E2E_TOKEN_<KEY>`, `ISONOMIC_E2E_LOGS` and `ISONOMIC_E2E_STRICT` choose what more runs.
+  - [feature-coverage.md](feature-coverage.md) is rewritten as the feature list (42 features, from the code and the specs) and what covers each: 32 end to end here (76 %), 5 more by view tests, 5 not covered (each says why).
+  - `shell` gains `engine-link` and the SDK's `isonomic-conformance` as dev-dependencies.
+- **Run:** Linux arm64, 8 cores, 31 GB, no screen; toolchain stable 1.100.1. This repo with `isonomic-sdk` ff492ce, `isonomic-ui` and `isonomic-chat` at their pins. The engine at main (773817d) with its own pins, built for release; its services for Linux arm64 staged by hand from each project's arm64 release (isonomic-capsule#111).
+- **Results:** core 18 of 19 (1 known); onboarding, the ID and the recovery kit 18 of 18; the app host 17 of 17; conformance 34 of 40 (6 known); connectors 100 of 101 (1 known), row 1 with a real read-only token; models 152 of 156 (4 known), all 24 catalogue entries that fit this machine. The window binary on a virtual display: its prompt self-check (first run with the model download, a Chat turn, Stop and Continue, the keys) and its link check pass. Nothing was left running after any run.
+- **Filed:** isonomic-capsule#116 (entry 21: a stopped turn cannot be continued, "The model stream ended early"), isonomic-capsule#120 (a reasoning model stopped mid-reasoning and continued puts its reasoning and the closing tag into the reply). Known and still open: isonomic-capsule#88, #112, #114; isonomic-inference#56; isonomic-desktop#99.
+- **Checked:** `cargo +1.98 fmt --all -- --check` and clippy with `-D warnings` pass; `cargo test --all-features`: 282 pass, 1 ignored. Each run under `timeout 1800`.
+- **Not checked:** `cargo xtask features` itself end to end: it builds the engine from `../isonomic-capsule` against this repo's SDK sibling, and the engine pins a different SDK (acacbbb, this repo ff492ce); the engine was built beside its own pins and the suite run with the two variables set. macOS, Windows and Linux x86-64; the 12 catalogue entries that need 32 GB; browser sign-in to the end; token rows 6, 7 and 13 with real tokens.
+- **Deviations:** the tests mirror Chat's manifest (sessions, any local model, its own schema) instead of depending on Chat's crate. The first `identity.get` from onboarding answers `created: false` on a new Capsule (the engine has already made the ID); onboarding does not read the flag, so the test checks only that an ID is there. Catalogue entries and connector rows are named by number in this repository.
+- **Docs:** the two oldest 2026-12-06 entries moved from this file to `history-3.md`, to keep it under 20 KB.
 
 ## 2026-12-07 · Feature coverage against the real engine: 249 of 260 checks pass; three issues filed
 
@@ -62,29 +77,4 @@ Newest first. Earlier entries: [history-2.md](history-2.md), then [history.md](h
   - **Why:** on Linux arm64 `cargo xtask fetch-sidecars` reports the database "skipped (no such target declared)". The engine then finds no database server and exits with "fatal: io error: No such file or directory", so the window's `cargo xtask e2e` cannot run there without staging by hand.
   - **What:** add an `aarch64-unknown-linux-gnu` target to the database's entry, a copy of its `x86_64-unknown-linux-gnu` target with `x86_64` replaced by `aarch64` in `url` and `pathInArchive`, and sha256 `569984d426365c6ca3c197d2b3a999b73161ff1f3abc963824a8c3624620e5dd` (equal to that release's published `.sha256`).
   - **Check:** on Linux arm64, plain `cargo xtask e2e` in this repo passes with `ISONOMIC_E2E_BUNDLE` unset. With the tree staged that way it has passed in every run recorded here, with engine 2b992bc and 3d4d6ae.
-- **Not checked here:** nothing on macOS; x86_64 Linux was not run.
-## 2026-12-06 · Fourth run, in a new workspace with the engine, `isonomic-id` and the database all fetched anew: `cargo xtask e2e` passes headless; nothing to fix
-
-- **Siblings:** this repo at 7735f46 (branch `qa/e2e-window-real-engine`), with `isonomic-sdk` acacbbb, `isonomic-ui` 6e0c4a5 and `isonomic-chat` 8893743 next to it at their pins, untouched. Cloned for this run: the engine `isonomic-capsule` at main, 2b992bc; `isonomic-id` at the engine's `ID_REF` d39a507; `isonomic-inference` at its `INFERENCE_REF` 6f71866.
-- **Machine:** Linux arm64, 8 cores, no display, an ordinary user, toolchain stable 1.100.1. Each check ran in the foreground under `timeout 1800`.
-- **Plain `env -u DISPLAY -u WAYLAND_DISPLAY cargo xtask e2e`:** the engine built with `isonomic-id` in place (1 min 27 s in all). `fetch-sidecars` reported the database "skipped (no such target declared)", and the task stopped at once naming its two missing programs.
-- **The database, staged anew:** the arm64 archive was downloaded and its sha256 `569984d4…20e5dd` equals the release's `.sha256`; the release's x86_64 `.sha256` still equals the engine's pin. It went into `/tmp/e2e-bundle-7890`, a copy of the fetched `sidecars`, laid out as in the 2026-12-04 entry. The database server reports version 18.4.
-- **With the database staged: PASS.** The command was:
-  - `timeout 1800 env -u DISPLAY -u WAYLAND_DISPLAY ISONOMIC_E2E_BUNDLE=/tmp/e2e-bundle-7890 cargo xtask e2e`
-  - `the_window_drives_the_real_engine` passed in 0.78 s. `models.recommended` named a model for profile high. No engine or database process was left running.
-- **The Linux suite:** `timeout 1800 env -u DISPLAY -u WAYLAND_DISPLAY cargo test --all-features`: 207 pass, none fail. `cargo clippy --all-targets --all-features -- -D warnings` is clean. `cargo +1.98 fmt --all -- --check` (CI's toolchain) is clean; under 1.100.1 the only differences are in `isonomic-ui`, as in the entry below, so fmt was run with `--check` only.
-- **Nothing failed, so no code changed.** The request for the engine (an `aarch64-unknown-linux-gnu` database in its `sidecars.json`) is written out in the 2026-12-06 entry "Review follow-up" above.
-- **Docs:** the 2026-11-16 entries moved from this file to `history-2.md`, to keep it under 20 KB.
-- **Not checked here:** nothing on macOS; x86_64 Linux was not run.
-## 2026-12-06 · Third run, engine and `isonomic-id` cloned fresh, database staged from a fresh download: `cargo xtask e2e` passes headless; nothing to fix
-
-- **Siblings:** this repo at e8e3825 (branch `qa/e2e-window-real-engine`), with `isonomic-sdk` acacbbb, `isonomic-ui` 6e0c4a5 and `isonomic-chat` 8893743 next to it at their pins. Cloned for this run: the engine `isonomic-capsule` at main, 2b992bc; `isonomic-id` at the engine's `ID_REF` d39a507; `isonomic-inference` at its `INFERENCE_REF` 6f71866.
-- **Machine:** Linux arm64, no display, an ordinary user, toolchain stable 1.100.1.
-- **Plain `env -u DISPLAY -u WAYLAND_DISPLAY cargo xtask e2e`:** the engine built with `isonomic-id` in place. `fetch-sidecars` reported the database "skipped (no such target declared)", and the task stopped at once naming its two missing programs.
-- **The database, staged anew** (the earlier `/tmp/e2e-bundle` was gone): the arm64 archive was downloaded again and its sha256 `569984d4…20e5dd` checked against the release's `.sha256`. It went into `/tmp/e2e-bundle-23028`, a copy of the fetched `sidecars`, laid out as in the 2026-12-04 entry. The database server reports version 18.4.
-- **With the database staged: PASS, one run.** The command was:
-  - `env -u DISPLAY -u WAYLAND_DISPLAY ISONOMIC_E2E_BUNDLE=/tmp/e2e-bundle-23028 cargo xtask e2e`
-  - `the_window_drives_the_real_engine` passed in 0.95 s. `models.recommended` named a model for profile high. No engine or database process was left running.
-- **Nothing failed, so no code changed.** The request for the engine (an `aarch64-unknown-linux-gnu` database in its `sidecars.json`) is written out in the 2026-12-06 entry "Review follow-up" above.
-- **Seen, not fixed:** with rustfmt 1.100.1, `cargo fmt --all -- --check` reports differences only in `isonomic-ui` (`crates/base/src/layout_direction.rs`), a path dependency that belongs to another session. This repo's files are clean. `cargo fmt --all` without `--check` would rewrite that sibling, so it was not run.
 - **Not checked here:** nothing on macOS; x86_64 Linux was not run.

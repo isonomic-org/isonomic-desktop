@@ -18,6 +18,7 @@
 //!   `ISONOMIC_E2E_TOKEN_<KEY>` a real token for a token row
 //!   (`connectors.rs`).
 //! - `ISONOMIC_E2E_STRICT=1`: a known failure fails its test too.
+//! - `ISONOMIC_E2E_LOGS=<dir>`: each Capsule's logs are copied there.
 
 mod apps;
 mod connectors;

@@ -64,8 +64,14 @@ fn every_connector_row_connects_settles_and_disconnects() {
     let mut t = Tally::new("connectors");
     rig.healthy();
     let page = EngineWorkspace::new(rig.client());
-    let none = rig.block_on(within(CALL, "list", page.connections())).unwrap();
-    t.check("the connection list starts empty", none.is_empty(), format!("{}", none.len()));
+    let none = rig
+        .block_on(within(CALL, "list", page.connections()))
+        .unwrap();
+    t.check(
+        "the connection list starts empty",
+        none.is_empty(),
+        format!("{}", none.len()),
+    );
     let network = var("NETWORK").is_some_and(|v| v == "1");
     let server = rig.capsule.parent().unwrap().join("tool_server.py");
     std::fs::write(&server, TOOL_SERVER).unwrap();
@@ -102,8 +108,14 @@ fn every_connector_row_connects_settles_and_disconnects() {
             _ => t.skip(&label, "no endpoint to reach"),
         }
     }
-    let left = rig.block_on(within(CALL, "list", page.connections())).unwrap();
-    t.check("every connection is gone at the end", left.is_empty(), format!("{}", left.len()));
+    let left = rig
+        .block_on(within(CALL, "list", page.connections()))
+        .unwrap();
+    t.check(
+        "every connection is gone at the end",
+        left.is_empty(),
+        format!("{}", left.len()),
+    );
     t.finish();
 }
 
@@ -112,7 +124,13 @@ fn is_loopback(url: &str) -> bool {
 }
 
 /// Connect and wait for the connection to leave Connecting.
-fn connect(rig: &Rig, page: &EngineWorkspace, add: AddConnection, label: &str, t: &mut Tally) -> Option<Connection> {
+fn connect(
+    rig: &Rig,
+    page: &EngineWorkspace,
+    add: AddConnection,
+    label: &str,
+    t: &mut Tally,
+) -> Option<Connection> {
     let added = rig.block_on(within(CALL, "connect", page.connect(add)));
     let added = match added {
         Ok(added) => added,
@@ -123,17 +141,26 @@ fn connect(rig: &Rig, page: &EngineWorkspace, add: AddConnection, label: &str, t
     };
     let mut states = rig.client().connections().changes();
     let id = added.id.clone();
-    let settled = rig.block_on(async { tokio::time::timeout(
-        SETTLE,
-        states.wait_for(|all| all.get(&id).is_some_and(|c| c.state != ConnectionState::Connecting)),
-    ).await });
+    let settled = rig.block_on(async {
+        tokio::time::timeout(
+            SETTLE,
+            states.wait_for(|all| {
+                all.get(&id)
+                    .is_some_and(|c| c.state != ConnectionState::Connecting)
+            }),
+        )
+        .await
+    });
     let now = rig
         .block_on(page.connections())
         .ok()
         .and_then(|all| all.into_iter().find(|c| c.id == id));
     if !t.check(
         &format!("{label} settles within {SETTLE:?}"),
-        settled.is_ok_and(|r| r.is_ok()) || now.as_ref().is_some_and(|c| c.state != ConnectionState::Connecting),
+        settled.is_ok_and(|r| r.is_ok())
+            || now
+                .as_ref()
+                .is_some_and(|c| c.state != ConnectionState::Connecting),
         format!("{:?}", now.as_ref().map(|c| &c.state)),
     ) {
         disconnect(rig, page, &id, label, t);
@@ -148,7 +175,11 @@ fn disconnect(rig: &Rig, page: &EngineWorkspace, id: &str, label: &str, t: &mut 
         .block_on(page.connections())
         .map(|all| all.iter().any(|c| c.id == id))
         .unwrap_or(true);
-    t.check(&format!("{label} disconnects"), gone.is_ok() && !listed, format!("{gone:?}"));
+    t.check(
+        &format!("{label} disconnects"),
+        gone.is_ok() && !listed,
+        format!("{gone:?}"),
+    );
 }
 
 fn tools(rig: &Rig, id: &str) -> Result<Vec<String>, String> {
@@ -158,8 +189,19 @@ fn tools(rig: &Rig, id: &str) -> Result<Vec<String>, String> {
         .map_err(|e| e.to_string())
 }
 
-fn custom_rows(rig: &Rig, page: &EngineWorkspace, row: &Connector, label: &str, server: &std::path::Path, t: &mut Tally) {
-    t.check(&format!("{label} asks for a URL or a command"), row.add("").is_none(), "");
+fn custom_rows(
+    rig: &Rig,
+    page: &EngineWorkspace,
+    row: &Connector,
+    label: &str,
+    server: &std::path::Path,
+    t: &mut Tally,
+) {
+    t.check(
+        &format!("{label} asks for a URL or a command"),
+        row.add("").is_none(),
+        "",
+    );
     let typed = format!("python3 {}", server.display());
     let add = row.add(&typed).unwrap();
     t.check(
@@ -171,7 +213,8 @@ fn custom_rows(rig: &Rig, page: &EngineWorkspace, row: &Connector, label: &str, 
         let listed = tools(rig, &c.id);
         t.check(
             &format!("{label} local tool server is ready with its tools"),
-            c.state == ConnectionState::Ready && listed.as_ref().is_ok_and(|names| names.len() == 2),
+            c.state == ConnectionState::Ready
+                && listed.as_ref().is_ok_and(|names| names.len() == 2),
             format!("{:?} {listed:?} {:?}", c.state, c.error),
         );
         disconnect(rig, page, &c.id, label, t);
@@ -191,7 +234,13 @@ fn custom_rows(rig: &Rig, page: &EngineWorkspace, row: &Connector, label: &str, 
         matches!(&closed.server, Server::Remote { .. }),
         "",
     );
-    if let Some(c) = connect(rig, page, closed, &format!("{label} (nothing serves the URL)"), t) {
+    if let Some(c) = connect(
+        rig,
+        page,
+        closed,
+        &format!("{label} (nothing serves the URL)"),
+        t,
+    ) {
         t.check(
             &format!("{label} a URL nothing serves is not ready"),
             c.state != ConnectionState::Ready,
@@ -202,7 +251,11 @@ fn custom_rows(rig: &Rig, page: &EngineWorkspace, row: &Connector, label: &str, 
 }
 
 fn token_row(rig: &Rig, page: &EngineWorkspace, row: &Connector, label: &str, t: &mut Tally) {
-    t.check(&format!("{label} asks for a token first"), row.add("").is_none(), "");
+    t.check(
+        &format!("{label} asks for a token first"),
+        row.add("").is_none(),
+        "",
+    );
     let name = format!("TOKEN_{}", row.key.to_uppercase().replace('-', "_"));
     let real = var(&name);
     let token = real.clone().unwrap_or_else(|| "not-a-real-token".into());
@@ -215,7 +268,12 @@ fn token_row(rig: &Rig, page: &EngineWorkspace, row: &Connector, label: &str, t:
         t.check(
             &format!("{label} with its token is ready with tools"),
             c.state == ConnectionState::Ready && listed.as_ref().is_ok_and(|n| !n.is_empty()),
-            format!("{:?} {} tools {:?}", c.state, listed.as_ref().map_or(0, Vec::len), c.error),
+            format!(
+                "{:?} {} tools {:?}",
+                c.state,
+                listed.as_ref().map_or(0, Vec::len),
+                c.error
+            ),
         );
     } else {
         t.check(
@@ -227,12 +285,22 @@ fn token_row(rig: &Rig, page: &EngineWorkspace, row: &Connector, label: &str, t:
     disconnect(rig, page, &c.id, label, t);
 }
 
-fn browser_row(rig: &Rig, page: &EngineWorkspace, row: &Connector, number: usize, label: &str, t: &mut Tally) {
+fn browser_row(
+    rig: &Rig,
+    page: &EngineWorkspace,
+    row: &Connector,
+    number: usize,
+    label: &str,
+    t: &mut Tally,
+) {
     let add = row.add("").unwrap();
     let Some(c) = connect(rig, page, add, label, t) else {
         return;
     };
-    let known = KNOWN.iter().find(|(n, _)| *n == number).map(|(_, issue)| *issue);
+    let known = KNOWN
+        .iter()
+        .find(|(n, _)| *n == number)
+        .map(|(_, issue)| *issue);
     let asks = c.state == ConnectionState::NeedsSignIn;
     let detail = format!("{:?} {:?}", c.state, c.error);
     match known {

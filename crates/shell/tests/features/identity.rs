@@ -44,7 +44,11 @@ fn onboarding_id_and_recovery_kit() {
     let backend = EngineBackend::new(rig.client(), settings(&rig), None);
 
     let accepted = rig.block_on(within(CALL, "accept terms", backend.accept_terms()));
-    t.check("terms accepted and kept", accepted.is_ok(), format!("{accepted:?}"));
+    t.check(
+        "terms accepted and kept",
+        accepted.is_ok(),
+        format!("{accepted:?}"),
+    );
 
     let account = rig
         .block_on(within(START, "create the ID", backend.create_account()))
@@ -55,7 +59,11 @@ fn onboarding_id_and_recovery_kit() {
         format!("made by this call: {}", account.created),
     );
     let again = rig
-        .block_on(within(CALL, "create the ID again", backend.create_account()))
+        .block_on(within(
+            CALL,
+            "create the ID again",
+            backend.create_account(),
+        ))
         .unwrap();
     t.check(
         "asking again keeps the same ID",
@@ -67,11 +75,16 @@ fn onboarding_id_and_recovery_kit() {
         .block_on(within(CALL, "recovery kit", backend.recovery_kit()))
         .unwrap();
     let words = kit.words.reveal().to_vec();
-    t.check("the recovery kit has 24 words", words.len() == 24, format!("{}", words.len()));
+    t.check(
+        "the recovery kit has 24 words",
+        words.len() == 24,
+        format!("{}", words.len()),
+    );
     t.check("the kit is for this ID", kit.id == account.id, "");
     t.check(
         "the kit document holds the ID and not the words",
-        kit.document.contains(&account.id) && !words.iter().all(|w| kit.document.contains(w.as_str())),
+        kit.document.contains(&account.id)
+            && !words.iter().all(|w| kit.document.contains(w.as_str())),
         format!("{} bytes", kit.document.len()),
     );
     let client = rig.client();
@@ -81,9 +94,13 @@ fn onboarding_id_and_recovery_kit() {
         refused.is_err(),
         format!("{:?}", refused.err()),
     );
-    let before = rig.block_on(within(CALL, "kit status", client.kit_status())).unwrap();
+    let before = rig
+        .block_on(within(CALL, "kit status", client.kit_status()))
+        .unwrap();
     let saved = rig.block_on(within(CALL, "kit saved", backend.kit_saved()));
-    let after = rig.block_on(within(CALL, "kit status", client.kit_status())).unwrap();
+    let after = rig
+        .block_on(within(CALL, "kit status", client.kit_status()))
+        .unwrap();
     t.check(
         "\u{201c}I saved it\u{201d} is recorded",
         saved.is_ok() && before.saved_at.is_none() && after.saved_at.is_some(),
@@ -98,7 +115,11 @@ fn onboarding_id_and_recovery_kit() {
         snapshots: false,
     };
     let finished = rig.block_on(within(CALL, "finish", backend.finish(choices)));
-    t.check("Finish keeps the choices", finished.is_ok(), format!("{finished:?}"));
+    t.check(
+        "Finish keeps the choices",
+        finished.is_ok(),
+        format!("{finished:?}"),
+    );
     drop(backend);
 
     // Quit and open again: the ID, the kit's state and the choices stay.
@@ -106,10 +127,22 @@ fn onboarding_id_and_recovery_kit() {
     rig.switch_to(capsule);
     rig.healthy();
     let client = rig.client();
-    let id = rig.block_on(within(CALL, "identity.get", client.identity())).unwrap();
-    t.check("the ID survives a restart", id.id == account.id && !id.created, "");
-    let status = rig.block_on(within(CALL, "kit status", client.kit_status())).unwrap();
-    t.check("the kit stays saved after a restart", status.saved_at.is_some(), "");
+    let id = rig
+        .block_on(within(CALL, "identity.get", client.identity()))
+        .unwrap();
+    t.check(
+        "the ID survives a restart",
+        id.id == account.id && !id.created,
+        "",
+    );
+    let status = rig
+        .block_on(within(CALL, "kit status", client.kit_status()))
+        .unwrap();
+    t.check(
+        "the kit stays saved after a restart",
+        status.saved_at.is_some(),
+        "",
+    );
     let kept = FileSettings::open(&rig.capsule).unwrap();
     let onboarding = kept.get("isonomic", "onboarding").unwrap_or_default();
     t.check(
@@ -119,7 +152,8 @@ fn onboarding_id_and_recovery_kit() {
     );
     t.check(
         "the accepted terms are read back",
-        kept.get("isonomic", "terms").is_some_and(|v| v["version"].is_string()),
+        kept.get("isonomic", "terms")
+            .is_some_and(|v| v["version"].is_string()),
         "",
     );
 
@@ -139,7 +173,11 @@ fn onboarding_id_and_recovery_kit() {
             replace_unused: true,
         }),
     ));
-    t.check("a kit with the wrong words is refused", bad.is_err(), format!("{:?}", bad.err()));
+    t.check(
+        "a kit with the wrong words is refused",
+        bad.is_err(),
+        format!("{:?}", bad.err()),
+    );
     let short = rig.block_on(within(
         CALL,
         "restore with 23 words",
@@ -161,14 +199,24 @@ fn onboarding_id_and_recovery_kit() {
     ));
     match restored {
         Ok(restored) => {
-            t.check("the kit restores the same ID", restored.id == account.id, &restored.note);
+            t.check(
+                "the kit restores the same ID",
+                restored.id == account.id,
+                &restored.note,
+            );
             t.check(
                 "a restore hands out new words",
                 restored.words.len() == 24 && restored.words.reveal() != words.as_slice(),
                 "",
             );
-            let id = rig.block_on(within(CALL, "identity.get", client.identity())).unwrap();
-            t.check("the restored ID is this computer's now", id.id == account.id, "");
+            let id = rig
+                .block_on(within(CALL, "identity.get", client.identity()))
+                .unwrap();
+            t.check(
+                "the restored ID is this computer's now",
+                id.id == account.id,
+                "",
+            );
         }
         Err(e) => {
             t.check("the kit restores the same ID", false, e.to_string());

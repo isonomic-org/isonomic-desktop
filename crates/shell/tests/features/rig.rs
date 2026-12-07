@@ -45,7 +45,7 @@ pub struct Rig {
     pub engine: PathBuf,
     pub bundle: PathBuf,
     link: Option<EngineLink>,
-    _dir: tempfile::TempDir,
+    dir: tempfile::TempDir,
     _one: MutexGuard<'static, ()>,
 }
 
@@ -54,7 +54,9 @@ impl Rig {
     /// when the engine is not configured.
     pub fn start(feature: &str) -> Option<Rig> {
         let Some((engine, bundle)) = programs() else {
-            eprintln!("[{feature}] skipped: ISONOMIC_E2E_ENGINE and ISONOMIC_E2E_BUNDLE are not set");
+            eprintln!(
+                "[{feature}] skipped: ISONOMIC_E2E_ENGINE and ISONOMIC_E2E_BUNDLE are not set"
+            );
             return None;
         };
         let one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
@@ -66,7 +68,7 @@ impl Rig {
             engine,
             bundle,
             link: None,
-            _dir: dir,
+            dir,
             _one: one,
         };
         rig.connect();
@@ -113,7 +115,11 @@ impl Rig {
     pub fn wait(&self, what: &str, limit: Duration, done: impl FnMut(&Live) -> bool) -> Duration {
         let started = Instant::now();
         let mut live = self.client().live();
-        let waited = self.block_on(async { tokio::time::timeout(limit, live.wait_for(done)).await.is_ok() });
+        let waited = self.block_on(async {
+            tokio::time::timeout(limit, live.wait_for(done))
+                .await
+                .is_ok()
+        });
         if !waited {
             let problem = self.link().problems().borrow().clone();
             panic!("timed out after {limit:?} waiting for {what}; the link says: {problem:?}");
@@ -158,22 +164,27 @@ impl Rig {
     /// find it.
     pub fn engine_pid(&self) -> Option<u32> {
         let engine = std::fs::canonicalize(&self.engine).ok()?;
-        procs().into_iter().find(|p| {
-            std::fs::canonicalize(format!("/proc/{}/exe", p.pid)).ok() == Some(engine.clone())
-                && p.environ
-                    .contains(&format!("ISONOMIC_CAPSULE_DIR={}", self.capsule.display()))
-        })
-        .map(|p| p.pid)
+        procs()
+            .into_iter()
+            .find(|p| {
+                std::fs::canonicalize(format!("/proc/{}/exe", p.pid)).ok() == Some(engine.clone())
+                    && p.environ
+                        .contains(&format!("ISONOMIC_CAPSULE_DIR={}", self.capsule.display()))
+            })
+            .map(|p| p.pid)
     }
 
-    /// Processes still running for this Capsule: the engine, or a service
-    /// that names the Capsule in its command line or environment.
+    /// Processes still running for this rig's Capsules: an engine, or a
+    /// service that names its scratch folder in its command line or
+    /// environment.
     pub fn leftovers(&self) -> Vec<u32> {
-        let capsule = self.capsule.display().to_string();
+        let capsule = self.dir.path().display().to_string();
         let me = std::process::id();
         procs()
             .into_iter()
-            .filter(|p| p.pid != me && (p.cmdline.contains(&capsule) || p.environ.contains(&capsule)))
+            .filter(|p| {
+                p.pid != me && (p.cmdline.contains(&capsule) || p.environ.contains(&capsule))
+            })
             .map(|p| p.pid)
             .collect()
     }
@@ -182,10 +193,35 @@ impl Rig {
 impl Drop for Rig {
     fn drop(&mut self) {
         let left = self.quit();
+        if let Some(dir) = var("LOGS") {
+            keep_logs(&self.capsule, Path::new(&dir));
+        }
         for pid in left {
-            let _ = std::process::Command::new("kill").args(["-9", &pid.to_string()]).status();
+            let _ = std::process::Command::new("kill")
+                .args(["-9", &pid.to_string()])
+                .status();
         }
     }
+}
+
+/// Copy a Capsule's logs to `dir`, for a report: `ISONOMIC_E2E_LOGS`.
+fn keep_logs(capsule: &Path, dir: &Path) {
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_millis());
+    let name = capsule
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("Capsule");
+    let into = dir.join(format!("{name}-{stamp}"));
+    let Ok(files) = std::fs::read_dir(capsule.join("logs")) else {
+        return;
+    };
+    let _ = std::fs::create_dir_all(&into);
+    for file in files.flatten() {
+        let _ = std::fs::copy(file.path(), into.join(file.file_name()));
+    }
+    eprintln!("logs kept in {}", into.display());
 }
 
 /// A Capsule directory marked as scratch, so the engine keeps the ID's keys
@@ -193,7 +229,11 @@ impl Drop for Rig {
 fn scratch_capsule(parent: &Path, name: &str) -> PathBuf {
     let capsule = parent.join(name);
     std::fs::create_dir_all(&capsule).unwrap();
-    std::fs::write(capsule.join("capsule.json"), "{\"format\": 1, \"scratch\": true}\n").unwrap();
+    std::fs::write(
+        capsule.join("capsule.json"),
+        "{\"format\": 1, \"scratch\": true}\n",
+    )
+    .unwrap();
     capsule
 }
 

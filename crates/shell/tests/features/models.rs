@@ -27,6 +27,14 @@ use crate::rig::{var, within, Rig, Tally, CALL};
 
 /// Entries whose failure is filed, by catalogue number.
 const KNOWN: &[(usize, &str)] = &[(27, "isonomic-inference#56")];
+/// Entries whose stopped turn cannot be continued, filed, by number.
+const KNOWN_CONTINUE: &[(usize, &str)] =
+    &[(21, "isonomic-capsule#116"), (20, "isonomic-capsule#120")];
+
+/// The model's reasoning leaking into the reply shows as its closing tag.
+fn leaks_reasoning(text: &str) -> bool {
+    text.contains("</think>")
+}
 
 /// One large model's download, on a slow line.
 const DOWNLOAD: Duration = Duration::from_secs(3600);
@@ -41,7 +49,9 @@ fn models_page_install_and_chat_on_every_chosen_entry() {
     let mut t = Tally::new("models");
     rig.healthy();
     let page = EngineWorkspace::new(rig.client());
-    let catalog = rig.block_on(within(CALL, "catalogue", page.catalogue())).unwrap();
+    let catalog = rig
+        .block_on(within(CALL, "catalogue", page.catalogue()))
+        .unwrap();
     let rows = catalog.models.clone();
     let fitting = rows.iter().filter(|m| m.fits).count();
     t.check(
@@ -49,10 +59,16 @@ fn models_page_install_and_chat_on_every_chosen_entry() {
         !rows.is_empty(),
         format!("{} entries, {fitting} fit this machine", rows.len()),
     );
-    t.check("its tabs are the kinds it has", !catalog.tabs().is_empty(), catalog.tabs().join(", "));
+    t.check(
+        "its tabs are the kinds it has",
+        !catalog.tabs().is_empty(),
+        catalog.tabs().join(", "),
+    );
     t.check(
         "a row that does not fit says why",
-        rows.iter().filter(|m| !m.fits).all(|m| !m.reason().is_empty()),
+        rows.iter()
+            .filter(|m| !m.fits)
+            .all(|m| !m.reason().is_empty()),
         "",
     );
     t.check(
@@ -63,22 +79,36 @@ fn models_page_install_and_chat_on_every_chosen_entry() {
     let refused: Vec<_> = rig.block_on(page.download("no-such-model").collect());
     t.check(
         "downloading a model not in the catalogue is refused",
-        refused.iter().any(|step| step.is_err() || step.as_ref().is_ok_and(|p| p.outcome != Some(DownloadOutcome::Installed))),
+        refused.iter().any(|step| {
+            step.is_err()
+                || step
+                    .as_ref()
+                    .is_ok_and(|p| p.outcome != Some(DownloadOutcome::Installed))
+        }),
         format!("{:?}", refused.last()),
     );
     let removed = rig.block_on(within(CALL, "remove", page.remove_model("no-such-model")));
-    t.check("removing a model not installed is refused", removed.is_err(), "");
+    t.check(
+        "removing a model not installed is refused",
+        removed.is_err(),
+        "",
+    );
 
     let client = rig.client();
-    let app = client.scoped(rig.block_on(client.grant(chat_like("com.isonomic.features.chat"))).unwrap());
+    let app = client.scoped(
+        rig.block_on(client.grant(chat_like("com.isonomic.features.chat")))
+            .unwrap(),
+    );
     let chosen = chosen(&rows);
     if chosen.is_empty() {
-        t.skip("model downloads, answers and Chat turns", "ISONOMIC_E2E_MODELS is not set");
+        t.skip(
+            "model downloads, answers and Chat turns",
+            "ISONOMIC_E2E_MODELS is not set",
+        );
     }
     if let Some(first) = chosen.first() {
         cancelled_download(&rig, &page, first, &mut t);
     }
-    let mut stopped_once = false;
     for (number, model) in chosen {
         let label = format!("#{number} {}", model.id);
         if !model.fits {
@@ -97,26 +127,54 @@ fn models_page_install_and_chat_on_every_chosen_entry() {
             }
             last
         }));
-        let installed = matches!(&outcome, Some(Ok(p)) if p.outcome == Some(DownloadOutcome::Installed));
-        if !t.check(&format!("{label} downloads"), installed, format!("{:?} {outcome:?}", started.elapsed())) {
+        let installed =
+            matches!(&outcome, Some(Ok(p)) if p.outcome == Some(DownloadOutcome::Installed));
+        if !t.check(
+            &format!("{label} downloads"),
+            installed,
+            format!("{:?} {outcome:?}", started.elapsed()),
+        ) {
             continue;
         }
         let is_listed = listed(&rig, &page, &model.id);
-        t.check(&format!("{label} is listed installed"), is_listed == Some(true), "");
+        t.check(
+            &format!("{label} is listed installed"),
+            is_listed == Some(true),
+            "",
+        );
         if model.kind == "Embeddings" {
             let vectors = rig.block_on(within(
                 ANSWER,
                 "embed",
-                app.models().embed(Some(&model.id), vec!["one".into(), "two".into()]),
+                app.models()
+                    .embed(Some(&model.id), vec!["one".into(), "two".into()]),
             ));
-            let ok = vectors.as_ref().is_ok_and(|v| v.len() == 2 && !v[0].is_empty() && v[0].len() == v[1].len());
-            let dims = vectors.as_ref().map_or(0, |v| v.first().map_or(0, Vec::len));
-            t.check(&format!("{label} embeds"), ok, format!("{dims} dimensions {:?}", vectors.err()));
+            let ok = vectors
+                .as_ref()
+                .is_ok_and(|v| v.len() == 2 && !v[0].is_empty() && v[0].len() == v[1].len());
+            let dims = vectors
+                .as_ref()
+                .map_or(0, |v| v.first().map_or(0, Vec::len));
+            t.check(
+                &format!("{label} embeds"),
+                ok,
+                format!("{dims} dimensions {:?}", vectors.err()),
+            );
         } else {
-            let known = KNOWN.iter().find(|(n, _)| *n == number).map(|(_, issue)| *issue);
+            let known = KNOWN
+                .iter()
+                .find(|(n, _)| *n == number)
+                .map(|(_, issue)| *issue);
             let answered = answer(&rig, &app, &model.id, &label, known, &mut t);
-            chat_turn(&rig, &app, &model.id, &label, answered && !stopped_once, known, &mut t);
-            stopped_once |= answered;
+            chat_turn(
+                &rig,
+                &app,
+                &model.id,
+                &label,
+                (number, answered),
+                known,
+                &mut t,
+            );
         }
         let gone = rig.block_on(within(CALL, "remove", page.remove_model(&model.id)));
         let listed = listed(&rig, &page, &model.id);
@@ -158,12 +216,23 @@ fn chosen(rows: &[Model]) -> Vec<(usize, Model)> {
 }
 
 fn listed(rig: &Rig, page: &EngineWorkspace, id: &str) -> Option<bool> {
-    let catalog = rig.block_on(within(CALL, "catalogue", page.catalogue())).ok()?;
-    catalog.models.iter().find(|m| m.id == id).map(|m| m.installed)
+    let catalog = rig
+        .block_on(within(CALL, "catalogue", page.catalogue()))
+        .ok()?;
+    catalog
+        .models
+        .iter()
+        .find(|m| m.id == id)
+        .map(|m| m.installed)
 }
 
 /// A download stopped at its first progress leaves the model not installed.
-fn cancelled_download(rig: &Rig, page: &EngineWorkspace, (_, model): &(usize, Model), t: &mut Tally) {
+fn cancelled_download(
+    rig: &Rig,
+    page: &EngineWorkspace,
+    (_, model): &(usize, Model),
+    t: &mut Tally,
+) {
     let client = rig.client();
     let result = rig.block_on(within(DOWNLOAD, "cancel", async {
         let mut steps = page.download(&model.id);
@@ -189,19 +258,34 @@ fn cancelled_download(rig: &Rig, page: &EngineWorkspace, (_, model): &(usize, Mo
 }
 
 /// One question straight to the model, as an app asks it.
-fn answer(rig: &Rig, app: &AppClient, id: &str, label: &str, known: Option<&str>, t: &mut Tally) -> bool {
+fn answer(
+    rig: &Rig,
+    app: &AppClient,
+    id: &str,
+    label: &str,
+    known: Option<&str>,
+    t: &mut Tally,
+) -> bool {
     let started = Instant::now();
     let request = StreamRequest {
         model: Some(id.to_owned()),
-        messages: vec![Message::user("What is the capital of France? Answer in one word.")],
+        messages: vec![Message::user(
+            "What is the capital of France? Answer in one word.",
+        )],
         max_tokens: Some(512),
         ..Default::default()
     };
     let text = rig.block_on(within(ANSWER, "models.stream", async {
         app.models().stream(request).await?.text().await
     }));
-    let ok = text.as_ref().is_ok_and(|text| text.to_lowercase().contains("paris"));
-    let detail = format!("{:?}: {:?}", started.elapsed(), text.map(|s| s.chars().take(80).collect::<String>()));
+    let ok = text
+        .as_ref()
+        .is_ok_and(|text| text.to_lowercase().contains("paris"));
+    let detail = format!(
+        "{:?}: {:?}",
+        started.elapsed(),
+        text.map(|s| s.chars().take(80).collect::<String>())
+    );
     verdict(t, &format!("{label} answers"), known, ok, detail);
     ok
 }
@@ -216,9 +300,17 @@ fn verdict(t: &mut Tally, check: &str, known: Option<&str>, ok: bool, detail: St
     }
 }
 
-/// A Chat turn on this model; on the first, stop at its first text and
-/// continue it, as Chat's Stop and Continue do.
-fn chat_turn(rig: &Rig, app: &AppClient, id: &str, label: &str, stop: bool, known: Option<&str>, t: &mut Tally) {
+/// A Chat turn on this model; then, when the model answers, a second turn
+/// stopped at its first text and continued, as Chat's Stop and Continue do.
+fn chat_turn(
+    rig: &Rig,
+    app: &AppClient,
+    id: &str,
+    label: &str,
+    (number, stop): (usize, bool),
+    known: Option<&str>,
+    t: &mut Tally,
+) {
     let agents = app.agents();
     let request = CreateSession {
         preset: PresetId::new("chat"),
@@ -235,41 +327,62 @@ fn chat_turn(rig: &Rig, app: &AppClient, id: &str, label: &str, stop: bool, know
     };
     let mut stream = rig.block_on(agents.subscribe(&session, 0)).unwrap();
     let started = Instant::now();
-    rig.block_on(agents.send_text(&session, "What is 2 + 3? Answer with the number only."))
-        .unwrap();
-    let (text, end) = rig.block_on(turn(app, &session, &mut stream, stop));
-    if stop {
-        t.check(
-            "Stop ends a Chat turn at its first text",
-            end.is_some(),
-            format!("{end:?}"),
-        );
-        rig.block_on(agents.continue_reply(&session)).unwrap();
-        let (more, end) = rig.block_on(turn(app, &session, &mut stream, false));
-        t.check(
-            "Continue finishes the stopped turn",
-            end.as_deref() == Some("done") && (text.clone() + &more).contains('5'),
-            format!("{end:?}"),
-        );
-    } else {
-        let ok = end.as_deref() == Some("done") && text.contains('5');
-        let detail = format!("{:?} {end:?}: {:?}", started.elapsed(), text.chars().take(80).collect::<String>());
-        verdict(t, &format!("{label} Chat turn"), known, ok, detail);
+    rig.block_on(agents.send_text(&session, PROMPT)).unwrap();
+    let (text, end, why) = rig.block_on(turn(app, &session, &mut stream, false));
+    let ok = end.as_deref() == Some("done") && text.contains('5') && !leaks_reasoning(&text);
+    let detail = format!(
+        "{:?} {end:?}: {:?}{why}",
+        started.elapsed(),
+        text.chars().take(80).collect::<String>()
+    );
+    verdict(t, &format!("{label} Chat turn"), known, ok, detail);
+    if !stop || !ok {
+        return;
     }
+    // A second turn in the same session, stopped at its first text, then
+    // continued.
+    rig.block_on(agents.send_text(&session, PROMPT)).unwrap();
+    let (text, end, why) = rig.block_on(turn(app, &session, &mut stream, true));
+    t.check(
+        &format!("{label} Stop ends a Chat turn at its first text"),
+        end.is_some(),
+        format!("{end:?}{why}"),
+    );
+    rig.block_on(agents.continue_reply(&session)).unwrap();
+    let (more, end, why) = rig.block_on(turn(app, &session, &mut stream, false));
+    let continued = KNOWN_CONTINUE
+        .iter()
+        .find(|(n, _)| *n == number)
+        .map(|(_, issue)| *issue);
+    verdict(
+        t,
+        &format!("{label} Continue finishes the stopped turn"),
+        continued,
+        end.as_deref() == Some("done")
+            && (text.clone() + &more).contains('5')
+            && !leaks_reasoning(&more),
+        format!(
+            "{end:?}{why}: kept {text:?}, then {:?}",
+            more.chars().take(160).collect::<String>()
+        ),
+    );
 }
 
-/// The turn's text and how it ended (`turn.end`'s `stop`).
+const PROMPT: &str = "What is 2 + 3? Answer with the number only.";
+
+/// The turn's text, how it ended (`turn.end`'s `stop`), and, when it did
+/// not end `done`, the end event as written.
 async fn turn(
     app: &AppClient,
     session: &isonomic_proto::agents::SessionId,
     stream: &mut isonomic_client::SessionStream,
     stop_at_first: bool,
-) -> (String, Option<String>) {
+) -> (String, Option<String>, String) {
     let mut text = String::new();
     let mut stopped = false;
     loop {
         let Ok(Some(next)) = tokio::time::timeout(ANSWER, stream.next()).await else {
-            return (text, None);
+            return (text, None, " (no update)".into());
         };
         match next {
             SessionUpdate::Delta(_) if stop_at_first && !stopped => {
@@ -280,17 +393,28 @@ async fn turn(
                 let value = serde_json::to_value(&*event).unwrap_or_default();
                 match value["type"].as_str() {
                     Some("assistant") => {
+                        // The reply's own text; reasoning parts are not the reply.
                         for part in value["content"].as_array().into_iter().flatten() {
-                            text.push_str(part["text"].as_str().unwrap_or(""));
+                            if std::env::var_os("ISONOMIC_E2E_SHOW_PARTS").is_some() {
+                                eprintln!("part {}", part["type"]);
+                            }
+                            if part["type"] == "text" {
+                                text.push_str(part["text"].as_str().unwrap_or(""));
+                            }
                         }
                     }
                     Some("turn.end") => {
-                        return (text, value["stop"].as_str().map(str::to_owned));
+                        let stop = value["stop"].as_str().map(str::to_owned);
+                        let why = match stop.as_deref() {
+                            Some("done") | Some("cancelled") => String::new(),
+                            _ => format!(" {value}"),
+                        };
+                        return (text, stop, why);
                     }
                     _ => {}
                 }
             }
-            SessionUpdate::Ended(_) => return (text, None),
+            SessionUpdate::Ended(why) => return (text, None, format!(" ended: {why:?}")),
             _ => {}
         }
     }

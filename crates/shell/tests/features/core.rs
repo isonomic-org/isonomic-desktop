@@ -20,10 +20,18 @@ fn engine_link_status_logs_and_quit() {
     let mut t = Tally::new("core");
     let started = Instant::now();
     let took = rig.wait("the engine to answer", START, |live| live.connected);
-    t.check("the link starts the engine and connects", true, format!("{took:?}"));
+    t.check(
+        "the link starts the engine and connects",
+        true,
+        format!("{took:?}"),
+    );
     let live = rig.client().live().borrow().clone();
     t.check("welcome names the engine", live.engine.is_some(), "");
-    t.check("welcome names the session schema", live.schema.is_some(), "");
+    t.check(
+        "welcome names the session schema",
+        live.schema.is_some(),
+        "",
+    );
 
     rig.healthy();
     t.check(
@@ -32,7 +40,9 @@ fn engine_link_status_logs_and_quit() {
         format!("{:?} from start", started.elapsed()),
     );
     let client = rig.client();
-    let status = rig.block_on(within(CALL, "system.status", client.status())).unwrap();
+    let status = rig
+        .block_on(within(CALL, "system.status", client.status()))
+        .unwrap();
     let names: Vec<&str> = status.services.iter().map(|s| s.name.as_str()).collect();
     t.check(
         "status lists the services, aggregate healthy",
@@ -49,16 +59,26 @@ fn engine_link_status_logs_and_quit() {
         rig.link().problems().borrow().is_none(),
         "",
     );
-    let profile = rig.block_on(within(CALL, "system.profile", client.profile())).unwrap();
+    let profile = rig
+        .block_on(within(CALL, "system.profile", client.profile()))
+        .unwrap();
     t.check(
         "the hardware profile",
         profile.total_memory_bytes > 0 && !profile.profile.is_empty(),
-        format!("{} with {} GB", profile.profile, profile.total_memory_bytes >> 30),
+        format!(
+            "{} with {} GB",
+            profile.profile,
+            profile.total_memory_bytes >> 30
+        ),
     );
 
     // The Home tab opens a service's logs, and offers Retry.
     for service in &status.services {
-        let lines = rig.block_on(within(CALL, "system.logs", client.logs(&service.name, Some(50))));
+        let lines = rig.block_on(within(
+            CALL,
+            "system.logs",
+            client.logs(&service.name, Some(50)),
+        ));
         t.check(
             &format!("logs of {}", service.name),
             lines.is_ok(),
@@ -76,17 +96,32 @@ fn engine_link_status_logs_and_quit() {
             retried.is_ok(),
             format!("{retried:?}"),
         );
-        let unknown = rig.block_on(within(CALL, "system.logs", client.logs("no-such-service", None)));
-        t.check("logs of a service that does not exist are refused", unknown.is_err(), "");
+        let unknown = rig.block_on(within(
+            CALL,
+            "system.logs",
+            client.logs("no-such-service", None),
+        ));
+        t.check(
+            "logs of a service that does not exist are refused",
+            unknown.is_err(),
+            "",
+        );
     }
 
     // A crashed engine: the link starts it again, nothing is lost.
-    let id = rig.block_on(within(CALL, "identity.get", client.identity())).unwrap().id;
+    let id = rig
+        .block_on(within(CALL, "identity.get", client.identity()))
+        .unwrap()
+        .id;
     if can_see_processes() {
         match rig.engine_pid() {
             Some(pid) => {
-                let _ = std::process::Command::new("kill").args(["-9", &pid.to_string()]).status();
-                rig.wait("the link to see the engine gone", START, |live| !live.connected);
+                let _ = std::process::Command::new("kill")
+                    .args(["-9", &pid.to_string()])
+                    .status();
+                rig.wait("the link to see the engine gone", START, |live| {
+                    !live.connected
+                });
                 let back = Instant::now();
                 rig.healthy();
                 t.check(
@@ -94,23 +129,41 @@ fn engine_link_status_logs_and_quit() {
                     true,
                     format!("{:?}", back.elapsed()),
                 );
-                let again = rig.block_on(within(CALL, "identity.get", client.identity())).unwrap();
-                t.check("the same ID after the crash", again.id == id && !again.created, "");
+                let again = rig
+                    .block_on(within(CALL, "identity.get", client.identity()))
+                    .unwrap();
+                t.check(
+                    "the same ID after the crash",
+                    again.id == id && !again.created,
+                    "",
+                );
             }
             None => {
-                t.check("the engine's process is found", false, "no process for this Capsule");
+                t.check(
+                    "the engine's process is found",
+                    false,
+                    "no process for this Capsule",
+                );
             }
         }
     } else {
-        t.skip("a killed engine is started again", "this system's process table is not readable");
+        t.skip(
+            "a killed engine is started again",
+            "this system's process table is not readable",
+        );
     }
 
     // A second link to the same Capsule finds the running engine.
     let config = LinkConfig::from_environment().unwrap();
     let second = EngineLink::start(config, None).unwrap();
     let mut live = second.client().live();
-    let joined = rig.block_on(async { tokio::time::timeout(CALL, live.wait_for(|l| l.connected)).await });
-    t.check("a second launch connects to the running engine", joined.is_ok(), "");
+    let joined =
+        rig.block_on(async { tokio::time::timeout(CALL, live.wait_for(|l| l.connected)).await });
+    t.check(
+        "a second launch connects to the running engine",
+        joined.is_ok(),
+        "",
+    );
     drop(second);
 
     let left = rig.quit();
@@ -128,7 +181,10 @@ fn an_engine_that_cannot_start_says_why() {
         return;
     };
     let mut t = Tally::new("core");
-    // Use the rig only for its lock and a scratch directory: no engine here.
+    // The rig's own engine answers first: a link that has not connected yet
+    // starts its engine again later, with whatever environment is current.
+    rig.healthy();
+    // A second link, to its own Capsule, with no engine where it looks.
     let missing = rig.capsule.parent().unwrap().join("no-engine-here");
     let capsule = rig.sibling("Unstartable");
     std::env::set_var("ISONOMIC_CAPSULE_DIR", &capsule);
@@ -136,10 +192,9 @@ fn an_engine_that_cannot_start_says_why() {
     let config = LinkConfig::from_environment().unwrap();
     let link = EngineLink::start(config, None).unwrap();
     let mut problems = link.problems();
-    let said = rig.block_on(async { tokio::time::timeout(
-        Duration::from_secs(20),
-        problems.wait_for(|p| p.is_some()),
-    ).await });
+    let said = rig.block_on(async {
+        tokio::time::timeout(Duration::from_secs(20), problems.wait_for(|p| p.is_some())).await
+    });
     let text = said
         .ok()
         .and_then(|p| p.ok().map(|p| p.clone().unwrap_or_default()))

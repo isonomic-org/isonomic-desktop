@@ -45,7 +45,11 @@ fn an_app_granted_and_kept_to_its_own() {
     rig.healthy();
     let client = rig.client();
     let token = rig
-        .block_on(within(CALL, "grant", client.grant(chat_like("com.isonomic.features"))))
+        .block_on(within(
+            CALL,
+            "grant",
+            client.grant(chat_like("com.isonomic.features")),
+        ))
         .unwrap();
     let app = client.scoped(token);
     t.check("an app is granted from its manifest", true, "");
@@ -55,42 +59,78 @@ fn an_app_granted_and_kept_to_its_own() {
         "CREATE TABLE IF NOT EXISTS notes (id INT PRIMARY KEY, body TEXT)",
         vec![],
     ));
-    t.check("a table in its own schema", made.is_ok(), format!("{made:?}"));
-    let mut live = rig.block_on(sql.live("SELECT body FROM notes ORDER BY id", vec![])).unwrap();
+    t.check(
+        "a table in its own schema",
+        made.is_ok(),
+        format!("{made:?}"),
+    );
+    let mut live = rig
+        .block_on(sql.live("SELECT body FROM notes ORDER BY id", vec![]))
+        .unwrap();
     let wrote = rig.block_on(sql.execute(
         "INSERT INTO notes (id, body) VALUES ($1, $2)",
         vec![SqlValue::Int(1), SqlValue::Text("first".into())],
     ));
-    t.check("a row written", wrote.as_ref().is_ok_and(|n| *n == 1), format!("{wrote:?}"));
-    let read = rig.block_on(sql.query("SELECT body FROM notes", vec![])).unwrap();
-    t.check("the row read back", format!("{:?}", read).contains("first"), "");
-    let seen = rig.block_on(async { tokio::time::timeout(Duration::from_secs(10), async {
-        loop {
-            match live.changed().await {
-                Some(rows) if format!("{rows:?}").contains("first") => return true,
-                Some(_) => continue,
-                None => return false,
+    t.check(
+        "a row written",
+        wrote.as_ref().is_ok_and(|n| *n == 1),
+        format!("{wrote:?}"),
+    );
+    let read = rig
+        .block_on(sql.query("SELECT body FROM notes", vec![]))
+        .unwrap();
+    t.check(
+        "the row read back",
+        format!("{:?}", read).contains("first"),
+        "",
+    );
+    let seen = rig.block_on(async {
+        tokio::time::timeout(Duration::from_secs(10), async {
+            loop {
+                match live.changed().await {
+                    Some(rows) if format!("{rows:?}").contains("first") => return true,
+                    Some(_) => continue,
+                    None => return false,
+                }
             }
-        }
-    }).await });
+        })
+        .await
+    });
     t.check("a live query sees the new row", seen.unwrap_or(false), "");
     let other = app.sql().in_schema("someone_else");
     let refused = rig.block_on(other.query("SELECT 1", vec![]));
     t.check("another app's schema is refused", refused.is_err(), "");
-    let injected = rig.block_on(sql.query("SELECT body FROM notes WHERE body = $1", vec![SqlValue::Text("x' OR '1'='1".into())]));
+    let injected = rig.block_on(sql.query(
+        "SELECT body FROM notes WHERE body = $1",
+        vec![SqlValue::Text("x' OR '1'='1".into())],
+    ));
     t.check(
         "a parameter is a value, never SQL",
-        injected.as_ref().is_ok_and(|rows| !format!("{rows:?}").contains("first")),
+        injected
+            .as_ref()
+            .is_ok_and(|rows| !format!("{rows:?}").contains("first")),
         "",
     );
 
     let bytes: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
-    let blob = rig.block_on(within(CALL, "blob put", app.blobs().put("application/octet-stream", &bytes)));
+    let blob = rig.block_on(within(
+        CALL,
+        "blob put",
+        app.blobs().put("application/octet-stream", &bytes),
+    ));
     match blob {
         Ok(info) => {
             let back = rig.block_on(within(CALL, "blob get", app.blobs().get(&info.handle)));
-            t.check("a 300 KB blob round-trips", back.as_ref().is_ok_and(|(_, b)| *b == bytes), "");
-            let gone = rig.block_on(within(CALL, "blob delete", app.blobs().delete(&info.handle)));
+            t.check(
+                "a 300 KB blob round-trips",
+                back.as_ref().is_ok_and(|(_, b)| *b == bytes),
+                "",
+            );
+            let gone = rig.block_on(within(
+                CALL,
+                "blob delete",
+                app.blobs().delete(&info.handle),
+            ));
             let after = rig.block_on(within(CALL, "blob get", app.blobs().get(&info.handle)));
             t.check("a deleted blob is gone", gone.is_ok() && after.is_err(), "");
         }
@@ -101,8 +141,10 @@ fn an_app_granted_and_kept_to_its_own() {
 
     let events = app.events();
     let mut inbox = rig.block_on(events.subscribe(&["features.ping"])).unwrap();
-    let sent = rig.block_on(events.publish("features.ping", serde_json::json!({"n": 1}).into(), None));
-    let got = rig.block_on(async { tokio::time::timeout(Duration::from_secs(10), inbox.next()).await });
+    let sent =
+        rig.block_on(events.publish("features.ping", serde_json::json!({"n": 1}).into(), None));
+    let got =
+        rig.block_on(async { tokio::time::timeout(Duration::from_secs(10), inbox.next()).await });
     t.check(
         "an event reaches its subscriber",
         sent.is_ok() && got.as_ref().is_ok_and(|e| e.is_some()),
@@ -117,7 +159,11 @@ fn an_app_granted_and_kept_to_its_own() {
         format!("{}", presets.as_ref().map_or(0, Vec::len)),
     );
     if let Some(preset) = presets.ok().and_then(|p| p.first().cloned()) {
-        let session = rig.block_on(within(CALL, "create", agents.create(&preset.reference.id.to_string())));
+        let session = rig.block_on(within(
+            CALL,
+            "create",
+            agents.create(&preset.reference.id.to_string()),
+        ));
         if let Ok(session) = session {
             let renamed = rig.block_on(agents.rename(&session, "Renamed"));
             let opened = rig.block_on(agents.open(&session));
@@ -156,7 +202,11 @@ fn an_app_granted_and_kept_to_its_own() {
         id: "not an id".into(),
         ..chat_like("x")
     }));
-    t.check("a manifest with a malformed id is refused", bad.is_err(), "");
+    t.check(
+        "a manifest with a malformed id is refused",
+        bad.is_err(),
+        "",
+    );
     t.finish();
 }
 

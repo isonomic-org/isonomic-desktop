@@ -1,140 +1,99 @@
 # Feature coverage against the real engine
 
-The window's features, run end to end through the SDK against the real engine: its bundled services, the model library's whole catalogue, and every row of the connector table. Measured on 2026-12-07. The newest entry in [status.md](status.md) summarises it.
+Every feature of the window, from the code and the specs, and how each is checked end to end against the real engine and its bundled services. The tests are in `crates/shell/tests/features/` and run with `cargo xtask features`; the newest entry in [status.md](status.md) gives the latest run.
 
-## What ran
+## How it runs
 
-- **Machine:** Linux arm64, 8 cores, 31 GB of memory, no screen (a virtual display for the window), an ordinary user. Toolchain stable 1.100.1.
-- **This repository:** main at b4b3b2e, with `isonomic-sdk` ff492ce (`SDK_REF`), `isonomic-chat` and `isonomic-ui` at their pins.
-- **The engine:** `isonomic-capsule` main at 773817d, built with its own pins (SDK acacbbb, UI 6e0c4a5, `isonomic-inference` 6f71866, `isonomic-id` d39a507). A release build, except where noted.
-- **Services:** the engine declares no Linux arm64 programs (isonomic-capsule#111), so its services folder was staged by hand from each project's own arm64 release: the database (sha256 equal to the release's published one), the vector store, the model server (release b12387), and the cache built from its pinned source.
-- **Each run:** a new scratch Capsule (`"scratch": true`, keys kept in memory), the engine started by `engine-link` because nothing listened, and stopped by Quit.
-- **The driver:** a scratch program outside this repository that calls the window's own crates: `engine_link::EngineLink`, `shell::workspace::engine::EngineWorkspace` (the Models page and the connector rows), `shell::onboarding::engine::EngineBackend` (onboarding), `shell::connectors::CONNECTORS`, and the SDK client with Chat's manifest. Then the window binary itself, through its self-check.
+- **The suite:** `cargo test -p shell --test features`, one test per area. Each test makes a new scratch Capsule (`"scratch": true`, the ID's keys kept in memory), starts the engine through `engine_link::EngineLink` because nothing listens, as the window does, and quits it at the end. Tests run one at a time.
+- **Through the window's own code:** `engine-link` (start, reconnect, problems, settings), `shell::onboarding::engine::EngineBackend` (onboarding), `shell::workspace::engine::EngineWorkspace` (the Models page and the connection rows), `shell::connectors::CONNECTORS` (the connector table), `shell::downloads`; the SDK client for the app host and Chat's sessions; the SDK's conformance crate for the wire contract.
+- **Skipped** unless `ISONOMIC_E2E_ENGINE` and `ISONOMIC_E2E_BUNDLE` are set, so `cargo test` in CI only builds it. `cargo xtask features` builds the engine from `../isonomic-capsule` for release, fetches or takes its services, and runs the suite.
+- **More, by choice:** `ISONOMIC_E2E_MODELS` (`smallest`, `fits`, or catalogue numbers or ids, comma separated); `ISONOMIC_E2E_NETWORK=1` for the connector rows on the internet; `ISONOMIC_E2E_TOKEN_<KEY>` for a token row's real token; `ISONOMIC_E2E_LOGS=<dir>` keeps each Capsule's logs; `ISONOMIC_E2E_STRICT=1` fails on known failures too.
+- **Each check prints one line:** `[area] check: PASS`, `FAIL`, `KNOWN` (fails, with its open issue named) or `SKIP` (and why). A FAIL fails the test.
 
-## Results
+## The features
 
-| Pass | Checks | Pass | Fail | Not run |
+"E2E" is covered end to end here against the real engine. "Views" is covered by the window's own view and unit tests against the SDK's testkit, with nothing of it reaching the engine. "No" is not covered, and why.
+
+| # | Feature | Where in the code | Covered | Test |
 | --- | --- | --- | --- | --- |
-| Window, engine link and services (core) | 28 | 27 | 1 | 0 |
-| SDK conformance, the window's pin, real engine | 40 | 34 | 6 | 0 |
-| Connector table | 66 | 65 | 1 | 2 rows |
-| Model catalogue | 114 | 112 | 2 | 12 entries |
-| The window binary's self-check | 12 | 11 | 1 | 0 |
-| **Total** | **260** | **249** | **11** | |
+| 1 | The engine started when nothing listens, then connected | `engine-link` | E2E | `core` |
+| 2 | Core services healthy; status with cold start; the hardware profile | `engine-link`, `home` | E2E | `core` |
+| 3 | Home tab: each service's state | `home` | E2E (data), Views | `core` |
+| 4 | Logs view: a service's last lines; an unknown service refused | `logs` | E2E | `core` |
+| 5 | Logs view: Retry | `logs` | E2E, KNOWN | `core` (isonomic-capsule#112) |
+| 6 | Problems: an engine that cannot start is reported in plain words | `engine-link::problems` | E2E | `core` |
+| 7 | Engine crash: started again, the same ID, nothing lost | `engine-link` | E2E | `core` |
+| 8 | Second launch joins the running engine | `engine-link` | E2E | `core` |
+| 9 | Quit stops the engine and every service; nothing left running | `lifecycle` | E2E | `core` |
+| 10 | Onboarding: the terms accepted and kept | `onboarding::engine` | E2E | `identity` |
+| 11 | The Isonomic ID: made, the same when asked again, kept after a restart | `onboarding::engine`, `first_run` | E2E | `identity` |
+| 12 | Recovery kit: 24 words, the document without the words, refused unless the person asked | `onboarding::kit` | E2E | `identity` |
+| 13 | Recovery kit: "I saved it" recorded and kept after a restart | `onboarding::kit` | E2E | `identity` |
+| 14 | Recovery kit: restore on another computer; wrong or missing words refused; new words handed out | engine (no window screen yet) | E2E | `identity` |
+| 15 | Onboarding's choices kept at Finish and read back after a restart | `onboarding::engine` | E2E | `identity` |
+| 16 | First run: memory check, recommended model, its download | `first_run`, `downloads` | E2E | `models`, the window's self-check |
+| 17 | Models page: catalogue rows, tabs, fit reasons, one recommended | `workspace` | E2E | `models` |
+| 18 | Model install: download, listed installed, removed; cancel part way; unknown model refused | `workspace`, `downloads` | E2E | `models` |
+| 19 | Inference: every catalogue chat entry that fits answers a question | gateway through the SDK | E2E | `models` |
+| 20 | Embeddings: every catalogue embeddings entry that fits | gateway through the SDK | E2E | `models` |
+| 21 | Chat: a turn on each chat entry; Stop at the first text, then Continue | Chat's sessions | E2E | `models` |
+| 22 | Chat in the window: composer, send, stop and continue, sidebar and next-chat keys | the window binary | E2E | the window's self-check |
+| 23 | Links: `isonomic://chat/home` opens Chat | the window binary | E2E | the window's self-check |
+| 24 | Tool servers, coming-soon rows: no connect offered | `connectors` | E2E | `connectors` |
+| 25 | Tool servers, browser sign-in rows: ask to sign in; sign-in opens the provider's page | `connectors`, `workspace` | E2E (to the page) | `connectors` |
+| 26 | Tool servers, token rows: refused without a token; a fake one not ready; a real one ready with tools | `connectors`, `workspace` | E2E | `connectors` |
+| 27 | Tool servers, a row served by an app on this computer: an error when nothing serves | `connectors` | E2E | `connectors` |
+| 28 | Custom server: a command, a missing command, a URL nothing serves | `connectors` | E2E | `connectors` |
+| 29 | Disconnect: each connection gone | `workspace` | E2E | `connectors` |
+| 30 | App host: grant, own schema, live query, parameters, other schema refused | `apps` | E2E | `apps` |
+| 31 | App host: blobs, events, presets and sessions; refusals (no capability, Quit by an app, a bad manifest) | `apps` | E2E | `apps` |
+| 32 | The SDK's wire contract (40 checks) | SDK pin | E2E, 6 KNOWN | `conformance` (isonomic-capsule#88, #114) |
+| 33 | An app asking for a model it lacks: the install view | `install` | Views | `tests/install.rs` |
+| 34 | Settings: every page, its controls kept in the Capsule's settings | `settings` | Views | `tests/settings.rs`, `settings_shots` (no page reaches the engine yet) |
+| 35 | Tabs unloaded when memory is short, restored on reopen | `shell` | Views | `tests/unload.rs` |
+| 36 | Acknowledgements dialog | `acknowledgements` | Views | `tests/acknowledgements.rs` |
+| 37 | Problem reports: captured, kept, the notice and its review | `reports`, `problems` | Views | `tests/problems.rs`, `reports` |
+| 38 | Problem reports sent to the receiver | `reports::send` | No | no receiver is configured |
+| 39 | Signing in to a browser-sign-in connector to the end | `connectors` | No | needs a person at each provider's page |
+| 40 | Menu bar icon, Start at Login, the system key store, the Dock | `menubar`, `engine-link::agent` | No | macOS only |
+| 41 | In-app updates | not on main | No | an open pull request (#95) |
+| 42 | App catalog (installing apps) | product spec only | No | not built yet |
 
-249 of 260 checks pass (95.8 %). The window's own suite, `cargo test --all-features`, passes too: 232 tests, 1 ignored.
+**Covered end to end: 32 of 42 features (76 %).** With the view tests, 37 of 42. Five of the 32 carry known failures, each filed: Retry (5), the wire contract (32), the browser sign-in rows (25, row 16), Inference (19, entry 27) and Chat (21, entries 20, 21 and 27).
 
-## Coverage
+**The latest run** (Linux arm64, 31 GB): 351 checks, 339 pass, 12 known, none fail; the window binary's two self-checks pass.
 
-| Feature | Run here | How |
-| --- | --- | --- |
-| Engine link: start, connect, start again after a crash | yes | core |
-| Services: the database and the cache healthy; status | yes | core |
-| The problems view | yes | core |
-| The logs view: lines; Retry | yes (Retry fails) | core |
-| Quit stops the engine and every service | yes | core, self-check |
-| First run: profile, recommended model, model download | yes | core, self-check |
-| Onboarding: the ID, the recovery kit, kit saved | yes | core, self-check |
-| The app host: grant, SQL, live queries, blobs, events, sessions, refusals | yes | core, conformance |
-| Chat: reply, stop, continue, sidebar and next-chat keys, links | yes | self-check |
-| The Models page: catalogue, download, remove | yes | models |
-| Local models: every catalogue entry that fits | 24 of 36 entries | models |
-| Connections: connect, sign-in page, tools, disconnect | 34 of 36 rows | connectors |
-| Permissions on the wire | yes (the engine lacks them) | conformance |
-| Signing in to a connector in the browser, to the end | no | needs the provider accounts |
-| A token connector with a real token, other than row 1 | no | needs the tokens |
-| macOS only: menu bar, start at login, the keychain, screenshots | no | needs a Mac |
-| The Settings window by hand | no | unit tests only |
-| Problem reports sent to the receiver | no | needs the receiver |
-
-13 of the 18 features ran end to end: 72 %. By item: 24 of 36 catalogue entries (67 %), 34 of 36 connector rows (94 %).
-
-## Core: the window, the engine link and the services
-
-27 of 28 pass. In order: the link starts the engine when nothing listens (0.6 s) and connects. The database and the cache come up healthy (0.7 s). Status lists them, with a cold start of 57 ms; the vector store is on the lazy tier and is left out of status until first used, as the engine documents. No problem is reported. The profile, the recommended model, and the logs of both services are read.
-
-Onboarding through `EngineBackend`: the ID is made once (a second call keeps it), the recovery kit has 24 words and a document, and kit saved is recorded. Chat's manifest is granted. Under its token: a table in its schema is written and read, and a live query sees a new row. Another schema is refused, as is the models interface for an app without the capability. A 300 KB blob round-trips and is deleted. An event reaches its subscriber. Presets are listed, and a session is made, renamed, opened and archived.
-
-The Models page's catalogue lists 36 entries, 24 fitting this machine, and the connection list starts empty. The engine is then killed with `SIGKILL`: the link starts it again and the database is healthy within 11.1 s, with the same ID and Chat's rows still there. Quit then stops the engine and every service, and nothing is left running.
-
-- **Fail:** Retry in the logs view. `system.retry` answers `unknown_method` ("this engine does not serve system.retry yet"): isonomic-capsule#112.
-
-## SDK conformance
-
-The SDK's conformance crate at the window's pin (ff492ce), run on the real engine's socket with the database running: 34 of 40 pass.
-
-- **Five fail** (`tokens.shell_only`, `tokens.every_interface`, `permissions.shell_only`, `permissions.scoped`, `permissions.request_needs_person`): the engine pins SDK acacbbb, which predates the permissions calls, and answers them `unknown_method`. Tracked as isonomic-capsule#88.
-- **One fails** (`agents.model_rules`): an app's preset whose title model is outside its manifest is answered `unknown_model` for the reply model, not `capability_denied`. The engine checks the manifest and the catalogue one model at a time. Filed as isonomic-capsule#114.
-
-## Connector table
-
-Each row of `crates/shell/src/connectors/table.rs` (rows numbered in the table's order) was connected through `EngineWorkspace::connect` with what its row asks for, then waited on until it settled. A ready connection's tools were listed. A connection that asks for sign-in had its sign-in started, and the page it opens was checked to be the provider's own `https://` page. Every connection was then disconnected and checked to be gone. 65 of 66 checks pass.
-
-- **Row 1** (a token row), with a real read-only token: ready, 46 tools listed, disconnected.
-- **Rows 2 to 5, 8 to 12, 14, 15 and 17** (browser sign-in): each asks to sign in, and sign-in opens the provider's authorisation page.
-- **Rows 6, 7 and 13** (token rows), with a token that is not real: each settles at "needs sign-in", without hanging.
-- **Row 19** (custom server), with a small local tool server started by command: ready, its 2 tools listed.
-- **Rows 20 to 23 and 25 to 36** (coming soon): no connect call is offered.
-- **Fail, row 16:** its endpoint answers 404, so it never connects; the same host answers 401 with sign-in on a different path. isonomic-desktop#99.
-- **Not run:** row 18, which reaches a server that a desktop app on the person's own computer runs (that app is not on this machine), and row 24, a coming-soon row of the same provider.
+| Test | Checks | Pass | Known |
+| --- | --- | --- | --- |
+| `core` | 19 | 18 | 1 |
+| `identity` | 18 | 18 | 0 |
+| `apps` | 17 | 17 | 0 |
+| `conformance` | 40 | 34 | 6 |
+| `connectors` | 101 | 100 | 1 |
+| `models` | 156 | 152 | 4 |
 
 ## Model catalogue
 
-Every entry in the engine's `models.catalogue` (36, in its order) that it says fits this machine was downloaded through the Models page (`EngineWorkspace::download`) and checked listed as installed. A chat entry then answered one question through `models.stream`, with "Paris" required in the reply, and through a Chat session on that model, with "5" required. An embeddings entry embedded two texts. Each was then removed through the Models page and checked not installed. Downloads ran at 150 to 190 MB/s with the release engine; the first four entries ran on a debug engine (about 10 MB/s, from its unoptimised hashing).
+The engine's catalogue has 36 entries; 24 fit a 31 GB machine and all 24 ran. The other 12 say they need 32 GB, and the test checks that each says why. Entries are numbered in `models.catalogue` order.
 
-| # | Kind | Size | Fits | Result |
-| --- | --- | --- | --- | --- |
-| 1 | embeddings | 0.1 GB | yes | pass; 768 dims |
-| 2 | embeddings | 0.3 GB | yes | pass; 768 dims |
-| 3 | embeddings | 0.6 GB | yes | pass; 1024 dims |
-| 4 | embeddings | 2.3 GB | yes | pass; 2560 dims |
-| 5 | embeddings | 0.3 GB | yes | pass; 768 dims |
-| 6 | embeddings | 0.6 GB | yes | pass; 1024 dims |
-| 7 | chat | 3.1 GB | yes | pass; reply 5.1 s, Chat turn 0.6 s |
-| 8 | chat | 4.8 GB | yes | pass; reply 5.3 s, Chat turn 1.2 s |
-| 9 | chat | 6.5 GB | yes | pass; reply 10.7 s, Chat turn 3.2 s |
-| 10 | chat | 13.4 GB | no | not run: needs 32 GB |
-| 11 | chat | 16.4 GB | no | not run: needs 32 GB |
-| 12 | chat | 2.0 GB | yes | pass; reply 11.6 s, Chat turn 1.5 s |
-| 13 | chat | 4.8 GB | yes | pass; reply 25.7 s, Chat turn 3.5 s |
-| 14 | chat | 7.7 GB | yes | pass; reply 40.9 s, Chat turn 5.8 s |
-| 15 | chat | 13.3 GB | no | not run: needs 32 GB |
-| 16 | chat | 13.3 GB | no | not run: needs 32 GB |
-| 17 | chat | 13.3 GB | no | not run: needs 32 GB |
-| 18 | chat | 2.3 GB | yes | pass; reply 5.2 s, Chat turn 1.5 s |
-| 19 | chat | 8.4 GB | yes | pass; reply 16.1 s, Chat turn 6.6 s |
-| 20 | chat | 4.7 GB | yes | pass; reply 22.6 s, Chat turn 24.7 s (it reasons first) |
-| 21 | chat | 11.3 GB | yes | pass; reply 12.1 s, Chat turn 2.9 s |
-| 22 | chat | 2.1 GB | yes | pass; reply 5.4 s, Chat turn 1.7 s |
-| 23 | chat | 5.0 GB | yes | pass; reply 11.0 s, Chat turn 4.1 s |
-| 24 | chat | 16.5 GB | no | not run: needs 32 GB |
-| 25 | chat | 1.8 GB | yes | pass; reply 5.9 s, Chat turn 1.4 s |
-| 26 | chat | 17.1 GB | no | not run: needs 32 GB |
-| 27 | chat | 4.2 GB | yes | **fail**: the model server exits loading it; isonomic-inference#56 |
-| 28 | chat | 18.1 GB | no | not run: needs 32 GB |
-| 29 | chat | 0.5 GB | yes | pass; reply 10.7 s (debug engine), Chat turn 6.6 s |
-| 30 | chat | 1.2 GB | yes | pass; reply 5.5 s, Chat turn 0.9 s |
-| 31 | chat | 2.8 GB | yes | pass; reply 5.4 s, Chat turn 1.8 s |
-| 32 | chat | 5.3 GB | yes | pass; reply 10.8 s, Chat turn 3.9 s |
-| 33 | chat | 15.7 GB | no | not run: needs 32 GB |
-| 34 | chat | 20.8 GB | no | not run: needs 32 GB |
-| 35 | chat | 17.7 GB | no | not run: needs 32 GB |
-| 36 | chat | 17.3 GB | no | not run: needs 32 GB |
+| Entries | Kind | Result |
+| --- | --- | --- |
+| 1 to 6 | embeddings | each downloads, embeds two texts (768 to 2560 dimensions), is removed |
+| 7, 8, 9, 12, 13, 14, 18, 19, 22, 23, 25, 29, 30, 31, 32 | chat | each answers, gives a Chat turn, stops at its first text and continues |
+| 20 | chat (reasoning) | answers and gives a Chat turn; continued after a stop mid-reasoning, its reasoning and closing tag reach the reply: KNOWN, isonomic-capsule#120 |
+| 21 | chat | answers and gives a Chat turn; a stopped turn cannot be continued: KNOWN, isonomic-capsule#116 |
+| 27 | chat | the model server exits loading it: KNOWN, isonomic-inference#56 |
+| 10, 11, 15, 16, 17, 24, 26, 28, 33 to 36 | chat | not run: each needs 32 GB, and says so |
 
-"Reply" is the whole `models.stream` answer, the model's load included; "Chat turn" is send to `turn.end` on the loaded model. The times are this machine's CPU and say nothing about the Intel Mac.
+A download stopped at its first progress ends cancelled and leaves the model not installed. A model the catalogue does not have is refused, as is removing one that is not installed. A download larger than the free disk is refused at once with the space it needs.
 
-- **Entry 27:** the model file's built-in chat template uses a filter on a variable that is undefined without tools. With `--jinja`, the bundled server (b12387) cannot build a parser for it and exits, so `models.stream` answers `model_unavailable` and the Chat turn ends `failed`. It fails the same way when the server is started by hand on the file. isonomic-inference#56.
-- **Not run:** the 12 entries the engine marks as needing 32 GB; this machine has 31.
+## Connector table
 
-## The window binary
+All 36 rows, numbered in the table's order:
 
-The window itself (`cargo build -p isonomic-desktop`), on a virtual display, with `ISONOMIC_SELF_CHECK`, `ISONOMIC_SELF_CHECK_DOWNLOAD=1` and the release engine. It runs on a scratch Capsule:
-
-- **Prompt check: PASS.** The engine connected at 0.47 s and the icons loaded. First run made the ID and downloaded its recommended model (2.8 GB) in 20 s. Then Chat mounted and the prompt was typed and sent: "2 + 3 equals 5.", first text 8.4 s, end 10.0 s. The second turn was stopped at its first text and continued (first text 0.6 s, end 2.0 s). `ctrl-.` and `ctrl-b` toggled the sidebar and `alt-down` opened the next chat.
-- **Link check on the same Capsule: PASS.** No first run, `isonomic://chat/home` opened, Chat on screen and given the link. No engine, service or model process was left afterwards.
-- **Fail: the check build.** With `--features check-build`, the self-check stops after first run, because its icon step needs the window rendered to an image, which this system cannot do. With `ISONOMIC_SELF_CHECK_FULL=1` it stops at the first screenshot. isonomic-desktop#100.
-
-## Issues
-
-- Filed by this run: isonomic-capsule#114, isonomic-inference#56, isonomic-desktop#100.
-- Already open, seen again: isonomic-capsule#88, #111 and #112; isonomic-desktop#99.
+- **Rows 20 to 36** (coming soon): no connect call.
+- **Rows 2 to 5, 8 to 12, 14, 15, 17** (browser sign-in): each asks to sign in, and sign-in opens an `https://` page of the provider's own. Row 16: its endpoint answers 404 (KNOWN, isonomic-desktop#99).
+- **Rows 1, 6, 7, 13** (token): each asks for a token first; with a token that is not real none is ready, and each settles within a minute. Row 1 with a real read-only token: ready with its tools.
+- **Row 18** (served by an app on this computer): with nothing there it settles at Failed, with a reason.
+- **Row 19** (custom server): a small tool server started by command is ready with its 2 tools; a command that does not exist fails with the system's reason; a URL nothing serves is not ready.
+- Every connection is disconnected and gone at the end.

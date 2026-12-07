@@ -54,7 +54,14 @@ impl Suite {
     /// `cargo test`'s arguments after `test`.
     fn test_args(self) -> &'static [&'static str] {
         match self {
-            Suite::Link => &["--package", "engine-link", "--test", "real_engine", "--", "--nocapture"],
+            Suite::Link => &[
+                "--package",
+                "engine-link",
+                "--test",
+                "real_engine",
+                "--",
+                "--nocapture",
+            ],
             Suite::Features => &[
                 "--package",
                 "shell",
