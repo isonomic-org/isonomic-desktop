@@ -93,6 +93,8 @@ fn said(
         problem: problem.map(str::to_string),
         problems,
         failed_clicks,
+        // Every click in these tests fails in the same words.
+        click_answer: (failed_clicks > 0).then(|| FAILED.to_string()),
     };
     shell.update(cx, |shell, cx| shell.set_update(status, cx));
     cx.run_until_parked();
@@ -321,4 +323,22 @@ fn a_click_that_changed_nothing_does_not_claim_a_later_background_problem(cx: &m
     // A click that does fail after that is still said.
     said(cx, &shell, UpdateStage::Ready, Some(FAILED), (3, 1));
     assert_eq!(passing(cx, window), 1);
+}
+
+#[ui::test]
+fn a_failed_click_is_said_even_when_a_check_has_changed_the_problem_since(cx: &mut TestAppContext) {
+    let (window, shell) = open(cx);
+    shell.update(cx, |shell, _| shell.on_relaunch(|_| {}));
+    set(cx, &shell, UpdateStage::Ready, None);
+
+    // The click failed, and before the window saw it a check found the
+    // staged release withdrawn (the problem went) or said something of
+    // its own: the click is still answered, once each time.
+    click(cx, window, "rail-button-update");
+    said(cx, &shell, UpdateStage::None, None, (1, 1));
+    assert_eq!(passing(cx, window), 1);
+    assert!(notices(cx, &shell).is_empty());
+    said(cx, &shell, UpdateStage::Ready, Some(BACKGROUND), (3, 2));
+    assert_eq!(passing(cx, window), 2);
+    assert_eq!(notices(cx, &shell), [BACKGROUND]);
 }

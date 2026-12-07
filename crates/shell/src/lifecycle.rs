@@ -86,11 +86,41 @@ pub fn quit(client: Client, cx: &mut App) {
 /// Stop the engine in order, and quit only once it has, however long that
 /// takes: for a relaunch into a new version, which must not meet the old
 /// engine. Quit from the menu meanwhile still quits as [`quit`] does.
+///
+/// - Not connected at the click: the engine may be on its way back (the
+///   link reconnecting, the engine restarted). It is waited for up to
+///   [`QUIT_WAIT`], and stopped if it comes; one that does not come is
+///   not running.
+/// - Connected: asked to stop, and asked again every [`QUIT_WAIT`] while
+///   it is still connected, a refused or failed request included. Each
+///   wait that passes is a line in the log, so a stop that never ends is
+///   seen there.
 pub fn quit_once_stopped(client: Client, cx: &mut App) {
     cx.spawn(async move |cx: &mut AsyncApp| {
         let mut live = client.live();
-        if live.borrow().connected && client.shutdown().await.is_ok() {
-            let _ = live.wait_for(|view| !view.connected).await;
+        if !live.borrow().connected {
+            let timer = cx.background_executor().timer(QUIT_WAIT);
+            let came = Box::pin(live.wait_for(|view| view.connected));
+            if let Either::Right(_) | Either::Left((Err(_), _)) = select(came, timer).await {
+                cx.update(|cx| cx.quit());
+                return;
+            }
+        }
+        while live.borrow().connected {
+            if let Err(error) = client.shutdown().await {
+                eprintln!("[isonomic-desktop] relaunch: the engine was asked to stop: {error}");
+            }
+            let timer = cx.background_executor().timer(QUIT_WAIT);
+            let stopped = Box::pin(live.wait_for(|view| !view.connected));
+            match select(stopped, timer).await {
+                Either::Left((Ok(_), _)) => break,
+                // The link is gone, and the engine with it.
+                Either::Left((Err(_), _)) => break,
+                Either::Right(_) => eprintln!(
+                    "[isonomic-desktop] relaunch: engine still stopping after {QUIT_WAIT:?}; \
+                     asking again"
+                ),
+            }
         }
         cx.update(|cx| cx.quit());
     })

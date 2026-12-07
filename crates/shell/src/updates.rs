@@ -71,6 +71,9 @@ pub struct UpdateStatus {
     /// it has moved, the problem answers a click and is said over the
     /// window; whoever sets the status knows which problems do.
     pub failed_clicks: u64,
+    /// The words of the last failed click: what is said over the window
+    /// when `failed_clicks` moves, whatever `problem` says by then.
+    pub click_answer: Option<String>,
 }
 
 impl UpdateStatus {
@@ -106,8 +109,10 @@ impl Shell {
     /// follows its problem, there while the problem holds and gone with
     /// it. A problem that answers a click (the count of failed clicks
     /// has moved) is also said over the window, each time, the same
-    /// words or not, whatever was shown in between. A problem found in
-    /// the background never is, whether or not a click came before it.
+    /// words or not, whatever was shown in between, and in the click's
+    /// own words even when a check has said something else since. A
+    /// problem found in the background never is, whether or not a click
+    /// came before it.
     pub fn set_update(&mut self, status: UpdateStatus, cx: &mut Context<Self>) {
         if status == self.updates.status {
             return;
@@ -120,8 +125,8 @@ impl Shell {
                 home.replace_notice(PROBLEM_TITLE, problem, cx)
             });
         }
-        if status.failed_clicks != shown.failed_clicks && status.problem.is_some() {
-            self.updates.to_tell = status.problem.clone();
+        if status.failed_clicks != shown.failed_clicks {
+            self.updates.to_tell = status.click_answer.clone();
         }
         self.updates.status = status;
         cx.notify();

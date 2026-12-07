@@ -4,6 +4,12 @@ Newest first.
 
 Older entries: `history-8.md`, then `history-7.md`, then `history-6.md`, then `history-5.md`, `history-4.md`, `history-3.md`, `history-2.md` and `history.md`.
 
+## 2026-12-07 · A failed update click is said in its own words (desktop #94)
+
+- **What:** `UpdateStatus` carries the last failed click's words (`click_answer`) beside their count, and `Shell::set_update` says those over the window when the count moves, not whatever `problem` holds by then.
+- **Why:** the window sees only the newest state. A check that cleared or replaced the problem between the click's failure and the window's next look left the click unsaid, or said the check's problem as the click's answer.
+- **Checked.** `crates/shell/tests/updates.rs` (seven tests): a click said when the problem has been cleared or replaced since.
+
 ## 2026-12-06 · Only a failed update click is said over the window (desktop #94)
 
 - **What:** the shell no longer remembers that "Relaunch to update" was clicked. `UpdateStatus` carries the count of failed clicks, and `Shell::set_update` passes a message over the window exactly when that count has moved.

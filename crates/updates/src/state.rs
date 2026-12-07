@@ -39,6 +39,10 @@ pub struct State {
     /// the person is; a problem a check found in the background never
     /// moves it.
     pub failed_clicks: u64,
+    /// The words of the last failed click, kept with its count: what is
+    /// said over the window when `failed_clicks` moves, whatever a check
+    /// has made of `problem` since.
+    pub click_answer: Option<String>,
 }
 
 impl State {
@@ -47,6 +51,7 @@ impl State {
     /// sees the button come back before the reason does.
     pub(crate) fn click_failed(&mut self, resting: (Stage, String), about: &str, text: String) {
         (self.stage, self.version) = resting;
+        self.click_answer = Some(text.clone());
         self.problem = Some(text);
         self.about = about.to_string();
         self.problems += 1;
@@ -102,6 +107,7 @@ mod tests {
                 about: "0.9.1 (231)".into(),
                 problems: 5,
                 failed_clicks: 2,
+                click_answer: Some("it broke".into()),
             }
         );
     }

@@ -73,6 +73,45 @@ pub struct Install {
 /// Where macOS keeps `hdiutil`, `ditto` and `codesign`.
 const MAC_TOOLS: &str = "/usr/bin";
 
+/// Why a download was not staged.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StageError {
+    /// The download is not a release this copy can take: it could not be
+    /// unpacked, does not hold the window's program, or its signature is
+    /// not valid. The same file would fail the same way.
+    Refused(String),
+    /// This machine could not keep it: the folder cannot be written or
+    /// the disk is full. Nothing is wrong with the download.
+    Disk(String),
+}
+
+impl std::fmt::Display for StageError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Refused(why) | Self::Disk(why) => f.write_str(why),
+        }
+    }
+}
+
+impl From<StageError> for String {
+    fn from(error: StageError) -> Self {
+        error.to_string()
+    }
+}
+
+/// The folder the copy is in cannot be written.
+fn unwritable(error: std::io::Error) -> StageError {
+    StageError::Disk(format!(
+        "the folder Isonomic is installed in cannot be written ({})",
+        error.kind()
+    ))
+}
+
+/// What was unpacked could not be kept.
+fn not_kept(error: std::io::Error) -> StageError {
+    StageError::Disk(format!("the update could not be kept ({})", error.kind()))
+}
+
 /// The release staged in `.isonomic-update/new`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Staged {
@@ -130,15 +169,20 @@ impl Install {
         self
     }
 
-    /// Whether a release could be staged here at all: the staging folder
-    /// can be made and written. Tried before a download, so a copy in a
-    /// folder this account cannot change is not fetched for nothing.
+    /// Whether a release could be staged and swapped in here at all: the
+    /// staging folder can be made and written, and so can each folder the
+    /// swap moves (a folder moved to another parent is changed itself).
+    /// Tried before a download, so a copy this account cannot change is
+    /// not fetched for nothing.
     pub fn can_stage(&self) -> Result<(), String> {
         let staging = self.staging();
-        let probe = staging.join("writable");
         let tried = std::fs::create_dir_all(&staging)
-            .and_then(|()| std::fs::write(&probe, ""))
-            .and_then(|()| std::fs::remove_file(&probe));
+            .and_then(|()| probe(&staging))
+            .and_then(|()| {
+                self.moved_folders()
+                    .iter()
+                    .try_for_each(|folder| probe(folder))
+            });
         // Left as it was found: gone again if nothing else is in it.
         let _ = std::fs::remove_dir(&staging);
         tried.map_err(|error| {
@@ -147,6 +191,22 @@ impl Install {
                 error.kind()
             )
         })
+    }
+
+    /// The folders a swap moves into the working folder: the app on
+    /// macOS, each folder of the installed copy elsewhere.
+    fn moved_folders(&self) -> Vec<PathBuf> {
+        match self.os {
+            Os::Mac => vec![self.target.clone()],
+            Os::Linux | Os::Windows => std::fs::read_dir(&self.target)
+                .into_iter()
+                .flatten()
+                .filter_map(Result::ok)
+                .filter(|entry| entry.file_name() != STAGING)
+                .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+                .map(|entry| entry.path())
+                .collect(),
+        }
     }
 
     /// The folder whose items are replaced.
@@ -229,7 +289,7 @@ impl Install {
     /// Unpack the verified download at `archive` into the staging folder
     /// and check it. Runs the system's own tools and waits for them: call
     /// it off the foreground thread.
-    pub fn stage(&self, archive: &Path, release: &Release) -> Result<(), String> {
+    pub fn stage(&self, archive: &Path, release: &Release) -> Result<(), StageError> {
         let staging = self.staging();
         // Unpacked beside what is staged, which is replaced only once the
         // new copy has passed its checks: a release that fails here
@@ -238,12 +298,7 @@ impl Install {
         for stale in [&next, &unpack] {
             let _ = std::fs::remove_dir_all(stale);
         }
-        std::fs::create_dir_all(&unpack).map_err(|error| {
-            format!(
-                "the folder Isonomic is installed in cannot be written ({})",
-                error.kind()
-            )
-        })?;
+        std::fs::create_dir_all(&unpack).map_err(unwritable)?;
         let unpacked = match self.os {
             Os::Mac => self.copy_from_image(archive, &staging, &next),
             Os::Linux | Os::Windows => self.unpack_archive(archive, &unpack, &next),
@@ -251,22 +306,22 @@ impl Install {
         let _ = std::fs::remove_dir_all(&unpack);
         let checked = unpacked.and_then(|()| match self.program_in(&next).is_file() {
             true => Ok(()),
-            false => Err("the download does not hold Isonomic".to_string()),
+            false => Err(StageError::Refused(
+                "the download does not hold Isonomic".into(),
+            )),
         });
         if let Err(why) = checked {
             let _ = std::fs::remove_dir_all(&next);
             return Err(why);
         }
-        let kept =
-            |error: std::io::Error| format!("the update could not be kept ({})", error.kind());
         self.discard_staged();
-        std::fs::rename(&next, staging.join("new")).map_err(kept)?;
+        std::fs::rename(&next, staging.join("new")).map_err(not_kept)?;
         let marker = json!({
             "version": release.version,
             "build": release.build,
             "sha256": release.sha256,
         });
-        std::fs::write(staging.join(MARKER), marker.to_string()).map_err(kept)
+        std::fs::write(staging.join(MARKER), marker.to_string()).map_err(not_kept)
     }
 
     /// Stop offering the staged release: its marker and its copy go.
@@ -277,7 +332,7 @@ impl Install {
     }
 
     /// A `.tar.gz` or `.zip` holding one folder: that folder becomes `new`.
-    fn unpack_archive(&self, archive: &Path, unpack: &Path, new: &Path) -> Result<(), String> {
+    fn unpack_archive(&self, archive: &Path, unpack: &Path, new: &Path) -> Result<(), StageError> {
         let tool = match self.os {
             // The system's own, which reads both archive kinds; one found
             // on the path first may read only one.
@@ -290,25 +345,29 @@ impl Install {
             .arg("-xf")
             .arg(archive)
             .arg("-C")
-            .arg(unpack))?;
+            .arg(unpack))
+        .map_err(StageError::Refused)?;
         let mut items = std::fs::read_dir(unpack)
-            .map_err(|_| "the download could not be unpacked".to_string())?
+            .map_err(|_| StageError::Refused("the download could not be unpacked".into()))?
             .filter_map(Result::ok)
             .map(|entry| entry.path());
         match (items.next(), items.next()) {
-            (Some(folder), None) if folder.is_dir() => std::fs::rename(folder, new)
-                .map_err(|error| format!("the update could not be kept ({})", error.kind())),
-            _ => Err("the download does not hold Isonomic".into()),
+            (Some(folder), None) if folder.is_dir() => {
+                std::fs::rename(folder, new).map_err(not_kept)
+            }
+            _ => Err(StageError::Refused(
+                "the download does not hold Isonomic".into(),
+            )),
         }
     }
 
     /// A disk image holding the app: the app is copied to `new`, under the
     /// installed app's own name, and its seal is checked.
-    fn copy_from_image(&self, image: &Path, staging: &Path, new: &Path) -> Result<(), String> {
+    fn copy_from_image(&self, image: &Path, staging: &Path, new: &Path) -> Result<(), StageError> {
         let mount = staging.join("mount");
         std::fs::create_dir_all(&mount)
             .and_then(|()| std::fs::create_dir_all(new))
-            .map_err(|error| format!("the update could not be kept ({})", error.kind()))?;
+            .map_err(not_kept)?;
         let attach = [
             "attach",
             "-nobrowse",
@@ -317,7 +376,7 @@ impl Install {
             "-mountpoint",
         ];
         let tool = |name: &str| Command::new(self.tools.join(name));
-        run(tool("hdiutil").args(attach).arg(&mount).arg(image))?;
+        run(tool("hdiutil").args(attach).arg(&mount).arg(image)).map_err(StageError::Refused)?;
         let copied = (|| {
             let app = std::fs::read_dir(&mount)
                 .ok()
@@ -336,7 +395,7 @@ impl Install {
         })();
         let _ = run(tool("hdiutil").args(["detach", "-force"]).arg(&mount));
         let _ = std::fs::remove_dir(&mount);
-        copied
+        copied.map_err(StageError::Refused)
     }
 
     /// Put the staged release in the installed copy's place. Renames only.
@@ -409,6 +468,12 @@ impl Swap {
             }
         }
     }
+}
+
+/// Make and remove a file in `folder`: whether it can be written.
+fn probe(folder: &Path) -> std::io::Result<()> {
+    let probe = folder.join(format!("{STAGING}-probe"));
+    std::fs::write(&probe, "").and_then(|()| std::fs::remove_file(&probe))
 }
 
 /// Run a tool to its end. What it printed goes to the window's log, not

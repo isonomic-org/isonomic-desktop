@@ -6,9 +6,10 @@
 //! A release sets `ISONOMIC_UPDATE_URL` (the feed's address: where
 //! approved releases are published, and nowhere else) and
 //! `ISONOMIC_UPDATE_KEY` (the signer's public key) when it compiles the
-//! window; a test build that compiled neither may set the same names
-//! when it runs. What was compiled in is never replaced at run time, so
-//! a release updates from the one place it was built for. Without an
+//! window. Each is read at run time only by a build that compiled none
+//! of it in, as a test build does. What was compiled in is never replaced
+//! at run time, so a release updates from the one place it was built for
+//! and trusts only the key it was built with. Without an
 //! address and a key, nothing is checked and nothing is fetched.
 
 use crate::verify::PublicKey;
@@ -42,10 +43,10 @@ impl Config {
     /// The address and key to use, from the run-time variables and what
     /// the release compiled in.
     ///
-    /// The compiled one of each whenever there is one. A run-time value
-    /// counts only in a build that compiled none, so a release cannot be
-    /// pointed from its environment at another server, or at a feed
-    /// someone else signed.
+    /// Each of the two on its own: the compiled one whenever there is
+    /// one, the run-time one only where none was compiled. So a release,
+    /// which compiles both, cannot be pointed from its environment at
+    /// another server, or at a feed someone else signed.
     fn choose(
         run_time: (Option<String>, Option<String>),
         compiled: (Option<&str>, Option<&str>),

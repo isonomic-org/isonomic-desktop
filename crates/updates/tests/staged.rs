@@ -145,3 +145,96 @@ fn a_staged_release_replaced_in_the_feed_by_another_build_goes() {
     assert_eq!(install.staged(), None);
     assert_eq!(state(&updater).stage, Stage::UpToDate);
 }
+
+#[test]
+fn a_click_on_a_button_whose_release_has_gone_says_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let site = Site::start();
+    let install = installed(dir.path(), "0.9.0 (225)");
+    site.release(&package(dir.path(), "0.9.1", "231"));
+    let updater = site.updater(&install, ("0.9.0", "225"), dir.path());
+    block_on(updater.round());
+    assert_eq!(state(&updater).stage, Stage::Ready);
+
+    // The staged copy goes between the drawing of the button and the
+    // click: the click changes nothing on disk, fails no click and says
+    // nothing; the button goes.
+    install.discard_staged();
+    assert!(updater.relaunch(1).is_err());
+    let after = state(&updater);
+    assert_eq!((after.stage, after.failed_clicks), (Stage::UpToDate, 0));
+    assert_eq!((after.problem, after.click_answer), (None, None));
+    assert_eq!(common::installed_label(&install), "0.9.0 (225)");
+}
+
+/// The window's source, with `hook` run as each download finishes.
+struct Hooked<F>(F);
+
+impl<F: Fn() + Send + Sync + 'static> Source for Hooked<F> {
+    fn get(&self, url: String, limit: u64) -> Fetching<Vec<u8>> {
+        Http.get(url, limit)
+    }
+
+    fn download(&self, url: String, to: PathBuf, limit: u64) -> Fetching<()> {
+        let done = Http.download(url, to, limit);
+        let hook = &self.0;
+        hook();
+        done
+    }
+}
+
+#[test]
+fn a_folder_that_cannot_be_written_while_staging_is_not_a_refused_release() {
+    let dir = tempfile::tempdir().unwrap();
+    let site = Site::start();
+    let install = installed(dir.path(), "0.9.0 (225)");
+    let new = package(dir.path(), "0.9.1", "231");
+    site.release(&new);
+    // After the folder was tried, something takes the staging folder's
+    // place: staging cannot write there.
+    let staging = install.staging();
+    let in_the_way = staging.clone();
+    let source: Arc<dyn Source> = Arc::new(Hooked(move || {
+        let _ = std::fs::write(&in_the_way, "in the way");
+    }));
+    let updater = site.updater_with(
+        site.feed_url(),
+        source,
+        &install,
+        ("0.9.0", "225"),
+        dir.path(),
+    );
+    block_on(updater.round());
+    let said = state(&updater);
+    assert_eq!(said.stage, Stage::UpToDate);
+    let text = said.problem.unwrap();
+    assert!(text.contains("cannot be installed here"), "{text}");
+    // Not noted as refused: the next check, once the folder can be
+    // written, downloads it again and stages it.
+    let note = dir.path().join("updates").join(updates::refused::NOTE);
+    assert!(!note.exists());
+    std::fs::remove_file(&staging).unwrap();
+    block_on(site.updater(&install, ("0.9.0", "225"), dir.path()).round());
+    assert_eq!(install.staged().unwrap().build, "231");
+    assert_eq!(site.asked(&format!("/stable/{}", new.file)), 2);
+}
+
+#[test]
+fn a_folder_the_swap_cannot_move_is_found_before_any_download() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = tempfile::tempdir().unwrap();
+    let install = installed(dir.path(), "0.9.0 (225)");
+    let folder = install.target.join("resources");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o555)).unwrap();
+    // An account that writes everywhere (an administrator's) is not held
+    // back by this, and the swap would not be either.
+    let unwritable = std::fs::write(folder.join("probe"), "").is_err();
+    let tried = install.can_stage();
+    std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o755)).unwrap();
+    if unwritable {
+        assert!(tried.unwrap_err().contains("cannot be written"));
+    }
+    assert_eq!(install.can_stage(), Ok(()));
+    assert!(!install.staging().exists());
+}

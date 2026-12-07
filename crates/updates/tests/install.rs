@@ -12,7 +12,7 @@ use std::path::Path;
 
 use common::{installed, installed_label, package};
 use updates::feed::{Feed, Release, Version};
-use updates::install::{Install, Os, STAGING};
+use updates::install::{Install, Os, StageError, STAGING};
 
 fn release(package: &common::Package) -> Release {
     let feed = updates::feed::document(vec![package.manifest.clone()]);
@@ -130,7 +130,10 @@ fn a_download_that_is_not_isonomic_is_not_staged() {
     let junk = dir.path().join("junk.tar.gz");
     std::fs::write(&junk, b"not an archive").unwrap();
     let why = install.stage(&junk, &release(&new)).unwrap_err();
-    assert!(why.contains("could not be unpacked"), "{why}");
+    assert!(
+        matches!(&why, StageError::Refused(text) if text.contains("could not be unpacked")),
+        "{why}"
+    );
     assert_eq!(install.staged(), None);
 
     // An archive of something else.
@@ -148,7 +151,10 @@ fn a_download_that_is_not_isonomic_is_not_staged() {
         .unwrap();
     assert!(made.success());
     let why = install.stage(&archive, &release(&new)).unwrap_err();
-    assert!(why.contains("does not hold Isonomic"), "{why}");
+    assert!(
+        matches!(&why, StageError::Refused(text) if text.contains("does not hold Isonomic")),
+        "{why}"
+    );
     assert_eq!(install.staged(), None);
     assert!(install.swap().is_err());
     assert_eq!(installed_label(&install), "0.9.0 (225)");

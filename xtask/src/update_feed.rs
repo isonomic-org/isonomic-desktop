@@ -91,23 +91,33 @@ pub fn entries(folders: &[PathBuf], base_url: Option<&str>) -> Result<Vec<Value>
     Ok(entries)
 }
 
-/// Write the feed, and its signature when `signing_key` is given.
+/// Write the feed, and its signature when `signing_key` is given. Signed
+/// before anything is written, so a bad key leaves the folder as it was;
+/// a signature from an earlier run never stays beside a new feed.
 pub fn write(
     options: &Options,
     signing_key: Option<&str>,
 ) -> Result<(PathBuf, Option<PathBuf>), String> {
     let entries = entries(&options.folders, options.base_url.as_deref())?;
     let document = feed::document(entries);
+    let signature = signing_key
+        .map(|key| verify::sign(key, document.as_bytes()))
+        .transpose()?;
     std::fs::create_dir_all(&options.out).map_err(|e| format!("{}: {e}", options.out.display()))?;
     let path = options.out.join(FEED_FILE);
+    let signature_path = options.out.join(format!("{FEED_FILE}.sig"));
+    match std::fs::remove_file(&signature_path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            return Err(format!("{}: {e}", signature_path.display()));
+        }
+        _ => {}
+    }
     std::fs::write(&path, &document).map_err(|e| format!("{}: {e}", path.display()))?;
-    let signature = match signing_key {
-        Some(key) => {
-            let signature = verify::sign(key, document.as_bytes())?;
-            let path = options.out.join(format!("{FEED_FILE}.sig"));
-            std::fs::write(&path, signature + "\n")
-                .map_err(|e| format!("{}: {e}", path.display()))?;
-            Some(path)
+    let signature = match signature {
+        Some(signature) => {
+            std::fs::write(&signature_path, signature + "\n")
+                .map_err(|e| format!("{}: {e}", signature_path.display()))?;
+            Some(signature_path)
         }
         None => None,
     };
@@ -237,8 +247,14 @@ mod tests {
             base_url: Some("https://files.example/v0.9.1".into()),
             out: options.out.clone(),
         };
+        // A bad key fails before anything is written.
+        let before = std::fs::read(&feed_path).unwrap();
+        assert!(write(&again, Some("abcd")).is_err());
+        assert_eq!(std::fs::read(&feed_path).unwrap(), before);
         let (feed_path, signature) = write(&again, None).unwrap();
         assert_eq!(signature, None);
+        // The first run's signature does not stay beside the new feed.
+        assert!(!options.out.join(format!("{FEED_FILE}.sig")).exists());
         let read = feed::Feed::parse(&std::fs::read(feed_path).unwrap()).unwrap();
         assert_eq!(read.releases.len(), 1);
         assert_eq!(

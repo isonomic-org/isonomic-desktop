@@ -139,6 +139,9 @@ fn a_failed_click_stays_said_while_its_release_is_still_on_offer() {
         State {
             problems: 1,
             failed_clicks: 1,
+            // Kept with its count, which is how the window tells a new
+            // failed click from one it has said.
+            click_answer: failed.problem.clone(),
             ..State::default()
         }
     );

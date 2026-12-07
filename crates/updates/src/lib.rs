@@ -50,7 +50,7 @@ use tokio::sync::watch;
 
 use feed::{Feed, Machine, Release, Version};
 use fetch::Source;
-use install::Install;
+use install::{Install, StageError};
 use refused::Refused;
 
 pub use config::{Config, ENV_KEY, ENV_URL};
@@ -73,9 +73,13 @@ pub enum Trouble {
     /// the address: the person should know, and the next check tries
     /// again.
     NotDownloaded(String),
+    /// The download arrived and checked out, but this machine could not
+    /// keep it (the folder cannot be written, the disk is full): the
+    /// person should know, and the next check tries again.
+    NotInstalled(String),
     /// What the server sent is not the release the feed lists, or cannot
-    /// be installed: the person should know, and the release is left
-    /// alone for a while.
+    /// be unpacked: the person should know, and the release is left alone
+    /// for a while.
     Refused(String),
 }
 
@@ -158,6 +162,7 @@ impl Updater {
     /// machine, if any. A problem said about any other release no longer
     /// holds and goes, unless it is about the one still on offer.
     fn settle(&self, newest: Option<&str>) {
+        let _busy = self.busy();
         let (stage, offered) = self.resting();
         let offered = (stage == Stage::Ready).then_some(offered);
         self.state.send_if_modified(|state| {
@@ -214,6 +219,10 @@ impl Updater {
             staged.version, staged.build
         ));
         self.install.discard_staged();
+        // Said while the folder is still held, so a click never finds a
+        // button for a copy that is gone.
+        let (stage, version) = self.resting();
+        self.offer(stage, &version);
     }
 
     /// Download `release` into the downloads folder: the file's path.
@@ -284,18 +293,26 @@ impl Updater {
         reports::log::line(&format!("update: downloading {label}"));
         // A release staged earlier stays on offer, and can be clicked,
         // until this one has taken its place.
-        if self.resting().0 != Stage::Ready {
-            self.offer(Stage::Downloading, &label);
+        {
+            let _busy = self.busy();
+            if self.resting().0 != Stage::Ready {
+                self.offer(Stage::Downloading, &label);
+            }
         }
         match self.prepare(&release).await {
             Ok(()) => {
                 reports::log::line(&format!("update: {label} is ready"));
                 self.refused.forget();
-                self.state.send_if_modified(State::settled);
-                self.offer(Stage::Ready, &label);
             }
             Err(Trouble::Quiet(why)) => {
                 reports::log::line(&format!("update: {label} not downloaded: {why}"));
+                self.rest();
+            }
+            Err(Trouble::NotInstalled(why)) => {
+                self.problem(
+                    &label,
+                    format!("Isonomic {label} is available but cannot be installed here: {why}."),
+                );
                 self.rest();
             }
             Err(Trouble::NotDownloaded(why)) => {
@@ -322,8 +339,9 @@ impl Updater {
         }
     }
 
-    /// Download, verify and stage `release`. Nothing is staged once a
-    /// relaunch has begun: the staged copy is the relaunch's from then on.
+    /// Download, verify and stage `release`, and offer it once staged.
+    /// Nothing is staged once a relaunch has begun: the staged copy is the
+    /// relaunch's from then on.
     pub async fn prepare(&self, release: &Release) -> Result<(), Trouble> {
         use fetch::FetchError;
         let archive = self.download(release).await.map_err(|error| match error {
@@ -349,7 +367,15 @@ impl Updater {
                 }
                 self.install
                     .stage(&archive, release)
-                    .map_err(Trouble::Refused)
+                    .map_err(|error| match error {
+                        StageError::Refused(why) => Trouble::Refused(why),
+                        StageError::Disk(why) => Trouble::NotInstalled(why),
+                    })?;
+                // Offered while the folder is still held: a click from
+                // here on is for this release, by its own name.
+                self.state.send_if_modified(State::settled);
+                self.offer(Stage::Ready, &release.label());
+                Ok(())
             });
         // Staged or refused, the download has done its work.
         self.refused.clear_downloads();
@@ -380,8 +406,10 @@ impl Updater {
         }
     }
 
-    /// A round ends with nothing new.
+    /// A round ends with nothing new. Read and said while the folder is
+    /// held, so a swap half done is never taken for nothing staged.
     fn rest(&self) {
+        let _busy = self.busy();
         let (stage, version) = self.resting();
         self.offer(stage, &version);
     }
@@ -398,18 +426,27 @@ impl Updater {
         // replaced: a round in flight neither stages over the copy being
         // swapped in nor sees a relaunch it could still overtake.
         let _busy = self.busy();
-        let mut version = String::new();
+        // What is staged is what the click installs, and what it is
+        // named by, whatever the button said.
+        let (stage, version) = self.resting();
         let begun = self.state.send_if_modified(|state| {
             if state.stage != Stage::Ready {
                 return false;
             }
+            if stage != Stage::Ready {
+                // The button is out of date: the staged copy went since
+                // it was drawn. Quietly what holds.
+                state.stage = stage;
+                state.version.clear();
+                return true;
+            }
             state.stage = Stage::Relaunching;
+            state.version.clone_from(&version);
             // What was said before is about an earlier try.
             state.settled();
-            version.clone_from(&state.version);
             true
         });
-        if !begun {
+        if !begun || stage != Stage::Ready {
             return Err("no update is ready".into());
         }
         let started = self

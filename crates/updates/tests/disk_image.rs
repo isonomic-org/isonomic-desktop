@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use updates::feed::{Feed, Release};
-use updates::install::{Install, Os};
+use updates::install::{Install, Os, StageError};
 
 fn release() -> Release {
     let entry = serde_json::json!({
@@ -160,7 +160,9 @@ fn a_disk_image_is_attached_copied_from_verified_and_detached() {
     let image = tar_image(dir.path(), "tampered.dmg", &volume);
     assert_eq!(
         install.stage(&image, &release()),
-        Err("the new app's signature is not valid".into())
+        Err(StageError::Refused(
+            "the new app's signature is not valid".into()
+        ))
     );
     assert_eq!(
         calls(&tools),
@@ -176,7 +178,9 @@ fn a_disk_image_is_attached_copied_from_verified_and_detached() {
     let image = tar_image(dir.path(), "empty.dmg", &empty);
     assert_eq!(
         install.stage(&image, &release()),
-        Err("the download does not hold Isonomic".into())
+        Err(StageError::Refused(
+            "the download does not hold Isonomic".into()
+        ))
     );
     assert_eq!(calls(&tools), ["hdiutil attach", "hdiutil detach"]);
     assert_eq!(install.staged(), None);
@@ -186,7 +190,9 @@ fn a_disk_image_is_attached_copied_from_verified_and_detached() {
     std::fs::write(&image, "nothing").unwrap();
     assert_eq!(
         install.stage(&image, &release()),
-        Err("the download could not be unpacked".into())
+        Err(StageError::Refused(
+            "the download could not be unpacked".into()
+        ))
     );
     assert_eq!(install.staged(), None);
     assert!(installed_program(&install).contains("new"));
@@ -240,7 +246,9 @@ fn a_real_disk_image_is_staged_and_a_broken_signature_is_refused() {
     image(&volume, &broken);
     assert_eq!(
         install.stage(&broken, &release()),
-        Err("the new app's signature is not valid".into())
+        Err(StageError::Refused(
+            "the new app's signature is not valid".into()
+        ))
     );
     assert_eq!(install.staged(), None);
     assert!(!install.staging().join("mount").exists());
