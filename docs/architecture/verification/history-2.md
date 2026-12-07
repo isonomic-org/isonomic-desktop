@@ -1,6 +1,6 @@
 # Verification: status history, part 2
 
-Newest first. Moved from `status.md` to keep each file under 20 KB. These entries are newer than [history.md](history.md); new entries go in `status.md`.
+Newest first. Moved from `status.md` to keep each file under 20 KB. These entries are newer than [history.md](history.md) and older than [history-3.md](history-3.md); new entries go in `status.md`.
 
 ## 2026-12-04 · The window against the real engine on Linux arm64: `cargo xtask e2e` passes, given the database by hand
 
