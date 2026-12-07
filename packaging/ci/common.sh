@@ -49,6 +49,13 @@ build_key() {
 # Without the step a run stops: a build is never left with nowhere to go.
 store_step=""
 
+# The host's keys as it publishes them, written down here rather than asked
+# of the network at run time, so the step and its key go only to that host.
+github_host_keys=(
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
+  "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg="
+)
+
 store_ready() {
   [ -z "$store_step" ] || return 0
   local dir=${ISONOMIC_STORE_STEPS:-}
@@ -65,11 +72,11 @@ store_ready() {
       (
         umask 077
         mkdir -p "$temp" \
-          && ssh-keyscan -t ed25519,rsa github.com > "$temp/known_hosts" 2> /dev/null \
+          && printf '%s\n' "${github_host_keys[@]/#/github.com }" > "$temp/known_hosts" \
           && printf '%s\n' "$ISONOMIC_STORE_KEY" > "$temp/key" \
           && git init -q "$dir" \
           && git -C "$dir" remote add origin "git@github.com:$repo.git" \
-          && GIT_SSH_COMMAND="ssh -i '$temp/key' -o IdentitiesOnly=yes -o UserKnownHostsFile='$temp/known_hosts'" \
+          && GIT_SSH_COMMAND="ssh -i '$temp/key' -o IdentitiesOnly=yes -o UserKnownHostsFile='$temp/known_hosts' -o StrictHostKeyChecking=yes" \
             git -C "$dir" fetch -q --depth 1 origin "$ref" \
           && git -C "$dir" checkout -q --detach FETCH_HEAD
       ) || { rm -rf "$temp"; fail "the storage step could not be fetched from ISONOMIC_STORE_REPO with ISONOMIC_STORE_KEY"; }
@@ -82,6 +89,8 @@ store_ready() {
 
 store() {
   store_ready
-  # The step is given what it asks for and none of this repository's keys.
-  env -u ISONOMIC_STORE_KEY -u ISONOMIC_UPDATE_SIGNING_KEY bash "$store_step" "$@"
+  # The step is given what it asks for and none of this repository's keys
+  # or tokens.
+  env -u ISONOMIC_STORE_KEY -u ISONOMIC_UPDATE_SIGNING_KEY -u ISONOMIC_RUN_TOKEN -u GITHUB_TOKEN \
+    bash "$store_step" "$@"
 }

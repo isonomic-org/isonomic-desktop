@@ -68,19 +68,18 @@ files=$work/files
 checked=$work/checked
 mkdir "$files" "$checked"
 
-# The key is a file until the manifest is signed, and never an argument.
-# It is checked first: a build is not fetched for a key that cannot sign.
-key=$work/key.pem
+# The key is checked first: a build is not fetched for a key that cannot
+# sign. It is never an argument, and it is a file only while the manifest is
+# signed, after the storage step has done all its reading.
 case $ISONOMIC_UPDATE_SIGNING_KEY in
-  -----BEGIN*) printf '%s\n' "$ISONOMIC_UPDATE_SIGNING_KEY" > "$key" ;;
-  *) printf '%s' "$ISONOMIC_UPDATE_SIGNING_KEY" | base64 -d > "$key" 2> /dev/null || true ;;
+  -----BEGIN*) signing_key=$ISONOMIC_UPDATE_SIGNING_KEY ;;
+  *) signing_key=$(printf '%s' "$ISONOMIC_UPDATE_SIGNING_KEY" | base64 -d 2> /dev/null || true) ;;
 esac
-openssl pkey -in "$key" -pubout -out "$work/public.pem" 2> /dev/null \
+unset ISONOMIC_UPDATE_SIGNING_KEY ISONOMIC_RUN_TOKEN
+printf '%s\n' "$signing_key" | openssl pkey -pubout -out "$work/public.pem" 2> /dev/null \
   || fail "ISONOMIC_UPDATE_SIGNING_KEY is not a private key in PEM"
-grep -q 'ED25519' <(openssl pkey -in "$key" -noout -text 2> /dev/null) \
+grep -q 'ED25519' <(printf '%s\n' "$signing_key" | openssl pkey -noout -text 2> /dev/null) \
   || fail "ISONOMIC_UPDATE_SIGNING_KEY is not an Ed25519 key"
-
-unset ISONOMIC_UPDATE_SIGNING_KEY
 
 store check release || fail "this run cannot reach the release store"
 store get "$build" "$files" || fail "the build $build could not be read from the private store"
@@ -134,6 +133,9 @@ $downloads
 }
 JSON
 
+key=$work/key.pem
+(umask 077 && printf '%s\n' "$signing_key" > "$key")
+unset signing_key
 openssl pkeyutl -sign -inkey "$key" -rawin -in "$manifest" -out "$work/signature" \
   || fail "the update manifest could not be signed"
 rm -f "$key"

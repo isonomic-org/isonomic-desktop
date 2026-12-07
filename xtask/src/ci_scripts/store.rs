@@ -15,7 +15,8 @@ use crate::dist::sha256_hex;
 /// store `$STORE/release`. It writes down what it was asked and whether it
 /// was handed a key.
 pub const STEP: &str = r#"echo "store $*" >> "$CALLS"
-echo "keys: ${ISONOMIC_STORE_KEY:-}${ISONOMIC_UPDATE_SIGNING_KEY:-}" >> "$SEEN"
+echo "keys: ${ISONOMIC_STORE_KEY:-}${ISONOMIC_UPDATE_SIGNING_KEY:-}${ISONOMIC_RUN_TOKEN:-}${GITHUB_TOKEN:-}" >> "$SEEN"
+! ls "${RUNNER_TEMP:-/nonexistent}"/isonomic-publish.*/key.pem > /dev/null 2>&1 || echo "keys: a signing key file" >> "$SEEN"
 case $1 in
 check) [ "${NO_STORE:-}" != "$2" ] ;;
 put) mkdir -p "$STORE/builds/$3" && cp -R "$2/." "$STORE/builds/$3/" ;;
@@ -516,6 +517,13 @@ fn a_run_publishes_only_from_an_environment_with_a_reviewer() {
         "{seen}"
     );
     assert!(!world.scratch.calls().contains("the-run-token"));
+    // The step saw no key, no token and no signing key file.
+    assert!(
+        seen.lines()
+            .filter(|line| line.starts_with("keys:"))
+            .all(|line| line == "keys: "),
+        "{seen}"
+    );
     assert!(world
         .stored(&format!("{RELEASE}/updates/stable.json"))
         .is_file());
