@@ -3,7 +3,8 @@
 
 //! The self-check's icon checks: the app's asset source serves Isonomic
 //! UI's icons (every run, at connect), and in the check build a known
-//! icon puts pixels on the screen (once first run is over).
+//! icon puts pixels on the screen (once first run is over), skipped and
+//! said so where the system cannot render the window to an image.
 
 use std::time::Instant;
 
@@ -40,6 +41,10 @@ pub(super) fn drawn(
 ) -> Result<(), String> {
     #[cfg(feature = "check-build")]
     {
+        if let Err(why) = cx.update(|cx| screens::renders(window, cx)) {
+            say(started, &format!("icons: drawing skipped: {why}"));
+            return Ok(());
+        }
         let ink = cx.update(|cx| screens::ink_in(window, "rail-home", cx))?;
         if ink == 0 {
             return Err("icons: the rail's Home icon drew no pixels".into());

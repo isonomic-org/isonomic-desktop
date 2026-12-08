@@ -52,7 +52,8 @@ pub fn report(started: Instant, n: u8, name: &str, outcome: Result<String, Strin
     passed
 }
 
-/// A screenshot, saying so only when it couldn't be taken.
+/// A screenshot, saying so only when it couldn't be taken. None when the
+/// full pass said at its start that it takes none.
 pub fn shot(
     window: AnyWindowHandle,
     name: &str,
@@ -60,6 +61,9 @@ pub fn shot(
     started: Instant,
     cx: &mut AsyncApp,
 ) {
+    if !screens::started() {
+        return;
+    }
     let taken = cx.update(|cx| {
         if dark_too {
             screens::both(window, name, cx)
