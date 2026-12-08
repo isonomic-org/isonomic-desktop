@@ -212,6 +212,7 @@ fn an_engine_that_cannot_start_says_why() {
     drop(link);
     // The rig's own engine must still answer.
     std::env::set_var("ISONOMIC_CAPSULE_DIR", &rig.capsule);
+    std::env::set_var(engine_link::ENV_ENGINE_BIN, &rig.engine);
     let ok = settle(|| rig.client().live().borrow().connected, START);
     t.check("the first engine is unaffected", ok, "");
     t.finish();

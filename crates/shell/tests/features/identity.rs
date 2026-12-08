@@ -83,8 +83,7 @@ fn onboarding_id_and_recovery_kit() {
     t.check("the kit is for this ID", kit.id == account.id, "");
     t.check(
         "the kit document holds the ID and not the words",
-        kit.document.contains(&account.id)
-            && !words.iter().all(|w| kit.document.contains(w.as_str())),
+        kit.document.contains(&account.id) && !holds_words(&kit.document, &words),
         format!("{} bytes", kit.document.len()),
     );
     let client = rig.client();
@@ -223,4 +222,18 @@ fn onboarding_id_and_recovery_kit() {
         }
     }
     t.finish();
+}
+
+/// Whether `document` holds the recovery words: any three of them in a row,
+/// as whole words, whatever separates or numbers them.
+fn holds_words(document: &str, words: &[String]) -> bool {
+    let tokens: Vec<String> = document
+        .split(|c: char| !c.is_alphabetic())
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+        .collect();
+    let words: Vec<String> = words.iter().map(|w| w.to_lowercase()).collect();
+    words
+        .windows(3)
+        .any(|run| tokens.windows(3).any(|seen| seen == run))
 }

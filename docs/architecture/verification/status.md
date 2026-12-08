@@ -2,6 +2,19 @@
 
 Newest first. Earlier entries: [history-3.md](history-3.md), then [history-2.md](history-2.md), then [history.md](history.md).
 
+## 2026-12-08 · Review of the feature tests: four checks that could pass on a broken feature are tightened, and no engine call can hang a test
+
+- **Tightened:**
+  - "downloading a model not in the catalogue is refused" now needs the download to end in an error or a failed outcome with no step installed. Before, any progress step passed it.
+  - "Stop ends a Chat turn at its first text" now needs Stop to have been sent and the turn to end `cancelled`. A turn that finishes before Stop reaches the engine is a SKIP and is not continued.
+  - "the kit document holds the ID and not the words" now fails if any three recovery words appear in a row in the document, however they are separated or numbered. Before, it failed only when all 24 were there.
+  - Switching a test to another Capsule fails at once if the old engine did not stop, so a restart check cannot pass against an engine that never went away.
+- **Bounded:** each engine call in `apps`, `models` and `connectors` that had no limit now goes through `Rig::call`, which gives up after 30 s. A hung engine now fails its test instead of hanging it, and the rig stops the engine when it is dropped.
+- **Smaller fixes:** the cancelled-download check takes the first chosen entry that fits; `core` restores the engine path after its engine that cannot start; `ISONOMIC_E2E_SHOW_PARTS` is documented.
+- **Docs:** in [feature-coverage.md](feature-coverage.md), features 19, 21 and 25 are marked KNOWN with their issues, feature 16 credits the window's self-check, and a sentence about a download larger than the free disk is removed (no test checks that). Missing blank lines before headings are restored here and in `history-3.md`.
+- **Checked:** `cargo +1.98 fmt --all -- --check`, clippy with `-D warnings`, and `cargo test --all-features` pass on Linux arm64.
+- **Not checked:** the suite was not run again against the engine, which is not checked out on this machine. The counts in the 2026-12-07 entry come from the checks before this tightening.
+
 ## 2026-12-07 · Feature tests against the real engine, committed: 339 of 351 checks pass, 12 known, none fail; two issues filed
 
 - **What changed:**
@@ -42,6 +55,7 @@ Newest first. Earlier entries: [history-3.md](history-3.md), then [history-2.md]
 - **Not checked:** the new workflow file in a real run, on any system. The Windows result below is from the earlier workflow.
 - **Docs:** the two 2026-12-04 entries moved from this file to `history-2.md`, to keep it under 20 KB.
 - **Deviation:** a pull request gets no Desktop QA run of its own; a by-hand run on its branch with `changed` does that job. `qa_plan.rs` skips (and says so) on a system other than Linux that has no `python3`. `ONBOARDING_SHOTS` and `SETTINGS_SHOTS`, read by tests already on main, keep their names.
+
 ## 2026-12-06 · The window's code and tests on Windows: 210 tests pass there
 
 - **What changed:**
@@ -56,6 +70,7 @@ Newest first. Earlier entries: [history-3.md](history-3.md), then [history-2.md]
   - The workspace patches the harness to the SDK's revision (d9511fb): Chat still pins 67c2c14, and one git source at two revisions gives two `harness-core` crates whose types do not meet. The patch goes when Chat pins the SDK's harness.
   - `short_path` in the SDK's `reports` crate reads only `/` as a separator, so a Windows backtrace line keeps its full path and loses its line number. This repository fixes the panic's place only; the backtrace needs a change in `isonomic-sdk`.
   - The self-check is wired for a Mac but skips until the Mac has the engine checkout and model files.
+
 ## 2026-12-06 · Review follow-up: the staged bundle's path is made absolute, an empty or unrunnable database program is refused, and the request for the engine is written out
 
 - **Fixed in `xtask/src/e2e.rs`, from the review of the entry below:**

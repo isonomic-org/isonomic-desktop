@@ -55,7 +55,7 @@ fn an_app_granted_and_kept_to_its_own() {
     t.check("an app is granted from its manifest", true, "");
 
     let sql = app.sql().in_schema("feature_check");
-    let made = rig.block_on(sql.execute(
+    let made = rig.call(sql.execute(
         "CREATE TABLE IF NOT EXISTS notes (id INT PRIMARY KEY, body TEXT)",
         vec![],
     ));
@@ -65,9 +65,9 @@ fn an_app_granted_and_kept_to_its_own() {
         format!("{made:?}"),
     );
     let mut live = rig
-        .block_on(sql.live("SELECT body FROM notes ORDER BY id", vec![]))
+        .call(sql.live("SELECT body FROM notes ORDER BY id", vec![]))
         .unwrap();
-    let wrote = rig.block_on(sql.execute(
+    let wrote = rig.call(sql.execute(
         "INSERT INTO notes (id, body) VALUES ($1, $2)",
         vec![SqlValue::Int(1), SqlValue::Text("first".into())],
     ));
@@ -77,7 +77,7 @@ fn an_app_granted_and_kept_to_its_own() {
         format!("{wrote:?}"),
     );
     let read = rig
-        .block_on(sql.query("SELECT body FROM notes", vec![]))
+        .call(sql.query("SELECT body FROM notes", vec![]))
         .unwrap();
     t.check(
         "the row read back",
@@ -98,9 +98,9 @@ fn an_app_granted_and_kept_to_its_own() {
     });
     t.check("a live query sees the new row", seen.unwrap_or(false), "");
     let other = app.sql().in_schema("someone_else");
-    let refused = rig.block_on(other.query("SELECT 1", vec![]));
+    let refused = rig.call(other.query("SELECT 1", vec![]));
     t.check("another app's schema is refused", refused.is_err(), "");
-    let injected = rig.block_on(sql.query(
+    let injected = rig.call(sql.query(
         "SELECT body FROM notes WHERE body = $1",
         vec![SqlValue::Text("x' OR '1'='1".into())],
     ));
@@ -140,9 +140,8 @@ fn an_app_granted_and_kept_to_its_own() {
     }
 
     let events = app.events();
-    let mut inbox = rig.block_on(events.subscribe(&["features.ping"])).unwrap();
-    let sent =
-        rig.block_on(events.publish("features.ping", serde_json::json!({"n": 1}).into(), None));
+    let mut inbox = rig.call(events.subscribe(&["features.ping"])).unwrap();
+    let sent = rig.call(events.publish("features.ping", serde_json::json!({"n": 1}).into(), None));
     let got =
         rig.block_on(async { tokio::time::timeout(Duration::from_secs(10), inbox.next()).await });
     t.check(
@@ -165,14 +164,14 @@ fn an_app_granted_and_kept_to_its_own() {
             agents.create(&preset.reference.id.to_string()),
         ));
         if let Ok(session) = session {
-            let renamed = rig.block_on(agents.rename(&session, "Renamed"));
-            let opened = rig.block_on(agents.open(&session));
+            let renamed = rig.call(agents.rename(&session, "Renamed"));
+            let opened = rig.call(agents.open(&session));
             t.check(
                 "a session is made, renamed and opened",
                 renamed.is_ok() && opened.is_ok(),
                 "",
             );
-            let archived = rig.block_on(agents.archive(&session, true));
+            let archived = rig.call(agents.archive(&session, true));
             t.check("a session is archived", archived.is_ok(), "");
         } else {
             t.check("a session is made", false, format!("{session:?}"));
@@ -185,20 +184,20 @@ fn an_app_granted_and_kept_to_its_own() {
         schemas: vec![],
         ..chat_like("com.isonomic.features.bare")
     };
-    let bare = client.scoped(rig.block_on(client.grant(bare)).unwrap());
+    let bare = client.scoped(rig.call(client.grant(bare)).unwrap());
     t.check(
         "the models interface is refused without the capability",
-        rig.block_on(bare.models().list()).is_err(),
+        rig.call(bare.models().list()).is_err(),
         "",
     );
-    let quit = rig.block_on(bare.call(isonomic_proto::Call::SystemShutdown));
+    let quit = rig.call(bare.call(isonomic_proto::Call::SystemShutdown));
     t.check("an app cannot stop the engine", quit.is_err(), "");
     t.check(
         "the engine is still running",
         rig.client().live().borrow().connected,
         "",
     );
-    let bad = rig.block_on(client.grant(Manifest {
+    let bad = rig.call(client.grant(Manifest {
         id: "not an id".into(),
         ..chat_like("x")
     }));

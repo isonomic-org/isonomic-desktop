@@ -19,6 +19,8 @@
 //!   (`connectors.rs`).
 //! - `ISONOMIC_E2E_STRICT=1`: a known failure fails its test too.
 //! - `ISONOMIC_E2E_LOGS=<dir>`: each Capsule's logs are copied there.
+//! - `ISONOMIC_E2E_SHOW_PARTS=1`: each part of a Chat reply prints its
+//!   kind, to see which parts a model writes (`models.rs`).
 
 mod apps;
 mod connectors;

@@ -82,7 +82,8 @@ impl Rig {
 
     /// Point the link (and the engine it starts) at `capsule`.
     pub fn switch_to(&mut self, capsule: PathBuf) {
-        self.quit();
+        let left = self.quit();
+        assert!(left.is_empty(), "the engine did not stop: {left:?}");
         self.capsule = capsule;
         self.connect();
     }
@@ -109,6 +110,18 @@ impl Rig {
 
     pub fn block_on<T>(&self, work: impl Future<Output = T>) -> T {
         self.runtime.block_on(work)
+    }
+
+    /// Run one engine call, giving up after [`CALL`] so that a hung engine
+    /// fails the test (and the rig's drop stops it) instead of hanging it.
+    #[track_caller]
+    pub fn call<T>(&self, work: impl Future<Output = T>) -> T {
+        let at = std::panic::Location::caller();
+        self.runtime.block_on(async {
+            tokio::time::timeout(CALL, work)
+                .await
+                .unwrap_or_else(|_| panic!("timed out after {CALL:?}: the call at {at}"))
+        })
     }
 
     /// Wait until the live status satisfies `done`.

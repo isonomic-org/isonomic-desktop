@@ -152,7 +152,7 @@ fn connect(
         .await
     });
     let now = rig
-        .block_on(page.connections())
+        .call(page.connections())
         .ok()
         .and_then(|all| all.into_iter().find(|c| c.id == id));
     if !t.check(
@@ -172,7 +172,7 @@ fn connect(
 fn disconnect(rig: &Rig, page: &EngineWorkspace, id: &str, label: &str, t: &mut Tally) {
     let gone = rig.block_on(within(CALL, "disconnect", page.disconnect(id)));
     let listed = rig
-        .block_on(page.connections())
+        .call(page.connections())
         .map(|all| all.iter().any(|c| c.id == id))
         .unwrap_or(true);
     t.check(

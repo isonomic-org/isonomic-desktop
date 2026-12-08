@@ -31,16 +31,16 @@ Every feature of the window, from the code and the specs, and how each is checke
 | 13 | Recovery kit: "I saved it" recorded and kept after a restart | `onboarding::kit` | E2E | `identity` |
 | 14 | Recovery kit: restore on another computer; wrong or missing words refused; new words handed out | engine (no window screen yet) | E2E | `identity` |
 | 15 | Onboarding's choices kept at Finish and read back after a restart | `onboarding::engine` | E2E | `identity` |
-| 16 | First run: memory check, recommended model, its download | `first_run`, `downloads` | E2E | `models`, the window's self-check |
+| 16 | First run: memory check, recommended model, its download | `first_run`, `downloads` | E2E | the window's self-check; `models` checks only that one entry is recommended |
 | 17 | Models page: catalogue rows, tabs, fit reasons, one recommended | `workspace` | E2E | `models` |
 | 18 | Model install: download, listed installed, removed; cancel part way; unknown model refused | `workspace`, `downloads` | E2E | `models` |
-| 19 | Inference: every catalogue chat entry that fits answers a question | gateway through the SDK | E2E | `models` |
+| 19 | Inference: every catalogue chat entry that fits answers a question | gateway through the SDK | E2E, KNOWN | `models` (isonomic-inference#56) |
 | 20 | Embeddings: every catalogue embeddings entry that fits | gateway through the SDK | E2E | `models` |
-| 21 | Chat: a turn on each chat entry; Stop at the first text, then Continue | Chat's sessions | E2E | `models` |
+| 21 | Chat: a turn on each chat entry; Stop at the first text, then Continue | Chat's sessions | E2E, KNOWN | `models` (isonomic-capsule#116, #120, isonomic-inference#56) |
 | 22 | Chat in the window: composer, send, stop and continue, sidebar and next-chat keys | the window binary | E2E | the window's self-check |
 | 23 | Links: `isonomic://chat/home` opens Chat | the window binary | E2E | the window's self-check |
 | 24 | Tool servers, coming-soon rows: no connect offered | `connectors` | E2E | `connectors` |
-| 25 | Tool servers, browser sign-in rows: ask to sign in; sign-in opens the provider's page | `connectors`, `workspace` | E2E (to the page) | `connectors` |
+| 25 | Tool servers, browser sign-in rows: ask to sign in; sign-in opens the provider's page | `connectors`, `workspace` | E2E (to the page), KNOWN | `connectors` (isonomic-desktop#99) |
 | 26 | Tool servers, token rows: refused without a token; a fake one not ready; a real one ready with tools | `connectors`, `workspace` | E2E | `connectors` |
 | 27 | Tool servers, a row served by an app on this computer: an error when nothing serves | `connectors` | E2E | `connectors` |
 | 28 | Custom server: a command, a missing command, a URL nothing serves | `connectors` | E2E | `connectors` |
@@ -85,7 +85,7 @@ The engine's catalogue has 36 entries; 24 fit a 31 GB machine and all 24 ran. Th
 | 27 | chat | the model server exits loading it: KNOWN, isonomic-inference#56 |
 | 10, 11, 15, 16, 17, 24, 26, 28, 33 to 36 | chat | not run: each needs 32 GB, and says so |
 
-A download stopped at its first progress ends cancelled and leaves the model not installed. A model the catalogue does not have is refused, as is removing one that is not installed. A download larger than the free disk is refused at once with the space it needs.
+A download stopped at its first progress ends cancelled and leaves the model not installed. A model the catalogue does not have is refused, as is removing one that is not installed.
 
 ## Connector table
 

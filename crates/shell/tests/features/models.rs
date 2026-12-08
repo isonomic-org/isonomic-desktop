@@ -76,15 +76,18 @@ fn models_page_install_and_chat_on_every_chosen_entry() {
         rows.iter().filter(|m| m.first).count() == 1,
         format!("{}", rows.iter().filter(|m| m.first).count()),
     );
-    let refused: Vec<_> = rig.block_on(page.download("no-such-model").collect());
+    let refused: Vec<_> = rig.call(page.download("no-such-model").collect());
+    let installed = refused
+        .iter()
+        .any(|step| matches!(step, Ok(p) if p.outcome == Some(DownloadOutcome::Installed)));
+    let ended_refused = match refused.last() {
+        Some(Err(_)) => true,
+        Some(Ok(p)) => p.outcome == Some(DownloadOutcome::Failed),
+        None => false,
+    };
     t.check(
         "downloading a model not in the catalogue is refused",
-        refused.iter().any(|step| {
-            step.is_err()
-                || step
-                    .as_ref()
-                    .is_ok_and(|p| p.outcome != Some(DownloadOutcome::Installed))
-        }),
+        !installed && ended_refused,
         format!("{:?}", refused.last()),
     );
     let removed = rig.block_on(within(CALL, "remove", page.remove_model("no-such-model")));
@@ -96,7 +99,7 @@ fn models_page_install_and_chat_on_every_chosen_entry() {
 
     let client = rig.client();
     let app = client.scoped(
-        rig.block_on(client.grant(chat_like("com.isonomic.features.chat")))
+        rig.call(client.grant(chat_like("com.isonomic.features.chat")))
             .unwrap(),
     );
     let chosen = chosen(&rows);
@@ -106,7 +109,7 @@ fn models_page_install_and_chat_on_every_chosen_entry() {
             "ISONOMIC_E2E_MODELS is not set",
         );
     }
-    if let Some(first) = chosen.first() {
+    if let Some(first) = chosen.iter().find(|(_, m)| m.fits) {
         cancelled_download(&rig, &page, first, &mut t);
     }
     for (number, model) in chosen {
@@ -325,10 +328,10 @@ fn chat_turn(
             return;
         }
     };
-    let mut stream = rig.block_on(agents.subscribe(&session, 0)).unwrap();
+    let mut stream = rig.call(agents.subscribe(&session, 0)).unwrap();
     let started = Instant::now();
-    rig.block_on(agents.send_text(&session, PROMPT)).unwrap();
-    let (text, end, why) = rig.block_on(turn(app, &session, &mut stream, false));
+    rig.call(agents.send_text(&session, PROMPT)).unwrap();
+    let (text, end, why, _) = rig.block_on(turn(app, &session, &mut stream, false));
     let ok = end.as_deref() == Some("done") && text.contains('5') && !leaks_reasoning(&text);
     let detail = format!(
         "{:?} {end:?}: {:?}{why}",
@@ -341,15 +344,24 @@ fn chat_turn(
     }
     // A second turn in the same session, stopped at its first text, then
     // continued.
-    rig.block_on(agents.send_text(&session, PROMPT)).unwrap();
-    let (text, end, why) = rig.block_on(turn(app, &session, &mut stream, true));
+    rig.call(agents.send_text(&session, PROMPT)).unwrap();
+    let (text, end, why, cancelled) = rig.block_on(turn(app, &session, &mut stream, true));
+    let stop_label = format!("{label} Stop ends a Chat turn at its first text");
+    if cancelled && end.as_deref() == Some("done") {
+        // A reply short enough to finish before Stop reached the engine.
+        t.skip(&stop_label, "the turn finished before Stop reached it");
+        return;
+    }
     t.check(
-        &format!("{label} Stop ends a Chat turn at its first text"),
-        end.is_some(),
-        format!("{end:?}{why}"),
+        &stop_label,
+        cancelled && end.as_deref() == Some("cancelled"),
+        format!("Stop sent: {cancelled}, {end:?}{why}"),
     );
-    rig.block_on(agents.continue_reply(&session)).unwrap();
-    let (more, end, why) = rig.block_on(turn(app, &session, &mut stream, false));
+    if end.as_deref() != Some("cancelled") {
+        return;
+    }
+    rig.call(agents.continue_reply(&session)).unwrap();
+    let (more, end, why, _) = rig.block_on(turn(app, &session, &mut stream, false));
     let continued = KNOWN_CONTINUE
         .iter()
         .find(|(n, _)| *n == number)
@@ -370,24 +382,23 @@ fn chat_turn(
 
 const PROMPT: &str = "What is 2 + 3? Answer with the number only.";
 
-/// The turn's text, how it ended (`turn.end`'s `stop`), and, when it did
-/// not end `done`, the end event as written.
+/// The turn's text, how it ended (`turn.end`'s `stop`), when it did not
+/// end `done` the end event as written, and whether Stop was sent.
 async fn turn(
     app: &AppClient,
     session: &isonomic_proto::agents::SessionId,
     stream: &mut isonomic_client::SessionStream,
     stop_at_first: bool,
-) -> (String, Option<String>, String) {
+) -> (String, Option<String>, String, bool) {
     let mut text = String::new();
     let mut stopped = false;
     loop {
         let Ok(Some(next)) = tokio::time::timeout(ANSWER, stream.next()).await else {
-            return (text, None, " (no update)".into());
+            return (text, None, " (no update)".into(), stopped);
         };
         match next {
             SessionUpdate::Delta(_) if stop_at_first && !stopped => {
-                stopped = true;
-                let _ = app.agents().cancel(session).await;
+                stopped = app.agents().cancel(session).await.is_ok();
             }
             SessionUpdate::Event(event) => {
                 let value = serde_json::to_value(&*event).unwrap_or_default();
@@ -409,12 +420,12 @@ async fn turn(
                             Some("done") | Some("cancelled") => String::new(),
                             _ => format!(" {value}"),
                         };
-                        return (text, stop, why);
+                        return (text, stop, why, stopped);
                     }
                     _ => {}
                 }
             }
-            SessionUpdate::Ended(why) => return (text, None, format!(" ended: {why:?}")),
+            SessionUpdate::Ended(why) => return (text, None, format!(" ended: {why:?}"), stopped),
             _ => {}
         }
     }
