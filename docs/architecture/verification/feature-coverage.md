@@ -61,7 +61,7 @@ Every feature of the window, from the code and the specs, and how each is checke
 
 **Covered end to end: 32 of 42 features (76 %).** With the view tests, 37 of 42. Five of the 32 carry known failures, each filed: Retry (5), the wire contract (32), the browser sign-in rows (25, row 16), Inference (19, entry 27) and Chat (21, entries 20, 21 and 27).
 
-**The latest run** (Linux arm64, 31 GB): 351 checks, 339 pass, 12 known, none fail; the window binary's two self-checks pass.
+**The latest run** (Linux arm64, 31 GB, engine 3d4d6ae, catalogue entries 1, 29 and 31): 221 checks, 213 pass, 8 known, none fail.
 
 | Test | Checks | Pass | Known |
 | --- | --- | --- | --- |
@@ -70,7 +70,9 @@ Every feature of the window, from the code and the specs, and how each is checke
 | `apps` | 17 | 17 | 0 |
 | `conformance` | 40 | 34 | 6 |
 | `connectors` | 101 | 100 | 1 |
-| `models` | 156 | 152 | 4 |
+| `models` | 26 | 26 | 0 |
+
+The run before the checks were tightened (engine 773817d, all 24 catalogue entries that fit) had 351 checks: 339 pass, 12 known, none fail; the window binary's two self-checks passed. The catalogue results below come from that run.
 
 ## Model catalogue
 

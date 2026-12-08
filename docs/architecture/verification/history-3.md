@@ -1,6 +1,6 @@
 # Verification: status history, part 3
 
-Newest first. Moved from `status.md` to keep each file under 20 KB. These entries are newer than [history-2.md](history-2.md); new entries go in `status.md`.
+Newest first. Moved from `status.md` to keep each file under 20 KB. These entries are newer than [history-2.md](history-2.md) and older than [history-4.md](history-4.md); new entries go in `status.md`.
 
 ## 2026-12-06 · Desktop QA: one workflow, started nightly or by hand; the plan has tests
 

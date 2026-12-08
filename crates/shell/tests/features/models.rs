@@ -366,18 +366,30 @@ fn chat_turn(
         .iter()
         .find(|(n, _)| *n == number)
         .map(|(_, issue)| *issue);
+    let whole = text.clone() + &more;
+    let tail: String = {
+        let chars: Vec<char> = more.chars().collect();
+        chars[chars.len().saturating_sub(80)..].iter().collect()
+    };
     verdict(
         t,
         &format!("{label} Continue finishes the stopped turn"),
         continued,
-        end.as_deref() == Some("done")
-            && (text.clone() + &more).contains(LONG_LAST)
-            && !leaks_reasoning(&more),
+        end.as_deref() == Some("done") && reached_last(&whole) && !leaks_reasoning(&more),
         format!(
-            "{end:?}{why}: kept {text:?}, then {:?}",
-            more.chars().take(160).collect::<String>()
+            "{end:?}{why}: kept {text:?}, then {:?} ... {tail:?}",
+            more.chars().take(80).collect::<String>()
         ),
     );
+}
+
+/// Whether the long reply reached 100: as a word, as asked, or as digits,
+/// which small models write even when asked for words.
+fn reached_last(reply: &str) -> bool {
+    reply.to_lowercase().contains(LONG_LAST)
+        || reply
+            .split(|c: char| !c.is_ascii_digit())
+            .any(|n| n.parse::<u32>().is_ok_and(|n| n >= 100))
 }
 
 const PROMPT: &str = "What is 2 + 3? Answer with the number only.";
@@ -385,7 +397,8 @@ const PROMPT: &str = "What is 2 + 3? Answer with the number only.";
 /// reaches the engine within milliseconds of the first text.
 const LONG_PROMPT: &str =
     "Count from 1 to 120, writing each number as a word, separated by commas. Nothing else.";
-/// A word the long reply holds only once it has reached 100.
+/// A word the long reply holds only once it has reached 100 (or, written
+/// in digits, a number of 100 or more: `reached_last`).
 const LONG_LAST: &str = "hundred";
 
 /// The turn's text, how it ended (`turn.end`'s `stop`), when it did not
