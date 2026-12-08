@@ -4,6 +4,11 @@ The engine side of packaging (install shapes, bundled services) is recorded in `
 
 Newest first. Changes to this repo's `cargo xtask bundle` and the app bundle go below.
 
+## 2026-12-08 · The engine and SDK pins agree again
+
+- **`prepare.sh` refused the pinned engine:** `CAPSULE_REF` (3d4d6ae) builds on isonomic-sdk acacbbb, while this repository was on ff492ce, so the release workflow could not build as pinned. `SDK_REF` is now cf626b7 and `CAPSULE_REF` 485f0dc, whose own `SDK_REF` is cf626b7. Isonomic UI stays at cf92803 (both SDK commits pin it) and all three build on the same harness commit.
+- **Checked:** the workspace builds, clippy with `-D warnings` is clean and `cargo test --all-features --no-fail-fast` passes (341) on Linux arm64, apart from the window's GPU drawing tests, which a machine without a GPU cannot run.
+
 ## 2026-12-08 · What `publish.sh` writes is the feed a window reads (desktop #94)
 
 - **The published update manifest could not be read by any window.** It listed the downloads under `downloads` with no system for the Mac's and no path to the release folder, and signed it in base64; a window reads `{"feed": 1, "releases": [...]}` and a signature in hex. `updates/<channel>.json` is now that feed: the same top fields (channel, version, build, commit, time, path), plus `"feed": 1` and `releases`, each the download's manifest with `"os": "macos"` added to the Mac's and `"url": "/releases/<version>-<build>-<commit>/<file>"`, a path on the feed's own server. `updates/<channel>.json.sig` is the Ed25519 signature in hex. The signing key stays an Ed25519 key in PEM.
