@@ -4,8 +4,9 @@
 //! Problem and crash reports.
 //!
 //! A report is one small JSON document, format 1, written to the Capsule's
-//! `reports/pending/`. This crate captures and keeps reports; it sends
-//! nothing. Where reports go is not decided, so nothing leaves the Mac.
+//! `reports/pending/`. This crate captures and keeps reports, and [`send`]
+//! posts a kept one to the URL a build was compiled with; a build without
+//! `ISONOMIC_REPORTS_URL` sends nothing.
 //!
 //! - The format and what never goes in a report come from the SDK's
 //!   `isonomic-reports`, shared with the engine, and are re-exported here.
