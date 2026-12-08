@@ -115,7 +115,7 @@ jobs:
       mac: ${{ steps.plan.outputs.mac }}
       machines: ${{ steps.plan.outputs.machines }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - id: plan
         env:
           ISONOMIC_RELEASE_EVENT: ${{ github.event_name }}
@@ -141,7 +141,7 @@ jobs:
       - name: Build folder beside the checkout, so builds stay warm
         working-directory: ${{ github.workspace }}
         run: echo "CARGO_TARGET_DIR=$PWD/release-target" >> "$GITHUB_ENV"
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           path: isonomic-desktop
           # The build number is the commit count.
@@ -222,7 +222,7 @@ jobs:
           ISONOMIC_WORK_FOLDER: ${{ github.workspace }}
         # The runner's own spelling of the path, which cargo reads on Windows.
         run: echo "CARGO_TARGET_DIR=$ISONOMIC_WORK_FOLDER/release-target" >> "$GITHUB_ENV"
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           path: isonomic-desktop
           # The build number is the commit count.

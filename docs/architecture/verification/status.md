@@ -2,6 +2,12 @@
 
 Newest first. Earlier entries: [history-4.md](history-4.md), then [history-3.md](history-3.md), then [history-2.md](history-2.md), then [history.md](history.md).
 
+## 2026-12-08 · CI hardening: pinned actions, no stored credentials on sibling checkouts
+
+- Every GitHub Action in `.github/workflows` is pinned to a full commit hash, with its version in a trailing comment; a pin moves only by hand after reading what changed.
+- Checkouts of sibling repositories set `persist-credentials: false`, so no credential stays in their git config after the checkout.
+- The identity sibling is checked out from `isonomic-org/isonomic-account` (the repository was renamed); it is still placed at `isonomic-id`, the path the engine's manifest expects.
+
 ## 2026-12-08 · Tightened feature tests against the real engine: 213 of 221 checks pass, 8 known, none fail
 
 - **Run on:** Linux arm64, 8 cores, 31 GB, no GPU, no display, an ordinary user; toolchain stable 1.100.1. The engine `isonomic-capsule` 3d4d6ae (this repo's `CAPSULE_REF`), built `--release` beside its own pins (`isonomic-sdk` acacbbb, `isonomic-ui` 6e0c4a5, `isonomic-inference` 6f71866, `isonomic-id` d39a507). This repo with `isonomic-sdk` ff492ce, `isonomic-chat` 88b68fb and `isonomic-ui` cf92803 next to it. `ISONOMIC_E2E_NETWORK=1`; catalogue entries 1, 29 and 31 (the smallest embeddings and chat entries, and the recommended one).

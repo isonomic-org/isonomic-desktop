@@ -52,7 +52,7 @@ jobs:
       machines: ${{ steps.plan.outputs.machines }}
       prefix: ${{ steps.plan.outputs.prefix }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
       - id: plan
@@ -85,7 +85,7 @@ jobs:
         if: runner.os == 'Linux'
         working-directory: ${{ github.workspace }}
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           path: ${{ github.event.repository.name }}
       - uses: ./isonomic-desktop/.github/actions/siblings
@@ -104,10 +104,10 @@ jobs:
           sudo apt-get install -y -qq mesa-vulkan-drivers libvulkan-dev libxkbcommon-dev \
             libxkbcommon-x11-dev libwayland-dev libxcb1-dev libx11-xcb-dev libasound2-dev \
             libfontconfig-dev libfreetype-dev libssl-dev
-      - uses: dtolnay/rust-toolchain@master
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-12-08
         with:
           toolchain: "1.98"
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: ${{ github.event.repository.name }}
           key: desktop-qa
@@ -127,7 +127,7 @@ jobs:
           step: after-run
           folder: qa-out
           name: ${{ needs.plan.outputs.prefix }}/github-${{ runner.os }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: qa-github-${{ runner.os }}
@@ -156,7 +156,7 @@ jobs:
       - name: Build folder outside the checkout, so builds stay warm
         working-directory: ${{ github.workspace }}
         run: echo "CARGO_TARGET_DIR=$(cd .. && pwd)/desktop-qa-target" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           path: ${{ github.event.repository.name }}
           clean: true
@@ -174,7 +174,7 @@ jobs:
           repository: ${{ vars.ISONOMIC_QA_EXTRA_REPO }}
           key: ${{ secrets.ISONOMIC_QA_EXTRA_KEY }}
           step: before-run
-      - uses: dtolnay/rust-toolchain@master
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-12-08
         with:
           toolchain: "1.98"
       - name: Tests and UI checks
@@ -193,7 +193,7 @@ jobs:
           step: after-run
           folder: qa-out
           name: ${{ needs.plan.outputs.prefix }}/${{ matrix.machine.name }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: qa-${{ matrix.machine.name }}
@@ -218,11 +218,11 @@ jobs:
         shell: bash
         working-directory: ${{ github.event.repository.name }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           path: ${{ github.event.repository.name }}
           sparse-checkout: .github/actions
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: qa-*
           path: ${{ github.event.repository.name }}/all
