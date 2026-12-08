@@ -273,7 +273,7 @@ jobs:
           KEY: ${{ secrets.ID_DEPLOY_KEY }}
         run: |
           if [ -z "$KEY" ]; then
-            echo "::error::Secret ID_DEPLOY_KEY is not set, so the private isonomic-account repo cannot be checked out."
+            echo "::error::Secret ID_DEPLOY_KEY is not set, so the isonomic-account repo cannot be checked out."
             exit 1
           fi
           echo "ref=$(tr -d '[:space:]' < ID_REF)" >> "$GITHUB_OUTPUT"
@@ -318,7 +318,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq $pkgs
 
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-12-08
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 15 Nov 2026
         with:
           toolchain: ${{ inputs.toolchain }}
           components: rustfmt, clippy
