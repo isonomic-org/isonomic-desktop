@@ -19,12 +19,11 @@ The Isonomic window: a GPUI app with a rail of app icons on the left. The spec i
 - Before pushing: `cargo fmt --all`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo test --all-features`.
 - The SDK and Isonomic UI are sibling checkouts (`../isonomic-sdk`, `../isonomic-ui`). CI checks them out at the commit in `SDK_REF` and at the SDK's own `UI_REF`. Change them in their own repositories and move the pin here.
 - On Linux, GPUI needs: `libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libasound2-dev libvulkan-dev libx11-xcb-dev libfontconfig-dev libssl-dev`.
-- Changes to the session event schema, the SDK wire interface or the organisation's shared settings are labelled `needs-master` and merged by the maintainer.
+- Changes to the session event schema or the SDK wire interface need the maintainer's review.
 
 ## Public repository
 
-- Everything pushed is visible to anyone. Never commit secrets, keys, tokens or private notes.
+- Everything pushed is visible to anyone. Only collaborators can open pull requests. Never commit secrets, keys, tokens or private notes.
 - Describe every change by what it does in the product.
 - In code, comments, commits, branches, issues and pull requests, never name a third-party product or company, another AI system, or an older product name; no attribution lines of any kind.
-- Licensed GPL-3.0-or-later: keep LICENSE at the root unmodified, keep `license = "GPL-3.0-or-later"` in every Cargo.toml, and start every new source file with `Copyright 2026 Anud Inc.` and `SPDX-License-Identifier: GPL-3.0-or-later`. Never remove an existing copyright or licence notice.
-- Commits are made as Omar Qadmiri <omar@isonomic.com>.
+- Licensed GPL-3.0-or-later: keep LICENSE at the root unmodified, keep `license = "GPL-3.0-or-later"` in every Cargo.toml, and start every new source file with `Copyright 2026 Anud Inc.` and `SPDX-License-Identifier: GPL-3.0-or-later`. Never remove an existing copyright or licence notice. Never rename or delete a repository.
