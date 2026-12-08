@@ -2,6 +2,27 @@
 
 Newest first.
 
+## 2026-12-08 · A full disk is not a refused release, a swap cut short is put back, a relaunch that says what it waits for (desktop #94)
+
+- **A disk that filled while a download was unpacked marked the release refused for a day**, against the spec. Every failure of the unpacking tools was "the download could not be unpacked". A tool that stops saying the disk is full or cannot be written, or that leaves a folder that can no longer be written, is now `StageError::Disk`: said as "cannot be installed here", not noted, tried at the next check (`install.rs`: `Failed::while_writing`). The tools run in the plain locale so their words are known.
+- **A problem a check found after the click showed on Home during the relaunch.** `Updater::problem` says nothing once a relaunch has begun; it is a line in the log.
+- **A swap cut short (the window killed, the power lost) left the installed copy part old, part new**, and the next launch removed the old part. A swap notes that it is under way (`.isonomic-update/swapping`) and removes the note when done or undone; a launch that finds it puts every item back first (`Install::put_back`, in `install/swap.rs`), and the release stays staged; if an item cannot be put back, nothing is removed.
+- **A linked folder in a download could lead the swap out of the staging folder.** The one folder an archive holds, and the staged copy, must be real folders. This needed a signed feed entry, so it is a second guard.
+- **The relaunch's waits were not in the log file, and an engine that never answered was waited for without a word.** They were written to standard error only. Each wait is now a line in the window's log, written off the foreground thread, and the request to stop is inside the 20 s wait: an engine that does not answer is asked again like one that does not stop (`lifecycle::quit_once_stopped`).
+- **The click wrote a file on the foreground thread** (the note that this launch was a good one). It is written in the background with the swap.
+- **On Windows a path with a typographic quote could end the waiter's script early**, after the swap. The path is no longer part of the script: the waiter reads it from its environment (`ISONOMIC_RELAUNCH_OPEN`).
+- **A connection that closed early could be taken for a wrong release** and held back a day. Fewer bytes than the feed lists is a download that did not arrive: logged, tried at the next check.
+- **"The folder cannot be written" stayed on Home after the folder was put right**, when the next download then failed on the network. It goes as soon as the folder check passes.
+- **A system version that could not be read at one launch withdrew a staged release** on macOS. Whether the feed still lists a staged release is asked by version, build and SHA-256 only (`Feed::lists`).
+- **An app the system runs from a place of its own** (opened where it was downloaded, never moved) counted as installed. It no longer updates.
+- **Docs:** the spec says the tooltip adds the version to the name; wording.
+- **Checked on Linux:** `crates/updates/tests/cut_short.rs`, `tests/disk_image.rs`, `tests/install.rs`, `feed.rs` and `relaunch.rs` have a test for each of the above in the `updates` crate.
+- **Not checked:** the relaunch's waits still have no test and have not run against a real engine. macOS and Windows have still not run.
+- **Limits, new or newly written down:**
+  - On Windows the swap happens while the engine and its services still run; if the system refuses to rename a folder with a running program in it, the click fails, is undone and is said. To be seen on Windows.
+  - The note of a refused release holds one release: a second refusal takes the first one's place.
+  - A swap that was put back is only logged.
+
 ## 2026-12-07 · A click names what it installs, a stop that is waited for, a machine that cannot keep a copy (desktop #94)
 
 - **A click on a button whose release had just gone said it failed.** A check could remove a withdrawn staged copy while the button still said "Relaunch to update"; a click then said "could not relaunch … no update is ready". The click now looks at what is staged, under the same lock as the check, and with nothing there it quietly takes the button down (`Updater::relaunch`). A check that withdraws a copy also says so before letting go of the lock (`Updater::withdraw`).
@@ -13,7 +34,7 @@ Newest first.
 - **The relaunch could quit with the old engine still there, or hang without a word.** Not connected at the click, it quit at once; a shutdown request that failed quit at once too; a stop that never ended waited silently. Now an engine that is not connected is waited for 20 s and stopped if it comes, a stop is asked for again every 20 s while it is still connected (a failed request included), and each wait that passes is logged (`lifecycle::quit_once_stopped`). Deviation from the entry below: an engine that stays away for 20 s after the click is taken as not running.
 - **`cargo xtask update-feed` could leave an old signature beside a new feed.** It signs before writing anything, so a bad key changes nothing, and removes an earlier `updates.json.sig` when it does not sign.
 - **Docs:** the spec and `Config::choose` now say the rule the code keeps: each of the address and the key is read at run time only where the build compiled none of it in.
-- `status.md` is split to stay under the size limit: entries before this round are in `history.md`.
+- `status.md` is split to stay under the size limit: earlier entries are in `history.md`.
 - **Checked on Linux:** `crates/updates/tests/staged.rs` (a click on a button whose staged copy has gone fails no click and says nothing; a staging folder taken away after the check is "cannot be installed here", not noted, and staged at the next check; a folder of the installed copy that cannot be written is found before any download), `tests/install.rs` and `tests/disk_image.rs` (which stage failures are refusals), `crates/shell/tests/updates.rs` (a failed click is said when a check has changed or cleared the problem since), `xtask/src/update_feed.rs` (a bad key writes nothing; no stale signature).
 - **Not checked:** the relaunch's new waits have no test; they need an engine link, and have not run against a real engine. The check before a download on macOS writes a file in the app's top folder for a moment; not yet seen on a Mac.
 

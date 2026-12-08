@@ -9,8 +9,8 @@
 //! | verified and ready | marked with a dot | "Relaunch to update" |
 //! | being relaunched into | busy | "Relaunch to update" |
 //!
-//! With nothing newer there is no button. Its name is its tooltip and its
-//! accessibility label, as for every button on the rail.
+//! With nothing newer there is no button. Its name is its accessibility
+//! label and, with the version after it, its tooltip.
 //!
 //! Something that went wrong is a notice on Home for as long as it holds:
 //! it stops nothing, and the window goes on running the version it

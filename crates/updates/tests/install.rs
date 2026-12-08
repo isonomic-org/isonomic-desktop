@@ -65,6 +65,16 @@ fn only_an_installed_release_updates_itself() {
         ),
         None
     );
+    // An app the system runs from a place of its own, never moved by the person.
+    assert_eq!(
+        Install::find(
+            Os::Mac,
+            Path::new(
+                "/private/var/folders/ab/T/AppTranslocation/1234/d/Isonomic.app/Contents/MacOS/isonomic-desktop"
+            )
+        ),
+        None
+    );
 }
 
 #[test]

@@ -20,6 +20,8 @@ const WAIT_THEN_RUN: &str = r#"while kill -0 "$0" 2>/dev/null; do sleep 0.2; don
 /// name alone when that is not known.
 const WINDOWS_SHELL: &str = "System32\\WindowsPowerShell\\v1.0\\powershell.exe";
 const WINDOWS_SHELL_NAME: &str = "powershell.exe";
+/// Where the Windows waiter reads the path it opens.
+const WINDOWS_OPEN: &str = "ISONOMIC_RELAUNCH_OPEN";
 
 /// The waiter for `install`: it opens the installed copy once the process
 /// `pid` has ended.
@@ -41,12 +43,14 @@ pub fn waiter(install: &Install, pid: u32) -> Command {
             let shell = std::env::var_os("SystemRoot")
                 .map(|root| std::path::PathBuf::from(root).join(WINDOWS_SHELL))
                 .unwrap_or_else(|| WINDOWS_SHELL_NAME.into());
-            // A quote in a path is doubled inside a quoted string.
-            let path = open.to_string_lossy().replace('\'', "''");
+            // The path is never part of the script, whatever it holds: the
+            // script reads it from its environment.
             let script = format!(
-                "Wait-Process -Id {pid} -ErrorAction SilentlyContinue; Start-Process -FilePath '{path}'"
+                "Wait-Process -Id {pid} -ErrorAction SilentlyContinue; \
+                 Start-Process -FilePath $env:{WINDOWS_OPEN}"
             );
             let mut command = Command::new(shell);
+            command.env(WINDOWS_OPEN, open);
             command.args([
                 "-NoProfile",
                 "-NonInteractive",
@@ -133,10 +137,21 @@ mod tests {
         let windows = installed(Os::Windows, "C:/Users/o'neil/Isonomic/isonomic-desktop.exe");
         let words_windows = words(&waiter(&windows, 43));
         assert!(words_windows[0].ends_with(WINDOWS_SHELL_NAME));
+        // The path, quotes and all, is in the environment and not in
+        // the script.
+        let waiter_windows = waiter(&windows, 43);
         assert_eq!(
             words_windows.last().unwrap(),
             "Wait-Process -Id 43 -ErrorAction SilentlyContinue; \
-             Start-Process -FilePath 'C:/Users/o''neil/Isonomic/isonomic-desktop.exe'"
+             Start-Process -FilePath $env:ISONOMIC_RELAUNCH_OPEN"
+        );
+        let open = waiter_windows
+            .get_envs()
+            .find(|(name, _)| *name == WINDOWS_OPEN)
+            .and_then(|(_, value)| value);
+        assert_eq!(
+            open.unwrap(),
+            "C:/Users/o'neil/Isonomic/isonomic-desktop.exe"
         );
     }
 

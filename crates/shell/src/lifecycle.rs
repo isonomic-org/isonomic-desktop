@@ -107,24 +107,40 @@ pub fn quit_once_stopped(client: Client, cx: &mut App) {
             }
         }
         while live.borrow().connected {
-            if let Err(error) = client.shutdown().await {
-                eprintln!("[isonomic-desktop] relaunch: the engine was asked to stop: {error}");
-            }
+            // One wait covers the request and the stop: an engine that
+            // never answers is asked again like one that never stops.
             let timer = cx.background_executor().timer(QUIT_WAIT);
-            let stopped = Box::pin(live.wait_for(|view| !view.connected));
-            match select(stopped, timer).await {
-                Either::Left((Ok(_), _)) => break,
-                // The link is gone, and the engine with it.
-                Either::Left((Err(_), _)) => break,
-                Either::Right(_) => eprintln!(
-                    "[isonomic-desktop] relaunch: engine still stopping after {QUIT_WAIT:?}; \
-                     asking again"
-                ),
+            let refused = std::cell::RefCell::new(None);
+            let stopped = Box::pin(async {
+                if let Err(error) = client.shutdown().await {
+                    *refused.borrow_mut() = Some(error.to_string());
+                }
+                // An error here is the link gone, and the engine with it.
+                let _ = live.wait_for(|view| !view.connected).await;
+            });
+            if matches!(select(stopped, timer).await, Either::Left(_)) {
+                break;
             }
+            let said = match refused.take() {
+                Some(error) => format!("the engine was asked to stop ({error})"),
+                None => "the engine is still stopping".to_string(),
+            };
+            logged(
+                format!("relaunch: {said} after {QUIT_WAIT:?}; asking again"),
+                cx,
+            )
+            .await;
         }
         cx.update(|cx| cx.quit());
     })
     .detach();
+}
+
+/// A line in the window's log, written off the foreground thread.
+async fn logged(text: String, cx: &mut AsyncApp) {
+    cx.background_executor()
+        .spawn(async move { reports::log::line(&text) })
+        .await;
 }
 
 /// Ask the engine to shut down and wait until it has dropped the

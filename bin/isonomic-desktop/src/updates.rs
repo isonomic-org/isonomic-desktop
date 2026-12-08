@@ -91,12 +91,13 @@ fn relaunch(
         return;
     }
     cx.spawn(async move |cx| {
-        if cx.background_spawn(async move { replace() }).await.is_ok() {
-            cx.update(|cx| {
-                // A relaunch is a clean quit, and a good launch.
-                guard.survived();
-                quit(cx)
-            });
+        let replaced = cx.background_spawn(async move {
+            // A relaunch is a clean quit, and a good launch: noted in a
+            // file, so here and not on the foreground thread.
+            replace().inspect(|()| guard.survived())
+        });
+        if replaced.await.is_ok() {
+            cx.update(quit);
         } else {
             pending.store(false, Ordering::SeqCst);
         }

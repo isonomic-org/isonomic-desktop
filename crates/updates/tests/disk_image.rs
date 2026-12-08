@@ -198,6 +198,26 @@ fn a_disk_image_is_attached_copied_from_verified_and_detached() {
     assert!(installed_program(&install).contains("new"));
 }
 
+#[test]
+fn a_disk_that_fills_up_while_copying_is_this_machines_trouble_not_the_downloads() {
+    let dir = tempfile::tempdir().unwrap();
+    let tools = stand_ins(dir.path());
+    let install = installed(dir.path()).with_tools(&tools);
+    let volume = dir.path().join("volume");
+    app(&volume.join("Isonomic.app"), "new");
+    let image = tar_image(dir.path(), "good.dmg", &volume);
+    // The copy stops, saying the disk is full.
+    let full = "#!/bin/sh\necho 'ditto: No space left on device' >&2\nexit 1\n";
+    program(&tools.join("ditto"), full);
+
+    let why = install.stage(&image, &release()).unwrap_err();
+    assert!(matches!(&why, StageError::Disk(_)), "{why}");
+    // Detached all the same, and nothing staged.
+    assert_eq!(calls(&tools), ["hdiutil attach", "hdiutil detach"]);
+    assert_eq!(install.staged(), None);
+    assert!(installed_program(&install).contains("old"));
+}
+
 /// The same with the system's own tools: a real disk image holding an
 /// app with a real (ad-hoc) signature. Run on a Mac by hand; it attaches
 /// a disk image, which a shared build machine may not allow.

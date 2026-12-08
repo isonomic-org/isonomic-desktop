@@ -15,7 +15,7 @@ Newest first. Changes to this repo's `cargo xtask bundle` and the app bundle go 
 - **`cargo xtask update-feed <folder>... [--base-url <url>] [--out <folder>]`** reads every manifest in the folders (one folder per release artifact) and writes `updates.json`: the manifests unchanged, the Mac's with `"os": "macos"` added. With `ISONOMIC_UPDATE_SIGNING_KEY` set it writes `updates.json.sig` too; a window reads only a signed feed.
 - **`cargo xtask update-key <file>`** makes a signing key in `<file>` (owner-only, never overwriting) and prints the public key a release compiles in as `ISONOMIC_UPDATE_KEY`.
 - **A release folder on Linux and Windows is recognised by `LICENSE` beside the programs**, which the packaging script already copies. Removing it from the archive would turn updates off there.
-- **Not done:** nothing publishes the feed or the downloads yet, and no build sets `ISONOMIC_UPDATE_URL`. `../updates/history.md` (its oldest entry) lists what the release workflow needs.
+- **Not done:** nothing publishes the feed or the downloads yet, and no build sets `ISONOMIC_UPDATE_URL`. `../updates/history.md` (its oldest entry) lists what a release needs.
 
 ## 2026-11-16 · The bundle carries the acceptance check
 

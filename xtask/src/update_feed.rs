@@ -244,7 +244,7 @@ mod tests {
         // Run again over its own output folder: the feed is not a manifest.
         let again = Options {
             folders: vec![options.out.clone(), options.folders[1].clone()],
-            base_url: Some("https://files.example/v0.9.1".into()),
+            base_url: Some("https://updates.example/v0.9.1".into()),
             out: options.out.clone(),
         };
         // A bad key fails before anything is written.
@@ -259,7 +259,7 @@ mod tests {
         assert_eq!(read.releases.len(), 1);
         assert_eq!(
             read.releases[0].location("https://updates.example/updates.json"),
-            "https://files.example/v0.9.1/Isonomic-0.9.1-231-linux-x86_64.tar.gz"
+            "https://updates.example/v0.9.1/Isonomic-0.9.1-231-linux-x86_64.tar.gz"
         );
     }
 

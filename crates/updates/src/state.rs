@@ -76,6 +76,12 @@ impl State {
         self.problem.take().is_some()
     }
 
+    /// Drop a problem whose words `over` says no longer hold. `false`
+    /// when the problem stays, or there was none.
+    pub(crate) fn settle_where(&mut self, over: impl Fn(&str) -> bool) -> bool {
+        self.problem.as_deref().is_some_and(over) && self.settled()
+    }
+
     /// Drop a problem about a release that `holds` does not name any
     /// more. `false` when the problem stays, or there was none.
     pub(crate) fn settle(&mut self, holds: impl Fn(&str) -> bool) -> bool {

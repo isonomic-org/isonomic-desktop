@@ -4,6 +4,13 @@ Newest first.
 
 Older entries: `history-8.md`, then `history-7.md`, then `history-6.md`, then `history-5.md`, `history-4.md`, `history-3.md`, `history-2.md` and `history.md`.
 
+## 2026-12-08 · A relaunch's waits are in the window's log; the click writes nothing on the foreground thread (desktop #94)
+
+- **What:** `lifecycle::quit_once_stopped` writes each wait that passes to the window's log (`reports::log::line`, in the background), and the 20 s wait covers the request to stop as well as the stop. The click's note of a good launch (`LaunchGuard::survived`) is written in the background task that replaces the installed copy.
+- **Why:** the waits went to standard error only, which an app opened from the desktop keeps nowhere; an engine that never answered the request was waited for without a line and never asked again; the note was a file write on the foreground thread.
+- **Deviation recorded:** the update button's tooltip is its name with the version after it ("Relaunch to update: Isonomic 0.9.1 (231)"); its accessibility label is the name alone.
+- **Checked.** `bin/isonomic-desktop/src/updates/wiring.rs` still passes (quit and a good launch only once the install was replaced). **Not checked:** the waits have no test and have not run against a real engine.
+
 ## 2026-12-07 · A failed update click is said in its own words (desktop #94)
 
 - **What:** `UpdateStatus` carries the last failed click's words (`click_answer`) beside their count, and `Shell::set_update` says those over the window when the count moves, not whatever `problem` holds by then.

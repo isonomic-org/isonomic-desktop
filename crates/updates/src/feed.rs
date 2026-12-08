@@ -224,11 +224,14 @@ impl Feed {
         Ok(Self { releases })
     }
 
-    /// Whether the feed has the release `staged` for `machine`.
-    pub fn lists(&self, machine: &Machine, staged: &crate::install::Staged) -> bool {
+    /// Whether the feed still has the release `staged`: the same version,
+    /// build and SHA-256, which is one download for one system. It was
+    /// taken for this machine when it was staged, and that is not asked
+    /// again: a system version that cannot be read at one launch does not
+    /// withdraw a good copy.
+    pub fn lists(&self, staged: &crate::install::Staged) -> bool {
         self.releases.iter().any(|release| {
-            release.suits(machine)
-                && release.version == staged.version
+            release.version == staged.version
                 && release.build == staged.build
                 && release.sha256 == staged.sha256
         })

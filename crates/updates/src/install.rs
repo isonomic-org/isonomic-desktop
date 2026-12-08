@@ -33,10 +33,19 @@ use serde_json::json;
 
 use crate::feed::{Release, Version};
 
+mod swap;
+
+pub use swap::Swap;
+
 /// The working folder inside the install, and the start of its name
 /// beside the app on macOS ([`Install::staging`]).
 pub const STAGING: &str = ".isonomic-update";
 const MARKER: &str = "ready.json";
+/// How it is said that the install folder cannot be written.
+pub(crate) const UNWRITABLE: &str = "the folder Isonomic is installed in cannot be written";
+/// There while a swap is under way, naming the items it moves: one that
+/// was cut short is put back at the next launch ([`Install::clean`]).
+const SWAPPING: &str = "swapping";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Os {
@@ -70,6 +79,11 @@ pub struct Install {
     tools: PathBuf,
 }
 
+/// A folder in the path of an app the system runs from a read-only place
+/// of its own, because it was opened where it was downloaded and never
+/// moved: not an installed copy.
+const MOVED_ASIDE: &str = "AppTranslocation";
+
 /// Where macOS keeps `hdiutil`, `ditto` and `codesign`.
 const MAC_TOOLS: &str = "/usr/bin";
 
@@ -101,10 +115,7 @@ impl From<StageError> for String {
 
 /// The folder the copy is in cannot be written.
 fn unwritable(error: std::io::Error) -> StageError {
-    StageError::Disk(format!(
-        "the folder Isonomic is installed in cannot be written ({})",
-        error.kind()
-    ))
+    StageError::Disk(format!("{UNWRITABLE} ({})", error.kind()))
 }
 
 /// What was unpacked could not be kept.
@@ -134,7 +145,8 @@ impl Install {
                 // mounted volume, is not installed.
                 let bundle = folder.ends_with("Contents/MacOS")
                     && app.extension().is_some_and(|e| e == "app")
-                    && !app.starts_with("/Volumes");
+                    && !app.starts_with("/Volumes")
+                    && !app.components().any(|part| part.as_os_str() == MOVED_ASIDE);
                 bundle.then(|| app.to_path_buf())?
             }
             // A release folder carries the licence beside the programs; a
@@ -185,12 +197,7 @@ impl Install {
             });
         // Left as it was found: gone again if nothing else is in it.
         let _ = std::fs::remove_dir(&staging);
-        tried.map_err(|error| {
-            format!(
-                "the folder Isonomic is installed in cannot be written ({})",
-                error.kind()
-            )
-        })
+        tried.map_err(|error| format!("{UNWRITABLE} ({})", error.kind()))
     }
 
     /// The folders a swap moves into the working folder: the app on
@@ -210,7 +217,7 @@ impl Install {
     }
 
     /// The folder whose items are replaced.
-    fn root(&self) -> PathBuf {
+    pub(crate) fn root(&self) -> PathBuf {
         match self.os {
             Os::Mac => self.target.parent().unwrap_or(&self.target).to_path_buf(),
             Os::Linux | Os::Windows => self.target.clone(),
@@ -257,9 +264,8 @@ impl Install {
         let text = std::fs::read_to_string(staging.join(MARKER)).ok()?;
         let value: serde_json::Value = serde_json::from_str(&text).ok()?;
         let field = |key: &str| value[key].as_str().map(str::to_string);
-        self.program_in(&staging.join("new"))
-            .is_file()
-            .then_some(())?;
+        let new = staging.join("new");
+        (real_folder(&new) && self.program_in(&new).is_file()).then_some(())?;
         Some(Staged {
             version: field("version")?,
             build: field("build")?,
@@ -272,6 +278,11 @@ impl Install {
     pub fn clean(&self, current: &Version) {
         let staging = self.staging();
         if !staging.is_dir() {
+            return;
+        }
+        // A swap cut short is put back before anything is removed; one
+        // that could not be is left as it is, old items and all.
+        if staging.join(SWAPPING).exists() && !self.put_back() {
             return;
         }
         for left in ["old", "next", "unpack", "mount"] {
@@ -346,13 +357,14 @@ impl Install {
             .arg(archive)
             .arg("-C")
             .arg(unpack))
-        .map_err(StageError::Refused)?;
+        .map_err(|failed| failed.while_writing(unpack))?;
         let mut items = std::fs::read_dir(unpack)
             .map_err(|_| StageError::Refused("the download could not be unpacked".into()))?
             .filter_map(Result::ok)
             .map(|entry| entry.path());
         match (items.next(), items.next()) {
-            (Some(folder), None) if folder.is_dir() => {
+            // A real folder: a link would lead the swap out of here.
+            (Some(folder), None) if real_folder(&folder) => {
                 std::fs::rename(folder, new).map_err(not_kept)
             }
             _ => Err(StageError::Refused(
@@ -376,7 +388,8 @@ impl Install {
             "-mountpoint",
         ];
         let tool = |name: &str| Command::new(self.tools.join(name));
-        run(tool("hdiutil").args(attach).arg(&mount).arg(image)).map_err(StageError::Refused)?;
+        run(tool("hdiutil").args(attach).arg(&mount).arg(image))
+            .map_err(|failed| failed.while_writing(staging))?;
         let copied = (|| {
             let app = std::fs::read_dir(&mount)
                 .ok()
@@ -385,88 +398,17 @@ impl Install {
                 .filter_map(Result::ok)
                 .map(|entry| entry.path())
                 .find(|path| path.extension().is_some_and(|e| e == "app") && path.is_dir())
-                .ok_or("the download does not hold Isonomic")?;
+                .ok_or_else(|| StageError::Refused("the download does not hold Isonomic".into()))?;
             let copy = new.join(self.target.file_name().unwrap_or_default());
-            run(tool("ditto").arg(app).arg(&copy))?;
+            run(tool("ditto").arg(app).arg(&copy)).map_err(|failed| failed.while_writing(new))?;
             // The app's signature seals every file in it.
             let verify = ["--verify", "--deep", "--strict"];
             run(tool("codesign").args(verify).arg(&copy))
-                .map_err(|_| "the new app's signature is not valid".to_string())
+                .map_err(|_| StageError::Refused("the new app's signature is not valid".into()))
         })();
         let _ = run(tool("hdiutil").args(["detach", "-force"]).arg(&mount));
         let _ = std::fs::remove_dir(&mount);
-        copied.map_err(StageError::Refused)
-    }
-
-    /// Put the staged release in the installed copy's place. Renames only.
-    pub fn swap(&self) -> Result<Swap, String> {
-        self.staged().ok_or("no update is ready")?;
-        let (root, staging) = (self.root(), self.staging());
-        let (new, old) = (staging.join("new"), staging.join("old"));
-        let failed = |error: std::io::Error| {
-            format!(
-                "the installed copy could not be replaced ({})",
-                error.kind()
-            )
-        };
-        let _ = std::fs::remove_dir_all(&old);
-        std::fs::create_dir_all(&old).map_err(failed)?;
-        let mut names: Vec<OsString> = std::fs::read_dir(&new)
-            .map_err(failed)?
-            .filter_map(Result::ok)
-            .map(|entry| entry.file_name())
-            .filter(|name| name != STAGING)
-            .collect();
-        names.sort();
-        let mut swap = Swap {
-            root,
-            new,
-            old,
-            moved: Vec::new(),
-        };
-        for name in names {
-            if let Err(error) = swap.replace(&name) {
-                swap.undo();
-                return Err(failed(error));
-            }
-        }
-        Ok(swap)
-    }
-}
-
-/// A replacement that has been made, and can still be undone.
-#[derive(Debug)]
-pub struct Swap {
-    root: PathBuf,
-    new: PathBuf,
-    old: PathBuf,
-    /// Each item replaced, and whether there was one before it.
-    moved: Vec<(OsString, bool)>,
-}
-
-impl Swap {
-    fn replace(&mut self, name: &OsString) -> std::io::Result<()> {
-        let installed = self.root.join(name);
-        let had = installed.symlink_metadata().is_ok();
-        if had {
-            std::fs::rename(&installed, self.old.join(name))?;
-        }
-        // Counted before the second rename, so a failure there is undone.
-        self.moved.push((name.clone(), had));
-        std::fs::rename(self.new.join(name), &installed)
-    }
-
-    /// Put the installed copy back as it was; the release stays staged.
-    pub fn undo(self) {
-        for (name, had) in self.moved.iter().rev() {
-            let installed = self.root.join(name);
-            if !self.new.join(name).exists() {
-                let _ = std::fs::rename(&installed, self.new.join(name));
-            }
-            if *had {
-                let _ = std::fs::rename(self.old.join(name), &installed);
-            }
-        }
+        copied
     }
 }
 
@@ -476,29 +418,67 @@ fn probe(folder: &Path) -> std::io::Result<()> {
     std::fs::write(&probe, "").and_then(|()| std::fs::remove_file(&probe))
 }
 
+/// Whether `path` is a folder itself, not a link to one.
+fn real_folder(path: &Path) -> bool {
+    path.symlink_metadata().is_ok_and(|found| found.is_dir())
+}
+
+/// What a failed tool says when the disk, not the download, was the
+/// trouble. The tools are run in the plain locale, so in these words.
+const DISK_TROUBLE: [&str; 5] = [
+    "No space left on device",
+    "Disk quota exceeded",
+    "Read-only file system",
+    "Permission denied",
+    "Operation not permitted",
+];
+
+/// A tool that did not run to a good end.
+#[derive(Debug)]
+struct Failed {
+    /// What it said was about the disk it wrote to.
+    disk: bool,
+}
+
+impl Failed {
+    /// Why staging stopped, for a tool that was writing into `folder`: a
+    /// disk that is full or a folder that cannot be written is this
+    /// machine's trouble; anything else is the download's.
+    fn while_writing(self, folder: &Path) -> StageError {
+        if self.disk || probe(folder).is_err() {
+            StageError::Disk(
+                "the update could not be kept (the disk is full or cannot be written)".into(),
+            )
+        } else {
+            StageError::Refused("the download could not be unpacked".into())
+        }
+    }
+}
+
 /// Run a tool to its end. What it printed goes to the window's log, not
 /// to the person.
-fn run(command: &mut Command) -> Result<(), String> {
+fn run(command: &mut Command) -> Result<(), Failed> {
     let tool = Path::new(command.get_program())
         .file_stem()
         .unwrap_or_default()
         .to_string_lossy()
         .to_string();
-    let output = command.stdin(Stdio::null()).output();
+    let output = command.env("LC_ALL", "C").stdin(Stdio::null()).output();
     match output {
         Ok(output) if output.status.success() => Ok(()),
         Ok(output) => {
             let said = String::from_utf8_lossy(&output.stderr);
+            let disk = DISK_TROUBLE.iter().any(|words| said.contains(words));
             let said = said.lines().next().unwrap_or("");
             reports::log::line(&format!(
                 "update: {tool} failed ({}): {said}",
                 output.status
             ));
-            Err("the download could not be unpacked".into())
+            Err(Failed { disk })
         }
         Err(error) => {
             reports::log::line(&format!("update: {tool} did not start: {}", error.kind()));
-            Err("the download could not be unpacked".into())
+            Err(Failed { disk: false })
         }
     }
 }

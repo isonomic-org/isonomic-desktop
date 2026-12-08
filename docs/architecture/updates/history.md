@@ -62,7 +62,7 @@ Newest first. The newest entries are in [status.md](status.md).
 ## 2026-12-06 · Built: check, download, verify, the rail's button, relaunch (desktop #94)
 
 - **What:** everything in `spec.md`. A window with a feed address and key checks ten seconds after it opens and every six hours, downloads a later release into the Capsule's `updates` folder, verifies it, stages it beside the installed copy and shows the button; a click swaps it in and relaunches.
-- **The feed format is new.** The release workflow keeps its downloads as run artifacts and publishes nothing, so there was no feed to read. The feed lists that workflow's own manifests unchanged (`cargo xtask update-feed`), signed with a key kept outside the repository (`cargo xtask update-key`).
+- **The feed format is new.** Nothing was published yet, so there was no feed to read. The feed lists the release build's own manifests unchanged (`cargo xtask update-feed`), signed with a key kept outside the repository (`cargo xtask update-key`).
 - **Checked on Linux** (aarch64), by tests:
   - `crates/updates` unit tests: version order, which entry is taken, entries that are refused, a manifest becoming an entry, the signature (also against the standard's first test vector), size and hash, redirects, each system's waiter, and that a release's compiled key wins over a run-time one.
   - `crates/updates/tests/install.rs`: real archives through the system's archive tool: staged, swapped, undone, cleaned; a download that is not Isonomic; the Mac's whole-bundle swap.
@@ -75,7 +75,7 @@ Newest first. The newest entries are in [status.md](status.md).
 
 - **macOS and Windows have not run.** The disk-image step (attach, copy the app, verify its signature, detach) and the Windows waiter are written against those systems' own tools and are covered here only as far as the commands they build. A test build updating itself on each is still to be seen: on the Mac, install a release with `ISONOMIC_UPDATE_URL` and `ISONOMIC_UPDATE_KEY` compiled in, publish a later one, and watch the button.
 - **Windows has no release yet** to update from (packaging's status: the engine does not build there).
-- **No feed is published.** The release workflow needs three things once it publishes: `ISONOMIC_UPDATE_URL` and `ISONOMIC_UPDATE_KEY` in the build's environment, a step that runs `cargo xtask update-feed` over the four artifacts with `ISONOMIC_UPDATE_SIGNING_KEY` set, and somewhere to put the files. Until then every build has updates off.
+- **No feed is published.** A release needs three things to turn updates on: `ISONOMIC_UPDATE_URL` and `ISONOMIC_UPDATE_KEY` in the build's environment, `cargo xtask update-feed` run over the release's folders with `ISONOMIC_UPDATE_SIGNING_KEY` set, and the files put at the release address. Until then every build has updates off.
 
 **Deviations and limits:**
 

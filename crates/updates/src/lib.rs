@@ -64,6 +64,9 @@ pub type States = watch::Receiver<State>;
 pub const MAX_FEED_BYTES: u64 = 1024 * 1024;
 pub const MAX_SIGNATURE_BYTES: u64 = 1024;
 
+/// How a notice says the install folder cannot be written.
+const UNWRITABLE: &str = install::UNWRITABLE;
+
 /// Why one round ended without a release ready.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Trouble {
@@ -153,9 +156,12 @@ impl Updater {
     /// Say `text` about the release `about` to the person, from a check
     /// in the background, which does not repeat itself: the same words
     /// already on show are not said again.
+    /// Never over a relaunch that has begun: what a check in flight
+    /// finds from then on is a line in the log only.
     fn problem(&self, about: &str, text: String) {
         reports::log::line(&format!("update: {text}"));
-        self.state.send_if_modified(|state| state.say(about, text));
+        self.state
+            .send_if_modified(|state| state.stage != Stage::Relaunching && state.say(about, text));
     }
 
     /// The feed was read and `newest` is the release it has for this
@@ -211,7 +217,7 @@ impl Updater {
         let Some(staged) = self.install.staged() else {
             return;
         };
-        if self.relaunching() || feed.lists(&self.machine, &staged) {
+        if self.relaunching() || feed.lists(&staged) {
             return;
         }
         reports::log::line(&format!(
@@ -234,6 +240,17 @@ impl Updater {
         let to = self.downloads.join(&release.file);
         let from = release.location(&self.config.url);
         self.source.download(from, to.clone(), release.size).await?;
+        // A connection that closed early can look like the end of the
+        // file: fewer bytes than the feed lists is a download that did
+        // not arrive, not a release to refuse.
+        let arrived = std::fs::metadata(&to).map_or(0, |file| file.len());
+        if arrived < release.size {
+            let _ = std::fs::remove_file(&to);
+            return Err(fetch::FetchError::Network(format!(
+                "the download ended after {arrived} of {} bytes",
+                release.size
+            )));
+        }
         Ok(to)
     }
 
@@ -290,6 +307,10 @@ impl Updater {
             );
             return self.rest();
         }
+        // The folder can be written now: a notice that it could not be
+        // no longer holds, whatever becomes of the download.
+        self.state
+            .send_if_modified(|state| state.settle_where(|said| said.contains(UNWRITABLE)));
         reports::log::line(&format!("update: downloading {label}"));
         // A release staged earlier stays on offer, and can be clicked,
         // until this one has taken its place.
