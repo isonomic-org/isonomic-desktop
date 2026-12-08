@@ -1,33 +1,6 @@
 # Verification: status history, part 2
 
-Newest first. Moved from `status.md` to keep each file under 20 KB. These entries are newer than [history.md](history.md); new entries go in `status.md`.
-
-## 2026-12-05 · Repeat, from a second fresh set of clones: `cargo xtask e2e` passes headless with `isonomic-id`; nothing to fix
-
-- **Siblings:** this repo at d4d72ba (branch `qa/e2e-window-real-engine`), with `isonomic-sdk` acacbbb, `isonomic-ui` 6e0c4a5 and `isonomic-chat` 8893743 already next to it at their pins. Cloned for this run: the engine `isonomic-capsule` at main, 2b992bc; `isonomic-id` at the engine's `ID_REF` d39a507; `isonomic-inference` at its `INFERENCE_REF` 6f71866.
-- **Machine:** Linux arm64, no display, an ordinary user, toolchain stable 1.100.1.
-- **Plain `env -u DISPLAY -u WAYLAND_DISPLAY cargo xtask e2e`:** the engine built with `isonomic-id` in place. `fetch-sidecars` reported the database "skipped (no such target declared)", and the task stopped at once naming its two missing programs, as in the entry below.
-- **With the database staged: PASS, twice.** The command was:
-  - `env -u DISPLAY -u WAYLAND_DISPLAY ISONOMIC_E2E_BUNDLE=/tmp/e2e-bundle cargo xtask e2e`
-  - `the_window_drives_the_real_engine` passed in 2.17 s and then 0.65 s. `models.recommended` named a model for profile high. No engine or database process was left running.
-- **The bundle was reused, not rebuilt:** `/tmp/e2e-bundle` is the directory the entry below staged, still on this machine. Its database server reports version 18.4; the archive's sha256 was not checked again in this run.
-- **Nothing failed, so no code changed.** The request for the engine (an `aarch64-unknown-linux-gnu` database in its `sidecars.json`) is written out in the 2026-12-06 entry "Review follow-up" above.
-- **Not checked here:** nothing on macOS; x86_64 Linux was not run.
-
-## 2026-12-05 · The window against the real engine, from a fresh checkout with `isonomic-id`: `cargo xtask e2e` passes headless on Linux arm64
-
-- **Siblings, each cloned next to this repo:** this repo at bed6fd9 (branch `qa/e2e-window-real-engine`); `isonomic-sdk` at `SDK_REF` acacbbb; `isonomic-ui` at its `UI_REF` 6e0c4a5; `isonomic-chat` at `CHAT_REF` 8893743. The engine `isonomic-capsule` at main, 2b992bc, whose `SDK_REF` and `UI_REF` match ours. `isonomic-id` at the engine's `ID_REF` d39a507, and `isonomic-inference` at its `INFERENCE_REF` 6f71866.
-- **Machine:** Linux arm64, 61 GiB, no display (`DISPLAY` and `WAYLAND_DISPLAY` unset), an ordinary user. Toolchain stable 1.100.1.
-- **First run, plain `cargo xtask e2e`: stops as intended.** The engine built with `isonomic-id` in place, and `fetch-sidecars` fetched nothing for `aarch64-unknown-linux-gnu`. The task stopped at once, naming the database's two missing programs and how to supply them (the check from the entry below). Before that check, this was a 90 s timeout.
-- **The database, staged by hand as in the entry below:** the arm64 archive of version 18.4.0, from the release the engine pins for x86_64. Its sha256 `569984d4…20e5dd` equals the release's `.sha256`. The release's x86_64 `.sha256` equals the engine's pin. It went into a copy of the fetched `sidecars` as `<database>-aarch64-unknown-linux-gnu/{bin,lib,share}`, with only the engine's two programs in `bin`.
-- **Second run: PASS.** The command was (the bundle is the staged copy):
-  - `env -u DISPLAY -u WAYLAND_DISPLAY ISONOMIC_E2E_BUNDLE=/tmp/e2e-bundle cargo xtask e2e`
-  - `the_window_drives_the_real_engine` passed in 1.28 s. `models.recommended` named a model for profile high.
-  - Three earlier runs from another copy of the same bundle, each with a fresh scratch Capsule, passed in 0.69 s, 0.90 s and 1.94 s. No engine or database process was left running after them.
-- **Nothing to fix:** the only failure is the engine's missing arm64 database. The task already reports it. The request for the engine (an `aarch64-unknown-linux-gnu` database in its `sidecars.json`) is written out in the 2026-12-06 entry "Review follow-up" above.
-- **Seen, not fixed:** cargo 1.100 warns "unused field `license` in `workspace.package`" in this repo and the engine. The rules keep that field, and CI's 1.98 does not warn.
-- **Moved:** the 2026-11-16 entries from "The icon check runs after first run" down are now in `history.md`, to keep this file under 20 KB.
-- **Not checked here:** nothing on macOS; x86_64 Linux, where `fetch-sidecars` supplies the database, was not run.
+Newest first. Moved from `status.md` to keep each file under 20 KB. These entries are newer than [history.md](history.md) and older than [history-3.md](history-3.md); new entries go in `status.md`.
 
 ## 2026-12-04 · The window against the real engine on Linux arm64: `cargo xtask e2e` passes, given the database by hand
 
