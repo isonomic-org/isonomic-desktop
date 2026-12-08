@@ -1,6 +1,37 @@
 # Verification: status history, part 2
 
-Newest first. Moved from `status.md` on 2026-12-06 to keep each file under 20 KB. These entries are newer than [history.md](history.md); new entries go in `status.md`.
+Newest first. Moved from `status.md` to keep each file under 20 KB. These entries are newer than [history.md](history.md) and older than [history-3.md](history-3.md); new entries go in `status.md`.
+
+## 2026-12-04 · The window against the real engine on Linux arm64: `cargo xtask e2e` passes, given the database by hand
+
+- **Siblings, at the pins:** this repo at d37965a; `isonomic-sdk` at `SDK_REF` acacbbb; `isonomic-ui` at its `UI_REF` 6e0c4a5; `isonomic-chat` at `CHAT_REF` 8893743. The engine `isonomic-capsule` is at main, 2b992bc. Its `SDK_REF` and `UI_REF` match ours. `isonomic-id` is at the engine's `ID_REF` d39a507, and `isonomic-inference` at its `INFERENCE_REF` 6f71866. Each was cloned next to this repo.
+- **First run, plain `cargo xtask e2e`: FAIL.** The engine built and `fetch-sidecars` ran. The test then timed out after 90 s, "waiting for the engine to answer".
+  - **Why:** the engine's `sidecars.json` declares the database only for the two Macs and `x86_64-unknown-linux-gnu`. On `aarch64-unknown-linux-gnu` nothing is fetched. The engine opens its socket, finds no database server in its `aarch64-unknown-linux-gnu` tree, and exits with "fatal: io error: No such file or directory".
+  - The cache has no Linux build either, as on x86_64 (history, 2026-11-15). That is not fatal.
+- **Fixed here, in `xtask/src/e2e.rs`:**
+  - The task now checks for this machine's database (its two programs) before the test. If either is missing, it stops at once and names the machine, the missing paths and how to supply them. Before, the test waited 90 s and then blamed the connection.
+  - An `ISONOMIC_E2E_BUNDLE` that is already set is used as the services directory, and nothing is fetched. A machine the engine declares no database for can then still run the test.
+  - Three unit tests cover the target names, a bundle holding only another machine's database, and a bundle missing the second program.
+- **The database, staged by hand:** the engine's own Linux source (the same project and release, 18.4.0, that its `x86_64-unknown-linux-gnu` entry pins), in its arm64 archive.
+  - sha256 `569984d426365c6ca3c197d2b3a999b73161ff1f3abc963824a8c3624620e5dd`, equal to the release's published `.sha256`. The x86_64 `.sha256` from the same release equals the engine's pin.
+  - Laid out as the engine lays it out: `<database>-aarch64-unknown-linux-gnu/{bin,lib,share}`, with only the engine's two programs kept in `bin`. It went into a copy of the fetched `sidecars` directory, outside the engine's checkout.
+- **Second run: PASS**, headless (no display), as an ordinary user. The command was:
+  - `ISONOMIC_E2E_BUNDLE=/tmp/e2e-bundle cargo xtask e2e`
+  - `the_window_drives_the_real_engine` passed in 4.3 s: the link started the engine, `welcome` named it, the database came up healthy, the profile answered, and `models.recommended` named a model (profile high, 123.5 GiB). The app grant was refused models, and Quit stopped the engine.
+- **For the engine:** declare an `aarch64-unknown-linux-gnu` database in `sidecars.json`, from the same release with the sha256 above. Plain `cargo xtask e2e` then passes on Linux arm64 with no staging. The request for the engine (an `aarch64-unknown-linux-gnu` database in its `sidecars.json`) is written out in the 2026-12-06 entry "Review follow-up" above.
+- **Not checked here:** nothing on macOS. The checks CI runs passed; the toolchain was 1.98, as in CI.
+
+## 2026-12-04 · A clean-checkout check of main (ca806c0) on Linux arm64: all pass, nothing to fix
+
+- **Build:** `cargo build --release --workspace --all-features --locked` passes, with no warnings. The siblings are at `SDK_REF`, `CHAT_REF` and the SDK's `UI_REF`.
+- **Tests:** `cargo test --all-features --locked`: 204 pass, none fail. Three passed without running their real checks: `real_engine` needs `ISONOMIC_E2E_ENGINE`; the onboarding and settings screenshots need a folder named.
+- **Onboarding logic:** the headless tests cover account creation (`accepting_keeps_the_terms_and_face_id_makes_the_id`, the refusal test), the recovery kit (`a_kit_that_does_not_come_holds_the_step_until_it_does`), choosing a model (`the_catalogue_says_which_models_fit_and_why`, `a_mac_short_of_memory_fetches_no_model`) and setting up the workspace (`finishing_keeps_the_choices_and_fetches_the_models_switched_on`). All pass.
+- **The local model, headless:** the engine's pinned inference commit (`INFERENCE_REF` 6f71866), `cargo xtask smoke`. The model server was the engine's pinned build (b12387, its Linux arm64 build). The model was the small one the engine recommends, `qwen3.5-2b-q4-k-m`, matching the manifest's sha256. The run had a network namespace with loopback only (`unshare -rn`).
+  - The model loaded in 7.1 s and the server enforced its secret (401 without it).
+  - A streamed answer came back, ending in `stop`, first token at 3.0 s.
+  - An embedding came back too (1 × 2048). PASS with no network.
+- **Not checked here:** the window against the real engine (`cargo xtask e2e`): the engine needs `isonomic-id`, which this run had no checkout of. Nothing on macOS.
+- **Found:** `cargo fmt --all` also formats path dependencies, so it reaches the sibling checkouts. Under rustfmt 1.11 (stable, 2026-11-25) it would rewrite `isonomic-ui`'s `crates/base/src/layout_direction.rs`. CI's toolchain (1.98) leaves it alone, and `cargo +1.98 fmt --all --check` passes. Run fmt with the CI toolchain, or `--check` first, so the siblings stay unedited.
 
 ## 2026-11-16 · The acceptance check runs from the app, with no developer tools
 

@@ -86,31 +86,38 @@ async fn a_running_engine_is_never_launched() {
     assert_eq!(launches.load(Ordering::SeqCst), 0);
 }
 
+/// An absolute path on this system: Windows wants a drive before the root.
+fn absolute(path: &str) -> PathBuf {
+    if cfg!(windows) {
+        PathBuf::from(format!("C:{path}"))
+    } else {
+        PathBuf::from(path)
+    }
+}
+
 #[test]
 fn the_socket_and_the_engine_binary_come_from_plain_inputs() {
     let config = LinkConfig::resolve(
-        Some("/data/capsule".into()),
-        Some(PathBuf::from("/home/u")),
+        Some(absolute("/data/capsule").into()),
+        Some(absolute("/home/u")),
         None,
-        Some(PathBuf::from(
+        Some(absolute(
             "/Applications/Isonomic.app/Contents/MacOS/isonomic-desktop",
         )),
         501,
     )
     .unwrap();
-    assert_eq!(
-        config.socket,
-        PathBuf::from("/data/capsule/run/engine.sock")
-    );
+    assert_eq!(config.root, absolute("/data/capsule"));
+    assert_eq!(config.socket, absolute("/data/capsule/run/engine.sock"));
     assert_eq!(
         config.engine,
-        Some(PathBuf::from(
+        Some(absolute(
             "/Applications/Isonomic.app/Contents/MacOS/isonomic-capsule"
         ))
     );
 
     let overridden = LinkConfig::resolve(
-        Some("/c".into()),
+        Some(absolute("/c").into()),
         None,
         Some(PathBuf::from("/opt/engine")),
         None,
@@ -120,6 +127,11 @@ fn the_socket_and_the_engine_binary_come_from_plain_inputs() {
     assert_eq!(overridden.engine, Some(PathBuf::from("/opt/engine")));
     assert!(matches!(
         LinkConfig::resolve(None, None, None, None, 501),
+        Err(LinkError::NoCapsuleDir)
+    ));
+    // A Capsule directory that is not absolute is no Capsule directory.
+    assert!(matches!(
+        LinkConfig::resolve(Some("capsule".into()), None, None, None, 501),
         Err(LinkError::NoCapsuleDir)
     ));
 }
@@ -138,18 +150,30 @@ fn an_engine_that_is_missing_or_dies_on_start_says_why() {
     let said = problems.current().unwrap();
     assert!(said.contains("isn't installed"), "{said}");
 
-    // An engine that writes its reason and exits 3.
-    let script = dir.path().join("engine");
-    std::fs::write(
-        &script,
-        "#!/bin/sh\necho 'fatal: the database would not start' >&2\nexit 3\n",
-    )
-    .unwrap();
+    // An engine that writes its reason and exits 3: a shell script, or on
+    // Windows a command script.
     #[cfg(unix)]
-    {
+    let script = {
         use std::os::unix::fs::PermissionsExt as _;
+        let script = dir.path().join("engine");
+        std::fs::write(
+            &script,
+            "#!/bin/sh\necho 'fatal: the database would not start' >&2\nexit 3\n",
+        )
+        .unwrap();
         std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-    }
+        script
+    };
+    #[cfg(windows)]
+    let script = {
+        let script = dir.path().join("engine.cmd");
+        std::fs::write(
+            &script,
+            "@echo off\r\n>&2 echo fatal: the database would not start\r\nexit 3\r\n",
+        )
+        .unwrap();
+        script
+    };
     let log = dir.path().join("logs/engine.stderr");
     let dies = EngineBinary {
         path: script,

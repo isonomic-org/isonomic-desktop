@@ -114,6 +114,7 @@ pub fn megabytes(bytes: u64) -> String {
 }
 
 /// Short commit hash of a repo, or `?`.
+#[cfg(unix)]
 pub fn git_rev(dir: &Path) -> String {
     let rev = output("git", &["rev-parse", "--short", "HEAD"], Some(dir));
     let dirty = output("git", &["status", "--porcelain"], Some(dir)).is_some_and(|s| !s.is_empty());
@@ -145,6 +146,6 @@ mod tests {
         assert_eq!(dir_size(&dir), 306);
         assert_eq!(tail(&dir.join("two"), 2), ["y", "z"]);
         assert_eq!(megabytes(72_900_000), "72.9 MB");
-        std::fs::remove_dir_all(&dir).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

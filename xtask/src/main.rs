@@ -12,9 +12,11 @@
 //!     Build, start the engine against a scratch Capsule, run the Milestone 0
 //!     gate, and print one block to paste back.
 //!
-//! cargo xtask release
+//! cargo xtask release [--sign]
 //!     The release folder: the universal app in a disk image, its SHA-256,
-//!     a JSON manifest and the first-open note. macOS only.
+//!     a JSON manifest and the first-open note. macOS only. With --sign,
+//!     signed with the Developer ID in the keychain, and notarized when
+//!     ISONOMIC_NOTARY_PROFILE is set.
 //!
 //! cargo xtask update-feed <folder>... [--base-url <url>] [--out <folder>]
 //!     The update feed (`updates.json`) from the release manifests in the
@@ -38,14 +40,23 @@
 //! like the SDK (`../isonomic-sdk`).
 
 mod bundle;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod check_script;
+#[cfg(test)]
+mod ci_scripts;
+mod developer_id;
 mod dist;
 mod e2e;
+// The engine gate signals and inspects processes the Unix way.
+#[cfg(unix)]
 mod gate;
 mod macho;
+#[cfg(unix)]
 mod procs;
+#[cfg(all(test, unix))]
+mod qa_plan;
 mod release;
+#[cfg(unix)]
 mod report;
 mod selfcheck;
 mod sidecars;
@@ -57,7 +68,7 @@ use std::process::ExitCode;
 const USAGE: &str = "usage:
   cargo xtask bundle [--host-only] [--example-app] [--sign-dry-run] [--check-build]
   cargo xtask report [--host-only] [--no-build]
-  cargo xtask release
+  cargo xtask release [--sign]
   cargo xtask update-feed <folder>... [--base-url <url>] [--out <folder>]
   cargo xtask update-key <file>
   cargo xtask e2e
@@ -75,7 +86,7 @@ fn main() -> ExitCode {
         })
         .map(|built| built.print()),
         Some("e2e") => e2e::run(),
-        Some("release") => dist::run(),
+        Some("release") => dist::run(flag("--sign")),
         Some("update-feed") => {
             update_feed::Options::parse(&args[1..]).and_then(|o| update_feed::run(&o))
         }
@@ -83,10 +94,13 @@ fn main() -> ExitCode {
         Some("self-check") => {
             selfcheck::Options::parse(&args[1..]).and_then(|o| selfcheck::run(&o))
         }
+        #[cfg(unix)]
         Some("report") => report::run(&report::Options {
             host_only: flag("--host-only"),
             build: !flag("--no-build"),
         }),
+        #[cfg(not(unix))]
+        Some("report") => Err("cargo xtask report runs on macOS and Linux".to_string()),
         _ => Err(USAGE.to_string()),
     };
     match result {

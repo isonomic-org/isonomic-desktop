@@ -33,6 +33,9 @@ isonomic-testkit.workspace = true
 hello-app.workspace = true
 isonomic-app = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
+# The real engine, for the full-stack suites.
+engine-link.workspace = true
+libc.workspace = true
 
 # Pictures of onboarding's screens. It has its own `main`: the Mac's
 # platform starts only on the main thread, which the test harness keeps.
@@ -45,3 +48,9 @@ harness = false
 [[test]]
 name = "settings_shots"
 harness = false
+
+# The window against the whole real stack; skipped unless the engine is
+# named (docs/architecture/verification/full-stack.md).
+[[test]]
+name = "full_stack"
+path = "tests/full_stack/main.rs"

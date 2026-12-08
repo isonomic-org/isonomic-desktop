@@ -86,13 +86,16 @@ impl Run {
 
     /// From there to "Turn on local AI models".
     fn to_models(&self, cx: &mut TestAppContext) {
-        let file = std::env::temp_dir().join(format!("onboarding-kit-{}.json", std::process::id()));
+        // Its own folder: these tests run side by side, and Windows refuses
+        // to make a file whose name another test is still deleting.
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("onboarding-kit.json");
         self.view.update(cx, |view, cx| {
             view.store_kit(true, cx);
             view.save_kit_to(file.clone(), cx);
         });
         cx.run_until_parked();
-        let _ = std::fs::remove_file(file);
+        drop(folder);
         self.click(cx, "onboarding-next");
         self.skip(cx);
         self.view.update(cx, |view, cx| view.fill_words(cx));

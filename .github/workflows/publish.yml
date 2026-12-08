@@ -1,0 +1,66 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Publish one build: the only way a build becomes public.
+#
+# The release workflow puts every build in the private store. This one
+# copies a chosen build to the release store, which the download address
+# serves, and points a channel's signed update manifest at it
+# (packaging/ci/publish.sh says what it checks and writes).
+#
+# Who can publish
+# - The job runs in the environment "release". That environment must name
+#   the release owner as its required reviewer: the run then waits until the
+#   owner approves it. The script asks whether the rule is there and refuses
+#   to publish without it.
+# - Keep ISONOMIC_UPDATE_SIGNING_KEY as a secret of that environment, not of
+#   the repository, so that no other job can read it.
+#
+# Settings
+# - ISONOMIC_STORE_REPO, ISONOMIC_STORE_KEY, ISONOMIC_STORE_REF: as in the
+#   release workflow.
+# - ISONOMIC_UPDATE_SIGNING_KEY: an Ed25519 private key in PEM (or that in
+#   base64). The run's summary prints the public key the manifest verifies
+#   with.
+name: publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: "The build's key in the private store, as the release run's summary names it (tags/0.9.0-225-0123456789ab)"
+        type: string
+        required: true
+      channel:
+        description: The update channel to point at this build
+        type: string
+        default: stable
+
+permissions:
+  contents: read
+  # The run reaches the store as itself.
+  id-token: write
+
+concurrency:
+  group: publish-${{ inputs.channel }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: publish
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Copy the build to the release store and sign the update manifest
+        env:
+          ISONOMIC_PUBLISH_BUILD: ${{ inputs.build }}
+          ISONOMIC_PUBLISH_CHANNEL: ${{ inputs.channel }}
+          ISONOMIC_ENVIRONMENT: release
+          ISONOMIC_RUN_TOKEN: ${{ github.token }}
+          ISONOMIC_STORE_REPO: ${{ vars.ISONOMIC_STORE_REPO }}
+          ISONOMIC_STORE_REF: ${{ vars.ISONOMIC_STORE_REF }}
+          ISONOMIC_STORE_KEY: ${{ secrets.ISONOMIC_STORE_KEY }}
+          ISONOMIC_UPDATE_SIGNING_KEY: ${{ secrets.ISONOMIC_UPDATE_SIGNING_KEY }}
+        run: packaging/ci/publish.sh "$ISONOMIC_PUBLISH_BUILD" "$ISONOMIC_PUBLISH_CHANNEL"
