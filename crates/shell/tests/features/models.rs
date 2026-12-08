@@ -384,12 +384,14 @@ fn chat_turn(
 }
 
 /// Whether the long reply reached 100: as a word, as asked, or as digits,
-/// which small models write even when asked for words.
+/// which small models write even when asked for words. In digits it must
+/// count through 99 to 100, so echoing the prompt's "120" is not enough.
 fn reached_last(reply: &str) -> bool {
-    reply.to_lowercase().contains(LONG_LAST)
-        || reply
-            .split(|c: char| !c.is_ascii_digit())
-            .any(|n| n.parse::<u32>().is_ok_and(|n| n >= 100))
+    let numbers: Vec<u32> = reply
+        .split(|c: char| !c.is_ascii_digit())
+        .filter_map(|n| n.parse().ok())
+        .collect();
+    reply.to_lowercase().contains(LONG_LAST) || (numbers.contains(&99) && numbers.contains(&100))
 }
 
 const PROMPT: &str = "What is 2 + 3? Answer with the number only.";
