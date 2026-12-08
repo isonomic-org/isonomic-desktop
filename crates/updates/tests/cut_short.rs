@@ -141,6 +141,66 @@ fn a_swap_cut_short_is_put_back_at_the_next_launch() {
 }
 
 #[test]
+fn a_swap_that_finished_but_kept_its_note_is_not_undone() {
+    let dir = tempfile::tempdir().unwrap();
+    let install = installed(dir.path(), "0.9.0 (225)");
+    let new = package(dir.path(), "0.9.1", "231");
+    install.stage(&new.archive, &release(&new)).unwrap();
+    let staging = install.staging();
+    let names: Vec<String> = std::fs::read_dir(staging.join("new"))
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().to_string())
+        .filter(|name| name != ".isonomic-update")
+        .collect();
+    install.swap().unwrap();
+    assert_eq!(installed_label(&install), "0.9.1 (231)");
+    // The process ended before the note was removed.
+    std::fs::write(
+        staging.join("swapping"),
+        serde_json::json!(names).to_string(),
+    )
+    .unwrap();
+
+    // The next launch is the new version, and it stays.
+    install.clean(&Version::parse("0.9.1", "231").unwrap());
+    assert_eq!(installed_label(&install), "0.9.1 (231)");
+    assert!(!staging.join("swapping").exists());
+}
+
+#[test]
+fn a_swap_cut_short_that_cannot_be_put_back_removes_nothing() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = tempfile::tempdir().unwrap();
+    let install = installed(dir.path(), "0.9.0 (225)");
+    let new = package(dir.path(), "0.9.1", "231");
+    install.stage(&new.archive, &release(&new)).unwrap();
+    let staging = install.staging();
+    // Stopped after the old program was moved aside, before its new one
+    // arrived.
+    std::fs::create_dir_all(staging.join("old")).unwrap();
+    std::fs::write(staging.join("swapping"), r#"["isonomic-desktop"]"#).unwrap();
+    std::fs::rename(
+        install.target.join("isonomic-desktop"),
+        staging.join("old/isonomic-desktop"),
+    )
+    .unwrap();
+    // The installed folder can no longer be written to.
+    let mode = |mode| std::fs::Permissions::from_mode(mode);
+    std::fs::set_permissions(&install.target, mode(0o555)).unwrap();
+    let unwritable = std::fs::write(install.target.join("probe"), "").is_err();
+    install.clean(&Version::parse("0.9.0", "225").unwrap());
+    std::fs::set_permissions(&install.target, mode(0o755)).unwrap();
+    if unwritable {
+        // The old program and the note are still there, for a later
+        // launch to put back.
+        assert!(staging.join("old/isonomic-desktop").is_file());
+        assert!(staging.join("swapping").exists());
+        assert!(staging.join("new").is_dir());
+    }
+}
+
+#[test]
 fn a_swap_that_fails_and_is_undone_leaves_nothing_to_put_back() {
     use std::os::unix::fs::PermissionsExt as _;
     let dir = tempfile::tempdir().unwrap();

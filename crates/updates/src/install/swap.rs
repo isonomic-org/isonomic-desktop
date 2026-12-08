@@ -72,10 +72,22 @@ impl Install {
             .flatten()
             .filter_map(Result::ok)
             .map(|entry| entry.file_name());
+        let there = |path: &PathBuf| path.symlink_metadata().is_ok();
+        // Every noted item installed and none left staged: the swap had
+        // finished and only its note was left (the process ended between
+        // the last rename and the note's removal). The new copy is kept.
+        if !noted.is_empty()
+            && noted
+                .iter()
+                .all(|name| there(&root.join(name)) && !there(&new.join(name)))
+        {
+            reports::log::line("update: a replacement had finished; it is kept");
+            let _ = std::fs::remove_file(staging.join(SWAPPING));
+            return true;
+        }
         let mut names: Vec<OsString> = noted.into_iter().map(OsString::from).chain(aside).collect();
         names.sort();
         names.dedup();
-        let there = |path: &PathBuf| path.symlink_metadata().is_ok();
         let mut whole = true;
         for name in names {
             let installed = root.join(&name);

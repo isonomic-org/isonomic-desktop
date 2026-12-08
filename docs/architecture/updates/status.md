@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-08 · The published feed is one a window reads; a finished swap is kept (desktop #94)
+
+- **A feed entry's `url` may be a path** (`/releases/0.9.1-231/<file>`): the download is then on the feed's own server. The release workflow's publish step writes entries this way (`../packaging/status.md`, same date). `//host/...` names a server and is held to the same-server rule as before.
+- **A swap that had finished but still had its note was undone at the next launch**, when the process ended between the last rename and the note's removal. Every noted item installed and none left staged now means the swap finished: the note goes and the new copy stays.
+- **Tested now:** a swap cut short that cannot be put back (the installed folder no longer writable) leaves the items moved aside, the staged copy and the note in place.
+- **"Permission denied" from an unpacking tool no longer counts as disk trouble by itself**: an archive can cause it (a read-only folder with files inside), and that is the download's fault, refused for a day. A folder that really cannot be written is still found by the write probe.
+- **Still open:** a name that is not UTF-8 is noted lossily, so an added item under such a name is not moved back.
+
 ## 2026-12-08 · A full disk is not a refused release, a swap cut short is put back, a relaunch that says what it waits for (desktop #94)
 
 - **A disk that filled while a download was unpacked marked the release refused for a day**, against the spec. Every failure of the unpacking tools was "the download could not be unpacked". A tool that stops saying the disk is full or cannot be written, or that leaves a folder that can no longer be written, is now `StageError::Disk`: said as "cannot be installed here", not noted, tried at the next check (`install.rs`: `Failed::while_writing`). The tools run in the plain locale so their words are known.

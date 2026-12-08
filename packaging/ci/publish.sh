@@ -26,9 +26,12 @@
 # What it writes to the release store:
 #   releases/<version>-<build>-<commit>/<each download, its .sha256 and
 #                                its manifest>
-#   updates/<channel>.json       what the newest build is and what it holds
+#   updates/<channel>.json       the update feed a window reads: what the
+#                                newest build is and, under "releases",
+#                                each download's manifest with its system
+#                                and its path on this server
 #   updates/<channel>.json.sig   the Ed25519 signature of that file's bytes,
-#                                in base64
+#                                in hex
 # Only what a manifest names is published, and only after it is checked
 # against its SHA-256: any other file in the build stays private. The update
 # manifest carries those hashes, so the one signature covers every download.
@@ -80,6 +83,10 @@ printf '%s\n' "$signing_key" | openssl pkey -pubout -out "$work/public.pem" 2> /
   || fail "ISONOMIC_UPDATE_SIGNING_KEY is not a private key in PEM"
 grep -q 'ED25519' <(printf '%s\n' "$signing_key" | openssl pkey -noout -text 2> /dev/null) \
   || fail "ISONOMIC_UPDATE_SIGNING_KEY is not an Ed25519 key"
+# The raw 32-byte public key in hex, the form a release compiles in: the
+# last 32 bytes of the key's DER.
+public_hex=$(openssl pkey -pubin -in "$work/public.pem" -outform DER | tail -c 32 | od -An -v -tx1 | tr -d ' \n')
+[ ${#public_hex} -eq 64 ] || fail "the public key could not be read"
 
 store check release || fail "this run cannot reach the release store"
 store get "$build" "$files" || fail "the build $build could not be read from the private store"
@@ -88,7 +95,9 @@ store get "$build" "$files" || fail "the build $build could not be read from the
 # manifest and the .sha256 beside it both give. What passes is set aside,
 # and only that is published.
 field() { sed -n "s/^ *\"$2\": *\"\\([^\"]*\\)\",*\$/\\1/p" "$1" | head -1; }
-downloads=""
+id=$version-$number-$commit
+entries=$work/entries.json
+: > "$entries"
 count=0
 for manifest in "$files"/*.json; do
   [ -f "$manifest" ] || continue
@@ -105,8 +114,13 @@ for manifest in "$files"/*.json; do
   [ "$(cat "$files/$file.sha256" 2> /dev/null)" = "$hash  $file" ] || fail "$file.sha256 is missing or differs from $name"
   [ ! -e "$checked/$file" ] || fail "$name names $file, which another manifest names too"
   mv "$files/$file" "$files/$file.sha256" "$manifest" "$checked/"
-  downloads="$downloads${downloads:+,
-}$(sed -e 's/^/    /' "$checked/$name")"
+  # The feed entry a window reads: the manifest, with where the download
+  # is on this server and, for the Mac's (the one with a minimum system),
+  # its system.
+  jq -c --arg url "/releases/$id/$file" '
+    if has("os") then . elif has("minimum_macos") then . + {os: "macos"}
+    else error("names no system") end | . + {url: $url}' "$checked/$name" >> "$entries" \
+    || fail "$name is not a manifest a window can read"
   count=$((count + 1))
 done
 [ "$count" -gt 0 ] || fail "the private store holds no build at $build"
@@ -116,22 +130,14 @@ for file in "$files"/* "$files"/.[!.]*; do
   if [ -e "$file" ] || [ -L "$file" ]; then left+=("$(basename "$file")"); fi
 done
 
-id=$version-$number-$commit
 manifest=$work/$channel.json
-cat > "$manifest" << JSON
-{
-  "name": "Isonomic",
-  "channel": "$channel",
-  "version": "$version",
-  "build": "$number",
-  "commit": "$commit",
-  "published": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-  "path": "releases/$id/",
-  "downloads": [
-$downloads
-  ]
-}
-JSON
+jq -s --arg channel "$channel" --arg version "$version" --arg build "$number" \
+  --arg commit "$commit" --arg published "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  --arg path "releases/$id/" '{
+    feed: 1, name: "Isonomic", channel: $channel, version: $version,
+    build: $build, commit: $commit, published: $published, path: $path,
+    releases: .
+  }' "$entries" > "$manifest" || fail "the update manifest could not be written"
 
 key=$work/key.pem
 (umask 077 && printf '%s\n' "$signing_key" > "$key")
@@ -141,7 +147,8 @@ openssl pkeyutl -sign -inkey "$key" -rawin -in "$manifest" -out "$work/signature
 rm -f "$key"
 openssl pkeyutl -verify -pubin -inkey "$work/public.pem" -rawin -in "$manifest" -sigfile "$work/signature" > /dev/null \
   || fail "the signature does not verify against its own key"
-openssl base64 -A -in "$work/signature" > "$manifest.sig"
+# Hex, as a window reads it.
+{ od -An -v -tx1 "$work/signature" | tr -d ' \n'; echo; } > "$manifest.sig"
 
 store release "$checked" "releases/$id" || fail "the build could not be put in the release store"
 store point "$manifest.sig" "updates/$channel.json.sig" text/plain \
@@ -169,4 +176,5 @@ store refresh "/releases/$id/*" "/updates/$channel.json" "/updates/$channel.json
   echo '```'
   cat "$work/public.pem"
   echo '```'
+  echo "A release reads it with \`ISONOMIC_UPDATE_KEY=$public_hex\`."
 } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"

@@ -71,7 +71,7 @@ The signed update manifest: one JSON document, `updates.json`, published with th
 ```
 
 - **An entry is a release manifest**: the JSON file the release build already writes beside each download, unchanged. The Mac's manifest names no system; it gains `"os": "macos"`.
-- **Optional fields:** `url` (where the file is, when it is not beside the feed: another folder of the same server, never another server), `minimum_macos`. Unknown fields are ignored and an entry that cannot be read is skipped, so a later feed can say more.
+- **Optional fields:** `url` (where the file is, when it is not beside the feed: a full address or a path such as `/releases/<id>/<file>` on the feed's server; another folder of the same server, never another server), `minimum_macos`. Unknown fields are ignored and an entry that cannot be read is skipped, so a later feed can say more.
 - **Which entry is taken:** the newest one for this system and architecture whose version, then build number, is later than what runs, and whose minimum system this machine meets. Never an older or equal one.
 - **`updates.json.sig`**, beside it: the Ed25519 signature of the feed's exact bytes, in hex. Its address is the feed's with `.sig` after the path: a query on the feed's address is sent with both (`updates.json?x=1` and `updates.json.sig?x=1`), and a fragment with neither.
 - **Made by** `cargo xtask update-feed <folder>...` from the release artifacts' folders; it signs when `ISONOMIC_UPDATE_SIGNING_KEY` is set. `cargo xtask update-key <file>` makes a key pair.

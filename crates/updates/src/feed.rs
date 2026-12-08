@@ -24,7 +24,8 @@
 //!
 //! An entry is the manifest the release build writes beside each download
 //! ([`entry`] makes one from it), so the two cannot drift. Optional fields:
-//! `url` (where the file is, when it is not beside the feed; always on the
+//! `url` (where the file is, when it is not beside the feed: a full
+//! address or a path such as `/releases/0.9.1-231/<file>`; always on the
 //! feed's own server, or the entry is not taken) and `minimum_macos`. Fields this window does not know are ignored, and an
 //! entry it cannot read is skipped, so a later feed can say more.
 
@@ -170,6 +171,13 @@ impl Release {
     /// Where the download is: its own `url`, or the file beside the feed.
     pub fn location(&self, feed_url: &str) -> String {
         if let Some(url) = &self.url {
+            // A path (`/releases/0.9.1-231/a.tar.gz`) is on the feed's
+            // own server; `//host/...` names a server, so it is not one.
+            if url.starts_with('/') && !url.starts_with("//") {
+                if let Some(server) = crate::fetch::server(feed_url) {
+                    return format!("{server}{url}");
+                }
+            }
             return url.clone();
         }
         let base = feed_url.split(['?', '#']).next().unwrap_or(feed_url);
@@ -414,6 +422,20 @@ mod tests {
         assert_eq!(
             release.location("https://updates.example/updates.json"),
             "https://files.example/a.tar.gz"
+        );
+        feed_entry["url"] = json!("/releases/0.9.1-231/a.tar.gz");
+        let release = Release::read(&feed_entry).unwrap();
+        assert_eq!(
+            release.location("https://updates.example:8443/updates/stable.json?x=1"),
+            "https://updates.example:8443/releases/0.9.1-231/a.tar.gz"
+        );
+        // Two slashes name a server: taken as written, then refused by
+        // the same-server rule.
+        feed_entry["url"] = json!("//files.example/a.tar.gz");
+        let release = Release::read(&feed_entry).unwrap();
+        assert_eq!(
+            release.location("https://updates.example/updates.json"),
+            "//files.example/a.tar.gz"
         );
     }
 

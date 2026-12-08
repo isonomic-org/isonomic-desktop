@@ -179,14 +179,15 @@ mod tests {
         std::fs::create_dir_all(&mac).unwrap();
         std::fs::create_dir_all(&linux).unwrap();
         // The Mac's manifest, exactly as the release build writes it.
-        let manifest = crate::dist::manifest(
-            "0.9.1",
-            "231",
-            "Isonomic-0.9.1-231.dmg",
-            1000,
-            HASH,
-            &["x86_64", "aarch64"],
-        );
+        let download = crate::dist::Download {
+            file: "Isonomic-0.9.1-231.dmg",
+            size: 1000,
+            sha256: HASH,
+            architectures: &["x86_64", "aarch64"],
+            signed: "ad-hoc",
+            notarized: false,
+        };
+        let manifest = crate::dist::manifest("0.9.1", "231", &download);
         std::fs::write(mac.join("Isonomic-0.9.1-231.json"), manifest).unwrap();
         // The Linux one, as the packaging script writes it.
         let manifest = format!(

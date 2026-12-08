@@ -181,7 +181,7 @@ fn a_build(world: &World) -> String {
     put(
         &format!("{linux}.json"),
         &format!(
-            "{{\n  \"name\": \"Isonomic\",\n  \"version\": \"0.9.0\",\n  \"build\": \"225\",\n  \"file\": \"{linux}.tar.gz\",\n  \"size_bytes\": 11,\n  \"sha256\": \"{hash}\",\n  \"os\": \"linux\"\n}}\n"
+            "{{\n  \"name\": \"Isonomic\",\n  \"version\": \"0.9.0\",\n  \"build\": \"225\",\n  \"file\": \"{linux}.tar.gz\",\n  \"size_bytes\": 11,\n  \"sha256\": \"{hash}\",\n  \"os\": \"linux\",\n  \"architectures\": [\"x86_64\"]\n}}\n"
         ),
     );
     let mac = "Isonomic-0.9.0-225";
@@ -270,22 +270,46 @@ fn publishing_copies_the_build_and_signs_the_update_manifest() {
         value["path"],
         format!("releases/0.9.0-225-{COMMIT}/").as_str()
     );
-    let downloads = value["downloads"].as_array().unwrap();
-    assert_eq!(downloads.len(), 2);
-    for download in downloads {
-        let file = download["file"].as_str().unwrap();
-        let bytes = std::fs::read(world.stored(&format!("{folder}/{file}"))).unwrap();
-        assert_eq!(download["sha256"], sha256_hex(&bytes).as_str());
+    // It is the feed a window reads: both downloads, each found on the
+    // feed's server under the release's folder, with its hash.
+    let feed_url = "https://updates.example/updates/stable.json";
+    let feed = updates::feed::Feed::parse(&std::fs::read(&manifest).unwrap()).unwrap();
+    assert_eq!(feed.releases.len(), 2, "{value}");
+    for release in &feed.releases {
+        let bytes = std::fs::read(world.stored(&format!("{folder}/{}", release.file))).unwrap();
+        assert_eq!(release.sha256, sha256_hex(&bytes));
+        assert_eq!(
+            release.location(feed_url),
+            format!(
+                "https://updates.example/releases/0.9.0-225-{COMMIT}/{}",
+                release.file
+            )
+        );
+    }
+    let machine = |os: &str| updates::feed::Machine {
+        os: os.into(),
+        arch: "x86_64".into(),
+        system: Some(vec![14]),
+    };
+    let older = updates::feed::Version::parse("0.8", "1").unwrap();
+    for os in ["macos", "linux"] {
+        assert!(feed.newest_for(&machine(os), &older).is_some(), "{os}");
     }
 
-    // The signature beside it is the key's, over the manifest's bytes.
+    // The signature beside it is the key's, over the feed's bytes, and a
+    // window checks it with the public key the summary gives.
+    let public = ran
+        .text
+        .split("ISONOMIC_UPDATE_KEY=")
+        .nth(1)
+        .and_then(|rest| rest.get(..64))
+        .unwrap_or_default()
+        .to_string();
+    let key = updates::verify::PublicKey::from_hex(&public).expect("the summary's public key");
     let verify = |manifest: &PathBuf| {
-        let sh = "openssl pkey -in key.pem -pubout -out public.pem \
-            && openssl base64 -d -A -in \"$1.sig\" -out signature \
-            && openssl pkeyutl -verify -pubin -inkey public.pem -rawin -in \"$1\" -sigfile signature";
-        let mut command = world.scratch.command("sh", &world.scratch.0);
-        command.args(["-c", sh, "sh"]).arg(manifest);
-        run(command).ok
+        let signature = std::fs::read_to_string(format!("{}.sig", manifest.display())).unwrap();
+        key.verify(&std::fs::read(manifest).unwrap(), &signature)
+            .is_ok()
     };
     assert!(verify(&manifest));
     let text = std::fs::read_to_string(&manifest).unwrap();

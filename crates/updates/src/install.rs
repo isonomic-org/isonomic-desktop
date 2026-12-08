@@ -425,12 +425,13 @@ fn real_folder(path: &Path) -> bool {
 
 /// What a failed tool says when the disk, not the download, was the
 /// trouble. The tools are run in the plain locale, so in these words.
-const DISK_TROUBLE: [&str; 5] = [
+/// "Permission denied" is not among them: an archive can cause it (a
+/// read-only folder with files inside), and a folder that really cannot
+/// be written is found by the write probe.
+const DISK_TROUBLE: [&str; 3] = [
     "No space left on device",
     "Disk quota exceeded",
     "Read-only file system",
-    "Permission denied",
-    "Operation not permitted",
 ];
 
 /// A tool that did not run to a good end.
