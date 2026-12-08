@@ -61,9 +61,11 @@ fn probe(window: AnyWindowHandle, cx: &mut App) -> Result<(), String> {
             window.render_frame(cx);
             window.render_to_image().map(|_| ())
         })
-        .map_err(|e| e.to_string())?;
+        // A window that is gone is not a system that cannot render: the
+        // step that renders says what went wrong.
+        .ok();
     match rendered {
-        Err(e) if cannot_render(&e.to_string()) => Err(format!("{CANNOT_RENDER} ({e})")),
+        Some(Err(e)) if cannot_render(&e.to_string()) => Err(format!("{CANNOT_RENDER} ({e})")),
         _ => Ok(()),
     }
 }
@@ -74,9 +76,11 @@ fn probe(_: AnyWindowHandle, _: &mut App) -> Result<(), String> {
 }
 
 /// Why a system that cannot render the window takes no screenshots.
+#[cfg_attr(not(feature = "check-build"), allow(dead_code))]
 pub const CANNOT_RENDER: &str = "this system cannot render the window to an image";
 
 /// Whether a rendering error is the platform saying it has no way to.
+#[cfg_attr(not(feature = "check-build"), allow(dead_code))]
 fn cannot_render(error: &str) -> bool {
     error.contains("not implemented")
 }

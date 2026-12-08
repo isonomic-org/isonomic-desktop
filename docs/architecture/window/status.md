@@ -9,7 +9,7 @@ Older entries: `history-9.md`, then `history-8.md`, then `history-7.md`, then `h
 - **What:** `self_check::screens::renders` asks once per run whether the window can be rendered to an image. Only the platform's own "not implemented" answer counts as cannot; any other rendering error is still a failure of the step that renders. Where it cannot, the check build's icon step says `icons: drawing skipped: …` and the self-check goes on to the prompt, Stop, Continue and key steps; the full pass says `full pass; no screenshots: …` once at its start and then takes none, instead of a line for every screenshot.
 - **Why:** on Linux the check build always failed at the icon step ("render_to_image not implemented for this platform"), so its later steps never ran there, while the plain build passed the same run.
 - **Deviation recorded:** a build or run that takes no screenshots (the plain build, or no Capsule directory) now says so once at the start, not once per screenshot.
-- **Checked.** A unit test: only the platform's "not implemented" counts as a system that cannot render. 
+- **Checked.** A unit test: only the platform's "not implemented" counts as a system that cannot render. **Not checked:** the prompt self-check of the check build on Linux with a virtual display and the real engine (the test platform renders to an image, so it cannot stand in); #100 stays open for that run.
 
 ## 2026-12-08 · A relaunch's waits are in the window's log; the click writes nothing on the foreground thread (desktop #94)
 

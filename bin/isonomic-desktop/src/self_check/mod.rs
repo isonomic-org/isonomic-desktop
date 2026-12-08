@@ -103,6 +103,10 @@ pub fn start(
                 }
                 Err(why) => say(started, &format!("full pass; no screenshots: {why}")),
             },
+            None if screens::available() => say(
+                started,
+                "full pass; no screenshots: no Capsule directory to keep them in",
+            ),
             _ => say(started, &format!("full pass; {}", screens::NOT_THIS_BUILD)),
         }
     }

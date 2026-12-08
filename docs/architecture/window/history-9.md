@@ -8,11 +8,11 @@ Moved from `status.md` on 2026-12-08. Newest first. Older still: `history-8.md`.
 - **Changed:** `EngineBackend::marking_set_up` takes a hook from `main.rs` that writes the marker, and `finish` calls it, off the foreground thread, when the person presses Finish. Handover still writes it too. A write that fails is ignored, as at handover.
 - **Not fixed here:** a launch that fails at the Face ID step, before Finish, still starts again. Making the ID uses the system keychain from the engine; that side is the Capsule's and has its own request.
 
-## 2026-11-29 · "Why no password?" is an alert, as on frame 04
+## 2026-11-29 · "Why no password?" is an info alert
 
-- **Changed:** the passkey screen's outlined "Why no password?" button is now the info alert of frame 04 (616:87): the grey card with the Carbon "information" icon, its bold title and the line under it, laid out by the same `note` the later steps use. It sits 24 under the card of what happens next, as in the frame.
-- **Deviation kept:** its words are the frame's, and like the rest of this screen they are not true of the engine's ID yet (no passkey, no secure enclave). Listed with the other untrue copy below.
-- **Get started:** already as frame 02 (448:4): one pill and the centred "Recover existing account" link under it. Nothing to change.
+- **Changed:** the passkey screen's outlined "Why no password?" button is now an info alert: the grey card with an "information" icon, its bold title and the line under it, laid out by the same `note` the later steps use. It sits 24 under the card of what happens next, as in the frame.
+- **Deviation kept:** its words are the design's, and like the rest of this screen they are not true of the engine's ID yet (no passkey, no secure enclave). Listed with the other untrue copy below.
+- **Get started:** already as designed: one pill and the centred "Recover existing account" link under it. Nothing to change.
 
 ## 2026-11-28 · Self-check step 12 reviews the sample report at once
 
