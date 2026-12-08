@@ -6820,6 +6820,7 @@ version = "0.9.0"
 dependencies = [
  "desktop-ui",
  "device3d",
+ "engine-link",
  "futures",
  "hello-app",
  "image",
@@ -6827,6 +6828,7 @@ dependencies = [
  "isonomic-client",
  "isonomic-proto",
  "isonomic-testkit",
+ "libc",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
