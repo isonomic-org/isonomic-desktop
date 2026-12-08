@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use agent::{in_app_bundle, LoginAgent, SystemLaunchctl};
-use isonomic_client::{unix_connector, Client, Connector, Options};
+use isonomic_client::{Client, Connector, Options};
 use isonomic_proto::locate;
 use problems::Problems;
 
@@ -216,6 +216,19 @@ impl LinkConfig {
         })
     }
 
+    /// How to reach the engine's broker: its Unix socket, or on Windows the
+    /// named pipe the SDK names from the Capsule root.
+    pub fn engine_connector(&self) -> Connector {
+        #[cfg(unix)]
+        {
+            isonomic_client::unix_connector(self.socket.clone())
+        }
+        #[cfg(windows)]
+        {
+            isonomic_client::pipe_connector(locate::engine_pipe(&self.root))
+        }
+    }
+
     /// The Capsule directory, for first-run setup.
     pub fn capsule(&self) -> setup::Capsule {
         setup::Capsule::new(self.root.clone())
@@ -278,7 +291,7 @@ impl EngineLink {
     /// agent, a missing engine is started through it.
     pub fn start(config: LinkConfig, agent: Option<Arc<LoginAgent>>) -> Result<Self, LinkError> {
         let problems = Problems::default();
-        let mut connector = unix_connector(config.socket);
+        let mut connector = config.engine_connector();
         if let Some(path) = config.engine {
             let binary = EngineBinary {
                 path,

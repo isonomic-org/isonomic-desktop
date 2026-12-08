@@ -1,0 +1,2 @@
+# The QA scripts run under bash on Windows too, which does not accept CRLF.
+*.sh text eol=lf

@@ -85,15 +85,21 @@ impl Destination {
 }
 
 fn allowed(url: &str) -> bool {
-    if url.starts_with("https://") {
-        return url.len() > "https://".len();
-    }
-    let Some(rest) = url.strip_prefix("http://") else {
-        return false;
+    let (rest, local_only) = match url.strip_prefix("https://") {
+        Some(rest) => (rest, false),
+        None => match url.strip_prefix("http://") {
+            Some(rest) => (rest, true),
+            None => return false,
+        },
     };
     let host = rest.split(['/', '?', '#']).next().unwrap_or(rest);
+    // No `user@host`: the host read here would be the part before the
+    // `@`, and the request would go to the one after it.
+    if host.is_empty() || host.contains('@') {
+        return false;
+    }
     let host = host.rsplit_once(':').map_or(host, |(h, _)| h);
-    matches!(host, "127.0.0.1" | "localhost" | "[::1]")
+    !local_only || matches!(host, "127.0.0.1" | "localhost" | "[::1]")
 }
 
 /// The id of a report kept before format 1 carried one: the first 128

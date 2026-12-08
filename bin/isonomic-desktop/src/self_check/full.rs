@@ -300,9 +300,11 @@ pub(super) async fn new_chat_with(
         |s, _| matches!(s.route(), Route::Session(id) if !before.contains(id)),
     )
     .await?;
+    // Only a chat's route names a chat; Settings, Projects and a worker's
+    // transcript do not.
     let id = cx.update(|cx| match chat.read(cx).route() {
         Route::Session(id) => id.clone(),
-        Route::Home => SharedString::default(),
+        _ => SharedString::default(),
     });
     let view = cx
         .update(|cx| chat.read(cx).thread(&id).cloned())
@@ -323,7 +325,7 @@ pub(super) async fn new_chat_with(
     .await?;
     let named = cx.update(|cx| match chat.read(cx).route() {
         Route::Session(now) => now.clone(),
-        Route::Home => id,
+        _ => id,
     });
     Ok(named)
 }
@@ -386,6 +388,12 @@ pub async fn chat_list(
     .await?;
 
     menu(window, &third, "delete", cx)?;
+    // Delete asks first; Enter is its "Delete".
+    until_within(cx, chat, "the delete asked about", UI_STEP, |s, _| {
+        s.confirming_delete().is_some()
+    })
+    .await?;
+    press(window, "enter", cx)?;
     until_within(cx, chat, "the deleted chat gone", UI_STEP, |s, _| {
         !s.sessions().iter().any(|x| x.id == third)
     })

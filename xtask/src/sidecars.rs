@@ -224,6 +224,6 @@ mod tests {
         assert_eq!(program_in(&dir).unwrap(), "cache-server");
         std::fs::write(dir.join("other"), "x").unwrap();
         assert!(program_in(&dir).is_err());
-        std::fs::remove_dir_all(&dir).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
