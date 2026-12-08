@@ -342,20 +342,20 @@ fn chat_turn(
     if !stop || !ok {
         return;
     }
-    // A second turn in the same session, stopped at its first text, then
-    // continued.
-    rig.call(agents.send_text(&session, PROMPT)).unwrap();
+    // A second turn in the same session, asking for a reply far too long
+    // to finish before Stop arrives, stopped at its first text, then
+    // continued. A turn that still ends `done` ignored Stop.
+    rig.call(agents.send_text(&session, LONG_PROMPT)).unwrap();
     let (text, end, why, cancelled) = rig.block_on(turn(app, &session, &mut stream, true));
     let stop_label = format!("{label} Stop ends a Chat turn at its first text");
-    if cancelled && end.as_deref() == Some("done") {
-        // A reply short enough to finish before Stop reached the engine.
-        t.skip(&stop_label, "the turn finished before Stop reached it");
-        return;
-    }
+    let sent = match &cancelled {
+        Ok(sent) => format!("Stop sent: {sent}"),
+        Err(e) => format!("Stop refused: {e}"),
+    };
     t.check(
         &stop_label,
-        cancelled && end.as_deref() == Some("cancelled"),
-        format!("Stop sent: {cancelled}, {end:?}{why}"),
+        cancelled == Ok(true) && end.as_deref() == Some("cancelled"),
+        format!("{sent}, {end:?}{why}"),
     );
     if end.as_deref() != Some("cancelled") {
         return;
@@ -371,7 +371,7 @@ fn chat_turn(
         &format!("{label} Continue finishes the stopped turn"),
         continued,
         end.as_deref() == Some("done")
-            && (text.clone() + &more).contains('5')
+            && (text.clone() + &more).contains(LONG_LAST)
             && !leaks_reasoning(&more),
         format!(
             "{end:?}{why}: kept {text:?}, then {:?}",
@@ -381,24 +381,38 @@ fn chat_turn(
 }
 
 const PROMPT: &str = "What is 2 + 3? Answer with the number only.";
+/// A reply of a few hundred tokens: seconds on any model, while Stop
+/// reaches the engine within milliseconds of the first text.
+const LONG_PROMPT: &str =
+    "Count from 1 to 120, writing each number as a word, separated by commas. Nothing else.";
+/// A word the long reply holds only once it has reached 100.
+const LONG_LAST: &str = "hundred";
 
 /// The turn's text, how it ended (`turn.end`'s `stop`), when it did not
-/// end `done` the end event as written, and whether Stop was sent.
+/// end `done` the end event as written, and whether Stop was sent: sent
+/// once, at the first text, and its error kept if the engine refused it.
 async fn turn(
     app: &AppClient,
     session: &isonomic_proto::agents::SessionId,
     stream: &mut isonomic_client::SessionStream,
     stop_at_first: bool,
-) -> (String, Option<String>, String, bool) {
+) -> (String, Option<String>, String, Result<bool, String>) {
     let mut text = String::new();
-    let mut stopped = false;
+    let mut stopped: Result<bool, String> = Ok(false);
+    let mut asked = false;
     loop {
         let Ok(Some(next)) = tokio::time::timeout(ANSWER, stream.next()).await else {
             return (text, None, " (no update)".into(), stopped);
         };
         match next {
-            SessionUpdate::Delta(_) if stop_at_first && !stopped => {
-                stopped = app.agents().cancel(session).await.is_ok();
+            SessionUpdate::Delta(_) if stop_at_first && !asked => {
+                asked = true;
+                stopped = app
+                    .agents()
+                    .cancel(session)
+                    .await
+                    .map(|_| true)
+                    .map_err(|e| e.to_string());
             }
             SessionUpdate::Event(event) => {
                 let value = serde_json::to_value(&*event).unwrap_or_default();

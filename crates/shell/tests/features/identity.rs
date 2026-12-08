@@ -233,6 +233,11 @@ fn holds_words(document: &str, words: &[String]) -> bool {
         .map(str::to_lowercase)
         .collect();
     let words: Vec<String> = words.iter().map(|w| w.to_lowercase()).collect();
+    // Too few words to look for: the document cannot be shown not to hold
+    // them, so the check fails.
+    if words.len() < 3 {
+        return true;
+    }
     words
         .windows(3)
         .any(|run| tokens.windows(3).any(|seen| seen == run))

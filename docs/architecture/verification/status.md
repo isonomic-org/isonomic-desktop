@@ -6,8 +6,8 @@ Newest first. Earlier entries: [history-3.md](history-3.md), then [history-2.md]
 
 - **Tightened:**
   - "downloading a model not in the catalogue is refused" now needs the download to end in an error or a failed outcome with no step installed. Before, any progress step passed it.
-  - "Stop ends a Chat turn at its first text" now needs Stop to have been sent and the turn to end `cancelled`. A turn that finishes before Stop reaches the engine is a SKIP and is not continued.
-  - "the kit document holds the ID and not the words" now fails if any three recovery words appear in a row in the document, however they are separated or numbered. Before, it failed only when all 24 were there.
+  - "Stop ends a Chat turn at its first text" now needs Stop to have been sent and the turn to end `cancelled`. The stopped turn asks for a long reply (the numbers 1 to 120 as words), which no model finishes before Stop arrives, so a turn that still ends `done` fails: it ignored Stop. Stop is sent once, and an error from it is shown in the failure. "Continue finishes the stopped turn" needs the finished reply to reach 100.
+  - "the kit document holds the ID and not the words" now fails if any three recovery words appear in a row in the document, however they are separated or numbered. Before, it failed only when all 24 were there. A kit with fewer than three words fails it, since nothing can be looked for.
   - Switching a test to another Capsule fails at once if the old engine did not stop, so a restart check cannot pass against an engine that never went away.
 - **Bounded:** each engine call in `apps`, `models` and `connectors` that had no limit now goes through `Rig::call`, which gives up after 30 s. A hung engine now fails its test instead of hanging it, and the rig stops the engine when it is dropped.
 - **Smaller fixes:** the cancelled-download check takes the first chosen entry that fits; `core` restores the engine path after its engine that cannot start; `ISONOMIC_E2E_SHOW_PARTS` is documented.
