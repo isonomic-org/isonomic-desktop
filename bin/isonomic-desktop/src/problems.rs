@@ -43,7 +43,7 @@ fn build() -> Build {
 
 /// The system's version, from its own program. `None` where there is no
 /// such program or it fails.
-fn macos_version() -> Option<String> {
+pub(crate) fn macos_version() -> Option<String> {
     Command::new("sw_vers")
         .arg("-productVersion")
         .output()

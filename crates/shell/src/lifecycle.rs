@@ -83,6 +83,66 @@ pub fn quit(client: Client, cx: &mut App) {
     .detach();
 }
 
+/// Stop the engine in order, and quit only once it has, however long that
+/// takes: for a relaunch into a new version, which must not meet the old
+/// engine. Quit from the menu meanwhile still quits as [`quit`] does.
+///
+/// - Not connected at the click: the engine may be on its way back (the
+///   link reconnecting, the engine restarted). It is waited for up to
+///   [`QUIT_WAIT`], and stopped if it comes; one that does not come is
+///   not running.
+/// - Connected: asked to stop, and asked again every [`QUIT_WAIT`] while
+///   it is still connected, a refused or failed request included. Each
+///   wait that passes is a line in the log, so a stop that never ends is
+///   seen there.
+pub fn quit_once_stopped(client: Client, cx: &mut App) {
+    cx.spawn(async move |cx: &mut AsyncApp| {
+        let mut live = client.live();
+        if !live.borrow().connected {
+            let timer = cx.background_executor().timer(QUIT_WAIT);
+            let came = Box::pin(live.wait_for(|view| view.connected));
+            if let Either::Right(_) | Either::Left((Err(_), _)) = select(came, timer).await {
+                cx.update(|cx| cx.quit());
+                return;
+            }
+        }
+        while live.borrow().connected {
+            // One wait covers the request and the stop: an engine that
+            // never answers is asked again like one that never stops.
+            let timer = cx.background_executor().timer(QUIT_WAIT);
+            let refused = std::cell::RefCell::new(None);
+            let stopped = Box::pin(async {
+                if let Err(error) = client.shutdown().await {
+                    *refused.borrow_mut() = Some(error.to_string());
+                }
+                // An error here is the link gone, and the engine with it.
+                let _ = live.wait_for(|view| !view.connected).await;
+            });
+            if matches!(select(stopped, timer).await, Either::Left(_)) {
+                break;
+            }
+            let said = match refused.take() {
+                Some(error) => format!("the engine was asked to stop ({error})"),
+                None => "the engine is still stopping".to_string(),
+            };
+            logged(
+                format!("relaunch: {said} after {QUIT_WAIT:?}; asking again"),
+                cx,
+            )
+            .await;
+        }
+        cx.update(|cx| cx.quit());
+    })
+    .detach();
+}
+
+/// A line in the window's log, written off the foreground thread.
+async fn logged(text: String, cx: &mut AsyncApp) {
+    cx.background_executor()
+        .spawn(async move { reports::log::line(&text) })
+        .await;
+}
+
 /// Ask the engine to shut down and wait until it has dropped the
 /// connection, or `QUIT_WAIT` passes. Nothing to do if it is not connected.
 async fn stop_engine(client: &Client, cx: &mut AsyncApp) {

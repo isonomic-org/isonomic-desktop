@@ -11,6 +11,7 @@ mod engine_notices;
 mod problems;
 mod self_check;
 mod setup;
+mod updates;
 mod window_size;
 
 use std::sync::Arc;
@@ -314,6 +315,9 @@ fn main() {
                             }),
                             cx,
                         );
+                    }
+                    if check.is_none() && !translocated {
+                        updates::start(&size_root, link.client().clone(), guard.clone(), cx);
                     }
                     let tab_context = Arc::clone(&report_context);
                     shell.on_tab_change(move |id| {

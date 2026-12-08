@@ -18,6 +18,13 @@
 //!     signed with the Developer ID in the keychain, and notarized when
 //!     ISONOMIC_NOTARY_PROFILE is set.
 //!
+//! cargo xtask update-feed <folder>... [--base-url <url>] [--out <folder>]
+//!     The update feed (`updates.json`) from the release manifests in the
+//!     folders, signed when `ISONOMIC_UPDATE_SIGNING_KEY` is set.
+//!
+//! cargo xtask update-key <file>
+//!     A new signing key in <file>; prints its public key.
+//!
 //! cargo xtask self-check --models <dir>
 //!     The acceptance check for a built app: the window drives itself
 //!     through first run, a Chat turn, stop and continue, and a link.
@@ -53,6 +60,7 @@ mod release;
 mod report;
 mod selfcheck;
 mod sidecars;
+mod update_feed;
 mod util;
 
 use std::process::ExitCode;
@@ -61,6 +69,8 @@ const USAGE: &str = "usage:
   cargo xtask bundle [--host-only] [--example-app] [--sign-dry-run] [--check-build]
   cargo xtask report [--host-only] [--no-build]
   cargo xtask release [--sign]
+  cargo xtask update-feed <folder>... [--base-url <url>] [--out <folder>]
+  cargo xtask update-key <file>
   cargo xtask e2e
   cargo xtask self-check --models <dir> [--capsule <dir>] [--prompt <text>] [--full]";
 
@@ -77,6 +87,10 @@ fn main() -> ExitCode {
         .map(|built| built.print()),
         Some("e2e") => e2e::run(),
         Some("release") => dist::run(flag("--sign")),
+        Some("update-feed") => {
+            update_feed::Options::parse(&args[1..]).and_then(|o| update_feed::run(&o))
+        }
+        Some("update-key") => update_feed::run_new_key(&args[1..]),
         Some("self-check") => {
             selfcheck::Options::parse(&args[1..]).and_then(|o| selfcheck::run(&o))
         }

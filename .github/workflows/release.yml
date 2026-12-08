@@ -94,6 +94,10 @@ env:
   GIT_CONFIG_VALUE_0: ssh://git@github.com/isonomic-org/
   GIT_CONFIG_KEY_1: url.https://github.com/isonomic-org/.insteadOf
   GIT_CONFIG_VALUE_1: ssh://git@github.com:22/isonomic-org/
+  # The update feed every build checks, and the public key its signature
+  # must verify with, compiled in. Unset: the build never updates itself.
+  ISONOMIC_UPDATE_URL: ${{ vars.ISONOMIC_UPDATE_URL }}
+  ISONOMIC_UPDATE_KEY: ${{ vars.ISONOMIC_UPDATE_KEY }}
   # Where the build goes: see the top of this file.
   ISONOMIC_STORE_REPO: ${{ vars.ISONOMIC_STORE_REPO }}
   ISONOMIC_STORE_REF: ${{ vars.ISONOMIC_STORE_REF }}

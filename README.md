@@ -40,6 +40,10 @@ It builds the window and the sibling engine repo in release mode for both archit
 
 The `release` workflow (nightly on `main`, Actions > release > Run workflow, or a tag `v<version>`) builds the downloads on the registered machines: the Mac disk image (`cargo xtask release`), and the Linux and Windows archives (`packaging/ci/package.sh`). Every build goes to a private store and nowhere else. The `publish` workflow copies one build to the release store and signs its update manifest, once the release owner approves the run. The engine a build ships is isonomic-capsule at the commit in `CAPSULE_REF`. `docs/architecture/packaging/status.md` lists the settings.
 
+## Updates
+
+A release built with `ISONOMIC_UPDATE_URL` (the address approved releases are published at) and `ISONOMIC_UPDATE_KEY` (the signer's public key) keeps itself up to date, from that address only: it reads the signed update manifest there, downloads a later release in the background, verifies it, and shows a button at the bottom left to relaunch into it. `cargo xtask update-feed` makes the feed from the release manifests and `cargo xtask update-key` makes the key pair. `docs/architecture/updates/` has the format and the checks.
+
 ## Run the gate
 
 ```

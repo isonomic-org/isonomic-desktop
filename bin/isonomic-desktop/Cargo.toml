@@ -30,6 +30,7 @@ serde_json.workspace = true
 engine-link.workspace = true
 shell.workspace = true
 ui.workspace = true
+updates.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

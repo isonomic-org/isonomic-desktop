@@ -4,6 +4,39 @@ Newest first.
 
 Older entries: `history-8.md`, then `history-7.md`, then `history-6.md`, then `history-5.md`, `history-4.md`, `history-3.md`, `history-2.md` and `history.md`.
 
+## 2026-12-08 · A relaunch's waits are in the window's log; the click writes nothing on the foreground thread (desktop #94)
+
+- **What:** `lifecycle::quit_once_stopped` writes each wait that passes to the window's log (`reports::log::line`, in the background), and the 20 s wait covers the request to stop as well as the stop. The click's note of a good launch (`LaunchGuard::survived`) is written in the background task that replaces the installed copy.
+- **Why:** the waits went to standard error only, which an app opened from the desktop keeps nowhere; an engine that never answered the request was waited for without a line and never asked again; the note was a file write on the foreground thread.
+- **Deviation recorded:** the update button's tooltip is its name with the version after it ("Relaunch to update: Isonomic 0.9.1 (231)"); its accessibility label is the name alone.
+- **Checked.** `bin/isonomic-desktop/src/updates/wiring.rs` still passes (quit and a good launch only once the install was replaced). **Not checked:** the waits have no test and have not run against a real engine.
+
+## 2026-12-07 · A failed update click is said in its own words (desktop #94)
+
+- **What:** `UpdateStatus` carries the last failed click's words (`click_answer`) beside their count, and `Shell::set_update` says those over the window when the count moves, not whatever `problem` holds by then.
+- **Why:** the window sees only the newest state. A check that cleared or replaced the problem between the click's failure and the window's next look left the click unsaid, or said the check's problem as the click's answer.
+- **Checked.** `crates/shell/tests/updates.rs` (seven tests): a click said when the problem has been cleared or replaced since.
+
+## 2026-12-06 · Only a failed update click is said over the window (desktop #94)
+
+- **What:** the shell no longer remembers that "Relaunch to update" was clicked. `UpdateStatus` carries the count of failed clicks, and `Shell::set_update` passes a message over the window exactly when that count has moved.
+- **Why:** the remembered click was dropped when the button was seen back before the reason, so that failure was never said; and it was kept when a click changed nothing, so a later background problem was said as if it answered a click.
+- **Checked.** `crates/shell/tests/updates.rs` (six tests): both cases, and the ones before.
+
+## 2026-12-06 · A failed update click is said every time (desktop #94)
+
+- **What:** Home's "Update not installed" notice now follows the updater's problem: it is there while the problem holds and goes when a release is staged or a relaunch begins (`HomeTab::replace_notice`). A click on "Relaunch to update" that fails is also said in a passing message over the window, on whichever tab is open, each time it fails, the same words or not.
+- **Why:** the notice was shown once per wording, so a second identical failure left the button going busy and coming back with nothing said.
+- **Checked.** `crates/shell/tests/updates.rs` (four tests).
+
+## 2026-12-06 · The rail has an update button at its foot (desktop #94)
+
+- **What:** while a later release is being downloaded the foot of the rail shows a busy icon button named "Update available"; once it is verified the button is named "Relaunch to update", carries a dot, and a click relaunches into the new version. It sits above the gear, at the bottom left of the window. Something that went wrong is a notice on Home, "Update not installed".
+- **Where:** `shell::updates` (the button, `Shell::set_update`, `Shell::on_relaunch`); `rail_foot` now holds it and the gear. The window's `updates.rs` feeds it from the `updates` crate. The area is `../updates/`.
+- **Deviation.** The names are the tooltip and the accessibility label: the rail holds icon buttons only.
+- **Off the foreground thread:** finding the installed copy, the checks, the download, the swap and starting the waiter. The click only starts a task.
+- **Checked.** `crates/shell/tests/updates.rs` (three tests), one test in the binary; the rest is in `../updates/status.md`.
+
 ## 2026-12-06 · Every computer has its logo; onboarding's models are the 3D repository's newest, and pinned
 
 - **The problem:** the Mac mini (2024) onboarding shows had no logo on its lid. Its model had no logo piece at all; nor had eleven more of the 23 enclosures (both Mac Pros, the Mac Studio, every MacBook Air, the 12-inch MacBook and both 2016 13-inch MacBook Pros).
