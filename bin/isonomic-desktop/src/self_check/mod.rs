@@ -93,13 +93,16 @@ pub fn start(
     say(started, "window up");
     if full::asked() {
         match capsule() {
-            Some(capsule) if screens::available() => {
-                let dir = screens::start(&capsule);
-                say(
-                    started,
-                    &format!("full pass; screenshots in {}", dir.display()),
-                );
-            }
+            Some(capsule) if screens::available() => match screens::renders(window, cx) {
+                Ok(()) => {
+                    let dir = screens::start(&capsule);
+                    say(
+                        started,
+                        &format!("full pass; screenshots in {}", dir.display()),
+                    );
+                }
+                Err(why) => say(started, &format!("full pass; no screenshots: {why}")),
+            },
             _ => say(started, &format!("full pass; {}", screens::NOT_THIS_BUILD)),
         }
     }

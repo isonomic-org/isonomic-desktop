@@ -7,8 +7,9 @@
 //! `<Capsule>/screens/NN-name.png` at the window's size, light theme, and
 //! for the main screens once more in dark (`NN-name-dark.png`).
 //!
-//! Only the check build (`--features check-build`) can render to an image;
-//! in any other build every shot is skipped and says so once.
+//! Only the check build (`--features check-build`) can render to an image,
+//! and only on a system whose platform can ([`renders`]); anywhere else
+//! every shot is skipped and the full pass says so once, at its start.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -30,6 +31,54 @@ pub fn start(capsule: &Path) -> PathBuf {
 /// Whether this build can take them.
 pub fn available() -> bool {
     cfg!(feature = "check-build")
+}
+
+/// Whether screenshots were started: the full pass, in a build and on a
+/// system that can take them.
+pub fn started() -> bool {
+    DIR.get().is_some()
+}
+
+static RENDERS: OnceLock<Result<(), String>> = OnceLock::new();
+
+/// Whether this system can render the window to an image, found once per
+/// run: `Err` says why not. Only the platform's own "not implemented"
+/// answer counts as cannot; any other error is the window's, and the step
+/// that renders reports it as a failure.
+pub fn renders(window: AnyWindowHandle, cx: &mut App) -> Result<(), String> {
+    if let Some(known) = RENDERS.get() {
+        return known.clone();
+    }
+    let found = probe(window, cx);
+    RENDERS.get_or_init(|| found).clone()
+}
+
+#[cfg(feature = "check-build")]
+fn probe(window: AnyWindowHandle, cx: &mut App) -> Result<(), String> {
+    use ui::test::TestWindowExt as _;
+    let rendered = window
+        .update(cx, |_, window, cx| {
+            window.render_frame(cx);
+            window.render_to_image().map(|_| ())
+        })
+        .map_err(|e| e.to_string())?;
+    match rendered {
+        Err(e) if cannot_render(&e.to_string()) => Err(format!("{CANNOT_RENDER} ({e})")),
+        _ => Ok(()),
+    }
+}
+
+#[cfg(not(feature = "check-build"))]
+fn probe(_: AnyWindowHandle, _: &mut App) -> Result<(), String> {
+    Err(NOT_THIS_BUILD.into())
+}
+
+/// Why a system that cannot render the window takes no screenshots.
+pub const CANNOT_RENDER: &str = "this system cannot render the window to an image";
+
+/// Whether a rendering error is the platform saying it has no way to.
+fn cannot_render(error: &str) -> bool {
+    error.contains("not implemented")
 }
 
 /// The next file name for `name`, numbered in order.
@@ -148,6 +197,17 @@ pub fn ink_in(window: AnyWindowHandle, id: &'static str, cx: &mut App) -> Result
 mod tests {
     use ui::assets::IconName;
     use ui::AssetSource as _;
+
+    /// Only the platform's "not implemented" counts as a system that
+    /// cannot render; any other error stays a failure.
+    #[test]
+    fn only_a_missing_renderer_counts_as_cannot_render() {
+        assert!(super::cannot_render(
+            "render_to_image not implemented for this platform"
+        ));
+        assert!(!super::cannot_render("no rail-home on screen"));
+        assert!(!super::cannot_render("the GPU device was lost"));
+    }
 
     /// The asset source the window registers serves Isonomic UI's icons.
     #[test]
