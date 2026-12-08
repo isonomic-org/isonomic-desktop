@@ -21,7 +21,7 @@ mod stack;
 mod suites;
 mod turns;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use isonomic_app::{MemorySettings, SettingsStore};
 use shell::onboarding::backend::Backend;
@@ -35,12 +35,20 @@ fn backend(stack: &Stack) -> Arc<EngineBackend> {
     Arc::new(EngineBackend::new(stack.client(), settings, None))
 }
 
+/// One suite at a time: they share the Capsule, the results file and the
+/// process's environment, which the engine they start inherits.
+static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
 /// Run `suite`, then fail if it recorded a failure.
 fn suite(name: &str, body: impl FnOnce(&Config)) {
     let Some(config) = Config::from_env() else {
         eprintln!("skipped: ISONOMIC_QA_ENGINE and ISONOMIC_QA_BUNDLE are not set");
         return;
     };
+    // A suite that panicked has stopped its work; the next may go on.
+    let _turn = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let since = config.results().len();
     body(&config);
     let failed = config.results().failed(name, since);

@@ -229,7 +229,7 @@ async fn direct(shell: &Client, id: &str) -> Result<String, String> {
         .map_err(|_| format!("no answer within {} s", TURN.as_secs()))??;
     let stop = format!("{stop:?}, {reasoning} bytes of reasoning");
     match text.trim().is_empty() {
-        true => Err(format!("an empty answer, stop {:?}", stop)),
+        true => Err(format!("an empty answer, stop {stop}")),
         false if !text.to_lowercase().contains("pong") => {
             Err(format!("not the word asked for: \"{}\"", cut(&text)))
         }

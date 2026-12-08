@@ -107,8 +107,8 @@ impl Results {
             .collect()
     }
 
-    /// The verdicts of `suite` recorded in this run, for the test's own
-    /// pass or fail.
+    /// The failures of `suite` recorded after line `since`, for the
+    /// test's own pass or fail.
     pub fn failed(&self, suite: &str, since: usize) -> Vec<String> {
         let text = std::fs::read_to_string(&self.path).unwrap_or_default();
         text.lines()

@@ -105,9 +105,12 @@ pub fn services(config: &Config) {
 /// Processes still running from this Capsule, a moment after Quit.
 pub fn leftovers(config: &Config) -> Vec<String> {
     std::thread::sleep(Duration::from_secs(2));
+    // The path, then a separator or the end, so that a Capsule whose name
+    // only starts the same (the memory suite's) is not counted.
+    let pattern = format!("{}(/|[[:space:]]|$)", config.capsule.to_string_lossy());
     let output = std::process::Command::new("pgrep")
         .args(["-a", "-f"])
-        .arg(config.capsule.to_string_lossy().as_ref())
+        .arg(pattern)
         .output();
     let text = output.map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
     let me = std::process::id().to_string();

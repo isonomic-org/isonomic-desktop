@@ -2,6 +2,14 @@
 
 Newest first. Earlier entries: [history-3.md](history-3.md), then [history-2.md](history-2.md), then [history.md](history.md).
 
+## 2026-12-08 · Full-stack suites: review follow-up
+
+- **What changed:**
+  - The full-stack suites take a lock, so they run one at a time even when the test harness runs them on several threads. They share the Capsule, the results file and the environment the engine inherits.
+  - The Quit check counts only processes of the Capsule under test, not one whose name merely starts the same, such as the memory suite's `Capsule-memory`.
+  - The staged services in the entry below are described by what they are and how they were checked.
+- **Checked:** fmt, clippy with `-D warnings` and `cargo test --all-features` pass on Linux arm64. The full-stack suites were not run again: the changes do not touch what they check, and they skip without `ISONOMIC_QA_ENGINE`.
+
 ## 2026-12-07 · The window against the whole real stack: services, onboarding to Chat, every catalogue model, memory and the connector catalogue
 
 - **What changed:** new full-stack suites, `crates/shell/tests/full_stack` (one test per suite) and `qa/full-stack/run.sh`. They drive the window's own onboarding backend, download path and connector rows against the real engine, its services and real models. The plan is [full-stack.md](full-stack.md). No product code changed.
@@ -10,9 +18,9 @@ Newest first. Earlier entries: [history-3.md](history-3.md), then [history-2.md]
   - Beside it at the engine's pins: `isonomic-sdk` acacbbb, `isonomic-ui` 6e0c4a5, `isonomic-inference` 6f71866 and `isonomic-id` d39a507.
   - This repo with `isonomic-sdk` ff492ce, `isonomic-chat` 88b68fb and `isonomic-ui` cf92803 next to it, untouched.
 - **Services staged by hand:** `sidecars.json` declares no Linux arm64 build of any service (isonomic-capsule #111). They were staged in the engine's layout, each checked before use:
-  - the database: PostgreSQL 18.4, the release's arm64 archive, sha256 equal to its published `.sha256`;
-  - the cache: Valkey 9.1.1, built from the pinned source, sha256 equal to the pin;
-  - the model server: llama.cpp b12387, its ubuntu-arm64 release.
+  - the database: the pinned version's arm64 release archive, sha256 equal to its published checksum;
+  - the cache: built from the pinned source, sha256 equal to the pin;
+  - the model server: the pinned release's Linux arm64 build.
 - **Each suite** ran in the foreground under `timeout 1800`. The models suite was run again until every model had a verdict.
 
 | Suite | Pass | Fail | Blocked |
