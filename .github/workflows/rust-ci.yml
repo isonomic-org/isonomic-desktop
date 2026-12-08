@@ -27,7 +27,7 @@ name: rust-ci
 # macOS runs on manual and scheduled runs only, as
 #   rust / fmt, clippy, test (macos-latest)
 # Pull requests and pushes to main run Linux: macOS minutes cost about ten
-# times as much, and the monthly budget is fixed.
+# times as much.
 
 on:
   workflow_call:
