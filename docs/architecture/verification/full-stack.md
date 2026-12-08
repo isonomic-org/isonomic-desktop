@@ -1,6 +1,6 @@
 # Verification: the window against the whole real stack
 
-The plan for `crates/shell/tests/full_stack` and `qa/full-stack/run.sh`. Results are entries in [status.md](status.md).
+The plan for `crates/shell/tests/full_stack` and `qa/full-stack/run.sh`. Results are entries in [status.md](status.md) and its history files.
 
 ## What it proves
 

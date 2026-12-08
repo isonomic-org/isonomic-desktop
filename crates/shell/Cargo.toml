@@ -33,8 +33,10 @@ isonomic-testkit.workspace = true
 hello-app.workspace = true
 isonomic-app = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
-# The real engine, for the full-stack suites.
+# The real engine, started the way the window does: the feature tests
+# and the full-stack suites.
 engine-link.workspace = true
+isonomic-conformance.workspace = true
 libc.workspace = true
 
 # Pictures of onboarding's screens. It has its own `main`: the Mac's

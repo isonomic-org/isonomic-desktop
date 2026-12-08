@@ -1,6 +1,37 @@
 # Verification: status history, part 3
 
-Newest first. Moved from `status.md` to keep each file under 20 KB. These entries are newer than [history-2.md](history-2.md); new entries go in `status.md`.
+Newest first. Moved from `status.md` to keep each file under 20 KB. These entries are newer than [history-2.md](history-2.md) and older than [history-4.md](history-4.md); new entries go in `status.md`.
+
+## 2026-12-06 · Desktop QA: one workflow, started nightly or by hand; the plan has tests
+
+- **What was wrong:** `.github/workflows/desktop-qa.yml` held a second copy of an older workflow inside it (a job with input fields, the trigger, permissions and a `plan` job twice). The file was invalid, so run 47635065469 started no job.
+- **What changed:**
+  - The file is one workflow: Plan (`qa/ci/plan.sh`), GitHub's machines, the listed machines, Report.
+  - It starts nightly or by hand, and no longer on pull requests. By hand it takes package names, `all`, or `changed`: the packages the chosen branch changed against main, the workspace for a shared file or a QA set-up change, nothing for docs alone.
+  - The machines are the ones the repository variable `ISONOMIC_QA_MACHINES` lists; `plan.py` checks each entry (a name, a system, labels). GitHub's Linux or Windows machine stands in for a system with none listed. No machine is named in this repository.
+  - Steps kept outside this repository run through `.github/actions/extra-steps`, before and after a run, when `ISONOMIC_QA_EXTRA_REPO` and `ISONOMIC_QA_EXTRA_KEY` are set. They never fail a run. The run artifact (7 days) holds each machine's `status.md`, logs and screenshots.
+  - Package names are checked whatever they came from (by-hand input, or a package's own `Cargo.toml`), and machine names and labels too. The workflow hands plan outputs to commands as variables, never pasted into the command.
+  - `xtask/src/qa_plan.rs` tests this in `cargo test`: the packages a change touches, `changed` against a stand-in `git`, which of GitHub's machines stand in, refused names and machine entries, and the workflow's shape (each top-level key and job once; nightly and by hand only; no expression inside a command; `ISONOMIC_`-prefixed variables). The shape tests fail on the invalid file.
+  - Every variable the QA set-up defines has the `ISONOMIC_` prefix.
+- **Checked:** Linux arm64, toolchain 1.98: the workflow linter passes on all three workflow files; fmt, clippy with `-D warnings` and `cargo test --all-features` pass.
+- **Not checked:** the new workflow file in a real run, on any system. The Windows result below is from the earlier workflow.
+- **Docs:** the two 2026-12-04 entries moved from this file to `history-2.md`, to keep it under 20 KB.
+- **Deviation:** a pull request gets no Desktop QA run of its own; a by-hand run on its branch with `changed` does that job. `qa_plan.rs` skips (and says so) on a system other than Linux that has no `python3`. `ONBOARDING_SHOTS` and `SETTINGS_SHOTS`, read by tests already on main, keep their names.
+
+## 2026-12-06 · The window's code and tests on Windows: 210 tests pass there
+
+- **What changed:**
+  - `SDK_REF` moves to ff492ce (#75, the Windows named-pipe transport) and `CHAT_REF` to 88b68fb. Isonomic UI follows the SDK's `UI_REF`. `self_check/full.rs` matches Chat's new routes (`Settings`, `Projects`, `Transcript`).
+  - `engine-link` reaches the engine through `LinkConfig::engine_connector`: the Unix socket on macOS and Linux, the SDK's named pipe on Windows. `tests/connector.rs` connects through it on each system.
+  - xtask's engine gate (`report`, `gate`, `procs`) and the acceptance-check script test are Unix-only; on Windows `report` says so. The bundle steps use no Unix file modes or symlinks on Windows.
+  - Tests that assumed Unix: `engine-link/tests/link.rs` roots carry a drive on Windows and a relative root is refused, and the engine that dies on start is a command script there; `tests/agent.rs` compares the moved app's path as the system writes it; `reports/src/panic.rs` cuts a panic's place to its crate when the path has backslashes; each `shell/tests/onboarding_backend.rs` test saves its kit file in its own folder; three xtask tests no longer fail when their scratch folder cannot be removed.
+  - `.gitattributes`: shell scripts are checked out with LF, so `qa/ci/run.sh` runs under bash on Windows.
+- **Run on Windows:** run 47626953484: all 210 tests passed on Windows in 141 s, with `the_connector_reaches_the_engine_pipe`, `an_engine_that_is_missing_or_dies_on_start_says_why`, `settings_survive_a_reopen_and_stay_per_app` and `the_place_is_cut_to_its_crate_however_the_path_is_written` among them. The same run passed on Linux x86-64 and ARM64 and on two Apple Silicon Macs. No Rust code that Windows builds has changed since.
+- **Expected on Windows:** the onboarding and Settings screenshot tests skip (no headless renderer there), so a run reports 0 screenshots saved.
+- **Deviations:**
+  - The workspace patches the harness to the SDK's revision (d9511fb): Chat still pins 67c2c14, and one git source at two revisions gives two `harness-core` crates whose types do not meet. The patch goes when Chat pins the SDK's harness.
+  - `short_path` in the SDK's `reports` crate reads only `/` as a separator, so a Windows backtrace line keeps its full path and loses its line number. This repository fixes the panic's place only; the backtrace needs a change in `isonomic-sdk`.
+  - The self-check is wired for a Mac but skips until the Mac has the engine checkout and model files.
 
 ## 2026-12-06 · Review follow-up: the staged bundle's path is made absolute, an empty or unrunnable database program is refused, and the request for the engine is written out
 
