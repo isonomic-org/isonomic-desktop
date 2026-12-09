@@ -88,7 +88,8 @@ gpui-pre-macros = { path = "../isonomic-ui/vendor/gpui-pre-macros" }
 # the sibling checkout at UI_REF. Both have to be one copy: the library's
 # icon assets may be linked only once. A patch applies only to the exact
 # source address, so both the library's old address and its new one are
-# patched.
+# patched; nothing names the new one yet, and its patch is there for when
+# a dependency moves.
 [patch."https://github.com/isonomic-org/isonomic-ui"]
 isonomic-ui = { path = "../isonomic-ui/crates/ui" }
 [patch."https://github.com/isonomic-org/isonomic-ui-kit"]
