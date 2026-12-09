@@ -141,6 +141,23 @@ fn a_first_run_checks_out_every_pin() {
 }
 
 #[test]
+fn a_ui_pin_of_its_own_wins_over_the_sdks() {
+    let world = World::new("own-ui");
+    world
+        .scratch
+        .write("origin/isonomic-ui.git/ui.txt", "later");
+    let origin = world.scratch.path("origin/isonomic-ui.git");
+    let later = world.scratch.commit(&origin, "later");
+    world
+        .scratch
+        .write("work/isonomic-desktop/UI_REF", &format!("{later}\n"));
+    let ran = world.prepare(&[], &[]);
+    assert!(ran.ok, "{}", ran.text);
+    assert_eq!(world.head("isonomic-ui"), later);
+    assert_eq!(world.scratch.read("work/isonomic-ui/ui.txt"), "later");
+}
+
+#[test]
 fn without_the_engine_flag_the_engine_is_left_out() {
     let world = World::new("window-only");
     assert!(world.prepare(&[], &[]).ok);
