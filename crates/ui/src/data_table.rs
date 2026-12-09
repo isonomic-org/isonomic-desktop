@@ -145,10 +145,16 @@ impl DataTable {
             // list, so all of it is undone.
             GridEvent::Changed => {
                 let put_back = state.update(cx, |state, cx| {
-                    if state.take_changes().is_empty() {
+                    let changes = state.take_changes();
+                    if changes.is_empty() {
                         return false;
                     }
-                    while state.can_undo() {
+                    // A step holds one change or more, so this many undos
+                    // are enough; an undo the grid refuses does not loop.
+                    for _ in 0..changes.len() {
+                        if !state.can_undo() {
+                            break;
+                        }
                         state.undo(cx);
                     }
                     state.take_changes();
