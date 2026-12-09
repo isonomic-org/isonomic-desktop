@@ -7,6 +7,7 @@
 
 extern crate ui as gpui;
 
+mod data_view;
 mod engine_notices;
 mod parts;
 mod problems;
@@ -276,6 +277,7 @@ fn main() {
                 shell.update(cx, |shell, cx| shell.focus_rail(window, cx))
             });
             parts::preview_from_env(window, shell.clone(), cx);
+            data_view::from_env(window, shell.clone(), cx);
             // After onboarding comes Chat, once its engine is connected.
             if onboard {
                 let (chat, mut live) = (shell.clone(), client.live());

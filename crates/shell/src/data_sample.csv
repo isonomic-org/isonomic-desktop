@@ -1,0 +1,13 @@
+Order,Customer,Region,Amount,Placed,Paid
+1001,Amina,West,1250.50,2026-11-02,true
+1002,Bruno,East,320.00,2026-11-03,false
+1003,Chen,West,89.90,2026-11-03,true
+1004,Dalia,North,2400.00,2026-11-05,true
+1005,Emil,West,610.25,2026-11-07,false
+1006,Farah,East,75.00,2026-11-08,true
+1007,Goran,West,1480.00,2026-11-10,true
+1008,Hana,North,505.10,2026-11-12,false
+1009,Ines,South,930.00,2026-11-13,true
+1010,Jonas,East,44.75,2026-11-15,true
+1011,Kai,South,1875.40,2026-11-16,false
+1012,Lena,North,260.00,2026-11-18,true

@@ -12,6 +12,7 @@
 pub mod acknowledgements;
 pub mod apps;
 pub mod connectors;
+pub mod data;
 pub mod downloads;
 pub mod first_run;
 pub mod home;
@@ -94,6 +95,8 @@ pub struct Shell {
     updates: updates::Slot,
     /// The Preview tab's document, once one was shown.
     preview: Option<Entity<ui::preview::Preview>>,
+    /// The Data tab's table, once one was shown.
+    data: Option<Entity<ui::data_table::DataTable>>,
 }
 
 impl Shell {
@@ -129,6 +132,7 @@ impl Shell {
             settings: Default::default(),
             updates: Default::default(),
             preview: None,
+            data: None,
         }
     }
 

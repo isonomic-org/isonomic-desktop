@@ -20,6 +20,18 @@ pub use isonomic_editor as editor;
 /// Views: documents drawn live as the library's components.
 pub use views_gpui as views;
 
+/// Grid: tables of data drawn, scrolled and selected with this library.
+pub mod grid {
+    /// Tables, columns, values and queries.
+    pub use grid_core as data;
+    /// Delimited text in and out of tables.
+    pub use grid_formats as formats;
+    pub use grid_gpui::*;
+    /// Cells, selections and undo.
+    pub use grid_interact as interact;
+}
+
+pub mod data_table;
 pub mod logo;
 pub mod motion;
 pub mod onboarding;
