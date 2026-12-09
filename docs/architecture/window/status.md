@@ -4,6 +4,12 @@ Newest first.
 
 Older entries: `history-9.md`, then `history-8.md`, then `history-7.md`, then `history-6.md`, then `history-5.md`, `history-4.md`, `history-3.md`, `history-2.md` and `history.md`.
 
+## 2026-12-09 · Home has a search field across the loaded apps (desktop #97, gap 6)
+
+- **What:** `shell::search::Search`, at the top of Home: a field, and under it each loaded app's answers to `Shell::search`, asked again at every change. A hit shows its title and its second line; picking it hands its link to `Shell::open_link`, which selects that app and opens the hit there. An empty field lists nothing; a search with no answers says "Nothing found for …".
+- **Deviation recorded:** only loaded apps are asked (as `Shell::search` already did): an app not opened since launch, or unloaded, answers nothing until it is opened. Chat at the current `CHAT_REF` answers no search yet, so today only apps that answer show hits.
+- **Checked.** `crates/shell/tests/search.rs`: with nothing loaded the search says nothing was found; with the SDK's smallest app loaded, typing into the field lists its one matching hit, picking it selects that app and opens the hit's link there, and an emptied field lists nothing.
+
 ## 2026-12-08 · The self-check goes on where the window cannot be rendered to an image (desktop #100)
 
 - **What:** `self_check::screens::renders` asks once per run whether the window can be rendered to an image. Only the platform's own "not implemented" answer counts as cannot; any other rendering error is still a failure of the step that renders. Where it cannot, the check build's icon step says `icons: drawing skipped: …` and the self-check goes on to the prompt, Stop, Continue and key steps; the full pass says `full pass; no screenshots: …` once at its start and then takes none, instead of a line for every screenshot.
