@@ -8,6 +8,7 @@
 extern crate ui as gpui;
 
 mod engine_notices;
+mod parts;
 mod problems;
 mod self_check;
 mod setup;
@@ -16,85 +17,20 @@ mod window_size;
 
 use std::sync::Arc;
 
-use engine_link::agent::LoginAgent;
 use engine_link::settings::FileSettings;
 use engine_link::{EngineLink, LinkConfig};
 use futures::StreamExt as _;
-use isonomic_app::{Registration, SettingsStore};
+use isonomic_app::SettingsStore;
+use parts::{app_crates, first_party, notices, report_sender, AtLogin, CapsuleSettings};
 use setup::FirstRunSetup;
 use shell::apps::AppHost;
 use shell::menubar::LoginToggle;
 use shell::onboarding::backend::Backend;
 use shell::onboarding::engine::EngineBackend;
 use shell::{lifecycle, menubar, Shell};
-use ui::{AppContext as _, KeyBinding, Menu, MenuItem};
+use ui::AppContext as _;
 
 ui::actions!(isonomic, [Quit, Hide, Acknowledgements, OpenSettings]);
-
-/// App settings in the Capsule, through the engine link.
-struct CapsuleSettings(FileSettings);
-
-impl SettingsStore for CapsuleSettings {
-    fn get(&self, app: &str, key: &str) -> Option<serde_json::Value> {
-        self.0.get(app, key)
-    }
-
-    fn set(&self, app: &str, key: &str, value: serde_json::Value) {
-        self.0.set(app, key, value)
-    }
-
-    fn remove(&self, app: &str, key: &str) {
-        self.0.remove(app, key)
-    }
-}
-
-/// The app crates compiled into the window, so a crash can be blamed on
-/// the app whose code it was in.
-fn app_crates() -> Vec<reports::panic::AppCrate> {
-    use isonomic_app::App as _;
-    let chat = isonomic_chat::Chat::manifest();
-    #[allow(unused_mut)]
-    let mut crates = vec![reports::panic::AppCrate {
-        prefix: reports::panic::crate_of::<isonomic_chat::Chat>(),
-        id: chat.id,
-        version: chat.version,
-    }];
-    #[cfg(feature = "example-app")]
-    {
-        let hello = hello_app::Hello::manifest();
-        crates.push(reports::panic::AppCrate {
-            prefix: reports::panic::crate_of::<hello_app::Hello>(),
-            id: hello.id,
-            version: hello.version,
-        });
-    }
-    crates
-}
-
-/// The first-party app crates compiled into the window, in rail order.
-fn first_party() -> Vec<Registration> {
-    vec![
-        isonomic_app::register::<isonomic_chat::Chat>(),
-        #[cfg(feature = "example-app")]
-        isonomic_app::register::<hello_app::Hello>(),
-    ]
-}
-
-/// The menu's switch, backed by the login agent.
-struct AtLogin(Arc<LoginAgent>);
-
-impl LoginToggle for AtLogin {
-    fn enabled(&self) -> bool {
-        self.0.enabled()
-    }
-
-    fn set_enabled(&self, on: bool) -> Result<(), String> {
-        self.0
-            .set_enabled(on)
-            .map(|_| ())
-            .map_err(|error| error.to_string())
-    }
-}
 
 fn main() {
     let config = LinkConfig::from_environment().unwrap_or_else(|error| {
@@ -187,11 +123,7 @@ fn main() {
         ui::init(cx);
         let client = link.client().clone();
 
-        cx.bind_keys([
-            KeyBinding::new("cmd-q", Quit, None),
-            KeyBinding::new("cmd-w", Hide, None),
-            KeyBinding::new("cmd-,", OpenSettings, None),
-        ]);
+        parts::bind_keys(cx);
         let quit_client = client.clone();
         let quit_guard = Arc::clone(&guard);
         cx.on_action(move |_: &Quit, cx| {
@@ -199,33 +131,9 @@ fn main() {
             quit_guard.survived();
             lifecycle::quit(quit_client.clone(), cx)
         });
-        // The watchdog's beat comes from this thread, so a stuck frame shows.
-        cx.spawn(async move |cx| loop {
-            cx.background_executor()
-                .timer(std::time::Duration::from_secs(1))
-                .await;
-            beat.beat();
-        })
-        .detach();
-        // A launch that lasts this long resets the crash-loop guard.
-        let survived = Arc::clone(&guard);
-        cx.spawn(async move |cx| {
-            cx.background_executor()
-                .timer(std::time::Duration::from_secs(
-                    reports::guard::SURVIVED_SECS,
-                ))
-                .await;
-            survived.survived();
-        })
-        .detach();
+        parts::keep_time(beat, Arc::clone(&guard), cx);
         cx.on_action(|_: &Hide, cx| cx.hide());
-        cx.set_menus([Menu::new("Isonomic").items([
-            MenuItem::action("Acknowledgements", Acknowledgements),
-            MenuItem::separator(),
-            MenuItem::action("Hide Isonomic", Hide),
-            MenuItem::separator(),
-            MenuItem::action("Quit Isonomic", Quit),
-        ])]);
+        parts::set_menus(cx);
 
         // A new person meets the onboarding window first; the app's window
         // opens when they start. A self-check drives the app's window by
@@ -442,24 +350,4 @@ fn main() {
             None => open_app(cx),
         }
     });
-}
-
-/// The licence notices the app carries: `Contents/Resources/NOTICES.txt`,
-/// beside `Contents/MacOS/` where the window runs. None outside a bundle.
-fn notices() -> Option<String> {
-    let exe = std::env::current_exe().ok()?;
-    let contents = exe.parent()?.parent()?;
-    std::fs::read_to_string(contents.join("Resources").join("NOTICES.txt")).ok()
-}
-
-/// The problem-report sender, when this build has a destination.
-fn report_sender() -> Option<reports::send::HttpSender> {
-    let to = reports::send::Destination::configured()?;
-    match reports::send::HttpSender::new(to) {
-        Ok(sender) => Some(sender),
-        Err(error) => {
-            reports::log::line(&format!("no report sender: {}", error.kind()));
-            None
-        }
-    }
 }
