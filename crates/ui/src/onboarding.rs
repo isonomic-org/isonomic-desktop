@@ -5,7 +5,7 @@
 //! and "Get started" screens (the third screen's are in `terms`).
 //! Places are in the window's own 1280 × 800, from its top left.
 
-use isonomic_app::ui::{point, px, rgb, rgba, size, BoxShadow, Hsla, Pixels, Point, Size};
+use isonomic_app::ui::{point, px, rgb, rgba, size, BoxShadow, Hsla, Pixels, Point, Size, Styled};
 
 /// The window: fixed, with rounded corners and no title bar.
 pub fn window_size() -> Size<Pixels> {
@@ -79,6 +79,25 @@ pub fn button_glow() -> Vec<BoxShadow> {
 }
 
 pub mod kit;
+
+/// Onboarding's text, sized by its own pairs above: a size and a line
+/// height in points. Until the kit has roles for headings, steps and leads
+/// (isonomic-org/isonomic-ui-kit#542), onboarding sizes its text only
+/// through this, so no view names a pixel value.
+pub trait OnboardingText: Styled + Sized {
+    /// Text of `size` points on a `line`-point line.
+    fn text_pair(self, size: f32, line: f32) -> Self {
+        self.text_size(px(size)).line_height(px(line))
+    }
+
+    /// Text of `size` points, on the line its parent sets.
+    fn text_points(self, size: f32) -> Self {
+        self.text_size(px(size))
+    }
+}
+
+impl<T: Styled> OnboardingText for T {}
+
 pub mod passkey;
 pub mod recover;
 pub mod steps;

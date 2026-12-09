@@ -9,6 +9,7 @@
 //! Every size and colour is onboarding's (`ui::onboarding`).
 
 use std::sync::Arc;
+use ui::onboarding::OnboardingText as _;
 
 use isonomic_proto::connections::{Connection, ConnectionState};
 use ui::assets::IconName;
@@ -26,7 +27,7 @@ use ui::{
 use crate::workspace::Model;
 
 pub fn text(size: (f32, f32)) -> Div {
-    div().text_size(px(size.0)).line_height(px(size.1))
+    div().text_pair(size.0, size.1)
 }
 
 /// A name with a line about it under it.

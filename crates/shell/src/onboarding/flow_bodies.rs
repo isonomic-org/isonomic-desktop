@@ -15,6 +15,7 @@ use ui::onboarding::kit::{self as grid};
 use ui::onboarding::passkey::{self as fourth};
 use ui::onboarding::steps::{self as design};
 use ui::onboarding::terms::{self as shared};
+use ui::onboarding::OnboardingText as _;
 use ui::onboarding::{self as page};
 use ui::{
     div, px, AnyElement, Context, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement,
@@ -39,7 +40,7 @@ pub(super) fn card() -> Div {
 }
 
 pub(super) fn text(size: (f32, f32)) -> Div {
-    div().text_size(px(size.0)).line_height(px(size.1))
+    div().text_pair(size.0, size.1)
 }
 
 pub(super) fn caption(words: &'static str) -> Div {

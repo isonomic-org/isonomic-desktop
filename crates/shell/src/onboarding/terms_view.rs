@@ -12,6 +12,7 @@ use ui::onboarding::passkey::at as fourth;
 use ui::onboarding::steps as buttons;
 use ui::onboarding::steps::at as later;
 use ui::onboarding::terms::{self as design, at, signs};
+use ui::onboarding::OnboardingText as _;
 use ui::onboarding::{self as page};
 use ui::{
     div, motion, px, Context, FontWeight, HighlightStyle, InteractiveElement as _, IntoElement,
@@ -142,8 +143,7 @@ impl Onboarding {
                     .flex()
                     .flex_col()
                     .gap_2()
-                    .text_size(px(label))
-                    .line_height(px(label_line))
+                    .text_pair(label, label_line)
                     .text_color(design::quiet())
                     .opacity(words_solid)
                     .child(
@@ -154,8 +154,7 @@ impl Onboarding {
                     )
                     .child(
                         div()
-                            .text_size(px(title))
-                            .line_height(px(title_line))
+                            .text_pair(title, title_line)
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(page::ink())
                             .child(title_words),
@@ -239,16 +238,14 @@ impl Onboarding {
                     .gap_1p5()
                     .child(
                         div()
-                            .text_size(px(heading))
-                            .line_height(px(heading_line))
+                            .text_pair(heading, heading_line)
                             .font_weight(FontWeight::BOLD)
                             .text_color(page::ink())
                             .child("Before you continue"),
                     )
                     .child(
                         div()
-                            .text_size(px(sub))
-                            .line_height(px(sub_line))
+                            .text_pair(sub, sub_line)
                             .text_color(design::quiet())
                             .child(CERTIFY),
                     ),
@@ -269,14 +266,12 @@ impl Onboarding {
                     .flex_col()
                     .gap(px(design::CLAUSE_GAP))
                     .font_family(design::SERIF)
-                    .text_size(px(clause))
-                    .line_height(px(clause_line))
+                    .text_pair(clause, clause_line)
                     .text_color(design::body())
                     .child(
                         div()
                             .flex_shrink_0()
-                            .text_size(px(clause_title))
-                            .line_height(px(clause_title_line))
+                            .text_pair(clause_title, clause_title_line)
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(page::ink())
                             .child("Risk disclosure"),
