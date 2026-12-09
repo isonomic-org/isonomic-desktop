@@ -23,13 +23,15 @@ use isonomic_app::{
 };
 use isonomic_client::{AppClient, Client};
 
+use crate::folders::{self, Folders};
 use crate::user_input::UserInput;
 use tokio::sync::watch;
-use ui::base::h_flex;
+use ui::base::{h_flex, v_flex};
 use ui::component::alert::Alert;
+use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::spinner::Spinner;
 use ui::component::theme::ActiveTheme as _;
-use ui::component::Sizable as _;
+use ui::component::{Icon, IconName, Sizable as _, WindowExt as _};
 use ui::{
     div, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _,
     Render, SharedString, Styled as _, TestSupportExt as _, Window,
@@ -159,6 +161,9 @@ pub struct AppTab {
     client: Option<AppClient>,
     /// Deep links that arrived before the app was built.
     pending_links: Vec<String>,
+    /// The folders linked to the app, for an app offered the files kit.
+    /// Made when the app first opens.
+    folders: Option<ui::Entity<Folders>>,
 }
 
 impl AppTab {
@@ -170,6 +175,7 @@ impl AppTab {
             attention: Attention::None,
             client: None,
             pending_links: Vec::new(),
+            folders: None,
         }
     }
 
@@ -179,6 +185,11 @@ impl AppTab {
 
     pub fn state(&self) -> &AppState {
         &self.state
+    }
+
+    /// The app's linked folders, once it has opened, if it may have any.
+    pub fn folders(&self) -> Option<&ui::Entity<Folders>> {
+        self.folders.as_ref()
     }
 
     /// What the app last asked of the rail.
@@ -289,6 +300,13 @@ impl AppTab {
             }
         }
         self.state = AppState::Open(app);
+        if self.folders.is_none() && folders::offered(self.registration.manifest()) {
+            let (client, name) = (
+                self.host.client.clone(),
+                self.registration.manifest().name.clone(),
+            );
+            self.folders = Some(cx.new(|cx| Folders::new(&id, &name, client, cx)));
+        }
         self.follow(attention, cx);
         cx.notify();
     }
@@ -329,7 +347,8 @@ impl Render for AppTab {
                 };
                 let (down, up) = (arm(&self.host.input, &id), arm(&self.host.input, &id));
                 let (key, key_up) = (arm(&self.host.input, &id), arm(&self.host.input, &id));
-                host.capture_any_mouse_down(move |_, window, cx| down(window, cx))
+                let host = host
+                    .capture_any_mouse_down(move |_, window, cx| down(window, cx))
                     .capture_any_mouse_up(move |_, window, cx| up(window, cx))
                     .capture_key_down(move |event, window, cx| {
                         if !event.is_held {
@@ -338,30 +357,83 @@ impl Render for AppTab {
                     })
                     // A focused button clicks on the release of Enter or Space.
                     .capture_key_up(move |_, window, cx| key_up(window, cx))
-                    .child(app.view())
+                    .child(app.view());
+                // The folders bar is the window's, outside the app's root,
+                // so a click on it is never the person acting in the app. It
+                // sits below the app: an app that hosts the window's header
+                // keeps the top edge for it and the window's controls.
+                match &self.folders {
+                    Some(folders) => v_flex()
+                        .size_full()
+                        .child(host.flex_1().min_h_0())
+                        .child(folders_bar(folders, &name, cx))
+                        .into_any_element(),
+                    None => host.into_any_element(),
+                }
             }
-            AppState::Closed | AppState::Granting => host.child(
-                h_flex()
-                    .id("app-opening")
-                    .test_support()
-                    .size_full()
-                    .justify_center()
-                    .gap_2()
-                    .text_color(muted)
-                    .child(Spinner::new().small())
-                    .child(format!("Opening {name}")),
-            ),
-            AppState::Failed(error) => host.child(
-                div().id("app-failed").test_support().p_6().child(
-                    Alert::error(
-                        "app-failed-alert",
-                        format!("{error}. Open it again from the rail to retry."),
-                    )
-                    .title(format!("{name} couldn't open")),
-                ),
-            ),
+            AppState::Closed | AppState::Granting => host
+                .child(
+                    h_flex()
+                        .id("app-opening")
+                        .test_support()
+                        .size_full()
+                        .justify_center()
+                        .gap_2()
+                        .text_color(muted)
+                        .child(Spinner::new().small())
+                        .child(format!("Opening {name}")),
+                )
+                .into_any_element(),
+            AppState::Failed(error) => host
+                .child(
+                    div().id("app-failed").test_support().p_6().child(
+                        Alert::error(
+                            "app-failed-alert",
+                            format!("{error}. Open it again from the rail to retry."),
+                        )
+                        .title(format!("{name} couldn't open")),
+                    ),
+                )
+                .into_any_element(),
         }
     }
+}
+
+/// The bar below an app offered the files kit: how many folders are
+/// linked, and the button that shows them.
+fn folders_bar(
+    folders: &ui::Entity<Folders>,
+    name: &str,
+    cx: &mut Context<AppTab>,
+) -> impl IntoElement {
+    let count = folders.read(cx).listed().len();
+    let label = match count {
+        0 => "Link a folder".to_string(),
+        1 => "1 folder".to_string(),
+        n => format!("{n} folders"),
+    };
+    let (folders, title) = (folders.clone(), format!("Folders linked to {name}"));
+    h_flex()
+        .id("folders-bar")
+        .test_support()
+        .justify_end()
+        .px_2()
+        .py_1()
+        .border_t_1()
+        .border_color(cx.theme().border)
+        .child(
+            Button::new("folders-open")
+                .ghost()
+                .small()
+                .icon(Icon::new(IconName::Folder))
+                .label(label)
+                .on_click(move |_, window, cx| {
+                    let (folders, title) = (folders.clone(), title.clone());
+                    window.open_drawer(cx, move |drawer, _, _| {
+                        drawer.title(title.clone()).child(folders.clone())
+                    });
+                }),
+        )
 }
 
 /// Make the entity for `registration`'s tab.
