@@ -1528,6 +1528,7 @@ version = "0.9.0"
 dependencies = [
  "isonomic-app",
  "isonomic-editor",
+ "views-gpui",
 ]
 
 [[package]]
@@ -8414,6 +8415,14 @@ dependencies = [
 
 [[package]]
 name = "ui"
+version = "1.0.0-rc.3"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.3#1ea2c3dc15b77f6661ed076792d2b39451c111f5"
+dependencies = [
+ "isonomic-ui",
+]
+
+[[package]]
+name = "ui"
 version = "1.0.0-rc.5"
 source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.5#b7c08d13e0377403ab4094e0bcd6260c8a9ee815"
 dependencies = [
@@ -8643,6 +8652,65 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "views-catalog"
+version = "1.0.0-rc.3"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.3#1ea2c3dc15b77f6661ed076792d2b39451c111f5"
+dependencies = [
+ "serde",
+ "serde_json",
+ "views-expr",
+ "views-ir",
+ "views-runtime",
+]
+
+[[package]]
+name = "views-expr"
+version = "1.0.0-rc.3"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.3#1ea2c3dc15b77f6661ed076792d2b39451c111f5"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "views-gpui"
+version = "1.0.0-rc.3"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.3#1ea2c3dc15b77f6661ed076792d2b39451c111f5"
+dependencies = [
+ "chrono",
+ "serde_json",
+ "ui 1.0.0-rc.3",
+ "views-catalog",
+ "views-expr",
+ "views-ir",
+ "views-runtime",
+]
+
+[[package]]
+name = "views-ir"
+version = "1.0.0-rc.3"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.3#1ea2c3dc15b77f6661ed076792d2b39451c111f5"
+dependencies = [
+ "serde",
+ "serde_json",
+ "views-markup",
+]
+
+[[package]]
+name = "views-markup"
+version = "1.0.0-rc.3"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.3#1ea2c3dc15b77f6661ed076792d2b39451c111f5"
+
+[[package]]
+name = "views-runtime"
+version = "1.0.0-rc.3"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.3#1ea2c3dc15b77f6661ed076792d2b39451c111f5"
+dependencies = [
+ "serde_json",
+ "views-expr",
+ "views-ir",
+]
 
 [[package]]
 name = "vswhom"

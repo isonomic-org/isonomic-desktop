@@ -45,6 +45,8 @@ conversation-ui = { path = "../isonomic-chat/crates/conversation-ui" }
 conversation-model = { path = "../isonomic-chat/crates/conversation-model" }
 # The editor apps embed for documents, comments and composers.
 isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.5" }
+# Views: documents drawn as native components, for previews.
+views-gpui = { git = "https://github.com/isonomic-org/isonomic-views", tag = "v1.0.0-rc.3" }
 futures = "0.3"
 libc = "0.2"
 # Menu bar status item on macOS. Pinned exactly: it drives native APIs.
@@ -77,7 +79,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "sync", "net", "time", "
 [patch.crates-io]
 gpui-pre-macros = { path = "../isonomic-ui/vendor/gpui-pre-macros" }
 
-# The editor takes Isonomic UI from its repository; this build takes it from
+# The editor and Views take Isonomic UI from its repository; this build takes it from
 # the sibling checkout at UI_REF. Both have to be one copy: the library's
 # icon assets may be linked only once. A patch applies only to the exact
 # source address, so it stays as the editor names it.

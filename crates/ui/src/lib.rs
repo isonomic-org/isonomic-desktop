@@ -17,10 +17,13 @@ pub use isonomic_app::extra;
 pub use isonomic_app::ui::*;
 /// The editor apps embed, drawn with this library and its theme.
 pub use isonomic_editor as editor;
+/// Views: documents drawn live as the library's components.
+pub use views_gpui as views;
 
 pub mod logo;
 pub mod motion;
 pub mod onboarding;
+pub mod preview;
 pub mod settings;
 
 /// Layout sizes used by the shell. No view contains a raw size or color:

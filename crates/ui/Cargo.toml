@@ -15,3 +15,5 @@ test-support = ["isonomic-app/test-support", "isonomic-editor/test-support"]
 isonomic-app = { workspace = true, features = ["extra"] }
 # The editor, drawn with the same component library and theme.
 isonomic-editor.workspace = true
+# Views, for previews of view documents.
+views-gpui.workspace = true
