@@ -334,9 +334,15 @@ fn rows_have_no_detail_band(cx: &mut TestAppContext) {
     let (_, state) = grid(cx, &data);
     // The Data tab gives rows no band, so there is nothing to open.
     assert_eq!(state.read_with(cx, |s, _| s.detail_rems()), None);
+    // No arrow before the first cell's text.
+    assert_eq!(state.update(cx, |s, _| s.cell_text(0, 0)), "1001");
+    // Neither Alt+Enter's toggle nor Alt+Right's open opens one.
     assert!(!state.update(cx, |s, cx| s.toggle_detail(0, cx)));
+    state.update(cx, |s, cx| s.set_row_open(0, true, cx));
+    frames(cx, window);
     let first = state.update(cx, |s, _| s.row_id(0)).unwrap();
     assert!(!state.read_with(cx, |s, _| s.is_detail_open(first)));
+    assert_eq!(state.update(cx, |s, _| s.cell_text(0, 0)), "1001");
 }
 
 #[ui::test]
