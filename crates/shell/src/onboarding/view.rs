@@ -279,5 +279,6 @@ impl Render for Onboarding {
             .child(new_account)
             .child(recover)
             .children(third_now.map(|t| self.terms_front(t, cx)))
+            .children(self.recovering.clone())
     }
 }

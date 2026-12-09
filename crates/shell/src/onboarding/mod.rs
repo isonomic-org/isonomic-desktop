@@ -38,6 +38,7 @@ mod machines;
 mod passkey;
 mod passkey_view;
 mod props;
+pub mod recover;
 mod rewind;
 mod setup_view;
 mod signature;
@@ -189,6 +190,8 @@ pub struct Onboarding {
     setup: Option<(ui::SharedString, bool)>,
     set_up_done: bool,
     setup_shown: bool,
+    /// "Recover your account", while it is open.
+    recovering: Option<Entity<recover::Recover>>,
 }
 
 impl EventEmitter<Chosen> for Onboarding {}
@@ -291,6 +294,7 @@ impl Onboarding {
             setup: None,
             set_up_done: false,
             setup_shown: false,
+            recovering: None,
         }
     }
 
@@ -322,11 +326,11 @@ impl Onboarding {
     }
 
     /// A press on one of the two ways to start. A new account goes on to
-    /// the third screen; recovering one is left to whoever listens.
+    /// the third screen; recovering one opens "Recover your account".
     pub fn choose(&mut self, choice: Chosen, cx: &mut Context<Self>) {
         match choice {
             Chosen::NewAccount => self.begin_terms(cx),
-            Chosen::Recover => cx.emit(choice),
+            Chosen::Recover => self.begin_recover(cx),
         }
     }
 
@@ -474,7 +478,7 @@ pub fn open(
         let view = cx.new(|cx| Onboarding::over(backend, cx).with_sound());
         let handle = window.window_handle();
         cx.subscribe(&view, move |_, choice: &Chosen, cx| {
-            // Recovering an account has no screens yet.
+            // Recovering an account ends as a new one does, with this.
             if *choice != Chosen::NewAccount {
                 return;
             }
