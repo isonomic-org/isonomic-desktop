@@ -8,8 +8,7 @@
 //! screen. Tables are read off the foreground thread by the caller (see
 //! [`ui::data_table::read_delimited`]).
 
-use ui::data_table::DataTable;
-use ui::grid::data::Table;
+use ui::data_table::{DataTable, ReadOnly};
 use ui::{AppContext as _, Context, Entity, SharedString, Window};
 
 use crate::{Shell, Tab};
@@ -28,7 +27,7 @@ impl Shell {
     pub fn open_data(
         &mut self,
         title: impl Into<SharedString>,
-        table: Result<Table, String>,
+        table: Result<ReadOnly, String>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Entity<DataTable> {
@@ -44,7 +43,7 @@ impl Shell {
     pub fn show_data(
         &mut self,
         title: impl Into<SharedString>,
-        table: Result<Table, String>,
+        table: Result<ReadOnly, String>,
         cx: &mut Context<Self>,
     ) -> Entity<DataTable> {
         let title = title.into();
@@ -60,7 +59,7 @@ impl Shell {
     }
 
     fn add_data_tab(&mut self, cx: &mut Context<Self>) -> Entity<DataTable> {
-        let data = cx.new(|cx| DataTable::new("", Table::new(Vec::new()), cx));
+        let data = cx.new(|cx| DataTable::new("", ReadOnly::empty(), cx));
         self.data = Some(data.clone());
         self.tabs.push(Tab {
             id: DATA_TAB.into(),

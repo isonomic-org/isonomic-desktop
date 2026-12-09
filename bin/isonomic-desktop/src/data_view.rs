@@ -6,8 +6,7 @@
 use std::ffi::OsStr;
 use std::path::Path;
 
-use ui::data_table::{delimiter_for, read_delimited, MAX_TEXT_BYTES};
-use ui::grid::data::Table;
+use ui::data_table::{delimiter_for, read_delimited, ReadOnly, MAX_TEXT_BYTES};
 use ui::AppContext as _;
 
 /// Show the table `ISONOMIC_DATA_VIEW` names in the Data tab: a file of
@@ -30,7 +29,7 @@ pub fn from_env(window: ui::AnyWindowHandle, shell: ui::Entity<shell::Shell>, cx
 }
 
 /// The title and table of the data at `named`.
-fn read_table(named: &OsStr) -> (String, Result<Table, String>) {
+fn read_table(named: &OsStr) -> (String, Result<ReadOnly, String>) {
     if named == "sample" {
         return (
             "Sample".to_owned(),
@@ -53,16 +52,16 @@ fn read_table(named: &OsStr) -> (String, Result<Table, String>) {
 fn read_capped(path: &Path) -> std::io::Result<String> {
     use std::io::Read as _;
     let limit = MAX_TEXT_BYTES as u64;
-    let mut text = String::new();
+    let mut bytes = Vec::new();
     std::fs::File::open(path)?
         .take(limit + 1)
-        .read_to_string(&mut text)?;
-    if text.len() as u64 > limit {
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > limit {
         return Err(std::io::Error::other(format!(
             "it is longer than a table may be ({limit} bytes)"
         )));
     }
-    Ok(text)
+    String::from_utf8(bytes).map_err(|_| std::io::Error::other("it is not text (UTF-8)"))
 }
 
 #[cfg(test)]
@@ -74,6 +73,7 @@ mod tests {
         let (title, table) = read_table(OsStr::new("sample"));
         assert_eq!(title, "Sample");
         let table = table.unwrap();
+        let table = table.table();
         assert_eq!(table.len(), 12);
         assert!(table.specs().iter().all(|spec| !spec.editable));
     }
@@ -86,6 +86,7 @@ mod tests {
         let (title, table) = read_table(path.as_os_str());
         assert_eq!(title, "Team scores");
         let table = table.unwrap();
+        let table = table.table();
         assert_eq!(table.len(), 2);
         assert_eq!(table.specs()[0].title, "Name");
     }
@@ -96,7 +97,7 @@ mod tests {
         let path = dir.path().join("t.tsv");
         std::fs::write(&path, "a\tb\n1\t2\n").unwrap();
         let table = read_table(path.as_os_str()).1.unwrap();
-        assert_eq!(table.specs().len(), 2);
+        assert_eq!(table.table().specs().len(), 2);
     }
 
     #[test]
@@ -109,11 +110,21 @@ mod tests {
     }
 
     #[test]
+    fn a_file_that_is_not_text_is_said() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("x.csv");
+        std::fs::write(&path, [0xff, 0xfe, 0x00]).unwrap();
+        let why = read_table(path.as_os_str()).1.unwrap_err();
+        assert!(why.contains("not text"), "{why}");
+    }
+
+    #[test]
     fn a_file_longer_than_a_table_may_be_is_refused() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("big.csv");
-        let file = std::fs::File::create(&path).unwrap();
-        file.set_len(MAX_TEXT_BYTES as u64 + 1).unwrap();
+        // Cut by the limit in the middle of a character: still too long.
+        let text = "é".repeat(MAX_TEXT_BYTES / 2 + 1);
+        std::fs::write(&path, text).unwrap();
         let why = read_table(path.as_os_str()).1.unwrap_err();
         assert!(why.contains("longer than a table may be"), "{why}");
     }

@@ -15,7 +15,8 @@ use shell::data::{DATA_TAB, SAMPLE};
 use shell::logs::LogSource;
 use shell::Shell;
 use tokio::sync::watch;
-use ui::data_table::{read_delimited, DataTable};
+use ui::data_table::{read_delimited, DataTable, READ_ONLY_NOTICE};
+use ui::grid::interact::Cell;
 use ui::grid::{GridState, GridView};
 use ui::test::TestWindowExt as _;
 use ui::{
@@ -74,7 +75,7 @@ fn data(
     window: AnyWindowHandle,
     shell: &Entity<Shell>,
     title: &str,
-    table: Result<ui::grid::data::Table, String>,
+    table: Result<ui::data_table::ReadOnly, String>,
 ) -> Entity<DataTable> {
     let title = title.to_owned();
     let data = cx
@@ -218,6 +219,107 @@ fn the_table_takes_no_edits(cx: &mut TestAppContext) {
     assert!(cx.update(|cx| data.read(cx).notice().is_some()));
 }
 
+/// Every cell's text, row by row.
+fn contents(cx: &mut TestAppContext, state: &Entity<GridState>) -> Vec<String> {
+    state.update(cx, |s, _| {
+        let mut all = Vec::new();
+        for row in 0..s.row_count() {
+            all.extend((0..s.column_count()).map(|column| s.cell_text(row, column)));
+        }
+        all
+    })
+}
+
+#[ui::test]
+fn nothing_the_person_does_changes_the_table(cx: &mut TestAppContext) {
+    let (window, shell) = open(cx);
+    let data = data(cx, window, &shell, "Orders", read_delimited(SAMPLE, ','));
+    let (_, state) = grid(cx, &data);
+    let before = contents(cx, &state);
+    let last = before.len() / 6 - 1;
+    type Try = fn(&mut GridState, &mut ui::Context<GridState>);
+    let tries: [(&str, Try); 9] = [
+        ("paste past the last row", |s, cx| {
+            let last = s.row_count() - 1;
+            s.click(
+                Cell {
+                    row: last,
+                    column: 0,
+                },
+                false,
+                false,
+                cx,
+            );
+            s.paste_text("1\ta\n2\tb\n3\tc\n4\td", cx);
+        }),
+        ("paste over cells", |s, cx| {
+            s.click(Cell { row: 0, column: 0 }, false, false, cx);
+            s.paste_text("x\ty\nz\tw", cx);
+        }),
+        ("clear the selection", |s, cx| {
+            s.select_all(cx);
+            s.clear_selection(cx);
+        }),
+        ("fill down", |s, cx| {
+            s.select_all(cx);
+            s.fill_down(cx);
+        }),
+        ("fill right", |s, cx| {
+            s.select_all(cx);
+            s.fill_right(cx);
+        }),
+        ("fill to a cell", |s, cx| {
+            s.click(Cell { row: 0, column: 1 }, false, false, cx);
+            s.fill_to(Cell { row: 5, column: 1 }, cx);
+        }),
+        ("move rows", |s, cx| {
+            s.click(Cell { row: 0, column: 0 }, false, false, cx);
+            s.move_rows_by(true, cx);
+            s.move_rows(5, cx);
+        }),
+        ("delete and add rows", |s, cx| {
+            s.click(Cell { row: 0, column: 0 }, false, false, cx);
+            s.delete_rows(cx);
+            s.insert_row(true, cx);
+        }),
+        ("undo and redo", |s, cx| {
+            s.undo(cx);
+            s.redo(cx);
+        }),
+    ];
+    for (what, act) in tries {
+        state.update(cx, act);
+        frames(cx, window);
+        assert_eq!(contents(cx, &state), before, "{what} changed the table");
+        assert!(
+            state.update(cx, |s, _| s.take_changes()).is_empty(),
+            "{what} left a change to save"
+        );
+    }
+    assert_eq!(state.update(cx, |s, _| s.row_count()), last + 1);
+    assert!(shown(cx, window, "data-table-notice"));
+
+    // A paste that added rows is put back, and said.
+    state.update(cx, |s, cx| {
+        let last = s.row_count() - 1;
+        s.click(
+            Cell {
+                row: last,
+                column: 0,
+            },
+            false,
+            false,
+            cx,
+        );
+        s.paste_text("1\ta\n2\tb\n3\tc", cx);
+    });
+    frames(cx, window);
+    assert_eq!(contents(cx, &state), before);
+    let notice = cx.update(|cx| data.read(cx).notice().map(|n| n.to_string()));
+    // At this Grid release the paste gets through and the table puts it back.
+    assert_eq!(notice.as_deref(), Some(READ_ONLY_NOTICE));
+}
+
 #[ui::test]
 fn a_later_table_replaces_the_first_and_a_problem_is_said(cx: &mut TestAppContext) {
     let (window, shell) = open(cx);
@@ -256,4 +358,9 @@ fn a_later_table_replaces_the_first_and_a_problem_is_said(cx: &mut TestAppContex
         cx.update(|cx| broken.read(cx).notice().map(|n| n.to_string())),
         Some("Could not read broken.csv: no such file".to_owned())
     );
+
+    // A table after a problem starts with nothing said.
+    data(cx, window, &shell, "Orders", read_delimited(SAMPLE, ','));
+    assert!(!shown(cx, window, "data-table-notice"));
+    assert_eq!(cx.update(|cx| broken.read(cx).notice().cloned()), None);
 }

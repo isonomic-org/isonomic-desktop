@@ -27,6 +27,8 @@ pub mod grid {
     /// Delimited text in and out of tables.
     pub use grid_formats as formats;
     pub use grid_gpui::*;
+    /// Cells, selections and undo.
+    pub use grid_interact as interact;
 }
 
 pub mod data_table;

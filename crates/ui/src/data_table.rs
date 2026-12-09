@@ -32,10 +32,27 @@ pub fn delimiter_for(path: &std::path::Path) -> char {
     }
 }
 
+/// A table whose every column is read only. Made off the foreground
+/// thread by [`read_delimited`] or [`read_only`], so showing it copies
+/// nothing.
+#[derive(Debug)]
+pub struct ReadOnly(Table);
+
+impl ReadOnly {
+    /// A table with no columns and no rows.
+    pub fn empty() -> ReadOnly {
+        ReadOnly(Table::new(Vec::new()))
+    }
+
+    pub fn table(&self) -> &Table {
+        &self.0
+    }
+}
+
 /// Delimited text with a header line, as a read-only table. The types of
 /// the columns are inferred. Says what is wrong with text that is too
 /// long or does not make a table.
-pub fn read_delimited(text: &str, delimiter: char) -> Result<Table, String> {
+pub fn read_delimited(text: &str, delimiter: char) -> Result<ReadOnly, String> {
     if text.len() > MAX_TEXT_BYTES {
         return Err(format!(
             "it is longer than a table may be ({MAX_TEXT_BYTES} bytes)"
@@ -46,22 +63,30 @@ pub fn read_delimited(text: &str, delimiter: char) -> Result<Table, String> {
     read_only(table)
 }
 
-/// The same rows and columns, with every column read only.
-pub fn read_only(table: Table) -> Result<Table, String> {
+/// The same rows and columns, with every column read only. Copies a table
+/// that has an editable column, so it takes as long as the table is large.
+pub fn read_only(table: Table) -> Result<ReadOnly, String> {
     if table.specs().iter().all(|spec| !spec.editable) {
-        return Ok(table);
+        return Ok(ReadOnly(table));
     }
     let specs = table
         .specs()
         .iter()
         .map(|spec| spec.clone().read_only(true))
         .collect();
-    let mut out = Table::try_new(specs).map_err(|e| e.to_string())?;
+    let limits = Limits {
+        rows: table.len().max(Limits::default().rows),
+        ..Limits::default()
+    };
+    let mut out = Table::try_with_limits(specs, limits).map_err(|e| e.to_string())?;
     for row in 0..table.len() {
         out.push(&table.row(row)).map_err(|e| e.to_string())?;
     }
-    Ok(out)
+    Ok(ReadOnly(out))
 }
+
+/// Said when the grid let a change through and it was put back.
+pub const READ_ONLY_NOTICE: &str = "This table is read only. Nothing was changed.";
 
 /// The grid's keys are bound once per app.
 struct KeysBound;
@@ -86,8 +111,12 @@ pub struct DataTable {
 }
 
 impl DataTable {
-    /// `table` under `title`. Columns that take edits are made read only.
-    pub fn new(title: impl Into<SharedString>, table: Table, cx: &mut Context<Self>) -> DataTable {
+    /// `table` under `title`.
+    pub fn new(
+        title: impl Into<SharedString>,
+        table: ReadOnly,
+        cx: &mut Context<Self>,
+    ) -> DataTable {
         bind_keys(cx);
         let (state, grid, events) = Self::make_grid(table, cx);
         DataTable {
@@ -100,22 +129,37 @@ impl DataTable {
     }
 
     fn make_grid(
-        table: Table,
+        table: ReadOnly,
         cx: &mut Context<Self>,
     ) -> (Entity<GridState>, Entity<GridView>, Subscription) {
-        let table = match read_only(table) {
-            Ok(table) => table,
-            // Only a table past its own limits fails to copy; show none.
-            Err(_) => Table::new(Vec::new()),
-        };
-        let state = cx.new(|cx| GridState::new(table, cx));
+        let state = cx.new(|cx| GridState::new(table.0, cx));
         let grid = cx.new(|cx| GridView::new(state.clone(), cx));
-        let events = cx.subscribe(&state, |this, _, event: &GridEvent, cx| match event {
+        let events = cx.subscribe(&state, |this, state, event: &GridEvent, cx| match event {
             GridEvent::Refused(why) | GridEvent::Notice(why) => {
                 this.notice = Some(why.clone().into());
                 cx.notify();
             }
-            GridEvent::Changed | GridEvent::SelectionChanged | GridEvent::ColumnsChanged => {}
+            // Read-only columns refuse edits to cells, but some actions
+            // can still add rows (a paste past the last row). Whatever got
+            // through is put back: nothing is ever meant to be on the undo
+            // list, so all of it is undone.
+            GridEvent::Changed => {
+                let put_back = state.update(cx, |state, cx| {
+                    if state.take_changes().is_empty() {
+                        return false;
+                    }
+                    while state.can_undo() {
+                        state.undo(cx);
+                    }
+                    state.take_changes();
+                    true
+                });
+                if put_back {
+                    this.notice = Some(READ_ONLY_NOTICE.into());
+                    cx.notify();
+                }
+            }
+            _ => {}
         });
         (state, grid, events)
     }
@@ -124,7 +168,7 @@ impl DataTable {
     pub fn set_table(
         &mut self,
         title: impl Into<SharedString>,
-        table: Table,
+        table: ReadOnly,
         cx: &mut Context<Self>,
     ) {
         let (state, grid, events) = Self::make_grid(table, cx);
@@ -143,7 +187,7 @@ impl DataTable {
         why: impl Into<SharedString>,
         cx: &mut Context<Self>,
     ) {
-        self.set_table(title, Table::new(Vec::new()), cx);
+        self.set_table(title, ReadOnly::empty(), cx);
         self.notice = Some(why.into());
     }
 
