@@ -44,7 +44,7 @@ conversation-ui = { path = "../isonomic-chat/crates/conversation-ui" }
 # Chat's rule for a model's name, so first run names it as Chat does.
 conversation-model = { path = "../isonomic-chat/crates/conversation-model" }
 # The editor apps embed for documents, comments and composers.
-isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.2" }
+isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.3" }
 futures = "0.3"
 libc = "0.2"
 # Menu bar status item on macOS. Pinned exactly: it drives native APIs.
