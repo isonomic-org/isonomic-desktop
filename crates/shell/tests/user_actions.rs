@@ -22,7 +22,7 @@ use shell::Shell;
 use tokio::sync::watch;
 use ui::test::TestWindowExt as _;
 use ui::{
-    div, px, size, AnyView, AnyWindowHandle, AppContext as _, Bounds, Context, Entity,
+    div, px, size, AnyView, AnyWindowHandle, AppContext as _, Bounds, Context, Entity, FocusHandle,
     InteractiveElement as _, IntoElement, ParentElement as _, Point, Render,
     StatefulInteractiveElement as _, Styled as _, TestAppContext, TestSupportExt as _, Window,
     WindowBounds, WindowOptions,
@@ -48,6 +48,8 @@ impl LogSource for NoLogs {
 /// An app with one Allow button that asks for the token as it is clicked.
 struct Asker {
     app: AppContext,
+    /// Allow's focus, for Enter on it.
+    allow: FocusHandle,
 }
 
 impl Asker {
@@ -73,6 +75,7 @@ impl Render for Asker {
             div()
                 .id("allow")
                 .test_support()
+                .track_focus(&self.allow)
                 .size(px(80.))
                 .child("Allow")
                 .on_click(cx.listener(|this, _, _, cx| this.ask(cx))),
@@ -93,7 +96,11 @@ impl App for Asker {
     }
 
     fn build(app: AppContext, _: &mut Window, cx: &mut ui::App) -> AnyView {
-        cx.new(|_| Asker { app }).into()
+        cx.new(|cx| Asker {
+            app,
+            allow: cx.focus_handle(),
+        })
+        .into()
     }
 }
 
@@ -180,4 +187,38 @@ fn a_token_is_given_only_inside_the_persons_click(cx: &mut TestAppContext) {
     asker.update(cx, |asker, cx| asker.ask(cx));
     assert_eq!(answers(cx, 3), ["no_user_input", "token", "no_user_input"]);
     assert_eq!(mints(&engine), 1);
+
+    // Enter on the focused Allow button clicks it on the key's release,
+    // and that click gets its token too.
+    cx.update_window(window, |_, window, cx| {
+        use ui::InputEvent as _;
+        let allow = asker.read(cx).allow.clone();
+        window.focus(&allow, cx);
+        // Drawn focused, so the button listens for Enter.
+        window.render_frame(cx);
+        let keystroke = ui::Keystroke::parse("enter").unwrap();
+        let down = ui::KeyDownEvent {
+            keystroke: keystroke.clone(),
+            is_held: false,
+            prefer_character_input: false,
+        };
+        window.dispatch_event(down.to_platform_input(), cx);
+    })
+    .unwrap();
+    // The release is its own event, as the platform sends it: the press's
+    // gate is closed by then.
+    cx.run_until_parked();
+    cx.update_window(window, |_, window, cx| {
+        use ui::InputEvent as _;
+        let keystroke = ui::Keystroke::parse("enter").unwrap();
+        window.dispatch_event(ui::KeyUpEvent { keystroke }.to_platform_input(), cx);
+    })
+    .unwrap();
+    assert_eq!(answers(cx, 4)[3], "token");
+    assert_eq!(mints(&engine), 2);
+
+    // And once that is over, closed again.
+    asker.update(cx, |asker, cx| asker.ask(cx));
+    assert_eq!(answers(cx, 5)[4], "no_user_input");
+    assert_eq!(mints(&engine), 2);
 }

@@ -328,7 +328,7 @@ impl Render for AppTab {
                     move |window: &mut Window, cx: &mut ui::App| input.arm(&id, window, cx)
                 };
                 let (down, up) = (arm(&self.host.input, &id), arm(&self.host.input, &id));
-                let key = arm(&self.host.input, &id);
+                let (key, key_up) = (arm(&self.host.input, &id), arm(&self.host.input, &id));
                 host.capture_any_mouse_down(move |_, window, cx| down(window, cx))
                     .capture_any_mouse_up(move |_, window, cx| up(window, cx))
                     .capture_key_down(move |event, window, cx| {
@@ -336,6 +336,8 @@ impl Render for AppTab {
                             key(window, cx)
                         }
                     })
+                    // A focused button clicks on the release of Enter or Space.
+                    .capture_key_up(move |_, window, cx| key_up(window, cx))
                     .child(app.view())
             }
             AppState::Closed | AppState::Granting => host.child(
