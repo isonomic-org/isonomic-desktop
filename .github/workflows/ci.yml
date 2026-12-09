@@ -14,8 +14,14 @@ permissions:
 
 jobs:
   rust:
-    uses: ./.github/workflows/rust-ci.yml
-    secrets: inherit
+    # A full commit of isonomic-sdk main. Move it by hand, in its own pull
+    # request, after reading what changed in the shared workflow.
+    uses: isonomic-org/isonomic-sdk/.github/workflows/rust-ci-shared.yml@7ad4e89271e2970a9102a940b06709bdefb96603
+    secrets:
+      SDK_DEPLOY_KEY: ${{ secrets.SDK_DEPLOY_KEY }}
+      UI_DEPLOY_KEY: ${{ secrets.UI_DEPLOY_KEY }}
+      HARNESS_DEPLOY_KEY: ${{ secrets.HARNESS_DEPLOY_KEY }}
+      CHAT_DEPLOY_KEY: ${{ secrets.CHAT_DEPLOY_KEY }}
     with:
       toolchain: "1.98"
       linux-gui-libs: true

@@ -4,6 +4,10 @@ The engine side of packaging (install shapes, bundled services) is recorded in `
 
 Newest first. Changes to this repo's `cargo xtask bundle` and the app bundle go below.
 
+## 2026-12-09 · The identity service comes from isonomic-account
+
+- `prepare.sh --engine` checks out isonomic-account at the engine's `ID_REF`, still into `../isonomic-id`, the path the engine's manifest names. `a_first_run_checks_out_every_pin` checks the folder.
+
 ## 2026-12-08 · The engine and SDK pins agree again
 
 - **`prepare.sh` refused the pinned engine:** `CAPSULE_REF` (3d4d6ae) builds on isonomic-sdk acacbbb, while this repository was on ff492ce, so the release workflow could not build as pinned. `SDK_REF` is now cf626b7 and `CAPSULE_REF` 485f0dc, whose own `SDK_REF` is cf626b7. Isonomic UI stays at cf92803 (both SDK commits pin it) and all three build on the same harness commit.

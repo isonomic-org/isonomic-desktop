@@ -2,6 +2,11 @@
 
 Newest first. Earlier entries: [history-4.md](history-4.md), then [history-3.md](history-3.md), then [history-2.md](history-2.md), then [history.md](history.md).
 
+## 2026-12-09 · Shared Rust checks; pinned actions, no stored credentials
+
+- `ci.yml`'s job `rust` calls the shared Rust checks in isonomic-sdk (`.github/workflows/rust-ci-shared.yml`) at a fixed commit, with each deploy key passed by name; this repository's own copy, `rust-ci.yml`, is gone. The required checks keep their names, `rust / fmt, clippy, test (ubuntu-latest)` and `rust / file sizes and names`, as does `rust / dependency licences`. macOS still runs only on manual and scheduled runs, and `ci.yml` has neither, so pull requests and pushes to main run Linux only, as before.
+- Every action in `desktop-qa.yml`, `publish.yml` and `release.yml` is pinned to a full commit hash, with its version in a comment, and every checkout sets `persist-credentials: false`. `every_workflow_pins_its_actions_and_keeps_no_credentials` checks both, and that `ci.yml` calls the shared checks directly.
+
 ## 2026-12-08 · Tightened feature tests against the real engine: 213 of 221 checks pass, 8 known, none fail
 
 - **Run on:** Linux arm64, 8 cores, 31 GB, no GPU, no display, an ordinary user; toolchain stable 1.100.1. The engine `isonomic-capsule` 3d4d6ae (this repo's `CAPSULE_REF`), built `--release` beside its own pins (`isonomic-sdk` acacbbb, `isonomic-ui` 6e0c4a5, `isonomic-inference` 6f71866, `isonomic-id` d39a507). This repo with `isonomic-sdk` ff492ce, `isonomic-chat` 88b68fb and `isonomic-ui` cf92803 next to it. `ISONOMIC_E2E_NETWORK=1`; catalogue entries 1, 29 and 31 (the smallest embeddings and chat entries, and the recommended one).

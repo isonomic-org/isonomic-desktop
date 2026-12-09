@@ -18,6 +18,8 @@ struct World {
     sdk: [String; 2],
 }
 
+/// The folders the checkouts go in. The account repository's is
+/// `isonomic-id`, the path the engine's manifest names.
 const SIBLINGS: [&str; 6] = [
     "isonomic-sdk",
     "isonomic-ui",
@@ -37,7 +39,7 @@ impl World {
         };
         let ui = commit("isonomic-ui", "ui.txt", "ui");
         let chat = commit("isonomic-chat", "chat.txt", "chat");
-        let id = commit("isonomic-id", "id.txt", "id");
+        let id = commit("isonomic-account", "id.txt", "id");
         let inference = commit("isonomic-inference", "inference.txt", "inference");
         // The SDK names the UI's commit, as the real one does.
         scratch.write("origin/isonomic-sdk.git/UI_REF", &ui);
@@ -138,6 +140,9 @@ fn a_first_run_checks_out_every_pin() {
     assert_eq!(world.head("isonomic-sdk"), world.sdk[0]);
     // The UI's pin came from the SDK checkout.
     assert!(world.sibling("isonomic-ui").join("ui.txt").is_file());
+    // The account repository went in the folder the engine names.
+    assert!(world.sibling("isonomic-id").join("id.txt").is_file());
+    assert!(!world.sibling("isonomic-account").exists());
 }
 
 #[test]
