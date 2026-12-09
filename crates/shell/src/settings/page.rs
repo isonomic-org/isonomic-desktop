@@ -4,12 +4,14 @@
 //! A page's blocks, top to bottom, with the design's space between them.
 
 use serde_json::Value;
+use ui::base::PressableExt as _;
 use ui::base::{h_flex, v_flex};
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::empty::{Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle};
 use ui::component::input::{Input, InputState, Textarea};
 use ui::component::tab::{Tab, TabBar};
 use ui::component::theme::ActiveTheme as _;
+use ui::component::PressTintExt as _;
 use ui::component::Sizable as _;
 use ui::component::StyledExt as _;
 use ui::prelude::FluentBuilder as _;
@@ -303,7 +305,10 @@ impl Settings {
                     .rounded(round)
                     .border_1()
                     .border_color(if index == chosen { ring } else { edge })
-                    .cursor_pointer()
+                    // The chosen card keeps its own look: pressing it again
+                    // does nothing, so it shows the arrow and takes no tint.
+                    .pressable(index != chosen)
+                    .when(index != chosen, |card| card.press_tint(cx))
                     .child(
                         div()
                             .size(sizes::glyph())

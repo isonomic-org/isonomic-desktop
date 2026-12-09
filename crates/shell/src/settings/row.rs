@@ -5,10 +5,12 @@
 //! and its controls.
 
 use serde_json::Value;
+use ui::base::PressableExt as _;
 use ui::base::{h_flex, v_flex};
 use ui::component::avatar::Avatar;
 use ui::component::group_box::{GroupBox, GroupBoxVariants as _};
 use ui::component::theme::ActiveTheme as _;
+use ui::component::PressTintExt as _;
 use ui::component::StyledExt as _;
 use ui::prelude::FluentBuilder as _;
 use ui::settings as sizes;
@@ -113,7 +115,7 @@ impl Settings {
         let key = format!("{sid}|{name}");
         let controls = self.controls(sid, name, &key, list(of, "ctl"), window, cx);
         let theme = cx.theme();
-        let (edge, muted, hover) = (theme.border, theme.muted_foreground, theme.muted);
+        let (edge, muted) = (theme.border, theme.muted_foreground);
         let (red, mono) = (theme.danger, theme.mono_font_family.clone());
         let about: SharedString = match self.kit_about(sid, name) {
             Some(live) => live.into(),
@@ -155,11 +157,9 @@ impl Settings {
             )
             // A row with an arrow at its end leads to a page of its own.
             .when_some(spec::link(sid, name, ">"), |this, target| {
-                this.cursor_pointer()
-                    .hover(move |this| this.bg(hover))
-                    .on_click(
-                        cx.listener(move |this, _, window, cx| this.follow(target, window, cx)),
-                    )
+                this.pressable(true).press_tint(cx).on_click(
+                    cx.listener(move |this, _, window, cx| this.follow(target, window, cx)),
+                )
             })
             .into_any_element()
     }
