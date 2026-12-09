@@ -7,6 +7,8 @@
 
 extern crate ui as gpui;
 
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use futures::future::BoxFuture;
@@ -19,8 +21,9 @@ use ui::data_table::{read_delimited, DataTable};
 
 /// What the grid says when it refuses a change to a read-only table.
 const READ_ONLY: &str = "the table is read-only";
+use ui::grid::data::Direction;
 use ui::grid::interact::Cell;
-use ui::grid::{GridState, GridView};
+use ui::grid::{Computing, GridEvent, GridState, GridView, BACKGROUND_ROWS};
 use ui::test::TestWindowExt as _;
 use ui::{
     point, px, size, AnyWindowHandle, AppContext as _, Bounds, Entity, Point, ScrollDelta,
@@ -343,6 +346,47 @@ fn rows_have_no_detail_band(cx: &mut TestAppContext) {
     let first = state.update(cx, |s, _| s.row_id(0)).unwrap();
     assert!(!state.read_with(cx, |s, _| s.is_detail_open(first)));
     assert_eq!(state.update(cx, |s, _| s.cell_text(0, 0)), "1001");
+}
+
+#[ui::test]
+fn sorting_a_large_table_leaves_the_window_free(cx: &mut TestAppContext) {
+    let (window, shell) = open(cx);
+    let rows = BACKGROUND_ROWS;
+    let data = data(cx, window, &shell, "Many", read_delimited(&many(rows), ','));
+    let (view, state) = grid(cx, &data);
+    assert_eq!(state.update(cx, |s, _| s.row_count()), rows);
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let into = seen.clone();
+    cx.update(|cx| {
+        cx.subscribe(&state, move |_, event: &GridEvent, _| {
+            if let GridEvent::Computing(step) = event {
+                into.borrow_mut().push(*step);
+            }
+        })
+        .detach();
+    });
+
+    // Largest first: the sort runs away from the window's thread.
+    state.update(cx, |s, cx| s.sort(0, Some(Direction::Descending), cx));
+    assert!(state.read_with(cx, |s, _| s.is_computing()));
+
+    // Meanwhile the window draws, the rows shown are the ones before, and
+    // the status bar says the rows are being updated.
+    cx.update_window(window, |_, window, cx| window.render_frame(cx))
+        .unwrap();
+    assert_eq!(state.update(cx, |s, _| s.cell_text(0, 0)), "0");
+    let status = view.update(cx, |v, cx| v.status_text(cx));
+    assert_eq!(status.computing.as_deref(), Some("Updating rows\u{2026}"));
+    assert!(state.read_with(cx, |s, _| s.is_computing()));
+
+    // The sorted rows land once the work is done.
+    frames(cx, window);
+    assert!(!state.read_with(cx, |s, _| s.is_computing()));
+    let first = state.update(cx, |s, _| s.cell_text(0, 0)).replace(',', "");
+    assert_eq!(first, (rows - 1).to_string());
+    let status = view.update(cx, |v, cx| v.status_text(cx));
+    assert_eq!(status.computing, None);
+    assert_eq!(*seen.borrow(), [Computing::Started, Computing::Finished]);
 }
 
 #[ui::test]
