@@ -175,7 +175,11 @@ impl Onboarding {
                                     .line_height(px(heading_line))
                                     .font_weight(FontWeight::BOLD)
                                     .text_color(page::ink())
-                                    .child(TITLE),
+                                    .child(if self.restored {
+                                        super::steps::recovered::PASSKEY_TITLE
+                                    } else {
+                                        TITLE
+                                    }),
                             )
                             .child(
                                 div()
