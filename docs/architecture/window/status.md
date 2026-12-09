@@ -4,9 +4,14 @@ Newest first.
 
 Older entries: `history-9.md`, then `history-8.md`, then `history-7.md`, then `history-6.md`, then `history-5.md`, `history-4.md`, `history-3.md`, `history-2.md` and `history.md`.
 
+## 2026-12-09 · The editor moves to its release candidate
+
+- **What:** the workspace takes the editor at its release candidate, tag `v1.0.0-rc.2` (the commit `6814a37`), instead of a commit of the first candidate. The lock changes only in the editor's own crates; there is still one Isonomic UI, one copy of its icon assets, and the same Loro versions. `UI_REF` stays at 60d3866 and the sibling-checkout patch of the editor's Isonomic UI address still applies.
+- **Checked.** The workspace builds with the sibling checkouts at their pins, passes formatting, clippy and its tests.
+
 ## 2026-12-09 · The window builds with the editor
 
-- **What:** the `ui` crate takes the editor (`isonomic-editor`, pinned to a commit) and re-exports it as `ui::editor`, so the window and the apps it shows can put a document, comment or composer editor on screen with the same components and theme. `UI_REF` in this repository pins Isonomic UI at 60d3866, the commit the editor is built on (the SDK's `UI_REF` is older); `SDK_REF`, `CHAT_REF` and `CAPSULE_REF` stay where they are. The workspace manifest patches the editor's Isonomic UI address to the sibling checkout, so the build holds one copy of the library (its icon assets can only be linked once).
+- **What:** the `ui` crate takes the editor (`isonomic-editor`, pinned to a release tag) and re-exports it as `ui::editor`, so the window and the apps it shows can put a document, comment or composer editor on screen with the same components and theme. `UI_REF` in this repository pins Isonomic UI at 60d3866, the commit the editor is built on (the SDK's `UI_REF` is older); `SDK_REF`, `CHAT_REF` and `CAPSULE_REF` stay where they are. The workspace manifest patches the editor's Isonomic UI address to the sibling checkout, so the build holds one copy of the library (its icon assets can only be linked once).
 - **Why:** without the patch the build does not resolve (two copies of the icon assets); without the newer Isonomic UI the editor does not compile (it uses the press states and the underline and strike-through text ranges).
 - **Deviation recorded:** `UI_REF` here overrides the SDK's until the SDK moves to 60d3866 or later; then `UI_REF` here goes and the SDK's pin applies again. The release workflow's manifest test now also accepts HTTPS addresses, which need no key.
 - **Checked.** The workspace builds, passes clippy and its tests with the editor in the build. **Not checked:** the editor on screen in the window; nothing shows one yet.
