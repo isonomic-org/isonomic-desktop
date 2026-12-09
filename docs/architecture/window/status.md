@@ -6,9 +6,10 @@ Older entries: `history-10.md`, then `history-9.md`, then `history-8.md`, then `
 
 ## 2026-12-09 · After a restore, onboarding speaks of a recovered account (desktop #97)
 
-- **What:** once an account is recovered from a kit, the later steps say so instead of speaking of a new one: the stepper's step is "Your account" ("Face ID secures your recovered account on this Mac."), the fourth screen's title is "Secure your account with Face ID", the ID's step is headed "Your account is back." with a lead saying the kit brought the ID to this Mac, and its card reads "ISONOMIC ID · RECOVERED ON THIS MAC" with a note to match (`steps::recovered`, `Onboarding::restored`). A new account's words are unchanged.
+- **What:** once an account is recovered from a kit, the later steps say so instead of speaking of a new one: the stepper's step is "Your account" ("Face ID secures your recovered account on this Mac."), the fourth screen's title is "Secure your account with Face ID", with a lead and a "what happens next" list for a recovered account (its address kept from the kit), the ID's step is headed "Your account is back." with a lead saying the kit brought the ID to this Mac, and its card reads "ISONOMIC ID · RECOVERED ON THIS MAC" with a note to match (`steps::recovered`, `Onboarding::restored`). A new account's words are unchanged.
 - **Closes the deviation** recorded in the entry below ("the later steps still speak of a new account").
-- **Checked.** `crates/shell/tests/onboarding_recover.rs`: a restored account is marked recovered, a new one is not. **Not checked:** the drawn words themselves; the test reads the flag they follow, as the window's text is not recorded by the test renderer.
+- **Deviation recorded:** the Face ID sheet still reads "Create a passkey", which is what it does for a recovered account too.
+- **Checked.** `crates/shell/tests/onboarding_recover.rs`: a restored account is marked recovered, a new one is not, and it stays recovered after declining the terms and starting again. **Not checked:** the drawn words themselves; the test reads the flag they follow, as the window's text is not recorded by the test renderer.
 
 ## 2026-12-09 · Recover your account from a kit file and its 24 words (desktop #97, gap 5)
 

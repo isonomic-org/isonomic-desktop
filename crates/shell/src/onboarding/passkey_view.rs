@@ -81,8 +81,12 @@ impl Onboarding {
     }
 
     /// One step of what happens next.
-    fn step(index: usize) -> impl IntoElement {
-        let (name, meaning) = STEPS[index];
+    fn step(index: usize, restored: bool) -> impl IntoElement {
+        let (name, meaning) = if restored {
+            super::steps::recovered::PASSKEY_STEPS[index]
+        } else {
+            STEPS[index]
+        };
         let (number, number_line) = design::NUMBER;
         let (pad_x, pad_y) = design::NUMBER_PAD;
         let (title, title_line) = design::ROW_TITLE;
@@ -186,7 +190,11 @@ impl Onboarding {
                                     .text_size(px(sub))
                                     .line_height(px(sub_line))
                                     .text_color(shared::quiet())
-                                    .child(LEAD),
+                                    .child(if self.restored {
+                                        super::steps::recovered::PASSKEY_LEAD
+                                    } else {
+                                        LEAD
+                                    }),
                             ),
                     )
                     .child(
@@ -207,7 +215,7 @@ impl Onboarding {
                                     .text_color(design::faint())
                                     .child("WHAT HAPPENS WHEN YOU CONTINUE"),
                             )
-                            .children((0..STEPS.len()).map(Self::step)),
+                            .children((0..STEPS.len()).map(|i| Self::step(i, self.restored))),
                     )
                     .child(note("onboarding-why", WHY_NO_PASSWORD)),
             )
