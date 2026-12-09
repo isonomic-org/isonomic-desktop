@@ -95,9 +95,9 @@ impl Host for PreviewHost {
         self.refuse(format!("a dialog '{title}'"))
     }
 
-    /// Every popup of the view (popovers, menus, tooltips, lists,
-    /// calendars, dialogs, questions, notifications) stays inside the
-    /// preview's frame. The pane asks once, when it is made.
+    /// The view's popups (popovers, menus, tooltips, lists, calendars) are
+    /// drawn inside the preview's frame; its dialogs, questions and
+    /// notices are refused above. The pane asks once, when it is made.
     fn contain_overlays(&self) -> bool {
         true
     }

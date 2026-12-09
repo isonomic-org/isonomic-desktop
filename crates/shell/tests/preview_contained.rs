@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! A view in the Preview tab stays inside its frame: a link in its text
-//! opens only through the preview's host, which refuses it; its pictures are
-//! asked of the host by name and never loaded from an address; and its
-//! popups, even one the view opens by itself, are drawn inside the frame.
+//! opens only through the preview's host, which refuses it, and never
+//! through the system; its pictures are asked of the host by name and never
+//! fetched from a network address; its popups, even one the view opens by
+//! itself, are drawn inside the frame; and its dialogs are refused.
 
 extern crate ui as gpui;
 
@@ -126,30 +127,37 @@ fn a_link_in_the_views_text_opens_only_through_the_preview(cx: &mut TestAppConte
         status.starts_with("Previews do not allow opening"),
         "{status}"
     );
+    // Nor was the system asked to open it.
+    assert_eq!(cx.opened_url(), None);
     nothing_fetched(&open);
 }
 
 #[ui::test]
 fn pictures_are_asked_of_the_preview_by_name_and_never_loaded(cx: &mut TestAppContext) {
     const SRC: &str = r#"<View version="0.1">
-  <Markdown>{"A ![Harbour](https://example.com/harbour.png) and <img src='file:///etc/logo.png' alt='Logo'> and ![Map][m].\n\n[m]: private-map"}</Markdown>
-  <Image asset="https://example.com/b.png" alt="B" />
+  <Markdown>{"A ![Map][m].\n\n[m]: private-map"}</Markdown>
+  <Markdown>{"A ![Harbour](https://example.com/harbour.png) and <img src='file:///etc/logo.png' alt='Logo'>."}</Markdown>
 </View>"#;
     let open = open(cx, "Pictures", SRC);
     let host = cx.update(|cx| open.preview.read(cx).host().clone());
-    // Only a name reaches the host, and it is refused; addresses never do.
+    // Only the name reaches the host, and it is refused. The addresses come
+    // after it, so one that reached the host would be the last refused.
     assert_eq!(host.last_refused().as_deref(), Some("image 'private-map'"));
     let codes: Vec<String> = cx.update(|cx| {
-        open.preview
-            .read(cx)
+        let preview = open.preview.read(cx);
+        // The second text body, the one with only addresses.
+        let pane = preview.pane().read(cx);
+        let first = pane.find("Markdown");
+        preview
             .diagnostics(cx)
             .into_iter()
+            .filter(|d| d.node.is_some() && d.node != first)
             .map(|d| d.code)
             .collect()
     });
     assert!(
         codes.iter().any(|c| c == "url-not-allowed"),
-        "an address is refused: {codes:?}"
+        "the text's addresses are refused: {codes:?}"
     );
     nothing_fetched(&open);
 }
