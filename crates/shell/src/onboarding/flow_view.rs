@@ -11,6 +11,7 @@ use ui::component::{Icon, Sizable as _, Size};
 use ui::onboarding::passkey::{self as fourth};
 use ui::onboarding::steps::{self as design, at};
 use ui::onboarding::terms::{self as shared};
+use ui::onboarding::OnboardingText as _;
 use ui::onboarding::{self as page};
 use ui::{
     div, img, motion, px, Context, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
@@ -177,8 +178,7 @@ impl Onboarding {
             .gap(px(if listed { 6. } else { 10. }))
             .child(
                 div()
-                    .text_size(px(heading))
-                    .line_height(px(heading_line))
+                    .text_pair(heading, heading_line)
                     .font_weight(FontWeight::BOLD)
                     .text_color(page::ink())
                     .child(step_heading),
@@ -190,8 +190,7 @@ impl Onboarding {
                     } else {
                         fourth::HEAD
                     }))
-                    .text_size(px(sub))
-                    .line_height(px(sub_line))
+                    .text_pair(sub, sub_line)
                     .text_color(shared::quiet())
                     .child(step_lead),
             );
@@ -317,16 +316,14 @@ impl Onboarding {
                     )
                     .child(
                         div()
-                            .text_size(px(design::SHEET_TITLE.0))
-                            .line_height(px(design::SHEET_TITLE.1))
+                            .text_pair(design::SHEET_TITLE.0, design::SHEET_TITLE.1)
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(page::ink())
                             .child("Isonomic"),
                     )
                     .child(
                         div()
-                            .text_size(px(design::SHEET_TEXT.0))
-                            .line_height(px(design::SHEET_TEXT.1))
+                            .text_pair(design::SHEET_TEXT.0, design::SHEET_TEXT.1)
                             .text_color(shared::body())
                             .child("Create a passkey for \u{201c}isonomic.com\u{201d}"),
                     )
@@ -334,8 +331,7 @@ impl Onboarding {
                     .child(
                         div()
                             .font_family(shared::SERIF)
-                            .text_size(px(design::SHEET_STATUS.0))
-                            .line_height(px(design::SHEET_STATUS.1))
+                            .text_pair(design::SHEET_STATUS.0, design::SHEET_STATUS.1)
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(page::ink())
                             .child("Looking for your face\u{2026}"),

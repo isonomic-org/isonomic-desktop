@@ -20,6 +20,7 @@ use ui::component::{Disableable as _, Sizable as _, Size};
 use ui::onboarding::passkey::{self as fourth};
 use ui::onboarding::steps::{self as design};
 use ui::onboarding::terms::{self as shared};
+use ui::onboarding::OnboardingText as _;
 use ui::{
     div, px, AnyElement, Context, Div, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
@@ -174,8 +175,7 @@ impl Onboarding {
         let rows = rows.into_iter().map(|row| {
             let learn = Link::new(("onboarding-learn", step * 64 + row.key))
                 .flex_none()
-                .text_size(px(shared::ACTION_LABEL.0))
-                .line_height(px(shared::ACTION_LABEL.1))
+                .text_pair(shared::ACTION_LABEL.0, shared::ACTION_LABEL.1)
                 .text_color(shared::quiet())
                 // Underlined only when pointed at, as the design has it.
                 .text_decoration_0()

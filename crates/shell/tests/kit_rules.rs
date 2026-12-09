@@ -17,6 +17,10 @@ const RULES: &[(&str, &str)] = &[
         "PointingHand",
         "a pressable surface uses `PressableExt::pressable` and `PressTintExt::press_tint`",
     ),
+    (
+        "text_size(px(",
+        "text is sized by the kit's text roles, or onboarding's `OnboardingText` pairs",
+    ),
 ];
 
 fn sources(dir: &Path, into: &mut Vec<PathBuf>) {

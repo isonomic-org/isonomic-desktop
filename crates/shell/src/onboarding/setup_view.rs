@@ -10,6 +10,7 @@ use ui::component::spinner::Spinner;
 use ui::component::{Sizable as _, Size};
 use ui::onboarding::steps::{self as design, at};
 use ui::onboarding::terms::{self as shared};
+use ui::onboarding::OnboardingText as _;
 use ui::onboarding::{self as page};
 use ui::{
     canvas, div, logo, motion, point, px, Context, FontWeight, InteractiveElement as _,
@@ -92,8 +93,7 @@ impl Onboarding {
                     .h(px(name_tall))
                     .flex()
                     .justify_center()
-                    .text_size(px(page::TITLE_SIZE))
-                    .line_height(px(name_tall))
+                    .text_pair(page::TITLE_SIZE, name_tall)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(page::ink())
                     .child(div().max_w_full().truncate().child(self.device.clone())),
@@ -114,7 +114,7 @@ impl Onboarding {
                     .border_color(page::hairline())
                     .bg(design::field())
                     .shadow(page::button_glow())
-                    .text_size(px(page::BUTTON_LABEL))
+                    .text_points(page::BUTTON_LABEL)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(page::ink())
                     .child(
@@ -156,8 +156,7 @@ impl Onboarding {
                     .items_center()
                     .gap_2()
                     .opacity(pill_risen)
-                    .text_size(px(design::SMALL.0))
-                    .line_height(px(design::SMALL.1))
+                    .text_pair(design::SMALL.0, design::SMALL.1)
                     .text_color(if *failed {
                         ui::onboarding::kit::wrong()
                     } else {

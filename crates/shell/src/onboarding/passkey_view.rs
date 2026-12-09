@@ -7,6 +7,7 @@
 
 use ui::onboarding::passkey::{self as design, at};
 use ui::onboarding::terms::{self as shared};
+use ui::onboarding::OnboardingText as _;
 use ui::onboarding::{self as page};
 use ui::{
     div, img, motion, px, Context, FontWeight, InteractiveElement as _, IntoElement,
@@ -106,8 +107,7 @@ impl Onboarding {
                 .py(px(pad_y))
                 .rounded(px(number_line))
                 .bg(design::chip())
-                .text_size(px(number))
-                .line_height(px(number_line))
+                .text_pair(number, number_line)
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(shared::quiet())
                 .child((index + 1).to_string()),
@@ -119,8 +119,7 @@ impl Onboarding {
                 .gap_0p5()
                 .child(
                     div()
-                        .text_size(px(title))
-                        .line_height(px(title_line))
+                        .text_pair(title, title_line)
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(page::ink())
                         .child(name),
@@ -128,8 +127,7 @@ impl Onboarding {
                 .child(
                     div()
                         .w(px(design::ROW_WIDE))
-                        .text_size(px(text))
-                        .line_height(px(text_line))
+                        .text_pair(text, text_line)
                         .text_color(design::faint())
                         .child(meaning),
                 ),
@@ -175,8 +173,7 @@ impl Onboarding {
                             .gap(px(design::HEAD_GAP))
                             .child(
                                 div()
-                                    .text_size(px(heading))
-                                    .line_height(px(heading_line))
+                                    .text_pair(heading, heading_line)
                                     .font_weight(FontWeight::BOLD)
                                     .text_color(page::ink())
                                     .child(if self.restored {
@@ -187,8 +184,7 @@ impl Onboarding {
                             )
                             .child(
                                 div()
-                                    .text_size(px(sub))
-                                    .line_height(px(sub_line))
+                                    .text_pair(sub, sub_line)
                                     .text_color(shared::quiet())
                                     .child(if self.restored {
                                         super::steps::recovered::PASSKEY_LEAD
@@ -209,8 +205,7 @@ impl Onboarding {
                             .flex_col()
                             .child(
                                 div()
-                                    .text_size(px(caption))
-                                    .line_height(px(caption_line))
+                                    .text_pair(caption, caption_line)
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(design::faint())
                                     .child("WHAT HAPPENS WHEN YOU CONTINUE"),

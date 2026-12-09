@@ -10,6 +10,7 @@ use ui::component::input::{InputEvent, InputState};
 use ui::component::link::Link;
 use ui::component::Icon;
 use ui::onboarding::terms::at as third;
+use ui::onboarding::OnboardingText as _;
 use ui::onboarding::{self as design, at};
 use ui::AppContext as _;
 use ui::{
@@ -83,7 +84,7 @@ impl Onboarding {
                             .flex()
                             .items_center()
                             .justify_between()
-                            .text_size(px(design::BUTTON_LABEL))
+                            .text_points(design::BUTTON_LABEL)
                             .font_weight(FontWeight::MEDIUM)
                             .child("Start new account")
                             .child(ring),
@@ -114,8 +115,7 @@ impl Onboarding {
             .justify_center()
             .child(
                 Link::new("onboarding-recover-link")
-                    .text_size(px(size))
-                    .line_height(px(line))
+                    .text_pair(size, line)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(design::ink())
                     .on_click(cx.listener(|view, _, _, cx| view.choose(Chosen::Recover, cx)))
@@ -253,8 +253,7 @@ impl Render for Onboarding {
             .flex()
             .items_center()
             .justify_center()
-            .text_size(px(design::TITLE_SIZE))
-            .line_height(px(title_tall))
+            .text_pair(design::TITLE_SIZE, title_tall)
             .font_weight(FontWeight::MEDIUM)
             .text_color(design::ink())
             .child("Welcome to Isonomic");
