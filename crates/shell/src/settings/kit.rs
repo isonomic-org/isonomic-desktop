@@ -5,7 +5,7 @@
 //! current kit was saved and when (`identity.kit_status`), in place of the
 //! page's sample line and status.
 //!
-//! Settings asks each time it is shown, off the foreground thread; the row
+//! Settings asks each time it is shown, without blocking the window; the row
 //! says "Checking" until the engine answers, and why not if it can't.
 //! Dates are the day in UTC.
 
