@@ -52,7 +52,7 @@ name = "settings_shots"
 harness = false
 
 # The window against the whole real stack; skipped unless the engine is
-# named (docs/architecture/verification/full-stack.md).
+# named (README, "Test against the real engine").
 [[test]]
 name = "full_stack"
 path = "tests/full_stack/main.rs"

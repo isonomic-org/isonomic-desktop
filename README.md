@@ -2,7 +2,7 @@
 
 The Isonomic window: a GPUI app with a rail of app icons on the left. It starts the engine (`isonomic-capsule`) and talks to it over one Unix socket through `isonomic-sdk`.
 
-Spec and status: `docs/architecture/`. Where the work stands: `docs/PROGRESS.md`.
+Where the work stands: `docs/PROGRESS.md`. What a service must do to receive problem reports: `docs/report-receiver.md`.
 
 ## Layout
 
@@ -38,11 +38,11 @@ It builds the window and the sibling engine repo in release mode for both archit
 
 ## Release builds
 
-The `release` workflow (nightly on `main`, Actions > release > Run workflow, or a tag `v<version>`) builds the downloads on the registered machines: the Mac disk image (`cargo xtask release`), and the Linux and Windows archives (`packaging/ci/package.sh`). Every build goes to a private store and nowhere else. The `publish` workflow copies one build to the release store and signs its update manifest, once the release owner approves the run. The engine a build ships is isonomic-capsule at the commit in `CAPSULE_REF`. `docs/architecture/packaging/status.md` lists the settings.
+The `release` workflow (nightly on `main`, Actions > release > Run workflow, or a tag `v<version>`) builds the downloads on the registered machines: the Mac disk image (`cargo xtask release`), and the Linux and Windows archives (`packaging/ci/package.sh`). Every build goes to a private store and nowhere else. The `publish` workflow copies one build to the release store and signs its update manifest, once the release owner approves the run. The engine a build ships is isonomic-capsule at the commit in `CAPSULE_REF`. `.github/workflows/release.yml` and `publish.yml` list the settings they read.
 
 ## Updates
 
-A release built with `ISONOMIC_UPDATE_URL` (the address approved releases are published at) and `ISONOMIC_UPDATE_KEY` (the signer's public key) keeps itself up to date, from that address only: it reads the signed update manifest there, downloads a later release in the background, verifies it, and shows a button at the bottom left to relaunch into it. `cargo xtask update-feed` makes the feed from the release manifests and `cargo xtask update-key` makes the key pair. `docs/architecture/updates/` has the format and the checks.
+A release built with `ISONOMIC_UPDATE_URL` (the address approved releases are published at) and `ISONOMIC_UPDATE_KEY` (the signer's public key) keeps itself up to date, from that address only: it reads the signed update manifest there, downloads a later release in the background, verifies it, and shows a button at the bottom left to relaunch into it. `cargo xtask update-feed` makes the feed from the release manifests and `cargo xtask update-key` makes the key pair. The `updates` crate (`crates/updates`) documents the format and the checks.
 
 ## Run the gate
 
@@ -52,3 +52,12 @@ cargo xtask report --no-build    # use the app already in dist/
 ```
 
 It starts the app's engine against a scratch Capsule, waits for healthy, force-kills PostgreSQL and times the recovery, asks for an ordered shutdown, checks that nothing is left running, and prints one block to paste back (also saved to `dist/report.txt`). The window's own part of the gate (the rail, the light, Quit) is checked by eye. On Linux it runs the engine repo's release build instead, for everything except the app.
+
+## Test against the real engine
+
+- **Feature tests:** `cargo xtask features` builds the engine from `../isonomic-capsule` for release, fetches or takes its services, and runs `crates/shell/tests/features/`. Without `ISONOMIC_E2E_ENGINE` and `ISONOMIC_E2E_BUNDLE` set, `cargo test` builds them and skips them. `ISONOMIC_E2E_MODELS` (`smallest`, `fits`, or catalogue numbers or ids) runs more models; `ISONOMIC_E2E_NETWORK=1` the connector rows on the internet; `ISONOMIC_E2E_STRICT=1` fails on known failures too.
+- **The whole stack:** `ISONOMIC_QA_ENGINE=<engine binary> ISONOMIC_QA_BUNDLE=<services dir> qa/full-stack/run.sh` runs the services, onboarding, models, memory and connector suites in order (or the ones named), each under `timeout`, and writes `summary.md` to `ISONOMIC_QA_OUT` (default `/tmp/isonomic-qa`). On macOS, with the engine next to this repository: `(cd ../isonomic-capsule && cargo build --release --bin isonomic-capsule && cargo xtask fetch-sidecars)`, then `ISONOMIC_QA_ENGINE=../isonomic-capsule/target/release/isonomic-capsule ISONOMIC_QA_BUNDLE=../isonomic-capsule/sidecars qa/full-stack/run.sh`. Off macOS the Capsule is a scratch one with its keys in memory; the database refuses to run as root.
+
+## Architecture
+
+The architecture documentation of this project is maintained outside this repository.

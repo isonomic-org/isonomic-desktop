@@ -1,9 +1,9 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Sending a kept report (problem-report design, part 3): one HTTPS POST
+//! Sending a kept report: one HTTPS POST
 //! of the report's bytes, exactly as Show report displays them, to one
-//! configured URL. The receiver's side is `docs/architecture/window/report-receiver.md`.
+//! configured URL. The receiver's side is `docs/report-receiver.md`.
 //!
 //! - **Where:** [`Destination::configured`]. A release sets
 //!   `ISONOMIC_REPORTS_URL`, and optionally `ISONOMIC_REPORTS_KEY`, when it

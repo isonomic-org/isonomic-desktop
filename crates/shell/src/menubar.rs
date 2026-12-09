@@ -1,8 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The menu bar icon (architecture spec, section 2): the Isonomic mark, and
-//! under it the status line, Open, Start at Login and Quit.
+//! The menu bar icon: the Isonomic mark, and under it the status line,
+//! Open, Start at Login and Quit.
 //!
 //! The mark is a template image, black on clear, as the system asks of a
 //! menu bar icon: the system colours it for a light or dark bar and for
