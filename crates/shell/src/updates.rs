@@ -160,7 +160,7 @@ impl Shell {
             .loading(!ready)
             .tooltip(format!("{label}: Isonomic {}", status.version))
             .accessibility_label(label);
-        if let Some(icon) = crate::catalog_icon("update-now") {
+        if let Some(icon) = crate::view::catalog_icon("update-now") {
             button = button.icon(Icon::from(icon));
         }
         if ready {

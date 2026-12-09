@@ -4,6 +4,12 @@ Newest first.
 
 Older entries: `history-9.md`, then `history-8.md`, then `history-7.md`, then `history-6.md`, then `history-5.md`, `history-4.md`, `history-3.md`, `history-2.md` and `history.md`.
 
+## 2026-12-09 · The shell's drawing and the window's small parts in their own files
+
+- **What:** no behaviour change. `impl Render for Shell` and `catalog_icon` move from `crates/shell/src/lib.rs` to `crates/shell/src/view.rs`; the settings store over the Capsule, the app crate lists, the login switch, the key bindings, the launch timers (the watchdog's beat and the crash-loop guard's good-launch note), the menus, the notices and the report sender move from `bin/isonomic-desktop/src/main.rs` to `bin/isonomic-desktop/src/parts.rs`, called in the same order as before.
+- **Why:** both files were within a few hundred bytes of the 20 KB limit; they are now about 15 KB and 16 KB.
+- **Checked.** `cargo clippy --all-targets --all-features -- -D warnings`, the plain build, and `cargo test --all-features -p shell -p isonomic-desktop` unchanged.
+
 ## 2026-12-09 · The editor moves to its release candidate
 
 - **What:** the workspace takes the editor at its release candidate, tag `v1.0.0-rc.2` (the commit `6814a37`), instead of a commit of the first candidate. The lock changes only in the editor's own crates; there is still one Isonomic UI, one copy of its icon assets, and the same Loro versions. `UI_REF` stays at 60d3866 and the sibling-checkout patch of the editor's Isonomic UI address still applies.
