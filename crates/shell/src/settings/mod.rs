@@ -64,6 +64,8 @@ pub struct Settings {
     scroll: ScrollHandle,
     /// The recovery kit's row, once Settings follows the engine.
     kit: Option<kit::KitRow>,
+    /// The kit's status still being asked for; replacing it drops it.
+    kit_ask: Option<ui::Task<()>>,
 }
 
 impl Settings {
@@ -99,6 +101,7 @@ impl Settings {
             search,
             scroll: ScrollHandle::new(),
             kit: None,
+            kit_ask: None,
         }
     }
 

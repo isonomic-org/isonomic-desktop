@@ -67,8 +67,7 @@ fn row(
 #[ui::test]
 fn the_kit_row_says_when_the_kit_was_saved(cx: &mut TestAppContext) {
     let (window, view) = open(cx);
-    // Before the engine is asked: the page's sample, and only that row
-    // ever changes.
+    // Before the engine is asked, nothing replaces the page's sample.
     assert_eq!(row(cx, window, &view), (String::new(), String::new()));
 
     let saved = Stub(Ok(KitStatus {
@@ -167,4 +166,35 @@ fn the_window_asks_each_time_settings_shows(cx: &mut TestAppContext) {
     );
     show(cx);
     assert_eq!(asks.load(std::sync::atomic::Ordering::Relaxed), 2);
+}
+
+/// Answers only when told to.
+struct Later(std::sync::Mutex<Option<futures::channel::oneshot::Receiver<KitStatus>>>);
+
+impl KitSource for Later {
+    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
+        let answer = self.0.lock().unwrap().take().expect("asked once");
+        Box::pin(async move { answer.await.map_err(|_| "dropped".to_string()) })
+    }
+}
+
+#[ui::test]
+fn an_older_answer_never_replaces_a_newer_one(cx: &mut TestAppContext) {
+    let (window, view) = open(cx);
+    let (tell, answer) = futures::channel::oneshot::channel();
+    let slow = Later(std::sync::Mutex::new(Some(answer)));
+    view.update(cx, |view, cx| view.follow_kit(Arc::new(slow), cx));
+    let saved = Stub(Ok(KitStatus {
+        saved_at: Some(1_796_256_000),
+        exported_at: None,
+    }));
+    view.update(cx, |view, cx| view.follow_kit(Arc::new(saved), cx));
+    cx.run_until_parked();
+    // The first ask's answer comes last, and is not shown.
+    let _ = tell.send(KitStatus::default());
+    cx.run_until_parked();
+    assert_eq!(
+        row(cx, window, &view),
+        ("Saved Dec 3, 2026".to_string(), "Saved".to_string())
+    );
 }

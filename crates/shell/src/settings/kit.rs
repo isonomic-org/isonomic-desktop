@@ -30,7 +30,14 @@ pub trait KitSource: Send + Sync + 'static {
 impl KitSource for isonomic_client::Client {
     fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
         let client = self.clone();
-        Box::pin(async move { client.kit_status().await.map_err(|e| e.to_string()) })
+        Box::pin(async move {
+            // Asked while the engine starts or reconnects: wait for it.
+            crate::workspace::engine::connected(&client).await;
+            client
+                .kit_status()
+                .await
+                .map_err(crate::workspace::engine::said)
+        })
     }
 }
 
@@ -73,12 +80,16 @@ impl KitRow {
 }
 
 impl Settings {
-    /// Ask `source` for the kit's status now, and show it in its row.
+    /// Ask `source` for the kit's status now, and show it in its row. A
+    /// known status stays on show until the new answer comes; an ask still
+    /// waiting is dropped, so an older answer never replaces a newer one.
     pub fn follow_kit(&mut self, source: Arc<dyn KitSource>, cx: &mut Context<Self>) {
-        self.kit = Some(KitRow::Checking);
-        cx.notify();
+        if !matches!(self.kit, Some(KitRow::Known(_))) {
+            self.kit = Some(KitRow::Checking);
+            cx.notify();
+        }
         let asked = source.kit_status();
-        cx.spawn(async move |view, cx| {
+        self.kit_ask = Some(cx.spawn(async move |view, cx| {
             let row = match asked.await {
                 Ok(status) => KitRow::Known(status),
                 Err(why) => KitRow::Failed(why),
@@ -87,8 +98,7 @@ impl Settings {
                 view.kit = Some(row);
                 cx.notify();
             });
-        })
-        .detach();
+        }));
     }
 
     /// What the kit's row shows, once Settings follows the engine.
@@ -112,8 +122,8 @@ pub fn day(secs: u64) -> String {
     const MONTHS: [&str; 12] = [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
     ];
-    // Days to a civil date (proleptic Gregorian), after Howard Hinnant's
-    // `civil_from_days`.
+    // Days to a civil date in the proleptic Gregorian calendar, counted in
+    // 400-year eras that start on 1 March, so a leap day ends its year.
     let z = (secs / 86_400) as i64 + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z.rem_euclid(146_097);
