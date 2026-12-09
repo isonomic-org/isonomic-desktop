@@ -328,6 +328,18 @@ fn nothing_the_person_does_changes_the_table(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
+fn rows_have_no_detail_band(cx: &mut TestAppContext) {
+    let (window, shell) = open(cx);
+    let data = data(cx, window, &shell, "Orders", read_delimited(SAMPLE, ','));
+    let (_, state) = grid(cx, &data);
+    // The Data tab gives rows no band, so there is nothing to open.
+    assert_eq!(state.read_with(cx, |s, _| s.detail_rems()), None);
+    assert!(!state.update(cx, |s, cx| s.toggle_detail(0, cx)));
+    let first = state.update(cx, |s, _| s.row_id(0)).unwrap();
+    assert!(!state.read_with(cx, |s, _| s.is_detail_open(first)));
+}
+
+#[ui::test]
 fn a_later_table_replaces_the_first_and_a_problem_is_said(cx: &mut TestAppContext) {
     let (window, shell) = open(cx);
     let first = data(cx, window, &shell, "Orders", read_delimited(SAMPLE, ','));
