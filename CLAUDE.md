@@ -1,6 +1,6 @@
 # isonomic-desktop
 
-The Isonomic window: a GPUI app with a rail of app icons on the left. The spec is `docs/architecture/`, one folder per area with `spec.md` and `status.md`. `docs/PROGRESS.md` says where the work stands.
+The Isonomic window: a GPUI app with a rail of app icons on the left. `docs/PROGRESS.md` says where the work stands. The architecture documentation is maintained outside this repository.
 
 ## Rules
 
@@ -8,7 +8,7 @@ The Isonomic window: a GPUI app with a rail of app icons on the left. The spec i
 2. **No raw colors, sizes or durations** outside the `ui` crate's tokens and the theme.
 3. **No blocking call on GPUI's foreground thread.** Engine calls are async; views subscribe and never poll.
 4. **The window knows nothing about processes.** It reaches the engine only through `engine-link` and the SDK.
-5. **Docs move with code.** Update the area's `status.md` (newest first, every deviation recorded) in the same pull request.
+5. **Docs move with code.** Update `docs/PROGRESS.md` when what the window does changes, and the README when how to build, test or release it changes, in the same pull request. Record every deviation from the spec in the pull request's description.
 6. **Small files.** Every source and doc file stays under 20 KB.
 7. **Names.** `ISONOMIC_` for environment variables, `com.isonomic.` for identifiers. No other product, repo or account name anywhere.
 8. **macOS first, Intel and Apple Silicon.** The 2020 Intel MacBook Pro is the test machine.

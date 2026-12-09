@@ -5,7 +5,7 @@
 # The window against the whole real stack, suite by suite, each in the
 # foreground under its own time limit. The models suite is run again
 # until every catalogue model has a verdict (each run picks up where the
-# last stopped). Plan: docs/architecture/verification/full-stack.md.
+# last stopped). How to run it: the README, "Test against the real engine".
 #
 #   ISONOMIC_QA_ENGINE=<engine binary> ISONOMIC_QA_BUNDLE=<services dir> \
 #     qa/full-stack/run.sh [suite ...]

@@ -1,6 +1,6 @@
 # Settings assets
 
-What the Settings pages hold and show. `crates/shell/src/settings` reads these files; `docs/architecture/settings/` says how.
+What the Settings pages hold and show. `crates/shell/src/settings` reads these files.
 
 - `<name>.json`: one file for each page, tab, sub-page and dialog of Settings, its blocks in order, with its words and sample contents. A page is a list of blocks (`k`): `header`, `section`, `group` (its `rows`), `tabs`, `back`, `note`, `empty`, `filter`, `table`, `chart`, `storage`, `cards`, `textarea`; a dialog adds `title`, `field`, `actions`, `plans`, `words`, `code`, `keys`, `log` and `dropzone`. A row or a heading ends in controls (`c`): `toggle`, `select`, `seg`, `button`, `iconbtn`, `input`, `textarea`, `slider`, `kbd`, `badge`, `status`, `text`, `icon`. Icons are named as the library's files are.
 - `nav.json`: the sidebar's sections and their pages, in their order.

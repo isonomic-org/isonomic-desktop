@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The window's features end to end against the real engine and its
-//! bundled services, through the window's own crates and the SDK. The
-//! feature list and what each test covers are in
-//! `docs/architecture/verification/feature-coverage.md`.
+//! bundled services, through the window's own crates and the SDK. How to
+//! run them is in the README ("Test against the real engine").
 //!
 //! Skipped unless `ISONOMIC_E2E_ENGINE` names the engine binary and
 //! `ISONOMIC_E2E_BUNDLE` its services directory; `cargo xtask features`

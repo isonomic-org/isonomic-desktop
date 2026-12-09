@@ -9,7 +9,7 @@
 //!
 //! Skipped unless `ISONOMIC_QA_ENGINE` names the engine binary and
 //! `ISONOMIC_QA_BUNDLE` its services. `qa/full-stack/run.sh` runs them
-//! in order; `docs/architecture/verification/full-stack.md` is the plan.
+//! in order (README, "Test against the real engine").
 //! Every verdict is a line in `$ISONOMIC_QA_OUT/results.jsonl`; a suite
 //! fails if it recorded a failure.
 
