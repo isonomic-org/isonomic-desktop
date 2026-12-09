@@ -30,6 +30,7 @@ use shell::folders::Folders;
 use shell::logs::LogSource;
 use shell::Shell;
 use tokio::sync::watch;
+use ui::component::WindowExt as _;
 use ui::test::TestWindowExt as _;
 use ui::{
     div, px, size, AnyView, AnyWindowHandle, AppContext as _, Bounds, Context, Entity,
@@ -371,4 +372,32 @@ fn a_folder_picked_during_a_list_is_linked_after_it(cx: &mut TestAppContext) {
     });
     wait_until(cx, &folders, |f| !f.is_busy() && f.listed().len() == 1);
     assert_eq!(shell_calls(&engine, "permissions.grant"), 1);
+}
+
+#[ui::test]
+fn the_bar_opens_while_the_first_list_is_still_coming(cx: &mut TestAppContext) {
+    let engine = engine();
+    engine
+        .engine
+        .slow(Interface::Permissions, Duration::from_millis(300));
+    let (window, shell) = open(cx, engine.host.clone());
+    click(cx, window, &format!("rail-{FILES_APP}"));
+    let tab = shell
+        .read_with(cx, |s, _| s.app(FILES_APP).cloned())
+        .unwrap();
+    wait_until(cx, &tab, |tab| tab.folders().is_some());
+    let folders = tab.read_with(cx, |tab, _| tab.folders().cloned()).unwrap();
+    assert!(folders.read_with(cx, |f, _| f.is_busy() && f.count().is_none()));
+
+    // No count yet, a spinner beside the button, and the button still opens
+    // the drawer.
+    assert!(shown(cx, window, "folders-bar-reading"));
+    click(cx, window, "folders-open");
+    let open = cx
+        .update_window(window, |_, window, cx| window.has_active_drawer(cx))
+        .unwrap();
+    assert!(open);
+
+    wait_until(cx, &folders, |f| !f.is_busy() && f.count() == Some(0));
+    assert!(!shown(cx, window, "folders-bar-reading"));
 }

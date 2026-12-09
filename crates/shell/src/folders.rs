@@ -28,6 +28,7 @@ use ui::component::theme::ActiveTheme as _;
 use ui::component::{
     Disableable as _, Icon, IconName, Sizable as _, StyledExt as _, WindowExt as _,
 };
+use ui::prelude::FluentBuilder as _;
 use ui::{
     div, Context, InteractiveElement as _, IntoElement, ParentElement as _, PathPromptOptions,
     Render, SharedString, Styled as _, TestSupportExt as _, Window,
@@ -384,23 +385,33 @@ pub fn bar(folders: &ui::Entity<Folders>, name: &str, cx: &mut ui::App) -> impl 
         (folders.count(), folders.is_busy())
     };
     let (folders, title) = (folders.clone(), format!("Folders linked to {name}"));
+    // Until the first list arrives the bar says nothing it can't know, and
+    // a spinner beside it shows that it is reading. The button stays
+    // live: the drawer opens, and says so, whatever the list is doing.
+    let reading_first = count.is_none() && reading;
     h_flex()
         .id("folders-bar")
         .test_support()
         .justify_end()
+        .gap_2()
         .px_2()
         .py_1()
         .border_t_1()
         .border_color(cx.theme().border)
+        .when(reading_first, |bar| {
+            bar.child(
+                div()
+                    .id("folders-bar-reading")
+                    .test_support()
+                    .child(Spinner::new().small()),
+            )
+        })
         .child(
             Button::new("folders-open")
                 .ghost()
                 .small()
                 .icon(Icon::new(IconName::Folder))
                 .label(bar_label(count))
-                // Until the first list arrives the bar says nothing it
-                // can't know, and shows that it is reading.
-                .loading(count.is_none() && reading)
                 .on_click(move |_, window, cx| {
                     folders.update(cx, |folders, cx| folders.opened(cx));
                     let (folders, title) = (folders.clone(), title.clone());
