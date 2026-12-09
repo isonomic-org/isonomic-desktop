@@ -3364,16 +3364,16 @@ dependencies = [
 
 [[package]]
 name = "grid-core"
-version = "1.0.0-rc.8"
-source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.8#fd7f2a99eb4f3a3c2f22698dbe925f5d677fc4bd"
+version = "1.0.0-rc.9"
+source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.9#8fb3d028f07eeee37dbd040d7a436e153fbd18ff"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "grid-formats"
-version = "1.0.0-rc.8"
-source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.8#fd7f2a99eb4f3a3c2f22698dbe925f5d677fc4bd"
+version = "1.0.0-rc.9"
+source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.9#8fb3d028f07eeee37dbd040d7a436e153fbd18ff"
 dependencies = [
  "grid-core",
  "serde",
@@ -3382,34 +3382,34 @@ dependencies = [
 
 [[package]]
 name = "grid-gpui"
-version = "1.0.0-rc.8"
-source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.8#fd7f2a99eb4f3a3c2f22698dbe925f5d677fc4bd"
+version = "1.0.0-rc.9"
+source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.9#8fb3d028f07eeee37dbd040d7a436e153fbd18ff"
 dependencies = [
  "grid-core",
  "grid-formats",
  "grid-interact",
  "grid-layout",
  "grid-query",
- "ui 1.0.0-rc.8",
+ "ui 1.0.0-rc.9",
 ]
 
 [[package]]
 name = "grid-interact"
-version = "1.0.0-rc.8"
-source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.8#fd7f2a99eb4f3a3c2f22698dbe925f5d677fc4bd"
+version = "1.0.0-rc.9"
+source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.9#8fb3d028f07eeee37dbd040d7a436e153fbd18ff"
 dependencies = [
  "grid-core",
 ]
 
 [[package]]
 name = "grid-layout"
-version = "1.0.0-rc.8"
-source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.8#fd7f2a99eb4f3a3c2f22698dbe925f5d677fc4bd"
+version = "1.0.0-rc.9"
+source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.9#8fb3d028f07eeee37dbd040d7a436e153fbd18ff"
 
 [[package]]
 name = "grid-query"
-version = "1.0.0-rc.8"
-source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.8#fd7f2a99eb4f3a3c2f22698dbe925f5d677fc4bd"
+version = "1.0.0-rc.9"
+source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.9#8fb3d028f07eeee37dbd040d7a436e153fbd18ff"
 dependencies = [
  "grid-core",
 ]
@@ -8494,8 +8494,8 @@ dependencies = [
 
 [[package]]
 name = "ui"
-version = "1.0.0-rc.8"
-source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.8#fd7f2a99eb4f3a3c2f22698dbe925f5d677fc4bd"
+version = "1.0.0-rc.9"
+source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.9#8fb3d028f07eeee37dbd040d7a436e153fbd18ff"
 dependencies = [
  "isonomic-ui",
 ]
