@@ -16,6 +16,7 @@ pub mod connectors;
 pub mod data;
 pub mod downloads;
 pub mod first_run;
+pub mod folders;
 pub mod home;
 pub mod install;
 pub mod lifecycle;

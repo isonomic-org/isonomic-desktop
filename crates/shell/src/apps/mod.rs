@@ -16,6 +16,8 @@
 //! `on_unload` runs, its view is dropped, and the next open builds it
 //! again with the token it already has.
 
+mod links;
+
 use std::sync::Arc;
 
 use isonomic_app::{
@@ -23,9 +25,12 @@ use isonomic_app::{
 };
 use isonomic_client::{AppClient, Client};
 
+use crate::folders::{self, Folders};
 use crate::user_input::UserInput;
+use links::keep_link;
+pub use links::{link_label, link_segment, link_target, LINK_MAX, PENDING_LINKS_MAX};
 use tokio::sync::watch;
-use ui::base::h_flex;
+use ui::base::{h_flex, v_flex};
 use ui::component::alert::Alert;
 use ui::component::spinner::Spinner;
 use ui::component::theme::ActiveTheme as _;
@@ -34,63 +39,6 @@ use ui::{
     div, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _,
     Render, SharedString, Styled as _, TestSupportExt as _, Window,
 };
-
-/// The rail segment of a deep link to the app with `id`: its id's last
-/// part, so `isonomic://chat/...` goes to `com.isonomic.chat`.
-pub fn link_segment(id: &str) -> &str {
-    id.rsplit('.').next().unwrap_or(id)
-}
-
-/// The segment a deep link names, if it is an `isonomic://` link.
-/// `None` too for one longer than [`LINK_MAX`]: no app is handed it.
-pub fn link_target(url: &str) -> Option<&str> {
-    if url.len() > LINK_MAX {
-        return None;
-    }
-    let rest = url.strip_prefix("isonomic://")?;
-    let segment = rest.split(['/', '?', '#']).next()?;
-    (!segment.is_empty()).then_some(segment)
-}
-
-/// What the window log may say of a link no app opens: the app it names
-/// when that is a plain short name, never the rest. A link comes from
-/// outside (any page or program can send one) and a problem report can
-/// quote the log.
-pub fn link_label(url: &str) -> &str {
-    match link_target(url) {
-        Some(name)
-            if name.len() <= LINK_NAME_MAX
-                && name
-                    .bytes()
-                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-') =>
-        {
-            name
-        }
-        Some(_) => "an unusual name",
-        None => "nothing",
-    }
-}
-
-/// The longest link an app is handed, in bytes. A link comes from outside
-/// and is kept while its app is built, so its size has an end too.
-pub const LINK_MAX: usize = 4096;
-
-/// The longest app name [`link_label`] repeats.
-const LINK_NAME_MAX: usize = 32;
-
-/// How many links wait for an app that is not built yet. Links come from
-/// outside, so the list has an end.
-pub const PENDING_LINKS_MAX: usize = 8;
-
-/// Add `url` to the links waiting for an app: the newest
-/// [`PENDING_LINKS_MAX`] are kept, the oldest dropped.
-fn keep_link(pending: &mut Vec<String>, url: &str) {
-    if pending.len() >= PENDING_LINKS_MAX {
-        let extra = pending.len() + 1 - PENDING_LINKS_MAX;
-        pending.drain(..extra);
-    }
-    pending.push(url.to_string());
-}
 
 /// How many apps stay loaded on a machine of `profile` (the engine
 /// supervisor's spec): `None` means no cap.
@@ -159,6 +107,9 @@ pub struct AppTab {
     client: Option<AppClient>,
     /// Deep links that arrived before the app was built.
     pending_links: Vec<String>,
+    /// The folders linked to the app, for an app offered the files kit.
+    /// Made when the app first opens.
+    folders: Option<ui::Entity<Folders>>,
 }
 
 impl AppTab {
@@ -170,6 +121,7 @@ impl AppTab {
             attention: Attention::None,
             client: None,
             pending_links: Vec::new(),
+            folders: None,
         }
     }
 
@@ -179,6 +131,11 @@ impl AppTab {
 
     pub fn state(&self) -> &AppState {
         &self.state
+    }
+
+    /// The app's linked folders, once it has opened, if it may have any.
+    pub fn folders(&self) -> Option<&ui::Entity<Folders>> {
+        self.folders.as_ref()
     }
 
     /// What the app last asked of the rail.
@@ -289,6 +246,13 @@ impl AppTab {
             }
         }
         self.state = AppState::Open(app);
+        if self.folders.is_none() && folders::offered(self.registration.manifest()) {
+            let (client, name) = (
+                self.host.client.clone(),
+                self.registration.manifest().name.clone(),
+            );
+            self.folders = Some(cx.new(|cx| Folders::new(&id, &name, client, cx)));
+        }
         self.follow(attention, cx);
         cx.notify();
     }
@@ -329,7 +293,8 @@ impl Render for AppTab {
                 };
                 let (down, up) = (arm(&self.host.input, &id), arm(&self.host.input, &id));
                 let (key, key_up) = (arm(&self.host.input, &id), arm(&self.host.input, &id));
-                host.capture_any_mouse_down(move |_, window, cx| down(window, cx))
+                let host = host
+                    .capture_any_mouse_down(move |_, window, cx| down(window, cx))
                     .capture_any_mouse_up(move |_, window, cx| up(window, cx))
                     .capture_key_down(move |event, window, cx| {
                         if !event.is_held {
@@ -338,28 +303,44 @@ impl Render for AppTab {
                     })
                     // A focused button clicks on the release of Enter or Space.
                     .capture_key_up(move |_, window, cx| key_up(window, cx))
-                    .child(app.view())
+                    .child(app.view());
+                // The folders bar is the window's, outside the app's root,
+                // so a click on it is never the person acting in the app. It
+                // sits below the app: an app that hosts the window's header
+                // keeps the top edge for it and the window's controls.
+                match &self.folders {
+                    Some(folders) => v_flex()
+                        .size_full()
+                        .child(host.flex_1().min_h_0())
+                        .child(folders::bar(folders, &name, cx))
+                        .into_any_element(),
+                    None => host.into_any_element(),
+                }
             }
-            AppState::Closed | AppState::Granting => host.child(
-                h_flex()
-                    .id("app-opening")
-                    .test_support()
-                    .size_full()
-                    .justify_center()
-                    .gap_2()
-                    .text_color(muted)
-                    .child(Spinner::new().small())
-                    .child(format!("Opening {name}")),
-            ),
-            AppState::Failed(error) => host.child(
-                div().id("app-failed").test_support().p_6().child(
-                    Alert::error(
-                        "app-failed-alert",
-                        format!("{error}. Open it again from the rail to retry."),
-                    )
-                    .title(format!("{name} couldn't open")),
-                ),
-            ),
+            AppState::Closed | AppState::Granting => host
+                .child(
+                    h_flex()
+                        .id("app-opening")
+                        .test_support()
+                        .size_full()
+                        .justify_center()
+                        .gap_2()
+                        .text_color(muted)
+                        .child(Spinner::new().small())
+                        .child(format!("Opening {name}")),
+                )
+                .into_any_element(),
+            AppState::Failed(error) => host
+                .child(
+                    div().id("app-failed").test_support().p_6().child(
+                        Alert::error(
+                            "app-failed-alert",
+                            format!("{error}. Open it again from the rail to retry."),
+                        )
+                        .title(format!("{name} couldn't open")),
+                    ),
+                )
+                .into_any_element(),
         }
     }
 }
@@ -367,44 +348,4 @@ impl Render for AppTab {
 /// Make the entity for `registration`'s tab.
 pub fn tab(registration: Registration, host: AppHost, cx: &mut ui::App) -> ui::Entity<AppTab> {
     cx.new(|_| AppTab::new(registration, host))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_log_names_the_app_a_link_asks_for_and_nothing_else() {
-        assert_eq!(link_label("isonomic://chat/thread/41?key=secret"), "chat");
-        assert_eq!(link_label("isonomic://my-app2"), "my-app2");
-        // Anything that is not a plain short name is not repeated.
-        assert_eq!(link_label("isonomic://Secret@host/x"), "an unusual name");
-        assert_eq!(link_label("isonomic://a%0Ab/x"), "an unusual name");
-        let long = format!("isonomic://{}/x", "a".repeat(LINK_NAME_MAX + 1));
-        assert_eq!(link_label(&long), "an unusual name");
-        assert_eq!(link_label("isonomic://"), "nothing");
-        assert_eq!(link_label("https://chat/x"), "nothing");
-    }
-
-    #[test]
-    fn a_link_past_the_longest_names_no_app() {
-        let fits = format!("isonomic://chat/{}", "a".repeat(LINK_MAX - 16));
-        assert_eq!(fits.len(), LINK_MAX);
-        assert_eq!(link_target(&fits), Some("chat"));
-        let long = format!("{fits}a");
-        assert_eq!(link_target(&long), None);
-        assert_eq!(link_label(&long), "nothing");
-    }
-
-    #[test]
-    fn waiting_links_have_an_end_and_the_newest_stay() {
-        let mut pending = Vec::new();
-        for n in 0..PENDING_LINKS_MAX + 3 {
-            keep_link(&mut pending, &format!("isonomic://chat/{n}"));
-        }
-        assert_eq!(pending.len(), PENDING_LINKS_MAX);
-        assert_eq!(pending[0], "isonomic://chat/3");
-        let last = format!("isonomic://chat/{}", PENDING_LINKS_MAX + 2);
-        assert_eq!(pending.last(), Some(&last));
-    }
 }

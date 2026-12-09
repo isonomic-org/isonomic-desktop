@@ -11,11 +11,11 @@ Clone the three repos side by side:
 ```
 isonomic-capsule/   the engine
 isonomic-sdk/       the API between window and engine (pinned by SDK_REF)
-isonomic-ui/        the component library (pinned by UI_REF)
+isonomic-ui/        the component library, the isonomic-ui-kit repository (pinned by UI_REF)
 isonomic-desktop/   this repo
 ```
 
-Check out `isonomic-sdk` at the commit in `SDK_REF` and `isonomic-ui` at the commit in `UI_REF` (the SDK's own when this repository has none); CI does the same.
+Check out `isonomic-sdk` at the commit in `SDK_REF` and `isonomic-ui-kit` into `isonomic-ui` at the commit in `UI_REF` (the SDK's own when this repository has none); CI does the same.
 
 ## Develop
 
