@@ -25,7 +25,10 @@ use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::label::Label;
 use ui::component::spinner::Spinner;
 use ui::component::theme::ActiveTheme as _;
-use ui::component::{Disableable as _, Sizable as _, StyledExt as _};
+use ui::component::{
+    Disableable as _, Icon, IconName, Sizable as _, StyledExt as _, WindowExt as _,
+};
+use ui::prelude::FluentBuilder as _;
 use ui::{
     div, Context, InteractiveElement as _, IntoElement, ParentElement as _, PathPromptOptions,
     Render, SharedString, Styled as _, TestSupportExt as _, Window,
@@ -43,12 +46,14 @@ pub fn offered(manifest: &Manifest) -> bool {
         .is_some_and(|agents| agents.names_kit(FILES_KIT))
 }
 
-/// What the folders bar says for `count` linked folders.
-pub fn bar_label(count: usize) -> String {
+/// What the folders bar says: how many folders are linked, or only
+/// "Folders" before any list has arrived (the engine may hold some).
+pub fn bar_label(count: Option<usize>) -> String {
     match count {
-        0 => "Link a folder".to_string(),
-        1 => "1 folder".to_string(),
-        n => format!("{n} folders"),
+        None => "Folders".to_string(),
+        Some(0) => "Link a folder".to_string(),
+        Some(1) => "1 folder".to_string(),
+        Some(n) => format!("{n} folders"),
     }
 }
 
@@ -94,6 +99,11 @@ impl Folders {
     /// The folders last listed, or none before the first list.
     pub fn listed(&self) -> &[LinkedFolder] {
         self.listed.as_deref().unwrap_or_default()
+    }
+
+    /// How many folders the last list held, or `None` before any list.
+    pub fn count(&self) -> Option<usize> {
+        self.listed.as_ref().map(Vec::len)
     }
 
     /// What went wrong, in the person's words: the last change's error
@@ -366,14 +376,61 @@ impl Render for Folders {
     }
 }
 
+/// The bar below an app offered the files kit: how many folders are
+/// linked (or that the first list is still coming), and the button that
+/// shows them.
+pub fn bar(folders: &ui::Entity<Folders>, name: &str, cx: &mut ui::App) -> impl IntoElement {
+    let (count, reading) = {
+        let folders = folders.read(cx);
+        (folders.count(), folders.is_busy())
+    };
+    let (folders, title) = (folders.clone(), format!("Folders linked to {name}"));
+    // Until the first list arrives the bar says nothing it can't know, and
+    // a spinner beside it shows that it is reading. The button stays
+    // live: the drawer opens, and says so, whatever the list is doing.
+    let reading_first = count.is_none() && reading;
+    h_flex()
+        .id("folders-bar")
+        .test_support()
+        .justify_end()
+        .gap_2()
+        .px_2()
+        .py_1()
+        .border_t_1()
+        .border_color(cx.theme().border)
+        .when(reading_first, |bar| {
+            bar.child(
+                div()
+                    .id("folders-bar-reading")
+                    .test_support()
+                    .child(Spinner::new().small()),
+            )
+        })
+        .child(
+            Button::new("folders-open")
+                .ghost()
+                .small()
+                .icon(Icon::new(IconName::Folder))
+                .label(bar_label(count))
+                .on_click(move |_, window, cx| {
+                    folders.update(cx, |folders, cx| folders.opened(cx));
+                    let (folders, title) = (folders.clone(), title.clone());
+                    window.open_drawer(cx, move |drawer, _, _| {
+                        drawer.title(title.clone()).child(folders.clone())
+                    });
+                }),
+        )
+}
+
 #[cfg(test)]
 mod tests {
     use super::bar_label;
 
     #[test]
-    fn the_bar_says_how_many_folders_are_linked() {
-        assert_eq!(bar_label(0), "Link a folder");
-        assert_eq!(bar_label(1), "1 folder");
-        assert_eq!(bar_label(3), "3 folders");
+    fn the_bar_says_how_many_folders_are_linked_once_it_knows() {
+        assert_eq!(bar_label(None), "Folders");
+        assert_eq!(bar_label(Some(0)), "Link a folder");
+        assert_eq!(bar_label(Some(1)), "1 folder");
+        assert_eq!(bar_label(Some(3)), "3 folders");
     }
 }
