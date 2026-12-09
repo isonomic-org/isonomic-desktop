@@ -22,3 +22,5 @@ grid-core.workspace = true
 grid-formats.workspace = true
 grid-gpui.workspace = true
 grid-interact.workspace = true
+# Board, for canvases.
+isonomic-board.workspace = true

@@ -11,6 +11,7 @@
 
 pub mod acknowledgements;
 pub mod apps;
+pub mod canvas;
 pub mod connectors;
 pub mod data;
 pub mod downloads;
@@ -97,6 +98,8 @@ pub struct Shell {
     preview: Option<Entity<ui::preview::Preview>>,
     /// The Data tab's table, once one was shown.
     data: Option<Entity<ui::data_table::DataTable>>,
+    /// The Canvas tab's board, once one was shown.
+    canvas: Option<Entity<ui::canvas::Canvas>>,
 }
 
 impl Shell {
@@ -133,6 +136,7 @@ impl Shell {
             updates: Default::default(),
             preview: None,
             data: None,
+            canvas: None,
         }
     }
 

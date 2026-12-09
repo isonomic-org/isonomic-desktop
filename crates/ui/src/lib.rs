@@ -31,6 +31,12 @@ pub mod grid {
     pub use grid_interact as interact;
 }
 
+/// Board: an infinite canvas of shapes, connectors, drawings and mind
+/// maps, drawn and edited with this library.
+pub use isonomic_board as board;
+
+pub mod canvas;
+mod canvas_sample;
 pub mod data_table;
 pub mod logo;
 pub mod motion;

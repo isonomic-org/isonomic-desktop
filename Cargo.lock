@@ -740,6 +740,109 @@ dependencies = [
 ]
 
 [[package]]
+name = "board-formats"
+version = "1.0.0-rc.3"
+dependencies = [
+ "board-geom",
+ "board-layout",
+ "board-model",
+ "board-scene",
+ "board-shapes",
+ "board-text",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "board-geom"
+version = "1.0.0-rc.3"
+
+[[package]]
+name = "board-gpui"
+version = "1.0.0-rc.3"
+dependencies = [
+ "board-geom",
+ "board-index",
+ "board-layout",
+ "board-model",
+ "board-scene",
+ "board-shapes",
+ "board-store",
+ "board-text",
+ "board-tools",
+ "ui 1.0.0-rc.3",
+]
+
+[[package]]
+name = "board-index"
+version = "1.0.0-rc.3"
+dependencies = [
+ "board-geom",
+ "board-model",
+]
+
+[[package]]
+name = "board-layout"
+version = "1.0.0-rc.3"
+dependencies = [
+ "board-geom",
+ "board-index",
+ "board-model",
+]
+
+[[package]]
+name = "board-model"
+version = "1.0.0-rc.3"
+dependencies = [
+ "board-geom",
+]
+
+[[package]]
+name = "board-scene"
+version = "1.0.0-rc.3"
+dependencies = [
+ "board-geom",
+ "board-index",
+ "board-layout",
+ "board-model",
+]
+
+[[package]]
+name = "board-shapes"
+version = "1.0.0-rc.3"
+dependencies = [
+ "board-geom",
+ "board-model",
+]
+
+[[package]]
+name = "board-store"
+version = "1.0.0-rc.3"
+dependencies = [
+ "board-model",
+]
+
+[[package]]
+name = "board-text"
+version = "1.0.0-rc.3"
+dependencies = [
+ "board-geom",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "board-tools"
+version = "1.0.0-rc.3"
+dependencies = [
+ "board-geom",
+ "board-index",
+ "board-layout",
+ "board-model",
+ "board-scene",
+ "board-shapes",
+]
+
+[[package]]
 name = "borsh"
 version = "1.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1531,6 +1634,7 @@ dependencies = [
  "grid-gpui",
  "grid-interact",
  "isonomic-app",
+ "isonomic-board",
  "isonomic-editor",
  "views-gpui",
 ]
@@ -4188,6 +4292,23 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
+]
+
+[[package]]
+name = "isonomic-board"
+version = "1.0.0-rc.3"
+dependencies = [
+ "board-formats",
+ "board-geom",
+ "board-gpui",
+ "board-layout",
+ "board-model",
+ "board-scene",
+ "board-shapes",
+ "board-store",
+ "board-tools",
+ "resvg 0.46.0",
+ "ui 1.0.0-rc.3",
 ]
 
 [[package]]
@@ -8467,6 +8588,13 @@ name = "ui"
 version = "0.0.1"
 dependencies = [
  "isonomic-app",
+]
+
+[[package]]
+name = "ui"
+version = "1.0.0-rc.3"
+dependencies = [
+ "isonomic-ui",
 ]
 
 [[package]]
