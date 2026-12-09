@@ -45,7 +45,9 @@ const KNOWN: [&str; 7] = [
 ];
 
 fn every_action_is_pinned(text: &str) {
-    for line in text.lines().filter(|line| line.contains("uses:")) {
+    // An action kept in this repository is the commit being checked.
+    let outside = |line: &&str| line.contains("uses:") && !line.contains("uses: ./");
+    for line in text.lines().filter(outside) {
         let at = line.split('@').nth(1).unwrap_or_default();
         let commit = at.split_whitespace().next().unwrap_or_default();
         assert!(
@@ -198,4 +200,34 @@ fn publishing_starts_by_hand_and_waits_in_the_release_environment() {
     assert!(!text.contains("contents: write"));
     every_action_is_pinned(&text);
     commands_take_variables_with_prefixed_names(&text, &KNOWN);
+}
+
+#[test]
+fn every_workflow_pins_its_actions_and_keeps_no_credentials() {
+    for name in ["ci.yml", "desktop-qa.yml", "publish.yml", "release.yml"] {
+        let text = workflow(name);
+        every_action_is_pinned(&text);
+        let lines: Vec<&str> = text.lines().collect();
+        for (at, line) in lines.iter().enumerate() {
+            if !line.contains("uses: actions/checkout@") {
+                continue;
+            }
+            // The step's own lines, up to the next step.
+            let step = lines[at + 1..]
+                .iter()
+                .take_while(|next| !next.trim_start().starts_with("- "));
+            let kept = step
+                .into_iter()
+                .any(|next| next.trim() == "persist-credentials: false");
+            assert!(kept, "{name}: {line}");
+        }
+    }
+    // The Rust checks are the shared ones, called directly from the job
+    // `rust`, so their check names stay `rust / ...`.
+    let ci = job(&workflow("ci.yml"), "rust");
+    assert!(
+        ci.starts_with("    uses: isonomic-org/isonomic-sdk/.github/workflows/rust-ci-shared.yml@"),
+        "{ci}"
+    );
+    assert!(!ci.contains("secrets: inherit"), "{ci}");
 }

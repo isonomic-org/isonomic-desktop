@@ -15,7 +15,8 @@
 #   is exported as ISONOMIC_BUILD_NUMBER for the later steps.
 # - isonomic-sdk at SDK_REF, isonomic-ui at UI_REF (the SDK's when this
 #   repository has none) and isonomic-chat at CHAT_REF.
-# - With --engine: isonomic-capsule at CAPSULE_REF, and isonomic-id and
+# - With --engine: isonomic-capsule at CAPSULE_REF, and isonomic-account
+#   (in the folder isonomic-id, the path the engine's manifest names) and
 #   isonomic-inference at the commits the engine pins. The engine builds
 #   against the same SDK checkout, so its SDK pin must equal this one.
 #
@@ -115,8 +116,8 @@ refuse() { # folder, why
   exit 1
 }
 
-fetch() { # repository, commit
-  local dir=../$1 was
+fetch() { # repository, commit, folder (the repository's name when left out)
+  local dir=../${3:-$1} was
   if [ -L "$dir" ]; then
     refuse "$dir" "is a link, not a checkout"
   elif [ ! -e "$dir" ]; then
@@ -164,6 +165,6 @@ if [ "$engine" = true ]; then
     echo "::error::the engine at CAPSULE_REF pins SDK $(pin ../isonomic-capsule/SDK_REF) and this repository pins $(pin SDK_REF): one SDK checkout serves both, so move one pin"
     exit 1
   fi
-  fetch isonomic-id "$(pin ../isonomic-capsule/ID_REF)"
+  fetch isonomic-account "$(pin ../isonomic-capsule/ID_REF)" isonomic-id
   fetch isonomic-inference "$(pin ../isonomic-capsule/INFERENCE_REF)"
 fi
