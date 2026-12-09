@@ -44,7 +44,7 @@ pub const CONNECTORS: [Connector; 36] = [
     row(("zapier", "Zapier", "Actions across thousands of apps."), PRODUCTIVITY, Some("zapier"), Remote("https://mcp.zapier.com/api/v1/connect"), Token, true),
     row(("intercom", "Intercom", "Conversations, tickets and contacts."), TALK, Some("intercom"), Remote("https://mcp.intercom.com/mcp"), Browser, true),
     row(("stripe", "Stripe", "Payments, customers and invoices."), MONEY, Some("stripe"), Remote("https://mcp.stripe.com"), Browser, true),
-    row(("paypal", "PayPal", "Invoices, orders and transactions."), MONEY, Some("paypal"), Remote("https://mcp.paypal.com/http"), Browser, true),
+    row(("paypal", "PayPal", "Invoices, orders and transactions."), MONEY, Some("paypal"), Remote("https://mcp.paypal.com/mcp"), Browser, true),
     row(("webflow", "Webflow", "Sites, pages and collections."), DESIGN, Some("webflow"), Remote("https://mcp.webflow.com/mcp"), Browser, true),
     row(("figma-desktop", "Figma desktop app", "The design app's own server on this Mac."), DESIGN, Some("figma"), Remote("http://127.0.0.1:3845/mcp"), Open, true),
     row(("custom", "Custom server", "Any tool server, by its URL or the command that starts it."), DEVELOPER, None, Typed, Browser, true),
