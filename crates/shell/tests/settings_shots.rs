@@ -45,7 +45,7 @@ impl Shots {
                 let options = WindowOptions {
                     focus: false,
                     show: false,
-                    // The design's panel: its frame less the title bar and rail.
+                    // The Settings panel: the window less the title bar and rail.
                     window_bounds: Some(WindowBounds::Windowed(Bounds {
                         origin: Point::default(),
                         size: size(px(1376.), px(968.)),

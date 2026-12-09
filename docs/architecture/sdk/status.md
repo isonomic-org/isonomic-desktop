@@ -26,7 +26,7 @@ Newest first.
 - Messages: `hello` and `request` from the client; `welcome`, `response` and `event` from the engine.
 - The exact JSON of every message kind is frozen in tests. If one of those strings has to change, the protocol version changes with it.
 
-**Needs Omar's approval**
+**Needs the maintainer's approval**
 
 - The message shapes. The spec fixes the framing, the three message kinds, negotiation and the list of `system` calls, but not the JSON itself. Examples:
 

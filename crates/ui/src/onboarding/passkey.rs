@@ -1,10 +1,9 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Sizes, places, colours and timings of onboarding's fourth screen, from
-//! the design ("Onboarding 0.4", "04 · Passkey ceremony — idle"). What it
-//! shares with the third screen (the sidebar, the stepper, the footer and
-//! its buttons) is in `terms`.
+//! Sizes, places, colours and timings of onboarding's fourth screen, the
+//! passkey ceremony before it starts. What it shares with the third screen
+//! (the sidebar, the stepper, the footer and its buttons) is in `terms`.
 
 use isonomic_app::ui::{rgb, Hsla};
 

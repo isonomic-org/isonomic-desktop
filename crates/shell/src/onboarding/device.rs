@@ -33,8 +33,8 @@ mod tests {
     #[test]
     fn a_name_is_trimmed_and_a_missing_one_is_this_mac() {
         assert_eq!(
-            shown(Some("Omar\u{2019}s MacBook Pro\n")),
-            "Omar\u{2019}s MacBook Pro"
+            shown(Some("Sam\u{2019}s MacBook Pro\n")),
+            "Sam\u{2019}s MacBook Pro"
         );
         assert_eq!(shown(Some(" \n")), THIS_MAC);
         assert_eq!(shown(None), THIS_MAC);

@@ -25,7 +25,7 @@ Newest first. Moved from `status.md` to keep each file under 20 KB. These entrie
 - **Title bar:** the window is titled "Isonomic" (see below). How the title bar is drawn needs a look on the Mac.
 - **One version:** `cargo xtask bundle` refuses to build when the engine's workspace version isn't the app's, so the two ship at one version.
 - **Not checked here:** how the screens look. A person needs to look once on the Mac, in light and dark.
-- Chat's manifest names the icon `message-circle`, which Isonomic UI's catalog doesn't have, so Chat's rail button shows its initial. Asked of Chat via the Worker reports.
+- Chat's manifest names the icon `message-circle`, which Isonomic UI's catalog doesn't have, so Chat's rail button shows its initial. Asked of Chat.
 
 ## 2026-11-16 · The window has a title
 
@@ -75,7 +75,7 @@ Newest first. Moved from `status.md` to keep each file under 20 KB. These entrie
 - Home shows the problem under "Connecting to the engine" until the engine answers.
 - Tested: a missing binary, and a stand-in engine that writes its reason and exits 3 (`crates/engine-link/tests/link.rs`). Home shows the problem and drops it on connect (`crates/shell/tests/window.rs`).
 
-**Each failure state from the orchestrator's list, and where it stands:**
+**Each failure state, and where it stands:**
 
 | State | What the window does | Tested |
 | --- | --- | --- |

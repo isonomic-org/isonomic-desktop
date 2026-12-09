@@ -155,8 +155,7 @@ impl Kit {
                 material.base = material.base.map(|channel| channel * MARK_SHADE);
             }
             // The plates' faces are brushed bright and the frame is a
-            // lighter grey, as the design draws them; the file has both
-            // darker.
+            // lighter grey; the model file has both darker.
             let lighter = match material.name.as_str() {
                 FACE => FACE_LIGHT,
                 BODY => BODY_LIGHT,

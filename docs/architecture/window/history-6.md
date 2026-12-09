@@ -26,10 +26,10 @@ Moved from `status.md` on 2026-11-25. Newest first. Older still: `history-5.md`.
 - **Coming on:** the wallet comes out from under the panel first and the card follows it (`steps::at::CARD_FOLLOWS`).
 - **On "Next step":** the card turns over as it lifts clear of the wallet's mouth, goes in between the wallet's back and its pocket, a little past where it rests, and comes back; a moment later the two turn over and leave by the left edge, and then the next panel comes on (`steps::at::CARD_LIFTS`, `CARD_TUCKS`, `CARD_RESTS`).
 
-## 2026-11-18 · The lists show the design's marks
+## 2026-11-18 · The lists show each row's mark
 
-- **"Turn on local AI models" and "Integrations and connected apps":** each row showed its first letter on a chip. It now shows the design's own mark, in the design's 40-point box with 16 after it (`shell::onboarding::logos`; `ui::onboarding::steps::LOGO`).
-- **The pictures** are the design's, exported at three pixels to a point into `assets/onboarding/logos`.
+- **"Turn on local AI models" and "Integrations and connected apps":** each row showed its first letter on a chip. It now shows its own mark, in a 40-point box with 16 after it (`shell::onboarding::logos`; `ui::onboarding::steps::LOGO`).
+- **The pictures** are at three pixels to a point, in `assets/onboarding/logos`.
 
 ## 2026-11-18 · The drives and the pills carry their marks
 
@@ -54,7 +54,7 @@ Moved from `status.md` on 2026-11-25. Newest first. Older still: `history-5.md`.
 - **What there is now** (`shell::onboarding::flow`, `flow_view`, `flow_bodies`, `steps`, `art`; tokens in `ui::onboarding::steps`): from "Continue with Face ID" the Face ID sheet comes up and goes, then six steps follow, each over the last: "Your account exists.", "Save your recovery kit", "Confirm your recovery kit", "Turn on local AI models", "Integrations and connected apps" and "Isonomic lives in your menu bar". "Finish setup" brings "Setting up your workspace", and then onboarding hands over to the app's window.
 - **Nothing is behind any of it.** No Face ID is asked for; no account, kit, model, integration or setting is created, switched on, connected or saved. The address, the 24 words, the lists and the dates are the design's samples. The switches and the connect buttons flip; "Copy", "Print", "Save as PDF", "Add another passkey", "Learn more", the tabs, the search boxes and the three word fields do nothing.
 - **Every step comes on the same way:** the last step's art turns over and leaves by the left edge, the next panel slides over the last from the right, the stepper's words and bars change, and the step's art turns over as it comes out from under the panel. "Previous step" goes back without a motion.
-- **The art:** the drives and the pills are the 3D repository's 3D models, each drawn once from above; the badge, the recovery kit's holder and seal, and the menu bar are the design's flat pictures until they have models. A sprite turns over by being drawn narrower, not by its model being drawn again. The lists show a letter where the design has each model's or integration's mark.
+- **The art:** the drives and the pills are the 3D repository's 3D models, each drawn once from above; the badge, the recovery kit's holder and seal, and the menu bar are flat pictures until they have models. A sprite turns over by being drawn narrower, not by its model being drawn again. The lists show a letter where the design has each model's or integration's mark.
 - **"Setting up your workspace":** everything clears and the laptop, drawn in 3D, turns over on its way to the middle.
 - **The laptop's top is at 150 on every screen** (it was 163 on "Get started", and the design has it at 235 on "Setting up your workspace"): only where it is across the window changes. The name and the pill under it on "Setting up your workspace" are moved up with it.
 - **Not from the design yet:** the Face ID sheet's glyph and spinner, the recovery flow ("Recover your account"), the failed Face ID screen, and the typed confirmation of the kit's words.
@@ -62,7 +62,7 @@ Moved from `status.md` on 2026-11-25. Newest first. Older still: `history-5.md`.
 
 ## 2026-11-18 · Onboarding's fourth screen, "Create your account with Face ID"
 
-- **Design:** "Onboarding 0.4", "04 · Passkey ceremony — idle" (Isonomic Desktop, node 372:1249). Sizes and timings are `ui::onboarding::passkey`; logic and the seal are `shell::onboarding::passkey`, drawing `passkey_view`.
+- **Screen:** the passkey ceremony before it starts. Sizes and timings are `ui::onboarding::passkey`; logic and the seal are `shell::onboarding::passkey`, drawing `passkey_view`.
 - **It follows the signing**, where onboarding used to hand over: the next panel slides over the last from the right, the stepper's words change, and the Face ID seal turns over as it comes out from under the panel into the sidebar. Then the dotted line comes back and two rings of light breathe around the seal.
 - **The seal is 3D:** the 3D repository's Face ID tile, drawn by `device3d` from above. Its rings of light are see-through in the model, which `device3d` doesn't draw, so the window draws them, breathing as the model's own `pulse` animation does (one breath in 2 s, the wider ring 0.14 of a breath behind).
 - **The buttons:** "Continue with Face ID" hands over to the app's window; no Face ID is asked for yet, and the later screens aren't built. "Previous step" goes back to the terms as they were before they were accepted, without a motion of its own. "Why no password?" does nothing yet.

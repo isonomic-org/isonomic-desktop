@@ -1,8 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Settings: the design's Settings 0.3, every page, tab, sub-page and
-//! dialog of it.
+//! Settings: every page, tab, sub-page and dialog.
 //!
 //! The pages are drawn from files (`spec`), so a page is changed in its
 //! file. What a switch, a choice or a segment is set to is kept in the

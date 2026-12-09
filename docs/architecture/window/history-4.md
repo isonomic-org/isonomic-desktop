@@ -2,7 +2,7 @@
 
 Entries moved from `status.md` on 2026-11-18, newest first. Older entries are in `history-3.md`, `history-2.md` and `history.md`.
 
-## 2026-11-16 · Problem reports, part 3: the sender (Omar agreed to sending; the host isn't chosen)
+## 2026-11-16 · Problem reports, part 3: the sender (sending agreed; the host isn't chosen)
 
 - **Where:** one URL from the build's configuration. A release compiles in `ISONOMIC_REPORTS_URL`, and optionally `ISONOMIC_REPORTS_KEY`, sent as `Authorization: Bearer`. A test build may set the same names when it runs, and those win. It must be `https://`; plain `http://` goes only to this Mac's loopback. With no URL, nothing is offered and nothing is sent, as before. `settings/reports.json` no longer has a `destination`.
 - **What:** an HTTPS `POST` of exactly the bytes Show report displays: the kept document, plus its `id`, plus `isonomic_id` only when the box was ticked. Both are added outside the scrubbed fields. The id is also in `Idempotency-Key`.
@@ -27,7 +27,7 @@ Entries moved from `status.md` on 2026-11-18, newest first. Older entries are in
   - against a local server on the loopback: the request line, the exact body, `Content-Type`, `Authorization` and `Idempotency-Key`; 201 sent; 400 refused; 503 and no server worth retrying; an oversized body refused before sending;
   - which URLs are allowed; the wait sequence and giving up after a day; ids stable for one report and different between reports;
   - in the shell: Send posts what Show report shows and deletes the file; a network error, then success after the wait; a 4xx never retried; Send automatically sends quietly without the person's ID.
-## 2026-11-16 · The rail and first run after design 0.2
+## 2026-11-16 · The rail and first run, new layout
 
 Reference: isonomic-chat `docs/design/v0.2/screens/app-shell.md` (the collapsed rail) and `first-run-and-system-states.md` (onboarding).
 
@@ -41,7 +41,7 @@ Reference: isonomic-chat `docs/design/v0.2/screens/app-shell.md` (the collapsed 
   - **No card title:** "Welcome to Isonomic" repeated the wordmark right above it. Dropping it keeps the tallest state (a download in progress) above the footer.
   - **Continue stays in the pinned footer,** not the card's own button row as drawn. The steps can be taller than the window, and Continue must never scroll away (the build 96 fix).
   - **The wordmark is the interface sans,** as Chat's is. Isonomic UI has no display serif token.
-  - **Home:** the design has no frame for the window's Home, so it is unchanged.
+  - **Home:** the new layout leaves the window's Home unchanged.
 - **Tested:**
   - the wordmark and card are shown;
   - at the window's opening size (1100 × 720), the tallest step's Cancel clears the pinned footer (at the opening size it ends 24 px above the footer);
@@ -58,7 +58,7 @@ Reference: isonomic-chat `docs/design/v0.2/screens/app-shell.md` (the collapsed 
 
 ## 2026-11-16 · The self-check presses Chat's shortcuts
 
-- **What it presses:** after the prompt check (turn, stop, continue), the self-check sends Chat's design 0.2 shortcuts through the window's own key dispatch (`dispatch_keystroke`), as a keyboard would:
+- **What it presses:** after the prompt check (turn, stop, continue), the self-check sends Chat's shortcuts through the window's own key dispatch (`dispatch_keystroke`), as a keyboard would:
   - the design's sidebar toggle (`cmd-.`), then Chat's second toggle (`cmd-b`) to put it back. On macOS, `cmd-.` also means cancel;
   - from a new chat (`cmd-shift-o`), the next chat (`alt-down`), which should open the first chat in the sidebar.
 - **What it prints:**
