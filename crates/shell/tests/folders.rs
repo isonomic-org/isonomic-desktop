@@ -2,9 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Linked folders in a headless window, against the in-memory engine: an
-//! app offered the files kit gets the folders bar, the person links a
-//! folder (read, and change after asking first) and unlinks it, and what
-//! the engine refuses is said. An app not offered the kit has no bar.
+//! app offered the files kit gets the folders bar; the person links a
+//! folder through the system picker (read, and change after asking first)
+//! and unlinks it; a cancelled picker links nothing; what the engine
+//! refuses, and a list that failed, are said, with Try again; presses in
+//! the bar and the drawer never reach the app. An app not offered the kit
+//! has no bar.
 
 extern crate ui as gpui;
 
@@ -343,8 +346,9 @@ fn a_cancelled_picker_links_nothing_and_opens_again(cx: &mut TestAppContext) {
     click(cx, window, "folders-link");
     cx.simulate_path_prompt_response(|_| None);
     cx.run_until_parked();
+    // Nothing was started: a grant would have set busy at once.
+    assert!(folders.read_with(cx, |f, _| !f.is_busy() && f.error().is_none()));
     assert_eq!(shell_calls(&engine, "permissions.grant"), 0);
-    assert!(folders.read_with(cx, |f, _| f.error().is_none()));
 
     click(cx, window, "folders-link");
     assert!(cx.did_prompt_for_paths());

@@ -243,7 +243,7 @@ impl Folders {
 
     fn row(&self, folder: &LinkedFolder, cx: &mut Context<Self>) -> impl IntoElement {
         let muted = cx.theme().muted_foreground;
-        let mut said = v_flex()
+        let mut text = v_flex()
             .min_w_0()
             .flex_1()
             .child(Label::new(folder.name.clone()).font_semibold())
@@ -255,10 +255,10 @@ impl Folders {
                     .child(SharedString::from(folder.path.clone())),
             );
         if folder.access == FolderAccess::Read {
-            said = said.child(div().text_sm().text_color(muted).child("Read only"));
+            text = text.child(div().text_sm().text_color(muted).child("Read only"));
         }
         if !folder.reachable {
-            said = said.child(
+            text = text.child(
                 div()
                     .id(SharedString::from(format!(
                         "folder-unreachable-{}",
@@ -276,7 +276,7 @@ impl Folders {
             .test_support()
             .gap_2()
             .py_2()
-            .child(said)
+            .child(text)
             .child(
                 Button::new(SharedString::from(format!("folder-unlink-{}", folder.id)))
                     .small()
