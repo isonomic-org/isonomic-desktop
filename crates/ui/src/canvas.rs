@@ -162,10 +162,6 @@ pub struct Canvas {
     /// Counts the board's changes, so a save knows whether it caught them
     /// all.
     revision: u64,
-    /// Whether the board's first view was kept. Until a board has a camera
-    /// it shows its content whole, so the view would follow the first
-    /// shapes drawn while they are drawn.
-    camera_kept: bool,
     notice: Option<SharedString>,
     _events: Subscription,
 }
@@ -204,7 +200,6 @@ impl Canvas {
             file,
             state,
             revision: 0,
-            camera_kept: false,
             notice: None,
             _events: events,
         }
@@ -229,7 +224,6 @@ impl Canvas {
         };
         self.file = file;
         self.revision += 1;
-        self.camera_kept = false;
         self.notice = note.map(Into::into);
         cx.notify();
     }
@@ -341,24 +335,8 @@ impl Canvas {
     }
 }
 
-impl Canvas {
-    /// Once the board was laid out, keep the view it first shows.
-    fn keep_camera(&mut self, cx: &mut Context<Self>) {
-        if self.camera_kept {
-            return;
-        }
-        let Some(camera) = self.board.read(cx).camera() else {
-            return;
-        };
-        self.camera_kept = true;
-        let board = self.board.clone();
-        cx.defer(move |cx| board.update(cx, |view, cx| view.set_camera(camera, cx)));
-    }
-}
-
 impl Render for Canvas {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.keep_camera(cx);
         let theme = cx.theme();
         let (can_undo, can_redo) = {
             let store = self.board.read(cx).state().store();

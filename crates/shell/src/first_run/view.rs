@@ -10,7 +10,7 @@
 use ui::base::{h_flex, v_flex};
 use ui::component::alert::Alert;
 use ui::component::button::{Button, ButtonVariants as _};
-use ui::component::clipboard::Clipboard;
+use ui::component::copy_button::CopyButton;
 use ui::component::group_box::GroupBox;
 use ui::component::label::Label;
 use ui::component::progress::Progress;
@@ -146,7 +146,7 @@ impl Render for FirstRun {
                                 .child(SharedString::from(shortened(value))),
                         )
                         .child(
-                            Clipboard::new("id-copy")
+                            CopyButton::new("id-copy")
                                 .value(value.clone())
                                 .tooltip("Copy your ID")
                                 .accessibility_label("Copy your Isonomic ID"),
