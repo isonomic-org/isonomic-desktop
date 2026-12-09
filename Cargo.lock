@@ -1693,7 +1693,7 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 [[package]]
 name = "editor-blocks"
 version = "1.0.0-rc.1"
-source = "git+https://github.com/isonomic-org/isonomic-editor?rev=aa99bf6b17ac08eeb61d29e1633a484a874b8c55#aa99bf6b17ac08eeb61d29e1633a484a874b8c55"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=e69a2d80931e1b4ef81de9d992f03e2731f37884#e69a2d80931e1b4ef81de9d992f03e2731f37884"
 dependencies = [
  "editor-commands",
  "editor-formats",
@@ -1703,7 +1703,7 @@ dependencies = [
 [[package]]
 name = "editor-commands"
 version = "1.0.0-rc.1"
-source = "git+https://github.com/isonomic-org/isonomic-editor?rev=aa99bf6b17ac08eeb61d29e1633a484a874b8c55#aa99bf6b17ac08eeb61d29e1633a484a874b8c55"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=e69a2d80931e1b4ef81de9d992f03e2731f37884#e69a2d80931e1b4ef81de9d992f03e2731f37884"
 dependencies = [
  "editor-model",
 ]
@@ -1711,7 +1711,7 @@ dependencies = [
 [[package]]
 name = "editor-formats"
 version = "1.0.0-rc.1"
-source = "git+https://github.com/isonomic-org/isonomic-editor?rev=aa99bf6b17ac08eeb61d29e1633a484a874b8c55#aa99bf6b17ac08eeb61d29e1633a484a874b8c55"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=e69a2d80931e1b4ef81de9d992f03e2731f37884#e69a2d80931e1b4ef81de9d992f03e2731f37884"
 dependencies = [
  "editor-model",
  "serde_json",
@@ -1720,7 +1720,7 @@ dependencies = [
 [[package]]
 name = "editor-gpui"
 version = "1.0.0-rc.1"
-source = "git+https://github.com/isonomic-org/isonomic-editor?rev=aa99bf6b17ac08eeb61d29e1633a484a874b8c55#aa99bf6b17ac08eeb61d29e1633a484a874b8c55"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=e69a2d80931e1b4ef81de9d992f03e2731f37884#e69a2d80931e1b4ef81de9d992f03e2731f37884"
 dependencies = [
  "editor-blocks",
  "editor-commands",
@@ -1733,7 +1733,7 @@ dependencies = [
 [[package]]
 name = "editor-model"
 version = "1.0.0-rc.1"
-source = "git+https://github.com/isonomic-org/isonomic-editor?rev=aa99bf6b17ac08eeb61d29e1633a484a874b8c55#aa99bf6b17ac08eeb61d29e1633a484a874b8c55"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=e69a2d80931e1b4ef81de9d992f03e2731f37884#e69a2d80931e1b4ef81de9d992f03e2731f37884"
 dependencies = [
  "serde",
  "unicode-segmentation",
@@ -1742,7 +1742,7 @@ dependencies = [
 [[package]]
 name = "editor-store"
 version = "1.0.0-rc.1"
-source = "git+https://github.com/isonomic-org/isonomic-editor?rev=aa99bf6b17ac08eeb61d29e1633a484a874b8c55#aa99bf6b17ac08eeb61d29e1633a484a874b8c55"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=e69a2d80931e1b4ef81de9d992f03e2731f37884#e69a2d80931e1b4ef81de9d992f03e2731f37884"
 dependencies = [
  "editor-model",
  "loro",
@@ -4196,7 +4196,7 @@ dependencies = [
 [[package]]
 name = "isonomic-editor"
 version = "1.0.0-rc.1"
-source = "git+https://github.com/isonomic-org/isonomic-editor?rev=aa99bf6b17ac08eeb61d29e1633a484a874b8c55#aa99bf6b17ac08eeb61d29e1633a484a874b8c55"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=e69a2d80931e1b4ef81de9d992f03e2731f37884#e69a2d80931e1b4ef81de9d992f03e2731f37884"
 dependencies = [
  "editor-formats",
  "editor-gpui",
@@ -8415,7 +8415,7 @@ dependencies = [
 [[package]]
 name = "ui"
 version = "1.0.0-rc.1"
-source = "git+https://github.com/isonomic-org/isonomic-editor?rev=aa99bf6b17ac08eeb61d29e1633a484a874b8c55#aa99bf6b17ac08eeb61d29e1633a484a874b8c55"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=e69a2d80931e1b4ef81de9d992f03e2731f37884#e69a2d80931e1b4ef81de9d992f03e2731f37884"
 dependencies = [
  "isonomic-ui",
 ]
