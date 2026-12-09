@@ -424,6 +424,8 @@ impl Shell {
             self.recent.retain(|&i| i != index);
             self.recent.push(index);
             self.enforce_cap(cx);
+        } else {
+            self.home.update(cx, |home, cx| home.shown(cx));
         }
         cx.notify();
     }

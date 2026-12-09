@@ -6,9 +6,9 @@ Older entries: `history-9.md`, then `history-8.md`, then `history-7.md`, then `h
 
 ## 2026-12-09 · Home has a search field across the loaded apps (desktop #97, gap 6)
 
-- **What:** `shell::search::Search`, at the top of Home: a field, and under it each loaded app's answers to `Shell::search`, asked again at every change. A hit shows its title and its second line; picking it hands its link to `Shell::open_link`, which selects that app and opens the hit there. An empty field lists nothing; a search with no answers says "Nothing found for …".
+- **What:** `shell::search::Search`, at the top of Home: a field, and under it each loaded app's answers to `Shell::search`, asked again at every change and whenever Home comes back on screen (apps load and unload while it is away). A hit shows its title and its second line; picking it hands its link to `Shell::open_link`, which selects that app and opens the hit there; a link no app takes opens the app that gave the hit. An empty field lists nothing; a search with no answers says "Nothing found for …".
 - **Deviation recorded:** only loaded apps are asked (as `Shell::search` already did): an app not opened since launch, or unloaded, answers nothing until it is opened. Chat at the current `CHAT_REF` answers no search yet, so today only apps that answer show hits.
-- **Checked.** `crates/shell/tests/search.rs`: with nothing loaded the search says nothing was found; with the SDK's smallest app loaded, typing into the field lists its one matching hit, picking it selects that app and opens the hit's link there, and an emptied field lists nothing.
+- **Checked.** `crates/shell/tests/search.rs`, all through the field: typed before any app is loaded it says nothing was found; once the SDK's smallest app is loaded, Home coming back lists its one matching hit for the same words; picking it selects that app and opens the hit's link there; the field emptied by hand lists nothing. **Not tested:** an app unloaded by the cap, and a link no app takes.
 
 ## 2026-12-08 · The self-check goes on where the window cannot be rendered to an image (desktop #100)
 

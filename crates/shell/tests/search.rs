@@ -109,12 +109,16 @@ fn home_search_finds_in_loaded_apps_and_opens_the_hit(cx: &mut TestAppContext) {
         .read_with(cx, |s, cx| s.home().read(cx).search().cloned())
         .expect("Home has a search field");
 
-    // Nothing is loaded yet: nothing answers.
+    // Typed before any app is loaded: nothing answers.
     assert!(shown(cx, window, "home-search"));
-    search.update(cx, |search, cx| search.ask("chat", cx));
+    click(cx, window, "home-search");
+    cx.simulate_input(window, "chat");
+    cx.run_until_parked();
+    assert_eq!(search.read_with(cx, |s, _| s.asked().to_string()), "chat");
     assert!(shown(cx, window, "search-none"));
 
-    // Hello loaded, back on Home: typed into the field, it answers.
+    // Hello loaded meanwhile: back on Home, the same words find its hit
+    // without anything typed again.
     click(cx, window, "rail-com.isonomic.hello");
     let tab = shell.read_with(cx, |s, _| s.app(HELLO).cloned()).unwrap();
     wait_until(cx, &tab, |tab| matches!(tab.state(), AppState::Open(_)));
@@ -129,13 +133,9 @@ fn home_search_finds_in_loaded_apps_and_opens_the_hit(cx: &mut TestAppContext) {
         shell.read_with(cx, |s, _| s.selected_tab().to_string()),
         "home"
     );
-    search.update(cx, |search, cx| search.ask("", cx));
-    click(cx, window, "home-search");
-    cx.simulate_input(window, "chat");
-    cx.run_until_parked();
-    assert_eq!(search.read_with(cx, |s, _| s.asked().to_string()), "chat");
     assert!(shown(cx, window, hit(0)), "the hit is listed");
     assert!(!shown(cx, window, hit(1)), "only one model matches");
+    assert!(!shown(cx, window, "search-none"));
 
     // Picking it opens the hit in its app.
     click(cx, window, hit(0));
@@ -148,7 +148,12 @@ fn home_search_finds_in_loaded_apps_and_opens_the_hit(cx: &mut TestAppContext) {
         ["isonomic://hello/models/chat-small"]
     );
 
-    // An emptied field lists nothing.
-    search.update(cx, |search, cx| search.ask("  ", cx));
-    assert!(search.read_with(cx, |s, _| s.hits().is_empty()));
+    // Back on Home, the field emptied by hand lists nothing.
+    click(cx, window, "rail-home");
+    assert!(shown(cx, window, hit(0)));
+    click(cx, window, "home-search");
+    cx.simulate_keystrokes(window, "backspace backspace backspace backspace");
+    cx.run_until_parked();
+    assert_eq!(search.read_with(cx, |s, _| s.asked().to_string()), "");
+    assert!(!shown(cx, window, hit(0)) && !shown(cx, window, "search-none"));
 }

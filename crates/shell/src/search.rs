@@ -4,8 +4,10 @@
 //! Home's search: one field, and under it what the loaded apps answer.
 //!
 //! Each change to the field asks [`Shell::search`] again: every loaded app,
-//! in rail order (an app not loaded is not asked). Picking a hit hands its
-//! link to [`Shell::open_link`], which selects that app and opens it there.
+//! in rail order (an app not loaded is not asked), and so does Home coming
+//! back on screen, since apps load and unload while it is away. Picking a
+//! hit hands its link to [`Shell::open_link`], which selects that app and
+//! opens it there; a link no app takes opens the app that gave the hit.
 //! Nothing here calls the engine; each app answers from what it holds.
 
 use isonomic_app::SearchHit;
@@ -65,10 +67,22 @@ impl Search {
         cx.notify();
     }
 
-    fn open(&mut self, link: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let _ = self
-            .shell
-            .update(cx, |shell, cx| shell.open_link(link, window, cx));
+    /// Ask again for what was last asked, once the update that calls this
+    /// is over (it may be the shell's own).
+    pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        let this = cx.weak_entity();
+        cx.defer(move |cx| {
+            let _ = this.update(cx, |search, cx| {
+                let q = search.asked.clone();
+                search.ask(&q, cx);
+            });
+        });
+    }
+
+    fn open(&mut self, app: &str, link: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let _ = self.shell.update(cx, |shell, cx| {
+            shell.open_link(link, window, cx) || shell.open_app(app, window, cx)
+        });
     }
 
     fn field(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<InputState> {
@@ -115,14 +129,16 @@ impl Render for Search {
                     .child(format!("Nothing found for \u{201c}{}\u{201d}", self.asked)),
             );
         }
-        let rows = self.hits.iter().enumerate().map(|(i, (_, hit))| {
-            let link = hit.link.clone();
+        let rows = self.hits.iter().enumerate().map(|(i, (app, hit))| {
+            let (app, link) = (app.clone(), hit.link.clone());
             v_flex()
                 .id(ElementId::NamedInteger("search-hit".into(), i as u64))
                 .test_support()
                 .cursor_pointer()
                 .py_1()
-                .on_click(cx.listener(move |search, _, window, cx| search.open(&link, window, cx)))
+                .on_click(
+                    cx.listener(move |search, _, window, cx| search.open(&app, &link, window, cx)),
+                )
                 .child(Label::new(hit.title.clone()))
                 .children(
                     hit.detail

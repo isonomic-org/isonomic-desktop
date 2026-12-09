@@ -138,6 +138,14 @@ impl HomeTab {
         self
     }
 
+    /// Home is on screen again: the apps loaded or unloaded meanwhile may
+    /// answer differently, so its search is asked again.
+    pub fn shown(&mut self, cx: &mut Context<Self>) {
+        if let Some(search) = &self.search {
+            search.update(cx, |search, cx| search.refresh(cx));
+        }
+    }
+
     /// The search field, if Home has one.
     pub fn search(&self) -> Option<&Entity<Search>> {
         self.search.as_ref()
