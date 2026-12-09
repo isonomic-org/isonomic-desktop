@@ -11,7 +11,9 @@
 //! is on screen under the pointer, and key events only while focus is
 //! inside it, so a background or hidden tab never arms it. The window must
 //! also be active. The gate is cleared once that event's dispatch is over,
-//! and the first ask takes it, so one input mints at most one token. Only
+//! and the first ask takes it, so one input mints at most one token. Ask
+//! synchronously in the handler: a subscription, observer or deferred
+//! callback the handler sets off runs after the gate has closed. Only
 //! an ask on the thread that dispatched the input counts: a task on
 //! another thread can't take the gate during an unrelated click.
 //!
