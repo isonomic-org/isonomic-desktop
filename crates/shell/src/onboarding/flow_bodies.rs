@@ -199,7 +199,11 @@ impl Onboarding {
             .child(
                 card()
                     .bg(design::field())
-                    .child(caption("ISONOMIC ID \u{b7} MADE ON THIS MAC"))
+                    .child(caption(if self.restored {
+                        steps::recovered::CAPTION
+                    } else {
+                        "ISONOMIC ID \u{b7} MADE ON THIS MAC"
+                    }))
                     .child(
                         // The address, with its button in its box.
                         div()
@@ -238,7 +242,11 @@ impl Onboarding {
                         text(design::SMALL)
                             .max_w(px(design::NOTE_WIDE))
                             .text_color(fourth::faint())
-                            .child(steps::ADDRESS_NOTE),
+                            .child(if self.restored {
+                                steps::recovered::ADDRESS_NOTE
+                            } else {
+                                steps::ADDRESS_NOTE
+                            }),
                     ),
             )
             .child(

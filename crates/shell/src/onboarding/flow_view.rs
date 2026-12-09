@@ -20,7 +20,7 @@ use ui::{
 use super::art::Sprite;
 use super::flow::{self, Flow, Slip};
 use super::flow_bodies::{held, outlined};
-use super::steps::{self, STEPS};
+use super::steps::{self, recovered, STEPS};
 use super::Onboarding;
 
 /// How far out from under its panel a piece is before it is drawn.
@@ -63,9 +63,15 @@ impl Onboarding {
             "Isonomic runs on your Mac and you hold your own keys.",
             1,
         );
-        let of = |step: usize| {
-            let step = &STEPS[step];
-            (step.label, step.name, step.about, step.bars)
+        let restored = self.restored;
+        let of = |index: usize| {
+            let step = &STEPS[index];
+            match (restored, index) {
+                (true, steps::CREATED) => {
+                    (step.label, recovered::NAME, recovered::ABOUT, step.bars)
+                }
+                _ => (step.label, step.name, step.about, step.bars),
+            }
         };
         let account = of(0);
         // Out, then in.
@@ -152,6 +158,10 @@ impl Onboarding {
     /// A step's panel, `slid` of the way in from the right.
     fn step_panel(&self, index: usize, slid: f32, cx: &mut Context<Self>) -> impl IntoElement {
         let step = &STEPS[index];
+        let (step_heading, step_lead) = match (self.restored, index) {
+            (true, steps::CREATED) => (recovered::HEADING, recovered::LEAD),
+            _ => (step.heading, step.lead),
+        };
         let (heading, heading_line) = shared::HEADING;
         let (sub, sub_line) = shared::SUBHEADING;
         let (header_top, header_bottom) = shared::HEADER_PAD;
@@ -171,7 +181,7 @@ impl Onboarding {
                     .line_height(px(heading_line))
                     .font_weight(FontWeight::BOLD)
                     .text_color(page::ink())
-                    .child(step.heading),
+                    .child(step_heading),
             )
             .child(
                 div()
@@ -183,7 +193,7 @@ impl Onboarding {
                     .text_size(px(sub))
                     .line_height(px(sub_line))
                     .text_color(shared::quiet())
-                    .child(step.lead),
+                    .child(step_lead),
             );
         let header = div()
             .flex_none()

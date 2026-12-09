@@ -192,6 +192,10 @@ pub struct Onboarding {
     setup_shown: bool,
     /// "Recover your account", while it is open.
     recovering: Option<Entity<recover::Recover>>,
+    /// Was the account recovered from a kit? Then the later steps say so.
+    /// Never reset: once restored, the engine holds that ID, and declining
+    /// the terms and starting again reads the same ID back.
+    restored: bool,
 }
 
 impl EventEmitter<Chosen> for Onboarding {}
@@ -295,6 +299,7 @@ impl Onboarding {
             set_up_done: false,
             setup_shown: false,
             recovering: None,
+            restored: false,
         }
     }
 

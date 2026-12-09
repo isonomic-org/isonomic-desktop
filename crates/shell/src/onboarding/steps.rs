@@ -129,6 +129,25 @@ pub const STEPS: [Step; 6] = [
     ),
 ];
 
+/// The words that differ for an account recovered from a kit: its ID came
+/// from another computer, and Face ID only secures it here.
+pub mod recovered {
+    pub const NAME: &str = "Your account";
+    pub const ABOUT: &str = "Face ID secures your recovered account on this Mac.";
+    pub const HEADING: &str = "Your account is back.";
+    pub const LEAD: &str = "Your recovery kit brought your Isonomic ID to this Mac, and Face ID now secures it here. Here is its address.";
+    pub const CAPTION: &str = "ISONOMIC ID \u{b7} RECOVERED ON THIS MAC";
+    pub const ADDRESS_NOTE: &str = "Brought to this Mac by your recovery kit, with its keys in this Mac\u{2019}s key store. It is yours in every Isonomic app.";
+    pub const PASSKEY_TITLE: &str = "Secure your account with Face ID";
+    pub const PASSKEY_LEAD: &str = "Your recovery kit brought your Isonomic ID to this Mac. Face ID secures it here with a passkey in this Mac\u{2019}s key store, which never leaves it \u{2014} Isonomic never sees it.";
+    /// The fourth screen's "what happens next", for a recovered account.
+    pub const PASSKEY_STEPS: [(&str, &str); 3] = [
+        ("Face ID prompt", "macOS asks for your face or fingerprint. This is the OS, not Isonomic."),
+        ("Passkey made for this Mac", "Your recovered account gets a passkey of its own here, in this Mac\u{2019}s key store."),
+        ("Account address kept", "Your account\u{2019}s address comes from your recovery kit, as it was."),
+    ];
+}
+
 pub const ADDRESS_NOTE: &str = "Made on this Mac, with its keys in this Mac\u{2019}s key store. It is yours in every Isonomic app, and your recovery kit carries it to another computer.";
 pub const ROOT: [(&str, &str); 4] = [
     ("App licences & subscriptions", "ERC-1155 on Base"),

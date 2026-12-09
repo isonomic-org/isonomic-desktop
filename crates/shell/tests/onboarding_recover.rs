@@ -171,6 +171,24 @@ fn a_restored_id_goes_on_to_the_terms(cx: &mut TestAppContext) {
     assert!(run.view.read_with(cx, |v, _| v.recovering().is_none()));
     assert!(!run.shown(cx, "recover"));
     assert!(run.view.read_with(cx, |v, _| v.terms_now().is_some()));
+    // The later steps speak of a recovered account, not a new one, also
+    // after declining the terms and starting again.
+    assert!(run.view.read_with(cx, |v, _| v.restored()));
+    run.view.update(cx, |view, cx| view.skip_terms(cx));
+    run.click(cx, "onboarding-decline");
+    run.view.update(cx, |view, cx| view.skip_rewind(cx));
+    run.click(cx, "onboarding-new-account");
+    assert!(run.view.read_with(cx, |v, _| v.terms_now().is_some()));
+    assert!(run.view.read_with(cx, |v, _| v.restored()));
+}
+
+#[ui::test]
+fn a_new_account_is_not_a_recovered_one(cx: &mut TestAppContext) {
+    let run = Run::open(cx);
+    run.click(cx, "recover-back");
+    run.click(cx, "onboarding-new-account");
+    assert!(run.view.read_with(cx, |v, _| v.terms_now().is_some()));
+    assert!(!run.view.read_with(cx, |v, _| v.restored()));
 }
 
 /// The real backend over the SDK's in-memory engine: a kit exported there

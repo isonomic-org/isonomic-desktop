@@ -398,6 +398,7 @@ impl super::Onboarding {
         cx.subscribe(&card, |view, _, said: &Said, cx| {
             view.recovering = None;
             if *said == Said::Restored {
+                view.restored = true;
                 view.begin_terms(cx);
             }
             cx.notify();
@@ -410,6 +411,11 @@ impl super::Onboarding {
     /// "Recover your account", while it is open.
     pub fn recovering(&self) -> Option<&Entity<Recover>> {
         self.recovering.as_ref()
+    }
+
+    /// Was the account recovered from a kit?
+    pub fn restored(&self) -> bool {
+        self.restored
     }
 }
 
