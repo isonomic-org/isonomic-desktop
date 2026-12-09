@@ -9,6 +9,8 @@
 //! watch changes. It never polls and never calls the engine while drawing.
 
 use std::sync::Arc;
+use ui::base::PressableExt as _;
+use ui::component::PressTintExt as _;
 
 use isonomic_client::Live;
 use isonomic_proto::agents::SchemaVersion;
@@ -291,7 +293,8 @@ impl Render for HomeTab {
                 h_flex()
                     .id(SharedString::from(format!("service-{}", service.name)))
                     .test_support()
-                    .cursor_pointer()
+                    .pressable(true)
+                    .press_tint(cx)
                     .on_click(cx.listener(move |tab, _, _, cx| tab.show_logs(from_row.clone(), cx)))
                     .w_full()
                     .gap_3()

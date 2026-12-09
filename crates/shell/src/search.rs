@@ -13,9 +13,11 @@
 
 use isonomic_app::SearchHit;
 use ui::base::v_flex;
+use ui::base::PressableExt as _;
 use ui::component::input::{Input, InputEvent, InputState};
 use ui::component::label::Label;
 use ui::component::theme::ActiveTheme as _;
+use ui::component::PressTintExt as _;
 use ui::component::{Icon, IconName};
 use ui::{
     div, AppContext as _, Context, ElementId, Entity, InteractiveElement as _, IntoElement,
@@ -135,7 +137,8 @@ impl Render for Search {
             v_flex()
                 .id(ElementId::NamedInteger("search-hit".into(), i as u64))
                 .test_support()
-                .cursor_pointer()
+                .pressable(true)
+                .press_tint(cx)
                 .py_1()
                 .on_click(
                     cx.listener(move |search, _, window, cx| search.open(&app, &link, window, cx)),
