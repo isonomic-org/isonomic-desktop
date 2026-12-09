@@ -31,7 +31,7 @@ use crate::rig::{var, within, Rig, Tally, CALL};
 const SETTLE: Duration = Duration::from_secs(60);
 
 /// Rows whose failure is filed, by number.
-const KNOWN: &[(usize, &str)] = &[(16, "isonomic-desktop#99")];
+const KNOWN: &[(usize, &str)] = &[];
 
 /// A tool server on standard input and output with two tools.
 const TOOL_SERVER: &str = r#"

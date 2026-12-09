@@ -21,8 +21,8 @@ Where the window stands: a summary, newest state only.
 
 Both suites below have run only on Linux arm64, and both predate the current pins: the latest runs used the engine at 3d4d6ae, and the catalogue results of the feature tests come from an earlier run on 773817d. The Milestone 0 gate and the first universal disk image were checked on the Intel Mac.
 
-- **Feature tests against the real engine**: 221 checks, 213 pass, 8 known with their issues (one of them #99), none fail.
-- **The window against the whole real stack**: services and onboarding to Chat all pass; 25 of 36 catalogue models pass, 3 fail with filed issues, 8 were not run for want of disk; the custom connector row passes end to end, browser sign-in rows reach their sign-in page, 4 rows fail with filed issues.
+- **Feature tests against the real engine**: 221 checks, 213 pass, 8 known with their issues, none fail. One of the 8, a payment connector row's endpoint (#99), is fixed since; not yet run again.
+- **The window against the whole real stack**: services and onboarding to Chat all pass; 25 of 36 catalogue models pass, 3 fail with filed issues, 8 were not run for want of disk; the custom connector row passes end to end, browser sign-in rows reach their sign-in page, 4 rows fail with filed issues (one of them #99, fixed since).
 - **Not yet:** either suite on macOS, Windows or Linux x86-64; catalogue models that need 32 GB or more; connector rows that need a person to sign in or a real token; the window's self-checks since the checks were tightened.
 
 ## Pins
