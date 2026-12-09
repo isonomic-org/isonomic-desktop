@@ -10,7 +10,7 @@ use ui::component::button::{
     Button, ButtonVariants as _, Toggle, ToggleGroup, ToggleVariants as _,
 };
 use ui::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
-use ui::component::kbd::Kbd;
+use ui::component::key_hint::KeyHint;
 use ui::component::menu::{DropdownMenu as _, PopupMenuItem};
 use ui::component::slider::{Slider, SliderState};
 use ui::component::switch::Switch;
@@ -218,7 +218,7 @@ impl Settings {
             // The file has the keys both as the design writes them and as a
             // keystroke.
             "kbd" => match Keystroke::parse(text(of, "keys")).ok() {
-                Some(keys) => Kbd::new(keys).into_any_element(),
+                Some(keys) => KeyHint::new(keys).into_any_element(),
                 None => div().text_sm().child(shown).into_any_element(),
             },
             "input" => {
