@@ -44,16 +44,16 @@ conversation-ui = { path = "../isonomic-chat/crates/conversation-ui" }
 # Chat's rule for a model's name, so first run names it as Chat does.
 conversation-model = { path = "../isonomic-chat/crates/conversation-model" }
 # The editor apps embed for documents, comments and composers.
-isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.7" }
+isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.8" }
 # Views: documents drawn as native components, for previews.
 views-gpui = { git = "https://github.com/isonomic-org/isonomic-views", tag = "v1.0.0-rc.4" }
 # Grid: tables drawn and scrolled as native components, for data.
-grid-core = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.10" }
-grid-formats = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.10" }
-grid-interact = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.10" }
-grid-gpui = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.10" }
+grid-core = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.12" }
+grid-formats = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.12" }
+grid-interact = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.12" }
+grid-gpui = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.12" }
 # Board: an infinite canvas of shapes, drawings and mind maps, for the Canvas tab.
-isonomic-board = { git = "https://github.com/isonomic-org/isonomic-board", tag = "v1.0.0-rc.9" }
+isonomic-board = { git = "https://github.com/isonomic-org/isonomic-board", tag = "v1.0.0-rc.10" }
 futures = "0.3"
 libc = "0.2"
 # Menu bar status item on macOS. Pinned exactly: it drives native APIs.
