@@ -3,8 +3,7 @@
 
 //! Sizes and timings of the recovery kit's holder and its padlock, which
 //! "Save your recovery kit" and "Confirm your recovery kit" share in the
-//! sidebar, and of the words typed back on the second of them (design
-//! "Onboarding 0.4", "08", "08b" and "08c").
+//! sidebar, and of the words typed back on the second of them.
 
 use isonomic_app::ui::{rgb, Hsla};
 

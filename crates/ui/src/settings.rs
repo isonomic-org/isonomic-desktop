@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Sizes of the Settings pages, from the design's Settings 0.3.
+//! Sizes of the Settings pages.
 
 use isonomic_app::ui::{px, Pixels};
 

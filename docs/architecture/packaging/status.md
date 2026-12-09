@@ -114,6 +114,6 @@ Newest first. Changes to this repo's `cargo xtask bundle` and the app bundle go 
 - **Why:** build 106's release was refused, correctly, because the bundled database declares macOS 26.0 on both architectures and the cache 15.0. The cause took reading a list of files to see.
 - **Now:** the refusal starts with one line per part and architecture: the part's name (a sidecar without its target triple, or the program), the highest minimum among its files, and how many files are above 13.3. The first ten files follow, each with its architecture, then a count of the rest.
 - **How:** `macho::slices` reads each slice's architecture with its minimum, so a fused file reports both. `macho::summarize` groups the files.
-- **Not changed:** the product's minimum stays 13.3. Fixing the sidecars is the engine worker's; raising the minimum is Omar's decision.
+- **Not changed:** the product's minimum stays 13.3. Fixing the sidecars is the engine's to do; raising the minimum is the maintainer's decision.
 
 Older entries (from 15 Nov 2026 back): `history.md`.

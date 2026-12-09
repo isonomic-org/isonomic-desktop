@@ -8,7 +8,6 @@ Limits of this review, stated up front:
 - Read and tested on Linux arm64 only. Nothing was timed or looked at on the Intel Mac: first frame, idle memory, bundle size today, the menu bar item and the passkey calls are all "to measure".
 - The engine, the SDK, Chat and Isonomic UI were read only at the calls this repo makes.
 - The window was not run against the real engine (`cargo xtask e2e`).
-- This file is written in the form of this repo's other architecture reviews, to be copied to `desktop/architecture.md` in `isonomic-research` (see `status.md`).
 
 ## 1. Current architecture
 

@@ -12,7 +12,7 @@ Newest first. Moved from `status.md` to keep each file under 20 KB; new entries 
   - It counts only the central half of the button, where the icon sits.
   - Ink is the pixels that differ from that area's commonest colour.
   - Before, the selected Home button's own fill counted as ink.
-- **Proven for real, headless:** the new check-build test `render_tests` uses GPUI's headless renderer. That's Metal on macOS; on Linux, Mesa's software Vulkan driver (lavapipe), which this session has. It draws the real shell through first run, and:
+- **Proven for real, headless:** the new check-build test `render_tests` uses GPUI's headless renderer. That's Metal on macOS; on Linux, Mesa's software Vulkan driver (lavapipe), which this machine has. It draws the real shell through first run, and:
   - while first run is up, the check can't run, which is the Mac's failure;
   - after first run, the Home icon draws 276 pixels;
   - with an asset source that has no icons, the same button draws 0.
@@ -79,7 +79,7 @@ Newest first. Moved from `status.md` to keep each file under 20 KB; new entries 
   - After each run, the check reads the scratch Capsule's `logs/engine.log` for the engine's line, `keys kept in memory: scratch Capsule`: one for each run so far.
   - With it, the check prints `keys: memory (scratch Capsule), nothing written to the keychain`.
   - Without it, the run fails with `keys: FAIL, the engine did not confirm a memory key store`, followed by the engine's refusal if it logged one.
-- **Not touched:** the items earlier runs left in the keychain. Removing them is Omar's call.
+- **Not touched:** the items earlier runs left in the keychain. Removing them is the maintainer's call.
 - **Tested:** the fresh Capsule is marked scratch, and the engine's log lines are read for confirmation or refusal.
 
 Older entries: [history.md](history.md).
@@ -93,7 +93,7 @@ Older entries: [history.md](history.md).
   - Continue: first text 0.54 s, Done at 10.14 s.
   - Link: Chat received it.
   
-  The Apple Silicon half needs an Apple Silicon Mac. The command is in the Worker reports.
+  The Apple Silicon half needs an Apple Silicon Mac. That run is still to do.
 
 ## 2026-11-16 · Self-check PASS on the Intel Mac; `cargo xtask self-check` is the release acceptance check
 

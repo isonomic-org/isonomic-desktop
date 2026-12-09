@@ -254,7 +254,7 @@ fn a_problem_an_app_reports_is_written_and_asked_about(cx: &mut TestAppContext) 
         store: Store::in_capsule(capsule.path()),
         build: reports::Build::default(),
         system: std::sync::Mutex::new(reports::System::default()),
-        home: Some("/Users/omar".into()),
+        home: Some("/Users/someone".into()),
         apps: Vec::new(),
         tab: std::sync::Mutex::new(None),
         started: std::time::Instant::now(),
@@ -283,7 +283,7 @@ fn a_problem_an_app_reports_is_written_and_asked_about(cx: &mut TestAppContext) 
     let problem = Problem {
         summary: "Couldn't save the chat list".into(),
         detail: Some(
-            "at /Users/omar/Library/x, token iso_tok_7f3a9c21b04e5d6f8a1b2c3d4e5f6a7b".into(),
+            "at /Users/someone/Library/x, token iso_tok_7f3a9c21b04e5d6f8a1b2c3d4e5f6a7b".into(),
         ),
     };
     assert!(requests.request("com.isonomic.test-notes", WindowRequest::Report(problem)));

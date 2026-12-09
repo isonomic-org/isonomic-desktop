@@ -1,8 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Sizes, places, colours and timings of onboarding's third screen, from
-//! the design ("Onboarding 0.4", "03 · Disclosures and acceptance").
+//! Sizes, places, colours and timings of onboarding's third screen,
+//! "Disclosures and acceptance".
 //! Places are in the window's own 1280 × 800, from its top left.
 
 use isonomic_app::ui::{point, px, rgb, rgba, BoxShadow, Hsla};

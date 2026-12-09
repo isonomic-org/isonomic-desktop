@@ -1,8 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The words of onboarding's later steps, from the design ("Onboarding
-//! 0.4"). The ID, the kit's words and the models shown are the backend's;
+//! The words of onboarding's later steps. The ID, the kit's words and
+//! the models shown are the backend's;
 //! the samples kept here (`WORDS`, `MODEL_LIST`) are what
 //! `backend::Sample` answers with, for tests and drawings.
 

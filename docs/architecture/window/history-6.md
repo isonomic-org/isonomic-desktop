@@ -29,7 +29,7 @@ Moved from `status.md` on 2026-11-25. Newest first. Older still: `history-5.md`.
 ## 2026-11-18 · The lists show the design's marks
 
 - **"Turn on local AI models" and "Integrations and connected apps":** each row showed its first letter on a chip. It now shows the design's own mark, in the design's 40-point box with 16 after it (`shell::onboarding::logos`; `ui::onboarding::steps::LOGO`).
-- **The pictures** are the design's, exported at three pixels to a point into `assets/onboarding/logos`.
+- **The pictures** are at three pixels to a point, in `assets/onboarding/logos`.
 
 ## 2026-11-18 · The drives and the pills carry their marks
 
@@ -62,7 +62,7 @@ Moved from `status.md` on 2026-11-25. Newest first. Older still: `history-5.md`.
 
 ## 2026-11-18 · Onboarding's fourth screen, "Create your account with Face ID"
 
-- **Design:** "Onboarding 0.4", "04 · Passkey ceremony — idle" (Isonomic Desktop, node 372:1249). Sizes and timings are `ui::onboarding::passkey`; logic and the seal are `shell::onboarding::passkey`, drawing `passkey_view`.
+- **Screen:** the passkey ceremony before it starts. Sizes and timings are `ui::onboarding::passkey`; logic and the seal are `shell::onboarding::passkey`, drawing `passkey_view`.
 - **It follows the signing**, where onboarding used to hand over: the next panel slides over the last from the right, the stepper's words change, and the Face ID seal turns over as it comes out from under the panel into the sidebar. Then the dotted line comes back and two rings of light breathe around the seal.
 - **The seal is 3D:** the 3D repository's Face ID tile, drawn by `device3d` from above. Its rings of light are see-through in the model, which `device3d` doesn't draw, so the window draws them, breathing as the model's own `pulse` animation does (one breath in 2 s, the wider ring 0.14 of a breath behind).
 - **The buttons:** "Continue with Face ID" hands over to the app's window; no Face ID is asked for yet, and the later screens aren't built. "Previous step" goes back to the terms as they were before they were accepted, without a motion of its own. "Why no password?" does nothing yet.

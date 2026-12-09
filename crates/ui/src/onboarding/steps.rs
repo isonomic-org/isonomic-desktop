@@ -1,8 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Sizes, colours and timings shared by onboarding's later screens, from
-//! the design ("Onboarding 0.4", "05" to "12"): the Face ID sheet, the
+//! Sizes, colours and timings shared by onboarding's later screens: the
+//! Face ID sheet, the
 //! steps from "Your account exists." to "Finish", and "Setting up your
 //! workspace". What they share with the third and fourth screens is in
 //! `terms` and `passkey`.

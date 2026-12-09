@@ -46,13 +46,13 @@ gate
 result      PASS (start at login: by hand, above)
 ```
 
-**Start at login, by hand** (detail in `window/status.md`): installed on first launch, the engine runs under launchd, Quit leaves it stopped, a simulated login brings every service up with no window in under 2 s, and a killed engine is back and healthy in 5.1 s. Still to do by Omar: a real logout and login, and the menu bar switch.
+**Start at login, by hand** (detail in `window/status.md`): installed on first launch, the engine runs under launchd, Quit leaves it stopped, a simulated login brings every service up with no window in under 2 s, and a killed engine is back and healthy in 5.1 s. Still to do on a Mac by hand: a real logout and login, and the menu bar switch.
 
 **Gate:** the report's items pass on the Intel Mac. The login half passes as far as it can be driven from here.
 
 ## 2026-11-14 (night) · Gate item 4 and the universal app
 
-The Milestone 0 gate passes on Omar's Intel Mac (sysctl: MacBookPro15,1, i7-8850H, 16 GB, macOS 15.7.9).
+The Milestone 0 gate passes on the Intel test Mac (sysctl: MacBookPro15,1, i7-8850H, 16 GB, macOS 15.7.9).
 
 | Gate item | Result |
 | --- | --- |
