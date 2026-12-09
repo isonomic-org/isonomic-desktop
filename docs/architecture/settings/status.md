@@ -37,4 +37,4 @@ These have nothing in Isonomic behind them today; whether each stays is open:
 ### Checked
 
 - `tests/settings.rs`: the files hold together (every page the sidebar names, every dialog a button opens), every page draws in both themes, every dialog opens and closes, a button opens what the design gives it and a row leads to its sub-page, what is set is kept and read back, the search finds pages and settings.
-- Pictures of every page and dialog: `SETTINGS_SHOTS=<folder> cargo test -p shell --test settings_shots` (`SETTINGS_SHOTS_ONLY` narrows them), set beside the design's frames on the Intel Mac.
+- Pictures of every page and dialog: `SETTINGS_SHOTS=<folder> cargo test -p shell --test settings_shots` (`SETTINGS_SHOTS_ONLY` narrows them), looked at on the Intel Mac.

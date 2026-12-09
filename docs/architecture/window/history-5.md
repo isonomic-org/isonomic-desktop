@@ -51,7 +51,7 @@ Moved from `status.md` on 2026-11-18. Newest first. Older still: `history-4.md`.
   - Every timing after the brand intro is ours: the design has two still pictures and a description of the motion.
   - "Recover your account" does nothing yet: its screens aren't built. "Start new account" opens the app's window on the earlier first run.
   - Light only; the 2020 13-inch model for every Mac, as the design draws it.
-- **Checked:** on the Intel Mac in a test build on a throwaway Capsule: the settled window beside the design's frame, and frames of the motion captured from the window.
+- **Checked:** on the Intel Mac in a test build on a throwaway Capsule: the settled window and frames of the motion captured from the window.
 
 ## 2026-11-16 · SDK a6276aa and Chat 60b8fbd: the quiet composer
 

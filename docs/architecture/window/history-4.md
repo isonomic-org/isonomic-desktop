@@ -41,7 +41,7 @@ Reference: isonomic-chat `docs/design/v0.2/screens/app-shell.md` (the collapsed 
   - **No card title:** "Welcome to Isonomic" repeated the wordmark right above it. Dropping it keeps the tallest state (a download in progress) above the footer.
   - **Continue stays in the pinned footer,** not the card's own button row as drawn. The steps can be taller than the window, and Continue must never scroll away (the build 96 fix).
   - **The wordmark is the interface sans,** as Chat's is. Isonomic UI has no display serif token.
-  - **Home:** the design has no frame for the window's Home, so it is unchanged.
+  - **Home:** the new layout leaves the window's Home unchanged.
 - **Tested:**
   - the wordmark and card are shown;
   - at the window's opening size (1100 × 720), the tallest step's Cancel clears the pinned footer (at the opening size it ends 24 px above the footer);

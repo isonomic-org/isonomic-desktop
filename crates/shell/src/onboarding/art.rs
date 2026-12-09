@@ -6,7 +6,7 @@
 //! a 3D model the sprite is that model drawn once: the pills of "Add
 //! integrations", the wallet and the ID card from above, the drives of
 //! "Local AI models" tilted as the design has them. Where it has none
-//! yet, it is the design's own flat picture. The recovery kit's holder
+//! yet, it is a flat picture. The recovery kit's holder
 //! moves on its own, and is `kit`'s.
 //!
 //! This is a first pass: a sprite turns over by being drawn narrower, not
@@ -187,7 +187,7 @@ impl Art {
         };
         art.steps[steps::CREATED] = wallet_and_card();
         // The recovery kit's two steps share the holder, which `kit`
-        // draws. The design's flat picture, on a clear ground, at three
+        // draws. A flat picture, on a clear ground, at three
         // pixels to a point:
         art.steps[steps::FINISH] = flat(asset!("menu-bar.png"), (60., 460., 304., 56.));
         // The drives, the middle one nearest; and the pills likewise.
