@@ -305,8 +305,9 @@ impl Settings {
                     .rounded(round)
                     .border_1()
                     .border_color(if index == chosen { ring } else { edge })
-                    .pressable(true)
-                    // The chosen card keeps its own look and takes no tint.
+                    // The chosen card keeps its own look: pressing it again
+                    // does nothing, so it shows the arrow and takes no tint.
+                    .pressable(index != chosen)
                     .when(index != chosen, |card| card.press_tint(cx))
                     .child(
                         div()

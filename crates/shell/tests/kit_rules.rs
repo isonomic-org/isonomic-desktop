@@ -8,10 +8,16 @@
 use std::path::{Path, PathBuf};
 
 /// A pattern that must not appear, and what replaces it.
-const RULES: &[(&str, &str)] = &[(
-    "cursor_pointer()",
-    "a pressable surface uses `PressableExt::pressable` and `PressTintExt::press_tint`",
-)];
+const RULES: &[(&str, &str)] = &[
+    (
+        "cursor_pointer()",
+        "a pressable surface uses `PressableExt::pressable` and `PressTintExt::press_tint`",
+    ),
+    (
+        "PointingHand",
+        "a pressable surface uses `PressableExt::pressable` and `PressTintExt::press_tint`",
+    ),
+];
 
 fn sources(dir: &Path, into: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(dir).unwrap().flatten() {
@@ -37,7 +43,11 @@ fn the_window_uses_the_kit_for_what_it_offers() {
         for (n, line) in text.lines().enumerate() {
             for (pattern, instead) in RULES {
                 if line.contains(pattern) && !line.trim_start().starts_with("//") {
-                    found.push(format!("{}:{}: {pattern}: {instead}", file.display(), n + 1));
+                    found.push(format!(
+                        "{}:{}: {pattern}: {instead}",
+                        file.display(),
+                        n + 1
+                    ));
                 }
             }
         }
