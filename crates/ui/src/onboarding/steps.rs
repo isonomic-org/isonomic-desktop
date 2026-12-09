@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Sizes, colours and timings shared by onboarding's later screens: the
-//! Face ID sheet, the
-//! steps from "Your account exists." to "Finish", and "Setting up your
-//! workspace". What they share with the third and fourth screens is in
+//! Face ID sheet, the steps from "Your account exists." to "Finish", and
+//! "Setting up your workspace". What they share with the third and fourth screens is in
 //! `terms` and `passkey`.
 
 use isonomic_app::ui::{rgb, rgba, Hsla};
