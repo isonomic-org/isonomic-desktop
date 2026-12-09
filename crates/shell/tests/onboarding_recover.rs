@@ -123,6 +123,11 @@ fn recover_waits_for_a_kit_file_and_24_words(cx: &mut TestAppContext) {
     assert_eq!(run.restores(), 0);
     run.type_words(cx, " ribbon");
     assert!(card.read_with(cx, |c, cx| c.ready(cx)));
+
+    // A later file that is no kit replaces the good one: nothing to send.
+    run.kit_file(cx, b"");
+    assert!(card.read_with(cx, |c, _| c.kit_name().is_none()));
+    assert!(!card.read_with(cx, |c, cx| c.ready(cx)));
 }
 
 #[ui::test]

@@ -121,8 +121,10 @@ impl Backend for EngineBackend {
             let restore = KitRestore {
                 kit: document,
                 words,
-                // Onboarding makes no ID before "Start new account", so any
-                // ID here is one this computer made and never used.
+                // An ID this computer made but never used may be set aside
+                // for the restored one: one made by an onboarding left
+                // before Finish, say. The engine refuses when the ID here
+                // already has apps, chats or files.
                 replace_unused: true,
             };
             let restored = client.kit_restore(restore).await.map_err(said)?;

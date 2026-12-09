@@ -85,13 +85,27 @@ pub fn typed_words(text: &str) -> Result<Vec<String>, String> {
     }
 }
 
-/// A kit file's document: text, not empty and not too long to be one.
+/// A kit file's document: a plain file of text, not empty and not too long
+/// to be one. At most `KIT_FILE_MAX` bytes and one more are read, whatever
+/// the file says its size is.
 pub fn read_kit_file(path: &std::path::Path) -> Result<String, String> {
-    let size = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
-    if size > KIT_FILE_MAX {
-        return Err("This file is too large to be a recovery kit.".into());
+    use std::io::Read as _;
+    let meta = std::fs::metadata(path).map_err(|e| e.to_string())?;
+    if !meta.is_file() {
+        return Err("This isn\u{2019}t a file a recovery kit is kept in.".into());
     }
-    let document = std::fs::read_to_string(path)
+    let too_large = || "This file is too large to be a recovery kit.".to_string();
+    if meta.len() > KIT_FILE_MAX {
+        return Err(too_large());
+    }
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)
+        .and_then(|file| file.take(KIT_FILE_MAX + 1).read_to_end(&mut bytes))
+        .map_err(|e| e.to_string())?;
+    if bytes.len() as u64 > KIT_FILE_MAX {
+        return Err(too_large());
+    }
+    let document = String::from_utf8(bytes)
         .map_err(|_| "This file isn\u{2019}t a recovery kit: it isn\u{2019}t text.".to_string())?;
     if document.trim().is_empty() {
         return Err("This file is empty.".into());
@@ -178,7 +192,11 @@ impl Recover {
                         view.kit = Some((name, document));
                         view.trouble = None;
                     }
-                    Err(why) => view.trouble = Some(why.into()),
+                    Err(why) => {
+                        // A file that isn't a kit replaces any read before.
+                        view.kit = None;
+                        view.trouble = Some(why.into());
+                    }
                 }
                 cx.notify();
             });
@@ -332,7 +350,7 @@ impl Render for Recover {
                         Button::new("recover-back")
                             .ghost()
                             .label("Back")
-                            .disabled(busy)
+                            .disabled(self.step == Step::Restoring)
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(Said::Back))),
                     )
                     .child(
@@ -371,7 +389,8 @@ impl super::Onboarding {
     /// restored ID goes on as a new account does, to the terms and the
     /// steps after them, the kit step showing the new kit.
     pub(super) fn begin_recover(&mut self, cx: &mut Context<Self>) {
-        if self.recovering.is_some() || self.terms.is_some() {
+        if self.recovering.is_some() || self.terms.is_some() || self.wants_terms || !self.settled()
+        {
             return;
         }
         let backend = Arc::clone(&self.backend);
@@ -434,6 +453,8 @@ mod tests {
         std::fs::write(&huge, "a".repeat(KIT_FILE_MAX as usize + 1)).unwrap();
         assert!(read_kit_file(&huge).unwrap_err().contains("too large"));
         assert!(read_kit_file(&dir.join("missing")).is_err());
+        // A folder is no kit file.
+        assert!(read_kit_file(&dir).is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
