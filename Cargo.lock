@@ -741,8 +741,8 @@ dependencies = [
 
 [[package]]
 name = "board-formats"
-version = "1.0.0-rc.11"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.11#9fcd889388024ea07cc06d0720982e5d506effd5"
+version = "1.0.0-rc.12"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
 dependencies = [
  "board-geom",
  "board-layout",
@@ -756,13 +756,13 @@ dependencies = [
 
 [[package]]
 name = "board-geom"
-version = "1.0.0-rc.11"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.11#9fcd889388024ea07cc06d0720982e5d506effd5"
+version = "1.0.0-rc.12"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
 
 [[package]]
 name = "board-gpui"
-version = "1.0.0-rc.11"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.11#9fcd889388024ea07cc06d0720982e5d506effd5"
+version = "1.0.0-rc.12"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
 dependencies = [
  "board-geom",
  "board-index",
@@ -773,13 +773,13 @@ dependencies = [
  "board-store",
  "board-text",
  "board-tools",
- "ui 1.0.0-rc.11",
+ "ui 1.0.0-rc.12",
 ]
 
 [[package]]
 name = "board-index"
-version = "1.0.0-rc.11"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.11#9fcd889388024ea07cc06d0720982e5d506effd5"
+version = "1.0.0-rc.12"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
 dependencies = [
  "board-geom",
  "board-model",
@@ -787,8 +787,8 @@ dependencies = [
 
 [[package]]
 name = "board-layout"
-version = "1.0.0-rc.11"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.11#9fcd889388024ea07cc06d0720982e5d506effd5"
+version = "1.0.0-rc.12"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
 dependencies = [
  "board-geom",
  "board-index",
@@ -797,16 +797,16 @@ dependencies = [
 
 [[package]]
 name = "board-model"
-version = "1.0.0-rc.11"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.11#9fcd889388024ea07cc06d0720982e5d506effd5"
+version = "1.0.0-rc.12"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
 dependencies = [
  "board-geom",
 ]
 
 [[package]]
 name = "board-scene"
-version = "1.0.0-rc.11"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.11#9fcd889388024ea07cc06d0720982e5d506effd5"
+version = "1.0.0-rc.12"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
 dependencies = [
  "board-geom",
  "board-index",
@@ -816,8 +816,8 @@ dependencies = [
 
 [[package]]
 name = "board-shapes"
-version = "1.0.0-rc.11"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.11#9fcd889388024ea07cc06d0720982e5d506effd5"
+version = "1.0.0-rc.12"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
 dependencies = [
  "board-geom",
  "board-model",
@@ -825,16 +825,16 @@ dependencies = [
 
 [[package]]
 name = "board-store"
-version = "1.0.0-rc.11"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.11#9fcd889388024ea07cc06d0720982e5d506effd5"
+version = "1.0.0-rc.12"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
 dependencies = [
  "board-model",
 ]
 
 [[package]]
 name = "board-text"
-version = "1.0.0-rc.11"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.11#9fcd889388024ea07cc06d0720982e5d506effd5"
+version = "1.0.0-rc.12"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
 dependencies = [
  "board-geom",
  "unicode-linebreak",
@@ -843,8 +843,8 @@ dependencies = [
 
 [[package]]
 name = "board-tools"
-version = "1.0.0-rc.11"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.11#9fcd889388024ea07cc06d0720982e5d506effd5"
+version = "1.0.0-rc.12"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
 dependencies = [
  "board-geom",
  "board-index",
@@ -4309,8 +4309,8 @@ dependencies = [
 
 [[package]]
 name = "isonomic-board"
-version = "1.0.0-rc.11"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.11#9fcd889388024ea07cc06d0720982e5d506effd5"
+version = "1.0.0-rc.12"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
 dependencies = [
  "board-formats",
  "board-geom",
@@ -4322,7 +4322,7 @@ dependencies = [
  "board-store",
  "board-tools",
  "resvg 0.46.0",
- "ui 1.0.0-rc.11",
+ "ui 1.0.0-rc.12",
 ]
 
 [[package]]
@@ -8628,8 +8628,8 @@ dependencies = [
 
 [[package]]
 name = "ui"
-version = "1.0.0-rc.11"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.11#9fcd889388024ea07cc06d0720982e5d506effd5"
+version = "1.0.0-rc.12"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
 dependencies = [
  "isonomic-ui",
 ]
