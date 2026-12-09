@@ -181,13 +181,29 @@ fn read_view(named: &std::ffi::OsStr) -> (String, String) {
         .file_stem()
         .map(|stem| stem.to_string_lossy().into_owned())
         .unwrap_or_else(|| "View".to_owned());
-    match std::fs::read_to_string(path) {
+    match read_capped(path) {
         Ok(source) => (title, source),
         Err(e) => {
             let why = format!("Could not read {}: {e}", path.display());
             (title, error_view(&why))
         }
     }
+}
+
+/// The file's text, refused when it is longer than a view may be.
+fn read_capped(path: &std::path::Path) -> std::io::Result<String> {
+    use std::io::Read as _;
+    let limit = ui::views::Limits::default().max_source as u64;
+    let mut text = String::new();
+    std::fs::File::open(path)?
+        .take(limit + 1)
+        .read_to_string(&mut text)?;
+    if text.len() as u64 > limit {
+        return Err(std::io::Error::other(format!(
+            "it is longer than a view may be ({limit} bytes)"
+        )));
+    }
+    Ok(text)
 }
 
 /// A one-line view that says what went wrong.
@@ -218,6 +234,16 @@ mod tests {
         let (title, source) = read_view(path.as_os_str());
         assert_eq!(title, "Team plan");
         assert!(source.contains("<Text>Hi</Text>"));
+    }
+
+    #[test]
+    fn a_file_longer_than_a_view_may_be_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("big.view");
+        let limit = ui::views::Limits::default().max_source;
+        std::fs::write(&path, "x".repeat(limit + 1)).unwrap();
+        let (_, source) = read_view(path.as_os_str());
+        assert!(source.contains("longer than a view may be"), "{source}");
     }
 
     #[test]

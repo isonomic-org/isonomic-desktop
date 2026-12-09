@@ -28,11 +28,11 @@ use views_gpui::{
     ViewEvent, ViewPane,
 };
 
-/// The host of a preview: it refuses every request and remembers what it
-/// refused, so the frame can say so.
+/// The host of a preview: it refuses every request and remembers the last
+/// one it refused, so the frame can say so.
 #[derive(Debug, Default)]
 pub struct PreviewHost {
-    refused: RefCell<Vec<String>>,
+    refused: RefCell<Option<String>>,
 }
 
 impl PreviewHost {
@@ -40,13 +40,18 @@ impl PreviewHost {
         Rc::new(PreviewHost::default())
     }
 
-    /// What the view asked for and did not get, oldest first.
-    pub fn refused(&self) -> Vec<String> {
+    /// The last thing the view asked for and did not get.
+    pub fn last_refused(&self) -> Option<String> {
         self.refused.borrow().clone()
     }
 
+    /// Forget what was refused, for a new document.
+    pub fn forget(&self) {
+        self.refused.borrow_mut().take();
+    }
+
     fn refuse<T>(&self, what: String) -> Result<T, HostError> {
-        self.refused.borrow_mut().push(what.clone());
+        *self.refused.borrow_mut() = Some(what.clone());
         Err(HostError::Denied(what))
     }
 }
@@ -143,7 +148,8 @@ impl Preview {
         &self.title
     }
 
-    /// How many times the document changed since it was made, from 1.
+    /// The document's version: 1 when made, one more for each new document
+    /// or edit. Streamed pieces are part of the version they arrive in.
     pub fn version(&self) -> u32 {
         self.version
     }
@@ -169,6 +175,7 @@ impl Preview {
         cx: &mut Context<Self>,
     ) {
         self.title = title.into();
+        self.host.forget();
         self.pane.update(cx, |pane, cx| pane.set_source(source, cx));
         self.changed(cx);
     }
@@ -200,7 +207,7 @@ impl Preview {
             .filter(|d| d.severity == Severity::Error)
             .count();
         let mut parts = Vec::new();
-        if let Some(last) = self.host.refused().last() {
+        if let Some(last) = self.host.last_refused() {
             parts.push(format!("Previews do not allow {last}."));
         }
         match errors {

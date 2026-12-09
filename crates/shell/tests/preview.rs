@@ -197,6 +197,12 @@ fn the_view_reaches_nothing_outside_its_frame(cx: &mut TestAppContext) {
     // Only the clock is given.
     assert!(host.time().is_some());
 
+    // A new document starts with nothing refused.
+    preview.update(cx, |p, cx| p.set_source("Team plan", SAMPLE, cx));
+    frames(cx, window);
+    assert_eq!(host.last_refused(), None);
+    assert!(!shown(cx, window, "preview-status"));
+
     // The view's own button asks the host to save, and is refused.
     let target = cx
         .update_window(window, |_, window, _| {
@@ -210,10 +216,7 @@ fn the_view_reaches_nothing_outside_its_frame(cx: &mut TestAppContext) {
     cx.update_window(window, |_, window, cx| window.click(target, cx))
         .unwrap();
     frames(cx, window);
-    assert_eq!(
-        host.refused().last().map(String::as_str),
-        Some("function 'save'")
-    );
+    assert_eq!(host.last_refused().as_deref(), Some("function 'save'"));
     assert!(shown(cx, window, "preview-status"));
     let status = cx.update(|cx| preview.read(cx).status(cx)).unwrap();
     assert!(
