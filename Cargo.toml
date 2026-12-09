@@ -46,7 +46,7 @@ conversation-model = { path = "../isonomic-chat/crates/conversation-model" }
 # The editor apps embed for documents, comments and composers.
 isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.5" }
 # Views: documents drawn as native components, for previews.
-views-gpui = { git = "https://github.com/isonomic-org/isonomic-views", tag = "v1.0.0-rc.3" }
+views-gpui = { git = "https://github.com/isonomic-org/isonomic-views", tag = "v1.0.0-rc.4" }
 # Grid: tables drawn and scrolled as native components, for data.
 grid-core = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.4" }
 grid-formats = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.4" }
