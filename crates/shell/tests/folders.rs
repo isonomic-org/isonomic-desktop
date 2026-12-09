@@ -8,7 +8,7 @@
 
 extern crate ui as gpui;
 
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::cell::Cell;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -36,9 +36,16 @@ use ui::{
 
 const FILES_APP: &str = "com.isonomic.folders-check";
 
-/// Mouse presses that reached the app's own view, across every test's
-/// windows: the probe for what the window lets the app see.
-static PRESSES: AtomicUsize = AtomicUsize::new(0);
+thread_local! {
+    /// Mouse presses that reached the app's own view on this test's thread
+    /// (each test drives its window on its own): the probe for what the
+    /// window lets the app see.
+    static PRESSES: Cell<usize> = const { Cell::new(0) };
+}
+
+fn presses() -> usize {
+    PRESSES.with(Cell::get)
+}
 
 /// The smallest app offered the files kit: a view that fills its tab and
 /// counts every mouse press dispatched through it.
@@ -51,7 +58,7 @@ impl Render for FilesApp {
             .test_support()
             .size_full()
             .capture_any_mouse_down(|_, _, _| {
-                PRESSES.fetch_add(1, Ordering::SeqCst);
+                PRESSES.with(|n| n.set(n.get() + 1));
             })
     }
 }
@@ -156,12 +163,14 @@ fn click(cx: &mut TestAppContext, window: AnyWindowHandle, id: &str) {
         window.click(id, cx);
     })
     .unwrap();
-    cx.run_until_parked();
 }
 
-/// Open the folders drawer and let it finish sliding in.
-fn show_drawer(cx: &mut TestAppContext, window: AnyWindowHandle) {
+/// Open the folders drawer, let it finish sliding in, and wait for the
+/// list it reads on opening.
+fn show_drawer(cx: &mut TestAppContext, window: AnyWindowHandle, folders: &Entity<Folders>) {
     click(cx, window, "folders-open");
+    // Nothing waits on the engine while the drawer slides in.
+    wait_until(cx, folders, |f| !f.is_busy());
     for _ in 0..30 {
         cx.executor().advance_clock(Duration::from_millis(50));
         cx.run_until_parked();
@@ -203,7 +212,7 @@ fn a_folder_is_linked_listed_and_unlinked(cx: &mut TestAppContext) {
     assert!(shown(cx, window, "folders-bar"));
 
     // The bar shows the list in a drawer.
-    show_drawer(cx, window);
+    show_drawer(cx, window, &folders);
     assert!(shown(cx, window, "folders-none"));
 
     // Linked for reading, and for changes that ask first.
@@ -232,15 +241,14 @@ fn a_folder_the_engine_will_not_link_is_said(cx: &mut TestAppContext) {
     let engine = engine();
     let (window, shell) = open(cx, engine.host.clone());
     let folders = opened(cx, window, &shell);
+    show_drawer(cx, window, &folders);
 
     // The engine's own scratch root as a whole is never linked: refused,
     // nothing recorded.
     let outside = engine.engine.permissions().scratch_root();
     folders.update(cx, |f, cx| f.link(outside, cx));
-    cx.run_until_parked();
     wait_until(cx, &folders, |f| !f.is_busy() && f.error().is_some());
     assert!(folders.read_with(cx, |f, _| f.listed().is_empty()));
-    show_drawer(cx, window);
     assert!(shown(cx, window, "folders-error"));
 }
 
@@ -265,30 +273,31 @@ fn the_folders_bar_and_drawer_are_the_windows_not_the_apps(cx: &mut TestAppConte
     let folders = opened(cx, window, &shell);
 
     // A press in the app's own view reaches it: the probe works.
-    let before = PRESSES.load(Ordering::SeqCst);
+    let before = presses();
     click(cx, window, "files-app");
-    assert_eq!(PRESSES.load(Ordering::SeqCst), before + 1);
+    assert_eq!(presses(), before + 1);
 
     // The bar and the drawer are outside the app's view, so a press there
     // is never the person acting in the app.
-    let before = PRESSES.load(Ordering::SeqCst);
-    show_drawer(cx, window);
+    let before = presses();
+    show_drawer(cx, window, &folders);
     click(cx, window, "folders-link");
+    cx.simulate_path_prompt_response(|_| None);
     cx.run_until_parked();
-    assert_eq!(PRESSES.load(Ordering::SeqCst), before);
+    assert_eq!(presses(), before);
     assert!(folders.read_with(cx, |f, _| f.error().is_none()));
 }
 
 #[ui::test]
-fn a_list_that_failed_can_be_tried_again(cx: &mut TestAppContext) {
+fn a_failed_list_can_be_tried_again(cx: &mut TestAppContext) {
     let engine = engine();
     let down = WireError::new(ErrorCode::Internal, "The engine is busy.");
     engine.engine.fail(Interface::Permissions, down);
     let (window, shell) = open(cx, engine.host.clone());
     let folders = opened(cx, window, &shell);
     assert!(folders.read_with(cx, |f, _| f.error().is_some()));
-    show_drawer(cx, window);
-    assert!(shown(cx, window, "folders-error"));
+    show_drawer(cx, window, &folders);
+    assert!(shown(cx, window, "folders-list-error"));
     assert!(shown(cx, window, "folders-retry"));
     assert!(!shown(cx, window, "folders-reading"));
 
@@ -296,4 +305,66 @@ fn a_list_that_failed_can_be_tried_again(cx: &mut TestAppContext) {
     click(cx, window, "folders-retry");
     wait_until(cx, &folders, |f| !f.is_busy() && f.error().is_none());
     assert!(shown(cx, window, "folders-none"));
+}
+
+#[ui::test]
+fn a_folder_picked_in_the_system_picker_is_linked_once(cx: &mut TestAppContext) {
+    let engine = engine();
+    let (window, shell) = open(cx, engine.host.clone());
+    let folders = opened(cx, window, &shell);
+    show_drawer(cx, window, &folders);
+
+    // One picker, however often the button is pressed while it is open.
+    click(cx, window, "folders-link");
+    assert!(cx.did_prompt_for_paths());
+    click(cx, window, "folders-link");
+    let picked = engine.engine.permissions().scratch_root().join("Picked");
+    let answer = picked.clone();
+    cx.simulate_path_prompt_response(move |options| {
+        assert!(options.directories && !options.files && !options.multiple);
+        Some(vec![answer])
+    });
+    wait_until(cx, &folders, |f| !f.is_busy() && f.listed().len() == 1);
+    assert!(!cx.did_prompt_for_paths());
+    assert_eq!(shell_calls(&engine, "permissions.grant"), 1);
+    assert_eq!(
+        folders.read_with(cx, |f, _| f.listed()[0].name.clone()),
+        "Picked"
+    );
+}
+
+#[ui::test]
+fn a_cancelled_picker_links_nothing_and_opens_again(cx: &mut TestAppContext) {
+    let engine = engine();
+    let (window, shell) = open(cx, engine.host.clone());
+    let folders = opened(cx, window, &shell);
+    show_drawer(cx, window, &folders);
+
+    click(cx, window, "folders-link");
+    cx.simulate_path_prompt_response(|_| None);
+    cx.run_until_parked();
+    assert_eq!(shell_calls(&engine, "permissions.grant"), 0);
+    assert!(folders.read_with(cx, |f, _| f.error().is_none()));
+
+    click(cx, window, "folders-link");
+    assert!(cx.did_prompt_for_paths());
+    cx.simulate_path_prompt_response(|_| None);
+    cx.run_until_parked();
+}
+
+#[ui::test]
+fn a_folder_picked_during_a_list_is_linked_after_it(cx: &mut TestAppContext) {
+    let engine = engine();
+    let (window, shell) = open(cx, engine.host.clone());
+    let folders = opened(cx, window, &shell);
+
+    // A list is under way when the pick arrives: the folder waits for it.
+    let root = engine.engine.permissions().scratch_root();
+    folders.update(cx, |f, cx| {
+        f.refresh(cx);
+        assert!(f.is_busy());
+        f.link(root.join("Later"), cx);
+    });
+    wait_until(cx, &folders, |f| !f.is_busy() && f.listed().len() == 1);
+    assert_eq!(shell_calls(&engine, "permissions.grant"), 1);
 }

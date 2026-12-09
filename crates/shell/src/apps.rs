@@ -423,9 +423,7 @@ fn folders_bar(
                 .icon(Icon::new(IconName::Folder))
                 .label(label)
                 .on_click(move |_, window, cx| {
-                    // Read again on every open: the engine sends no word
-                    // when a folder becomes unreachable or is dropped.
-                    folders.update(cx, |folders, cx| folders.refresh(cx));
+                    folders.update(cx, |folders, cx| folders.opened(cx));
                     let (folders, title) = (folders.clone(), title.clone());
                     window.open_drawer(cx, move |drawer, _, _| {
                         drawer.title(title.clone()).child(folders.clone())

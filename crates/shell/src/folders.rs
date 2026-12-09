@@ -8,8 +8,8 @@
 //! `permissions.revoke` are the shell's alone): the person picks a folder
 //! in the system's folder picker, and the window links it to the app for
 //! reading and for changes that ask first. The list is the engine's
-//! (`permissions.list`), read again after every change, so it always shows
-//! what the engine holds. Each "ask first" prompt is the app's own: it
+//! (`permissions.list`), read again each time the person opens it and after
+//! every change. Each "ask first" prompt is the app's own: it
 //! shows the engine's approval in its conversation.
 
 use std::path::{Path, PathBuf};
@@ -68,7 +68,8 @@ pub struct Folders {
     pending: Option<PathBuf>,
     /// Why the last list failed; cleared by the next list that arrives.
     list_error: Option<String>,
-    /// Why the last link, unlink or picker failed; cleared by the next one.
+    /// Why the last link, unlink or picker failed; cleared when the person
+    /// opens the list or the picker again, or starts another change.
     change_error: Option<String>,
 }
 
@@ -134,12 +135,22 @@ impl Folders {
         cx.notify();
     }
 
+    /// The person opened the list: say only what is still true, and read
+    /// it again (the engine sends no word when a folder becomes
+    /// unreachable or is dropped).
+    pub fn opened(&mut self, cx: &mut Context<Self>) {
+        self.change_error = None;
+        self.refresh(cx);
+        cx.notify();
+    }
+
     /// "Link a folder…": ask the person which folder, then link it.
     pub fn choose(&mut self, cx: &mut Context<Self>) {
         if self.picking {
             return;
         }
         self.picking = true;
+        self.change_error = None;
         let asked = cx.prompt_for_paths(PathPromptOptions {
             files: false,
             directories: true,
@@ -294,22 +305,25 @@ impl Render for Folders {
                     self.name
                 ))),
         );
-        if let Some(error) = self.error() {
-            body = body.child(
-                div()
-                    .id("folders-error")
-                    .test_support()
-                    .child(Alert::error("folders-error-alert", error.to_string())),
-            );
+        for (id, alert, error) in [
+            ("folders-error", "folders-error-alert", &self.change_error),
+            (
+                "folders-list-error",
+                "folders-list-error-alert",
+                &self.list_error,
+            ),
+        ] {
+            if let Some(error) = error {
+                body = body.child(
+                    div()
+                        .id(id)
+                        .test_support()
+                        .child(Alert::error(alert, error.clone())),
+                );
+            }
         }
         body = match &self.listed {
-            None if !self.busy => body.child(
-                h_flex().child(
-                    Button::new("folders-retry")
-                        .label("Try again")
-                        .on_click(cx.listener(|view, _, _, cx| view.refresh(cx))),
-                ),
-            ),
+            None if !self.busy => body,
             None => body.child(
                 h_flex()
                     .id("folders-reading")
@@ -331,12 +345,20 @@ impl Render for Folders {
                 body.child(v_flex().id("folders-list").test_support().children(rows))
             }
         };
+        if self.list_error.is_some() && !self.busy {
+            body = body.child(
+                h_flex().child(
+                    Button::new("folders-retry")
+                        .label("Try again")
+                        .on_click(cx.listener(|view, _, _, cx| view.refresh(cx))),
+                ),
+            );
+        }
         body.child(
             h_flex().child(
                 Button::new("folders-link")
                     .primary()
                     .label("Link a folder\u{2026}")
-                    .loading(self.busy)
                     .disabled(self.busy || self.picking)
                     .on_click(cx.listener(|view, _, _, cx| view.choose(cx))),
             ),
