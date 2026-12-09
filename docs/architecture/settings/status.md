@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-09 · The recovery kit's row shows the engine's kit status (desktop #97, gap 5)
+
+- **What:** in Keys & recovery, the Recovery kit row's line and status come from the engine (`identity.kit_status`, `shell::settings::kit`) instead of the sample: "Saved" and the day it was saved; "Not saved", with the day the words were shown if they were; "Checking" until the engine answers; "Unknown" and the reason, in the window's words for engine errors, if it can't. Asked while the engine starts, it waits for it; with no engine running the row stays on "Checking" (or on the last known status). The window asks each time Settings is shown (`Shell::offer_kit_status`), without blocking the window. Every other row keeps its sample.
+- **Deviation recorded:** the day is the UTC day, not the Mac's own time zone. A known status stays on show while it is asked again, and only the newest ask fills the row. The page's own search still matches the row's sample line, not the engine's.
+- **Not connected:** the row's View button and "Regenerate recovery kit" still say "This is not connected yet."; restoring from a kit is still to do (#97).
+- **Checked.** `crates/shell/tests/kit_status.rs`: a saved kit reads "Saved Dec 3, 2026"; a kit never saved reads "Not saved yet"; an engine that can't answer reads "Unknown" with its reason; no other row changes; the window asks again each time Settings is shown; an older answer that comes last does not replace a newer one. Unit tests: days read as the calendar does, a leap day and a year's last second included.
+
 ## 2026-11-27 · Every page, tab, sub-page and dialog of Settings
 
 - **Built.** The 35 pages of the design, their 21 tabs and sub-pages and 61 dialogs, drawn from `assets/settings` by `shell::settings` with Isonomic UI's components only (`spec.md`). Light and dark.

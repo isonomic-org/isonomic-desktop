@@ -12,6 +12,7 @@ mod controls;
 mod dialog;
 mod figures;
 pub mod host;
+pub mod kit;
 mod marks;
 mod page;
 mod row;
@@ -61,6 +62,10 @@ pub struct Settings {
     /// The sidebar's search.
     search: Entity<InputState>,
     scroll: ScrollHandle,
+    /// The recovery kit's row, once Settings follows the engine.
+    kit: Option<kit::KitRow>,
+    /// The kit's status still being asked for; replacing it drops it.
+    kit_ask: Option<ui::Task<()>>,
 }
 
 impl Settings {
@@ -95,6 +100,8 @@ impl Settings {
             sliders: HashMap::new(),
             search,
             scroll: ScrollHandle::new(),
+            kit: None,
+            kit_ask: None,
         }
     }
 
