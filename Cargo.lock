@@ -1526,6 +1526,9 @@ dependencies = [
 name = "desktop-ui"
 version = "0.9.0"
 dependencies = [
+ "grid-core",
+ "grid-formats",
+ "grid-gpui",
  "isonomic-app",
  "isonomic-editor",
  "views-gpui",
@@ -3355,6 +3358,58 @@ checksum = "e20f99e46474f56bd905c56e817ebddcf377a611f94c53ac4649e4d3fa3c0cd0"
 dependencies = [
  "arraydeque",
  "smallvec",
+]
+
+[[package]]
+name = "grid-core"
+version = "1.0.0-rc.2"
+source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.2#2945b7770371abed93c2d9d6543d3d80c118a8dc"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "grid-formats"
+version = "1.0.0-rc.2"
+source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.2#2945b7770371abed93c2d9d6543d3d80c118a8dc"
+dependencies = [
+ "grid-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "grid-gpui"
+version = "1.0.0-rc.2"
+source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.2#2945b7770371abed93c2d9d6543d3d80c118a8dc"
+dependencies = [
+ "grid-core",
+ "grid-formats",
+ "grid-interact",
+ "grid-layout",
+ "grid-query",
+ "ui 1.0.0-rc.2",
+]
+
+[[package]]
+name = "grid-interact"
+version = "1.0.0-rc.2"
+source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.2#2945b7770371abed93c2d9d6543d3d80c118a8dc"
+dependencies = [
+ "grid-core",
+]
+
+[[package]]
+name = "grid-layout"
+version = "1.0.0-rc.2"
+source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.2#2945b7770371abed93c2d9d6543d3d80c118a8dc"
+
+[[package]]
+name = "grid-query"
+version = "1.0.0-rc.2"
+source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.2#2945b7770371abed93c2d9d6543d3d80c118a8dc"
+dependencies = [
+ "grid-core",
 ]
 
 [[package]]
@@ -8411,6 +8466,14 @@ name = "ui"
 version = "0.0.1"
 dependencies = [
  "isonomic-app",
+]
+
+[[package]]
+name = "ui"
+version = "1.0.0-rc.2"
+source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.2#2945b7770371abed93c2d9d6543d3d80c118a8dc"
+dependencies = [
+ "isonomic-ui",
 ]
 
 [[package]]

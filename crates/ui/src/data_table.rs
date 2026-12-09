@@ -1,0 +1,214 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A table of results: rows drawn with the grid, read only, in a frame
+//! with a title.
+//!
+//! Anything that shows tabular data (a file, the answer to a query, a
+//! table an assistant made) puts it in a [`DataTable`]. The person can
+//! scroll, select, sort, filter, search and copy; nothing they do changes
+//! the data. Tables are made off the foreground thread with
+//! [`read_delimited`] or [`read_only`], since a large file takes a while
+//! to read.
+
+use grid_core::{Limits, Table};
+use grid_gpui::{GridEvent, GridState, GridView};
+use isonomic_app::ui::{
+    component::{h_flex, label::Label, v_flex, ActiveTheme as _, StyledExt as _},
+    div, App, AppContext as _, Context, Entity, Global, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, SharedString, Styled as _, Subscription, TestSupportExt as _,
+    Window,
+};
+
+/// The most bytes of delimited text [`read_delimited`] takes.
+pub const MAX_TEXT_BYTES: usize = 64 << 20;
+
+/// The field separator for a file, by its extension: a tab for `tsv` and
+/// `tab`, a comma otherwise.
+pub fn delimiter_for(path: &std::path::Path) -> char {
+    match path.extension().and_then(|e| e.to_str()) {
+        Some(ext) if ext.eq_ignore_ascii_case("tsv") || ext.eq_ignore_ascii_case("tab") => '\t',
+        _ => ',',
+    }
+}
+
+/// Delimited text with a header line, as a read-only table. The types of
+/// the columns are inferred. Says what is wrong with text that is too
+/// long or does not make a table.
+pub fn read_delimited(text: &str, delimiter: char) -> Result<Table, String> {
+    if text.len() > MAX_TEXT_BYTES {
+        return Err(format!(
+            "it is longer than a table may be ({MAX_TEXT_BYTES} bytes)"
+        ));
+    }
+    let table = grid_formats::import_delimited(text, delimiter, Limits::default())
+        .map_err(|e| e.to_string())?;
+    read_only(table)
+}
+
+/// The same rows and columns, with every column read only.
+pub fn read_only(table: Table) -> Result<Table, String> {
+    if table.specs().iter().all(|spec| !spec.editable) {
+        return Ok(table);
+    }
+    let specs = table
+        .specs()
+        .iter()
+        .map(|spec| spec.clone().read_only(true))
+        .collect();
+    let mut out = Table::try_new(specs).map_err(|e| e.to_string())?;
+    for row in 0..table.len() {
+        out.push(&table.row(row)).map_err(|e| e.to_string())?;
+    }
+    Ok(out)
+}
+
+/// The grid's keys are bound once per app.
+struct KeysBound;
+
+impl Global for KeysBound {}
+
+fn bind_keys(cx: &mut App) {
+    if !cx.has_global::<KeysBound>() {
+        grid_gpui::init(cx);
+        cx.set_global(KeysBound);
+    }
+}
+
+/// A read-only table under a title, with a line for what the grid last
+/// refused or said.
+pub struct DataTable {
+    title: SharedString,
+    state: Entity<GridState>,
+    grid: Entity<GridView>,
+    notice: Option<SharedString>,
+    _events: Subscription,
+}
+
+impl DataTable {
+    /// `table` under `title`. Columns that take edits are made read only.
+    pub fn new(title: impl Into<SharedString>, table: Table, cx: &mut Context<Self>) -> DataTable {
+        bind_keys(cx);
+        let (state, grid, events) = Self::make_grid(table, cx);
+        DataTable {
+            title: title.into(),
+            state,
+            grid,
+            notice: None,
+            _events: events,
+        }
+    }
+
+    fn make_grid(
+        table: Table,
+        cx: &mut Context<Self>,
+    ) -> (Entity<GridState>, Entity<GridView>, Subscription) {
+        let table = match read_only(table) {
+            Ok(table) => table,
+            // Only a table past its own limits fails to copy; show none.
+            Err(_) => Table::new(Vec::new()),
+        };
+        let state = cx.new(|cx| GridState::new(table, cx));
+        let grid = cx.new(|cx| GridView::new(state.clone(), cx));
+        let events = cx.subscribe(&state, |this, _, event: &GridEvent, cx| match event {
+            GridEvent::Refused(why) | GridEvent::Notice(why) => {
+                this.notice = Some(why.clone().into());
+                cx.notify();
+            }
+            GridEvent::Changed | GridEvent::SelectionChanged | GridEvent::ColumnsChanged => {}
+        });
+        (state, grid, events)
+    }
+
+    /// Show another table under `title`, from its first cell.
+    pub fn set_table(
+        &mut self,
+        title: impl Into<SharedString>,
+        table: Table,
+        cx: &mut Context<Self>,
+    ) {
+        let (state, grid, events) = Self::make_grid(table, cx);
+        self.title = title.into();
+        self.state = state;
+        self.grid = grid;
+        self.notice = None;
+        self._events = events;
+        cx.notify();
+    }
+
+    /// Show no table under `title`, and say why on the line under it.
+    pub fn set_problem(
+        &mut self,
+        title: impl Into<SharedString>,
+        why: impl Into<SharedString>,
+        cx: &mut Context<Self>,
+    ) {
+        self.set_table(title, Table::new(Vec::new()), cx);
+        self.notice = Some(why.into());
+    }
+
+    pub fn title(&self) -> &SharedString {
+        &self.title
+    }
+
+    /// The grid's state: its rows, query and selection.
+    pub fn state(&self) -> &Entity<GridState> {
+        &self.state
+    }
+
+    /// The element that draws the grid.
+    pub fn grid(&self) -> &Entity<GridView> {
+        &self.grid
+    }
+
+    /// What the grid last refused or said, until another table is shown.
+    pub fn notice(&self) -> Option<&SharedString> {
+        self.notice.as_ref()
+    }
+}
+
+impl Render for DataTable {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        let header = h_flex()
+            .id("data-table-header")
+            .test_support()
+            .gap_2()
+            .px_4()
+            .py_2()
+            .border_b_1()
+            .border_color(theme.border)
+            .child(Label::new(self.title.clone()).font_semibold())
+            .child(Label::new("Read only").text_color(theme.muted_foreground));
+        let notice = self.notice.clone().map(|line| {
+            div()
+                .id("data-table-notice")
+                .test_support()
+                .px_4()
+                .py_2()
+                .border_t_1()
+                .border_color(theme.border)
+                .child(Label::new(line).text_color(theme.muted_foreground))
+        });
+        v_flex()
+            .id("data-table")
+            .test_support()
+            .size_full()
+            .overflow_hidden()
+            .border_1()
+            .border_color(theme.border)
+            .rounded(theme.radius)
+            .bg(theme.background)
+            .child(header)
+            .child(
+                div()
+                    .id("data-table-grid")
+                    .test_support()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_hidden()
+                    .child(self.grid.clone()),
+            )
+            .children(notice)
+    }
+}

@@ -17,3 +17,7 @@ isonomic-app = { workspace = true, features = ["extra"] }
 isonomic-editor.workspace = true
 # Views, for previews of view documents.
 views-gpui.workspace = true
+# Grid, for tables of data.
+grid-core.workspace = true
+grid-formats.workspace = true
+grid-gpui.workspace = true
