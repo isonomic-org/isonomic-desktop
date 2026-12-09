@@ -85,9 +85,6 @@ pub fn read_only(table: Table) -> Result<ReadOnly, String> {
     Ok(ReadOnly(out))
 }
 
-/// Said when the grid let a change through and it was put back.
-pub const READ_ONLY_NOTICE: &str = "This table is read only. Nothing was changed.";
-
 /// The grid's keys are bound once per app.
 struct KeysBound;
 
@@ -134,36 +131,10 @@ impl DataTable {
     ) -> (Entity<GridState>, Entity<GridView>, Subscription) {
         let state = cx.new(|cx| GridState::new(table.0, cx));
         let grid = cx.new(|cx| GridView::new(state.clone(), cx));
-        let events = cx.subscribe(&state, |this, state, event: &GridEvent, cx| match event {
+        let events = cx.subscribe(&state, |this, _, event: &GridEvent, cx| match event {
             GridEvent::Refused(why) | GridEvent::Notice(why) => {
                 this.notice = Some(why.clone().into());
                 cx.notify();
-            }
-            // Read-only columns refuse edits to cells, but some actions
-            // can still add rows (a paste past the last row). Whatever got
-            // through is put back: nothing is ever meant to be on the undo
-            // list, so all of it is undone.
-            GridEvent::Changed => {
-                let put_back = state.update(cx, |state, cx| {
-                    let changes = state.take_changes();
-                    if changes.is_empty() {
-                        return false;
-                    }
-                    // A step holds one change or more, so this many undos
-                    // are enough; an undo the grid refuses does not loop.
-                    for _ in 0..changes.len() {
-                        if !state.can_undo() {
-                            break;
-                        }
-                        state.undo(cx);
-                    }
-                    state.take_changes();
-                    true
-                });
-                if put_back {
-                    this.notice = Some(READ_ONLY_NOTICE.into());
-                    cx.notify();
-                }
             }
             _ => {}
         });

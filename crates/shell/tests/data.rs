@@ -15,7 +15,10 @@ use shell::data::{DATA_TAB, SAMPLE};
 use shell::logs::LogSource;
 use shell::Shell;
 use tokio::sync::watch;
-use ui::data_table::{read_delimited, DataTable, READ_ONLY_NOTICE};
+use ui::data_table::{read_delimited, DataTable};
+
+/// What the grid says when it refuses a change to a read-only table.
+const READ_ONLY: &str = "the table is read-only";
 use ui::grid::interact::Cell;
 use ui::grid::{GridState, GridView};
 use ui::test::TestWindowExt as _;
@@ -299,7 +302,11 @@ fn nothing_the_person_does_changes_the_table(cx: &mut TestAppContext) {
     assert_eq!(state.update(cx, |s, _| s.row_count()), last + 1);
     assert!(shown(cx, window, "data-table-notice"));
 
-    // A paste that added rows is put back, and said.
+    // A paste past the last row is refused, and said: on a fresh table,
+    // so nothing else said it first.
+    let data = self::data(cx, window, &shell, "Orders", read_delimited(SAMPLE, ','));
+    let (_, state) = grid(cx, &data);
+    assert!(cx.update(|cx| data.read(cx).notice().is_none()));
     state.update(cx, |s, cx| {
         let last = s.row_count() - 1;
         s.click(
@@ -315,9 +322,9 @@ fn nothing_the_person_does_changes_the_table(cx: &mut TestAppContext) {
     });
     frames(cx, window);
     assert_eq!(contents(cx, &state), before);
+    assert!(state.update(cx, |s, _| s.take_changes()).is_empty());
     let notice = cx.update(|cx| data.read(cx).notice().map(|n| n.to_string()));
-    // At this Grid release the paste gets through and the table puts it back.
-    assert_eq!(notice.as_deref(), Some(READ_ONLY_NOTICE));
+    assert_eq!(notice.as_deref(), Some(READ_ONLY));
 }
 
 #[ui::test]
