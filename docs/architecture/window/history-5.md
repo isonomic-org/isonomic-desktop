@@ -28,7 +28,7 @@ Moved from `status.md` on 2026-11-18. Newest first. Older still: `history-4.md`.
 
 ## 2026-11-18 · Onboarding's third screen, "Before you continue"
 
-- **Design:** "Onboarding 0.4", "03 · Disclosures and acceptance" (Isonomic Desktop, node 372:1677). Its sizes and timings are `ui::onboarding::terms`; its logic is `shell::onboarding::terms`, its drawing `terms_view`.
+- **Screen:** "Disclosures and acceptance". Its sizes and timings are `ui::onboarding::terms`; its logic is `shell::onboarding::terms`, its drawing `terms_view`.
 - **From "Start new account":** that button leaves to the right and "Recover your account" drops out of the window, with the title. The laptop turns over on its way to the sidebar and lands on its picture at 300 wide. The content slides in from the right, the stepper comes up from the bottom edge, and the clipboard and then the pen turn over on their way in from the right. Then the dotted line comes out dot by dot and a pulse runs down it from the laptop to the clipboard for as long as the screen is up.
 - **The clipboard and the pen are 3D** (`onboarding/props.rs`): the 3D repository's models, drawn by `device3d` like the laptop, the clipboard from above and the pen from the side, leaning. They rest as their last drawn frame; there is no finished picture to land on. The pen is the Anud pen, so it differs from the pen drawn in the design.
 - **The content:** the header, the risk disclosure (scrolls; set in the bundled serif, whose heaviest weight is Medium, so the clause leads are Medium where the design has SemiBold) and the footer.
@@ -41,17 +41,17 @@ Moved from `status.md` on 2026-11-18. Newest first. Older still: `history-4.md`.
 
 ## 2026-11-18 · Onboarding is its own window; its first two screens
 
-- **Design:** "Onboarding 0.4", "01 · App launch" and "02 · Get started" (Isonomic Desktop, nodes 372:1247 and 448:4).
+- **Screens:** the app launch and "Get started".
 - **The mark's sound:** the brand's recording (`assets/onboarding/isonomic-logo-sound.wav`, 4.2 s) plays with the mark's intro only: it starts with the intro and fades out over 0.25 s so it is silent as the mark leaves the centre (1.75 s; the recording's own tail runs to 4.2 s). It plays through the system's sound player on macOS (`onboarding/sound.rs`). Other systems and the tests' windows are silent. Nothing is re-timed to it.
 - **A window apart from the app's** (`shell::onboarding`): fixed at 1280 × 800, all page, rounded corners, no title bar, and nothing to close, shrink or grow it by. The page itself drags it. A new person sees it first; the app's window opens when they choose "Start new account". A self-check goes straight to the app's window.
 - **One motion, from one clock:** the mark plays the brand intro in the centre (drawn natively from the brand file's keyframes, `ui::logo`), turns once and shrinks into its corner; the laptop somersaults up from the bottom edge as its display lights; the title and the two buttons come up from the bottom edge in turn.
 - **The laptop is 3D while it moves** (`crates/device3d`, new): the 13-inch MacBook Pro's model from the 3D repository, drawn on the processor a frame at a time off the foreground thread, by the stills' own camera, so the landed laptop lines up with the design's picture, which then fades in over it. Half detail while it turns fast, full as it lands; 75 to 132 frames in the 1.5 s flight on the Intel Mac.
 - **Places, sizes, colours and timings** are in `ui::onboarding`; assets in `assets/onboarding/`.
 - **Deviations:**
-  - Every timing after the brand intro is ours: the design has two still frames and Omar's description of the motion.
+  - Every timing after the brand intro is ours: the design has two still pictures and a description of the motion.
   - "Recover your account" does nothing yet: its screens aren't built. "Start new account" opens the app's window on the earlier first run.
   - Light only; the 2020 13-inch model for every Mac, as the design draws it.
-- **Checked:** on the Intel Mac in a test build on a throwaway Capsule: the settled window beside the design's frame, and frames of the motion captured from the window.
+- **Checked:** on the Intel Mac in a test build on a throwaway Capsule: the settled window and frames of the motion captured from the window.
 
 ## 2026-11-16 · SDK a6276aa and Chat 60b8fbd: the quiet composer
 
@@ -87,7 +87,7 @@ Moved from `status.md` on 2026-11-18. Newest first. Older still: `history-4.md`.
 
 ## 2026-11-16 · The wordmark in the sans: the brand rule
 
-- **The rule (Omar):** no serif wordmark. "Isonomic" is set in the sans, Regular, and a product word after it in the sans, Light.
+- **The rule:** no serif wordmark. "Isonomic" is set in the sans, Regular, and a product word after it in the sans, Light.
 - **First run** now draws Isonomic UI's `Wordmark` component (`ui::extra::wordmark::Wordmark::new()`), at 20 px (`tokens::wordmark_size`). The window no longer names the serif anywhere.
 - **Nowhere else** does the window draw the name. The window title and the Isonomic menu are the system's own text.
 - **`crates/ui`** re-exports the SDK's `extra` (`isonomic-app` with the `extra` feature).

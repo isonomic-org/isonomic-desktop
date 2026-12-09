@@ -8,7 +8,7 @@ Newest first. Moved from `status.md` to keep each file under 20 KB; new entries 
 - **Search.** `Shell::search` asks every loaded app's `search` and returns the hits in rail order, each naming its app. Unloaded apps aren't asked, because they have nothing built to answer with.
 - Tested with the SDK's hello-app against the testkit: a link before the app is built selects it and arrives once it's built, an unknown app's link isn't handled, and search returns the app's hit (`crates/shell/tests/apps.rs`). The plist test checks the scheme.
 - **Not built:** a search box. Screens wait on Isonomic UI's QA, so search is reachable from code only, for now.
-- **Not checked on a Mac:** opening an `isonomic://` link from another app. The one-command check is in the Worker reports.
+- **Not checked on a Mac:** opening an `isonomic://` link from another app. It needs a one-command check on a Mac.
 
 ## 2026-11-15 (late) · Agent sessions: SDK 21ed50d
 
@@ -67,7 +67,7 @@ Newest first. Moved from `status.md` to keep each file under 20 KB; new entries 
 - App settings are kept in memory (`MemorySettings`) until the engine stores settings: they are lost on quit.
 - Not yet routed: deep links and global search to `open_link`/`search`, and unloading tabs under the hardware profile's cap (`on_unload`). The SDK hooks are there; the window has no deep-link handler, search box or profile cap yet.
 - Monograms stand in for app icons on the rail, as for Home.
-- Isonomic Chat has no crate yet (its repo holds only a README). Requested in isonomic-chat (see the "Worker reports" issue for the link).
+- Isonomic Chat has no crate yet (its repo holds only a README). Requested in isonomic-chat.
 
 ## 2026-11-15 (evening) · Pins: SDK 7c488c2, Isonomic UI 4c912f6
 
@@ -96,7 +96,7 @@ Newest first. Moved from `status.md` to keep each file under 20 KB; new entries 
 
 **Found on the way, fixed in the engine:** with the default Capsule directory the cache never started, because its config split "Application Support" in two (#22); and a killed engine's services kept running and blocked the next engine's (#23). The new logs view showed the cache's config error.
 
-**Not checked by hand:** a real logout and login (simulated with `launchctl`), and clicking the Start at Login item (the status item is out of reach of the tools I can drive; the agent behind it is unit-tested). Omar: please log out and in once, and toggle the item off and on.
+**Not checked by hand:** a real logout and login (simulated with `launchctl`), and clicking the Start at Login item (the status item cannot be driven from a test; the login agent behind it is unit-tested). Still to do on a Mac: log out and in once, and toggle the item off and on.
 
 **Deviations**
 

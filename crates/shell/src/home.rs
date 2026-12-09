@@ -1,8 +1,9 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The Home tab: every service's live state. Clicking a service opens its
-//! logs; Back returns to the list.
+//! The Home tab: search across the loaded apps (`search`), and every
+//! service's live state. Clicking a service opens its logs; Back returns
+//! to the list.
 //!
 //! The tab holds the latest `Live` value and redraws when the engine link's
 //! watch changes. It never polls and never calls the engine while drawing.
@@ -30,6 +31,7 @@ use ui::{
 
 use crate::logs::{LogSource, LogsView};
 use crate::problems::{self, ProblemReports};
+use crate::search::Search;
 
 pub struct HomeTab {
     live: Live,
@@ -43,6 +45,8 @@ pub struct HomeTab {
     notices: Vec<(SharedString, String)>,
     /// The "Problem reports" setting, once the window has its reports.
     reports: Option<Entity<ProblemReports>>,
+    /// The search field, with the apps' answers under it.
+    search: Option<Entity<Search>>,
 }
 
 /// Wire name of a state, used in element ids.
@@ -124,7 +128,27 @@ impl HomeTab {
             problem: None,
             notices: Vec::new(),
             reports: None,
+            search: None,
         }
+    }
+
+    /// Show the search field at the top of Home.
+    pub fn with_search(mut self, search: Entity<Search>) -> Self {
+        self.search = Some(search);
+        self
+    }
+
+    /// Home is on screen again: the apps loaded or unloaded meanwhile may
+    /// answer differently, so its search is asked again.
+    pub fn shown(&mut self, cx: &mut Context<Self>) {
+        if let Some(search) = &self.search {
+            search.update(cx, |search, cx| search.refresh(cx));
+        }
+    }
+
+    /// The search field, if Home has one.
+    pub fn search(&self) -> Option<&Entity<Search>> {
+        self.search.as_ref()
     }
 
     /// Show the "Problem reports" setting, and redraw when it changes.
@@ -312,6 +336,7 @@ impl Render for HomeTab {
             .gap_4()
             .overflow_y_scroll()
             .child(Label::new("Home").text_xl().font_semibold())
+            .children(self.search.clone())
             .child(headline.child(headline_text(&self.live, self.problem().is_some())))
             .children((!self.notices.is_empty()).then(|| {
                 v_flex().id("home-notice").test_support().gap_2().children(

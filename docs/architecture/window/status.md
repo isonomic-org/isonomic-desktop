@@ -11,6 +11,12 @@ Older entries: `history-9.md`, then `history-8.md`, then `history-7.md`, then `h
 - **Deviation recorded:** `UI_REF` here overrides the SDK's until the SDK moves to 60d3866 or later; then `UI_REF` here goes and the SDK's pin applies again. The release workflow's manifest test now also accepts HTTPS addresses, which need no key.
 - **Checked.** The workspace builds, passes clippy and its tests with the editor in the build. **Not checked:** the editor on screen in the window; nothing shows one yet.
 
+## 2026-12-09 · Home has a search field across the loaded apps (desktop #97, gap 6)
+
+- **What:** `shell::search::Search`, at the top of Home: a field, and under it each loaded app's answers to `Shell::search`, asked again at every change and whenever Home comes back on screen (apps load and unload while it is away). A hit shows its title and its second line; picking it hands its link to `Shell::open_link`, which selects that app and opens the hit there; a link that names no mounted app opens the app that gave the hit. An empty field lists nothing; a search with no answers says "Nothing found for …".
+- **Deviation recorded:** only loaded apps are asked (as `Shell::search` already did): an app not opened since launch, or unloaded, answers nothing until it is opened. Chat at the current `CHAT_REF` answers no search yet, so today only apps that answer show hits.
+- **Checked.** `crates/shell/tests/search.rs`, all through the field: typed before any app is loaded it says nothing was found; once the SDK's smallest app is loaded, Home coming back lists its one matching hit for the same words; picking it selects that app and opens the hit's link there; the field emptied by hand lists nothing. **Not tested:** an app unloaded by the cap, and a link that names no mounted app. Hits are asked again only when the field changes or Home comes back, not while Home stays on screen.
+
 ## 2026-12-08 · The self-check goes on where the window cannot be rendered to an image (desktop #100)
 
 - **What:** `self_check::screens::renders` asks once per run whether the window can be rendered to an image. Only the platform's own "not implemented" answer counts as cannot; any other rendering error is still a failure of the step that renders. Where it cannot, the check build's icon step says `icons: drawing skipped: …` and the self-check goes on to the prompt, Stop, Continue and key steps; the full pass says `full pass; no screenshots: …` once at its start and then takes none, instead of a line for every screenshot.

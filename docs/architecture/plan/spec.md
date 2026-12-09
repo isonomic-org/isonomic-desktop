@@ -16,7 +16,7 @@ Spec sections 13 to 15.
 
 Signing, updates and the app catalog's on-chain checks follow M6. No milestone starts until the previous gate passes.
 
-## The Milestone 0 gate, on Omar's Mac
+## The Milestone 0 gate, on the test Mac
 
 1. Launching the app shows the window with the rail and the database reported healthy.
 2. Force-killing the database process makes it restart on its own, and the window shows degraded then healthy without being touched.

@@ -147,11 +147,11 @@ mod tests {
     const TRACE: &str = "   0: std::backtrace::Backtrace::force_capture
              at /rustc/abc/library/std/src/backtrace.rs:312:13
    1: reports::panic::from_panic
-             at /Users/omar/Code/isonomic-desktop/crates/reports/src/panic.rs:70:21
+             at /Users/someone/Code/isonomic-desktop/crates/reports/src/panic.rs:70:21
    2: <isonomic_chat::shell::ChatShell as gpui::Render>::render
-             at /Users/omar/Code/isonomic-chat/crates/chat/src/shell/mod.rs:212:9
+             at /Users/someone/Code/isonomic-chat/crates/chat/src/shell/mod.rs:212:9
    3: shell::Shell::render
-             at /Users/omar/Code/isonomic-desktop/crates/shell/src/lib.rs:400:5";
+             at /Users/someone/Code/isonomic-desktop/crates/shell/src/lib.rs:400:5";
 
     /// The panic hook is one per process: tests that set it take turns.
     static HOOK: Mutex<()> = Mutex::new(());

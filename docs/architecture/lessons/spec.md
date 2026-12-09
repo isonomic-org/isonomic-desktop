@@ -24,10 +24,10 @@ Spec section 1. Treat every line as a rule.
 
 | Lesson | Rule |
 | --- | --- |
-| The loop that caught real bugs: the agent writes and merges, the owner runs one command on his Mac and pastes the output | Every milestone ends with one command that prints a self-describing report. The app logs one line per service at startup saying where it resolved and how long it took |
+| Real bugs showed up when the app ran on a real Mac | Every milestone ends with one command that prints a self-describing report. The app logs one line per service at startup saying where it resolved and how long it took |
 | CI was the only compiler for a long time | CI must compile and test everything, including a macOS job. Anything verifiable off-Mac (the whole engine) is verified before pushing |
-| Large files could not be written through the agent's write path | Keep source files and docs under 20 KB. Split by responsibility |
-| Agents could not edit workflow files | CI lives in one shared workflow set up once; repos only call it |
+| Large files were hard to change safely | Keep source files and docs under 20 KB. Split by responsibility |
+| Copies of workflows drifted apart | CI lives in one shared workflow set up once; repos only call it |
 | Spec and status drifted when kept in one file | Each area has a spec and a separate status file, newest first |
 | Phase gates only work if they are hard | Each milestone has one gate test. No starting the next until it passes |
 

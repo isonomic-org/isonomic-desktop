@@ -1,6 +1,6 @@
 # Settings: spec
 
-The design is Isonomic Desktop, "Settings 0.3": 35 pages in four sections (Personal, Engine, Integrations, Coding), their tabs and sub-pages, and the dialogs they open. This area builds every one of them in the window.
+Settings has 35 pages in four sections (Personal, Engine, Integrations, Coding), their tabs and sub-pages, and the dialogs they open. This area builds every one of them in the window.
 
 ## Where it is
 

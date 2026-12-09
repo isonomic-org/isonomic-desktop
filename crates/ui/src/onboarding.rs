@@ -1,9 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Sizes, places, colours and timings of the onboarding window, from the
-//! design ("Onboarding 0.4": "01 · App launch" and "02 · Get started"; the
-//! third screen's are in `terms`).
+//! Sizes, places, colours and timings of the onboarding window's launch
+//! and "Get started" screens (the third screen's are in `terms`).
 //! Places are in the window's own 1280 × 800, from its top left.
 
 use isonomic_app::ui::{point, px, rgb, rgba, size, BoxShadow, Hsla, Pixels, Point, Size};

@@ -1,8 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! First run's layout, after the design's onboarding page (design 0.2,
-//! "First run and system states"): on the muted page fill, the wordmark,
+//! First run's layout: on the muted page fill, the wordmark,
 //! the stepper, then one card holding the steps, one group per step.
 //! Continue stays in a footer pinned at the foot (a recorded deviation: the
 //! steps can be taller than the window). Isonomic UI's components as
