@@ -7,8 +7,10 @@
 //! A view written elsewhere (by an assistant, or read from a file) is shown
 //! with [`Preview`]. Its outside world is [`PreviewHost`], which refuses
 //! everything a view may ask (data, queries, calls, links, images, slots,
-//! notices, questions and dialogs) and gives only the time. What the person
-//! types stays in the preview's memory and is dropped with it.
+//! notices, questions and dialogs) and gives only the time. Links in its
+//! text go to that host too, pictures are asked of it by name and never
+//! loaded from an address, and its popups are drawn inside the frame. What
+//! the person types stays in the preview's memory and is dropped with it.
 //!
 //! The document is changed the way the view tools change it: replaced
 //! whole ([`Preview::set_source`]), streamed in ([`Preview::append`]), or
@@ -91,6 +93,13 @@ impl Host for PreviewHost {
 
     fn dialog(&self, title: &str) -> Result<(), HostError> {
         self.refuse(format!("a dialog '{title}'"))
+    }
+
+    /// The view's popups (popovers, menus, tooltips, lists, calendars) are
+    /// drawn inside the preview's frame; its dialogs, questions and
+    /// notices are refused above. The pane asks once, when it is made.
+    fn contain_overlays(&self) -> bool {
+        true
     }
 
     /// The clock, in UTC: timers run and `now()` answers.
