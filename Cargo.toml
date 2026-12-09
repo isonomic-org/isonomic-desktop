@@ -44,7 +44,7 @@ conversation-ui = { path = "../isonomic-chat/crates/conversation-ui" }
 # Chat's rule for a model's name, so first run names it as Chat does.
 conversation-model = { path = "../isonomic-chat/crates/conversation-model" }
 # The editor apps embed for documents, comments and composers.
-isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.7" }
+isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.8" }
 # Views: documents drawn as native components, for previews.
 views-gpui = { git = "https://github.com/isonomic-org/isonomic-views", tag = "v1.0.0-rc.4" }
 # Grid: tables drawn and scrolled as native components, for data.
