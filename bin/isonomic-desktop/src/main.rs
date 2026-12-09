@@ -267,6 +267,7 @@ fn main() {
                     // Settings holds the design's samples until it is connected.
                     if std::env::var_os("ISONOMIC_SETTINGS").is_some() {
                         shell.offer_settings(Arc::clone(&settings), cx);
+                        shell.offer_kit_status(Arc::new(request_client.clone()));
                     }
                     shell.serve_requests(queued, Arc::new(request_client), cx);
                     let problems = link.problems();

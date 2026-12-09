@@ -75,7 +75,10 @@ impl Settings {
         let (muted, mono) = (theme.muted_foreground, theme.mono_font_family.clone());
         let (good, paused) = (theme.success, theme.warning);
         let id = SharedString::from(key.clone());
-        let shown = text(of, "text");
+        let shown = match text(of, "c") {
+            "status" => self.kit_status(sid, row).unwrap_or(text(of, "text")),
+            _ => text(of, "text"),
+        };
         Some(match text(of, "c") {
             "toggle" => {
                 let on = self.values.get(&key).and_then(Value::as_bool);

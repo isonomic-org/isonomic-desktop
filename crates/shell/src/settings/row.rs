@@ -115,7 +115,10 @@ impl Settings {
         let theme = cx.theme();
         let (edge, muted, hover) = (theme.border, theme.muted_foreground, theme.muted);
         let (red, mono) = (theme.danger, theme.mono_font_family.clone());
-        let about = text(of, "desc");
+        let about: SharedString = match self.kit_about(sid, name) {
+            Some(live) => live.into(),
+            None => text(of, "desc").into(),
+        };
         let title = div()
             .text_sm()
             .font_medium()

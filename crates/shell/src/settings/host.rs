@@ -18,6 +18,7 @@ use ui::{
     IntoElement, ParentElement as _, Styled as _, TestSupportExt as _, Window,
 };
 
+use super::kit::KitSource;
 use super::{marks, Settings};
 use crate::Shell;
 
@@ -26,6 +27,8 @@ use crate::Shell;
 pub struct Slot {
     store: Option<Arc<dyn SettingsStore>>,
     view: Option<Entity<Settings>>,
+    /// Where the recovery kit's status comes from, once offered.
+    kit: Option<Arc<dyn KitSource>>,
     /// Whether the pages stand in the tabs' place.
     pub(crate) shown: bool,
 }
@@ -37,6 +40,11 @@ impl Shell {
         cx.notify();
     }
 
+    /// Fill the recovery kit's row from `source` each time Settings shows.
+    pub fn offer_kit_status(&mut self, source: Arc<dyn KitSource>) {
+        self.settings.kit = Some(source);
+    }
+
     /// Show Settings in the place of the tabs, where it has been offered.
     pub fn show_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(store) = self.settings.store.clone() else {
@@ -44,6 +52,10 @@ impl Shell {
         };
         if self.settings.view.is_none() {
             self.settings.view = Some(cx.new(|cx| Settings::new(store, window, cx)));
+        }
+        if let (Some(view), Some(kit)) = (&self.settings.view, &self.settings.kit) {
+            let kit = Arc::clone(kit);
+            view.update(cx, |view, cx| view.follow_kit(kit, cx));
         }
         self.settings.shown = true;
         cx.notify();
