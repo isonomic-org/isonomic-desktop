@@ -64,10 +64,10 @@ impl Onboarding {
             1,
         );
         let restored = self.restored;
-        let of = |step: usize| {
-            let step = &STEPS[step];
-            match (restored, step.id) {
-                (true, "onboarding-created") => {
+        let of = |index: usize| {
+            let step = &STEPS[index];
+            match (restored, index) {
+                (true, steps::CREATED) => {
                     (step.label, recovered::NAME, recovered::ABOUT, step.bars)
                 }
                 _ => (step.label, step.name, step.about, step.bars),
