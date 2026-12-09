@@ -59,7 +59,9 @@ impl Context {
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default();
         let system = self.system.lock().map(|s| s.clone()).unwrap_or_default();
-        let doc = report.to_json(&self.build, &system, self.home.as_deref(), now.as_secs());
+        let doc = report
+            .document(&self.build, &system, self.home.as_deref(), now.as_secs())
+            .to_value();
         self.store.save(&doc, now.as_millis())
     }
 }
