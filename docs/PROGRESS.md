@@ -11,6 +11,7 @@ Where the window stands: a summary, newest state only.
 | Models | The catalogue with fit labels, downloads with progress and cancel (the engine checks each checksum), removal | `crates/shell/src/workspace/engine.rs`, `crates/shell/src/downloads.rs` |
 | Apps | The rail of app icons; Chat runs as an app with its own grant and context; an app gets the person's token for an approval only while the person acts in it | `crates/shell/src/apps.rs` |
 | Search | A field on Home that asks every loaded app and opens a hit in its app | `crates/shell/src/search.rs` |
+| Preview | A view document drawn live with Isonomic UI components in a Preview tab, in a frame the view cannot change. The view reaches nothing outside it: every request is refused and said under the view, only the clock is given. A new version or a find-and-replace edit keeps the state of what did not change. Shown today from a file or the bundled sample (`ISONOMIC_PREVIEW_VIEW`); the assistant's own views come with the view tools in the engine | `crates/ui/src/preview.rs`, `crates/shell/src/preview.rs` |
 | Connectors | The connector catalogue: custom tool servers, browser sign-in rows, token rows | `crates/shell/src/connectors/` |
 | Settings | Pages and dialogs drawn, on sample data except the recovery kit's row (the engine's kit status), offered only when `ISONOMIC_SETTINGS` is set (see Next) | `crates/shell/src/settings/` |
 | Problem reports | Crash, panic and hang reports kept on this computer; when the window has a reports address (`ISONOMIC_REPORTS_URL`, compiled into release builds) it sends them as the person's setting says: ask, send automatically or never; with no address nothing is sent | `crates/reports` |
@@ -27,7 +28,7 @@ Both suites below have run only on Linux arm64, and both predate the current pin
 
 ## Pins
 
-`SDK_REF`, `CHAT_REF` and `CAPSULE_REF` name the SDK, Chat and engine commits a build uses. `UI_REF` names the Isonomic UI commit; for now it is newer than the SDK's own pin, which it overrides, because the editor needs it. The engine at `CAPSULE_REF` must build on the same SDK commit as the window; the release preparation refuses a build where they differ.
+`SDK_REF`, `CHAT_REF` and `CAPSULE_REF` name the SDK, Chat and engine commits a build uses. `UI_REF` names the Isonomic UI commit; for now it is newer than the SDK's own pin, which it overrides, because the editor and Views need it. Views is taken at a release tag in `Cargo.toml`, as the editor is. The engine at `CAPSULE_REF` must build on the same SDK commit as the window; the release preparation refuses a build where they differ.
 
 ## Next, in order
 

@@ -1,0 +1,13 @@
+<View version="0.1" title="Team plan" local={{ seats: 12, price: 20 }}>
+  <Col class="gap-3 p-4">
+    <Heading>Team plan</Heading>
+    <Text tone="muted">Choose how many people join and what each seat costs.</Text>
+    <Slider bind={local.seats} min={1} max={200} label="Seats" />
+    <NumberInput bind={local.price} prefix="$" label="Price per seat per month" />
+    <Stat label="Monthly cost" value={currency(local.seats * local.price)} />
+    <If when={local.seats > 50}>
+      <Callout tone="info">Large teams get volume pricing.</Callout>
+    </If>
+    <Button variant="primary" onClick={call("save", {seats: local.seats})}>Save plan</Button>
+  </Col>
+</View>

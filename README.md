@@ -25,6 +25,8 @@ cargo clippy --all-targets --all-features -- -D warnings
 cargo test --all-features
 ```
 
+To see a view document in the Preview tab, start the window with `ISONOMIC_PREVIEW_VIEW=<file of view markup>`, or `ISONOMIC_PREVIEW_VIEW=sample` for the bundled one.
+
 GPUI's macOS backend needs Rust 1.98 or later. The Command Line Tools are enough; Xcode is not needed.
 
 ## Build the app

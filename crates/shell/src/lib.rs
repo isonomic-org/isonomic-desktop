@@ -23,6 +23,7 @@ pub mod logos;
 pub mod logs;
 pub mod menubar;
 pub mod onboarding;
+pub mod preview;
 pub mod problems;
 pub mod search;
 pub mod settings;
@@ -91,6 +92,8 @@ pub struct Shell {
     /// Settings, where the window offers it.
     settings: settings::host::Slot,
     updates: updates::Slot,
+    /// The Preview tab's document, once one was shown.
+    preview: Option<Entity<ui::preview::Preview>>,
 }
 
 impl Shell {
@@ -125,6 +128,7 @@ impl Shell {
             reports_due: false,
             settings: Default::default(),
             updates: Default::default(),
+            preview: None,
         }
     }
 
@@ -419,7 +423,7 @@ impl Shell {
             self.recent.retain(|&i| i != index);
             self.recent.push(index);
             self.enforce_cap(cx);
-        } else {
+        } else if index == 0 {
             self.home.update(cx, |home, cx| home.shown(cx));
         }
         cx.notify();

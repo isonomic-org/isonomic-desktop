@@ -12,7 +12,7 @@ use engine_link::agent::LoginAgent;
 use engine_link::settings::FileSettings;
 use isonomic_app::{Registration, SettingsStore};
 use shell::menubar::LoginToggle;
-use ui::{KeyBinding, Menu, MenuItem};
+use ui::{AppContext as _, KeyBinding, Menu, MenuItem};
 
 use crate::{Acknowledgements, Hide, OpenSettings, Quit};
 
@@ -147,4 +147,109 @@ pub fn set_menus(cx: &mut ui::App) {
         MenuItem::separator(),
         MenuItem::action("Quit Isonomic", Quit),
     ])]);
+}
+
+/// Show the view document `ISONOMIC_PREVIEW_VIEW` names in the Preview tab:
+/// a file of view markup, or `sample` for the bundled one. The file is read
+/// off the foreground thread; one that cannot be read is said in the tab.
+pub fn preview_from_env(
+    window: ui::AnyWindowHandle,
+    shell: ui::Entity<shell::Shell>,
+    cx: &mut ui::App,
+) {
+    let Some(named) = std::env::var_os("ISONOMIC_PREVIEW_VIEW") else {
+        return;
+    };
+    cx.spawn(async move |cx| {
+        let (title, source) = cx.background_spawn(async move { read_view(&named) }).await;
+        let _ = cx.update_window(window, |_, window, cx| {
+            shell.update(cx, |shell, cx| {
+                shell.open_preview(title, &source, window, cx);
+            })
+        });
+    })
+    .detach();
+}
+
+/// The title and markup of the view at `named`.
+fn read_view(named: &std::ffi::OsStr) -> (String, String) {
+    if named == "sample" {
+        return ("Sample".to_owned(), shell::preview::SAMPLE.to_owned());
+    }
+    let path = std::path::Path::new(named);
+    let title = path
+        .file_stem()
+        .map(|stem| stem.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "View".to_owned());
+    match read_capped(path) {
+        Ok(source) => (title, source),
+        Err(e) => {
+            let why = format!("Could not read {}: {e}", path.display());
+            (title, error_view(&why))
+        }
+    }
+}
+
+/// The file's text, refused when it is longer than a view may be.
+fn read_capped(path: &std::path::Path) -> std::io::Result<String> {
+    use std::io::Read as _;
+    let limit = ui::views::Limits::default().max_source as u64;
+    let mut text = String::new();
+    std::fs::File::open(path)?
+        .take(limit + 1)
+        .read_to_string(&mut text)?;
+    if text.len() as u64 > limit {
+        return Err(std::io::Error::other(format!(
+            "it is longer than a view may be ({limit} bytes)"
+        )));
+    }
+    Ok(text)
+}
+
+/// A one-line view that says what went wrong.
+fn error_view(why: &str) -> String {
+    let text: String = why
+        .chars()
+        .filter(|c| !matches!(c, '<' | '>' | '{' | '}' | '&'))
+        .collect();
+    format!("<View version=\"0.1\"><Callout tone=\"danger\">{text}</Callout></View>")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_sample_is_bundled() {
+        let (title, source) = read_view(std::ffi::OsStr::new("sample"));
+        assert_eq!(title, "Sample");
+        assert_eq!(source, shell::preview::SAMPLE);
+    }
+
+    #[test]
+    fn a_file_is_read_with_its_name_as_the_title() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Team plan.view");
+        std::fs::write(&path, "<View version=\"0.1\"><Text>Hi</Text></View>").unwrap();
+        let (title, source) = read_view(path.as_os_str());
+        assert_eq!(title, "Team plan");
+        assert!(source.contains("<Text>Hi</Text>"));
+    }
+
+    #[test]
+    fn a_file_longer_than_a_view_may_be_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("big.view");
+        let limit = ui::views::Limits::default().max_source;
+        std::fs::write(&path, "x".repeat(limit + 1)).unwrap();
+        let (_, source) = read_view(path.as_os_str());
+        assert!(source.contains("longer than a view may be"), "{source}");
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_is_said_in_the_view() {
+        let (_, source) = read_view(std::ffi::OsStr::new("/no/such/<dir>/x.view"));
+        assert!(source.starts_with("<View version=\"0.1\"><Callout tone=\"danger\">Could not read"));
+        assert!(!source.contains("<dir>"));
+    }
 }
