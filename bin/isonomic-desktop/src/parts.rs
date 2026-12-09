@@ -3,7 +3,8 @@
 
 //! The window's small parts that `main` wires together: the settings store
 //! over the Capsule, the app crates compiled in, the login switch, the
-//! licence notices and the problem-report sender.
+//! licence notices, the problem-report sender, the key bindings, the launch
+//! timers and the menus.
 
 use std::sync::Arc;
 
