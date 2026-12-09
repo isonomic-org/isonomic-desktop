@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Easing shared by the window's animations.
+//! The window's easing curves, evaluated by Isonomic UI's easing.
 
 /// Away gently, across evenly, and a long soft landing: for something
 /// crossing the window, whose whole path should be seen.
@@ -14,25 +14,10 @@ pub const ARRIVE: [f32; 4] = [0.2, 0.6, 0.2, 1.];
 /// Slow to start, then gone: for something leaving the window.
 pub const DEPART: [f32; 4] = [0.5, 0., 0.9, 0.5];
 
-/// A cubic easing curve through (0, 0) and (1, 1), given as its two
-/// control points: the eased value at `x`.
+/// A curve above, the eased value at `x`: Isonomic UI's own cubic bezier,
+/// so the window and the kit ease the same way.
 pub fn ease([x1, y1, x2, y2]: [f32; 4], x: f32) -> f32 {
-    let x = x.clamp(0., 1.);
-    let at = |a: f32, b: f32, t: f32| {
-        let u = 1. - t;
-        3. * u * u * t * a + 3. * u * t * t * b + t * t * t
-    };
-    // The curve's x is monotonic, so bisect for the parameter.
-    let (mut low, mut high) = (0., 1.);
-    for _ in 0..24 {
-        let mid = (low + high) / 2.;
-        if at(x1, x2, mid) < x {
-            low = mid;
-        } else {
-            high = mid;
-        }
-    }
-    at(y1, y2, (low + high) / 2.)
+    crate::base::animation::cubic_bezier(x1, y1, x2, y2)(x.clamp(0., 1.))
 }
 
 /// How far through a step that starts at `start` and lasts `length` the
