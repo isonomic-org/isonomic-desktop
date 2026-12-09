@@ -24,6 +24,7 @@ pub mod logs;
 pub mod menubar;
 pub mod onboarding;
 pub mod problems;
+pub mod search;
 pub mod settings;
 pub mod updates;
 pub mod workspace;
@@ -105,7 +106,8 @@ impl Shell {
         logs: Arc<dyn LogSource>,
         cx: &mut Context<Self>,
     ) -> Self {
-        let home = cx.new(|cx| HomeTab::new(live, logs, cx));
+        let found = search::Search::new(cx.entity().downgrade());
+        let home = cx.new(|cx| HomeTab::new(live, logs, cx).with_search(cx.new(|_| found)));
         Self {
             home: home.clone(),
             tabs: vec![Tab {
@@ -422,6 +424,8 @@ impl Shell {
             self.recent.retain(|&i| i != index);
             self.recent.push(index);
             self.enforce_cap(cx);
+        } else {
+            self.home.update(cx, |home, cx| home.shown(cx));
         }
         cx.notify();
     }
