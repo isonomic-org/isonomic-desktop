@@ -21,6 +21,9 @@ const RULES: &[(&str, &str)] = &[
         "text_size(px(",
         "text is sized by the kit's text roles, or onboarding's `OnboardingText` pairs",
     ),
+    ("rgb(0x", "colours come from the theme"),
+    ("rgba(0x", "colours come from the theme"),
+    ("hsla(", "colours come from the theme"),
 ];
 
 fn sources(dir: &Path, into: &mut Vec<PathBuf>) {
