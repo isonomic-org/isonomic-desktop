@@ -7,7 +7,8 @@
 //! in rail order (an app not loaded is not asked), and so does Home coming
 //! back on screen, since apps load and unload while it is away. Picking a
 //! hit hands its link to [`Shell::open_link`], which selects that app and
-//! opens it there; a link no app takes opens the app that gave the hit.
+//! opens it there; a link that names no mounted app opens the app that
+//! gave the hit.
 //! Nothing here calls the engine; each app answers from what it holds.
 
 use isonomic_app::SearchHit;
