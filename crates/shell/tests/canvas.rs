@@ -242,11 +242,40 @@ fn the_pen_draws_and_the_eraser_removes(cx: &mut TestAppContext) {
     drag(cx, window, (0.2, 0.7), (0.8, 0.7));
     assert_eq!(live(cx, &canvas, ShapeKind::Freehand), 2);
 
-    // A drag across the first stroke erases it, and not the other.
+    let second = strokes(cx, &canvas)[1].clone();
+
+    // A drag across the first stroke cuts away the part it touches,
+    // leaving two pieces, and leaves the other stroke as it was.
     click(cx, window, "canvas-tool-eraser");
     assert_eq!(tool(cx, &canvas), Tool::Eraser);
     drag(cx, window, (0.5, 0.4), (0.5, 0.6));
+    let after = strokes(cx, &canvas);
+    assert_eq!(after.len(), 3);
+    assert!(after.contains(&second), "the other stroke was changed");
+
+    // The cut is one step: undo brings the whole stroke back.
+    click(cx, window, "canvas-undo");
+    assert_eq!(live(cx, &canvas, ShapeKind::Freehand), 2);
+    assert!(strokes(cx, &canvas).contains(&second));
+
+    // A drag along a whole stroke erases all of it.
+    drag(cx, window, (0.1, 0.7), (0.9, 0.7));
     assert_eq!(live(cx, &canvas, ShapeKind::Freehand), 1);
+}
+
+/// The live freehand strokes, in ID order, as their records' text.
+fn strokes(cx: &mut TestAppContext, canvas: &Entity<Canvas>) -> Vec<String> {
+    cx.update(|cx| {
+        let view = canvas.read(cx).board().read(cx);
+        let mut live: Vec<_> = view
+            .state()
+            .board()
+            .shapes()
+            .filter(|s| !s.deleted && s.kind == ShapeKind::Freehand)
+            .collect();
+        live.sort_by_key(|s| s.id);
+        live.iter().map(|s| format!("{s:?}")).collect()
+    })
 }
 
 #[ui::test]
