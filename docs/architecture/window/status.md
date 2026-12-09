@@ -4,6 +4,13 @@ Newest first.
 
 Older entries: `history-9.md`, then `history-8.md`, then `history-7.md`, then `history-6.md`, then `history-5.md`, `history-4.md`, `history-3.md`, `history-2.md` and `history.md`.
 
+## 2026-12-09 · The window builds with the editor
+
+- **What:** the `ui` crate takes the editor (`isonomic-editor`, pinned to a commit) and re-exports it as `ui::editor`, so the window and the apps it shows can put a document, comment or composer editor on screen with the same components and theme. `UI_REF` in this repository pins Isonomic UI at 60d3866, the commit the editor is built on (the SDK's `UI_REF` is older); `SDK_REF`, `CHAT_REF` and `CAPSULE_REF` stay where they are. The workspace manifest patches the editor's Isonomic UI address to the sibling checkout, so the build holds one copy of the library (its icon assets can only be linked once).
+- **Why:** without the patch the build does not resolve (two copies of the icon assets); without the newer Isonomic UI the editor does not compile (it uses the press states and the underline and strike-through text ranges).
+- **Deviation recorded:** `UI_REF` here overrides the SDK's until the SDK moves to 60d3866 or later; then `UI_REF` here goes and the SDK's pin applies again. The release workflow's manifest test now also accepts HTTPS addresses, which need no key.
+- **Checked.** The workspace builds, passes clippy and its tests with the editor in the build. **Not checked:** the editor on screen in the window; nothing shows one yet.
+
 ## 2026-12-09 · Apps get the person's token for an approval, only while the person acts in them (desktop #97, gap 3)
 
 - **What:** each app's context gets `ShellUserActions` over the shell's own client (`shell::user_input`), so an app can ask for the token it needs to decide an approval (`AppContext::user_action`, minted by the engine's `approvals.user_action`). The gate is armed by capture-phase listeners on the app tab's root: a mouse press or release, or a key press (not a repeat) or release; a focused button clicks on the release of Enter or Space. Pointer events reach a tab only while it is on screen under the pointer, key events only while focus is inside it, and the window must be active. The gate is cleared at the end of that event's dispatch (even if the window is gone by then), the first ask takes it, and only an ask on the thread that dispatched the input counts. So one input mints at most one token, and an app's timers, streams, model output or background tasks don't get one while the app asks only from its controls.

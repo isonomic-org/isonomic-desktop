@@ -164,12 +164,17 @@ fn render(engine: &Engine, app: Option<&Built>, outcome: &Outcome) -> String {
             pin(&capsule, "SDK_REF")
         ),
     );
+    // This repo's UI_REF wins over the SDK's, as in CI.
+    let (ui_owner, ui_pin) = if desktop.join("UI_REF").exists() {
+        ("window", pin(&desktop, "UI_REF"))
+    } else {
+        ("the SDK's", pin(&sdk, "UI_REF"))
+    };
     row(
         "ui",
         format!(
-            "isonomic-ui {} · UI_REF (the SDK's) {}",
-            util::git_rev(&ui),
-            pin(&sdk, "UI_REF")
+            "isonomic-ui {} · UI_REF ({ui_owner}) {ui_pin}",
+            util::git_rev(&ui)
         ),
     );
     row("postgresql", postgres_version(&engine_log));

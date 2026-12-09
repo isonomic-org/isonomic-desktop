@@ -12,7 +12,7 @@ bin/isonomic-desktop
 packaging/macos
 ```
 
-- **`ui` is one line.** It re-exports Isonomic UI, a sibling checkout pinned to the commit in `UI_REF`, the way the SDK is pinned by `SDK_REF`. Nothing else in the repo names Isonomic UI or GPUI.
+- **`ui` is one line.** It re-exports Isonomic UI, a sibling checkout pinned to the commit in this repo's `UI_REF` (the SDK's when there is none), the way the SDK is pinned by `SDK_REF`, and the editor as `ui::editor`. Nothing else in the repo names Isonomic UI, GPUI or the editor.
 - **State.** Each tab is a GPUI entity. Shell state (rail order, open tabs, window frames) is stored in the engine, not in a local file, so it survives reinstall and follows the user.
 - **Engine link.** One connection per process, multiplexed. Views subscribe to events; they never poll.
 - **Threading.** GPUI's foreground thread draws. Every engine call is async on the background executor. No blocking call on the foreground thread, ever.

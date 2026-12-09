@@ -17,7 +17,7 @@ The Isonomic window: a GPUI app with a rail of app icons on the left. The spec i
 
 - One change per branch and pull request, branched from main. Required checks: "rust / fmt, clippy, test (ubuntu-latest)" and "rust / file sizes and names"; macOS runs after merge.
 - Before pushing: `cargo fmt --all`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo test --all-features`.
-- The SDK and Isonomic UI are sibling checkouts (`../isonomic-sdk`, `../isonomic-ui`). CI checks them out at the commit in `SDK_REF` and at the SDK's own `UI_REF`. Change them in their own repositories and move the pin here.
+- The SDK and Isonomic UI are sibling checkouts (`../isonomic-sdk`, `../isonomic-ui`). CI checks them out at the commit in `SDK_REF` and at the commit in `UI_REF` (the SDK's own when this repository has none). Change them in their own repositories and move the pin here.
 - On Linux, GPUI needs: `libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libasound2-dev libvulkan-dev libx11-xcb-dev libfontconfig-dev libssl-dev`.
 - Changes to the session event schema or the SDK wire interface need the maintainer's review.
 
