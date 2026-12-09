@@ -38,6 +38,15 @@ pub struct Kit {
     pub document: String,
 }
 
+/// A kit taken back: the person's ID, and the engine's own words about
+/// what the restore did (that the old kit no longer works, and anything
+/// set aside), to show as written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Restored {
+    pub id: String,
+    pub note: String,
+}
+
 /// What the person chose on the way: the models switched on, the
 /// connectors switched on (by key), and the last step's three switches.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -77,6 +86,9 @@ pub trait Backend: Workspace {
     fn recovery_kit(&self) -> Answer<Kit>;
     /// The person typed the kit's words back: it is saved.
     fn kit_saved(&self) -> Answer<()>;
+    /// Take the person's ID back from a saved kit's document and its
+    /// words. The engine refuses a kit or words that don't match.
+    fn restore_kit(&self, document: String, words: RecoveryWords) -> Answer<Restored>;
     /// Does Isonomic start at login now? `None` where this build can't.
     fn starts_at_login(&self) -> Option<bool>;
     /// Keep the choices and apply the ones this build can.
@@ -171,6 +183,14 @@ impl Backend for Sample {
 
     fn kit_saved(&self) -> Answer<()> {
         self.answer("kit_saved", ())
+    }
+
+    fn restore_kit(&self, _: String, _: RecoveryWords) -> Answer<Restored> {
+        let restored = Restored {
+            id: SAMPLE_ID.into(),
+            note: "Your old recovery kit no longer works. Save the new one.".into(),
+        };
+        self.answer("restore_kit", restored)
     }
 
     fn starts_at_login(&self) -> Option<bool> {

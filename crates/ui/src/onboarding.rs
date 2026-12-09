@@ -80,6 +80,7 @@ pub fn button_glow() -> Vec<BoxShadow> {
 
 pub mod kit;
 pub mod passkey;
+pub mod recover;
 pub mod steps;
 pub mod terms;
 

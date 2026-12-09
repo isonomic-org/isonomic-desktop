@@ -17,9 +17,10 @@ use futures::stream::BoxStream;
 use isonomic_app::SettingsStore;
 use isonomic_client::Client;
 use isonomic_proto::connections::{AddConnection, Connection};
+use isonomic_proto::identity::{KitRestore, RecoveryWords};
 use isonomic_proto::models::DownloadProgress;
 
-use super::backend::{kept, off_thread, Account, Answer, Backend, Catalog, Choices, Kit};
+use super::backend::{kept, off_thread, Account, Answer, Backend, Catalog, Choices, Kit, Restored};
 use crate::menubar::LoginToggle;
 use crate::workspace::engine::{connected, said, EngineWorkspace};
 use crate::workspace::Workspace;
@@ -110,6 +111,25 @@ impl Backend for EngineBackend {
         Box::pin(async move {
             connected(&client).await;
             client.kit_saved().await.map_err(said)
+        })
+    }
+
+    fn restore_kit(&self, document: String, words: RecoveryWords) -> Answer<Restored> {
+        let client = self.client.clone();
+        Box::pin(async move {
+            connected(&client).await;
+            let restore = KitRestore {
+                kit: document,
+                words,
+                // Onboarding makes no ID before "Start new account", so any
+                // ID here is one this computer made and never used.
+                replace_unused: true,
+            };
+            let restored = client.kit_restore(restore).await.map_err(said)?;
+            Ok(Restored {
+                id: restored.id,
+                note: restored.note,
+            })
         })
     }
 

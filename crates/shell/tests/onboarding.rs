@@ -75,13 +75,18 @@ fn a_button_says_what_was_chosen(cx: &mut TestAppContext) {
         .unwrap();
         cx.run_until_parked();
     };
+    // Recovering opens its card over the page; Back closes it, and
+    // nothing is chosen.
     click(cx, "onboarding-recover");
-    assert_eq!(*chosen.borrow(), [Chosen::Recover]);
+    assert!(shown(cx, window, "recover"));
+    click(cx, "recover-back");
+    assert!(!shown(cx, window, "recover"));
+    assert!(chosen.borrow().is_empty());
 
     // A new account goes to the third screen first, and is only chosen
     // once its terms are accepted.
     click(cx, "onboarding-new-account");
-    assert_eq!(*chosen.borrow(), [Chosen::Recover]);
+    assert!(chosen.borrow().is_empty());
     view.update(cx, |view, cx| view.skip_terms(cx));
     for id in ["onboarding-terms", "onboarding-stepper"] {
         assert!(shown(cx, window, id), "{id}");
@@ -95,14 +100,14 @@ fn a_button_says_what_was_chosen(cx: &mut TestAppContext) {
     view.update(cx, |view, cx| view.skip_terms(cx));
     // Accepting plays the signing first, then the fourth screen comes on.
     click(cx, "onboarding-accept");
-    assert_eq!(*chosen.borrow(), [Chosen::Recover]);
+    assert!(chosen.borrow().is_empty());
     click(cx, "onboarding-decline");
     assert!(view.read_with(cx, |view, _| view.terms_now().is_some()));
     view.update(cx, |view, cx| view.skip_signing(cx));
     view.update(cx, |view, cx| view.skip_passkey(cx));
     cx.run_until_parked();
     assert!(shown(cx, window, "onboarding-passkey"));
-    assert_eq!(*chosen.borrow(), [Chosen::Recover]);
+    assert!(chosen.borrow().is_empty());
 
     // "Previous step" goes back to the terms, which can be accepted again.
     click(cx, "onboarding-previous");
@@ -135,7 +140,7 @@ fn a_button_says_what_was_chosen(cx: &mut TestAppContext) {
         "onboarding-finish",
     ] {
         assert!(shown(cx, window, step), "{step}");
-        assert_eq!(*chosen.borrow(), [Chosen::Recover]);
+        assert!(chosen.borrow().is_empty());
         if step == "onboarding-kit" {
             // "Previous step" goes back, and the step comes on again.
             click(cx, "onboarding-back");
@@ -193,5 +198,5 @@ fn a_button_says_what_was_chosen(cx: &mut TestAppContext) {
     }
     view.update(cx, |view, cx| view.skip_flow(cx));
     cx.run_until_parked();
-    assert_eq!(*chosen.borrow(), [Chosen::Recover, Chosen::NewAccount]);
+    assert_eq!(*chosen.borrow(), [Chosen::NewAccount]);
 }
