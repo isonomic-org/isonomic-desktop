@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What closing, reopening and quitting do (architecture spec, section 2):
+//! What closing, reopening and quitting do:
 //!
 //! - Closing the window hides it. The process stays resident for the menu
 //!   bar icon; the engine keeps running.

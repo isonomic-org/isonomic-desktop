@@ -1,9 +1,9 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Problem reports, as the person sees them (problem-report design,
-//! section 3): a notice for each kept report, the review of its exact
-//! bytes, and the "Problem reports" setting on Home.
+//! Problem reports, as the person sees them: a notice for each kept
+//! report, the review of its exact bytes, and the "Problem reports"
+//! setting on Home.
 //!
 //! Send is offered only when the build is configured with a destination
 //! ([`reports::send::Destination`]): then [`deliver`] posts the report's
