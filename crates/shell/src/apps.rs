@@ -406,12 +406,7 @@ fn folders_bar(
     name: &str,
     cx: &mut Context<AppTab>,
 ) -> impl IntoElement {
-    let count = folders.read(cx).listed().len();
-    let label = match count {
-        0 => "Link a folder".to_string(),
-        1 => "1 folder".to_string(),
-        n => format!("{n} folders"),
-    };
+    let label = folders::bar_label(folders.read(cx).listed().len());
     let (folders, title) = (folders.clone(), format!("Folders linked to {name}"));
     h_flex()
         .id("folders-bar")
@@ -428,6 +423,9 @@ fn folders_bar(
                 .icon(Icon::new(IconName::Folder))
                 .label(label)
                 .on_click(move |_, window, cx| {
+                    // Read again on every open: the engine sends no word
+                    // when a folder becomes unreachable or is dropped.
+                    folders.update(cx, |folders, cx| folders.refresh(cx));
                     let (folders, title) = (folders.clone(), title.clone());
                     window.open_drawer(cx, move |drawer, _, _| {
                         drawer.title(title.clone()).child(folders.clone())

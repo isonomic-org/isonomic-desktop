@@ -43,17 +43,33 @@ pub fn offered(manifest: &Manifest) -> bool {
         .is_some_and(|agents| agents.names_kit(FILES_KIT))
 }
 
+/// What the folders bar says for `count` linked folders.
+pub fn bar_label(count: usize) -> String {
+    match count {
+        0 => "Link a folder".to_string(),
+        1 => "1 folder".to_string(),
+        n => format!("{n} folders"),
+    }
+}
+
 /// One app's linked folders, as the engine holds them.
 pub struct Folders {
     app: String,
     name: SharedString,
     client: Client,
-    /// `None` until the first list arrives.
+    /// `None` until a list has arrived.
     listed: Option<Vec<LinkedFolder>>,
     /// A link, an unlink or a list is under way.
     busy: bool,
-    /// What went wrong last, in the person's words.
-    error: Option<String>,
+    /// The folder picker is open.
+    picking: bool,
+    /// A folder the person picked while a list was under way: linked once
+    /// it is done.
+    pending: Option<PathBuf>,
+    /// Why the last list failed; cleared by the next list that arrives.
+    list_error: Option<String>,
+    /// Why the last link, unlink or picker failed; cleared by the next one.
+    change_error: Option<String>,
 }
 
 impl Folders {
@@ -65,7 +81,10 @@ impl Folders {
             client,
             listed: None,
             busy: false,
-            error: None,
+            picking: false,
+            pending: None,
+            list_error: None,
+            change_error: None,
         };
         folders.refresh(cx);
         folders
@@ -76,16 +95,22 @@ impl Folders {
         self.listed.as_deref().unwrap_or_default()
     }
 
+    /// What went wrong, in the person's words: the last change's error
+    /// first.
     pub fn error(&self) -> Option<&str> {
-        self.error.as_deref()
+        self.change_error.as_deref().or(self.list_error.as_deref())
     }
 
     pub fn is_busy(&self) -> bool {
         self.busy
     }
 
-    /// Read the app's folders from the engine again.
+    /// Read the app's folders from the engine again, unless a link, an
+    /// unlink or a list is already under way (each ends with a list).
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        if self.busy {
+            return;
+        }
         self.busy = true;
         let (client, app) = (self.client.clone(), self.app.clone());
         cx.spawn(async move |view, cx| {
@@ -93,8 +118,14 @@ impl Folders {
             let _ = view.update(cx, |view, cx| {
                 view.busy = false;
                 match listed {
-                    Ok(held) => view.listed = Some(held.folders),
-                    Err(error) => view.error = Some(said(error)),
+                    Ok(held) => {
+                        view.listed = Some(held.folders);
+                        view.list_error = None;
+                    }
+                    Err(error) => view.list_error = Some(said(error)),
+                }
+                if let Some(path) = view.pending.take() {
+                    view.link(path, cx);
                 }
                 cx.notify();
             });
@@ -105,9 +136,10 @@ impl Folders {
 
     /// "Link a folder…": ask the person which folder, then link it.
     pub fn choose(&mut self, cx: &mut Context<Self>) {
-        if self.busy {
+        if self.picking {
             return;
         }
+        self.picking = true;
         let asked = cx.prompt_for_paths(PathPromptOptions {
             files: false,
             directories: true,
@@ -115,20 +147,36 @@ impl Folders {
             prompt: Some("Link".into()),
         });
         cx.spawn(async move |view, cx| {
-            if let Ok(Ok(Some(paths))) = asked.await {
-                if let Some(path) = paths.into_iter().next() {
-                    let _ = view.update(cx, |view, cx| view.link(path, cx));
+            let answer = asked.await;
+            let _ = view.update(cx, |view, cx| {
+                view.picking = false;
+                match answer {
+                    Ok(Ok(Some(paths))) => {
+                        if let Some(path) = paths.into_iter().next() {
+                            view.link(path, cx);
+                        }
+                    }
+                    Ok(Err(error)) => {
+                        view.change_error =
+                            Some(format!("The folder picker couldn\u{2019}t open ({error})."));
+                    }
+                    // Cancelled, or the window went away.
+                    Ok(Ok(None)) | Err(_) => {}
                 }
-            }
+                cx.notify();
+            });
         })
         .detach();
+        cx.notify();
     }
 
     /// Link `path` to the app: read without asking, and change only after
-    /// the person approves each change. Linking a folder that is already
-    /// linked keeps it as it is.
+    /// the person approves each change. A folder already linked for
+    /// reading alone is widened to that. Picked while a list is under way,
+    /// it is linked once the list is done.
     pub fn link(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         if self.busy {
+            self.pending = Some(path);
             return;
         }
         let grant = GrantPermission {
@@ -166,14 +214,14 @@ impl Folders {
         F: AsyncFnOnce(Client) -> Result<(), isonomic_client::ClientError> + 'static,
     {
         self.busy = true;
-        self.error = None;
+        self.change_error = None;
         let client = self.client.clone();
         cx.spawn(async move |view, cx| {
             let done = change(client).await;
             let _ = view.update(cx, |view, cx| {
                 view.busy = false;
                 if let Err(error) = done {
-                    view.error = Some(said(error));
+                    view.change_error = Some(said(error));
                 }
                 view.refresh(cx);
             });
@@ -246,15 +294,22 @@ impl Render for Folders {
                     self.name
                 ))),
         );
-        if let Some(error) = &self.error {
+        if let Some(error) = self.error() {
             body = body.child(
                 div()
                     .id("folders-error")
                     .test_support()
-                    .child(Alert::error("folders-error-alert", error.clone())),
+                    .child(Alert::error("folders-error-alert", error.to_string())),
             );
         }
         body = match &self.listed {
+            None if !self.busy => body.child(
+                h_flex().child(
+                    Button::new("folders-retry")
+                        .label("Try again")
+                        .on_click(cx.listener(|view, _, _, cx| view.refresh(cx))),
+                ),
+            ),
             None => body.child(
                 h_flex()
                     .id("folders-reading")
@@ -282,9 +337,21 @@ impl Render for Folders {
                     .primary()
                     .label("Link a folder\u{2026}")
                     .loading(self.busy)
-                    .disabled(self.busy)
+                    .disabled(self.busy || self.picking)
                     .on_click(cx.listener(|view, _, _, cx| view.choose(cx))),
             ),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::bar_label;
+
+    #[test]
+    fn the_bar_says_how_many_folders_are_linked() {
+        assert_eq!(bar_label(0), "Link a folder");
+        assert_eq!(bar_label(1), "1 folder");
+        assert_eq!(bar_label(3), "3 folders");
     }
 }

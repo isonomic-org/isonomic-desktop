@@ -8,6 +8,7 @@
 
 extern crate ui as gpui;
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -16,9 +17,10 @@ use hello_app::Hello;
 use isonomic_app::testing::wait_until;
 use isonomic_app::{register, App, AppContext, Manifest, MemorySettings};
 use isonomic_client::Live;
+use isonomic_proto::auth::Interface;
 use isonomic_proto::manifest::AgentsAccess;
 use isonomic_proto::permissions::{FolderAccess, FILES_KIT};
-use isonomic_proto::Capabilities;
+use isonomic_proto::{Capabilities, ErrorCode, WireError};
 use isonomic_testkit::TestEngine;
 use shell::apps::{AppHost, AppState};
 use shell::folders::Folders;
@@ -27,18 +29,30 @@ use shell::Shell;
 use tokio::sync::watch;
 use ui::test::TestWindowExt as _;
 use ui::{
-    div, px, size, AnyView, AnyWindowHandle, AppContext as _, Bounds, Context, Entity, IntoElement,
-    Point, Render, TestAppContext, Window, WindowBounds, WindowOptions,
+    div, px, size, AnyView, AnyWindowHandle, AppContext as _, Bounds, Context, Entity,
+    InteractiveElement as _, IntoElement, Point, Render, Styled as _, TestAppContext,
+    TestSupportExt as _, Window, WindowBounds, WindowOptions,
 };
 
 const FILES_APP: &str = "com.isonomic.folders-check";
 
-/// The smallest app offered the files kit.
+/// Mouse presses that reached the app's own view, across every test's
+/// windows: the probe for what the window lets the app see.
+static PRESSES: AtomicUsize = AtomicUsize::new(0);
+
+/// The smallest app offered the files kit: a view that fills its tab and
+/// counts every mouse press dispatched through it.
 struct FilesApp;
 
 impl Render for FilesApp {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div()
+            .id("files-app")
+            .test_support()
+            .size_full()
+            .capture_any_mouse_down(|_, _, _| {
+                PRESSES.fetch_add(1, Ordering::SeqCst);
+            })
     }
 }
 
@@ -242,4 +256,44 @@ fn an_app_not_offered_the_files_kit_has_no_folders(cx: &mut TestAppContext) {
     assert!(tab.read_with(cx, |tab, _| tab.folders().is_none()));
     assert!(!shown(cx, window, "folders-bar"));
     assert_eq!(shell_calls(&engine, "permissions.list"), 0);
+}
+
+#[ui::test]
+fn the_folders_bar_and_drawer_are_the_windows_not_the_apps(cx: &mut TestAppContext) {
+    let engine = engine();
+    let (window, shell) = open(cx, engine.host.clone());
+    let folders = opened(cx, window, &shell);
+
+    // A press in the app's own view reaches it: the probe works.
+    let before = PRESSES.load(Ordering::SeqCst);
+    click(cx, window, "files-app");
+    assert_eq!(PRESSES.load(Ordering::SeqCst), before + 1);
+
+    // The bar and the drawer are outside the app's view, so a press there
+    // is never the person acting in the app.
+    let before = PRESSES.load(Ordering::SeqCst);
+    show_drawer(cx, window);
+    click(cx, window, "folders-link");
+    cx.run_until_parked();
+    assert_eq!(PRESSES.load(Ordering::SeqCst), before);
+    assert!(folders.read_with(cx, |f, _| f.error().is_none()));
+}
+
+#[ui::test]
+fn a_list_that_failed_can_be_tried_again(cx: &mut TestAppContext) {
+    let engine = engine();
+    let down = WireError::new(ErrorCode::Internal, "The engine is busy.");
+    engine.engine.fail(Interface::Permissions, down);
+    let (window, shell) = open(cx, engine.host.clone());
+    let folders = opened(cx, window, &shell);
+    assert!(folders.read_with(cx, |f, _| f.error().is_some()));
+    show_drawer(cx, window);
+    assert!(shown(cx, window, "folders-error"));
+    assert!(shown(cx, window, "folders-retry"));
+    assert!(!shown(cx, window, "folders-reading"));
+
+    engine.engine.recover(Interface::Permissions);
+    click(cx, window, "folders-retry");
+    wait_until(cx, &folders, |f| !f.is_busy() && f.error().is_none());
+    assert!(shown(cx, window, "folders-none"));
 }
