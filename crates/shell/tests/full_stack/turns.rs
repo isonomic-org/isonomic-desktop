@@ -185,6 +185,11 @@ pub async fn say(
                 break;
             }
             SessionUpdate::Gap { after, next } => turn.kinds.push(format!("gap {after}..{next}")),
+            SessionUpdate::Behind { after } => {
+                turn.end = Value::String(format!("the stream fell behind after {after}"));
+                break;
+            }
+            _ => turn.kinds.push("update from a newer engine".into()),
         }
     }
     turn.secs = begun.elapsed().as_secs_f64();
