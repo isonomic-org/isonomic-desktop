@@ -4,6 +4,12 @@ Newest first.
 
 Older entries: `history-9.md`, then `history-8.md`, then `history-7.md`, then `history-6.md`, then `history-5.md`, `history-4.md`, `history-3.md`, `history-2.md` and `history.md`.
 
+## 2026-12-09 · Apps get the person's token for an approval, only while the person acts in them (desktop #97, gap 3)
+
+- **What:** each app's context gets `ShellUserActions` over the shell's own client (`shell::user_input`), so an app can ask for the token it needs to decide an approval (`AppContext::user_action`, minted by the engine's `approvals.user_action`). The gate is armed by capture-phase listeners on the app tab's root: a mouse press or release, or a key press that is not a repeat. Pointer events reach a tab only while it is on screen under the pointer, key events only while focus is inside it, and the window must be active. The gate is cleared when that event's dispatch ends, and the first ask takes it, so one input mints at most one token. A timer, a stream or a model's output never runs inside such a dispatch, so none of them can get a token.
+- **Deviation recorded:** a keyboard binding that the window dispatches as an action, rather than as a key press, may not arm the gate. Allow and Deny by click, or by Enter or Space on a focused button, do.
+- **Not yet in Chat:** Chat at the current `CHAT_REF` does not ask for the token yet; the Chat version that does needs the newer SDK (#82, waiting on the engine's SDK pin).
+- **Checked.** `crates/shell/tests/user_actions.rs`: an ask outside a click is refused (`no_user_input`) and nothing reaches the engine; an ask from the app's own click handler is minted by the shell's client; an ask after the click is refused again. `shell::user_input`'s unit test: one input lets one app ask once.
 ## 2026-12-09 · Home has a search field across the loaded apps (desktop #97, gap 6)
 
 - **What:** `shell::search::Search`, at the top of Home: a field, and under it each loaded app's answers to `Shell::search`, asked again at every change and whenever Home comes back on screen (apps load and unload while it is away). A hit shows its title and its second line; picking it hands its link to `Shell::open_link`, which selects that app and opens the hit there; a link that names no mounted app opens the app that gave the hit. An empty field lists nothing; a search with no answers says "Nothing found for …".
