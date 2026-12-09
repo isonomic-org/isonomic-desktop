@@ -151,7 +151,7 @@ fn the_release_workflow_builds_what_the_plan_says() {
     // Nothing is left on the run's page, and nothing goes to a release page.
     assert!(!text.contains("upload-artifact") && !text.contains("contents: write"));
     // Cargo reaches the harness without a key, however its address is
-    // spelled in a manifest.
+    // spelled in a manifest; an HTTPS address needs no rewrite.
     for address in [
         "ssh://git@github.com/isonomic-org/",
         "ssh://git@github.com:22/isonomic-org/",
@@ -162,7 +162,8 @@ fn the_release_workflow_builds_what_the_plan_says() {
     for line in manifest.lines().filter(|line| line.contains("git = \"")) {
         assert!(
             line.contains("\"ssh://git@github.com/isonomic-org/")
-                || line.contains("\"ssh://git@github.com:22/isonomic-org/"),
+                || line.contains("\"ssh://git@github.com:22/isonomic-org/")
+                || line.contains("\"https://github.com/isonomic-org/"),
             "{line}"
         );
     }

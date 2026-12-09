@@ -4,6 +4,13 @@ Newest first.
 
 Older entries: `history-9.md`, then `history-8.md`, then `history-7.md`, then `history-6.md`, then `history-5.md`, `history-4.md`, `history-3.md`, `history-2.md` and `history.md`.
 
+## 2026-12-09 · The window builds with the editor
+
+- **What:** the `ui` crate takes the editor (`isonomic-editor`, pinned to a commit) and re-exports it as `ui::editor`, so the window and the apps it shows can put a document, comment or composer editor on screen with the same components and theme. `UI_REF` in this repository pins Isonomic UI at 60d3866, the commit the editor is built on (the SDK's `UI_REF` is older); `SDK_REF`, `CHAT_REF` and `CAPSULE_REF` stay where they are. The workspace manifest patches the editor's Isonomic UI address to the sibling checkout, so the build holds one copy of the library (its icon assets can only be linked once).
+- **Why:** without the patch the build does not resolve (two copies of the icon assets); without the newer Isonomic UI the editor does not compile (it uses the press states and the underline and strike-through text ranges).
+- **Deviation recorded:** `UI_REF` here overrides the SDK's until the SDK moves to 60d3866 or later; then this file goes and the SDK's pin applies again. The release workflow's manifest test now also accepts HTTPS addresses, which need no key.
+- **Checked.** The workspace builds, passes clippy and its tests with the editor in the build. **Not checked:** the editor on screen in the window; nothing shows one yet.
+
 ## 2026-12-08 · The self-check goes on where the window cannot be rendered to an image (desktop #100)
 
 - **What:** `self_check::screens::renders` asks once per run whether the window can be rendered to an image. Only the platform's own "not implemented" answer counts as cannot; any other rendering error is still a failure of the step that renders. Where it cannot, the check build's icon step says `icons: drawing skipped: …` and the self-check goes on to the prompt, Stop, Continue and key steps; the full pass says `full pass; no screenshots: …` once at its start and then takes none, instead of a line for every screenshot.

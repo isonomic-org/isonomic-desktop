@@ -4,10 +4,9 @@
 //! The single re-export of the component library.
 //!
 //! The library is Isonomic UI, reached through the SDK (`isonomic_app::ui`)
-//! at the commit in the SDK's `UI_REF`, the one pin. Every other crate in
-//! this repo depends on `ui` and nothing else for its interface: no crate
-//! names GPUI or Isonomic UI directly, so moving the pin is a change to
-//! `SDK_REF` alone.
+//! at the commit in this repo's `UI_REF` (the SDK's when there is none).
+//! Every other crate in this repo depends on `ui` and nothing else for its
+//! interface: no crate names GPUI or Isonomic UI directly.
 //!
 //! GPUI's macros expand to paths that start with `gpui::`. A crate that uses
 //! them (`#[ui::test]`, derives) adds `extern crate ui as gpui;` at its root;
@@ -16,6 +15,8 @@
 /// Isonomic UI's extra components, such as the wordmark.
 pub use isonomic_app::extra;
 pub use isonomic_app::ui::*;
+/// The editor apps embed, drawn with this library and its theme.
+pub use isonomic_editor as editor;
 
 pub mod logo;
 pub mod motion;

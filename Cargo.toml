@@ -43,6 +43,8 @@ isonomic-chat = { path = "../isonomic-chat/crates/chat" }
 conversation-ui = { path = "../isonomic-chat/crates/conversation-ui" }
 # Chat's rule for a model's name, so first run names it as Chat does.
 conversation-model = { path = "../isonomic-chat/crates/conversation-model" }
+# The editor apps embed for documents, comments and composers.
+isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", rev = "aa99bf6b17ac08eeb61d29e1633a484a874b8c55" }
 futures = "0.3"
 libc = "0.2"
 # Menu bar status item on macOS. Pinned exactly: it drives native APIs.
@@ -74,6 +76,13 @@ tokio = { version = "1", features = ["rt-multi-thread", "sync", "net", "time", "
 # extra components need it.
 [patch.crates-io]
 gpui-pre-macros = { path = "../isonomic-ui/vendor/gpui-pre-macros" }
+
+# The editor takes Isonomic UI from its repository; this build takes it from
+# the sibling checkout at UI_REF. Both have to be one copy: the library's
+# icon assets may be linked only once. The address stays as the editor
+# names it.
+[patch."https://github.com/isonomic-org/isonomic-ui"]
+isonomic-ui = { path = "../isonomic-ui/crates/ui" }
 
 # One harness for the SDK and Chat. The SDK pins harness d9511fb (its
 # Windows pipe transport); Chat at CHAT_REF still pins 67c2c14, and two

@@ -8,8 +8,10 @@ publish.workspace = true
 
 [features]
 # Headless windows and input simulation for UI tests.
-test-support = ["isonomic-app/test-support"]
+test-support = ["isonomic-app/test-support", "isonomic-editor/test-support"]
 
 [dependencies]
 # `extra`: Isonomic UI's extra components, such as the wordmark.
 isonomic-app = { workspace = true, features = ["extra"] }
+# The editor, drawn with the same component library and theme.
+isonomic-editor.workspace = true
