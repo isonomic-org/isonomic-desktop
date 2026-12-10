@@ -21,7 +21,7 @@ use ui::data_table::{read_delimited, DataTable};
 
 /// What the grid says when it refuses a change to a read-only table.
 const READ_ONLY: &str = "the table is read-only";
-use ui::grid::data::Direction;
+use ui::grid::data::{Condition, Direction, Value};
 use ui::grid::interact::Cell;
 use ui::grid::{Computing, GridEvent, GridState, GridView, BACKGROUND_ROWS};
 use ui::test::TestWindowExt as _;
@@ -379,6 +379,15 @@ fn sorting_a_large_table_leaves_the_window_free(cx: &mut TestAppContext) {
     assert_eq!(status.computing.as_deref(), Some("Updating rows\u{2026}"));
     assert!(state.read_with(cx, |s, _| s.is_computing()));
 
+    // A row moved meanwhile is refused because the table is read only,
+    // not because its rows are being worked out.
+    state.update(cx, |s, cx| s.move_rows_by(true, cx));
+    cx.update_window(window, |_, window, cx| window.render_frame(cx))
+        .unwrap();
+    let notice = cx.update(|cx| data.read(cx).notice().map(|n| n.to_string()));
+    assert_eq!(notice.as_deref(), Some(READ_ONLY));
+    assert!(state.read_with(cx, |s, _| s.is_computing()));
+
     // The sorted rows land once the work is done.
     frames(cx, window);
     assert!(!state.read_with(cx, |s, _| s.is_computing()));
@@ -387,6 +396,43 @@ fn sorting_a_large_table_leaves_the_window_free(cx: &mut TestAppContext) {
     let status = view.update(cx, |v, cx| v.status_text(cx));
     assert_eq!(status.computing, None);
     assert_eq!(*seen.borrow(), [Computing::Started, Computing::Finished]);
+}
+
+#[ui::test]
+fn a_filter_narrows_the_rows_and_one_a_column_cannot_take_is_refused(cx: &mut TestAppContext) {
+    let (window, shell) = open(cx);
+    let data = data(cx, window, &shell, "Orders", read_delimited(SAMPLE, ','));
+    let (_, state) = grid(cx, &data);
+    let before = contents(cx, &state);
+    let id = |state: &Entity<GridState>, cx: &mut TestAppContext, column: usize| {
+        state.read_with(cx, |s, _| s.table().specs()[column].id.clone())
+    };
+
+    // The West region's orders.
+    let region = id(&state, cx, 2);
+    let narrowed = state.update(cx, |s, cx| {
+        s.try_column_filter(&region, Some(Condition::Equals(Value::text("West"))), cx)
+    });
+    assert_eq!(narrowed, Ok(()));
+    frames(cx, window);
+    assert_eq!(state.update(cx, |s, _| s.row_count()), 4);
+    assert!(state.read_with(cx, |s, _| s.is_filtered(2)));
+
+    // Text cannot be looked for in an amount: refused with the reason,
+    // and the rows stay as they were.
+    let amount = id(&state, cx, 3);
+    let refused = state.update(cx, |s, cx| {
+        s.try_column_filter(&amount, Some(Condition::Contains("x".into())), cx)
+    });
+    assert!(refused.is_err(), "{refused:?}");
+    assert!(!refused.unwrap_err().is_empty());
+    assert_eq!(state.update(cx, |s, _| s.row_count()), 4);
+
+    // Cleared, every row is back, unchanged.
+    state.update(cx, |s, cx| s.clear_filters(cx));
+    frames(cx, window);
+    assert_eq!(contents(cx, &state), before);
+    assert!(state.update(cx, |s, _| s.take_changes()).is_empty());
 }
 
 #[ui::test]

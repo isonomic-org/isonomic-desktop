@@ -741,8 +741,8 @@ dependencies = [
 
 [[package]]
 name = "board-formats"
-version = "1.0.0-rc.12"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
 dependencies = [
  "board-geom",
  "board-layout",
@@ -756,13 +756,13 @@ dependencies = [
 
 [[package]]
 name = "board-geom"
-version = "1.0.0-rc.12"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
 
 [[package]]
 name = "board-gpui"
-version = "1.0.0-rc.12"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
 dependencies = [
  "board-geom",
  "board-index",
@@ -773,13 +773,13 @@ dependencies = [
  "board-store",
  "board-text",
  "board-tools",
- "ui 1.0.0-rc.12",
+ "ui 1.0.0-rc.13",
 ]
 
 [[package]]
 name = "board-index"
-version = "1.0.0-rc.12"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
 dependencies = [
  "board-geom",
  "board-model",
@@ -787,8 +787,8 @@ dependencies = [
 
 [[package]]
 name = "board-layout"
-version = "1.0.0-rc.12"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
 dependencies = [
  "board-geom",
  "board-index",
@@ -797,16 +797,16 @@ dependencies = [
 
 [[package]]
 name = "board-model"
-version = "1.0.0-rc.12"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
 dependencies = [
  "board-geom",
 ]
 
 [[package]]
 name = "board-scene"
-version = "1.0.0-rc.12"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
 dependencies = [
  "board-geom",
  "board-index",
@@ -816,8 +816,8 @@ dependencies = [
 
 [[package]]
 name = "board-shapes"
-version = "1.0.0-rc.12"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
 dependencies = [
  "board-geom",
  "board-model",
@@ -825,16 +825,16 @@ dependencies = [
 
 [[package]]
 name = "board-store"
-version = "1.0.0-rc.12"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
 dependencies = [
  "board-model",
 ]
 
 [[package]]
 name = "board-text"
-version = "1.0.0-rc.12"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
 dependencies = [
  "board-geom",
  "unicode-linebreak",
@@ -843,8 +843,8 @@ dependencies = [
 
 [[package]]
 name = "board-tools"
-version = "1.0.0-rc.12"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
 dependencies = [
  "board-geom",
  "board-index",
@@ -1813,8 +1813,8 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "editor-blocks"
-version = "1.0.0-rc.8"
-source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.8#57419ad1375cea1533d37c9333f62bb3b1e58527"
+version = "1.0.0-rc.9"
+source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.9#9be61811851ded13b8b17bf5895a4349e8483713"
 dependencies = [
  "editor-commands",
  "editor-formats",
@@ -1824,16 +1824,16 @@ dependencies = [
 
 [[package]]
 name = "editor-commands"
-version = "1.0.0-rc.8"
-source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.8#57419ad1375cea1533d37c9333f62bb3b1e58527"
+version = "1.0.0-rc.9"
+source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.9#9be61811851ded13b8b17bf5895a4349e8483713"
 dependencies = [
  "editor-model",
 ]
 
 [[package]]
 name = "editor-formats"
-version = "1.0.0-rc.8"
-source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.8#57419ad1375cea1533d37c9333f62bb3b1e58527"
+version = "1.0.0-rc.9"
+source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.9#9be61811851ded13b8b17bf5895a4349e8483713"
 dependencies = [
  "editor-model",
  "serde_json",
@@ -1841,21 +1841,21 @@ dependencies = [
 
 [[package]]
 name = "editor-gpui"
-version = "1.0.0-rc.8"
-source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.8#57419ad1375cea1533d37c9333f62bb3b1e58527"
+version = "1.0.0-rc.9"
+source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.9#9be61811851ded13b8b17bf5895a4349e8483713"
 dependencies = [
  "editor-blocks",
  "editor-commands",
  "editor-formats",
  "editor-model",
  "editor-store",
- "ui 1.0.0-rc.8",
+ "ui 1.0.0-rc.9",
 ]
 
 [[package]]
 name = "editor-model"
-version = "1.0.0-rc.8"
-source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.8#57419ad1375cea1533d37c9333f62bb3b1e58527"
+version = "1.0.0-rc.9"
+source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.9#9be61811851ded13b8b17bf5895a4349e8483713"
 dependencies = [
  "serde",
  "unicode-segmentation",
@@ -1863,8 +1863,8 @@ dependencies = [
 
 [[package]]
 name = "editor-store"
-version = "1.0.0-rc.8"
-source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.8#57419ad1375cea1533d37c9333f62bb3b1e58527"
+version = "1.0.0-rc.9"
+source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.9#9be61811851ded13b8b17bf5895a4349e8483713"
 dependencies = [
  "editor-model",
  "loro",
@@ -3480,16 +3480,16 @@ dependencies = [
 
 [[package]]
 name = "grid-core"
-version = "1.0.0-rc.13"
-source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.13#53408dc8aedf1f4da990519b0304da9fbfb27ec3"
+version = "1.0.0-rc.15"
+source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.15#e5f32754817a663d226dd98368b2f32c8a7ba37b"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "grid-formats"
-version = "1.0.0-rc.13"
-source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.13#53408dc8aedf1f4da990519b0304da9fbfb27ec3"
+version = "1.0.0-rc.15"
+source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.15#e5f32754817a663d226dd98368b2f32c8a7ba37b"
 dependencies = [
  "grid-core",
  "serde",
@@ -3498,34 +3498,34 @@ dependencies = [
 
 [[package]]
 name = "grid-gpui"
-version = "1.0.0-rc.13"
-source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.13#53408dc8aedf1f4da990519b0304da9fbfb27ec3"
+version = "1.0.0-rc.15"
+source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.15#e5f32754817a663d226dd98368b2f32c8a7ba37b"
 dependencies = [
  "grid-core",
  "grid-formats",
  "grid-interact",
  "grid-layout",
  "grid-query",
- "ui 1.0.0-rc.13",
+ "ui 1.0.0-rc.15",
 ]
 
 [[package]]
 name = "grid-interact"
-version = "1.0.0-rc.13"
-source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.13#53408dc8aedf1f4da990519b0304da9fbfb27ec3"
+version = "1.0.0-rc.15"
+source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.15#e5f32754817a663d226dd98368b2f32c8a7ba37b"
 dependencies = [
  "grid-core",
 ]
 
 [[package]]
 name = "grid-layout"
-version = "1.0.0-rc.13"
-source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.13#53408dc8aedf1f4da990519b0304da9fbfb27ec3"
+version = "1.0.0-rc.15"
+source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.15#e5f32754817a663d226dd98368b2f32c8a7ba37b"
 
 [[package]]
 name = "grid-query"
-version = "1.0.0-rc.13"
-source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.13#53408dc8aedf1f4da990519b0304da9fbfb27ec3"
+version = "1.0.0-rc.15"
+source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.15#e5f32754817a663d226dd98368b2f32c8a7ba37b"
 dependencies = [
  "grid-core",
 ]
@@ -4309,8 +4309,8 @@ dependencies = [
 
 [[package]]
 name = "isonomic-board"
-version = "1.0.0-rc.12"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
 dependencies = [
  "board-formats",
  "board-geom",
@@ -4322,7 +4322,7 @@ dependencies = [
  "board-store",
  "board-tools",
  "resvg 0.46.0",
- "ui 1.0.0-rc.12",
+ "ui 1.0.0-rc.13",
 ]
 
 [[package]]
@@ -4389,15 +4389,15 @@ dependencies = [
 
 [[package]]
 name = "isonomic-editor"
-version = "1.0.0-rc.8"
-source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.8#57419ad1375cea1533d37c9333f62bb3b1e58527"
+version = "1.0.0-rc.9"
+source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.9#9be61811851ded13b8b17bf5895a4349e8483713"
 dependencies = [
  "editor-blocks",
  "editor-commands",
  "editor-formats",
  "editor-gpui",
  "editor-model",
- "ui 1.0.0-rc.8",
+ "ui 1.0.0-rc.9",
 ]
 
 [[package]]
@@ -8608,28 +8608,21 @@ name = "ui"
 version = "0.0.1"
 dependencies = [
  "isonomic-app",
+ "views-gpui",
 ]
 
 [[package]]
 name = "ui"
-version = "1.0.0-rc.5"
-source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.5#bf3aa86b2e465d92e2073bbe446d0892682b0867"
+version = "1.0.0-rc.6"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.6#0cf4ea30add77e4a7e9cca68fef893a46b202c4d"
 dependencies = [
  "isonomic-ui",
 ]
 
 [[package]]
 name = "ui"
-version = "1.0.0-rc.8"
-source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.8#57419ad1375cea1533d37c9333f62bb3b1e58527"
-dependencies = [
- "isonomic-ui",
-]
-
-[[package]]
-name = "ui"
-version = "1.0.0-rc.12"
-source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.12#78443fadfd163ce2fdc26a51e3053d775a90cb50"
+version = "1.0.0-rc.9"
+source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.9#9be61811851ded13b8b17bf5895a4349e8483713"
 dependencies = [
  "isonomic-ui",
 ]
@@ -8637,7 +8630,15 @@ dependencies = [
 [[package]]
 name = "ui"
 version = "1.0.0-rc.13"
-source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.13#53408dc8aedf1f4da990519b0304da9fbfb27ec3"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
+dependencies = [
+ "isonomic-ui",
+]
+
+[[package]]
+name = "ui"
+version = "1.0.0-rc.15"
+source = "git+https://github.com/isonomic-org/isonomic-grid?tag=v1.0.0-rc.15#e5f32754817a663d226dd98368b2f32c8a7ba37b"
 dependencies = [
  "isonomic-ui",
 ]
@@ -8868,8 +8869,8 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "views-catalog"
-version = "1.0.0-rc.5"
-source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.5#bf3aa86b2e465d92e2073bbe446d0892682b0867"
+version = "1.0.0-rc.6"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.6#0cf4ea30add77e4a7e9cca68fef893a46b202c4d"
 dependencies = [
  "serde",
  "serde_json",
@@ -8880,22 +8881,22 @@ dependencies = [
 
 [[package]]
 name = "views-expr"
-version = "1.0.0-rc.5"
-source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.5#bf3aa86b2e465d92e2073bbe446d0892682b0867"
+version = "1.0.0-rc.6"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.6#0cf4ea30add77e4a7e9cca68fef893a46b202c4d"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "views-gpui"
-version = "1.0.0-rc.5"
-source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.5#bf3aa86b2e465d92e2073bbe446d0892682b0867"
+version = "1.0.0-rc.6"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.6#0cf4ea30add77e4a7e9cca68fef893a46b202c4d"
 dependencies = [
  "chrono",
  "html5ever",
  "markdown",
  "serde_json",
- "ui 1.0.0-rc.5",
+ "ui 1.0.0-rc.6",
  "views-catalog",
  "views-expr",
  "views-ir",
@@ -8904,8 +8905,8 @@ dependencies = [
 
 [[package]]
 name = "views-ir"
-version = "1.0.0-rc.5"
-source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.5#bf3aa86b2e465d92e2073bbe446d0892682b0867"
+version = "1.0.0-rc.6"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.6#0cf4ea30add77e4a7e9cca68fef893a46b202c4d"
 dependencies = [
  "serde",
  "serde_json",
@@ -8914,13 +8915,13 @@ dependencies = [
 
 [[package]]
 name = "views-markup"
-version = "1.0.0-rc.5"
-source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.5#bf3aa86b2e465d92e2073bbe446d0892682b0867"
+version = "1.0.0-rc.6"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.6#0cf4ea30add77e4a7e9cca68fef893a46b202c4d"
 
 [[package]]
 name = "views-runtime"
-version = "1.0.0-rc.5"
-source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.5#bf3aa86b2e465d92e2073bbe446d0892682b0867"
+version = "1.0.0-rc.6"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.6#0cf4ea30add77e4a7e9cca68fef893a46b202c4d"
 dependencies = [
  "serde_json",
  "views-expr",
