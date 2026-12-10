@@ -107,10 +107,7 @@ impl Host for PreviewHost {
         let since = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .ok()?;
-        Some(Time {
-            seconds: since.as_secs_f64(),
-            offset_minutes: 0,
-        })
+        Some(Time::new(since.as_secs_f64(), 0))
     }
 }
 
