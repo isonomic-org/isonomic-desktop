@@ -29,6 +29,8 @@ To see a view document in the Preview tab, start the window with `ISONOMIC_PREVI
 
 To see a table in the Data tab, start the window with `ISONOMIC_DATA_VIEW=<file>` (comma-separated text with a header line, or tab-separated for a `.tsv` file), or `ISONOMIC_DATA_VIEW=sample` for the bundled one.
 
+To draw on a board in the Canvas tab, start the window with `ISONOMIC_CANVAS=<file>` (a board document; it saves back to the file, and a file that does not exist yet is made on the first save), `ISONOMIC_CANVAS=sample` for the bundled sample, or `ISONOMIC_CANVAS=new` for an empty board that is not saved.
+
 GPUI's macOS backend needs Rust 1.98 or later. The Command Line Tools are enough; Xcode is not needed.
 
 ## Build the app
