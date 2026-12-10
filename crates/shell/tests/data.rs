@@ -379,6 +379,15 @@ fn sorting_a_large_table_leaves_the_window_free(cx: &mut TestAppContext) {
     assert_eq!(status.computing.as_deref(), Some("Updating rows\u{2026}"));
     assert!(state.read_with(cx, |s, _| s.is_computing()));
 
+    // A row moved meanwhile is refused because the table is read only,
+    // not because its rows are being worked out.
+    state.update(cx, |s, cx| s.move_rows_by(true, cx));
+    cx.update_window(window, |_, window, cx| window.render_frame(cx))
+        .unwrap();
+    let notice = cx.update(|cx| data.read(cx).notice().map(|n| n.to_string()));
+    assert_eq!(notice.as_deref(), Some(READ_ONLY));
+    assert!(state.read_with(cx, |s, _| s.is_computing()));
+
     // The sorted rows land once the work is done.
     frames(cx, window);
     assert!(!state.read_with(cx, |s, _| s.is_computing()));
