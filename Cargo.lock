@@ -8478,8 +8478,8 @@ dependencies = [
 
 [[package]]
 name = "ui"
-version = "1.0.0-rc.5"
-source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.5#bf3aa86b2e465d92e2073bbe446d0892682b0867"
+version = "1.0.0-rc.6"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.6#0cf4ea30add77e4a7e9cca68fef893a46b202c4d"
 dependencies = [
  "isonomic-ui",
 ]
@@ -8726,8 +8726,8 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "views-catalog"
-version = "1.0.0-rc.5"
-source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.5#bf3aa86b2e465d92e2073bbe446d0892682b0867"
+version = "1.0.0-rc.6"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.6#0cf4ea30add77e4a7e9cca68fef893a46b202c4d"
 dependencies = [
  "serde",
  "serde_json",
@@ -8738,22 +8738,22 @@ dependencies = [
 
 [[package]]
 name = "views-expr"
-version = "1.0.0-rc.5"
-source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.5#bf3aa86b2e465d92e2073bbe446d0892682b0867"
+version = "1.0.0-rc.6"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.6#0cf4ea30add77e4a7e9cca68fef893a46b202c4d"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "views-gpui"
-version = "1.0.0-rc.5"
-source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.5#bf3aa86b2e465d92e2073bbe446d0892682b0867"
+version = "1.0.0-rc.6"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.6#0cf4ea30add77e4a7e9cca68fef893a46b202c4d"
 dependencies = [
  "chrono",
  "html5ever",
  "markdown",
  "serde_json",
- "ui 1.0.0-rc.5",
+ "ui 1.0.0-rc.6",
  "views-catalog",
  "views-expr",
  "views-ir",
@@ -8762,8 +8762,8 @@ dependencies = [
 
 [[package]]
 name = "views-ir"
-version = "1.0.0-rc.5"
-source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.5#bf3aa86b2e465d92e2073bbe446d0892682b0867"
+version = "1.0.0-rc.6"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.6#0cf4ea30add77e4a7e9cca68fef893a46b202c4d"
 dependencies = [
  "serde",
  "serde_json",
@@ -8772,13 +8772,13 @@ dependencies = [
 
 [[package]]
 name = "views-markup"
-version = "1.0.0-rc.5"
-source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.5#bf3aa86b2e465d92e2073bbe446d0892682b0867"
+version = "1.0.0-rc.6"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.6#0cf4ea30add77e4a7e9cca68fef893a46b202c4d"
 
 [[package]]
 name = "views-runtime"
-version = "1.0.0-rc.5"
-source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.5#bf3aa86b2e465d92e2073bbe446d0892682b0867"
+version = "1.0.0-rc.6"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.6#0cf4ea30add77e4a7e9cca68fef893a46b202c4d"
 dependencies = [
  "serde_json",
  "views-expr",
