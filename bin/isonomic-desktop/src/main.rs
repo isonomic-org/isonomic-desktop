@@ -159,7 +159,13 @@ fn main() {
             // Apps' window requests (installing a model) queue here until the
             // shell exists to serve them.
             let (requests, queued) = shell::install::requests();
-            let host = AppHost::new(client.clone(), Arc::clone(&settings)).with_requests(requests);
+            let mut host =
+                AppHost::new(client.clone(), Arc::clone(&settings)).with_requests(requests);
+            // An app opens on what it asks for until the person allows it.
+            // A self-check drives the apps by their ids, so it goes straight in.
+            if check.is_none() {
+                host = host.asking_first();
+            }
             let request_client = client.clone();
             let host_client = client.clone();
             let profile_client = client.clone();
@@ -203,6 +209,7 @@ fn main() {
                         for app in first_party() {
                             shell.mount(app, host.clone(), cx);
                         }
+                        shell.offer_activity(host_client.clone(), cx);
                     }
                     if let Some(kept) = kept.clone() {
                         shell.watch_reports(kept, cx);

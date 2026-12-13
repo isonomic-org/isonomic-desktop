@@ -10,6 +10,8 @@
 //! First-party apps are mounted as further tabs through [`apps`].
 
 pub mod acknowledgements;
+pub mod activity;
+mod activity_view;
 pub mod apps;
 pub mod connectors;
 pub mod data;
@@ -98,6 +100,8 @@ pub struct Shell {
     preview: Option<Entity<ui::preview::Preview>>,
     /// The Data tab's table, once one was shown.
     data: Option<Entity<ui::data_table::DataTable>>,
+    /// Activity, once the window offers it.
+    activity: Option<Entity<activity::Activity>>,
 }
 
 impl Shell {
@@ -134,6 +138,7 @@ impl Shell {
             updates: Default::default(),
             preview: None,
             data: None,
+            activity: None,
         }
     }
 
@@ -331,6 +336,10 @@ impl Shell {
         if let Some(reports) = &self.reports {
             reports.update(cx, |r, _| r.name_app(&id, &title));
         }
+        if let Some(activity) = &self.activity {
+            let manifest = app.read(cx).registration().manifest().clone();
+            activity.update(cx, |activity, cx| activity.track(&manifest, cx));
+        }
         self.tabs.push(Tab {
             id: id.into(),
             title: title.into(),
@@ -430,6 +439,8 @@ impl Shell {
             self.enforce_cap(cx);
         } else if index == 0 {
             self.home.update(cx, |home, cx| home.shown(cx));
+        } else if self.tabs[index].id == activity::ACTIVITY_TAB {
+            self.activity_shown(cx);
         }
         cx.notify();
     }
