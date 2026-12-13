@@ -123,8 +123,9 @@ fn open(cx: &mut TestAppContext, host: AppHost) -> (AnyWindowHandle, Entity<AppT
         })
         .expect("open test window")
     });
-    let window: AnyWindowHandle = window;
     let shell: Entity<Shell> = shell;
+    // The engine answers on its own runtime's threads.
+    cx.executor().allow_parking();
     click(cx, window, &format!("rail-{ASKING}"));
     let tab = shell.read_with(cx, |s, _| s.app(ASKING).cloned()).unwrap();
     (window, tab)

@@ -117,6 +117,8 @@ fn rig(cx: &mut TestAppContext) -> Rig {
         .expect("open test window")
     });
     let shell: Entity<Shell> = shell;
+    // The engine answers on its own runtime's threads.
+    cx.executor().allow_parking();
     let activity = shell.read_with(cx, |s, _| s.activity().cloned()).unwrap();
     Rig {
         engine,
@@ -201,7 +203,6 @@ impl Rig {
     }
 
     fn settle(&self, cx: &mut TestAppContext) {
-        cx.run_until_parked();
         wait_until(cx, &self.activity, |a| !a.is_reading() && !a.is_changing());
     }
 }
