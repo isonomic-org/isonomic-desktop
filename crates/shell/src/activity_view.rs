@@ -249,7 +249,19 @@ impl Render for Activity {
         let mut header = h_flex()
             .gap_2()
             .child(Label::new("Activity").font_semibold().flex_1());
-        if self.is_reading() {
+        if self.is_changing() {
+            // Every control that changes something is disabled meanwhile.
+            header = header.child(
+                h_flex()
+                    .id("activity-changing")
+                    .test_support()
+                    .gap_2()
+                    .text_sm()
+                    .text_color(muted)
+                    .child(Spinner::new().small())
+                    .child("Saving your change\u{2026}"),
+            );
+        } else if self.is_reading() {
             header = header.child(
                 div()
                     .id("activity-reading")

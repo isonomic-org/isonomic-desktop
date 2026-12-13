@@ -180,13 +180,34 @@ impl AppTab {
             self.open(client, window, cx);
             return;
         }
-        let manifest = self.registration.manifest();
-        if self.host.ask_first && !asks::approved(self.host.settings.as_ref(), manifest) {
-            self.state = AppState::Asking;
-            cx.notify();
+        if !self.host.ask_first {
+            self.grant(window, cx);
             return;
         }
-        self.grant(window, cx);
+        // Whether the person already let it in is kept in the settings
+        // store, which may read the disk: look there off this thread.
+        self.state = AppState::Granting;
+        cx.notify();
+        let (store, manifest) = (
+            Arc::clone(&self.host.settings),
+            self.registration.manifest().clone(),
+        );
+        let checked = cx.background_spawn(async move { asks::approved(store.as_ref(), &manifest) });
+        cx.spawn_in(window, async move |tab, cx| {
+            let approved = checked.await;
+            let _ = tab.update_in(cx, |tab, window, cx| {
+                if !matches!(tab.state, AppState::Granting) {
+                    return;
+                }
+                if approved {
+                    tab.grant(window, cx);
+                } else {
+                    tab.state = AppState::Asking;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     /// The person allowed what the app asks for: keep their yes, then
@@ -195,7 +216,12 @@ impl AppTab {
         if !matches!(self.state, AppState::Asking) {
             return;
         }
-        asks::remember(self.host.settings.as_ref(), self.registration.manifest());
+        let (store, manifest) = (
+            Arc::clone(&self.host.settings),
+            self.registration.manifest().clone(),
+        );
+        cx.background_spawn(async move { asks::remember(store.as_ref(), &manifest) })
+            .detach();
         self.grant(window, cx);
     }
 

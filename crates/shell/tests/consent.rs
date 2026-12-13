@@ -219,3 +219,19 @@ fn an_app_that_asks_for_more_is_asked_about_again(cx: &mut TestAppContext) {
     assert!(shown(cx, window, "app-ask-kit-web"));
     assert_eq!(engine.grants(), 0);
 }
+
+#[ui::test]
+fn an_app_that_asks_for_less_opens_straight_away(cx: &mut TestAppContext) {
+    let engine = engine();
+    let settings = Arc::new(MemorySettings::default());
+    // The person once let in a version that also asked for the mail tools.
+    let mut earlier = Asking::manifest();
+    if let Some(agents) = earlier.capabilities.agents.as_mut() {
+        agents.kits.push("mail".into());
+    }
+    asks::remember(settings.as_ref(), &earlier);
+    let (window, tab) = open(cx, engine.host(settings));
+    wait_until(cx, &tab, |tab| matches!(tab.state(), AppState::Open(_)));
+    assert!(!shown(cx, window, "app-asks"));
+    assert_eq!(engine.grants(), 1);
+}

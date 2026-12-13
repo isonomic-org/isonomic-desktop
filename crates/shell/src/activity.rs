@@ -275,7 +275,11 @@ impl Activity {
         });
     }
 
-    /// Run one change on the engine, then read again. One at a time.
+    /// Run one change on the engine, then read again. One at a time:
+    /// while one runs, the tab says so and disables every control that
+    /// changes something, so a second press cannot reach here; one that
+    /// does anyway is dropped rather than queued behind a change whose
+    /// outcome may make it moot.
     fn start<F>(&mut self, cx: &mut Context<Self>, change: F)
     where
         F: AsyncFnOnce(Client) -> Result<(), ClientError> + 'static,

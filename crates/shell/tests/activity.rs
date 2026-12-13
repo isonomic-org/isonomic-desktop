@@ -5,7 +5,9 @@
 //! approval an app's conversation waits on is shown and answered there
 //! with the person's own token; a kit is switched on and off; a remembered
 //! approval is listed and ended; an app that runs no conversations is not
-//! listed.
+//! listed, and one mounted after Activity was offered is; a change that
+//! fails is said; while a change runs, the tab says so and its controls do
+//! nothing.
 
 extern crate ui as gpui;
 
@@ -35,6 +37,7 @@ use ui::{
 };
 
 const WORKER: &str = "com.isonomic.activity-check";
+const LATER: &str = "com.isonomic.activity-later";
 
 struct Worker;
 
@@ -66,6 +69,29 @@ impl App for Worker {
     }
 }
 
+/// Another app that runs conversations, mounted once the window is up.
+struct Later;
+
+impl Render for Later {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().id("later-app").test_support().size_full()
+    }
+}
+
+impl App for Later {
+    fn manifest() -> Manifest {
+        Manifest {
+            id: LATER.into(),
+            name: "Later".into(),
+            ..Worker::manifest()
+        }
+    }
+
+    fn build(_: AppContext, _: &mut Window, app: &mut ui::App) -> AnyView {
+        app.new(|_| Later).into()
+    }
+}
+
 struct NoLogs;
 
 impl LogSource for NoLogs {
@@ -82,6 +108,8 @@ struct Rig {
     engine: TestEngine,
     runtime: tokio::runtime::Runtime,
     window: AnyWindowHandle,
+    shell: Entity<Shell>,
+    host: AppHost,
     activity: Entity<Activity>,
 }
 
@@ -95,6 +123,7 @@ fn rig(cx: &mut TestAppContext) -> Rig {
     let client = engine.client_on(runtime.handle());
     let host = AppHost::new(client.clone(), Arc::new(MemorySettings::default()));
     let (_, live) = watch::channel(Live::default());
+    let later = host.clone();
     let (window, shell) = cx.update(|cx| {
         ui::init(cx);
         let options = WindowOptions {
@@ -124,6 +153,8 @@ fn rig(cx: &mut TestAppContext) -> Rig {
         engine,
         runtime,
         window,
+        shell,
+        host: later,
         activity,
     }
 }
@@ -200,6 +231,19 @@ impl Rig {
     fn open(&self, cx: &mut TestAppContext) {
         self.click(cx, "rail-activity");
         self.settle(cx);
+    }
+
+    fn error(&self, cx: &mut TestAppContext) -> Option<String> {
+        self.activity
+            .read_with(cx, |a, _| a.change_error().map(str::to_owned))
+    }
+
+    fn count(&self, method: &str) -> usize {
+        let calls = self.engine.calls();
+        calls
+            .iter()
+            .filter(|c| c.app.is_none() && c.method == method)
+            .count()
     }
 
     fn settle(&self, cx: &mut TestAppContext) {
@@ -312,4 +356,98 @@ fn ending_a_remembered_approval_revokes_it(cx: &mut TestAppContext) {
         .activity
         .read_with(cx, |a, _| a.change_error().is_some()));
     assert!(rig.shown(cx, "activity-error"));
+}
+
+#[ui::test]
+fn an_app_mounted_after_activity_was_offered_is_listed(cx: &mut TestAppContext) {
+    let rig = rig(cx);
+    // The rig mounts the worker after offering Activity.
+    rig.open(cx);
+    assert!(rig.shown(cx, &format!("activity-app-{WORKER}")));
+    assert!(!rig.shown(cx, &format!("activity-app-{LATER}")));
+    // One mounted once the tab is already open shows up there too.
+    let host = rig.host.clone();
+    rig.shell
+        .update(cx, |shell, cx| shell.mount(register::<Later>(), host, cx));
+    rig.click(cx, "activity-refresh");
+    rig.settle(cx);
+    let ids: Vec<String> = rig
+        .activity
+        .read_with(cx, |a, _| a.apps().iter().map(|a| a.id.clone()).collect());
+    assert_eq!(ids, [WORKER, LATER]);
+    assert!(rig.shown(cx, &format!("activity-app-{LATER}")));
+    assert!(rig.shown(cx, &format!("activity-unopened-{LATER}")));
+}
+
+#[ui::test]
+fn a_decision_that_fails_is_said(cx: &mut TestAppContext) {
+    let rig = rig(cx);
+    let app = rig.app();
+    rig.link_design();
+    let session = rig.waiting_write(&app, "a.md");
+    rig.open(cx);
+    let waiting = rig
+        .activity
+        .read_with(cx, |a, _| a.apps()[0].waiting[0].clone());
+    rig.activity
+        .update(cx, |a, cx| a.decide(&waiting, true, cx));
+    rig.settle(cx);
+    assert_eq!(rig.outcomes(&session), [ToolOutcome::Ok]);
+    assert_eq!(rig.error(cx), None);
+    assert!(!rig.shown(cx, "activity-error"));
+
+    // Answered already: the engine refuses a second answer, and the tab
+    // says why.
+    rig.activity
+        .update(cx, |a, cx| a.decide(&waiting, false, cx));
+    rig.settle(cx);
+    assert!(rig.error(cx).is_some());
+    assert!(rig.shown(cx, "activity-error"));
+    assert_eq!(rig.outcomes(&session), [ToolOutcome::Ok]);
+
+    // The next change that works clears it.
+    let _app = rig.app();
+    rig.activity
+        .update(cx, |a, cx| a.switch_kit(WORKER, "web", true, cx));
+    rig.settle(cx);
+    assert_eq!(rig.error(cx), None);
+    assert!(!rig.shown(cx, "activity-error"));
+}
+
+#[ui::test]
+fn while_a_change_runs_the_tab_says_so_and_its_controls_wait(cx: &mut TestAppContext) {
+    let rig = rig(cx);
+    let app = rig.app();
+    rig.link_design();
+    let session = rig.waiting_write(&app, "a.md");
+    rig.open(cx);
+    assert!(!rig.shown(cx, "activity-changing"));
+    let key = rig.activity.read_with(cx, |a, _| {
+        let w = &a.apps()[0].waiting[0];
+        format!("{}-{}", w.session, w.request.approval)
+    });
+
+    // A change starts: the tab says so at once.
+    rig.activity
+        .update(cx, |a, cx| a.switch_kit(WORKER, "web", true, cx));
+    assert!(rig.activity.read_with(cx, |a, _| a.is_changing()));
+    assert!(rig.shown(cx, "activity-changing"));
+    // Allow is disabled meanwhile, and a change asked for anyway is not
+    // run.
+    rig.click(cx, &format!("activity-allow-{key}"));
+    rig.activity
+        .update(cx, |a, cx| a.forget(WORKER, "approval-gone", cx));
+    rig.settle(cx);
+    assert!(!rig.shown(cx, "activity-changing"));
+    assert_eq!(rig.count("approvals.user_action"), 0);
+    assert_eq!(rig.count("permissions.revoke"), 0);
+    assert!(rig.outcomes(&session).is_empty());
+    assert_eq!(rig.activity.read_with(cx, |a, _| a.waiting()), 1);
+    assert_eq!(rig.error(cx), None);
+
+    // Once it is done, the same press goes through.
+    rig.click(cx, &format!("activity-allow-{key}"));
+    rig.settle(cx);
+    assert_eq!(rig.count("approvals.user_action"), 1);
+    assert_eq!(rig.outcomes(&session), [ToolOutcome::Ok]);
 }

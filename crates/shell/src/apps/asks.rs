@@ -8,10 +8,14 @@
 //! the engine for the app's token, it shows the person that list: one line
 //! for each thing the manifest asks for. The person's yes is kept with the
 //! window's settings, as the manifest it was given for, so the screen
-//! comes back only when an app asks for something it was not given.
+//! comes back only when an app asks for something it was not given: an
+//! app that asks for the same or less opens straight away.
+//!
+//! Both [`approved`] and [`remember`] reach the settings store, which may
+//! touch the disk: callers run them off the foreground thread.
 
 use isonomic_app::SettingsStore;
-use isonomic_proto::manifest::Manifest;
+use isonomic_proto::manifest::{BlobAccess, Capabilities, Manifest, ModelAccess, Schema};
 use isonomic_proto::permissions::FILES_KIT;
 use serde_json::Value;
 
@@ -169,12 +173,87 @@ fn reach(manifest: &Manifest) -> Value {
     })
 }
 
-/// Whether the person already let this app in with what it asks for now.
-pub fn approved(store: &dyn SettingsStore, manifest: &Manifest) -> bool {
-    store.get(WINDOW_SETTINGS, &key(&manifest.id)) == Some(reach(manifest))
+/// What a kept yes was given for, read back from the store.
+struct Given {
+    capabilities: Capabilities,
+    schemas: Vec<Schema>,
 }
 
-/// Keep the person's yes to `manifest`.
+impl Given {
+    /// `None` when what was kept can't be read: the person is asked again.
+    fn read(kept: Value) -> Option<Self> {
+        let part = |name: &str| kept.get(name).cloned().unwrap_or(Value::Null);
+        let capabilities = match part("capabilities") {
+            Value::Null => Capabilities::default(),
+            caps => serde_json::from_value(caps).ok()?,
+        };
+        let schemas = match part("schemas") {
+            Value::Null => Vec::new(),
+            schemas => serde_json::from_value(schemas).ok()?,
+        };
+        Some(Self {
+            capabilities,
+            schemas,
+        })
+    }
+}
+
+/// Every item of `asked` is in `given`.
+fn within<T: PartialEq>(asked: &[T], given: &[T]) -> bool {
+    asked.iter().all(|a| given.contains(a))
+}
+
+/// An optional ask is covered when it is not made, or when what was given
+/// covers it.
+fn covered<T>(asked: &Option<T>, given: &Option<T>, covers: impl Fn(&T, &T) -> bool) -> bool {
+    match (asked, given) {
+        (None, _) => true,
+        (Some(_), None) => false,
+        (Some(asked), Some(given)) => covers(asked, given),
+    }
+}
+
+fn models_within(asked: &ModelAccess, given: &ModelAccess) -> bool {
+    (!asked.any || given.any)
+        && (!asked.remote || given.remote)
+        && (given.any || within(&asked.ids, &given.ids))
+}
+
+/// No limit is the engine's own, larger than any the app names.
+fn blobs_within(asked: &BlobAccess, given: &BlobAccess) -> bool {
+    match (asked.max_bytes, given.max_bytes) {
+        (_, None) => true,
+        (None, Some(_)) => false,
+        (Some(asked), Some(given)) => asked <= given,
+    }
+}
+
+/// Whether everything `manifest` asks for was already given.
+fn asks_no_more(manifest: &Manifest, given: &Given) -> bool {
+    let (asked, had) = (&manifest.capabilities, &given.capabilities);
+    let sql = asked.sql.as_ref().map_or(&[][..], |s| &s.schemas[..]);
+    let had_sql = had.sql.as_ref().map_or(&[][..], |s| &s.schemas[..]);
+    within(sql, had_sql)
+        && covered(&asked.models, &had.models, models_within)
+        && within(&asked.connections, &had.connections)
+        && within(&asked.egress, &had.egress)
+        && covered(&asked.blobs, &had.blobs, blobs_within)
+        && covered(&asked.agents, &had.agents, |a, g| within(&a.kits, &g.kits))
+        && within(&manifest.schemas, &given.schemas)
+}
+
+/// Whether the person already let this app in with everything it asks for
+/// now. It may ask for less than they allowed; asking for anything more
+/// brings the screen back. Reads the store: run it off the foreground.
+pub fn approved(store: &dyn SettingsStore, manifest: &Manifest) -> bool {
+    store
+        .get(WINDOW_SETTINGS, &key(&manifest.id))
+        .and_then(Given::read)
+        .is_some_and(|given| asks_no_more(manifest, &given))
+}
+
+/// Keep the person's yes to `manifest`. Writes the store: run it off the
+/// foreground.
 pub fn remember(store: &dyn SettingsStore, manifest: &Manifest) {
     store.set(WINDOW_SETTINGS, &key(&manifest.id), reach(manifest));
 }
@@ -287,6 +366,126 @@ mod tests {
         assert!(approved(&store, &m));
         m.capabilities.egress = vec!["example.com".into()];
         assert!(!approved(&store, &m));
+    }
+
+    fn everything() -> Manifest {
+        let mut m = manifest(Capabilities {
+            models: Some(ModelAccess {
+                any: false,
+                ids: vec!["small".into(), "large".into()],
+                remote: true,
+            }),
+            agents: Some(AgentsAccess {
+                kits: vec!["files".into(), "web".into()],
+            }),
+            sql: Some(SqlAccess {
+                schemas: vec!["notes".into(), "tasks".into()],
+            }),
+            blobs: Some(BlobAccess {
+                max_bytes: Some(10 * 1024 * 1024),
+            }),
+            connections: vec![ConnectionAccess {
+                provider: "calendar".into(),
+            }],
+            egress: vec!["a.example".into(), "b.example".into()],
+        });
+        m.schemas = vec![Schema {
+            name: "chat".into(),
+        }];
+        m
+    }
+
+    #[test]
+    fn an_app_that_asks_for_less_is_not_asked_about_again() {
+        let store = MemorySettings::default();
+        let given = everything();
+        remember(&store, &given);
+        let less: Vec<fn(&mut Manifest)> = vec![
+            |m| m.capabilities = Capabilities::default(),
+            |m| m.schemas.clear(),
+            |m| {
+                m.capabilities
+                    .models
+                    .as_mut()
+                    .unwrap()
+                    .ids
+                    .pop()
+                    .map(drop)
+                    .unwrap()
+            },
+            |m| m.capabilities.models.as_mut().unwrap().remote = false,
+            |m| m.capabilities.agents.as_mut().unwrap().kits = vec!["web".into()],
+            |m| m.capabilities.sql = None,
+            |m| m.capabilities.blobs.as_mut().unwrap().max_bytes = Some(1024),
+            |m| m.capabilities.connections.clear(),
+            |m| m.capabilities.egress = vec!["b.example".into()],
+        ];
+        for (n, change) in less.into_iter().enumerate() {
+            let mut m = given.clone();
+            change(&mut m);
+            assert!(approved(&store, &m), "less #{n}");
+        }
+    }
+
+    #[test]
+    fn an_app_that_asks_for_anything_more_is_asked_again() {
+        let store = MemorySettings::default();
+        remember(&store, &everything());
+        let more: Vec<fn(&mut Manifest)> = vec![
+            |m| {
+                m.schemas.push(Schema {
+                    name: "more".into(),
+                })
+            },
+            |m| m.capabilities.models.as_mut().unwrap().any = true,
+            |m| {
+                m.capabilities
+                    .models
+                    .as_mut()
+                    .unwrap()
+                    .ids
+                    .push("new".into())
+            },
+            |m| {
+                m.capabilities
+                    .agents
+                    .as_mut()
+                    .unwrap()
+                    .kits
+                    .push("mail".into())
+            },
+            |m| {
+                m.capabilities
+                    .sql
+                    .as_mut()
+                    .unwrap()
+                    .schemas
+                    .push("mail".into())
+            },
+            |m| m.capabilities.blobs.as_mut().unwrap().max_bytes = None,
+            |m| m.capabilities.blobs.as_mut().unwrap().max_bytes = Some(u64::MAX),
+            |m| {
+                m.capabilities.connections.push(ConnectionAccess {
+                    provider: "mail".into(),
+                })
+            },
+            |m| m.capabilities.egress.push("c.example".into()),
+        ];
+        for (n, change) in more.into_iter().enumerate() {
+            let mut m = everything();
+            change(&mut m);
+            assert!(!approved(&store, &m), "more #{n}");
+        }
+        // Nothing was given before: any ask is new.
+        let fresh = MemorySettings::default();
+        assert!(!approved(&fresh, &everything()));
+        // A yes to an app that asked for nothing covers no more than that.
+        let mut nothing = everything();
+        nothing.capabilities = Capabilities::default();
+        nothing.schemas.clear();
+        remember(&fresh, &nothing);
+        assert!(approved(&fresh, &nothing));
+        assert!(!approved(&fresh, &everything()));
     }
 
     #[test]
