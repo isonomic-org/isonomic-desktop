@@ -740,6 +740,121 @@ dependencies = [
 ]
 
 [[package]]
+name = "board-formats"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
+dependencies = [
+ "board-geom",
+ "board-layout",
+ "board-model",
+ "board-scene",
+ "board-shapes",
+ "board-text",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "board-geom"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
+
+[[package]]
+name = "board-gpui"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
+dependencies = [
+ "board-geom",
+ "board-index",
+ "board-layout",
+ "board-model",
+ "board-scene",
+ "board-shapes",
+ "board-store",
+ "board-text",
+ "board-tools",
+ "ui 1.0.0-rc.13",
+]
+
+[[package]]
+name = "board-index"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
+dependencies = [
+ "board-geom",
+ "board-model",
+]
+
+[[package]]
+name = "board-layout"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
+dependencies = [
+ "board-geom",
+ "board-index",
+ "board-model",
+]
+
+[[package]]
+name = "board-model"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
+dependencies = [
+ "board-geom",
+]
+
+[[package]]
+name = "board-scene"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
+dependencies = [
+ "board-geom",
+ "board-index",
+ "board-layout",
+ "board-model",
+]
+
+[[package]]
+name = "board-shapes"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
+dependencies = [
+ "board-geom",
+ "board-model",
+]
+
+[[package]]
+name = "board-store"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
+dependencies = [
+ "board-model",
+]
+
+[[package]]
+name = "board-text"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
+dependencies = [
+ "board-geom",
+ "unicode-linebreak",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "board-tools"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
+dependencies = [
+ "board-geom",
+ "board-index",
+ "board-layout",
+ "board-model",
+ "board-scene",
+ "board-shapes",
+]
+
+[[package]]
 name = "borsh"
 version = "1.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1531,6 +1646,7 @@ dependencies = [
  "grid-gpui",
  "grid-interact",
  "isonomic-app",
+ "isonomic-board",
  "isonomic-editor",
  "views-gpui",
 ]
@@ -4189,6 +4305,24 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
+]
+
+[[package]]
+name = "isonomic-board"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
+dependencies = [
+ "board-formats",
+ "board-geom",
+ "board-gpui",
+ "board-layout",
+ "board-model",
+ "board-scene",
+ "board-shapes",
+ "board-store",
+ "board-tools",
+ "resvg 0.46.0",
+ "ui 1.0.0-rc.13",
 ]
 
 [[package]]
@@ -8489,6 +8623,14 @@ dependencies = [
 name = "ui"
 version = "1.0.0-rc.9"
 source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.9#9be61811851ded13b8b17bf5895a4349e8483713"
+dependencies = [
+ "isonomic-ui",
+]
+
+[[package]]
+name = "ui"
+version = "1.0.0-rc.13"
+source = "git+https://github.com/isonomic-org/isonomic-board?tag=v1.0.0-rc.13#60eae04e22c31fbc9584659fdfad798277b8a062"
 dependencies = [
  "isonomic-ui",
 ]

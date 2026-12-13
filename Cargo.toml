@@ -52,6 +52,8 @@ grid-core = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0
 grid-formats = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.15" }
 grid-interact = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.15" }
 grid-gpui = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.15" }
+# Board: an infinite canvas of shapes, drawings and mind maps, for the Canvas tab.
+isonomic-board = { git = "https://github.com/isonomic-org/isonomic-board", tag = "v1.0.0-rc.13" }
 futures = "0.3"
 libc = "0.2"
 # Menu bar status item on macOS. Pinned exactly: it drives native APIs.
@@ -84,7 +86,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "sync", "net", "time", "
 [patch.crates-io]
 gpui-pre-macros = { path = "../isonomic-ui/vendor/gpui-pre-macros" }
 
-# The editor, Views and Grid take Isonomic UI from its repository; this build takes it from
+# The editor, Views, Grid and Board take Isonomic UI from its repository; this build takes it from
 # the sibling checkout at UI_REF. Both have to be one copy: the library's
 # icon assets may be linked only once. A patch applies only to the exact
 # source address, so both the library's old address and its new one are
