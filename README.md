@@ -29,6 +29,8 @@ To see a view document in the Preview tab, start the window with `ISONOMIC_PREVI
 
 To see a table in the Data tab, start the window with `ISONOMIC_DATA_VIEW=<file>` (comma-separated text with a header line, or tab-separated for a `.tsv` file), or `ISONOMIC_DATA_VIEW=sample` for the bundled one.
 
+To try a node graph in the Flow developer tab, start the window with `ISONOMIC_FLOW=<file>` (a flow document, `.isoflow`; nothing is written back), `ISONOMIC_FLOW=sample` for the bundled sample, or `ISONOMIC_FLOW=new` for an empty graph.
+
 GPUI's macOS backend needs Rust 1.98 or later. The Command Line Tools are enough; Xcode is not needed.
 
 ## Build the app

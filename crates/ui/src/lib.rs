@@ -31,7 +31,11 @@ pub mod grid {
     pub use grid_interact as interact;
 }
 
+/// Flow: node graphs drawn, edited and run with this library.
+pub use isonomic_flow as flow;
+
 pub mod data_table;
+pub mod flow_tab;
 pub mod logo;
 pub mod motion;
 pub mod onboarding;

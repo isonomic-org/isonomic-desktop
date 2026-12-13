@@ -15,6 +15,7 @@ pub mod connectors;
 pub mod data;
 pub mod downloads;
 pub mod first_run;
+pub mod flow;
 pub mod folders;
 pub mod home;
 pub mod install;
@@ -98,6 +99,8 @@ pub struct Shell {
     preview: Option<Entity<ui::preview::Preview>>,
     /// The Data tab's table, once one was shown.
     data: Option<Entity<ui::data_table::DataTable>>,
+    /// The Flow tab's graph, once one was shown.
+    flow: Option<Entity<ui::flow_tab::FlowTab>>,
 }
 
 impl Shell {
@@ -134,6 +137,7 @@ impl Shell {
             updates: Default::default(),
             preview: None,
             data: None,
+            flow: None,
         }
     }
 
