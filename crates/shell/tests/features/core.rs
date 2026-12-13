@@ -8,7 +8,8 @@
 use std::time::{Duration, Instant};
 
 use engine_link::{EngineLink, LinkConfig};
-use isonomic_proto::ServiceState;
+use isonomic_client::ClientError;
+use isonomic_proto::{ErrorCode, ServiceState};
 
 use crate::rig::{can_see_processes, settle, within, Rig, Tally, CALL, START};
 
@@ -90,11 +91,16 @@ fn engine_link_status_logs_and_quit() {
     }
     if let Some(first) = status.services.first() {
         let retried = rig.block_on(within(CALL, "system.retry", client.retry(&first.name)));
-        t.known(
+        // A healthy service is not retried, but the call is served.
+        let served = match &retried {
+            Ok(()) => true,
+            Err(ClientError::Engine(e)) => e.code == ErrorCode::NotDegraded,
+            Err(_) => false,
+        };
+        t.check(
             "Retry from the logs view",
-            "isonomic-capsule#112",
-            retried.is_ok(),
-            format!("{retried:?}"),
+            served,
+            format!("{} {retried:?}", first.name),
         );
         let unknown = rig.block_on(within(
             CALL,

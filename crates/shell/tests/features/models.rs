@@ -25,11 +25,14 @@ use shell::workspace::{Model, Workspace};
 use crate::apps::chat_like;
 use crate::rig::{var, within, Rig, Tally, CALL};
 
-/// Entries whose failure is filed, by catalogue number.
-const KNOWN: &[(usize, &str)] = &[(27, "isonomic-inference#56")];
-/// Entries whose stopped turn cannot be continued, filed, by number.
-const KNOWN_CONTINUE: &[(usize, &str)] =
-    &[(21, "isonomic-capsule#116"), (20, "isonomic-capsule#120")];
+/// Entries known to fail, by model id (catalogue numbers move when the
+/// catalogue changes), with the issue or the reason.
+const KNOWN: &[(&str, &str)] = &[(
+    "qwen3.5-0.8b",
+    "the smallest chat model answers the Chat turn's sum wrongly",
+)];
+/// Entries whose stopped turn cannot be continued, filed, by model id.
+const KNOWN_CONTINUE: &[(&str, &str)] = &[];
 
 /// The model's reasoning leaking into the reply shows as its closing tag.
 fn leaks_reasoning(text: &str) -> bool {
@@ -166,18 +169,10 @@ fn models_page_install_and_chat_on_every_chosen_entry() {
         } else {
             let known = KNOWN
                 .iter()
-                .find(|(n, _)| *n == number)
+                .find(|(known, _)| *known == model.id)
                 .map(|(_, issue)| *issue);
             let answered = answer(&rig, &app, &model.id, &label, known, &mut t);
-            chat_turn(
-                &rig,
-                &app,
-                &model.id,
-                &label,
-                (number, answered),
-                known,
-                &mut t,
-            );
+            chat_turn(&rig, &app, &model.id, &label, answered, known, &mut t);
         }
         let gone = rig.block_on(within(CALL, "remove", page.remove_model(&model.id)));
         let listed = listed(&rig, &page, &model.id);
@@ -227,6 +222,44 @@ fn listed(rig: &Rig, page: &EngineWorkspace, id: &str) -> Option<bool> {
         .iter()
         .find(|m| m.id == id)
         .map(|m| m.installed)
+}
+
+/// Install the smallest embeddings model that fits this machine, for
+/// checks that embed without naming a model. Says whether it did.
+pub fn install_smallest_embeddings(rig: &Rig, t: &mut Tally) -> bool {
+    let page = EngineWorkspace::new(rig.client());
+    let catalog = rig.block_on(within(CALL, "catalogue", page.catalogue()));
+    let smallest = catalog.ok().and_then(|catalog| {
+        catalog
+            .models
+            .into_iter()
+            .filter(|m| m.fits && m.kind == "Embeddings")
+            .min_by_key(|m| m.size_bytes.unwrap_or(u64::MAX))
+    });
+    let Some(model) = smallest else {
+        t.check("an embeddings model fits this machine", false, "");
+        return false;
+    };
+    let outcome = rig.block_on(within(DOWNLOAD, "download", async {
+        let mut steps = page.download(&model.id);
+        let mut last = None;
+        while let Some(step) = steps.next().await {
+            let failed = step.is_err();
+            last = Some(step);
+            if failed {
+                break;
+            }
+        }
+        last
+    }));
+    let installed =
+        matches!(&outcome, Some(Ok(p)) if p.outcome == Some(DownloadOutcome::Installed));
+    t.check(
+        &format!("{} installs for the checks", model.id),
+        installed,
+        format!("{outcome:?}"),
+    );
+    installed
 }
 
 /// A download stopped at its first progress leaves the model not installed.
@@ -310,7 +343,7 @@ fn chat_turn(
     app: &AppClient,
     id: &str,
     label: &str,
-    (number, stop): (usize, bool),
+    stop: bool,
     known: Option<&str>,
     t: &mut Tally,
 ) {
@@ -364,7 +397,7 @@ fn chat_turn(
     let (more, end, why, _) = rig.block_on(turn(app, &session, &mut stream, false));
     let continued = KNOWN_CONTINUE
         .iter()
-        .find(|(n, _)| *n == number)
+        .find(|(known, _)| *known == id)
         .map(|(_, issue)| *issue);
     let whole = text.clone() + &more;
     let tail: String = {

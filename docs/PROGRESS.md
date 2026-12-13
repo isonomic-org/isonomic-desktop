@@ -22,19 +22,19 @@ Where the window stands: a summary, newest state only.
 
 ## Verified
 
-Both suites below have run only on Linux arm64, and both predate the current pins: the latest runs used the engine at 3d4d6ae, and the catalogue results of the feature tests come from an earlier run on 773817d. The Milestone 0 gate and the first universal disk image were checked on the Intel Mac.
+Both suites below have run only on Linux arm64, on the current pins (the engine at 97dbf0b). The Milestone 0 gate and the first universal disk image were checked on the Intel Mac.
 
-- **Feature tests against the real engine**: 221 checks, 213 pass, 8 known with their issues, none fail. One of the 8, a payment connector row's endpoint (#99), is fixed since; not yet run again.
-- **The window against the whole real stack**: services and onboarding to Chat all pass; 25 of 36 catalogue models pass, 3 fail with filed issues, 8 were not run for want of disk; the custom connector row passes end to end, browser sign-in rows reach their sign-in page, 4 rows fail with filed issues (one of them #99, fixed since).
-- **Not yet:** either suite on macOS, Windows or Linux x86-64; catalogue models that need 32 GB or more; connector rows that need a person to sign in or a real token; the window's self-checks since the checks were tightened.
+- **Feature tests against the real engine**: all 216 checks pass, the SDK's conformance checks and the connector rows on the internet included; none is known to fail. Those 216 choose no catalogue entry; the entries below were run in the models suite on its own. The conformance checks install the smallest embeddings model first, as they need one. Five catalogue entries were run: two chat models, a reasoning one among them, pass download, answer, Chat turn, Stop, Continue and removal; the embeddings model downloads and embeds; a third chat model passes up to its Chat turn (the run was stopped there); the smallest chat model answers the Chat turn's sum wrongly, which the models suite lists as known, by model id. A Chat turn once did not start on one entry and passed when run again.
+- **The window against the whole real stack**: services, onboarding to Chat and memory across a restart all pass; the custom connector row passes end to end, and every other row installs or reaches its sign-in page. A long-term memory store outside a conversation is not in the engine yet. The catalogue suite was not run again.
+- **Not yet:** either suite on macOS, Windows or Linux x86-64; the whole catalogue on the current engine, and models that need 32 GB or more; connector rows that need a person to sign in or a real token; the window's self-checks since the checks were tightened.
 
 ## Pins
 
-`SDK_REF`, `CHAT_REF` and `CAPSULE_REF` name the SDK, Chat and engine commits a build uses. `UI_REF` names the Isonomic UI commit; for now it is newer than the SDK's own pin, which it overrides, because Chat, the editor, Views and Grid need it. Views and Grid are taken at release tags in `Cargo.toml`, as the editor is. The engine at `CAPSULE_REF` must build on the same SDK commit as the window; the release preparation refuses a build where they differ.
+`SDK_REF`, `CHAT_REF` and `CAPSULE_REF` name the SDK, Chat and engine commits a build uses. `UI_REF` names the Isonomic UI commit; for now it is newer than the SDK's own pin, which it overrides, because Chat, the editor, Views and Grid need it. Views and Grid are taken at release tags in `Cargo.toml`, as the editor is. The engine at `CAPSULE_REF` must build on the same SDK commit as the window; the release preparation refuses a build where they differ. The editor stays at the release Chat builds on (rc.9) until Chat moves to a newer one.
 
 ## Next, in order
 
-1. Finish the Capsule integration (#97): the manifest screen before an app is granted, Activity with approvals, Retry on a degraded service, Settings on the engine's data, and no window files inside the Capsule directory; and decide whether App catalog and Backups are in this version. Settings and the files wait on a settings interface in the SDK and the engine; the manifest screen and Activity wait on the engine serving `permissions.*`, and Retry on it serving `system.retry`.
+1. Finish the Capsule integration (#97): the manifest screen before an app is granted, Activity with approvals, Retry on a degraded service, Settings on the engine's data, and no window files inside the Capsule directory; and decide whether App catalog and Backups are in this version. Settings and the files wait on a settings interface in the SDK and the engine. The engine now serves `permissions.*` and `system.retry` (the feature tests check both), so the manifest screen and Activity wait only on the window, and the logs view's Retry reaches the engine.
 2. Use only Isonomic UI components (#96).
 3. The window's self-check where the window cannot be drawn to an image (#100).
 4. The first release with in-app updates on. Release builds already read `ISONOMIC_UPDATE_URL` and `ISONOMIC_UPDATE_KEY` from the repository's variables; updates turn on once those are set.
