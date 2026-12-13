@@ -192,10 +192,14 @@ pub fn linux() -> Machine {
     }
 }
 
+/// Write a program to `path`; where files carry a mode, it may be run.
 fn program(path: &Path, text: &str) {
-    use std::os::unix::fs::PermissionsExt as _;
     std::fs::write(path, text).unwrap();
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
 }
 
 /// The files of a Linux release folder for `label`, in `folder`. The
