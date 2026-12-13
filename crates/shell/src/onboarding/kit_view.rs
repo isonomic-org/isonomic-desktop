@@ -56,7 +56,7 @@ impl Onboarding {
     }
 
     /// One cell of the grid: a word the kit shows, or one to type.
-    fn word_cell(&self, place: usize) -> AnyElement {
+    fn word_cell(&self, place: usize, cx: &ui::App) -> AnyElement {
         let asked = steps::ASKED.iter().position(|asked| *asked == place);
         let number = text(fourth::ROW_TEXT).child(format!("{place}."));
         let typed = asked.zip(self.words.as_ref());
@@ -70,13 +70,13 @@ impl Onboarding {
                 .gap_2()
                 .rounded(px(shared::ACTION_CORNER))
                 .border_1()
-                .border_color(page::hairline())
+                .border_color(page::hairline(cx))
                 .font_family(shared::SERIF)
                 .opacity(design::SHOWN)
-                .child(number.text_color(fourth::faint()))
+                .child(number.text_color(fourth::faint(cx)))
                 .child(
                     text(fourth::ROW_TITLE)
-                        .text_color(fourth::faint())
+                        .text_color(fourth::faint(cx))
                         .child(self.word(place)),
                 )
                 .into_any_element();
@@ -85,12 +85,12 @@ impl Onboarding {
             .prefix(
                 number
                     .font_weight(FontWeight::MEDIUM)
-                    .text_color(page::ink()),
+                    .text_color(page::ink(cx)),
             )
             .min_h(px(design::CELL));
         let input = if self.wrong[index] {
             // Wrong shows whether or not it has the keyboard.
-            input.focus_bordered(false).border_color(design::wrong())
+            input.focus_bordered(false).border_color(design::wrong(cx))
         } else {
             input
         };
@@ -108,26 +108,28 @@ impl Onboarding {
 
     /// "Confirm your recovery kit": the kit's 24 words, three of them to
     /// type back.
-    pub(super) fn confirm(&self) -> AnyElement {
+    pub(super) fn confirm(&self, cx: &ui::App) -> AnyElement {
         let cells = (1..=steps::WORD_COUNT)
-            .map(|place| self.word_cell(place))
+            .map(|place| self.word_cell(place, cx))
             .collect();
         let wrong = self.wrong.iter().position(|wrong| *wrong);
         let under = match (wrong, self.is_confirmed().then_some(())) {
             (Some(_), _) if self.words_typed() == 0 => text(fourth::ROW_TEXT)
-                .text_color(design::wrong())
+                .text_color(design::wrong(cx))
                 .child("Type words 4, 11 and 19 from your kit to continue."),
-            (Some(index), _) => text(fourth::ROW_TEXT)
-                .text_color(design::wrong())
-                .child(format!(
-                    "That doesn\u{2019}t match word {} in your kit. Check the spelling.",
-                    steps::ASKED[index]
-                )),
+            (Some(index), _) => {
+                text(fourth::ROW_TEXT)
+                    .text_color(design::wrong(cx))
+                    .child(format!(
+                        "That doesn\u{2019}t match word {} in your kit. Check the spelling.",
+                        steps::ASKED[index]
+                    ))
+            }
             (None, Some(_)) => text(fourth::ROW_TEXT)
-                .text_color(shared::quiet())
+                .text_color(shared::quiet(cx))
                 .child("3 of 3 words confirmed"),
             (None, None) => text(fourth::ROW_TEXT)
-                .text_color(shared::quiet())
+                .text_color(shared::quiet(cx))
                 .child(format!("{} of 3 words entered", self.words_typed())),
         };
         div()
@@ -136,11 +138,11 @@ impl Onboarding {
             .flex()
             .flex_col()
             .gap_2()
-            .child(caption(steps::CONFIRM_CAPTION))
+            .child(caption(steps::CONFIRM_CAPTION, cx))
             .children(word_rows(cells))
             .child(under)
             .child(div().h_1())
-            .child(note("onboarding-confirm-note", steps::CONFIRM_NOTE))
+            .child(note("onboarding-confirm-note", steps::CONFIRM_NOTE, cx))
             .into_any_element()
     }
 }

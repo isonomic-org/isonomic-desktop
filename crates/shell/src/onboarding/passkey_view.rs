@@ -36,7 +36,7 @@ const STEPS: [(&str, &str); 3] = [
 impl Onboarding {
     /// The seal, with its light, at `p` seconds into the fourth screen. It
     /// goes under the panel, which it comes out from.
-    pub(super) fn seal_layer(&self, p: f32) -> impl IntoElement {
+    pub(super) fn seal_layer(&self, p: f32, cx: &ui::App) -> impl IntoElement {
         let (left, top, side) = design::TILE;
         let (middle_x, middle_y) = (left + side / 2., top + side / 2.);
         // On the next step it turns over and leaves by the left edge.
@@ -55,8 +55,8 @@ impl Onboarding {
                 .size(px(wide))
                 .rounded(px(wide / 2.))
                 .border(px(design::RING_LINE))
-                .border_color(design::light().opacity(line))
-                .bg(design::light().opacity(fill))
+                .border_color(design::light(cx).opacity(line))
+                .bg(design::light(cx).opacity(fill))
         });
         let canvas = design::SEAL_FRAME * design::SEAL_CANVAS;
         // Under its panel it isn't drawn: going back, the panel leaves.
@@ -82,7 +82,7 @@ impl Onboarding {
     }
 
     /// One step of what happens next.
-    fn step(index: usize, restored: bool) -> impl IntoElement {
+    fn step(index: usize, restored: bool, cx: &ui::App) -> impl IntoElement {
         let (name, meaning) = if restored {
             super::steps::recovered::PASSKEY_STEPS[index]
         } else {
@@ -98,7 +98,7 @@ impl Onboarding {
             .items_start()
             .gap(px(design::ROW_GAP))
             .py(px(design::ROW_PAD))
-            .border_color(page::hairline());
+            .border_color(page::hairline(cx));
         let row = if index == 0 { row } else { row.border_t_1() };
         row.child(
             div()
@@ -106,10 +106,10 @@ impl Onboarding {
                 .px(px(pad_x))
                 .py(px(pad_y))
                 .rounded(px(number_line))
-                .bg(design::chip())
+                .bg(design::chip(cx))
                 .text_pair(number, number_line)
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(shared::quiet())
+                .text_color(shared::quiet(cx))
                 .child((index + 1).to_string()),
         )
         .child(
@@ -121,14 +121,14 @@ impl Onboarding {
                     div()
                         .text_pair(title, title_line)
                         .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(page::ink())
+                        .text_color(page::ink(cx))
                         .child(name),
                 )
                 .child(
                     div()
                         .w(px(design::ROW_WIDE))
                         .text_pair(text, text_line)
-                        .text_color(design::faint())
+                        .text_color(design::faint(cx))
                         .child(meaning),
                 ),
         )
@@ -155,7 +155,7 @@ impl Onboarding {
             // start hidden under it.
             .rounded_tr(page::corner())
             .rounded_br(page::corner())
-            .bg(page::page())
+            .bg(page::page(cx))
             .child(
                 div()
                     .absolute()
@@ -175,7 +175,7 @@ impl Onboarding {
                                 div()
                                     .text_pair(heading, heading_line)
                                     .font_weight(FontWeight::BOLD)
-                                    .text_color(page::ink())
+                                    .text_color(page::ink(cx))
                                     .child(if self.restored {
                                         super::steps::recovered::PASSKEY_TITLE
                                     } else {
@@ -185,7 +185,7 @@ impl Onboarding {
                             .child(
                                 div()
                                     .text_pair(sub, sub_line)
-                                    .text_color(shared::quiet())
+                                    .text_color(shared::quiet(cx))
                                     .child(if self.restored {
                                         super::steps::recovered::PASSKEY_LEAD
                                     } else {
@@ -200,19 +200,19 @@ impl Onboarding {
                             .py(px(card_y))
                             .rounded(px(design::CARD_CORNER))
                             .border_1()
-                            .border_color(page::hairline())
+                            .border_color(page::hairline(cx))
                             .flex()
                             .flex_col()
                             .child(
                                 div()
                                     .text_pair(caption, caption_line)
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(design::faint())
+                                    .text_color(design::faint(cx))
                                     .child("WHAT HAPPENS WHEN YOU CONTINUE"),
                             )
-                            .children((0..STEPS.len()).map(|i| Self::step(i, self.restored))),
+                            .children((0..STEPS.len()).map(|i| Self::step(i, self.restored, cx))),
                     )
-                    .child(note("onboarding-why", WHY_NO_PASSWORD)),
+                    .child(note("onboarding-why", WHY_NO_PASSWORD, cx)),
             )
             .child(
                 div()
@@ -223,7 +223,7 @@ impl Onboarding {
                     .h(px(shared::FOOTER))
                     .px(px(shared::FOOTER_PAD))
                     .border_t_1()
-                    .border_color(page::hairline())
+                    .border_color(page::hairline(cx))
                     .flex()
                     .items_center()
                     .justify_between()
@@ -234,7 +234,7 @@ impl Onboarding {
                         Onboarding::previous_step,
                         cx,
                     ))
-                    .children(self.trouble_line())
+                    .children(self.trouble_line(cx))
                     .child(self.action(
                         "onboarding-face-id",
                         "Continue with Face ID",

@@ -17,7 +17,7 @@ use super::{signature, signing, terms, Onboarding};
 impl Onboarding {
     /// The clipboard, the signature and the pen, at `t` on the third
     /// screen's clock.
-    pub(super) fn props_layer(&self, t: f32) -> impl IntoElement {
+    pub(super) fn props_layer(&self, t: f32, cx: &ui::App) -> impl IntoElement {
         let (left, top, wide, tall) = design::CLIPBOARD;
         let margin = (design::CLIPBOARD_CANVAS - 1.) / 2.;
         // Under the content they aren't drawn: going back, it leaves.
@@ -54,6 +54,7 @@ impl Onboarding {
             .signing_at(t)
             .map(signing::written)
             .filter(|share| *share > 0. && lifted > 0.);
+        let ink = design::signature(cx);
         let signed = written.zip(self.props.clone()).map(|(share, props)| {
             canvas(
                 |_, _, _| (),
@@ -76,7 +77,7 @@ impl Onboarding {
                         line.move_to(place(pair[0]));
                         line.line_to(place(pair[1]));
                         if let Ok(line) = line.build() {
-                            window.paint_path(line, design::signature());
+                            window.paint_path(line, ink);
                         }
                     }
                 },

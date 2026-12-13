@@ -53,7 +53,7 @@ fn beyond(left: f32) -> f32 {
 impl Onboarding {
     /// Behind the mark and the laptop: the sidebar's colour and the dotted
     /// line from the laptop down to the clipboard.
-    pub(super) fn terms_backdrop(&self, t: f32) -> impl IntoElement {
+    pub(super) fn terms_backdrop(&self, t: f32, cx: &ui::App) -> impl IntoElement {
         let shown = motion::progress(t, at::SIDEBAR_SHOWS, at::SIDEBAR_FADE);
         let circle = |y: f32, radius: f32, solid: f32| {
             div()
@@ -62,7 +62,7 @@ impl Onboarding {
                 .top(px(y - radius))
                 .size(px(radius * 2.))
                 .rounded(px(radius))
-                .bg(design::dot().opacity(solid))
+                .bg(design::dot(cx).opacity(solid))
         };
         // The line goes as the clipboard leaves.
         let fading = self.signing_at(t).map_or(1., |s| {
@@ -98,15 +98,15 @@ impl Onboarding {
                     .rounded_tl(page::corner())
                     .rounded_bl(page::corner())
                     .border_r_1()
-                    .border_color(page::hairline())
-                    .bg(design::sidebar())
+                    .border_color(page::hairline(cx))
+                    .bg(design::sidebar(cx))
                     .opacity(shown),
             )
             .child(circle(design::DOTS_TOP, design::PORT, port_shown))
             .children(dots)
     }
 
-    fn stepper(&self, t: f32) -> impl IntoElement {
+    fn stepper(&self, t: f32, cx: &ui::App) -> impl IntoElement {
         let (left, top, wide) = design::STEPPER;
         let risen = motion::ease(
             motion::ARRIVE,
@@ -122,9 +122,9 @@ impl Onboarding {
                 .h(px(design::STEP_BAR))
                 .rounded(px(design::STEP_BAR / 2.))
                 .bg(if step < filled {
-                    page::ink()
+                    page::ink(cx)
                 } else {
-                    design::outline()
+                    design::outline(cx)
                 })
         });
         div()
@@ -144,7 +144,7 @@ impl Onboarding {
                     .flex_col()
                     .gap_2()
                     .text_pair(label, label_line)
-                    .text_color(design::quiet())
+                    .text_color(design::quiet(cx))
                     .opacity(words_solid)
                     .child(
                         div()
@@ -156,7 +156,7 @@ impl Onboarding {
                         div()
                             .text_pair(title, title_line)
                             .font_weight(FontWeight::MEDIUM)
-                            .text_color(page::ink())
+                            .text_color(page::ink(cx))
                             .child(title_words),
                     )
                     .child(words),
@@ -221,7 +221,7 @@ impl Onboarding {
             // Opaque: the sidebar's props start hidden under it.
             .rounded_tr(page::corner())
             .rounded_br(page::corner())
-            .bg(page::page())
+            .bg(page::page(cx))
             .child(
                 div()
                     .absolute()
@@ -232,7 +232,7 @@ impl Onboarding {
                     .pb(px(header_bottom))
                     .px(px(design::PAD))
                     .border_b_1()
-                    .border_color(page::hairline())
+                    .border_color(page::hairline(cx))
                     .flex()
                     .flex_col()
                     .gap_1p5()
@@ -240,13 +240,13 @@ impl Onboarding {
                         div()
                             .text_pair(heading, heading_line)
                             .font_weight(FontWeight::BOLD)
-                            .text_color(page::ink())
+                            .text_color(page::ink(cx))
                             .child("Before you continue"),
                     )
                     .child(
                         div()
                             .text_pair(sub, sub_line)
-                            .text_color(design::quiet())
+                            .text_color(design::quiet(cx))
                             .child(CERTIFY),
                     ),
             )
@@ -267,13 +267,13 @@ impl Onboarding {
                     .gap(px(design::CLAUSE_GAP))
                     .font_family(design::SERIF)
                     .text_pair(clause, clause_line)
-                    .text_color(design::body())
+                    .text_color(design::body(cx))
                     .child(
                         div()
                             .flex_shrink_0()
                             .text_pair(clause_title, clause_title_line)
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(page::ink())
+                            .text_color(page::ink(cx))
                             .child("Risk disclosure"),
                     )
                     .child(div().flex_shrink_0().child(PREAMBLE))
@@ -288,7 +288,7 @@ impl Onboarding {
                     .h(px(design::FOOTER))
                     .px(px(design::FOOTER_PAD))
                     .border_t_1()
-                    .border_color(page::hairline())
+                    .border_color(page::hairline(cx))
                     .flex()
                     .items_center()
                     .justify_between()
@@ -321,10 +321,14 @@ impl Onboarding {
         div()
             .absolute()
             .size_full()
-            .child(self.stepper(t))
-            .child(self.props_layer(t))
+            .child(self.stepper(t, cx))
+            .child(self.props_layer(t, cx))
             .child(self.content(t, cx))
-            .children(fourth.filter(|_| seal_shown).map(|p| self.seal_layer(p)))
+            .children(
+                fourth
+                    .filter(|_| seal_shown)
+                    .map(|p| self.seal_layer(p, cx)),
+            )
             .children(fourth.map(|p| self.passkey_panel(p, cx)))
             .child(self.flow_layer(t, cx))
     }

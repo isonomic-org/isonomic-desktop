@@ -6,7 +6,12 @@
 //! "Setting up your workspace". What they share with the third and fourth
 //! screens is in `terms` and `passkey`.
 
-use isonomic_app::ui::{rgb, rgba, Hsla};
+use isonomic_app::ui::{App, Hsla};
+
+use crate::component::theme::ActiveTheme as _;
+
+/// How strongly a note's fill shows its colour, as the kit's tags do.
+const TINT: f32 = 0.16;
 
 /// Each step's art sits about this line down the sidebar.
 pub const ART_X: f32 = 200.;
@@ -50,8 +55,8 @@ pub const CONNECT_PAD: f32 = 12.;
 /// The passkey's mark in its tile.
 pub const PASSKEY_ICON: f32 = 22.;
 /// What a field and a note lie on.
-pub fn field() -> Hsla {
-    rgb(0xf9fafb).into()
+pub fn field(cx: &App) -> Hsla {
+    cx.theme().muted
 }
 
 /// A list row, its mark and the gap after it.
@@ -65,24 +70,24 @@ pub const PILL_ICON: f32 = 14.;
 pub const SMALL: (f32, f32) = (12., 18.);
 pub const FIELD: (f32, f32) = (360., 38.);
 
-pub fn warning() -> Hsla {
-    rgb(0xfffbeb).into()
+pub fn warning(cx: &App) -> Hsla {
+    cx.theme().warning.alpha(TINT)
 }
-pub fn warning_ink() -> Hsla {
-    rgb(0x92400e).into()
+pub fn warning_ink(cx: &App) -> Hsla {
+    cx.theme().warning
 }
-pub fn good() -> Hsla {
-    rgb(0xdcfce7).into()
+pub fn good(cx: &App) -> Hsla {
+    cx.theme().success.alpha(TINT)
 }
-pub fn good_ink() -> Hsla {
-    rgb(0x166534).into()
+pub fn good_ink(cx: &App) -> Hsla {
+    cx.theme().success
 }
-pub fn wash() -> Hsla {
-    rgb(0xf3f4f6).into()
+pub fn wash(cx: &App) -> Hsla {
+    cx.theme().muted
 }
 /// What dims the window behind the Face ID sheet.
-pub fn dim() -> Hsla {
-    rgba(0x11182766).into()
+pub fn dim(cx: &App) -> Hsla {
+    cx.theme().overlay
 }
 
 /// The Face ID sheet: 360 wide, in the middle of the window.
@@ -128,8 +133,8 @@ pub const SETUP_PILL: (f32, f32, f32, f32) = (480., 437., 320., 44.);
 pub const SETUP_SAYS: (f32, f32) = (480., 14.);
 /// The pill's mark and its spinner, and the colour of both.
 pub const SETUP_MARK: (f32, f32) = (32., 12.);
-pub fn accent() -> Hsla {
-    rgb(0xe8501f).into()
+pub fn accent(cx: &App) -> Hsla {
+    cx.theme().primary
 }
 /// The laptop turns over this often on its way there.
 pub const SETUP_TURNS: f32 = 1.;

@@ -36,6 +36,6 @@ Both suites below have run only on Linux arm64, and both predate the current pin
 ## Next, in order
 
 1. Finish the Capsule integration (#97): Retry on a degraded service, Settings on the engine's data, and no window files inside the Capsule directory (the manifest screen's kept answers among them); and decide whether App catalog and Backups are in this version. Settings and the files wait on a settings interface in the SDK and the engine (isonomic-sdk#122), and Retry on the engine serving `system.retry`. Activity's remembered approvals are checked only against the in-memory engine, which lists none; they need a run against the real engine.
-2. Use only Isonomic UI components (#96).
+2. Use only Isonomic UI components (#96). Done: onboarding reads its colours from the theme, so it follows the dark appearance too; the mark is the library's `IsonomicMark` and "Start new account" its `CallToAction`; a test fails on a colour literal, pixel text size or hand-made press cursor outside the `ui` crate. Left: Settings built from the library's settings layout, which waits on it gaining sidebar sections, sub-pages and dialogs (isonomic-ui#544); onboarding's text sizes moved to the library's text roles; `shell` reaching the library only through `ui`.
 3. The window's self-check where the window cannot be drawn to an image (#100).
 4. The first release with in-app updates on. Release builds already read `ISONOMIC_UPDATE_URL` and `ISONOMIC_UPDATE_KEY` from the repository's variables; updates turn on once those are set.

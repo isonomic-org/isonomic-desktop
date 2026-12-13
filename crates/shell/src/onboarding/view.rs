@@ -5,17 +5,17 @@
 //! places it in the 1280 × 800 page, moved by the one clock.
 
 use ui::assets::IconName;
-use ui::component::button::Button;
+use ui::component::button::CallToAction;
 use ui::component::input::{InputEvent, InputState};
 use ui::component::link::Link;
-use ui::component::Icon;
+use ui::extra::isonomic_mark::{self as mark, IsonomicMark};
 use ui::onboarding::terms::at as third;
 use ui::onboarding::OnboardingText as _;
 use ui::onboarding::{self as design, at};
 use ui::AppContext as _;
 use ui::{
-    canvas, div, logo, motion, point, px, Context, FontWeight, InteractiveElement as _,
-    IntoElement, MouseButton, ParentElement as _, Render, Styled as _, TestSupportExt as _, Window,
+    div, motion, px, Context, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
+    ParentElement as _, Render, Styled as _, TestSupportExt as _, Window,
 };
 
 use super::{kit_run, laptop, terms, Chosen, Onboarding};
@@ -42,24 +42,13 @@ fn departed_after(t: Option<f32>) -> f32 {
 impl Onboarding {
     /// "Start new account", which leaves to the right when pressed.
     fn new_account(&self, now: f32, cx: &mut Context<Self>) -> impl IntoElement {
-        let (wide, tall) = design::BUTTON;
-        let (pad_left, pad_right) = design::BUTTON_PAD;
+        let (wide, _) = design::BUTTON;
         let top = design::BUTTON_TOP;
         let risen = motion::ease(
             motion::ARRIVE,
             motion::progress(now, at::BUTTONS_RISE, at::RISE),
         );
         let gone = departed_after(self.terms_now());
-        let ring = div()
-            .flex_none()
-            .size(px(design::RING))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded_full()
-            .border(px(design::RING_LINE))
-            .border_color(design::hairline())
-            .child(Icon::from(IconName::ArrowRight).size(px(design::ARROW)));
         div()
             .absolute()
             .left(px(
@@ -69,26 +58,10 @@ impl Onboarding {
             // A press here is a press, not the start of moving the window.
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(
-                Button::new("onboarding-new-account")
-                    .outline()
+                CallToAction::new("onboarding-new-account", "Start new account")
+                    .trailing_icon(IconName::ArrowRight)
                     .w(px(wide))
-                    .h(px(tall))
-                    .pl(px(pad_left))
-                    .pr(px(pad_right))
-                    .rounded(px(tall / 2.))
-                    .shadow(design::button_glow())
-                    .on_click(cx.listener(|view, _, _, cx| view.choose(Chosen::NewAccount, cx)))
-                    .child(
-                        div()
-                            .w(px(wide - pad_left - pad_right - 2.))
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .text_points(design::BUTTON_LABEL)
-                            .font_weight(FontWeight::MEDIUM)
-                            .child("Start new account")
-                            .child(ring),
-                    ),
+                    .on_click(cx.listener(|view, _, _, cx| view.choose(Chosen::NewAccount, cx))),
             )
     }
 
@@ -117,7 +90,7 @@ impl Onboarding {
                 Link::new("onboarding-recover-link")
                     .text_pair(size, line)
                     .font_weight(FontWeight::MEDIUM)
-                    .text_color(design::ink())
+                    .text_color(design::ink(cx))
                     .on_click(cx.listener(|view, _, _, cx| view.choose(Chosen::Recover, cx)))
                     .child("Recover existing account"),
             )
@@ -183,33 +156,30 @@ impl Render for Onboarding {
 
         // The mark: its intro, then the turn into the corner.
         // The intro starts with the sound's first note.
-        let frame = logo::frame_at(std::time::Duration::from_secs_f32(
+        let frame = mark::frame_at(std::time::Duration::from_secs_f32(
             (now - at::MARK_STARTS).max(0.),
         ));
         let gone = motion::ease(
             motion::CARRY,
             motion::progress(now, at::MARK_LEAVES, at::MARK_TRAVEL),
         );
-        let mark = canvas(
-            |_, _, _| (),
-            move |bounds, _, window, _| {
-                let (rest_x, rest_y) = design::MARK_REST_CENTRE;
-                let centre = point(
-                    bounds.origin.x + px(motion::between(design::WIDTH / 2., rest_x, gone)),
-                    bounds.origin.y + px(motion::between(design::HEIGHT / 2., rest_y, gone)),
-                );
-                logo::paint_at(
-                    centre,
-                    px(motion::between(design::MARK_INTRO, design::MARK_REST, gone)),
-                    design::MARK_SPIN * gone,
-                    frame,
-                    design::ink(),
-                    window,
-                );
-            },
-        )
-        .absolute()
-        .size_full();
+        let (rest_x, rest_y) = design::MARK_REST_CENTRE;
+        let across = motion::between(design::MARK_INTRO, design::MARK_REST, gone);
+        let mark = div()
+            .absolute()
+            .left(px(
+                motion::between(design::WIDTH / 2., rest_x, gone) - across / 2.
+            ))
+            .top(px(
+                motion::between(design::HEIGHT / 2., rest_y, gone) - across / 2.
+            ))
+            .size(px(across))
+            .child(
+                IsonomicMark::new()
+                    .size(px(across))
+                    .frame(frame)
+                    .rotation(design::MARK_SPIN * gone),
+            );
 
         // The laptop: always its 3D model, as its latest drawn frame on a
         // larger canvas, and placed by the time that frame was drawn for. It
@@ -255,7 +225,7 @@ impl Render for Onboarding {
             .justify_center()
             .text_pair(design::TITLE_SIZE, title_tall)
             .font_weight(FontWeight::MEDIUM)
-            .text_color(design::ink())
+            .text_color(design::ink(cx))
             .child("Welcome to Isonomic");
 
         let new_account = self.new_account(now, cx);
@@ -268,10 +238,10 @@ impl Render for Onboarding {
             .size_full()
             .overflow_hidden()
             .rounded(design::corner())
-            .bg(design::page())
+            .bg(design::page(cx))
             // With no title bar, the page itself moves the window.
             .on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move())
-            .children(third_now.map(|t| self.terms_backdrop(t)))
+            .children(third_now.map(|t| self.terms_backdrop(t, cx)))
             .child(mark)
             .children(laptop)
             .child(title)

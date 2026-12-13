@@ -32,7 +32,6 @@ pub mod grid {
 }
 
 pub mod data_table;
-pub mod logo;
 pub mod motion;
 pub mod onboarding;
 pub mod preview;
