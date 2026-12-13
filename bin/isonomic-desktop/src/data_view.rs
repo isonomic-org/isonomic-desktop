@@ -6,13 +6,14 @@
 use std::ffi::OsStr;
 use std::path::Path;
 
-use ui::data_table::{delimiter_for, read_delimited, ReadOnly, MAX_TEXT_BYTES};
+use ui::data_table::{delimiter_for, read_delimited_editable, Editable, MAX_TEXT_BYTES};
 use ui::AppContext as _;
 
 /// Show the table `ISONOMIC_DATA_VIEW` names in the Data tab: a file of
 /// comma- or tab-separated text with a header line, or `sample` for the
 /// bundled one. The file is read and parsed off the foreground thread; one
-/// that cannot be read is said in the tab.
+/// that cannot be read is said in the tab. Edits to it are kept in the
+/// engine, not written back to the file.
 pub fn from_env(window: ui::AnyWindowHandle, shell: ui::Entity<shell::Shell>, cx: &mut ui::App) {
     let Some(named) = std::env::var_os("ISONOMIC_DATA_VIEW") else {
         return;
@@ -21,7 +22,7 @@ pub fn from_env(window: ui::AnyWindowHandle, shell: ui::Entity<shell::Shell>, cx
         let (title, table) = cx.background_spawn(async move { read_table(&named) }).await;
         let _ = cx.update_window(window, |_, window, cx| {
             shell.update(cx, |shell, cx| {
-                shell.open_data(title, table, window, cx);
+                shell.open_editable_data(title, table, window, cx);
             })
         });
     })
@@ -29,11 +30,11 @@ pub fn from_env(window: ui::AnyWindowHandle, shell: ui::Entity<shell::Shell>, cx
 }
 
 /// The title and table of the data at `named`.
-fn read_table(named: &OsStr) -> (String, Result<ReadOnly, String>) {
+fn read_table(named: &OsStr) -> (String, Result<Editable, String>) {
     if named == "sample" {
         return (
             "Sample".to_owned(),
-            read_delimited(shell::data::SAMPLE, ','),
+            read_delimited_editable(shell::data::SAMPLE, ','),
         );
     }
     let path = Path::new(named);
@@ -43,7 +44,7 @@ fn read_table(named: &OsStr) -> (String, Result<ReadOnly, String>) {
         .unwrap_or_else(|| "Data".to_owned());
     let table = read_capped(path)
         .map_err(|e| e.to_string())
-        .and_then(|text| read_delimited(&text, delimiter_for(path)))
+        .and_then(|text| read_delimited_editable(&text, delimiter_for(path)))
         .map_err(|e| format!("Could not read {}: {e}", path.display()));
     (title, table)
 }
@@ -75,7 +76,7 @@ mod tests {
         let table = table.unwrap();
         let table = table.table();
         assert_eq!(table.len(), 12);
-        assert!(table.specs().iter().all(|spec| !spec.editable));
+        assert!(table.specs().iter().all(|spec| spec.editable));
     }
 
     #[test]
