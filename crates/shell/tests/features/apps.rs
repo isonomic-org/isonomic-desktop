@@ -218,7 +218,11 @@ fn the_sdk_conformance_checks_on_the_real_engine() {
     let mut t = Tally::new("conformance");
     rig.healthy();
     // The checks embed without naming a model: the engine needs one.
-    install_smallest_embeddings(&rig, &mut t);
+    if !install_smallest_embeddings(&rig, &mut t) {
+        // Without the model every embedding check fails for that reason.
+        t.finish();
+        return;
+    }
     let config = engine_link::LinkConfig::from_environment().unwrap();
     let report = rig.block_on(within(
         Duration::from_secs(600),
