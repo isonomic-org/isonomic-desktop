@@ -13,6 +13,7 @@ pub mod acknowledgements;
 pub mod apps;
 pub mod connectors;
 pub mod data;
+pub mod data_store;
 pub mod downloads;
 pub mod first_run;
 pub mod folders;
@@ -98,6 +99,10 @@ pub struct Shell {
     preview: Option<Entity<ui::preview::Preview>>,
     /// The Data tab's table, once one was shown.
     data: Option<Entity<ui::data_table::DataTable>>,
+    /// Keeps the Data tab's edits, where the window has one.
+    table_store: Option<Arc<dyn data_store::TableStore>>,
+    /// Hands the editable table's edits to the store.
+    data_saving: Option<ui::Subscription>,
 }
 
 impl Shell {
@@ -134,6 +139,8 @@ impl Shell {
             updates: Default::default(),
             preview: None,
             data: None,
+            table_store: None,
+            data_saving: None,
         }
     }
 
