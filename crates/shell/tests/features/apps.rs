@@ -11,6 +11,7 @@ use std::time::Duration;
 use isonomic_proto::manifest::{AgentsAccess, BlobAccess, ModelAccess, Schema, SqlAccess};
 use isonomic_proto::{Capabilities, Manifest, SqlValue};
 
+use crate::models::install_smallest_embeddings;
 use crate::rig::{within, Rig, Tally, CALL};
 
 /// An app shaped like Chat: its sessions, any local model, its own schema.
@@ -209,16 +210,6 @@ fn an_app_granted_and_kept_to_its_own() {
     t.finish();
 }
 
-/// The engine's failures this suite knows are filed, by check name.
-const KNOWN: &[(&str, &str)] = &[
-    ("tokens.shell_only", "isonomic-capsule#88"),
-    ("tokens.every_interface", "isonomic-capsule#88"),
-    ("permissions.shell_only", "isonomic-capsule#88"),
-    ("permissions.scoped", "isonomic-capsule#88"),
-    ("permissions.request_needs_person", "isonomic-capsule#88"),
-    ("agents.model_rules", "isonomic-capsule#114"),
-];
-
 #[test]
 fn the_sdk_conformance_checks_on_the_real_engine() {
     let Some(rig) = Rig::start("conformance") else {
@@ -226,6 +217,8 @@ fn the_sdk_conformance_checks_on_the_real_engine() {
     };
     let mut t = Tally::new("conformance");
     rig.healthy();
+    // The checks embed without naming a model: the engine needs one.
+    install_smallest_embeddings(&rig, &mut t);
     let config = engine_link::LinkConfig::from_environment().unwrap();
     let report = rig.block_on(within(
         Duration::from_secs(600),
@@ -234,12 +227,7 @@ fn the_sdk_conformance_checks_on_the_real_engine() {
     ));
     for (name, outcome) in &report.results {
         let detail = outcome.as_ref().err().cloned().unwrap_or_default();
-        match KNOWN.iter().find(|(known, _)| known == name) {
-            Some((_, issue)) => t.known(name, issue, outcome.is_ok(), detail),
-            None => {
-                t.check(name, outcome.is_ok(), detail);
-            }
-        }
+        t.check(name, outcome.is_ok(), detail);
     }
     t.finish();
 }
