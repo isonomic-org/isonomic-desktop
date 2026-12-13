@@ -27,7 +27,7 @@ cargo test --all-features
 
 To see a view document in the Preview tab, start the window with `ISONOMIC_PREVIEW_VIEW=<file of view markup>`, or `ISONOMIC_PREVIEW_VIEW=sample` for the bundled one.
 
-To see a table in the Data tab, start the window with `ISONOMIC_DATA_VIEW=<file>` (comma-separated text with a header line, or tab-separated for a `.tsv` file), or `ISONOMIC_DATA_VIEW=sample` for the bundled one.
+To see a table in the Data tab, start the window with `ISONOMIC_DATA_VIEW=<file>` (comma-separated text with a header line, or tab-separated for a `.tsv` file), or `ISONOMIC_DATA_VIEW=sample` for the bundled one. Edits to it are kept in the engine (the Data schema, `data_tables`), not written to the file.
 
 To try a node graph in the Flow developer tab, start the window with `ISONOMIC_FLOW=<file>` (a flow document, `.isoflow`; nothing is written back), `ISONOMIC_FLOW=sample` for the bundled sample, or `ISONOMIC_FLOW=new` for an empty graph.
 

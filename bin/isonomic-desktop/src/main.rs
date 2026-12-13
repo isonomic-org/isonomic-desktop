@@ -164,6 +164,7 @@ fn main() {
             let request_client = client.clone();
             let host_client = client.clone();
             let profile_client = client.clone();
+            let data_client = client.clone();
             let (window, shell) = ui::open_window(options, cx, |window, cx| {
                 lifecycle::hide_on_close(window, cx);
                 cx.new(|cx| {
@@ -174,6 +175,8 @@ fn main() {
                     })
                     .detach();
                     let mut shell = Shell::new(live, Arc::new(logs), cx);
+                    // Edits in the Data tab are kept in the engine.
+                    shell.keep_data_in(Arc::new(shell::data_store::EngineTables::new(data_client)));
                     // Settings holds the design's samples until it is connected.
                     if std::env::var_os("ISONOMIC_SETTINGS").is_some() {
                         shell.offer_settings(Arc::clone(&settings), cx);

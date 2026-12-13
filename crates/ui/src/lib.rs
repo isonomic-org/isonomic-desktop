@@ -34,6 +34,7 @@ pub mod grid {
 /// Flow: node graphs drawn, edited and run with this library.
 pub use isonomic_flow as flow;
 
+pub mod data_edits;
 pub mod data_table;
 pub mod flow_tab;
 pub mod logo;

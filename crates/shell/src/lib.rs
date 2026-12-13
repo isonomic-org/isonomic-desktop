@@ -13,6 +13,7 @@ pub mod acknowledgements;
 pub mod apps;
 pub mod connectors;
 pub mod data;
+pub mod data_store;
 pub mod downloads;
 pub mod first_run;
 pub mod flow;
@@ -101,6 +102,10 @@ pub struct Shell {
     data: Option<Entity<ui::data_table::DataTable>>,
     /// The Flow tab's graph, once one was shown.
     flow: Option<Entity<ui::flow_tab::FlowTab>>,
+    /// Keeps the Data tab's edits, where the window has one.
+    table_store: Option<Arc<dyn data_store::TableStore>>,
+    /// Hands the editable table's edits to the store.
+    data_saving: Option<ui::Subscription>,
 }
 
 impl Shell {
@@ -138,6 +143,8 @@ impl Shell {
             preview: None,
             data: None,
             flow: None,
+            table_store: None,
+            data_saving: None,
         }
     }
 
