@@ -16,6 +16,7 @@ pub mod data;
 pub mod data_store;
 pub mod downloads;
 pub mod first_run;
+pub mod flow;
 pub mod folders;
 pub mod home;
 pub mod install;
@@ -99,6 +100,8 @@ pub struct Shell {
     preview: Option<Entity<ui::preview::Preview>>,
     /// The Data tab's table, once one was shown.
     data: Option<Entity<ui::data_table::DataTable>>,
+    /// The Flow tab's graph, once one was shown.
+    flow: Option<Entity<ui::flow_tab::FlowTab>>,
     /// Keeps the Data tab's edits, where the window has one.
     table_store: Option<Arc<dyn data_store::TableStore>>,
     /// Hands the editable table's edits to the store.
@@ -139,6 +142,7 @@ impl Shell {
             updates: Default::default(),
             preview: None,
             data: None,
+            flow: None,
             table_store: None,
             data_saving: None,
         }
@@ -437,6 +441,9 @@ impl Shell {
             self.enforce_cap(cx);
         } else if index == 0 {
             self.home.update(cx, |home, cx| home.shown(cx));
+        } else if self.flow_on_screen() {
+            // Back on the Flow tab, the graph has the keyboard again.
+            self.focus_flow(window, cx);
         }
         cx.notify();
     }

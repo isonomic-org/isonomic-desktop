@@ -52,6 +52,8 @@ grid-core = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0
 grid-formats = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.15" }
 grid-interact = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.15" }
 grid-gpui = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.15" }
+# Flow: node graphs drawn, edited and run, for the Flow developer tab.
+isonomic-flow = { git = "https://github.com/isonomic-org/isonomic-flow", tag = "v1.0.0-rc.9" }
 futures = "0.3"
 libc = "0.2"
 # Menu bar status item on macOS. Pinned exactly: it drives native APIs.
@@ -93,6 +95,10 @@ gpui-pre-macros = { path = "../isonomic-ui/vendor/gpui-pre-macros" }
 [patch."https://github.com/isonomic-org/isonomic-ui"]
 isonomic-ui = { path = "../isonomic-ui/crates/ui" }
 [patch."https://github.com/isonomic-org/isonomic-ui-kit"]
+isonomic-ui = { path = "../isonomic-ui/crates/ui" }
+# Flow names Isonomic UI by a path next to its own checkout, which a git
+# dependency does not have; the patch gives it the same sibling checkout.
+[patch."https://github.com/isonomic-org/isonomic-flow"]
 isonomic-ui = { path = "../isonomic-ui/crates/ui" }
 
 # Debug builds keep line tables for this repo's own crates and no debug info

@@ -1532,6 +1532,7 @@ dependencies = [
  "grid-interact",
  "isonomic-app",
  "isonomic-editor",
+ "isonomic-flow",
  "views-gpui",
 ]
 
@@ -4264,6 +4265,70 @@ dependencies = [
  "editor-gpui",
  "editor-model",
  "ui 1.0.0-rc.9",
+]
+
+[[package]]
+name = "isonomic-flow"
+version = "1.0.0-rc.9"
+source = "git+https://github.com/isonomic-org/isonomic-flow?tag=v1.0.0-rc.9#5ee2c5531111cb73f1a3d8797ab6543923dd71f7"
+dependencies = [
+ "isonomic-flow-core",
+ "isonomic-flow-exec",
+ "isonomic-flow-std",
+ "isonomic-flow-ui",
+ "isonomic-ui",
+ "semver",
+]
+
+[[package]]
+name = "isonomic-flow-core"
+version = "1.0.0-rc.9"
+source = "git+https://github.com/isonomic-org/isonomic-flow?tag=v1.0.0-rc.9#5ee2c5531111cb73f1a3d8797ab6543923dd71f7"
+dependencies = [
+ "indexmap",
+ "semver",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "isonomic-flow-exec"
+version = "1.0.0-rc.9"
+source = "git+https://github.com/isonomic-org/isonomic-flow?tag=v1.0.0-rc.9#5ee2c5531111cb73f1a3d8797ab6543923dd71f7"
+dependencies = [
+ "isonomic-flow-core",
+ "isonomic-flow-macros",
+ "semver",
+]
+
+[[package]]
+name = "isonomic-flow-macros"
+version = "1.0.0-rc.9"
+source = "git+https://github.com/isonomic-org/isonomic-flow?tag=v1.0.0-rc.9#5ee2c5531111cb73f1a3d8797ab6543923dd71f7"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "isonomic-flow-std"
+version = "1.0.0-rc.9"
+source = "git+https://github.com/isonomic-org/isonomic-flow?tag=v1.0.0-rc.9#5ee2c5531111cb73f1a3d8797ab6543923dd71f7"
+dependencies = [
+ "isonomic-flow-core",
+ "isonomic-flow-exec",
+ "semver",
+]
+
+[[package]]
+name = "isonomic-flow-ui"
+version = "1.0.0-rc.9"
+source = "git+https://github.com/isonomic-org/isonomic-flow?tag=v1.0.0-rc.9#5ee2c5531111cb73f1a3d8797ab6543923dd71f7"
+dependencies = [
+ "isonomic-flow-core",
+ "isonomic-flow-exec",
+ "isonomic-ui",
 ]
 
 [[package]]
