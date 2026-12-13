@@ -434,6 +434,9 @@ impl Shell {
             self.enforce_cap(cx);
         } else if index == 0 {
             self.home.update(cx, |home, cx| home.shown(cx));
+        } else if self.flow_on_screen() {
+            // Back on the Flow tab, the graph has the keyboard again.
+            self.focus_flow(window, cx);
         }
         cx.notify();
     }

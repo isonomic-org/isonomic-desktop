@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The Flow developer tab in a headless window: a graph joins the rail and
-//! draws in Flow's editor, takes the keyboard, is replaced by a later
-//! graph, and says why when there is none. The sample runs to its answer.
+//! draws in Flow's editor, takes the keyboard (again when the tab is chosen
+//! from the rail, and when a later graph replaces it on screen), is
+//! replaced by a later graph, and says why when there is none. The sample runs to its answer.
 
 extern crate ui as gpui;
 
@@ -93,6 +94,35 @@ fn opened(document: ui::flow::Document) -> Result<Opened, String> {
     })
 }
 
+fn editor_focused(cx: &mut TestAppContext, window: AnyWindowHandle, tab: &Entity<FlowTab>) -> bool {
+    cx.update_window(window, |_, window, cx| {
+        let editor = tab.read(cx).editor().clone();
+        editor.focus_handle(cx).is_focused(window)
+    })
+    .unwrap()
+}
+
+fn show(
+    cx: &mut TestAppContext,
+    window: AnyWindowHandle,
+    shell: &Entity<Shell>,
+    title: &str,
+    flow: Result<Opened, String>,
+) -> Entity<FlowTab> {
+    let title = title.to_owned();
+    let tab = cx
+        .update_window(window, |_, window, cx| {
+            shell.update(cx, |shell, cx| shell.show_flow(title, flow, window, cx))
+        })
+        .unwrap();
+    frames(cx, window);
+    tab
+}
+
+fn selected(cx: &mut TestAppContext, shell: &Entity<Shell>) -> String {
+    shell.read_with(cx, |shell, _| shell.selected_tab().to_string())
+}
+
 fn node_count(cx: &mut TestAppContext, tab: &Entity<FlowTab>) -> usize {
     cx.update(|cx| {
         let editor = tab.read(cx).editor().read(cx);
@@ -118,19 +148,78 @@ fn a_graph_opens_the_flow_tab_and_draws_in_the_editor(cx: &mut TestAppContext) {
     assert_eq!(node_count(cx, &tab), 5);
 
     // The graph has the keyboard, so the editor's keys reach it.
-    let focused = cx
-        .update_window(window, |_, window, cx| {
-            let editor = tab.read(cx).editor().clone();
-            editor.focus_handle(cx).is_focused(window)
-        })
-        .unwrap();
-    assert!(focused, "the editor has the keyboard");
+    assert!(
+        editor_focused(cx, window, &tab),
+        "the editor has the keyboard"
+    );
 
     // Home is one click away, and the Flow tab stays in the rail.
     cx.update_window(window, |_, window, cx| window.click("rail-home", cx))
         .unwrap();
     assert!(shown(cx, window, "rail-flow"));
     assert!(!shown(cx, window, "flow"));
+}
+
+#[ui::test]
+fn choosing_the_flow_tab_again_gives_the_graph_the_keyboard(cx: &mut TestAppContext) {
+    let (window, shell) = open(cx);
+    let tab = flow(cx, window, &shell, "Sample", opened(sample_flow()));
+    cx.update_window(window, |_, window, cx| window.click("rail-home", cx))
+        .unwrap();
+    // The keyboard moves to the rail, as it does when a keyboard user
+    // leaves the graph.
+    cx.update_window(window, |_, window, cx| {
+        let home = shell.read(cx).rail_focus("home").cloned().unwrap();
+        home.focus(window, cx);
+    })
+    .unwrap();
+    frames(cx, window);
+    assert!(
+        !editor_focused(cx, window, &tab),
+        "the rail has the keyboard"
+    );
+
+    cx.update_window(window, |_, window, cx| window.click("rail-flow", cx))
+        .unwrap();
+    frames(cx, window);
+    assert_eq!(selected(cx, &shell), FLOW_TAB);
+    assert!(shown(cx, window, "flow-editor"));
+    assert!(
+        editor_focused(cx, window, &tab),
+        "the graph has the keyboard"
+    );
+}
+
+#[ui::test]
+fn a_graph_shown_while_the_tab_is_on_screen_keeps_the_keyboard(cx: &mut TestAppContext) {
+    let (window, shell) = open(cx);
+    let tab = flow(cx, window, &shell, "Sample", opened(sample_flow()));
+    let first = cx.update(|cx| tab.read(cx).editor().clone());
+
+    let again = show(cx, window, &shell, "Untitled", opened(blank_flow()));
+    assert_eq!(again, tab);
+    let second = cx.update(|cx| again.read(cx).editor().clone());
+    assert_ne!(second, first, "the later graph has an editor of its own");
+    assert_eq!(selected(cx, &shell), FLOW_TAB);
+    assert_eq!(node_count(cx, &again), 0);
+    assert!(
+        editor_focused(cx, window, &again),
+        "the new graph has the keyboard"
+    );
+
+    // Away from the tab, a later graph changes neither the tab on screen
+    // nor where the keyboard is.
+    cx.update_window(window, |_, window, cx| window.click("rail-home", cx))
+        .unwrap();
+    frames(cx, window);
+    let later = show(cx, window, &shell, "Sample", opened(sample_flow()));
+    assert_eq!(selected(cx, &shell), "home");
+    assert!(!shown(cx, window, "flow"));
+    assert_eq!(node_count(cx, &later), 5);
+    assert!(
+        !editor_focused(cx, window, &later),
+        "Home keeps the keyboard"
+    );
 }
 
 #[ui::test]

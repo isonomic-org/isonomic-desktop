@@ -38,21 +38,22 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Entity<FlowTab> {
-        let tab = self.show_flow(title, flow, cx);
+        let tab = self.show_flow(title, flow, window, cx);
         if let Some(index) = self.tabs.iter().position(|t| t.id == FLOW_TAB) {
             self.select(index, window, cx);
         }
-        let editor = tab.read(cx).editor().clone();
-        editor.update(cx, |editor, cx| editor.focus(window, cx));
+        self.focus_flow(window, cx);
         tab
     }
 
     /// Show `flow` (or why there is none) under `title` in the Flow tab
-    /// without changing the tab on screen.
+    /// without changing the tab on screen. While the Flow tab is on screen
+    /// the new graph takes the keyboard, as the one it replaces had.
     pub fn show_flow(
         &mut self,
         title: impl Into<SharedString>,
         flow: Result<Opened, String>,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Entity<FlowTab> {
         let title = title.into();
@@ -64,7 +65,23 @@ impl Shell {
             Ok(opened) => t.set_flow(title, opened.document, opened.note, cx),
             Err(why) => t.set_problem(title, why, cx),
         });
+        if self.flow_on_screen() {
+            self.focus_flow(window, cx);
+        }
         tab
+    }
+
+    /// Whether the Flow tab is the one on screen.
+    pub(crate) fn flow_on_screen(&self) -> bool {
+        !self.settings.shown && self.tabs[self.selected].id == FLOW_TAB
+    }
+
+    /// Give the graph in the Flow tab the keyboard, if there is one.
+    pub(crate) fn focus_flow(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(tab) = &self.flow {
+            let editor = tab.read(cx).editor().clone();
+            editor.update(cx, |editor, cx| editor.focus(window, cx));
+        }
     }
 
     fn add_flow_tab(&mut self, cx: &mut Context<Self>) -> Entity<FlowTab> {
