@@ -20,7 +20,7 @@ use ui::onboarding::passkey::{self as fourth};
 use ui::onboarding::steps::{self as design};
 use ui::onboarding::{self as page};
 use ui::{
-    div, img, px, AnyElement, Div, ElementId, FontWeight, Image, InteractiveElement as _,
+    div, img, px, AnyElement, App, Div, ElementId, FontWeight, Image, InteractiveElement as _,
     IntoElement, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
 };
 
@@ -31,7 +31,7 @@ pub fn text(size: (f32, f32)) -> Div {
 }
 
 /// A name with a line about it under it.
-pub fn named(name: impl Into<SharedString>, about: impl Into<SharedString>) -> Div {
+pub fn named(name: impl Into<SharedString>, about: impl Into<SharedString>, cx: &App) -> Div {
     div()
         .flex_1()
         .min_w_0()
@@ -41,19 +41,25 @@ pub fn named(name: impl Into<SharedString>, about: impl Into<SharedString>) -> D
         .child(
             text(fourth::ROW_TITLE)
                 .font_weight(FontWeight::MEDIUM)
-                .text_color(page::ink())
+                .text_color(page::ink(cx))
                 .child(name.into()),
         )
         .child(
             text(design::SMALL)
-                .text_color(fourth::faint())
+                .text_color(fourth::faint(cx))
                 .child(about.into()),
         )
 }
 
 /// A row: its mark, its name and line, what is beside them, and its
 /// control, over a hairline.
-pub fn row(picture: AnyElement, words: Div, beside: Vec<AnyElement>, control: AnyElement) -> Div {
+pub fn row(
+    picture: AnyElement,
+    words: Div,
+    beside: Vec<AnyElement>,
+    control: AnyElement,
+    cx: &App,
+) -> Div {
     div()
         .w_full()
         .flex_none()
@@ -62,7 +68,7 @@ pub fn row(picture: AnyElement, words: Div, beside: Vec<AnyElement>, control: An
         .items_center()
         .gap(px(design::LOGO_GAP))
         .border_b_1()
-        .border_color(page::hairline())
+        .border_color(page::hairline(cx))
         .child(picture)
         .child(words)
         .children(beside)
@@ -71,7 +77,7 @@ pub fn row(picture: AnyElement, words: Div, beside: Vec<AnyElement>, control: An
 
 /// A mark: the logo, or the name's first letter on a chip where there is
 /// none.
-pub fn mark(logo: Option<Arc<Image>>, name: &str) -> AnyElement {
+pub fn mark(logo: Option<Arc<Image>>, name: &str, cx: &App) -> AnyElement {
     match logo {
         Some(logo) => img(logo)
             .flex_none()
@@ -85,9 +91,9 @@ pub fn mark(logo: Option<Arc<Image>>, name: &str) -> AnyElement {
             .justify_center()
             .rounded(px(fourth::CARD_CORNER))
             .border_1()
-            .border_color(page::hairline())
-            .bg(design::field())
-            .text_color(page::ink())
+            .border_color(page::hairline(cx))
+            .bg(design::field(cx))
+            .text_color(page::ink(cx))
             .font_weight(FontWeight::SEMIBOLD)
             .child(monogram(name))
             .into_any_element(),
@@ -102,11 +108,15 @@ fn monogram(name: &str) -> String {
 
 /// A model's pill: Recommended or Not recommended, with the "i" whose
 /// tooltip says why, for this Mac.
-pub fn fit_pill(id: impl Into<ElementId>, model: &Model) -> AnyElement {
+pub fn fit_pill(id: impl Into<ElementId>, model: &Model, cx: &App) -> AnyElement {
     let tag = if model.fits {
-        Tag::custom(design::good(), design::good_ink(), design::good())
+        Tag::custom(design::good(cx), design::good_ink(cx), design::good(cx))
     } else {
-        Tag::custom(design::warning(), design::warning_ink(), design::warning())
+        Tag::custom(
+            design::warning(cx),
+            design::warning_ink(cx),
+            design::warning(cx),
+        )
     };
     let reason: SharedString = model.reason().into();
     let info = div()

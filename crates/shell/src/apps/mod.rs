@@ -16,6 +16,8 @@
 //! `on_unload` runs, its view is dropped, and the next open builds it
 //! again with the token it already has.
 
+pub mod asks;
+mod consent;
 mod links;
 
 use std::sync::Arc;
@@ -59,6 +61,9 @@ pub struct AppHost {
     requests: Option<Arc<dyn WindowRequests>>,
     /// Whether the person is acting in an app now, for approval tokens.
     input: Arc<UserInput>,
+    /// Show what an app asks for, and wait for the person's yes, before
+    /// its first grant.
+    ask_first: bool,
 }
 
 impl AppHost {
@@ -70,7 +75,17 @@ impl AppHost {
             settings,
             requests: None,
             input: Arc::default(),
+            ask_first: false,
         }
+    }
+
+    /// Before an app's first grant, show the person what its manifest asks
+    /// for and grant only after they allow it. Their yes is kept in the
+    /// settings store, so an app is asked about again only when it asks
+    /// for more ([`asks::approved`]).
+    pub fn asking_first(mut self) -> Self {
+        self.ask_first = true;
+        self
     }
 
     /// Hand apps' requests (such as installing a model) to `requests`.
@@ -89,11 +104,22 @@ impl ui::EventEmitter<Stopped> for AppTab {}
 pub enum AppState {
     /// Not opened yet.
     Closed,
+    /// Showing what the app asks for, until the person answers.
+    Asking,
+    /// The person said Not now: the app was given nothing.
+    Declined,
     /// Waiting for the engine to grant its token.
     Granting,
     Open(LoadedApp),
     /// The engine refused the grant, or could not be reached.
     Failed(String),
+}
+
+impl AppState {
+    /// Showing what the app asks for, waiting for the person.
+    pub fn is_asking(&self) -> bool {
+        matches!(self, AppState::Asking)
+    }
 }
 
 /// One app's tab: its registration, its state, and what the rail shows.
@@ -143,7 +169,8 @@ impl AppTab {
         self.attention
     }
 
-    /// The tab was selected. The first time, grant the app's token, then
+    /// The tab was selected. The first time, grant the app's token (after
+    /// the person allows what it asks for, when the host asks first), then
     /// build the app. Later calls do nothing; a failed grant is tried again.
     pub fn activate(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !matches!(self.state, AppState::Closed | AppState::Failed(_)) {
@@ -153,6 +180,68 @@ impl AppTab {
             self.open(client, window, cx);
             return;
         }
+        if !self.host.ask_first {
+            self.grant(window, cx);
+            return;
+        }
+        // Whether the person already let it in is kept in the settings
+        // store, which may read the disk: look there off this thread.
+        self.state = AppState::Granting;
+        cx.notify();
+        let (store, manifest) = (
+            Arc::clone(&self.host.settings),
+            self.registration.manifest().clone(),
+        );
+        let checked = cx.background_spawn(async move { asks::approved(store.as_ref(), &manifest) });
+        cx.spawn_in(window, async move |tab, cx| {
+            let approved = checked.await;
+            let _ = tab.update_in(cx, |tab, window, cx| {
+                if !matches!(tab.state, AppState::Granting) {
+                    return;
+                }
+                if approved {
+                    tab.grant(window, cx);
+                } else {
+                    tab.state = AppState::Asking;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// The person allowed what the app asks for: keep their yes, then
+    /// grant and build it.
+    pub fn allow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !matches!(self.state, AppState::Asking) {
+            return;
+        }
+        let (store, manifest) = (
+            Arc::clone(&self.host.settings),
+            self.registration.manifest().clone(),
+        );
+        cx.background_spawn(async move { asks::remember(store.as_ref(), &manifest) })
+            .detach();
+        self.grant(window, cx);
+    }
+
+    /// The person said Not now: the engine is never asked.
+    pub fn decline(&mut self, cx: &mut Context<Self>) {
+        if matches!(self.state, AppState::Asking) {
+            self.state = AppState::Declined;
+            cx.notify();
+        }
+    }
+
+    /// Show what the app asks for again, after Not now.
+    pub fn review(&mut self, cx: &mut Context<Self>) {
+        if matches!(self.state, AppState::Declined) {
+            self.state = AppState::Asking;
+            cx.notify();
+        }
+    }
+
+    fn grant(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.state = AppState::Granting;
         cx.notify();
         let client = self.host.client.clone();
@@ -317,6 +406,10 @@ impl Render for AppTab {
                     None => host.into_any_element(),
                 }
             }
+            AppState::Asking => host
+                .child(consent::asking(&self.registration.manifest().clone(), cx))
+                .into_any_element(),
+            AppState::Declined => host.child(consent::declined(&name, cx)).into_any_element(),
             AppState::Closed | AppState::Granting => host
                 .child(
                     h_flex()

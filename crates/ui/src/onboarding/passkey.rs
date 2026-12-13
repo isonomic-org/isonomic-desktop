@@ -5,7 +5,9 @@
 //! passkey ceremony before it starts. What it shares with the third screen
 //! (the sidebar, the stepper, the footer and its buttons) is in `terms`.
 
-use isonomic_app::ui::{rgb, Hsla};
+use isonomic_app::ui::{App, Hsla};
+
+use crate::component::theme::ActiveTheme as _;
 
 /// The Face ID seal: its tile is 120 square at (140, 464). The seal is
 /// drawn in a frame the width of its wider ring of light, on a canvas this
@@ -22,8 +24,8 @@ pub const RINGS: [(f32, f32, f32, f32, f32); 2] =
 /// The wider ring breathes this share of a breath behind the other.
 pub const RING_LAG: f32 = 0.14;
 pub const RING_LINE: f32 = 0.75;
-pub fn light() -> Hsla {
-    rgb(0x2b8bdc).into()
+pub fn light(cx: &App) -> Hsla {
+    cx.theme().info
 }
 
 /// The content: 784 wide, 48 in from the sidebar and 40 down.
@@ -44,11 +46,11 @@ pub const NUMBER_PAD: (f32, f32) = (8., 2.);
 pub const ROW_TITLE: (f32, f32) = (14., 20.);
 pub const ROW_TEXT: (f32, f32) = (13., 20.);
 pub const ROW_WIDE: f32 = 440.;
-pub fn faint() -> Hsla {
-    rgb(0x6b7280).into()
+pub fn faint(cx: &App) -> Hsla {
+    cx.theme().muted_foreground
 }
-pub fn chip() -> Hsla {
-    rgb(0xf3f4f6).into()
+pub fn chip(cx: &App) -> Hsla {
+    cx.theme().muted
 }
 
 /// The order of events, in seconds from the end of the signing. One thing

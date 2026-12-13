@@ -5,22 +5,24 @@
 //! "Disclosures and acceptance".
 //! Places are in the window's own 1280 × 800, from its top left.
 
-use isonomic_app::ui::{point, px, rgb, rgba, BoxShadow, Hsla};
+use isonomic_app::ui::{App, BoxShadow, Hsla};
+
+use crate::component::theme::ActiveTheme as _;
 
 /// The sidebar: 400 wide, the full height, with a hairline on its right.
 pub const SIDEBAR: f32 = 400.;
-pub fn sidebar() -> Hsla {
-    rgb(0xf9fafb).into()
+pub fn sidebar(cx: &App) -> Hsla {
+    cx.theme().sidebar
 }
 /// Text one step quieter than the ink, and the disclosure's own grey.
-pub fn quiet() -> Hsla {
-    rgb(0x4b5563).into()
+pub fn quiet(cx: &App) -> Hsla {
+    cx.theme().muted_foreground
 }
-pub fn body() -> Hsla {
-    rgb(0x374151).into()
+pub fn body(cx: &App) -> Hsla {
+    cx.theme().foreground
 }
-pub fn outline() -> Hsla {
-    rgb(0xd1d5db).into()
+pub fn outline(cx: &App) -> Hsla {
+    cx.theme().input
 }
 
 /// The bundled families the step label and the disclosure are set in.
@@ -56,8 +58,8 @@ pub const DOTS_STEP: f32 = 10.2965;
 pub const DOTS: usize = 14;
 pub const DOT: f32 = 2.25;
 pub const PORT: f32 = 5.5;
-pub fn dot() -> Hsla {
-    rgb(0x5c5e66).into()
+pub fn dot(cx: &App) -> Hsla {
+    cx.theme().muted_foreground
 }
 /// A dot at rest is this faint; the pulse brings it to full and grows it.
 pub const DOT_REST: f32 = 0.3;
@@ -90,14 +92,8 @@ pub const ACTION_LABEL: (f32, f32) = (14., 20.);
 pub const ACTION_PAD: (f32, f32, f32) = (15., 17., 9.);
 pub const ACTION_CORNER: f32 = 6.;
 pub const ACTION_ARROW: f32 = 20.;
-pub fn action_shadow() -> Vec<BoxShadow> {
-    vec![BoxShadow {
-        color: rgba(0x0000000d).into(),
-        offset: point(px(0.), px(1.)),
-        blur_radius: px(2.),
-        spread_radius: px(0.),
-        inset: false,
-    }]
+pub fn action_shadow(cx: &App) -> Vec<BoxShadow> {
+    crate::component::look::surface::resting(cx)
 }
 
 /// The order of events, in seconds from the press on "Start new account".
@@ -135,8 +131,8 @@ pub mod at {
 }
 
 /// The signature the pen writes on the last page.
-pub fn signature() -> Hsla {
-    rgb(0x1a2238).into()
+pub fn signature(cx: &App) -> Hsla {
+    cx.theme().foreground
 }
 pub const SIGNATURE_LINE: f32 = 1.1;
 

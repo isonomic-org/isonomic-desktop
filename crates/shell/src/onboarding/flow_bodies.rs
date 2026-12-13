@@ -18,14 +18,14 @@ use ui::onboarding::terms::{self as shared};
 use ui::onboarding::OnboardingText as _;
 use ui::onboarding::{self as page};
 use ui::{
-    div, px, AnyElement, Context, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement,
-    MouseButton, ParentElement as _, SharedString, Styled as _,
+    div, px, AnyElement, App, Context, Div, ElementId, FontWeight, InteractiveElement as _,
+    IntoElement, MouseButton, ParentElement as _, SharedString, Styled as _,
 };
 
 use super::steps;
 use super::Onboarding;
 
-pub(super) fn card() -> Div {
+pub(super) fn card(cx: &App) -> Div {
     let (pad_x, pad_y) = fourth::CARD_PAD;
     // The design's padding has the border in it.
     div()
@@ -34,7 +34,7 @@ pub(super) fn card() -> Div {
         .py(px(pad_y - 1.))
         .rounded(px(fourth::CARD_CORNER))
         .border_1()
-        .border_color(page::hairline())
+        .border_color(page::hairline(cx))
         .flex()
         .flex_col()
 }
@@ -43,10 +43,10 @@ pub(super) fn text(size: (f32, f32)) -> Div {
     div().text_pair(size.0, size.1)
 }
 
-pub(super) fn caption(words: &'static str) -> Div {
+pub(super) fn caption(words: &'static str, cx: &App) -> Div {
     text(fourth::CAPTION)
         .font_weight(FontWeight::SEMIBOLD)
-        .text_color(fourth::faint())
+        .text_color(fourth::faint(cx))
         .child(words)
 }
 
@@ -90,6 +90,7 @@ pub(super) fn outlined(
 pub(super) fn note(
     id: &'static str,
     (title, words): (impl Into<SharedString>, impl Into<SharedString>),
+    cx: &App,
 ) -> impl IntoElement {
     let (pad_x, pad_y) = fourth::CARD_PAD;
     div()
@@ -102,13 +103,13 @@ pub(super) fn note(
         .gap_3()
         .rounded(px(fourth::CARD_CORNER))
         .border_1()
-        .border_color(page::hairline())
-        .bg(design::field())
+        .border_color(page::hairline(cx))
+        .bg(design::field(cx))
         .child(
             Icon::from(IconName::Information)
                 .size(px(design::NOTE_ICON))
                 .flex_none()
-                .text_color(page::ink()),
+                .text_color(page::ink(cx)),
         )
         .child(
             div()
@@ -119,19 +120,23 @@ pub(super) fn note(
                 .child(
                     text(design::NOTE_TITLE)
                         .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(page::ink())
+                        .text_color(page::ink(cx))
                         .child(title.into()),
                 )
                 .child(
                     text(design::NOTE_TEXT)
-                        .text_color(fourth::faint())
+                        .text_color(fourth::faint(cx))
                         .child(words.into()),
                 ),
         )
 }
 
 /// A name with a line about it under it.
-pub(super) fn named(name: impl Into<SharedString>, about: impl Into<SharedString>) -> Div {
+pub(super) fn named(
+    name: impl Into<SharedString>,
+    about: impl Into<SharedString>,
+    cx: &App,
+) -> Div {
     div()
         .flex_1()
         .flex()
@@ -140,12 +145,12 @@ pub(super) fn named(name: impl Into<SharedString>, about: impl Into<SharedString
         .child(
             text(fourth::ROW_TITLE)
                 .font_weight(FontWeight::MEDIUM)
-                .text_color(page::ink())
+                .text_color(page::ink(cx))
                 .child(name.into()),
         )
         .child(
             text(design::SMALL)
-                .text_color(fourth::faint())
+                .text_color(fourth::faint(cx))
                 .child(about.into()),
         )
 }
@@ -174,16 +179,16 @@ impl Onboarding {
                 .py(px(design::ROOT_ROW_PAD))
                 .flex()
                 .justify_between()
-                .border_color(page::hairline())
+                .border_color(page::hairline(cx))
                 .child(
                     text(fourth::ROW_TEXT)
-                        .text_color(shared::quiet())
+                        .text_color(shared::quiet(cx))
                         .child(*what),
                 )
                 .child(
                     text(fourth::ROW_TEXT)
                         .font_weight(FontWeight::MEDIUM)
-                        .text_color(page::ink())
+                        .text_color(page::ink(cx))
                         .child(*how),
                 );
             if index == 0 {
@@ -198,13 +203,16 @@ impl Onboarding {
             .flex_col()
             .gap(px(design::CARD_GAP))
             .child(
-                card()
-                    .bg(design::field())
-                    .child(caption(if self.restored {
-                        steps::recovered::CAPTION
-                    } else {
-                        "ISONOMIC ID \u{b7} MADE ON THIS MAC"
-                    }))
+                card(cx)
+                    .bg(design::field(cx))
+                    .child(caption(
+                        if self.restored {
+                            steps::recovered::CAPTION
+                        } else {
+                            "ISONOMIC ID \u{b7} MADE ON THIS MAC"
+                        },
+                        cx,
+                    ))
                     .child(
                         // The address, with its button in its box.
                         div()
@@ -217,13 +225,13 @@ impl Onboarding {
                             .gap_2()
                             .rounded(px(shared::ACTION_CORNER))
                             .border_1()
-                            .border_color(shared::outline())
-                            .bg(page::page())
+                            .border_color(shared::outline(cx))
+                            .bg(page::page(cx))
                             .child(
                                 text(fourth::ROW_TEXT)
                                     .flex_1()
                                     .font_family(shared::MONO)
-                                    .text_color(page::ink())
+                                    .text_color(page::ink(cx))
                                     .child(
                                         self.account
                                             .as_ref()
@@ -242,7 +250,7 @@ impl Onboarding {
                     .child(
                         text(design::SMALL)
                             .max_w(px(design::NOTE_WIDE))
-                            .text_color(fourth::faint())
+                            .text_color(fourth::faint(cx))
                             .child(if self.restored {
                                 steps::recovered::ADDRESS_NOTE
                             } else {
@@ -251,12 +259,12 @@ impl Onboarding {
                     ),
             )
             .child(
-                card()
-                    .child(caption("THIS ID IS THE WORKSPACE ROOT"))
+                card(cx)
+                    .child(caption("THIS ID IS THE WORKSPACE ROOT", cx))
                     .children(root),
             )
             .child(
-                card().child(
+                card(cx).child(
                     div()
                         .w_full()
                         .flex()
@@ -271,9 +279,9 @@ impl Onboarding {
                                 .justify_center()
                                 .rounded(px(fourth::CARD_CORNER))
                                 .border_1()
-                                .border_color(page::hairline())
-                                .bg(design::field())
-                                .text_color(page::ink())
+                                .border_color(page::hairline(cx))
+                                .bg(design::field(cx))
+                                .text_color(page::ink(cx))
                                 .child(
                                     Icon::from(IconName::FingerprintRecognition)
                                         .size(px(design::PASSKEY_ICON)),
@@ -282,12 +290,13 @@ impl Onboarding {
                         .child(named(
                             "This Mac \u{b7} Touch ID",
                             "Synced through iCloud Keychain \u{b7} PRF supported",
+                            cx,
                         ))
                         .child(
-                            Tag::custom(design::good(), design::good_ink(), design::good())
+                            Tag::custom(design::good(cx), design::good_ink(cx), design::good(cx))
                                 .py_0p5()
                                 .gap_1p5()
-                                .child(div().size_1p5().rounded_full().bg(design::good_ink()))
+                                .child(div().size_1p5().rounded_full().bg(design::good_ink(cx)))
                                 .child("Active"),
                         ),
                 ),
@@ -312,16 +321,16 @@ impl Onboarding {
                     .gap_2()
                     .rounded(px(shared::ACTION_CORNER))
                     .border_1()
-                    .border_color(shared::outline())
+                    .border_color(shared::outline(cx))
                     .font_family(shared::SERIF)
                     .child(
                         text(fourth::ROW_TEXT)
-                            .text_color(fourth::faint())
+                            .text_color(fourth::faint(cx))
                             .child(format!("{place}.")),
                     )
                     .child(
                         text(fourth::ROW_TITLE)
-                            .text_color(page::ink())
+                            .text_color(page::ink(cx))
                             .child(self.word(place)),
                     )
                     .into_any_element()
@@ -355,9 +364,13 @@ impl Onboarding {
             .flex()
             .flex_col()
             .gap_2()
-            .child(caption("ISONOMIC RECOVERY KIT \u{b7} 24 WORDS"))
+            .child(caption("ISONOMIC RECOVERY KIT \u{b7} 24 WORDS", cx))
             .children(word_rows(cells))
-            .child(text(design::SMALL).text_color(fourth::faint()).child(under))
+            .child(
+                text(design::SMALL)
+                    .text_color(fourth::faint(cx))
+                    .child(under),
+            )
             .child(
                 div()
                     .w_full()
@@ -378,7 +391,7 @@ impl Onboarding {
                     .children(again)
                     .child(held(save)),
             )
-            .child(note("onboarding-kit-note", steps::KIT_WARNING))
+            .child(note("onboarding-kit-note", steps::KIT_WARNING, cx))
             .into_any_element()
     }
 
@@ -393,8 +406,8 @@ impl Onboarding {
                     .flex()
                     .items_start()
                     .gap_3()
-                    .border_color(page::hairline())
-                    .child(named(*name, *about).max_w(px(design::SETTING_WIDE)))
+                    .border_color(page::hairline(cx))
+                    .child(named(*name, *about, cx).max_w(px(design::SETTING_WIDE)))
                     .child(div().flex_1())
                     .child(self.switch(
                         steps::FINISH,
@@ -417,8 +430,8 @@ impl Onboarding {
             .flex()
             .flex_col()
             .gap_5()
-            .child(card().py_1p5().children(rows))
-            .child(note("onboarding-finish-note", steps::AFTER))
+            .child(card(cx).py_1p5().children(rows))
+            .child(note("onboarding-finish-note", steps::AFTER, cx))
             .into_any_element()
     }
 
@@ -427,7 +440,7 @@ impl Onboarding {
         match index {
             steps::CREATED => self.created(cx),
             steps::KIT => self.kit(cx),
-            steps::CONFIRM => self.confirm(),
+            steps::CONFIRM => self.confirm(cx),
             steps::MODELS => self.models_list(cx),
             steps::LINKS => self.links_list(cx),
             _ => self.finish(cx),

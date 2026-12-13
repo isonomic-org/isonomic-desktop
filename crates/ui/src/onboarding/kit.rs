@@ -5,7 +5,9 @@
 //! "Save your recovery kit" and "Confirm your recovery kit" share in the
 //! sidebar, and of the words typed back on the second of them.
 
-use isonomic_app::ui::{rgb, Hsla};
+use isonomic_app::ui::{App, Hsla};
+
+use crate::component::theme::ActiveTheme as _;
 
 /// The canvas the holder is drawn on, and where its middle is in the
 /// window. The canvas is wider and taller than the holder so that it can
@@ -28,11 +30,11 @@ pub const CELL_GAP: f32 = 12.;
 pub const CELL_WIDE: f32 = 187.;
 pub const SHOWN: f32 = 0.45;
 pub const ACROSS: usize = 4;
-pub fn wrong() -> Hsla {
-    rgb(0xb91c1c).into()
+pub fn wrong(cx: &App) -> Hsla {
+    cx.theme().danger
 }
-pub fn focus() -> Hsla {
-    rgb(0x2563eb).into()
+pub fn focus(cx: &App) -> Hsla {
+    cx.theme().ring
 }
 
 /// The order of events, in seconds.

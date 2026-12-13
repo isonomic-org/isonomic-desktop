@@ -5,7 +5,9 @@
 //! and "Get started" screens (the third screen's are in `terms`).
 //! Places are in the window's own 1280 × 800, from its top left.
 
-use isonomic_app::ui::{point, px, rgb, rgba, size, BoxShadow, Hsla, Pixels, Point, Size, Styled};
+use isonomic_app::ui::{point, px, size, App, BoxShadow, Hsla, Pixels, Point, Size, Styled};
+
+use crate::component::theme::ActiveTheme as _;
 
 /// The window: fixed, with rounded corners and no title bar.
 pub fn window_size() -> Size<Pixels> {
@@ -17,14 +19,14 @@ pub fn corner() -> Pixels {
     px(10.)
 }
 
-pub fn page() -> Hsla {
-    rgb(0xffffff).into()
+pub fn page(cx: &App) -> Hsla {
+    cx.theme().background
 }
-pub fn ink() -> Hsla {
-    rgb(0x111827).into()
+pub fn ink(cx: &App) -> Hsla {
+    cx.theme().foreground
 }
-pub fn hairline() -> Hsla {
-    rgb(0xe5e7eb).into()
+pub fn hairline(cx: &App) -> Hsla {
+    cx.theme().border
 }
 
 /// The mark: 116 across in the centre for its intro, then 40 across with
@@ -61,21 +63,10 @@ pub const RING: f32 = 32.;
 pub const RING_LINE: f32 = 1.5;
 pub const ARROW: f32 = 16.;
 
-/// A button's glow: four faint colours, one to each side.
-pub fn button_glow() -> Vec<BoxShadow> {
-    let glow = |color: u32, x: f32, y: f32| BoxShadow {
-        color: rgba(color).into(),
-        offset: point(px(x), px(y)),
-        blur_radius: px(16.),
-        spread_radius: px(0.),
-        inset: false,
-    };
-    vec![
-        glow(0x38bdf80a, 0., -2.),
-        glow(0x8b5cf60a, 10., 2.),
-        glow(0xec48990a, 0., 4.),
-        glow(0xe8501f0a, -10., 2.),
-    ]
+/// The glow under a pill that stands for the page's main action: the
+/// kit's own, as its call to action draws it.
+pub fn button_glow(cx: &App) -> Vec<BoxShadow> {
+    crate::component::look::surface::call_to_action(cx)
 }
 
 pub mod kit;

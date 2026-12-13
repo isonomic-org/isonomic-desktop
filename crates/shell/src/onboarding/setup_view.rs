@@ -8,13 +8,14 @@
 use ui::component::link::Link;
 use ui::component::spinner::Spinner;
 use ui::component::{Sizable as _, Size};
+use ui::extra::isonomic_mark::IsonomicMark;
 use ui::onboarding::steps::{self as design, at};
 use ui::onboarding::terms::{self as shared};
 use ui::onboarding::OnboardingText as _;
 use ui::onboarding::{self as page};
 use ui::{
-    canvas, div, logo, motion, point, px, Context, FontWeight, InteractiveElement as _,
-    IntoElement, MouseButton, ParentElement as _, Styled as _, TestSupportExt as _,
+    div, motion, px, Context, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
+    ParentElement as _, Styled as _, TestSupportExt as _,
 };
 
 use super::flow;
@@ -46,22 +47,13 @@ impl Onboarding {
             );
             super::laptop::shown(frame.image.clone(), canvas)
         });
-        let mark = canvas(
-            |_, _, _| (),
-            |bounds, _, window, _| {
-                let (x, y) = page::MARK_REST_CENTRE;
-                logo::paint_at(
-                    point(bounds.origin.x + px(x), bounds.origin.y + px(y)),
-                    px(page::MARK_REST),
-                    0.,
-                    logo::LAST_FRAME,
-                    page::ink(),
-                    window,
-                );
-            },
-        )
-        .absolute()
-        .size_full();
+        let (mark_x, mark_y) = page::MARK_REST_CENTRE;
+        let mark = div()
+            .absolute()
+            .left(px(mark_x - page::MARK_REST / 2.))
+            .top(px(mark_y - page::MARK_REST / 2.))
+            .size(px(page::MARK_REST))
+            .child(IsonomicMark::new().size(px(page::MARK_REST)));
         let rise =
             |starts: f32| motion::ease(motion::ARRIVE, motion::progress(g, starts, at::RISE));
         let (name_left, name_top, name_wide, name_tall) = design::SETUP_NAME;
@@ -79,7 +71,7 @@ impl Onboarding {
                     .absolute()
                     .size_full()
                     .rounded(page::corner())
-                    .bg(page::page())
+                    .bg(page::page(cx))
                     .opacity(cleared),
             )
             .child(mark)
@@ -95,7 +87,7 @@ impl Onboarding {
                     .justify_center()
                     .text_pair(page::TITLE_SIZE, name_tall)
                     .font_weight(FontWeight::MEDIUM)
-                    .text_color(page::ink())
+                    .text_color(page::ink(cx))
                     .child(div().max_w_full().truncate().child(self.device.clone())),
             )
             .child(
@@ -111,12 +103,12 @@ impl Onboarding {
                     .gap_2p5()
                     .rounded(px(pill_tall / 2.))
                     .border_1()
-                    .border_color(page::hairline())
-                    .bg(design::field())
-                    .shadow(page::button_glow())
+                    .border_color(page::hairline(cx))
+                    .bg(design::field(cx))
+                    .shadow(page::button_glow(cx))
                     .text_points(page::BUTTON_LABEL)
                     .font_weight(FontWeight::MEDIUM)
-                    .text_color(page::ink())
+                    .text_color(page::ink(cx))
                     .child(
                         div()
                             .flex_none()
@@ -126,19 +118,19 @@ impl Onboarding {
                             .justify_center()
                             .rounded_full()
                             .border_1()
-                            .border_color(design::accent().opacity(design::SETUP_RING))
+                            .border_color(design::accent(cx).opacity(design::SETUP_RING))
                             .child(
                                 div()
                                     .size(px(design::SETUP_MARK.1))
                                     .rounded_full()
                                     .border(px(page::RING_LINE))
-                                    .border_color(design::accent()),
+                                    .border_color(design::accent(cx)),
                             ),
                     )
                     .child(div().flex_1().child("Setting up your workspace"))
                     .child(
                         Spinner::new()
-                            .color(design::accent())
+                            .color(design::accent(cx))
                             .with_size(Size::Size(px(design::SETUP_MARK.0))),
                     ),
             )
@@ -158,9 +150,9 @@ impl Onboarding {
                     .opacity(pill_risen)
                     .text_pair(design::SMALL.0, design::SMALL.1)
                     .text_color(if *failed {
-                        ui::onboarding::kit::wrong()
+                        ui::onboarding::kit::wrong(cx)
                     } else {
-                        shared::quiet()
+                        shared::quiet(cx)
                     })
                     .child(div().max_w_full().text_center().child(says.clone()))
                     .children((!*failed && !self.set_up_done).then(|| {
@@ -168,7 +160,7 @@ impl Onboarding {
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             .child(
                                 Link::new("onboarding-leave-downloading")
-                                    .text_color(page::ink())
+                                    .text_color(page::ink(cx))
                                     .child("Continue while it downloads")
                                     .on_click(
                                         cx.listener(|view, _, _, cx| view.leave_it_downloading(cx)),

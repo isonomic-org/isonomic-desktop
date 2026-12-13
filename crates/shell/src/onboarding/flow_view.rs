@@ -180,7 +180,7 @@ impl Onboarding {
                 div()
                     .text_pair(heading, heading_line)
                     .font_weight(FontWeight::BOLD)
-                    .text_color(page::ink())
+                    .text_color(page::ink(cx))
                     .child(step_heading),
             )
             .child(
@@ -191,7 +191,7 @@ impl Onboarding {
                         fourth::HEAD
                     }))
                     .text_pair(sub, sub_line)
-                    .text_color(shared::quiet())
+                    .text_color(shared::quiet(cx))
                     .child(step_lead),
             );
         let header = div()
@@ -203,7 +203,7 @@ impl Onboarding {
             .flex()
             .flex_col()
             .gap_6()
-            .border_color(page::hairline())
+            .border_color(page::hairline(cx))
             .child(
                 div()
                     .w_full()
@@ -231,7 +231,7 @@ impl Onboarding {
             // starts hidden under it.
             .rounded_tr(page::corner())
             .rounded_br(page::corner())
-            .bg(page::page())
+            .bg(page::page(cx))
             .flex()
             .flex_col()
             .child(header)
@@ -256,7 +256,7 @@ impl Onboarding {
                     .h(px(shared::FOOTER))
                     .px(px(shared::FOOTER_PAD))
                     .border_t_1()
-                    .border_color(page::hairline())
+                    .border_color(page::hairline(cx))
                     .flex()
                     .items_center()
                     .justify_between()
@@ -267,7 +267,7 @@ impl Onboarding {
                         Onboarding::back_step,
                         cx,
                     ))
-                    .children(self.trouble_line())
+                    .children(self.trouble_line(cx))
                     .child(self.action(
                         "onboarding-next",
                         step.forward,
@@ -288,7 +288,7 @@ impl Onboarding {
             .absolute()
             .size_full()
             .rounded(page::corner())
-            .bg(design::dim().opacity(design::SHEET_DIM * solid))
+            .bg(design::dim(cx).opacity(design::SHEET_DIM * solid))
             // Nothing under the sheet can be pressed.
             .occlude()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -299,7 +299,7 @@ impl Onboarding {
                     .top(px((page::HEIGHT - tall) / 2.))
                     .w(px(wide))
                     .rounded(px(design::SHEET_CORNER))
-                    .bg(page::page())
+                    .bg(page::page(cx))
                     .opacity(solid)
                     .h(px(tall))
                     .px(px(design::SHEET_PAD.0))
@@ -312,19 +312,19 @@ impl Onboarding {
                     .child(
                         Icon::from(IconName::FingerprintRecognition)
                             .size(px(design::SHEET_ICON))
-                            .text_color(page::ink()),
+                            .text_color(page::ink(cx)),
                     )
                     .child(
                         div()
                             .text_pair(design::SHEET_TITLE.0, design::SHEET_TITLE.1)
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(page::ink())
+                            .text_color(page::ink(cx))
                             .child("Isonomic"),
                     )
                     .child(
                         div()
                             .text_pair(design::SHEET_TEXT.0, design::SHEET_TEXT.1)
-                            .text_color(shared::body())
+                            .text_color(shared::body(cx))
                             .child("Create a passkey for \u{201c}isonomic.com\u{201d}"),
                     )
                     .child(Spinner::new().with_size(Size::Size(px(design::SHEET_SPINNER))))
@@ -333,7 +333,7 @@ impl Onboarding {
                             .font_family(shared::SERIF)
                             .text_pair(design::SHEET_STATUS.0, design::SHEET_STATUS.1)
                             .font_weight(FontWeight::MEDIUM)
-                            .text_color(page::ink())
+                            .text_color(page::ink(cx))
                             .child("Looking for your face\u{2026}"),
                     )
                     .child(held(

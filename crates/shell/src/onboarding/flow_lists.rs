@@ -46,7 +46,7 @@ struct Row {
 }
 
 /// Words alone where a list would be.
-fn instead(says: impl Into<SharedString>) -> Div {
+fn instead(says: impl Into<SharedString>, cx: &ui::App) -> Div {
     text(shared::ACTION_LABEL)
         .w_full()
         .py(px(design::EMPTY_PAD))
@@ -54,7 +54,7 @@ fn instead(says: impl Into<SharedString>) -> Div {
         .flex_col()
         .items_center()
         .gap_4()
-        .text_color(fourth::faint())
+        .text_color(fourth::faint(cx))
         .child(says.into())
 }
 
@@ -64,7 +64,7 @@ fn gib(bytes: u64) -> String {
 
 impl Onboarding {
     /// What the last call that failed said, between a step's two buttons.
-    pub(super) fn trouble_line(&self) -> Option<Div> {
+    pub(super) fn trouble_line(&self, cx: &ui::App) -> Option<Div> {
         let said = self.trouble.clone()?;
         Some(
             text(design::SMALL)
@@ -72,7 +72,7 @@ impl Onboarding {
                 .min_w_0()
                 .px_4()
                 .text_center()
-                .text_color(ui::onboarding::kit::wrong())
+                .text_color(ui::onboarding::kit::wrong(cx))
                 .child(said),
         )
     }
@@ -163,26 +163,38 @@ impl Onboarding {
     }
 
     /// The rows, or what is said when there are none.
-    fn listed(step: usize, rows: Vec<Row>, sought: &str, nothing: &'static str) -> AnyElement {
+    fn listed(
+        step: usize,
+        rows: Vec<Row>,
+        sought: &str,
+        nothing: &'static str,
+        cx: &ui::App,
+    ) -> AnyElement {
         if rows.is_empty() {
             let says = if sought.trim().is_empty() {
                 nothing.to_owned()
             } else {
                 format!("Nothing matches \u{201c}{}\u{201d}.", sought.trim())
             };
-            return instead(says).into_any_element();
+            return instead(says, cx).into_any_element();
         }
         let rows = rows.into_iter().map(|row| {
             let learn = Link::new(("onboarding-learn", step * 64 + row.key))
                 .flex_none()
                 .text_pair(shared::ACTION_LABEL.0, shared::ACTION_LABEL.1)
-                .text_color(shared::quiet())
+                .text_color(shared::quiet(cx))
                 // Underlined only when pointed at, as the design has it.
                 .text_decoration_0()
                 .child("Learn more");
             let mut beside = row.beside;
             beside.push(learn.into_any_element());
-            lists::row(row.picture, named(row.name, row.about), beside, row.control)
+            lists::row(
+                row.picture,
+                named(row.name, row.about, cx),
+                beside,
+                row.control,
+                cx,
+            )
         });
         div()
             .id(("onboarding-list", step))
@@ -210,16 +222,15 @@ impl Onboarding {
     pub(super) fn models_list(&self, cx: &mut Context<Self>) -> AnyElement {
         let Some(catalog) = &self.catalog else {
             return match &self.catalog_trouble {
-                Some(said) => instead(said.clone())
-                    .text_color(ui::onboarding::kit::wrong())
+                Some(said) => instead(said.clone(), cx)
+                    .text_color(ui::onboarding::kit::wrong(cx))
                     .child(held(
                         outlined("onboarding-models-again", "Try again", None)
                             .on_click(cx.listener(|view, _, _, cx| view.load_models(cx))),
                     ))
                     .into_any_element(),
-                None => {
-                    instead("Looking for the models this Mac can run\u{2026}").into_any_element()
-                }
+                None => instead("Looking for the models this Mac can run\u{2026}", cx)
+                    .into_any_element(),
             };
         };
         let sought = self.sought(0, cx);
@@ -234,10 +245,11 @@ impl Onboarding {
                 picture: lists::mark(
                     logos::model(&model.name, model.publisher.as_deref()),
                     &model.name,
+                    cx,
                 ),
                 name: model.name.clone().into(),
                 about: model.line().into(),
-                beside: vec![lists::fit_pill(("onboarding-fit", index), model)],
+                beside: vec![lists::fit_pill(("onboarding-fit", index), model, cx)],
                 control: self
                     .switch(
                         steps::MODELS,
@@ -248,7 +260,7 @@ impl Onboarding {
                     .into_any_element(),
             })
             .collect();
-        let list = Self::listed(steps::MODELS, rows, &sought, "No models here yet.");
+        let list = Self::listed(steps::MODELS, rows, &sought, "No models here yet.", cx);
         let Memory::Short { has, needs } = catalog.memory else {
             return list;
         };
@@ -268,6 +280,7 @@ impl Onboarding {
                         gib(needs)
                     ),
                 ),
+                cx,
             ))
             .child(list)
             .into_any_element()
@@ -308,7 +321,7 @@ impl Onboarding {
                 };
                 Row {
                     key: index,
-                    picture: lists::mark(connector.logo.and_then(logos::named), connector.name),
+                    picture: lists::mark(connector.logo.and_then(logos::named), connector.name, cx),
                     name: connector.name.into(),
                     about: connector.about.into(),
                     beside,
@@ -316,6 +329,6 @@ impl Onboarding {
                 }
             })
             .collect();
-        Self::listed(steps::LINKS, rows, &sought, "No integrations here yet.")
+        Self::listed(steps::LINKS, rows, &sought, "No integrations here yet.", cx)
     }
 }
