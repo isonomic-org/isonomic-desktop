@@ -8,6 +8,7 @@
 
 use std::rc::Rc;
 
+use super::ids;
 use ui::component::alert::Alert;
 use ui::component::button::Button;
 use ui::component::setting::{SettingField, SettingItem};
@@ -74,7 +75,7 @@ fn unusable(
     let field = SettingField::render(move |_, _, _| {
         let badge = StatusBadge::new(ElementId::from(id.clone()), word).tone(Tone::Neutral);
         ExplainedTooltip::new(
-            ElementId::from(SharedString::from(format!("{id}-why"))),
+            ElementId::from(ids::part(&id, "why")),
             badge,
             badge_title.clone(),
         )
@@ -121,7 +122,7 @@ pub fn failed(
         .gap_2()
         .child(Alert::error(ElementId::from(id.clone()), message.into()))
         .child(
-            Button::new(ElementId::from(SharedString::from(format!("{id}-retry"))))
+            Button::new(ElementId::from(ids::part(&id, "retry")))
                 .label("Retry")
                 .small()
                 .outline()
@@ -132,15 +133,16 @@ pub fn failed(
 /// The banner at the top of a page that needs the engine while it is not
 /// running, with a way to the Engine page. What the window keeps itself
 /// still works under it.
-pub fn offline(open_engine: Action) -> impl IntoElement {
+pub fn offline(key: &str, open_engine: Action) -> impl IntoElement {
+    let id = ids::offline(key);
     ui::base::v_flex()
-        .id("settings-offline")
+        .id(id.clone())
         .test_support()
         .w_full()
         .gap_2()
-        .child(Alert::warning("settings-offline-alert", OFFLINE))
+        .child(Alert::warning(ids::part(&id, "alert"), OFFLINE))
         .child(
-            Button::new("settings-open-engine")
+            Button::new(ids::part(&id, "open-engine"))
                 .label(OPEN_ENGINE)
                 .small()
                 .outline()
@@ -150,7 +152,7 @@ pub fn offline(open_engine: Action) -> impl IntoElement {
 
 /// A section that holds nothing yet, found in tests by `id`.
 pub fn not_built(id: SharedString) -> impl IntoElement {
-    let panel_id = SharedString::from(format!("{id}-panel"));
+    let panel_id = ids::part(&id, "panel");
     ui::div().id(id).test_support().w_full().child(
         EmptyStatePanel::new(panel_id, EmptyReason::Fresh, NOT_AVAILABLE, NOT_BUILT)
             .compact(true)
