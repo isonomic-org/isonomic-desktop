@@ -15,9 +15,11 @@ use isonomic_client::Live;
 use isonomic_testkit::TestEngine;
 use shell::apps::AppHost;
 use shell::logs::LogSource;
+use shell::state::ReportState;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::component::theme::{Theme, ThemeMode};
+use ui::component::WindowExt as _;
 use ui::test::TestWindowExt as _;
 use ui::{
     div, px, size, AnyView, AnyWindowHandle, AppContext as _, Bounds, Context, Entity, IntoElement,
@@ -237,9 +239,56 @@ fn settings_stands_in_until_a_tab_is_chosen(cx: &mut TestAppContext) {
             .update(cx, |shell, cx| shell.show_settings(window, cx))
     })
     .unwrap();
-    assert!(finds(cx, "settings-page-general"));
+    assert!(finds(cx, "settings.general"));
     // Tab to the app's button and choose it.
     press(cx, &h, "tab enter");
     assert!(h.shell.read_with(cx, |shell, _| shell.settings().is_none()));
-    assert!(!finds(cx, "settings-page-general"));
+    assert!(!finds(cx, "settings.general"));
+}
+
+#[ui::test]
+fn the_window_reports_its_state_for_checks(cx: &mut TestAppContext) {
+    let h = open(cx, 1, 600.);
+    let report = |cx: &mut TestAppContext| {
+        cx.update_window(h.window, |_, window, cx| {
+            window.render_frame(cx);
+            Shell::report_state(&h.shell, window, cx)
+        })
+        .unwrap()
+    };
+    let first = report(cx);
+    assert_eq!(first.route, "tab/home");
+    assert_eq!(first.dialog, None);
+    assert!(!first.engine.connected);
+    assert!(first.downloads.is_empty());
+    assert_eq!(first.to_json()["engine"]["connected"], false);
+
+    h.shell.update(cx, |shell, cx| {
+        shell.offer_settings(Arc::new(MemorySettings::default()), cx)
+    });
+    cx.update_window(h.window, |_, window, cx| {
+        h.shell.update(cx, |shell, cx| {
+            shell.show_settings_page("models", window, cx)
+        })
+    })
+    .unwrap();
+    assert_eq!(report(cx).route, "settings/models/installed");
+
+    // A dialog the window named, then one it did not.
+    cx.update_window(h.window, |_, window, cx| {
+        window.open_dialog(cx, |dialog, _, _| dialog.title("Remove"));
+        h.shell
+            .update(cx, |shell, _| shell.name_dialog("settings.models.remove"));
+    })
+    .unwrap();
+    assert_eq!(report(cx).dialog.as_deref(), Some("settings.models.remove"));
+    cx.update_window(h.window, |_, window, cx| window.close_all_dialogs(cx))
+        .unwrap();
+    cx.run_until_parked();
+    assert_eq!(report(cx).dialog, None);
+    cx.update_window(h.window, |_, window, cx| {
+        window.open_dialog(cx, |dialog, _, _| dialog.title("Other"));
+    })
+    .unwrap();
+    assert_eq!(report(cx).dialog.as_deref(), Some("dialog"));
 }

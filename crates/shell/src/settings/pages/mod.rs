@@ -15,9 +15,10 @@ pub mod account;
 use std::rc::Rc;
 
 use ui::component::setting::{SettingGroup, SettingItem, SettingPage, SettingsSelection};
-use ui::{Entity, SharedString};
+use ui::Entity;
 
 use super::icons;
+use super::ids;
 use super::nav::{self, Page};
 use super::states;
 use account::KitRow;
@@ -52,7 +53,11 @@ pub fn build(page: &'static Page, inputs: &PageInputs) -> SettingPage {
     let tabs = page.tabs.len().max(1);
     if page.engine && inputs.offline {
         for tab in 0..tabs {
-            built = built.group(on_tab(page, tab, offline_group(&inputs.selection)));
+            built = built.group(on_tab(
+                page,
+                tab,
+                offline_group(page.key, &inputs.selection),
+            ));
         }
     }
     for (ix, title) in page.sections.iter().enumerate() {
@@ -78,13 +83,13 @@ fn on_tab(page: &Page, tab: usize, group: SettingGroup) -> SettingGroup {
 }
 
 /// The banner on a page that needs the engine while it is not running.
-fn offline_group(selection: &Entity<SettingsSelection>) -> SettingGroup {
+fn offline_group(key: &'static str, selection: &Entity<SettingsSelection>) -> SettingGroup {
     let selection = selection.clone();
     let open: states::Action = Rc::new(move |_, cx| {
         selection.update(cx, |selection, cx| selection.select_page_key("engine", cx));
     });
     SettingGroup::new().item(SettingItem::render(move |_, _, _| {
-        states::offline(Rc::clone(&open))
+        states::offline(key, Rc::clone(&open))
     }))
 }
 
@@ -99,7 +104,7 @@ fn section_item(
     if let Some(item) = account::item(page.key, title, searched, inputs) {
         return item;
     }
-    let id = SharedString::from(format!("settings-{}-{}", page.key, slug(title)));
+    let id = ids::section(page.key, title);
     let item = SettingItem::render(move |_, _, _| states::not_built(id.clone()));
     if searched {
         item.keywords([page.title, title])

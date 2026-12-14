@@ -1,0 +1,428 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Settings, version 1: every screen, control and state that checks must
+# cover. Ids follow <area>.<screen>.<control> (crates/shell/src/settings/
+# ids.rs); "{x}" stands for a row's own key (a model id, an app id).
+# Under a screen or sub-page, a control's id is written after its screen's
+# id and a dot: "remove" on settings.models is settings.models.remove. An
+# id that starts with "settings." or "rail-" is written whole.
+#
+# status: built   the control is drawn and carries this id now
+#         pending the control is not built yet; the id is reserved for it
+#         kit     drawn by Isonomic UI's settings window, which gives it no
+#                 id of ours yet
+# An item with no status is pending. A row marked later is drawn dimmed
+# with its "Later" word and does nothing; a row marked not-available is
+# part of version 1 but waits on the engine ("Not available yet").
+
+area: settings
+
+# The states every item of a kind needs, on top of its own `states`.
+kinds:
+  screen: [light, dark, narrow, wide, large-text, reduced-motion]
+  pressable: [rest, hover, pressed, focused, disabled]
+  switch: [rest, hover, pressed, focused, disabled, on, off]
+  choice: [rest, hover, focused, disabled, open, each-value]
+  field: [rest, focused, disabled, empty, filled, invalid]
+  list: [empty, one, many, loading, error]
+  value: [loading, known, unknown]
+  dialog: [open, cancel, confirm, escape]
+  typed-dialog: [open, cancel, word-wrong, word-right, confirm]
+
+# Treatments every page shares (crates/shell/src/settings/states.rs).
+shared:
+  - {id: "settings.{page}.offline", kind: banner, status: built, states: [shown, hidden, engine-reached], on: engine pages}
+  - {id: "settings.{page}.offline.alert", kind: banner, status: built}
+  - {id: "settings.{page}.offline.open-engine", kind: pressable, status: built, states: [opens-engine]}
+  - {id: "settings.{page}.{section}", kind: not-built, status: built, states: [not-available], note: "each section not built yet"}
+  - {id: "settings.{page}.{section}.panel", kind: not-built, status: built}
+  - {id: "{row}.why", kind: tooltip, status: built, states: [hover, focus], note: "reason on a later or not-available row"}
+  - {id: "{call}.retry", kind: pressable, status: built, states: [failed, retried]}
+  - {kind: state, name: loading, status: built, note: "placeholders keep row titles"}
+  - {kind: state, name: empty, status: built}
+  - {kind: state, name: paused, note: "'Only this device' is on and the row needs the network"}
+  - {kind: state, name: undo, note: "a notice with Undo after forgetting or removing"}
+
+window:
+  - {id: rail-settings, kind: pressable, status: built, note: "the gear on the rail opens Settings (rail area)"}
+  - {id: settings, kind: screen, status: built}
+  - {id: settings.window, kind: screen, status: built}
+  - {id: settings.sidebar.search, kind: field, status: kit, states: [no-match, finds-page, finds-section]}
+  - {id: "settings.sidebar.{page}", kind: pressable, status: kit, states: [selected]}
+  - {id: settings.breadcrumb, kind: value}
+  - {kind: key, name: "cmd-comma / ctrl-comma", states: [opens-settings]}
+  - {kind: key, name: "cmd-f / ctrl-f", states: [focuses-search]}
+  - {kind: state, name: opens-where-left}
+  - {kind: state, name: no-sign-up-password-or-fee, note: "text search of the whole tree on every page"}
+
+screens:
+  general:
+    id: settings.general
+    status: built
+    sections: [startup, window, language-region, files, power]
+    controls:
+      - {id: start-at-login, kind: switch, states: [system-refused]}
+      - {id: menu-bar, kind: switch}
+      - {id: keep-running, kind: switch}
+      - {id: confirm-quit, kind: switch}
+      - {id: open-on, kind: choice}
+      - {id: language, kind: choice, states: [read-only]}
+      - {id: files-folder, kind: value}
+      - {id: files-folder.change, kind: pressable}
+    later: [apps-kept-loaded, time-format, first-day-of-week, keep-awake]
+
+  appearance:
+    id: settings.appearance
+    status: built
+    sections: [theme, text, motion, contrast, reset]
+    controls:
+      - {id: mode, kind: choice, states: [light, dark, match-system]}
+      - {id: accent, kind: choice, states: [not-available]}
+      - {id: text-size, kind: choice}
+      - {id: reduce-motion, kind: switch, states: [follows-system]}
+      - {id: increase-contrast, kind: switch, states: [not-available]}
+      - {id: reset, kind: pressable}
+      - {id: reset-dialog, kind: dialog}
+    later: [code-font, code-text-size]
+
+  keyboard-shortcuts:
+    id: settings.keyboard-shortcuts
+    status: built
+    tabs: {all: kit, window: kit}
+    sections: [shortcuts, global-keys, reset]
+    controls:
+      - {id: search, kind: field, states: [no-match]}
+      - {id: "{action}", kind: value, note: "one row per bound action, read only"}
+      - {id: open-anywhere, kind: pressable, states: [not-available]}
+    later: [change-keys, restore-defaults, hold-to-talk]
+
+  notifications:
+    id: settings.notifications
+    status: built
+    sections: [system, what-to-notify, per-app, style]
+    controls:
+      - {id: system-off, kind: banner, states: [shown, hidden]}
+      - {id: system-off.open, kind: pressable}
+      - {id: not-sent-yet, kind: banner}
+      - {id: approvals, kind: switch}
+      - {id: downloads, kind: switch}
+      - {id: engine, kind: switch}
+      - {id: updates, kind: switch}
+      - {id: backups, kind: switch}
+      - {id: account, kind: switch}
+      - {id: "app.{app}", kind: switch}
+      - {id: sound, kind: switch}
+      - {id: badge, kind: switch}
+      - {id: show-content, kind: switch}
+    later: [automation-results, device-paired]
+
+  account:
+    id: settings.account
+    status: built
+    engine: true
+    states: [signed-out, signed-in, not-on-the-chain-yet, on-the-chain, checking, fork-found]
+    sections: [sign-in, profile, this-computer-s-identity, recovery-kit, danger-zone]
+    controls:
+      - {id: recovery-kit, kind: value, status: built, states: [no-engine]}
+      - {id: recovery-kit.status, kind: value, status: built, states: [checking, saved, not-saved, shown-not-confirmed, unknown]}
+      - {id: recovery-kit.save, kind: pressable}
+      - {id: recovery-kit.restore, kind: pressable}
+      - {id: sign-in.email, kind: pressable}
+      - {id: sign-in.wallet, kind: pressable}
+      - {id: display-name, kind: field}
+      - {id: picture.choose, kind: pressable}
+      - {id: local-id.copy, kind: pressable}
+      - {id: no-password-note, kind: banner}
+      - {id: erase-identity, kind: pressable, states: [not-available]}
+      - {id: address.copy, kind: pressable}
+      - {id: chain-status, kind: value}
+      - {id: kind, kind: value}
+      - {id: email.change, kind: pressable}
+      - {id: email.remove, kind: pressable}
+      - {id: email.add, kind: pressable}
+      - {id: wallet.unlink, kind: pressable, states: [own-wallet-says-why]}
+      - {id: wallet.link, kind: pressable}
+      - {id: computers, kind: pressable, states: [opens-devices]}
+      - {id: export, kind: pressable}
+      - {id: sign-out, kind: pressable}
+      - {id: close, kind: pressable}
+    dialogs:
+      - {id: email-dialog, kind: dialog, states: [address-invalid, code-sent, code-wrong, code-expired, resend-wait, offline, closed-at-code, new-account, joined]}
+      - {id: wallet-dialog, kind: dialog, states: [declined, no-answer, refused, done]}
+      - {id: kit-dialog, kind: dialog, states: [words-shown, file-saved, ticked, closed-early, refused, engine-too-old]}
+      - {id: restore-dialog, kind: dialog, states: [word-not-on-list, checksum-wrong, not-this-kit, replace-unused, refused]}
+      - {id: sign-out-dialog, kind: dialog, states: [keep-data, delete-data, kit-guard]}
+      - {id: close-dialog, kind: typed-dialog}
+      - {id: erase-dialog, kind: typed-dialog}
+    later: [make-new-kit, sign-in-with-isonomic, guardians, verified-status]
+
+  devices:
+    id: settings.devices
+    status: built
+    engine: true
+    sections: [this-computer, computers-in-this-account, other-devices, sync, network, history]
+    controls:
+      - {id: name, kind: value}
+      - {id: kind, kind: value}
+      - {id: fingerprint, kind: value, states: [not-available]}
+      - {id: computers, kind: list, states: [this-computer-badge, waiting-for-chain]}
+      - {id: "computers.{computer}.remove", kind: pressable, states: [not-available, only-computer-guard]}
+      - {id: remove-dialog, kind: typed-dialog}
+      - {id: other-devices, kind: list, states: [empty]}
+    later: [allow-connections, add-device, join-another-computer, device-page, sync, network, history]
+
+  models:
+    id: settings.models
+    status: built
+    engine: true
+    tabs: {installed: kit, available: kit, providers: kit}
+    sections: [installed, available, providers, defaults, privacy-performance]
+    controls:
+      - {id: installed, kind: list, states: [ready, idle, downloading]}
+      - {id: "installed.{model}.remove", kind: pressable}
+      - {id: remove-dialog, kind: dialog}
+      - {id: "installed.{model}.default-for", kind: pressable, states: [not-available]}
+      - {id: installed.pick-one, kind: pressable, states: [opens-available]}
+      - {id: available.search, kind: field}
+      - {id: available.filter, kind: choice}
+      - {id: "available.{model}", kind: value, states: [recommended, not-recommended]}
+      - {id: "available.{model}.download", kind: pressable, states: [progress, failed, retried]}
+      - {id: "available.{model}.cancel", kind: pressable}
+      - {id: providers, kind: list}
+      - {id: "providers.{provider}.remove", kind: pressable}
+      - {id: "providers.{provider}.test", kind: pressable, states: [not-available]}
+      - {id: "providers.{provider}.sent", kind: value, states: [not-available]}
+      - {id: providers.add, kind: pressable}
+      - {id: add-provider-dialog, kind: dialog, states: [refused, added]}
+      - {id: remove-provider-dialog, kind: dialog}
+      - {id: providers.keys-note, kind: banner}
+      - {id: default-chat, kind: choice, states: [not-available]}
+      - {id: only-this-device, kind: switch, states: [not-available]}
+      - {id: unload-idle, kind: choice, states: [not-available]}
+      - {id: hardware, kind: value}
+      - {id: folder, kind: value, states: [not-available]}
+    later: [works-but-slow, import-model-file, inference-api, defaults-per-task, keep-loaded, disk-space]
+
+  compute:
+    id: settings.compute
+    status: built
+    engine: true
+    tabs: {hardware: kit, flow: kit, list: kit}
+    sections: [hardware, flow, list]
+    controls:
+      - {id: this-device, kind: value, states: [selected]}
+      - {id: "chip.{model}", kind: pressable, states: [ready, loading]}
+      - {id: add-device, kind: pressable, states: [opens-devices]}
+      - {id: meters, kind: value, states: [not-available]}
+      - {id: inspector, kind: value}
+      - {id: inspector.switch-model, kind: pressable, states: [not-available]}
+      - {id: inspector.move-to, kind: pressable, states: [not-available]}
+      - {id: flow, kind: list, states: [empty]}
+      - {id: list, kind: list}
+    later: [list-settings-rows, other-devices, moving-a-model]
+
+  connectors:
+    id: settings.connectors
+    status: built
+    engine: true
+    tabs: {connected: kit, catalog: kit, custom: kit}
+    sections: [connected, catalog, custom]
+    controls:
+      - {id: connected, kind: list}
+      - {id: "connected.{connection}", kind: pressable, states: [opens-sub-page, needs-sign-in]}
+      - {id: "connected.{connection}.sign-in", kind: pressable}
+      - {id: catalog.search, kind: field}
+      - {id: catalog.filter, kind: choice}
+      - {id: "catalog.{connector}", kind: pressable, states: [connect, connected, coming-soon]}
+      - {id: custom.add-remote, kind: pressable}
+      - {id: custom.add-local, kind: pressable}
+      - {id: add-dialog, kind: dialog, states: [refused, added, unsandboxed-warning]}
+    sub-pages:
+      connection:
+        id: settings.connectors.connection
+        controls:
+          - {id: status, kind: value, states: [error]}
+          - {id: "tool.{tool}", kind: choice, states: [allow, ask, off]}
+          - {id: remove, kind: pressable}
+          - {id: back, kind: pressable, status: kit}
+          - {id: settings.connectors.remove-dialog, kind: dialog}
+        later: [sign-out, recent-calls, server-log]
+    later: [open-bundle-file]
+
+  memory:
+    id: settings.memory
+    status: built
+    engine: true
+    tabs: {everywhere: kit}
+    sections: [switches, what-isonomic-knows, per-app, data, notes, skills]
+    controls:
+      - {id: use-memory, kind: switch, states: [not-available]}
+      - {id: list, kind: list, states: [not-available]}
+      - {id: search, kind: field}
+      - {id: add, kind: pressable}
+      - {id: "{memory}.edit", kind: pressable}
+      - {id: "{memory}.forget", kind: pressable, states: [undo]}
+      - {id: "{memory}.source", kind: pressable, states: [source-deleted]}
+      - {id: "app.{app}", kind: switch}
+      - {id: figures, kind: value, states: [not-available]}
+      - {id: reset, kind: pressable}
+      - {id: reset-dialog, kind: typed-dialog}
+      - {id: note, kind: banner}
+    later: [suggest, behaviour, other-people, history, unused, per-project, export, import, saved-skills]
+
+  privacy:
+    id: settings.privacy
+    status: built
+    engine: true
+    sections: [summary, by-app, remembered-approvals, your-account, screen-and-sound, problem-reports, usage-analytics, activity]
+    controls:
+      - {id: summary, kind: banner}
+      - {id: summary.only-this-device, kind: pressable, states: [opens-models]}
+      - {id: "app.{app}", kind: pressable, states: [opens-sub-page]}
+      - {id: clear-approvals, kind: pressable}
+      - {id: clear-approvals-dialog, kind: dialog}
+      - {id: your-account, kind: value, states: [signed-out, signed-in]}
+      - {id: open-account, kind: pressable}
+      - {id: reports, kind: choice, states: [ask, automatic, never]}
+      - {id: reports-kept, kind: pressable, states: [opens-sub-page]}
+      - {id: analytics, kind: switch, states: [not-available]}
+      - {id: analytics.learn-more, kind: pressable}
+      - {id: analytics-sent, kind: pressable, states: [opens-sub-page]}
+      - {id: open-activity, kind: pressable}
+    sub-pages:
+      app:
+        id: settings.privacy.app
+        controls:
+          - {id: folders, kind: list, states: [unreachable]}
+          - {id: link-folder, kind: pressable}
+          - {id: "folders.{folder}.unlink", kind: pressable}
+          - {id: web, kind: switch, states: [not-asked]}
+          - {id: approvals, kind: list}
+          - {id: "approvals.{approval}.revoke", kind: pressable}
+          - {id: manifest, kind: list}
+        later: [other-tool-kits]
+      reports:
+        id: settings.privacy.reports-kept
+        controls:
+          - {id: list, kind: list}
+          - {id: "{report}.show", kind: pressable}
+          - {id: "{report}.delete", kind: pressable}
+      analytics-sent:
+        id: settings.privacy.analytics-sent
+        controls:
+          - {id: list, kind: list, states: [empty]}
+    later: [screen-and-sound, apps-never-read]
+
+  apps:
+    id: settings.apps
+    status: built
+    sections: [installed, updates, open-files-with, store]
+    controls:
+      - {id: "{app}", kind: pressable, states: [opens-sub-page]}
+      - {id: "{app}.drag", kind: pressable, states: [reordered]}
+    sub-pages:
+      app:
+        id: settings.apps.app
+        controls:
+          - {id: about, kind: value}
+          - {id: open-settings, kind: pressable}
+          - {id: permissions, kind: pressable, states: [opens-privacy-app]}
+          - {id: storage, kind: value, states: [not-available]}
+    later: [remove-app, update-automatically, updates-available, open-files-with, app-catalog]
+
+  storage:
+    id: settings.storage
+    status: built
+    engine: true
+    sections: [this-computer, what-takes-space, by-app, location, clean-up, protection, your-data]
+    controls:
+      - {id: disk, kind: value}
+      - {id: what-takes-space, kind: value, states: [not-available]}
+      - {id: by-app, kind: list, states: [not-available]}
+      - {id: capsule-folder.show, kind: pressable}
+      - {id: models-folder, kind: value, states: [not-available]}
+      - {id: unused-models, kind: pressable, states: [opens-sub-page]}
+      - {id: encryption, kind: value, states: [on, off]}
+      - {id: encryption.open, kind: pressable}
+      - {id: delete-all, kind: pressable, states: [not-available]}
+      - {id: delete-all-dialog, kind: typed-dialog}
+    sub-pages:
+      unused-models:
+        id: settings.storage.unused-models
+        controls:
+          - {id: list, kind: list}
+          - {id: remove, kind: pressable}
+    later: [old-chats, old-logs, keep-logs-for, export-everything]
+
+  backups:
+    id: settings.backups
+    status: built
+    engine: true
+    sections: [automatic-backups, status, snapshots, restore, cloud-copy]
+    controls:
+      - {id: automatic, kind: switch, states: [asks-for-kit, not-available]}
+      - {id: how-often, kind: choice}
+      - {id: destination.change, kind: pressable}
+      - {id: keep, kind: value}
+      - {id: encrypted-note, kind: banner}
+      - {id: encrypted-note.open-account, kind: pressable}
+      - {id: status, kind: value, states: [overdue]}
+      - {id: now, kind: pressable}
+      - {id: snapshots, kind: list}
+      - {id: restore, kind: pressable}
+      - {id: restore-dialog, kind: dialog, states: [everything, one-app, one-document, last-step-names-what-is-replaced]}
+    later: [move-to-another-computer, vault]
+
+  engine:
+    id: settings.engine
+    status: built
+    sections: [services, startup, performance, diagnostics]
+    controls:
+      - {id: "service.{service}", kind: value, states: [healthy, starting, degraded, stopped]}
+      - {id: "service.{service}.retry", kind: pressable}
+      - {id: "service.{service}.log", kind: pressable}
+      - {id: log-dialog, kind: dialog, states: [copied]}
+      - {id: start-at-login, kind: switch}
+      - {id: keep-running, kind: switch, note: "the same value as General's"}
+      - {id: versions, kind: value}
+      - {id: versions.copy, kind: pressable}
+      - {id: diagnostics, kind: pressable}
+      - {id: restart, kind: pressable}
+      - {id: restart-dialog, kind: dialog}
+    later: [resource-profile]
+
+  advanced:
+    id: settings.advanced
+    status: built
+    sections: [developer, local-api, catalogs, network, model-tuning, reset]
+    controls:
+      - {id: developer-tabs, kind: switch}
+      - {id: local-tool-server, kind: pressable, states: [opens-connectors-custom]}
+      - {id: network, kind: value, states: [not-available]}
+      - {id: reset, kind: pressable}
+      - {id: reset-dialog, kind: dialog}
+    later: [local-api, catalog-updates, own-chain-endpoints, proxy, model-tuning]
+
+  about:
+    id: settings.about
+    status: built
+    sections: [version, updates, legal, help]
+    controls:
+      - {id: versions, kind: value}
+      - {id: versions.copy, kind: pressable}
+      - {id: check-automatically, kind: switch}
+      - {id: update-status, kind: value, states: [up-to-date, downloading, ready]}
+      - {id: check-now, kind: pressable}
+      - {id: restart-to-update, kind: pressable}
+      - {id: whats-new, kind: pressable, states: [opens-sub-page]}
+      - {id: terms, kind: pressable, states: [opens-sub-page]}
+      - {id: privacy-policy, kind: pressable, states: [opens-sub-page]}
+      - {id: licences, kind: pressable, states: [opens-sub-page]}
+      - {id: acknowledgements, kind: pressable, states: [opens-sub-page]}
+      - {id: report-problem, kind: pressable}
+      - {id: documentation, kind: pressable}
+    later: [release-channel]
+
+# Keys kept for pages of a later version; none is in the sidebar.
+later-pages: [wallet, organization, voice, automations, sandbox]

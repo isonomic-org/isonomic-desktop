@@ -16,8 +16,7 @@ use isonomic_proto::identity::KitStatus;
 use serde_json::{json, Value};
 use shell::settings::engine::SettingsEngine;
 use shell::settings::pages::account::KitRow;
-use shell::settings::pages::slug;
-use shell::settings::{nav, Settings, APP, KEY};
+use shell::settings::{ids, nav, Settings, APP, KEY};
 use tokio::sync::watch;
 use ui::component::theme::{Theme, ThemeMode};
 use ui::test::{TestQueryExt as _, TestWindowExt as _};
@@ -101,15 +100,15 @@ fn go(cx: &mut TestAppContext, h: &Harness, key: &str) -> &'static str {
 
 /// The id of the first section of `page` on its first tab.
 fn first_section(page: &nav::Page) -> String {
-    format!("settings-{}-{}", page.key, slug(page.sections[0]))
+    ids::section(page.key, page.sections[0]).to_string()
 }
 
 #[ui::test]
 fn settings_opens_on_general(cx: &mut TestAppContext) {
     let h = open(cx);
     assert_eq!(h.view.read_with(cx, |view, cx| view.page(cx)), "general");
-    assert!(shows(cx, &h, "settings-page-general"));
-    assert!(shows(cx, &h, "settings-general-startup"));
+    assert!(shows(cx, &h, "settings.general"));
+    assert!(shows(cx, &h, "settings.general.startup"));
 }
 
 #[ui::test]
@@ -119,7 +118,7 @@ fn every_page_opens_by_its_key_in_both_themes(cx: &mut TestAppContext) {
         cx.update(|cx| Theme::change(mode, None, cx));
         for page in nav::pages() {
             assert_eq!(go(cx, &h, page.key), page.key);
-            assert!(shows(cx, &h, &format!("settings-page-{}", page.key)));
+            assert!(shows(cx, &h, &ids::page(page.key)));
             assert!(shows(cx, &h, &first_section(page)), "{}", page.key);
         }
     }
@@ -210,7 +209,7 @@ fn the_search_finds_a_section(cx: &mut TestAppContext) {
     let h = open(cx);
     search(cx, &h, "Snapshots");
     assert_eq!(h.view.read_with(cx, |view, cx| view.page(cx)), "backups");
-    assert!(shows(cx, &h, "settings-backups-snapshots"));
+    assert!(shows(cx, &h, "settings.backups.snapshots"));
 }
 
 #[ui::test]
@@ -219,11 +218,11 @@ fn pages_that_need_the_engine_say_it_is_not_running(cx: &mut TestAppContext) {
     let engine: Arc<dyn SettingsEngine> = Arc::new(Engine { live });
     let h = open_with(cx, Arc::new(MemorySettings::default()), Some(engine));
     // General is the window's own: no banner.
-    assert!(!shows(cx, &h, "settings-offline"));
+    assert!(!shows(cx, &h, &ids::offline("general")));
     for page in nav::pages() {
         go(cx, &h, page.key);
         assert_eq!(
-            shows(cx, &h, "settings-offline"),
+            shows(cx, &h, &ids::offline(page.key)),
             page.engine,
             "{}",
             page.key
@@ -232,7 +231,7 @@ fn pages_that_need_the_engine_say_it_is_not_running(cx: &mut TestAppContext) {
     // Open Engine goes to the Engine page.
     go(cx, &h, "models");
     cx.update_window(h.window, |_, window, cx| {
-        window.click("settings-open-engine", cx)
+        window.click("settings.models.offline.open-engine", cx)
     })
     .unwrap();
     frame(cx, &h);
@@ -240,13 +239,13 @@ fn pages_that_need_the_engine_say_it_is_not_running(cx: &mut TestAppContext) {
     assert_eq!(h.view.read_with(cx, |view, cx| view.page(cx)), "engine");
     // The banner goes when the engine is reached, without asking it.
     go(cx, &h, "account");
-    assert!(shows(cx, &h, "settings-offline"));
+    assert!(shows(cx, &h, "settings.account.offline"));
     tell.send_replace(Live {
         connected: true,
         ..Live::default()
     });
     cx.run_until_parked();
-    assert!(!shows(cx, &h, "settings-offline"));
+    assert!(!shows(cx, &h, "settings.account.offline"));
 }
 
 #[ui::test]
@@ -398,4 +397,34 @@ fn the_kit_row_says_the_engine_is_not_running_and_asks_once_it_is(cx: &mut TestA
         h.view.read_with(cx, |view, _| view.kit().cloned()),
         Some(KitRow::Known(KitStatus::default()))
     );
+}
+
+/// Every page and every section of it is listed in the inventory checks
+/// count coverage against, under the id the page carries.
+#[test]
+fn every_page_and_section_is_in_the_inventory() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../qa/inventory/settings.yaml"
+    );
+    let inventory = std::fs::read_to_string(path).expect("the inventory reads");
+    for page in nav::pages() {
+        let head = format!("\n  {}:\n    id: {}\n", page.key, ids::page(page.key));
+        let at = inventory
+            .find(&head)
+            .unwrap_or_else(|| panic!("{} is not in the inventory", page.key));
+        let rest = &inventory[at + head.len()..];
+        let listed = rest
+            .lines()
+            .find_map(|line| line.trim().strip_prefix("sections: ["))
+            .and_then(|line| line.strip_suffix(']'))
+            .unwrap_or_else(|| panic!("{} lists no sections", page.key));
+        let listed: Vec<&str> = listed.split(", ").collect();
+        let built: Vec<String> = page
+            .sections
+            .iter()
+            .map(|title| shell::settings::pages::slug(title))
+            .collect();
+        assert_eq!(listed, built, "the sections of {}", page.key);
+    }
 }

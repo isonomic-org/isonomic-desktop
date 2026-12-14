@@ -79,6 +79,20 @@ fn settings_says_sandbox() {
 }
 
 #[test]
+fn settings_ids_come_from_one_place() {
+    for (path, text) in settings_sources() {
+        for (n, line) in text.lines().enumerate() {
+            assert!(
+                !line.contains("(\"settings-"),
+                "{}:{}: build the id with settings::ids",
+                path.display(),
+                n + 1
+            );
+        }
+    }
+}
+
+#[test]
 fn every_settings_source_is_small_and_carries_its_notice() {
     for (path, text) in settings_sources() {
         assert!(text.len() < 20 * 1024, "{} is too large", path.display());
