@@ -101,14 +101,21 @@ pub fn report_sender() -> Option<reports::send::HttpSender> {
     }
 }
 
-/// The window's keys: Quit, Hide and Settings.
+/// The window's keys: Quit, Hide and Settings (Cmd-, on the Mac, Ctrl-,
+/// elsewhere).
 pub fn bind_keys(cx: &mut ui::App) {
     cx.bind_keys([
         KeyBinding::new("cmd-q", Quit, None),
         KeyBinding::new("cmd-w", Hide, None),
-        KeyBinding::new("cmd-,", OpenSettings, None),
+        KeyBinding::new(SETTINGS_KEY, OpenSettings, None),
     ]);
 }
+
+/// The key that opens Settings.
+#[cfg(target_os = "macos")]
+pub const SETTINGS_KEY: &str = "cmd-,";
+#[cfg(not(target_os = "macos"))]
+pub const SETTINGS_KEY: &str = "ctrl-,";
 
 /// The watchdog's beat each second, from the foreground thread; and, once
 /// the launch has lasted long enough, a note that it was a good one.

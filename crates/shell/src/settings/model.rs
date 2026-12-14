@@ -1,0 +1,193 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The window's own settings, in one place every page reads and observes.
+//!
+//! They are one object kept under app `isonomic`, key `settings`, each
+//! field named `<page>.<name>` (for example `general.confirm_quit`). A
+//! change shows at once and is then written whole, off the foreground
+//! thread. A field missing or of the wrong kind takes its default; a field
+//! this build does not know is kept, so an older build never erases a
+//! newer one's. What the earlier sample pages kept (keys with a `|`) is
+//! dropped on the first write.
+//!
+//! Until the engine has a settings interface (isonomic-sdk#122) the store is the
+//! window's own and nothing else changes it, so there is no change to
+//! follow from outside: this model is the only source while the window
+//! runs.
+
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+use isonomic_app::SettingsStore;
+use serde_json::{Map, Value};
+use ui::{AppContext as _, Context, EventEmitter, Task};
+
+/// Where the settings are kept.
+pub const APP: &str = "isonomic";
+pub const KEY: &str = "settings";
+
+/// Said once the kept settings have been read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ModelEvent {
+    Loaded,
+}
+
+pub struct SettingsModel {
+    store: Arc<dyn SettingsStore>,
+    values: Map<String, Value>,
+    loaded: bool,
+    /// Something changed before the kept settings were read: written
+    /// once they are, so what was kept is not lost.
+    pending: bool,
+    /// Fields put back to their defaults before the kept settings were
+    /// read: what was kept for them is not taken back.
+    cleared: BTreeSet<String>,
+    /// The write in flight; a newer one waits for it, so the last change
+    /// is the one kept.
+    writing: Option<Task<()>>,
+}
+
+impl EventEmitter<ModelEvent> for SettingsModel {}
+
+impl SettingsModel {
+    /// The settings `store` has kept, read off the foreground thread.
+    pub fn new(store: Arc<dyn SettingsStore>, cx: &mut Context<Self>) -> Self {
+        let read = {
+            let store = Arc::clone(&store);
+            cx.background_spawn(async move { store.get(APP, KEY) })
+        };
+        cx.spawn(async move |model, cx| {
+            let kept = read.await;
+            let _ = model.update(cx, |model, cx| {
+                model.take_kept(kept);
+                if std::mem::take(&mut model.pending) {
+                    model.write(cx);
+                }
+                cx.emit(ModelEvent::Loaded);
+                cx.notify();
+            });
+        })
+        .detach();
+        Self {
+            store,
+            values: Map::new(),
+            loaded: false,
+            pending: false,
+            cleared: BTreeSet::new(),
+            writing: None,
+        }
+    }
+
+    /// Whether the kept settings have been read.
+    pub fn loaded(&self) -> bool {
+        self.loaded
+    }
+
+    /// Put what was kept under what was changed before it arrived.
+    fn take_kept(&mut self, kept: Option<Value>) {
+        self.loaded = true;
+        let cleared = std::mem::take(&mut self.cleared);
+        let Some(Value::Object(kept)) = kept else {
+            return;
+        };
+        for (field, value) in kept {
+            if is_sample(&field) || cleared.contains(&field) {
+                continue;
+            }
+            self.values.entry(field).or_insert(value);
+        }
+    }
+
+    /// The field `field`, as kept, or `None` when it is not set.
+    pub fn value(&self, field: &str) -> Option<&Value> {
+        self.values.get(field)
+    }
+
+    /// A switch: what is kept, or `default` when nothing usable is.
+    pub fn flag(&self, field: &str, default: bool) -> bool {
+        self.value(field)
+            .and_then(Value::as_bool)
+            .unwrap_or(default)
+    }
+
+    /// A choice or a line of text: what is kept, or `default`.
+    pub fn text<'a>(&'a self, field: &str, default: &'a str) -> &'a str {
+        self.value(field).and_then(Value::as_str).unwrap_or(default)
+    }
+
+    /// A number: what is kept, or `default`.
+    pub fn number(&self, field: &str, default: f64) -> f64 {
+        self.value(field).and_then(Value::as_f64).unwrap_or(default)
+    }
+
+    /// Change `field` now and keep it.
+    pub fn set(&mut self, field: &str, value: Value, cx: &mut Context<Self>) {
+        if self.values.get(field) == Some(&value) {
+            return;
+        }
+        self.cleared.remove(field);
+        self.values.insert(field.to_string(), value);
+        self.write(cx);
+    }
+
+    /// Put every field named in `fields` back to its default, through the
+    /// same path as a change.
+    /// Before the kept settings are read, the reset is remembered, so
+    /// what was kept for those fields does not come back.
+    pub fn reset(&mut self, fields: &[&str], cx: &mut Context<Self>) {
+        let before = self.values.len();
+        self.values
+            .retain(|field, _| !fields.contains(&field.as_str()));
+        if !self.loaded {
+            self.cleared
+                .extend(fields.iter().map(|field| field.to_string()));
+            self.write(cx);
+        } else if self.values.len() != before {
+            self.write(cx);
+        }
+    }
+
+    /// Show the change, then write the whole object off the foreground
+    /// thread, after the write before it; before the kept settings are
+    /// read, once they are.
+    fn write(&mut self, cx: &mut Context<Self>) {
+        cx.notify();
+        if !self.loaded {
+            self.pending = true;
+            return;
+        }
+        let kept = Value::Object(self.values.clone());
+        let store = Arc::clone(&self.store);
+        let before = self.writing.take();
+        self.writing = Some(cx.background_spawn(async move {
+            if let Some(before) = before {
+                before.await;
+            }
+            store.set(APP, KEY, kept);
+        }));
+    }
+
+    /// Wait until every change so far is written. For tests.
+    pub fn flushed(&mut self) -> Option<Task<()>> {
+        self.writing.take()
+    }
+}
+
+/// A key the earlier sample pages kept: `page|row`, `page|row|index`.
+fn is_sample(field: &str) -> bool {
+    field.contains('|')
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sample_keys_are_dropped_and_unknown_fields_kept() {
+        assert!(is_sample("general|confirm-quit"));
+        assert!(is_sample("appearance|accent|2"));
+        assert!(!is_sample("general.confirm_quit"));
+        assert!(!is_sample("later.field_of_a_newer_build"));
+    }
+}

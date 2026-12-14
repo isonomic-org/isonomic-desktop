@@ -1,9 +1,11 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Pictures of Settings, one for each page, tab, sub-page and dialog, to
-//! set beside the design. `SETTINGS_SHOTS` names the folder they go in;
-//! without it, or without a headless renderer, nothing is taken.
+//! Pictures of Settings, one for each page and each tab of a page, in the
+//! light and the dark theme, 1480 points wide and from the top, to set
+//! beside the design. `ISONOMIC_SETTINGS_SHOTS` names the folder they go in and
+//! `ISONOMIC_SETTINGS_SHOTS_ONLY` keeps the pages whose key holds its text; without
+//! a folder, or without a headless renderer, nothing is taken.
 
 extern crate ui as gpui;
 
@@ -12,8 +14,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use isonomic_app::MemorySettings;
-use shell::settings::{spec, Settings};
-use ui::component::WindowExt as _;
+use shell::settings::{nav, Settings};
+use ui::component::theme::{Theme, ThemeMode};
 use ui::test::TestWindowExt as _;
 use ui::{
     px, size, AnyWindowHandle, AppContext as _, Bounds, Entity, HeadlessAppContext, Point,
@@ -45,15 +47,15 @@ impl Shots {
                 let options = WindowOptions {
                     focus: false,
                     show: false,
-                    // The Settings panel: the window less the title bar and rail.
+                    // The design's frames are 1480 wide.
                     window_bounds: Some(WindowBounds::Windowed(Bounds {
                         origin: Point::default(),
-                        size: size(px(1376.), px(968.)),
+                        size: size(px(1480.), px(968.)),
                     })),
                     ..Default::default()
                 };
-                ui::open_window(options, cx, |window, cx| {
-                    cx.new(|cx| Settings::new(Arc::new(MemorySettings::default()), window, cx))
+                ui::open_window(options, cx, |_, cx| {
+                    cx.new(|cx| Settings::new(Arc::new(MemorySettings::default()), None, cx))
                 })
             })
             .ok()?;
@@ -90,8 +92,8 @@ impl Shots {
 }
 
 fn main() {
-    let Some(folder) = std::env::var_os("SETTINGS_SHOTS").map(PathBuf::from) else {
-        eprintln!("skipped: SETTINGS_SHOTS names no folder");
+    let Some(folder) = std::env::var_os("ISONOMIC_SETTINGS_SHOTS").map(PathBuf::from) else {
+        eprintln!("skipped: ISONOMIC_SETTINGS_SHOTS names no folder");
         return;
     };
     std::fs::create_dir_all(&folder).expect("the folder can be made");
@@ -99,28 +101,32 @@ fn main() {
         eprintln!("skipped: no headless renderer here");
         return;
     };
-    let only = std::env::var("SETTINGS_SHOTS_ONLY").ok();
-    let wanted = |id: &str| only.as_deref().is_none_or(|only| id.contains(only));
-    let kind = |id: &str| spec::spec(id).map_or("", |of| spec::text(of, "kind"));
-    for id in spec::ids().filter(|id| matches!(kind(id), "page" | "sub")) {
-        if wanted(id) {
+    let only = std::env::var("ISONOMIC_SETTINGS_SHOTS_ONLY").ok();
+    let wanted = |key: &str| only.as_deref().is_none_or(|only| key.contains(only));
+    for (mode, theme) in [(ThemeMode::Light, "light"), (ThemeMode::Dark, "dark")] {
+        shots.cx.update(|cx| Theme::change(mode, None, cx));
+        for page in nav::pages().filter(|page| wanted(page.key)) {
             let view = shots.view.clone();
             shots
                 .cx
-                .update(|cx| view.update(cx, |view, cx| view.go(id, cx)));
-            shots.shot(id);
-        }
-    }
-    for id in spec::ids().filter(|id| kind(id) == "dialog") {
-        if wanted(id) {
-            let view = shots.view.clone();
-            let _ = shots.cx.update_window(shots.window, |_, window, cx| {
-                view.update(cx, |view, cx| view.open_dialog(id, window, cx));
-            });
-            shots.shot(id);
-            let _ = shots
-                .cx
-                .update_window(shots.window, |_, window, cx| window.close_all_dialogs(cx));
+                .update(|cx| view.update(cx, |view, cx| view.open(page.key, cx)));
+            let tabs = page.tabs.len().max(1);
+            for tab in 0..tabs {
+                let selection = shots.cx.update(|cx| view.read(cx).selection().clone());
+                let ix = nav::index(page.key).expect("a page of the sidebar");
+                shots
+                    .cx
+                    .update(|cx| selection.update(cx, |s, cx| s.select_tab(ix, tab, cx)));
+                let name = match page.tabs.get(tab) {
+                    Some(name) => format!(
+                        "{}-{}-{theme}",
+                        page.key,
+                        shell::settings::pages::slug(name)
+                    ),
+                    None => format!("{}-{theme}", page.key),
+                };
+                shots.shot(&name);
+            }
         }
     }
     eprintln!("{} pictures", shots.taken);

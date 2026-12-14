@@ -3,10 +3,11 @@
 
 //! Settings in the window: a gear at the foot of the rail (below the
 //! update button, when there is one), and the pages in the place of the
-//! tabs until a tab is chosen again.
+//! tabs until a tab is chosen again. Settings keeps its page while the
+//! window runs, so it opens where it was left.
 //!
 //! The window offers Settings only when it is told to (`offer_settings`):
-//! the pages hold the design's sample contents until they are connected.
+//! it stays behind its switch until the engine keeps settings itself.
 
 use std::sync::Arc;
 
@@ -18,8 +19,8 @@ use ui::{
     IntoElement, ParentElement as _, Styled as _, TestSupportExt as _, Window,
 };
 
-use super::kit::KitSource;
-use super::{marks, Settings};
+use super::engine::SettingsEngine;
+use super::{icons, Settings};
 use crate::Shell;
 
 /// The window's hold on Settings.
@@ -27,8 +28,8 @@ use crate::Shell;
 pub struct Slot {
     store: Option<Arc<dyn SettingsStore>>,
     view: Option<Entity<Settings>>,
-    /// Where the recovery kit's status comes from, once offered.
-    kit: Option<Arc<dyn KitSource>>,
+    /// What Settings asks the engine, once offered.
+    engine: Option<Arc<dyn SettingsEngine>>,
     /// Whether the pages stand in the tabs' place.
     pub(crate) shown: bool,
 }
@@ -40,25 +41,35 @@ impl Shell {
         cx.notify();
     }
 
-    /// Fill the recovery kit's row from `source` each time Settings shows.
-    pub fn offer_kit_status(&mut self, source: Arc<dyn KitSource>) {
-        self.settings.kit = Some(source);
+    /// Let Settings ask `engine` for what the engine knows. Given before
+    /// Settings is first shown.
+    pub fn offer_settings_engine(&mut self, engine: Arc<dyn SettingsEngine>) {
+        self.settings.engine = Some(engine);
     }
 
-    /// Show Settings in the place of the tabs, where it has been offered.
-    pub fn show_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Show Settings in the place of the tabs, where it has been offered,
+    /// on the page it was left on (General the first time).
+    pub fn show_settings(&mut self, _: &mut Window, cx: &mut Context<Self>) {
         let Some(store) = self.settings.store.clone() else {
             return;
         };
-        if self.settings.view.is_none() {
-            self.settings.view = Some(cx.new(|cx| Settings::new(store, window, cx)));
-        }
-        if let (Some(view), Some(kit)) = (&self.settings.view, &self.settings.kit) {
-            let kit = Arc::clone(kit);
-            view.update(cx, |view, cx| view.follow_kit(kit, cx));
-        }
+        let engine = self.settings.engine.clone();
+        let view = self
+            .settings
+            .view
+            .get_or_insert_with(|| cx.new(|cx| Settings::new(store, engine, cx)))
+            .clone();
+        view.update(cx, |view, cx| view.refresh(cx));
         self.settings.shown = true;
         cx.notify();
+    }
+
+    /// Show Settings open on the page called `key`.
+    pub fn show_settings_page(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_settings(window, cx);
+        if let Some(view) = self.settings.view.clone() {
+            view.update(cx, |view, cx| view.open(key, cx));
+        }
     }
 
     /// Settings, while it is on show.
@@ -77,7 +88,7 @@ impl Shell {
                 .small()
                 .size(tokens::rail_button())
                 .selected(self.settings.shown)
-                .icon(marks::icon("settings"))
+                .icon(icons::icon("settings"))
                 .tooltip("Settings")
                 .accessibility_label("Settings")
                 .on_click(cx.listener(|shell, _, window, cx| shell.show_settings(window, cx)));

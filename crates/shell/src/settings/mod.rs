@@ -1,218 +1,179 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Settings: every page, tab, sub-page and dialog.
+//! Settings: seventeen pages in six headed sections, drawn with the
+//! library's settings window (sidebar, search, page tabs, sub-pages).
 //!
-//! The pages are drawn from files (`spec`), so a page is changed in its
-//! file. What a switch, a choice or a segment is set to is kept in the
-//! Capsule's settings; nothing else on these pages reaches the engine yet,
-//! and a button with nothing behind it says so.
+//! The window's own settings live in one model every page observes
+//! (`model`); what the engine knows comes only through the SDK's client
+//! (`engine`). The sidebar's map is `nav`, the shared states are
+//! `states`, and each page is built in `pages`.
+//!
+//! The whole of Settings is offered only behind its switch
+//! (`ISONOMIC_SETTINGS`), until the engine keeps settings itself.
 
-mod controls;
-mod dialog;
-mod figures;
+pub mod engine;
 pub mod host;
-pub mod kit;
-mod marks;
-mod page;
-mod row;
-mod sidebar;
-pub mod spec;
-mod specs;
+pub mod icons;
+pub mod model;
+pub mod nav;
+pub mod pages;
+pub mod states;
 
-use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use isonomic_app::SettingsStore;
-use serde_json::{Map, Value};
-use ui::base::{h_flex, v_flex};
-use ui::component::input::{InputEvent, InputState, TextareaState};
-use ui::component::notification::Notification;
-use ui::component::slider::SliderState;
-use ui::component::theme::ActiveTheme as _;
-use ui::component::WindowExt as _;
-use ui::settings as sizes;
+use ui::component::setting::{Settings as SettingsWindow, SettingsSelection};
 use ui::{
     div, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _,
-    Styled as _, TestSupportExt as _, Window,
+    ParentElement as _, Render, SharedString, Styled as _, Task, TestSupportExt as _, Window,
 };
 
-/// The Capsule's settings keep the pages' values under this app and key.
-pub const APP: &str = "isonomic";
-pub const KEY: &str = "settings";
+use engine::SettingsEngine;
+use model::SettingsModel;
+use pages::account::KitRow;
+use pages::PageInputs;
 
-/// Said when a button has nothing behind it yet.
-pub const NOT_YET: &str = "This is not connected yet.";
-
-/// The page Settings opens on.
-const FIRST: &str = "general";
+pub use model::{APP, KEY};
 
 pub struct Settings {
-    store: Arc<dyn SettingsStore>,
-    /// The page, tab or sub-page on show.
-    page: String,
-    /// What each switch, choice and segment is set to, by its key.
-    values: Map<String, Value>,
-    /// Rows taken off their lists since Settings opened.
-    gone: HashSet<String>,
-    inputs: HashMap<String, Entity<InputState>>,
-    areas: HashMap<String, Entity<TextareaState>>,
-    sliders: HashMap<String, Entity<SliderState>>,
-    /// The sidebar's search.
-    search: Entity<InputState>,
-    scroll: ScrollHandle,
+    selection: Entity<SettingsSelection>,
+    model: Entity<SettingsModel>,
+    engine: Option<Arc<dyn SettingsEngine>>,
+    /// Whether the engine is reachable, as its client last said.
+    connected: bool,
     /// The recovery kit's row, once Settings follows the engine.
-    kit: Option<kit::KitRow>,
+    kit: Option<KitRow>,
     /// The kit's status still being asked for; replacing it drops it.
-    kit_ask: Option<ui::Task<()>>,
+    kit_ask: Option<Task<()>>,
+    /// Following the engine's reachability.
+    _live: Option<Task<()>>,
 }
 
 impl Settings {
-    /// Settings on its first page, with what `store` has kept.
-    pub fn new(store: Arc<dyn SettingsStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search"));
-        cx.subscribe(&search, |_, _, _: &InputEvent, cx| cx.notify())
-            .detach();
-        // The store may read a file: off the foreground thread.
-        let read = {
-            let store = Arc::clone(&store);
-            cx.background_spawn(async move { store.get(APP, KEY) })
-        };
-        cx.spawn(async move |this, cx| {
-            if let Some(Value::Object(kept)) = read.await {
-                let _ = this.update(cx, |this, cx| {
-                    for (key, value) in kept {
-                        this.values.entry(key).or_insert(value);
+    /// Settings on its first page, with what `store` has kept, asking
+    /// `engine` for what the engine knows where it is given.
+    pub fn new(
+        store: Arc<dyn SettingsStore>,
+        engine: Option<Arc<dyn SettingsEngine>>,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let model = cx.new(|cx| SettingsModel::new(store, cx));
+        cx.observe(&model, |_, _, cx| cx.notify()).detach();
+        let selection = cx.new(|_| SettingsSelection::new());
+        cx.observe(&selection, |_, _, cx| cx.notify()).detach();
+        let (connected, live) = match &engine {
+            Some(engine) => {
+                let mut live = engine.live();
+                let connected = live.borrow_and_update().connected;
+                let task = cx.spawn(async move |view, cx| {
+                    // Wakes only when the client publishes a change.
+                    while live.changed().await.is_ok() {
+                        let now = live.borrow_and_update().connected;
+                        let gone = view
+                            .update(cx, |view, cx| {
+                                if view.connected != now {
+                                    view.connected = now;
+                                    // Back: ask again for what the
+                                    // pages show from the engine.
+                                    if now && view.kit.is_some() {
+                                        view.refresh(cx);
+                                    }
+                                    cx.notify();
+                                }
+                            })
+                            .is_err();
+                        if gone {
+                            break;
+                        }
                     }
-                    cx.notify();
                 });
+                (connected, Some(task))
             }
-        })
-        .detach();
+            None => (true, None),
+        };
         Self {
-            store,
-            page: FIRST.into(),
-            values: Map::new(),
-            gone: HashSet::new(),
-            inputs: HashMap::new(),
-            areas: HashMap::new(),
-            sliders: HashMap::new(),
-            search,
-            scroll: ScrollHandle::new(),
+            selection,
+            model,
+            engine,
+            connected,
             kit: None,
             kit_ask: None,
+            _live: live,
         }
     }
 
-    /// The name of the page, tab or sub-page on show.
-    pub fn page(&self) -> &str {
-        &self.page
-    }
-
-    /// Show the page, tab or sub-page called `id`, from its top.
-    pub fn go(&mut self, id: &str, cx: &mut Context<Self>) {
-        if spec::spec(id).is_none() || id == self.page {
-            return;
-        }
-        self.page = id.to_string();
-        self.scroll = ScrollHandle::new();
-        cx.notify();
-    }
-
-    /// What the control called `key` is set to, when it has been changed.
-    pub fn value(&self, key: &str) -> Option<&Value> {
-        self.values.get(key)
-    }
-
-    /// Set the control called `key` and keep it in the Capsule's settings.
-    pub fn set(&mut self, key: String, value: Value, cx: &mut Context<Self>) {
-        self.values.insert(key, value);
-        let (store, kept) = (Arc::clone(&self.store), Value::Object(self.values.clone()));
-        cx.background_spawn(async move { store.set(APP, KEY, kept) })
-            .detach();
-        cx.notify();
-    }
-
-    /// The button `label` of `row` on the page or dialog `sid` was pressed:
-    /// open what the design gives it, or say that nothing is behind it yet.
-    pub fn press(
-        &mut self,
-        sid: &str,
-        row: &str,
-        label: &str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        match spec::link(sid, row, label) {
-            Some(target) => self.follow(target, window, cx),
-            None => window.push_notification(Notification::info(NOT_YET), cx),
+    /// Ask the engine again for what the pages show from it: each time
+    /// Settings is shown.
+    pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        if let Some(engine) = self.engine.clone() {
+            self.follow_kit(engine, cx);
         }
     }
 
-    /// Go where a link leads: `d:` and a dialog's name, or `p:` and a
-    /// page's.
-    pub(crate) fn follow(
-        &mut self,
-        target: &'static str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        match target.split_once(':') {
-            Some(("d", dialog)) => self.open(dialog, window, cx),
-            Some(("p", page)) => {
-                window.close_all_dialogs(cx);
-                self.go(page, cx);
-            }
-            _ => {}
+    /// Open the page called `key` (one of `nav`'s); false when there is
+    /// none. It shows from the next frame.
+    pub fn open(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
+        if nav::find(key).is_none() {
+            return false;
         }
+        let key = SharedString::from(key.to_string());
+        self.selection
+            .update(cx, |selection, cx| selection.select_page_key(key, cx));
+        true
     }
 
-    /// Open the dialog called `id`.
-    pub fn open_dialog(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(id) = spec::named(id) {
-            self.open(id, window, cx);
-        }
+    /// The key of the page on show.
+    pub fn page(&self, cx: &ui::App) -> &'static str {
+        let ix = self.selection.read(cx).page_ix();
+        nav::pages().nth(ix).map_or(nav::FIRST, |page| page.key)
     }
 
-    /// Take `row` of `sid` off its list until Settings is opened again.
-    fn remove(&mut self, sid: &str, row: &str, cx: &mut Context<Self>) {
-        self.gone.insert(format!("{sid}|{row}"));
-        cx.notify();
+    /// What the pages and the rest of the window open pages with.
+    pub fn selection(&self) -> &Entity<SettingsSelection> {
+        &self.selection
+    }
+
+    /// The window's own settings.
+    pub fn model(&self) -> &Entity<SettingsModel> {
+        &self.model
+    }
+
+    /// Whether the pages that need the engine say it is not running.
+    pub fn offline(&self) -> bool {
+        self.engine.is_some() && !self.connected
     }
 }
 
 impl Render for Settings {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let page = self.page.clone();
-        let blocks = spec::spec(&page)
-            .map(|spec| self.page_view(spec, window, cx))
-            .unwrap_or_default();
-        let sidebar = self.sidebar(cx);
-        let background = cx.theme().background;
-        h_flex()
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let inputs = PageInputs {
+            selection: self.selection.clone(),
+            offline: self.offline(),
+            kit: self.kit.clone(),
+        };
+        let mut window = SettingsWindow::new("settings-window").selection(&self.selection);
+        for section in nav::SECTIONS {
+            window = window.section(section.title, pages::section_pages(section, &inputs));
+        }
+        // The library keeps the window's own state (its search field
+        // among it) under this element's path, so the path stays the same
+        // from page to page; the page on show is marked beside it.
+        let page = self.page(cx);
+        div()
             .id("settings")
+            .test_support()
+            .relative()
             .size_full()
-            .items_start()
-            .bg(background)
-            .child(sidebar)
             .child(
                 div()
-                    .id("settings-scroll")
-                    .flex_1()
-                    .h_full()
-                    .overflow_y_scroll()
-                    .track_scroll(&self.scroll)
-                    .child(
-                        h_flex().w_full().justify_center().px_6().py_10().child(
-                            v_flex()
-                                .id(SharedString::from(format!("settings-page-{page}")))
-                                .test_support()
-                                .w(sizes::column_width())
-                                .max_w_full()
-                                .children(blocks),
-                        ),
-                    ),
+                    .id(SharedString::from(format!("settings-page-{page}")))
+                    .test_support()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full(),
             )
+            .child(window)
     }
 }

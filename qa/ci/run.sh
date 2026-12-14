@@ -49,10 +49,10 @@ step "tests (${pkgs})" tests.log cargo test "${sel[@]}" --all-features
 
 if [ "$pkgs" = all ] || grep -qw -e shell -e desktop-ui <<< "$pkgs"; then
   mkdir -p "$out/shots/onboarding" "$out/shots/settings"
-  export ONBOARDING_SHOTS="$out/shots/onboarding" SETTINGS_SHOTS="$out/shots/settings"
+  export ONBOARDING_SHOTS="$out/shots/onboarding" ISONOMIC_SETTINGS_SHOTS="$out/shots/settings"
   step "UI checks: onboarding and Settings screenshots" shots.log \
     cargo test -p shell --all-features --test onboarding_shots --test settings_shots
-  unset ONBOARDING_SHOTS SETTINGS_SHOTS
+  unset ONBOARDING_SHOTS ISONOMIC_SETTINGS_SHOTS
   n=$(find "$out/shots" -name '*.png' | wc -l | tr -d ' ')
   rows+=("| screenshots saved | $n | |")
 fi
