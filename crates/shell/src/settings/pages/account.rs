@@ -9,7 +9,8 @@
 //! On the engine's data today: the recovery kit's row, whether the current
 //! kit was saved and when (`identity.kit_status`). Settings asks each time
 //! it is shown, without blocking the window; the row says "Checking" until
-//! the engine answers, and why not if it can't. Dates are the day in UTC.
+//! the engine answers, and why not if it can't: at once while the engine is
+//! not running, asking again once it is back. Dates are the day in UTC.
 
 use std::sync::Arc;
 
@@ -87,7 +88,18 @@ impl Settings {
     /// Ask the engine for the kit's status now, and show it in its row. A
     /// known status stays on show until the new answer comes; an ask still
     /// waiting is dropped, so an older answer never replaces a newer one.
+    ///
+    /// While the engine is not running nothing is asked: the row says so
+    /// at once, and Settings asks again when the engine is back.
     pub fn follow_kit(&mut self, engine: Arc<dyn SettingsEngine>, cx: &mut Context<Self>) {
+        if self.offline() {
+            self.kit_ask = None;
+            if !matches!(self.kit, Some(KitRow::Known(_))) {
+                self.kit = Some(KitRow::Failed("the engine is not running".into()));
+            }
+            cx.notify();
+            return;
+        }
         if !matches!(self.kit, Some(KitRow::Known(_))) {
             self.kit = Some(KitRow::Checking);
             cx.notify();

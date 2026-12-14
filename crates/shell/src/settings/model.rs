@@ -11,11 +11,12 @@
 //! newer one's. What the earlier sample pages kept (keys with a `|`) is
 //! dropped on the first write.
 //!
-//! Until the engine has a settings interface (G1) the store is the
+//! Until the engine has a settings interface (isonomic-sdk#122) the store is the
 //! window's own and nothing else changes it, so there is no change to
 //! follow from outside: this model is the only source while the window
 //! runs.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use isonomic_app::SettingsStore;
@@ -39,6 +40,9 @@ pub struct SettingsModel {
     /// Something changed before the kept settings were read: written
     /// once they are, so what was kept is not lost.
     pending: bool,
+    /// Fields put back to their defaults before the kept settings were
+    /// read: what was kept for them is not taken back.
+    cleared: BTreeSet<String>,
     /// The write in flight; a newer one waits for it, so the last change
     /// is the one kept.
     writing: Option<Task<()>>,
@@ -70,6 +74,7 @@ impl SettingsModel {
             values: Map::new(),
             loaded: false,
             pending: false,
+            cleared: BTreeSet::new(),
             writing: None,
         }
     }
@@ -82,11 +87,12 @@ impl SettingsModel {
     /// Put what was kept under what was changed before it arrived.
     fn take_kept(&mut self, kept: Option<Value>) {
         self.loaded = true;
+        let cleared = std::mem::take(&mut self.cleared);
         let Some(Value::Object(kept)) = kept else {
             return;
         };
         for (field, value) in kept {
-            if is_sample(&field) {
+            if is_sample(&field) || cleared.contains(&field) {
                 continue;
             }
             self.values.entry(field).or_insert(value);
@@ -120,17 +126,24 @@ impl SettingsModel {
         if self.values.get(field) == Some(&value) {
             return;
         }
+        self.cleared.remove(field);
         self.values.insert(field.to_string(), value);
         self.write(cx);
     }
 
     /// Put every field named in `fields` back to its default, through the
     /// same path as a change.
+    /// Before the kept settings are read, the reset is remembered, so
+    /// what was kept for those fields does not come back.
     pub fn reset(&mut self, fields: &[&str], cx: &mut Context<Self>) {
         let before = self.values.len();
         self.values
             .retain(|field, _| !fields.contains(&field.as_str()));
-        if self.values.len() != before {
+        if !self.loaded {
+            self.cleared
+                .extend(fields.iter().map(|field| field.to_string()));
+            self.write(cx);
+        } else if self.values.len() != before {
             self.write(cx);
         }
     }

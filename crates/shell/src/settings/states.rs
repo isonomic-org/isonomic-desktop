@@ -45,7 +45,7 @@ pub const NOT_BUILT: &str = "This part of Settings is not built yet.";
 /// A row of this version that cannot work yet: dimmed, not actionable,
 /// with "Not available yet" and, on hover or focus, `why` in plain words
 /// ("This needs an engine update"). Its caller names the missing call in a
-/// comment (`// G6`).
+/// comment.
 pub fn not_available(
     id: impl Into<SharedString>,
     title: impl Into<SharedString>,

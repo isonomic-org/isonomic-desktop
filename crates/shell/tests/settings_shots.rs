@@ -3,8 +3,8 @@
 
 //! Pictures of Settings, one for each page and each tab of a page, in the
 //! light and the dark theme, 1480 points wide and from the top, to set
-//! beside the design. `SETTINGS_SHOTS` names the folder they go in and
-//! `SETTINGS_SHOTS_ONLY` keeps the pages whose key holds its text; without
+//! beside the design. `ISONOMIC_SETTINGS_SHOTS` names the folder they go in and
+//! `ISONOMIC_SETTINGS_SHOTS_ONLY` keeps the pages whose key holds its text; without
 //! a folder, or without a headless renderer, nothing is taken.
 
 extern crate ui as gpui;
@@ -92,8 +92,8 @@ impl Shots {
 }
 
 fn main() {
-    let Some(folder) = std::env::var_os("SETTINGS_SHOTS").map(PathBuf::from) else {
-        eprintln!("skipped: SETTINGS_SHOTS names no folder");
+    let Some(folder) = std::env::var_os("ISONOMIC_SETTINGS_SHOTS").map(PathBuf::from) else {
+        eprintln!("skipped: ISONOMIC_SETTINGS_SHOTS names no folder");
         return;
     };
     std::fs::create_dir_all(&folder).expect("the folder can be made");
@@ -101,7 +101,7 @@ fn main() {
         eprintln!("skipped: no headless renderer here");
         return;
     };
-    let only = std::env::var("SETTINGS_SHOTS_ONLY").ok();
+    let only = std::env::var("ISONOMIC_SETTINGS_SHOTS_ONLY").ok();
     let wanted = |key: &str| only.as_deref().is_none_or(|only| key.contains(only));
     for (mode, theme) in [(ThemeMode::Light, "light"), (ThemeMode::Dark, "dark")] {
         shots.cx.update(|cx| Theme::change(mode, None, cx));

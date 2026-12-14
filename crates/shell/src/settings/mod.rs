@@ -74,6 +74,11 @@ impl Settings {
                             .update(cx, |view, cx| {
                                 if view.connected != now {
                                     view.connected = now;
+                                    // Back: ask again for what the
+                                    // pages show from the engine.
+                                    if now && view.kit.is_some() {
+                                        view.refresh(cx);
+                                    }
                                     cx.notify();
                                 }
                             })

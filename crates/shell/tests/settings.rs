@@ -15,6 +15,7 @@ use isonomic_client::Live;
 use isonomic_proto::identity::KitStatus;
 use serde_json::{json, Value};
 use shell::settings::engine::SettingsEngine;
+use shell::settings::pages::account::KitRow;
 use shell::settings::pages::slug;
 use shell::settings::{nav, Settings, APP, KEY};
 use tokio::sync::watch;
@@ -339,5 +340,62 @@ fn nothing_kept_is_lost_to_a_change_before_it_is_read(cx: &mut TestAppContext) {
     assert_eq!(
         store.get(APP, KEY),
         Some(json!({ "general.menu_bar": false, "later.of_a_newer_build": 1 }))
+    );
+}
+
+#[ui::test]
+fn a_reset_before_the_kept_settings_arrive_is_kept(cx: &mut TestAppContext) {
+    let store = Arc::new(MemorySettings::default());
+    store.set(
+        APP,
+        KEY,
+        json!({ "general.confirm_quit": false, "later.of_a_newer_build": 1 }),
+    );
+    let view = cx.update(|cx| {
+        ui::init(cx);
+        let kept = Arc::clone(&store);
+        ui::open_window(WindowOptions::default(), cx, |_, cx| {
+            cx.new(|cx| Settings::new(kept, None, cx))
+        })
+        .expect("open test window")
+        .1
+    });
+    let model = view.read_with(cx, |view, _| view.model().clone());
+    model.update(cx, |m, cx| m.reset(&["general.confirm_quit"], cx));
+    cx.run_until_parked();
+    assert!(model.read_with(cx, |m, _| m.flag("general.confirm_quit", true)));
+    assert_eq!(
+        store.get(APP, KEY),
+        Some(json!({ "later.of_a_newer_build": 1 }))
+    );
+}
+
+#[ui::test]
+fn the_kit_row_says_the_engine_is_not_running_and_asks_once_it_is(cx: &mut TestAppContext) {
+    let (tell, live) = watch::channel(Live::default());
+    let engine: Arc<dyn SettingsEngine> = Arc::new(Engine { live });
+    let h = open_with(cx, Arc::new(MemorySettings::default()), Some(engine));
+    h.view.update(cx, |view, cx| view.refresh(cx));
+    cx.run_until_parked();
+    let row = h.view.read_with(cx, |view, _| view.kit().cloned());
+    assert_eq!(
+        row,
+        Some(KitRow::Failed("the engine is not running".into()))
+    );
+    assert_eq!(row.unwrap().status(), "Unknown");
+    // Drawn without asking again, while the engine is still not running.
+    go(cx, &h, "account");
+    assert_eq!(
+        h.view.read_with(cx, |view, _| view.kit().cloned()),
+        Some(KitRow::Failed("the engine is not running".into()))
+    );
+    tell.send_replace(Live {
+        connected: true,
+        ..Live::default()
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        h.view.read_with(cx, |view, _| view.kit().cloned()),
+        Some(KitRow::Known(KitStatus::default()))
     );
 }

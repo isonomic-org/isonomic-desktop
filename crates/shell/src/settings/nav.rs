@@ -93,7 +93,7 @@ pub const SECTIONS: &[Section] = &[
                     &["Shortcuts", "Global keys", "Reset"],
                     false,
                 ),
-                // App tabs wait for apps to report their keys (G12).
+                // App tabs wait for apps to report their keys to the engine.
                 &["All", "Window"],
                 &[],
             ),
