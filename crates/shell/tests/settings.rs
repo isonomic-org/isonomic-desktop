@@ -1,32 +1,55 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Settings: every page, tab, sub-page and dialog of the design draws, the
-//! files hold together, and what is set is kept.
+//! Settings: every page opens by its key and draws in both themes, the
+//! search finds every page, the pages that need the engine say when it is
+//! not running, and the window's own settings are kept.
 
 extern crate ui as gpui;
 
 use std::sync::Arc;
 
+use futures::future::BoxFuture;
 use isonomic_app::{MemorySettings, SettingsStore};
-use serde_json::Value;
-use shell::settings::{spec, Settings, APP, KEY};
+use isonomic_client::Live;
+use isonomic_proto::identity::KitStatus;
+use serde_json::{json, Value};
+use shell::settings::engine::SettingsEngine;
+use shell::settings::pages::slug;
+use shell::settings::{nav, Settings, APP, KEY};
+use tokio::sync::watch;
 use ui::component::theme::{Theme, ThemeMode};
-use ui::component::WindowExt as _;
-use ui::test::TestWindowExt as _;
+use ui::test::{TestQueryExt as _, TestWindowExt as _};
 use ui::{
-    px, size, AnyWindowHandle, AppContext as _, Bounds, Entity, Point, SharedString,
+    px, size, AnyWindowHandle, AppContext as _, Bounds, Entity, Point, Role, SharedString,
     TestAppContext, WindowBounds, WindowOptions,
 };
+
+/// The engine, reachable or not as the test says.
+struct Engine {
+    live: watch::Receiver<Live>,
+}
+
+impl SettingsEngine for Engine {
+    fn live(&self) -> watch::Receiver<Live> {
+        self.live.clone()
+    }
+
+    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
+        Box::pin(async { Ok(KitStatus::default()) })
+    }
+}
 
 struct Harness {
     window: AnyWindowHandle,
     view: Entity<Settings>,
-    store: Arc<MemorySettings>,
 }
 
-fn open_over(cx: &mut TestAppContext, store: Arc<MemorySettings>) -> Harness {
-    let kept = Arc::clone(&store);
+fn open_with(
+    cx: &mut TestAppContext,
+    store: Arc<MemorySettings>,
+    engine: Option<Arc<dyn SettingsEngine>>,
+) -> Harness {
     let (window, view) = cx.update(|cx| {
         ui::init(cx);
         let options = WindowOptions {
@@ -36,21 +59,24 @@ fn open_over(cx: &mut TestAppContext, store: Arc<MemorySettings>) -> Harness {
             })),
             ..Default::default()
         };
-        ui::open_window(options, cx, |window, cx| {
-            cx.new(|cx| Settings::new(kept, window, cx))
+        ui::open_window(options, cx, |_, cx| {
+            cx.new(|cx| Settings::new(store, engine, cx))
         })
         .expect("open test window")
     });
     cx.run_until_parked();
-    Harness {
-        window,
-        view,
-        store,
-    }
+    let h = Harness { window, view };
+    frame(cx, &h);
+    h
 }
 
 fn open(cx: &mut TestAppContext) -> Harness {
-    open_over(cx, Arc::new(MemorySettings::default()))
+    open_with(cx, Arc::new(MemorySettings::default()), None)
+}
+
+fn frame(cx: &mut TestAppContext, h: &Harness) {
+    cx.update_window(h.window, |_, window, cx| window.render_frame(cx))
+        .unwrap();
 }
 
 /// Draw a frame and say whether the element called `id` is on it.
@@ -63,122 +89,255 @@ fn shows(cx: &mut TestAppContext, h: &Harness, id: &str) -> bool {
     .unwrap()
 }
 
-fn is_dialog(id: &str) -> bool {
-    spec::spec(id).is_some_and(|of| spec::text(of, "kind") == "dialog")
+/// Open the page `key` and draw it; the key of the page then on show.
+fn go(cx: &mut TestAppContext, h: &Harness, key: &str) -> &'static str {
+    let opened = h.view.update(cx, |view, cx| view.open(key, cx));
+    assert!(opened, "{key} is a page");
+    frame(cx, h);
+    frame(cx, h);
+    h.view.read_with(cx, |view, cx| view.page(cx))
 }
 
-#[test]
-fn the_files_hold_together() {
-    assert_eq!(spec::faults(), Vec::<String>::new());
-    // Every name is a file with blocks in it.
-    for id in spec::ids() {
-        let of = spec::spec(id).unwrap();
-        assert_eq!(spec::text(of, "id"), id);
-        let blocks = spec::list(of, "blocks");
-        assert!(!blocks.is_empty(), "{id}");
-    }
-    assert_eq!(
-        spec::owner("keyboard-shortcuts-chats"),
-        "keyboard-shortcuts"
-    );
-    assert_eq!(spec::owner("linked-devices"), "profile");
-    assert_eq!(
-        spec::tab("models", "Available", 1),
-        Some("models-available")
-    );
-    assert_eq!(spec::tab("models", "Installed", 0), Some("models"));
-    assert_eq!(spec::slug("Mini & Pets"), "mini-pets");
+/// The id of the first section of `page` on its first tab.
+fn first_section(page: &nav::Page) -> String {
+    format!("settings-{}-{}", page.key, slug(page.sections[0]))
 }
 
 #[ui::test]
-fn every_page_draws_in_both_themes(cx: &mut TestAppContext) {
+fn settings_opens_on_general(cx: &mut TestAppContext) {
+    let h = open(cx);
+    assert_eq!(h.view.read_with(cx, |view, cx| view.page(cx)), "general");
+    assert!(shows(cx, &h, "settings-page-general"));
+    assert!(shows(cx, &h, "settings-general-startup"));
+}
+
+#[ui::test]
+fn every_page_opens_by_its_key_in_both_themes(cx: &mut TestAppContext) {
     let h = open(cx);
     for mode in [ThemeMode::Light, ThemeMode::Dark] {
         cx.update(|cx| Theme::change(mode, None, cx));
-        for id in spec::ids().filter(|id| !is_dialog(id)) {
-            h.view.update(cx, |view, cx| view.go(id, cx));
-            assert!(
-                shows(cx, &h, &format!("settings-page-{id}")),
-                "{id} in {mode:?}"
-            );
+        for page in nav::pages() {
+            assert_eq!(go(cx, &h, page.key), page.key);
+            assert!(shows(cx, &h, &format!("settings-page-{}", page.key)));
+            assert!(shows(cx, &h, &first_section(page)), "{}", page.key);
         }
     }
 }
 
 #[ui::test]
-fn every_dialog_opens_and_closes(cx: &mut TestAppContext) {
+fn a_later_page_is_not_in_settings(cx: &mut TestAppContext) {
     let h = open(cx);
-    for id in spec::ids().filter(|id| is_dialog(id)) {
-        let open = cx
-            .update_window(h.window, |_, window, cx| {
-                h.view
-                    .update(cx, |view, cx| view.open_dialog(id, window, cx));
-                window.render_frame(cx);
-                window.render_frame(cx);
-                let open = window.has_active_dialog(cx);
-                window.close_all_dialogs(cx);
-                open
-            })
-            .unwrap();
-        assert!(open, "{id}");
-        cx.run_until_parked();
+    for key in nav::LATER {
+        assert!(!h.view.update(cx, |view, cx| view.open(key, cx)), "{key}");
+    }
+    assert_eq!(h.view.read_with(cx, |view, cx| view.page(cx)), "general");
+}
+
+/// Type `text` into the sidebar's search field.
+fn search(cx: &mut TestAppContext, h: &Harness, text: &str) {
+    cx.update_window(h.window, |_, window, cx| {
+        let field = window
+            .find_all_by_role(Role::TextInput)
+            .into_iter()
+            .next()
+            .expect("the search field")
+            .bounds();
+        let wrapper = window.find("settings").bounds();
+        window.click_at("settings", field.center() - wrapper.origin, cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.simulate_input(h.window, text);
+    cx.run_until_parked();
+    frame(cx, h);
+    frame(cx, h);
+    let typed = cx
+        .update_window(h.window, |_, window, _| {
+            window.find_all_by_role(Role::TextInput)[0]
+                .value()
+                .map(str::to_string)
+        })
+        .unwrap();
+    assert_eq!(typed.as_deref(), Some(text), "the search field takes it");
+}
+
+/// The pages the sidebar lists, by title.
+fn listed(cx: &mut TestAppContext, h: &Harness) -> Vec<String> {
+    cx.update_window(h.window, |_, window, _| {
+        window
+            .find_all_by_role(Role::TreeItem)
+            .into_iter()
+            .filter_map(|item| item.label().map(str::to_string))
+            .collect()
+    })
+    .unwrap()
+}
+
+#[ui::test]
+fn the_sidebar_lists_every_page_in_order(cx: &mut TestAppContext) {
+    let h = open(cx);
+    let titles: Vec<String> = nav::pages().map(|page| page.title.to_string()).collect();
+    let shown: Vec<String> = listed(cx, &h)
+        .into_iter()
+        .filter(|label| titles.contains(label))
+        .collect();
+    assert_eq!(shown, titles);
+}
+
+#[ui::test]
+fn the_search_finds_every_page(cx: &mut TestAppContext) {
+    for page in nav::pages() {
+        let h = open(cx);
+        search(cx, &h, page.title);
+        let found = listed(cx, &h);
+        assert!(
+            found.iter().any(|title| title == page.title),
+            "searching {}: {found:?}",
+            page.title
+        );
+        // A page that matches no more than its own title is the one shown.
+        if found.len() == 1 {
+            assert_eq!(h.view.read_with(cx, |view, cx| view.page(cx)), page.key);
+        }
+        go(cx, &h, page.key);
+        assert!(shows(cx, &h, &first_section(page)), "{}", page.title);
     }
 }
 
 #[ui::test]
-fn a_button_opens_what_the_design_gives_it(cx: &mut TestAppContext) {
+fn the_search_finds_a_section(cx: &mut TestAppContext) {
     let h = open(cx);
-    let open = cx
-        .update_window(h.window, |_, window, cx| {
-            h.view.update(cx, |view, cx| {
-                view.press("general", "projectless-chat-folder", "Change", window, cx)
-            });
-            window.render_frame(cx);
-            window.has_active_dialog(cx)
-        })
-        .unwrap();
-    assert!(open, "Change opens the folder's dialog");
-    // A row with an arrow leads to its own page, and "back" comes back.
+    search(cx, &h, "Snapshots");
+    assert_eq!(h.view.read_with(cx, |view, cx| view.page(cx)), "backups");
+    assert!(shows(cx, &h, "settings-backups-snapshots"));
+}
+
+#[ui::test]
+fn pages_that_need_the_engine_say_it_is_not_running(cx: &mut TestAppContext) {
+    let (tell, live) = watch::channel(Live::default());
+    let engine: Arc<dyn SettingsEngine> = Arc::new(Engine { live });
+    let h = open_with(cx, Arc::new(MemorySettings::default()), Some(engine));
+    // General is the window's own: no banner.
+    assert!(!shows(cx, &h, "settings-offline"));
+    for page in nav::pages() {
+        go(cx, &h, page.key);
+        assert_eq!(
+            shows(cx, &h, "settings-offline"),
+            page.engine,
+            "{}",
+            page.key
+        );
+    }
+    // Open Engine goes to the Engine page.
+    go(cx, &h, "models");
     cx.update_window(h.window, |_, window, cx| {
-        window.close_all_dialogs(cx);
-        h.view.update(cx, |view, cx| {
-            view.go("profile", cx);
-            view.press("profile", "linked-devices", ">", window, cx);
-        });
+        window.click("settings-open-engine", cx)
     })
     .unwrap();
-    assert_eq!(
-        h.view.read_with(cx, |view, _| view.page().to_string()),
-        "linked-devices"
-    );
-    assert!(shows(cx, &h, "settings-page-linked-devices"));
-}
-
-#[ui::test]
-fn what_is_set_is_kept(cx: &mut TestAppContext) {
-    let h = open(cx);
-    let key = "general|start-at-login|0".to_string();
-    h.view
-        .update(cx, |view, cx| view.set(key.clone(), Value::Bool(true), cx));
+    frame(cx, &h);
+    frame(cx, &h);
+    assert_eq!(h.view.read_with(cx, |view, cx| view.page(cx)), "engine");
+    // The banner goes when the engine is reached, without asking it.
+    go(cx, &h, "account");
+    assert!(shows(cx, &h, "settings-offline"));
+    tell.send_replace(Live {
+        connected: true,
+        ..Live::default()
+    });
     cx.run_until_parked();
-    let kept = h.store.get(APP, KEY).expect("the values are kept");
-    assert_eq!(kept[key.as_str()], Value::Bool(true));
-    // Settings opened again over the same store has the value.
-    let again = open_over(cx, Arc::clone(&h.store));
-    let value = again
-        .view
-        .read_with(cx, |view, _| view.value(&key).cloned());
-    assert_eq!(value, Some(Value::Bool(true)));
+    assert!(!shows(cx, &h, "settings-offline"));
 }
 
 #[ui::test]
-fn the_search_lists_pages_and_settings(cx: &mut TestAppContext) {
-    let hits = spec::search("notif");
-    assert!(hits
-        .iter()
-        .any(|hit| hit.page == "notifications" && hit.under == "Personal"));
-    assert!(hits.iter().any(|hit| hit.title == "Notification sound"));
-    assert!(spec::search("zzzz").is_empty());
-    let h = open(cx);
-    assert!(shows(cx, &h, "settings-sidebar"));
+fn the_window_s_settings_are_kept_whole(cx: &mut TestAppContext) {
+    let store = Arc::new(MemorySettings::default());
+    store.set(
+        APP,
+        KEY,
+        json!({
+            "general.confirm_quit": false,
+            "general|confirm-quit|0": true,
+            "later.of_a_newer_build": "kept",
+        }),
+    );
+    let h = open_with(cx, Arc::clone(&store), None);
+    let model = h.view.read_with(cx, |view, _| view.model().clone());
+    assert!(model.read_with(cx, |m, _| m.loaded()));
+    assert!(!model.read_with(cx, |m, _| m.flag("general.confirm_quit", true)));
+    // A field nothing has set takes its default.
+    assert!(model.read_with(cx, |m, _| m.flag("general.menu_bar", true)));
+    assert_eq!(
+        model.read_with(cx, |m, _| m.text("appearance.mode", "system").to_string()),
+        "system"
+    );
+
+    model.update(cx, |m, cx| {
+        m.set("general.confirm_quit", Value::Bool(true), cx)
+    });
+    // It shows at once, before it is written.
+    assert!(model.read_with(cx, |m, _| m.flag("general.confirm_quit", false)));
+    cx.run_until_parked();
+    assert_eq!(
+        store.get(APP, KEY),
+        Some(json!({
+            "general.confirm_quit": true,
+            "later.of_a_newer_build": "kept",
+        }))
+    );
+
+    model.update(cx, |m, cx| m.reset(&["general.confirm_quit"], cx));
+    cx.run_until_parked();
+    assert_eq!(
+        store.get(APP, KEY),
+        Some(json!({ "later.of_a_newer_build": "kept" }))
+    );
+}
+
+#[ui::test]
+fn a_change_made_before_the_kept_settings_arrive_wins(cx: &mut TestAppContext) {
+    let store = Arc::new(MemorySettings::default());
+    store.set(APP, KEY, json!({ "general.confirm_quit": false }));
+    let (window, view) = cx.update(|cx| {
+        ui::init(cx);
+        let kept = Arc::clone(&store);
+        ui::open_window(WindowOptions::default(), cx, |_, cx| {
+            cx.new(|cx| Settings::new(kept, None, cx))
+        })
+        .expect("open test window")
+    });
+    let _ = window;
+    let model = view.read_with(cx, |view, _| view.model().clone());
+    model.update(cx, |m, cx| {
+        m.set("general.confirm_quit", Value::Bool(true), cx)
+    });
+    cx.run_until_parked();
+    assert!(model.read_with(cx, |m, _| m.flag("general.confirm_quit", false)));
+    assert_eq!(
+        store.get(APP, KEY),
+        Some(json!({ "general.confirm_quit": true }))
+    );
+}
+
+#[ui::test]
+fn nothing_kept_is_lost_to_a_change_before_it_is_read(cx: &mut TestAppContext) {
+    let store = Arc::new(MemorySettings::default());
+    store.set(APP, KEY, json!({ "later.of_a_newer_build": 1 }));
+    let view = cx.update(|cx| {
+        ui::init(cx);
+        let kept = Arc::clone(&store);
+        ui::open_window(WindowOptions::default(), cx, |_, cx| {
+            cx.new(|cx| Settings::new(kept, None, cx))
+        })
+        .expect("open test window")
+        .1
+    });
+    let model = view.read_with(cx, |view, _| view.model().clone());
+    model.update(cx, |m, cx| {
+        m.set("general.menu_bar", Value::Bool(false), cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        store.get(APP, KEY),
+        Some(json!({ "general.menu_bar": false, "later.of_a_newer_build": 1 }))
+    );
 }

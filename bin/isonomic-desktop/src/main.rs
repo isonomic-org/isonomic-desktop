@@ -176,10 +176,11 @@ fn main() {
                     let mut shell = Shell::new(live, Arc::new(logs), cx);
                     // Edits in the Data tab are kept in the engine.
                     shell.keep_data_in(Arc::new(shell::data_store::EngineTables::new(data_client)));
-                    // Settings holds the design's samples until it is connected.
+                    // Settings stays behind its switch until the engine
+                    // keeps settings itself.
                     if std::env::var_os("ISONOMIC_SETTINGS").is_some() {
                         shell.offer_settings(Arc::clone(&settings), cx);
-                        shell.offer_kit_status(Arc::new(request_client.clone()));
+                        shell.offer_settings_engine(Arc::new(request_client.clone()));
                     }
                     shell.serve_requests(queued, Arc::new(request_client), cx);
                     let problems = link.problems();
