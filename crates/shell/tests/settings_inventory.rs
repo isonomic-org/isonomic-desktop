@@ -435,6 +435,20 @@ fn every_built_id_is_drawn_and_every_drawn_id_is_listed(cx: &mut TestAppContext)
             view.update(cx, |view, cx| view.open_connection("tracker".into(), cx));
             cx.run_until_parked();
             drawn.extend(drawn_now(cx, window));
+            // Compute with a model picked for the inspector.
+            view.update(cx, |view, cx| {
+                view.open("compute", cx);
+                view.pick_on_compute(Some("small".into()), cx);
+            });
+            cx.run_until_parked();
+            view.update(cx, |view, cx| {
+                // The view kept from the pass above is List.
+                let ix = nav::index("compute").expect("compute");
+                view.selection()
+                    .update(cx, |selection, cx| selection.select_tab(ix, 0, cx));
+            });
+            cx.run_until_parked();
+            drawn.extend(drawn_now(cx, window));
         }
         // The sub-pages of Privacy & permissions and of Apps; Capsule &
         // storage's and Dictionary's, and their dialogs.

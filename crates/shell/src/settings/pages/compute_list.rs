@@ -10,7 +10,7 @@ use ui::{ParentElement as _, SharedString};
 
 use super::super::data::Loaded;
 use super::super::{engine::NEEDS_UPDATE, ids, states};
-use super::compute::{memory_words, profile_words, resident_words, PAGE};
+use super::compute::{memory_words, profile_words, resident_words, NEEDS_COMPUTE, PAGE};
 use super::{devices, slug, storage, PageInputs};
 
 fn text(id: SharedString, title: impl Into<SharedString>, said: String) -> SettingItem {
@@ -42,6 +42,13 @@ pub fn on_this_device(inputs: &PageInputs) -> Vec<SettingItem> {
         // G10: the fuller hardware profile.
         states::not_available(row("gpu"), "Chip and GPU", NEEDS_UPDATE)
             .keywords(["Chip and GPU", "Compute"]),
+        // G10: live samples.
+        states::not_available(
+            row("meters"),
+            "Memory in use, GPU load and speed",
+            NEEDS_COMPUTE,
+        )
+        .keywords(["Memory in use, GPU load and speed", "Compute"]),
     ];
     let models = match (&inputs.engine, &inputs.models.catalogue) {
         (None, _) => Err("Unknown: this needs the engine".to_string()),
@@ -70,19 +77,23 @@ pub fn on_this_device(inputs: &PageInputs) -> Vec<SettingItem> {
                 rows.push(text(
                     row(&format!("model.{}", slug(&entry.detail.info.id))),
                     entry.detail.info.name.clone(),
-                    resident_words(entry),
+                    match entry.detail.info.context_length {
+                        Some(tokens) => {
+                            format!(
+                                "{} \u{b7} {tokens} tokens of context",
+                                resident_words(entry)
+                            )
+                        }
+                        None => resident_words(entry),
+                    },
                 ));
             }
         }
     }
     // G10: which sandboxes run here.
     rows.push(
-        states::not_available(
-            row("sandboxes"),
-            "Sandboxes",
-            "This needs an engine update that reports live compute.",
-        )
-        .keywords(["Sandboxes", "Compute"]),
+        states::not_available(row("sandboxes"), "Sandboxes", NEEDS_COMPUTE)
+            .keywords(["Sandboxes", "Compute"]),
     );
     rows
 }

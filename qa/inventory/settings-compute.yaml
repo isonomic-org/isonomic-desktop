@@ -36,8 +36,9 @@ screens:
       - {id: list.memory, kind: value, status: built}
       - {id: list.disk, kind: value, status: built}
       - {id: list.gpu, kind: value, status: built, states: [not-available]}
+      - {id: list.meters, kind: value, status: built, states: [not-available]}
       - {id: list.models, kind: value, status: built, states: [no-engine, reading, failed, none, count]}
-      - {id: "list.model.{model}", kind: value, status: built, note: "one per installed model"}
+      - {id: "list.model.{model}", kind: value, status: built, note: "one per installed model: size, state and context length"}
       - {id: list.sandboxes, kind: value, status: built, states: [not-available]}
       - {id: inspector, kind: value, status: built, states: [this-device, model]}
       - {id: inspector.devices, kind: value, status: built}
@@ -45,9 +46,9 @@ screens:
       - {id: inspector.disk, kind: value, status: built}
       - {id: inspector.gpu, kind: value, status: built, states: [not-available]}
       - {id: inspector.requests, kind: value, status: built, states: [not-available]}
-      - {id: inspector.size, kind: value, note: "a model picked"}
-      - {id: inspector.context, kind: value, note: "a model picked"}
-      - {id: inspector.runs-on, kind: value, note: "a model picked"}
+      - {id: inspector.size, kind: value, status: built, note: "a model picked"}
+      - {id: inspector.context, kind: value, status: built, note: "a model picked"}
+      - {id: inspector.runs-on, kind: value, status: built, note: "a model picked"}
       - {id: inspector.switch-model, kind: value, status: built, states: [not-available]}
       - {id: inspector.move-to, kind: value, status: built, states: [not-available]}
     later: [keep-free, share-models, battery, host-sandboxes]

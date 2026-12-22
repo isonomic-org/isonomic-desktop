@@ -44,7 +44,7 @@ pub const FLOW_EMPTY: &str = "Flow shows how requests travel once you have more 
                               device or the engine reports live figures.";
 
 /// Why a row waits: the engine has no `compute` calls yet.
-const NEEDS_COMPUTE: &str = "This needs an engine update that reports live compute.";
+pub const NEEDS_COMPUTE: &str = "This needs an engine update that reports live compute.";
 
 fn tag(item: SettingItem, title: &str) -> SettingItem {
     item.keywords([title, "Compute"])
