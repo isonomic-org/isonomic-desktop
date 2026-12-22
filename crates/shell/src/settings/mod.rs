@@ -12,6 +12,9 @@
 //! The whole of Settings is offered only behind its switch
 //! (`ISONOMIC_SETTINGS`), until the engine keeps settings itself.
 
+pub mod actions;
+pub mod diagnostics;
+pub mod dialogs;
 pub mod engine;
 pub mod host;
 pub mod icons;
@@ -24,16 +27,19 @@ pub mod states;
 use std::sync::Arc;
 
 use isonomic_app::SettingsStore;
+use isonomic_client::Live;
 use ui::component::setting::{Settings as SettingsWindow, SettingsSelection};
 use ui::{
     div, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, SharedString, Styled as _, Task, TestSupportExt as _, Window,
 };
 
+use crate::menubar::LoginToggle;
 use engine::SettingsEngine;
-use model::SettingsModel;
+use model::{ModelEvent, SettingsModel};
+use pages::about::AboutInputs;
 use pages::account::KitRow;
-use pages::PageInputs;
+use pages::{EngineOps, LoginRow, PageInputs};
 
 pub use model::{APP, KEY};
 
@@ -43,6 +49,15 @@ pub struct Settings {
     engine: Option<Arc<dyn SettingsEngine>>,
     /// Whether the engine is reachable, as its client last said.
     connected: bool,
+    /// What the engine last said about itself.
+    live: Live,
+    /// Actions on the engine under way.
+    ops: EngineOps,
+    /// The login item, where this copy has one.
+    login: Option<Arc<dyn LoginToggle>>,
+    login_row: Option<LoginRow>,
+    /// What About shows from the window.
+    about: AboutInputs,
     /// The recovery kit's row, once Settings follows the engine.
     kit: Option<KitRow>,
     /// The kit's status still being asked for; replacing it drops it.
@@ -60,24 +75,46 @@ impl Settings {
         cx: &mut Context<Self>,
     ) -> Self {
         let model = cx.new(|cx| SettingsModel::new(store, cx));
+        // The look the kept settings choose, once they are read.
+        cx.subscribe(&model, |_, model, event, cx| {
+            if *event == ModelEvent::Loaded {
+                pages::appearance::apply(&model, cx);
+            }
+        })
+        .detach();
+        Self::with_model(model, engine, cx)
+    }
+
+    /// Settings on the window's own settings `model`, which the window
+    /// made when it started.
+    pub fn with_model(
+        model: Entity<SettingsModel>,
+        engine: Option<Arc<dyn SettingsEngine>>,
+        cx: &mut Context<Self>,
+    ) -> Self {
         cx.observe(&model, |_, _, cx| cx.notify()).detach();
         let selection = cx.new(|_| SettingsSelection::new());
         cx.observe(&selection, |_, _, cx| cx.notify()).detach();
-        let (connected, live) = match &engine {
+        let (first, live) = match &engine {
             Some(engine) => {
                 let mut live = engine.live();
-                let connected = live.borrow_and_update().connected;
+                let first = live.borrow_and_update().clone();
                 let task = cx.spawn(async move |view, cx| {
                     // Wakes only when the client publishes a change.
                     while live.changed().await.is_ok() {
-                        let now = live.borrow_and_update().connected;
+                        let latest = live.borrow_and_update().clone();
+                        let now = latest.connected;
                         let gone = view
                             .update(cx, |view, cx| {
+                                view.live = latest;
+                                cx.notify();
                                 if view.connected != now {
                                     view.connected = now;
                                     // Back: ask again for what the
-                                    // pages show from the engine.
-                                    if now && view.kit.is_some() {
+                                    // pages show from the engine. Gone:
+                                    // an ask still waiting is dropped
+                                    // and its row says why.
+                                    if view.kit.is_some() {
                                         view.refresh(cx);
                                     }
                                     cx.notify();
@@ -89,15 +126,26 @@ impl Settings {
                         }
                     }
                 });
-                (connected, Some(task))
+                (first, Some(task))
             }
-            None => (true, None),
+            None => (
+                Live {
+                    connected: true,
+                    ..Live::default()
+                },
+                None,
+            ),
         };
         Self {
             selection,
             model,
             engine,
-            connected,
+            connected: first.connected,
+            live: first,
+            ops: EngineOps::default(),
+            login: None,
+            login_row: None,
+            about: AboutInputs::default(),
             kit: None,
             kit_ask: None,
             _live: live,
@@ -110,6 +158,23 @@ impl Settings {
         if let Some(engine) = self.engine.clone() {
             self.follow_kit(engine, cx);
         }
+        self.read_login(cx);
+    }
+
+    /// What About shows from the window: updates and the acknowledgements.
+    pub fn set_about(&mut self, about: AboutInputs, cx: &mut Context<Self>) {
+        self.about = about;
+        cx.notify();
+    }
+
+    /// Actions on the engine under way, and how the last ones went.
+    pub fn ops(&self) -> &EngineOps {
+        &self.ops
+    }
+
+    /// The login item's row, where this copy has one.
+    pub fn login_row(&self) -> Option<&LoginRow> {
+        self.login_row.as_ref()
     }
 
     /// Open the page called `key` (one of `nav`'s); false when there is
@@ -159,8 +224,15 @@ impl Render for Settings {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let inputs = PageInputs {
             selection: self.selection.clone(),
+            model: self.model.clone(),
+            view: cx.entity().downgrade(),
+            engine: self.engine.clone(),
             offline: self.offline(),
+            live: self.live.clone(),
             kit: self.kit.clone(),
+            ops: self.ops.clone(),
+            login: self.login_row.clone(),
+            about: self.about.clone(),
         };
         let mut window = SettingsWindow::new(ids::WINDOW).selection(&self.selection);
         for section in nav::SECTIONS {

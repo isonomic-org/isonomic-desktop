@@ -7,7 +7,7 @@
 //! a control's own name (`offline.open-engine`). Tests and checks find a
 //! control by its id, so an id changes only with the control.
 //!
-//! Every id here is listed in `qa/inventory/settings.yaml`.
+//! Every id here is listed in `qa/inventory/settings*.yaml`.
 
 use ui::SharedString;
 

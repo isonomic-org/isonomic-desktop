@@ -9,6 +9,7 @@
 //! The window offers Settings only when it is told to (`offer_settings`):
 //! it stays behind its switch until the engine keeps settings itself.
 
+use std::rc::Rc;
 use std::sync::Arc;
 
 use isonomic_app::SettingsStore;
@@ -20,25 +21,86 @@ use ui::{
 };
 
 use super::engine::SettingsEngine;
+use super::model::{ModelEvent, SettingsModel};
+use super::pages::about::AboutInputs;
+use super::pages::appearance;
+use super::states::Action;
 use super::{icons, Settings};
+use crate::menubar::LoginToggle;
 use crate::Shell;
 
 /// The window's hold on Settings.
 #[derive(Default)]
 pub struct Slot {
     store: Option<Arc<dyn SettingsStore>>,
+    /// The window's own settings, read when Settings is offered so the
+    /// look they choose applies from the start.
+    model: Option<Entity<SettingsModel>>,
     view: Option<Entity<Settings>>,
     /// What Settings asks the engine, once offered.
     engine: Option<Arc<dyn SettingsEngine>>,
+    /// The login item, where this copy has one.
+    login: Option<Arc<dyn LoginToggle>>,
+    /// Opens the acknowledgements.
+    acknowledgements: Option<Action>,
+    /// Whether this copy updates itself.
+    updates_on: bool,
     /// Whether the pages stand in the tabs' place.
     pub(crate) shown: bool,
 }
 
 impl Shell {
     /// Put the gear on the rail: Settings will keep its values in `store`.
+    /// The kept look (mode, text size, motion) is applied once it is read.
     pub fn offer_settings(&mut self, store: Arc<dyn SettingsStore>, cx: &mut Context<Self>) {
+        let model = cx.new(|cx| SettingsModel::new(Arc::clone(&store), cx));
+        cx.subscribe(&model, |_, model, event, cx| {
+            if *event == ModelEvent::Loaded {
+                appearance::apply(&model, cx);
+            }
+        })
+        .detach();
+        self.settings.model = Some(model);
         self.settings.store = Some(store);
         cx.notify();
+    }
+
+    /// The window's own settings, once Settings is offered.
+    pub fn settings_model(&self) -> Option<&Entity<SettingsModel>> {
+        self.settings.model.as_ref()
+    }
+
+    /// Let Settings turn the login item on and off (General, Engine).
+    pub fn offer_settings_login(&mut self, login: Arc<dyn LoginToggle>) {
+        self.settings.login = Some(login);
+    }
+
+    /// What About's Acknowledgements row opens.
+    pub fn offer_acknowledgements(&mut self, open: impl Fn(&mut Window, &mut ui::App) + 'static) {
+        self.settings.acknowledgements = Some(Rc::new(open));
+    }
+
+    /// Say that this copy updates itself, so About shows where updates
+    /// stand rather than that they are not set up.
+    pub fn set_updates_on(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.settings.updates_on = on;
+        self.tell_settings_about(cx);
+    }
+
+    /// Give Settings what About shows from the window.
+    pub(crate) fn tell_settings_about(&mut self, cx: &mut Context<Self>) {
+        let Some(view) = self.settings.view.clone() else {
+            return;
+        };
+        let about = AboutInputs {
+            updates_on: self.settings.updates_on,
+            status: self.update_status().clone(),
+            relaunch: self
+                .relaunch_action()
+                .map(|act| Rc::new(move |_: &mut Window, cx: &mut ui::App| act(cx)) as Action),
+            acknowledgements: self.settings.acknowledgements.clone(),
+        };
+        view.update(cx, |view, cx| view.set_about(about, cx));
     }
 
     /// Let Settings ask `engine` for what the engine knows. Given before
@@ -54,11 +116,28 @@ impl Shell {
             return;
         };
         let engine = self.settings.engine.clone();
+        let model = self.settings.model.clone();
+        let login = self.settings.login.clone();
+        let fresh = self.settings.view.is_none();
         let view = self
             .settings
             .view
-            .get_or_insert_with(|| cx.new(|cx| Settings::new(store, engine, cx)))
+            .get_or_insert_with(|| {
+                cx.new(|cx| {
+                    let mut view = match model {
+                        Some(model) => Settings::with_model(model, engine, cx),
+                        None => Settings::new(store, engine, cx),
+                    };
+                    if let Some(login) = login {
+                        view.use_login(login, cx);
+                    }
+                    view
+                })
+            })
             .clone();
+        if fresh {
+            self.tell_settings_about(cx);
+        }
         view.update(cx, |view, cx| view.refresh(cx));
         self.settings.shown = true;
         cx.notify();

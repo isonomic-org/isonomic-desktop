@@ -14,6 +14,7 @@ mod problems;
 mod self_check;
 mod setup;
 mod updates;
+mod window_settings;
 mod window_size;
 
 use std::sync::Arc;
@@ -127,10 +128,21 @@ fn main() {
         parts::bind_keys(cx);
         let quit_client = client.clone();
         let quit_guard = Arc::clone(&guard);
+        let quit_settings = Arc::clone(&settings);
+        let quit_window = window_settings::QuitWindow::default();
+        let asks_in = quit_window.clone();
         cx.on_action(move |_: &Quit, cx| {
-            // A clean quit is a good launch.
-            quit_guard.survived();
-            lifecycle::quit(quit_client.clone(), cx)
+            let (client, guard) = (quit_client.clone(), Arc::clone(&quit_guard));
+            window_settings::quit(
+                quit_settings.as_ref(),
+                &quit_window,
+                move |cx| {
+                    // A clean quit is a good launch.
+                    guard.survived();
+                    lifecycle::quit(client.clone(), cx)
+                },
+                cx,
+            )
         });
         parts::keep_time(beat, Arc::clone(&guard), cx);
         cx.on_action(|_: &Hide, cx| cx.hide());
@@ -178,9 +190,11 @@ fn main() {
                     shell.keep_data_in(Arc::new(shell::data_store::EngineTables::new(data_client)));
                     // Settings stays behind its switch until the engine
                     // keeps settings itself.
-                    if std::env::var_os("ISONOMIC_SETTINGS").is_some() {
-                        shell.offer_settings(Arc::clone(&settings), cx);
-                        shell.offer_settings_engine(Arc::new(request_client.clone()));
+                    if window_settings::offered() {
+                        let agent = agent.clone();
+                        let client = request_client.clone();
+                        window_settings::offer(&mut shell, &settings, client, agent, window, cx);
+                        window_settings::on_close(Arc::clone(&settings), window, cx);
                     }
                     shell.serve_requests(queued, Arc::new(request_client), cx);
                     let problems = link.problems();
@@ -349,8 +363,11 @@ fn main() {
                 self_check::start(mode, window, shell, client, launch_links, cx);
                 return;
             }
-            let login = agent.map(|agent| Arc::new(AtLogin(agent)) as Arc<dyn LoginToggle>);
-            menubar::install(client, link.client().live(), login, cx);
+            *asks_in.borrow_mut() = Some(window);
+            if window_settings::menu_bar(settings.as_ref()) {
+                let login = agent.map(|agent| Arc::new(AtLogin(agent)) as Arc<dyn LoginToggle>);
+                menubar::install(client, link.client().live(), login, cx);
+            }
         };
         match onboarding {
             Some(backend) => drop(shell::onboarding::open(cx, backend, open_app)),

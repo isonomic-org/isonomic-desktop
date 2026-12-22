@@ -1,7 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The Settings inventory (`qa/inventory/settings.yaml`), read as YAML,
+//! The Settings inventory (`qa/inventory/settings.yaml` and, for the
+//! screens from Privacy & safety on, `settings-system.yaml`), read as YAML,
 //! says what Settings draws: every page and section under the id it
 //! carries, every id `settings::ids` builds, and every id marked
 //! `status: built` drawn on the page that holds it.
@@ -15,6 +16,7 @@ use futures::future::BoxFuture;
 use isonomic_app::MemorySettings;
 use isonomic_client::Live;
 use isonomic_proto::identity::KitStatus;
+use shell::logs::LogSource;
 use shell::settings::engine::SettingsEngine;
 use shell::settings::pages::slug;
 use shell::settings::{ids, nav, Settings};
@@ -26,17 +28,46 @@ use ui::{
 };
 use yaml_rust2::{Yaml, YamlLoader};
 
-const STATUSES: &[&str] = &["built", "pending", "kit"];
+const STATUSES: &[&str] = &["built", "pending", "kit", "later"];
 
-fn inventory() -> Yaml {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../qa/inventory/settings.yaml"
-    );
-    let text = std::fs::read_to_string(path).expect("the inventory reads");
+const FILES: [&str; 2] = ["settings.yaml", "settings-system.yaml"];
+
+fn read(file: &str) -> Yaml {
+    let path = format!("{}/../../qa/inventory/{file}", env!("CARGO_MANIFEST_DIR"));
+    let text = std::fs::read_to_string(&path).expect("the inventory reads");
     let mut docs = YamlLoader::load_from_str(&text).expect("the inventory is YAML");
-    assert_eq!(docs.len(), 1, "the inventory is one document");
+    assert_eq!(docs.len(), 1, "{file} is one document");
     docs.remove(0)
+}
+
+/// Both files as one: the second's screens join the first's.
+fn inventory() -> Yaml {
+    let [first, rest] = FILES.map(read);
+    let Yaml::Hash(mut whole) = first else {
+        panic!("the inventory is a map");
+    };
+    let key = Yaml::String("screens".into());
+    let more = rest["screens"].as_hash().expect("more screens").clone();
+    let Some(Yaml::Hash(screens)) = whole.get_mut(&key) else {
+        panic!("screens");
+    };
+    for (name, screen) in more {
+        assert!(
+            screens.insert(name, screen).is_none(),
+            "a screen listed twice"
+        );
+    }
+    Yaml::Hash(whole)
+}
+
+/// The keys of the screens that draw their own rows (`rows: own`).
+fn own_rows(inventory: &Yaml) -> BTreeSet<String> {
+    let screens = inventory["screens"].as_hash().expect("screens");
+    screens
+        .iter()
+        .filter(|(_, screen)| screen["rows"].as_str() == Some("own"))
+        .filter_map(|(key, _)| key.as_str().map(str::to_string))
+        .collect()
 }
 
 /// One listed id, written whole, with its status (`pending` when none is
@@ -73,9 +104,22 @@ fn walk(node: &Yaml, scope: Option<&str>, found: &mut Vec<Item>) {
                     on: field("on").map(str::to_string),
                 });
             }
+            let scope = own.as_deref().or(scope);
+            // A screen that draws its own rows draws its later ones too.
+            let later = (field("rows") == Some("own"))
+                .then(|| hash.get(&Yaml::String("later".into())))
+                .flatten()
+                .and_then(Yaml::as_vec);
+            for id in later.into_iter().flatten().filter_map(Yaml::as_str) {
+                found.push(Item {
+                    id: whole(scope, id),
+                    status: "later".into(),
+                    on: None,
+                });
+            }
             for (key, value) in hash {
                 if key.as_str() != Some("id") {
-                    walk(value, own.as_deref().or(scope), found);
+                    walk(value, scope, found);
                 }
             }
         }
@@ -227,6 +271,20 @@ impl SettingsEngine for Engine {
     fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
         Box::pin(async { Ok(KitStatus::default()) })
     }
+
+    fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
+        Box::pin(async { Ok(()) })
+    }
+}
+
+impl LogSource for Engine {
+    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+
+    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
+        Box::pin(async { Ok(()) })
+    }
 }
 
 fn open(
@@ -292,7 +350,7 @@ fn drawn(
 
 /// The concrete ids a built item stands for, page by page; `None` for an
 /// item whose `{x}` is a row or call of its own.
-fn expand(item: &Item) -> Option<Vec<String>> {
+fn expand(item: &Item, own: &BTreeSet<String>) -> Option<Vec<String>> {
     if !item.id.contains("{page}") {
         return (!item.id.contains('{')).then(|| vec![item.id.clone()]);
     }
@@ -302,6 +360,10 @@ fn expand(item: &Item) -> Option<Vec<String>> {
             continue;
         }
         let id = item.id.replace("{page}", page.key);
+        if id.contains("{section}") && own.contains(page.key) {
+            // The page draws its own rows, not the shared sections.
+            continue;
+        }
         if id.contains("{section}") {
             ids.extend(
                 page.sections
@@ -325,6 +387,7 @@ fn every_built_id_is_drawn_and_every_drawn_id_is_listed(cx: &mut TestAppContext)
     drawn.extend(self::drawn(cx, window, &view));
 
     let items = items();
+    let own = own_rows(&inventory());
     let mut wrong = Vec::new();
     for id in &drawn {
         if !listed(&items, id) {
@@ -341,7 +404,7 @@ fn every_built_id_is_drawn_and_every_drawn_id_is_listed(cx: &mut TestAppContext)
         if item.id.starts_with("rail-") {
             continue;
         }
-        match expand(item) {
+        match expand(item, &own) {
             Some(ids) => {
                 for id in ids {
                     // A section the page draws itself has no empty panel.

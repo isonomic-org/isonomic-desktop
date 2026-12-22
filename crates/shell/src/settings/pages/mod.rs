@@ -10,27 +10,76 @@
 //! tab is one group on each; only the first carries the words search finds,
 //! so a search lists it once.
 
+pub mod about;
 pub mod account;
+pub mod appearance;
+pub mod engine;
+pub mod general;
 
+use std::collections::BTreeSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
+use isonomic_client::Live;
 use ui::component::setting::{SettingGroup, SettingItem, SettingPage, SettingsSelection};
-use ui::Entity;
+use ui::{Entity, WeakEntity};
 
+use super::engine::SettingsEngine;
 use super::icons;
 use super::ids;
+use super::model::SettingsModel;
 use super::nav::{self, Page};
-use super::states;
+use super::{states, Settings};
+use about::AboutInputs;
 use account::KitRow;
 
 /// What the pages are drawn from: the state the view holds.
 pub struct PageInputs {
     pub selection: Entity<SettingsSelection>,
+    /// The window's own settings.
+    pub model: Entity<SettingsModel>,
+    /// The view, for the pages' actions.
+    pub view: WeakEntity<Settings>,
+    /// What Settings asks the engine; `None` when it was given none.
+    pub engine: Option<Arc<dyn SettingsEngine>>,
     /// The engine was asked for and is not reachable.
     pub offline: bool,
+    /// What the engine last said about itself.
+    pub live: Live,
     /// The recovery kit's row, once the engine is asked; `None` when
     /// Settings has no engine to ask.
     pub kit: Option<KitRow>,
+    /// Actions on the engine under way, and how the last ones went.
+    pub ops: EngineOps,
+    /// Starting at login; `None` when this copy has no login item.
+    pub login: Option<LoginRow>,
+    /// What About shows from the window.
+    pub about: AboutInputs,
+}
+
+/// Actions on the engine taken from the Engine page.
+#[derive(Debug, Clone, Default)]
+pub struct EngineOps {
+    /// Services a Retry was sent for and not yet answered.
+    pub retrying: BTreeSet<String>,
+    /// The service whose Retry was refused, and the engine's words.
+    pub retry_failed: Option<(String, String)>,
+    pub restarting: bool,
+    pub restart_failed: Option<String>,
+    pub collecting: bool,
+    /// Where the diagnostics went, or why they did not.
+    pub diagnostics: Option<String>,
+}
+
+/// The login item, as the system last said.
+#[derive(Debug, Clone, Default)]
+pub struct LoginRow {
+    /// `None` until the system has been asked.
+    pub on: Option<bool>,
+    /// A change was asked for and not yet answered.
+    pub busy: bool,
+    /// The system refused the last change, in its words.
+    pub error: Option<String>,
 }
 
 /// Every page of the sidebar section `section`, built.
@@ -66,12 +115,26 @@ pub fn build(page: &'static Page, inputs: &PageInputs) -> SettingPage {
             None => (0..tabs).collect(),
         };
         for (copy, tab) in shown_on.into_iter().enumerate() {
-            let item = section_item(page, title, copy == 0, inputs);
-            let group = SettingGroup::new().title(*title).item(item);
+            let items = section_items(page, title, copy == 0, inputs);
+            let group = SettingGroup::new().title(*title).items(items);
             built = built.group(on_tab(page, tab, group));
         }
     }
+    if page.key == about::PAGE {
+        built = about::with_sub_pages(built);
+    }
     built
+}
+
+/// The id of something on the first section of `page`, on its first tab.
+pub fn first_id(page: &Page) -> String {
+    match page.key {
+        general::PAGE => ids::control(page.key, general::FIRST).into(),
+        appearance::PAGE => ids::control(page.key, appearance::FIRST).into(),
+        engine::PAGE => ids::control(page.key, engine::FIRST).into(),
+        about::PAGE => ids::control(page.key, about::FIRST).into(),
+        key => ids::section(key, page.sections[0]).into(),
+    }
 }
 
 fn on_tab(page: &Page, tab: usize, group: SettingGroup) -> SettingGroup {
@@ -95,6 +158,25 @@ fn offline_group(key: &'static str, selection: &Entity<SettingsSelection>) -> Se
 
 /// What the section `title` of `page` holds. `searched` is false for the
 /// copies of a section on a page's later tabs.
+fn section_items(
+    page: &'static Page,
+    title: &'static str,
+    searched: bool,
+    inputs: &PageInputs,
+) -> Vec<SettingItem> {
+    let built = match page.key {
+        general::PAGE => general::items(title, inputs),
+        appearance::PAGE => appearance::items(title, &inputs.model),
+        engine::PAGE => engine::items(title, inputs),
+        about::PAGE => about::items(title, inputs),
+        _ => None,
+    };
+    if let Some(items) = built {
+        return items;
+    }
+    vec![section_item(page, title, searched, inputs)]
+}
+
 fn section_item(
     page: &'static Page,
     title: &'static str,

@@ -129,7 +129,13 @@ impl Shell {
             self.updates.to_tell = status.click_answer.clone();
         }
         self.updates.status = status;
+        self.tell_settings_about(cx);
         cx.notify();
+    }
+
+    /// What a click on "Relaunch to update" does, once the window said.
+    pub(crate) fn relaunch_action(&self) -> Option<Relaunch> {
+        self.updates.relaunch.clone()
     }
 
     /// Say a failed click over the window. Called from the draw, which

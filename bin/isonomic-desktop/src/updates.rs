@@ -114,7 +114,10 @@ async fn join(
     cx: &mut AsyncApp,
 ) {
     if shell
-        .update(cx, |shell, _| shell.on_relaunch(click))
+        .update(cx, |shell, cx| {
+            shell.on_relaunch(click);
+            shell.set_updates_on(true, cx);
+        })
         .is_err()
     {
         return;

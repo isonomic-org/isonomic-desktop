@@ -1,0 +1,176 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Settings, version 1, continued: the screens from Privacy & safety to
+# About. The rules are in settings.yaml; the checks read both files as one.
+
+screens:
+  privacy:
+    id: settings.privacy
+    status: built
+    engine: true
+    sections: [summary, by-app, remembered-approvals, your-account, screen-and-sound, problem-reports, usage-analytics, activity]
+    controls:
+      - {id: summary, kind: banner}
+      - {id: summary.only-this-device, kind: pressable, states: [opens-models]}
+      - {id: "app.{app}", kind: pressable, states: [opens-sub-page]}
+      - {id: clear-approvals, kind: pressable}
+      - {id: clear-approvals-dialog, kind: dialog}
+      - {id: your-account, kind: value, states: [signed-out, signed-in]}
+      - {id: open-account, kind: pressable}
+      - {id: reports, kind: choice, states: [ask, automatic, never]}
+      - {id: reports-kept, kind: pressable, states: [opens-sub-page]}
+      - {id: analytics, kind: switch, states: [not-available]}
+      - {id: analytics.learn-more, kind: pressable}
+      - {id: analytics-sent, kind: pressable, states: [opens-sub-page]}
+      - {id: open-activity, kind: pressable}
+    sub-pages:
+      app:
+        id: settings.privacy.app
+        controls:
+          - {id: folders, kind: list, states: [unreachable]}
+          - {id: link-folder, kind: pressable}
+          - {id: "folders.{folder}.unlink", kind: pressable}
+          - {id: web, kind: switch, states: [not-asked]}
+          - {id: approvals, kind: list}
+          - {id: "approvals.{approval}.revoke", kind: pressable}
+          - {id: manifest, kind: list}
+        later: [other-tool-kits]
+      reports:
+        id: settings.privacy.reports-kept
+        controls:
+          - {id: list, kind: list}
+          - {id: "{report}.show", kind: pressable}
+          - {id: "{report}.delete", kind: pressable}
+      analytics-sent:
+        id: settings.privacy.analytics-sent
+        controls:
+          - {id: list, kind: list, states: [empty]}
+    later: [screen-and-sound, apps-never-read]
+
+  apps:
+    id: settings.apps
+    status: built
+    sections: [installed, updates, open-files-with, store]
+    controls:
+      - {id: "{app}", kind: pressable, states: [opens-sub-page]}
+      - {id: "{app}.drag", kind: pressable, states: [reordered]}
+    sub-pages:
+      app:
+        id: settings.apps.app
+        controls:
+          - {id: about, kind: value}
+          - {id: open-settings, kind: pressable}
+          - {id: permissions, kind: pressable, states: [opens-privacy-app]}
+          - {id: storage, kind: value, states: [not-available]}
+    later: [remove-app, update-automatically, updates-available, open-files-with, app-catalog]
+
+  storage:
+    id: settings.storage
+    status: built
+    engine: true
+    sections: [this-computer, what-takes-space, by-app, location, clean-up, protection, your-data]
+    controls:
+      - {id: disk, kind: value}
+      - {id: what-takes-space, kind: value, states: [not-available]}
+      - {id: by-app, kind: list, states: [not-available]}
+      - {id: capsule-folder.show, kind: pressable}
+      - {id: models-folder, kind: value, states: [not-available]}
+      - {id: unused-models, kind: pressable, states: [opens-sub-page]}
+      - {id: encryption, kind: value, states: [on, off]}
+      - {id: encryption.open, kind: pressable}
+      - {id: delete-all, kind: pressable, states: [not-available]}
+      - {id: delete-all-dialog, kind: typed-dialog}
+    sub-pages:
+      unused-models:
+        id: settings.storage.unused-models
+        controls:
+          - {id: list, kind: list}
+          - {id: remove, kind: pressable}
+    later: [old-chats, old-logs, keep-logs-for, export-everything]
+
+  backups:
+    id: settings.backups
+    status: built
+    engine: true
+    sections: [automatic-backups, status, snapshots, restore, cloud-copy]
+    controls:
+      - {id: automatic, kind: switch, states: [asks-for-kit, not-available]}
+      - {id: how-often, kind: choice}
+      - {id: destination.change, kind: pressable}
+      - {id: keep, kind: value}
+      - {id: encrypted-note, kind: banner}
+      - {id: encrypted-note.open-account, kind: pressable}
+      - {id: status, kind: value, states: [overdue]}
+      - {id: now, kind: pressable}
+      - {id: snapshots, kind: list}
+      - {id: restore, kind: pressable}
+      - {id: restore-dialog, kind: dialog, states: [everything, one-app, one-document, last-step-names-what-is-replaced]}
+    later: [move-to-another-computer, vault]
+
+  engine:
+    id: settings.engine
+    status: built
+    rows: own
+    sections: [services, startup, performance, diagnostics]
+    controls:
+      - {id: services, kind: list, status: built, note: "the services, or why there are none"}
+      - {id: services.offline, kind: banner, status: built, note: "this page is where the engine is started, so it has no Open Engine"}
+      - {id: services.offline-alert, kind: banner, status: kit}
+      - {id: services.loading, kind: value, note: "drawn once the engine is reached and has not said its status yet"}
+      - {id: services.empty, kind: value, note: "drawn when the engine reports no services"}
+      - {id: "service.{service}", kind: value, states: [healthy, starting, degraded, stopped]}
+      - {id: "service.{service}.retry", kind: pressable}
+      - {id: "service.{service}.log", kind: pressable}
+      - {id: log-dialog, kind: dialog, states: [copied]}
+      - {id: log-dialog.done, kind: pressable}
+      - {id: start-at-login, kind: switch, status: built, states: [not-installed]}
+      - {id: keep-running, kind: switch, status: kit, note: "the same value as General's"}
+      - {id: versions, kind: value, status: built}
+      - {id: versions.copy, kind: pressable, status: built}
+      - {id: diagnostics, kind: pressable, status: built}
+      - {id: diagnostics.button, kind: pressable, status: built}
+      - {id: restart, kind: pressable, status: built}
+      - {id: restart.button, kind: pressable, status: built}
+      - {id: restart-dialog, kind: dialog}
+      - {id: restart-dialog.cancel, kind: pressable}
+      - {id: restart-dialog.confirm, kind: pressable}
+    later: [resource-profile]
+
+  advanced:
+    id: settings.advanced
+    status: built
+    sections: [developer, local-api, catalogs, network, model-tuning, reset]
+    controls:
+      - {id: developer-tabs, kind: switch}
+      - {id: local-tool-server, kind: pressable, states: [opens-connectors-custom]}
+      - {id: network, kind: value, states: [not-available]}
+      - {id: reset, kind: pressable}
+      - {id: reset-dialog, kind: dialog}
+    later: [local-api, catalog-updates, own-chain-endpoints, proxy, model-tuning]
+
+  about:
+    id: settings.about
+    status: built
+    rows: own
+    sections: [version, updates, legal, help]
+    controls:
+      - {id: versions, kind: value, status: built}
+      - {id: versions.copy, kind: pressable, status: built}
+      - {id: check-automatically, kind: switch, status: built, states: [not-available]}
+      - {id: update-status, kind: value, status: built, states: [up-to-date, downloading, ready]}
+      - {id: update-status.word, kind: value, status: kit}
+      - {id: check-now, kind: pressable, status: built, states: [not-available]}
+      - {id: restart-to-update, kind: pressable, states: [shown-when-ready]}
+      - {id: whats-new, kind: pressable, status: kit, states: [opens-sub-page]}
+      - {id: whats-new.page, kind: value}
+      - {id: terms, kind: pressable, status: kit, states: [opens-sub-page]}
+      - {id: terms.page, kind: value}
+      - {id: privacy-policy, kind: pressable, status: kit, states: [opens-sub-page]}
+      - {id: privacy-policy.page, kind: value}
+      - {id: licences, kind: pressable, status: kit, states: [opens-sub-page]}
+      - {id: licences.page, kind: value}
+      - {id: acknowledgements, kind: pressable, status: built, states: [opens-sub-page, not-available]}
+      - {id: report-problem, kind: pressable, status: built, states: [not-available]}
+      - {id: documentation, kind: pressable, status: built, states: [not-available]}
+    later: [release-channel]

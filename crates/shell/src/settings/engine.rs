@@ -11,7 +11,11 @@ use isonomic_client::{Client, Live};
 use isonomic_proto::identity::KitStatus;
 use tokio::sync::watch;
 
-pub trait SettingsEngine: Send + Sync + 'static {
+use crate::logs::LogSource;
+
+/// What Settings asks the engine. A service's last lines and Retry come
+/// with it (`LogSource`), so the Engine page shares the log view Home uses.
+pub trait SettingsEngine: LogSource {
     /// Whether the engine is reachable, and what it says about its
     /// services: a watch the client keeps, so a page follows it without
     /// asking.
@@ -19,6 +23,10 @@ pub trait SettingsEngine: Send + Sync + 'static {
 
     /// Whether the recovery kit was saved, and when (`identity.kit_status`).
     fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>>;
+
+    /// Stop the engine in order (`system.shutdown`). The window's link
+    /// starts it again when it finds nothing listening.
+    fn shutdown(&self) -> BoxFuture<'static, Result<(), String>>;
 }
 
 impl SettingsEngine for Client {
@@ -33,6 +41,16 @@ impl SettingsEngine for Client {
             crate::workspace::engine::connected(&client).await;
             client
                 .kit_status()
+                .await
+                .map_err(crate::workspace::engine::said)
+        })
+    }
+
+    fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
+        let client = self.clone();
+        Box::pin(async move {
+            client
+                .shutdown()
                 .await
                 .map_err(crate::workspace::engine::said)
         })
