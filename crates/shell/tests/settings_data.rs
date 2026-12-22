@@ -154,6 +154,41 @@ fn remove_has_undo_and_import_adds_only_new_words(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
+fn reset_all_settings_keeps_the_dictionary(cx: &mut TestAppContext) {
+    let store = Arc::new(MemorySettings::default());
+    let h = open(cx, store.clone(), None);
+    h.view.update(cx, |view, cx| {
+        view.put_word(None, Entry::new("kept", ""), cx).unwrap();
+        view.model()
+            .update(cx, |m, cx| m.set(dictionary::SUGGEST, true.into(), cx));
+        view.reset_all(cx);
+    });
+    cx.run_until_parked();
+    let again = open(cx, store.clone(), None);
+    assert_eq!(words(cx, &again), ["kept"]);
+    let model = again.view.read_with(cx, |view, _| view.model().clone());
+    assert!(!model.read_with(cx, |m, _| m.flag(dictionary::SUGGEST, false)));
+
+    // Reset before the kept settings are read keeps the list too.
+    let view = cx.update(|cx| {
+        let (_, view) = ui::open_window(WindowOptions::default(), cx, |_, cx| {
+            cx.new(|cx| Settings::new(store.clone(), None, cx))
+        })
+        .expect("open test window");
+        view.update(cx, |view, cx| view.reset_all(cx));
+        view
+    });
+    cx.run_until_parked();
+    let model = view.read_with(cx, |view, _| view.model().clone());
+    let flushed = model.read_with(cx, |m, _| m.flushed());
+    cx.foreground_executor().block_test(flushed);
+    let kept = store
+        .get(shell::settings::APP, shell::settings::KEY)
+        .unwrap();
+    assert_eq!(dictionary::from_value(&kept[dictionary::WORDS]).len(), 1);
+}
+
+#[ui::test]
 fn nothing_changes_the_list_before_it_is_read(cx: &mut TestAppContext) {
     let store = Arc::new(MemorySettings::default());
     store.set(

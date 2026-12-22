@@ -34,7 +34,7 @@ pub const NO_NETWORK: &str = "No network yet";
 
 /// What Reset all settings says it does.
 pub const RESET_SAYS: &str = "Puts every setting of this window back to its default. \
-     Your chats, files, memory, models, connections and account are not touched.";
+     Your chats, files, memory, dictionary, models, connections and account are not touched.";
 
 /// The rows of the section `title`, or `None` when it is not this page's.
 pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
