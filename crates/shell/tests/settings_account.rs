@@ -391,3 +391,35 @@ fn signing_out_waits_for_the_kit_and_closing_ends_the_account(cx: &mut TestAppCo
         .view
         .read_with(cx, |v, _| v.account().signed_in().is_none()));
 }
+
+#[ui::test]
+fn a_dialog_closed_any_way_ends_its_flow(cx: &mut TestAppContext) {
+    let port = Arc::new(Scripted::default().wallet_answers(vec![WalletStatus::Waiting]));
+    let h = open(cx, port.clone());
+    h.view.update(cx, |v, cx| {
+        v.start_wallet(cx);
+        v.save_kit(cx);
+    });
+    cx.run_until_parked();
+    h.view.update(cx, |v, cx| v.release_account_dialogs(cx));
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(5));
+    cx.run_until_parked();
+    let account = h.view.read_with(cx, |v, _| v.account().clone());
+    assert!(account.wallet.is_none() && account.kit.is_none());
+    assert!(
+        account.signed_in().is_none(),
+        "a cancelled wallet never signs in"
+    );
+    assert_eq!(
+        port.calls()
+            .iter()
+            .filter(|c| *c == "wallet_status")
+            .count(),
+        1
+    );
+    assert!(
+        h.view.read_with(cx, |v, _| v.kit_words().is_none()),
+        "no words held"
+    );
+}

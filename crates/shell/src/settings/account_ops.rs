@@ -74,11 +74,16 @@ impl Settings {
             return;
         };
         self.account.kit = Some(KitFlow::default());
+        self.account.kit_ask += 1;
+        let ask = self.account.kit_ask;
         cx.notify();
         let made = engine.kit_export();
         cx.spawn(async move |view, cx| {
             let made = made.await;
             let _ = view.update(cx, |view, cx| {
+                if view.account.kit_ask != ask {
+                    return;
+                }
                 if let Some(flow) = &mut view.account.kit {
                     flow.kit = Loaded::from(made);
                     cx.notify();
@@ -201,6 +206,26 @@ impl Settings {
         self.account.kit.as_ref()?.kit.ready()
     }
 
+    /// One of Account's dialogs went away: by its own Close or Cancel, or
+    /// by Escape, its backdrop or its close button. Its flow ends with it,
+    /// so a wallet stops being asked, the words are no longer held, and a
+    /// late answer finds nothing to land in. A restore under way is kept:
+    /// its dialog cannot be closed until the engine answers.
+    pub fn release_account_dialogs(&mut self, cx: &mut Context<Self>) {
+        let account = &mut self.account;
+        account.kit = None;
+        account.kit_ask += 1;
+        if !account.restore.as_ref().is_some_and(|flow| flow.busy) {
+            account.restore = None;
+        }
+        account.email = None;
+        account.wallet = None;
+        account.sign_out = None;
+        self.email_tick = None;
+        self.wallet_poll = None;
+        cx.notify();
+    }
+
     /// "I have a recovery kit": the restore dialog.
     pub fn start_restore(&mut self, cx: &mut Context<Self>) {
         self.account.restore = Some(RestoreFlow::default());
@@ -307,6 +332,7 @@ impl Settings {
                 match restored {
                     Ok(restored) => {
                         view.account.restore = None;
+                        view.account.kit_ask += 1;
                         view.account.kit = Some(KitFlow {
                             kit: Loaded::Ready(RecoveryKit {
                                 id: restored.id,

@@ -72,6 +72,7 @@ impl Settings {
                     match sent {
                         Ok(()) => {
                             flow.sent = Some(Instant::now());
+                            flow.last_sent = flow.sent;
                             flow.code_error = None;
                             view.tick_resend(cx);
                         }
@@ -278,32 +279,50 @@ impl Settings {
         .detach();
     }
 
-    /// "Export account data": ask where, then write the record there.
+    /// "Export account data": ask where, then ask the port for the record
+    /// and write it there.
     pub fn export_account(&mut self, cx: &mut Context<Self>) {
-        let made = self.account_port.export();
+        if self.account.busy.is_some() {
+            return;
+        }
+        self.account.busy = Some("export");
+        self.account.failed = None;
+        cx.notify();
         let asked = cx.prompt_for_new_path(
             &super::account_ops::documents(),
             Some("Isonomic Account.json"),
         );
         cx.spawn(async move |view, cx| {
-            let said = match (asked.await, made.await) {
-                (Ok(Ok(Some(path))), Ok(text)) => {
-                    let to = path.clone();
-                    let written = cx
-                        .background_executor()
-                        .spawn(async move { std::fs::write(&to, text) });
-                    match written.await {
-                        Ok(()) => Ok(format!("Saved to {}.", path.display())),
-                        Err(error) => Err(format!("Could not save the file: {error}.")),
+            let path = match asked.await {
+                Ok(Ok(Some(path))) => Some(path),
+                _ => None,
+            };
+            let made = match &path {
+                Some(_) => view.update(cx, |view, _| view.account_port.export()).ok(),
+                None => None,
+            };
+            let said = match (path, made) {
+                (Some(path), Some(made)) => match made.await {
+                    Ok(text) => {
+                        let to = path.clone();
+                        let written = cx
+                            .background_executor()
+                            .spawn(async move { std::fs::write(&to, text) });
+                        match written.await {
+                            Ok(()) => Some(Ok(format!("Saved to {}.", path.display()))),
+                            Err(error) => Some(Err(format!("Could not save the file: {error}."))),
+                        }
                     }
-                }
-                (Ok(Ok(Some(_))), Err(why)) => Err(why),
-                _ => return,
+                    Err(why) => Some(Err(why)),
+                },
+                _ => None,
             };
             let _ = view.update(cx, |view, cx| {
+                view.account.busy = None;
                 match said {
-                    Ok(at) => view.account.exported = Some(at),
-                    Err(why) => view.account.failed = Some(why),
+                    Some(Ok(at)) => view.account.exported = Some(at),
+                    Some(Err(why)) => view.account.failed = Some(why),
+                    None => {}
                 }
                 cx.notify();
             });

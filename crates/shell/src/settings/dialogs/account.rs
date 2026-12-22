@@ -84,14 +84,31 @@ pub fn open(view: WeakEntity<Settings>, which: Which, window: &mut Window, cx: &
             (Which::Restore, Some(_)) if data.restore.is_none() => Which::Kit,
             _ => which.clone(),
         };
+        // While the words are on show, and while a restore is under way,
+        // the dialog's own buttons are the only way out.
+        let locked = match &showing {
+            Which::Kit => data
+                .kit
+                .as_ref()
+                .is_some_and(|flow| flow.kit.ready().is_some()),
+            Which::Restore => data.restore.as_ref().is_some_and(|flow| flow.busy),
+            _ => false,
+        };
         let (title, body, footer) = match &showing {
             Which::Kit => kit(&view, &data, words_shown),
             Which::Restore => restore(&view, &data, &words, cx),
             other => sign_in::body(other, &view, &data, &parts, cx),
         };
+        let released = view.clone();
         dialog
             .title(title)
             .centered()
+            .keyboard(!locked)
+            .overlay_closable(!locked)
+            .close_button(!locked)
+            .on_close(move |_, _, cx| {
+                let _ = released.update(cx, |v, cx| v.release_account_dialogs(cx));
+            })
             .child(div().id(id.clone()).test_support().w_full().child(body))
             .footer(footer)
     });
@@ -124,10 +141,17 @@ pub fn on(
 }
 
 /// The footer of a dialog whose flow has ended: Close.
-pub fn closing(dialog: &SharedString) -> DialogFooter {
-    DialogFooter::new().child(action(dialog, "close", "Close", |window, cx| {
-        window.close_dialog(cx)
-    }))
+pub fn closing(view: &WeakEntity<Settings>, dialog: &SharedString) -> DialogFooter {
+    DialogFooter::new().child(action(dialog, "close", "Close", leave(view)))
+}
+
+/// Close the dialog, and end its flow with it.
+pub fn leave(view: &WeakEntity<Settings>) -> impl Fn(&mut Window, &mut App) + 'static {
+    let view = view.clone();
+    move |window, cx| {
+        window.close_dialog(cx);
+        let _ = view.update(cx, |v, cx| v.release_account_dialogs(cx));
+    }
 }
 
 /// A line, findable under `id`.
@@ -144,7 +168,7 @@ fn kit(view: &WeakEntity<Settings>, data: &AccountData, words: Option<Vec<String
     let title: SharedString = "Your recovery kit".into();
     let Some(flow) = &data.kit else {
         let body = line(ids::part(&id, "saved"), "Your recovery kit is saved.");
-        return (title, body, closing(&id));
+        return (title, body, closing(view, &id));
     };
     let words = match (&flow.kit, words) {
         (Loaded::Ready(_), Some(words)) => words,
@@ -154,11 +178,11 @@ fn kit(view: &WeakEntity<Settings>, data: &AccountData, words: Option<Vec<String
                 .test_support()
                 .child(Alert::error("alert", why.clone()))
                 .into_any_element();
-            return (title, body, closing(&id));
+            return (title, body, closing(view, &id));
         }
         _ => {
             let body = line(ids::part(&id, "making"), "Making your kit\u{2026}");
-            return (title, body, closing(&id));
+            return (title, body, closing(view, &id));
         }
     };
     if flow.leaving {
@@ -253,7 +277,7 @@ fn restore(
     let title: SharedString = "Bring your account to this computer".into();
     let Some(flow) = &data.restore else {
         let body = line(ids::part(&id, "closed"), "Nothing was changed.");
-        return (title, body, closing(&id));
+        return (title, body, closing(view, &id));
     };
     let mut body = v_flex().gap_3().w_full().child(action(
         &id,
@@ -296,13 +320,7 @@ fn restore(
         "Restore"
     };
     let footer = DialogFooter::new()
-        .child(action(&id, "cancel", "Cancel", {
-            let view = view.clone();
-            move |window, cx| {
-                let _ = view.update(cx, |v, cx| v.close_restore(cx));
-                window.close_dialog(cx);
-            }
-        }))
+        .child(action(&id, "cancel", "Cancel", leave(view)).disabled(flow.busy))
         .child(
             action(&id, "restore", label, {
                 let view = view.clone();

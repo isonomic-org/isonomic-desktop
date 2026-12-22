@@ -39,6 +39,9 @@ pub struct AccountData {
     /// Where an export went.
     pub exported: Option<String>,
     pub kit: Option<KitFlow>,
+    /// How many times a kit was asked for: an answer to an older ask is
+    /// dropped, so the words on show never change under the person.
+    pub kit_ask: u64,
     pub restore: Option<RestoreFlow>,
     pub email: Option<EmailFlow>,
     pub wallet: Option<WalletFlow>,
@@ -71,8 +74,10 @@ pub struct KitFlow {
     pub leaving: bool,
 }
 
-/// Bringing an identity to this computer from its kit.
-#[derive(Debug, Clone, Default)]
+/// Bringing an identity to this computer from its kit. Its `Debug`
+/// prints only the size of the kit file: a person can pick the wrong file,
+/// and it may be the words written out.
+#[derive(Clone, Default)]
 pub struct RestoreFlow {
     /// The kit file's name and its text, once chosen.
     pub file: Option<(String, String)>,
@@ -85,12 +90,32 @@ pub struct RestoreFlow {
     pub refused: Option<String>,
 }
 
+impl std::fmt::Debug for RestoreFlow {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RestoreFlow")
+            .field(
+                "file",
+                &self
+                    .file
+                    .as_ref()
+                    .map(|(_, text)| format!("<{} bytes redacted>", text.len())),
+            )
+            .field("problem", &self.problem)
+            .field("confirming", &self.confirming)
+            .field("busy", &self.busy)
+            .field("refused", &self.refused)
+            .finish()
+    }
+}
+
 /// Signing in with an email address.
 #[derive(Debug, Clone, Default)]
 pub struct EmailFlow {
     pub email: String,
-    /// The code was sent, when.
+    /// The code was sent, when; `None` again on "Use a different email".
     pub sent: Option<Instant>,
+    /// When a code was last sent to any address: Resend waits from it.
+    pub last_sent: Option<Instant>,
     pub busy: bool,
     /// The service's words about the address or the network.
     pub error: Option<String>,
@@ -102,7 +127,7 @@ pub struct EmailFlow {
 impl EmailFlow {
     /// Seconds until Resend works; 0 once it does.
     pub fn resend_in(&self, now: Instant) -> u64 {
-        self.sent.map_or(0, |sent| {
+        self.last_sent.map_or(0, |sent| {
             RESEND_AFTER.saturating_sub(now.saturating_duration_since(sent).as_secs())
         })
     }
@@ -195,10 +220,25 @@ mod tests {
     fn resend_waits_thirty_seconds() {
         let now = Instant::now();
         let flow = EmailFlow {
-            sent: Some(now),
+            last_sent: Some(now),
             ..Default::default()
         };
         assert_eq!(flow.resend_in(now), 30);
         assert_eq!(EmailFlow::default().resend_in(now), 0);
+    }
+}
+
+#[cfg(test)]
+mod redacted {
+    use super::*;
+
+    #[test]
+    fn a_kit_file_is_never_printed() {
+        let flow = RestoreFlow {
+            file: Some(("kit.json".into(), "secret text".into())),
+            ..Default::default()
+        };
+        let printed = format!("{flow:?}");
+        assert!(!printed.contains("secret") && printed.contains("11 bytes"));
     }
 }

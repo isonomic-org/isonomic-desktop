@@ -16,7 +16,7 @@ use ui::component::button::ButtonVariants as _;
 use ui::component::checkbox::Checkbox;
 use ui::component::dialog::DialogFooter;
 use ui::component::input::{Input, InputEvent, InputState};
-use ui::component::{Disableable as _, WindowExt as _};
+use ui::component::Disableable as _;
 use ui::extra::typed_confirm_dialog::{ConfirmEvent, TypedConfirmDialog};
 use ui::extra::verification_code_field::{CodeEvent, VerificationCodeField};
 use ui::{
@@ -28,7 +28,7 @@ use super::super::account_port::{EmailSignedIn, WalletStatus, NO_SIGN_IN};
 use super::super::data::Loaded;
 use super::super::data_account::{well_formed, AccountData};
 use super::super::{ids, Settings};
-use super::account::{action, closing, line, on, open, Shown, Which};
+use super::account::{action, closing, leave, line, on, open, Shown, Which};
 
 /// What these dialogs keep between frames.
 pub struct Parts {
@@ -153,19 +153,20 @@ pub fn body(
         Which::Email => email(view, data, parts, cx),
         Which::Wallet => wallet(view, data),
         Which::SignOut => sign_out(view, data, cx),
-        _ => typed(which, data, parts),
+        _ => typed(which, view, data, parts),
     }
 }
 
 /// After signing in, the kit's save is offered when it is not saved.
 fn offer_kit(view: &WeakEntity<Settings>, dialog: &SharedString) -> DialogFooter {
+    let release = leave(view);
     let view = view.clone();
-    closing(dialog).child(action(
+    closing(&view, dialog).child(action(
         dialog,
         "save-kit",
         "Save recovery kit",
         move |window, cx| {
-            window.close_dialog(cx);
+            release(window, cx);
             open(view.clone(), Which::Kit, window, cx);
         },
     ))
@@ -178,7 +179,7 @@ fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mu
         return (
             title,
             line(ids::part(&id, "not-available"), NO_SIGN_IN),
-            closing(&id),
+            closing(view, &id),
         );
     };
     if let Some(done) = flow.done {
@@ -207,7 +208,7 @@ fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mu
         let typed = parts.email.read(cx).value().to_string();
         let ok = well_formed(&typed);
         body = body.child(Input::new(&parts.email));
-        let footer = DialogFooter::new().child(closing_button(&id)).child(
+        let footer = DialogFooter::new().child(closing_button(view, &id)).child(
             action(
                 &id,
                 "continue",
@@ -263,20 +264,23 @@ fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mu
     if let Some(why) = &flow.code_error {
         body = body.child(line(ids::part(&id, "code-error"), why.clone()));
     }
-    let footer = DialogFooter::new().child(closing_button(&id)).child(action(
-        &id,
-        "different",
-        "Use a different email",
-        on(view, |v, cx| v.email_back(cx)),
-    ));
+    let footer = DialogFooter::new()
+        .child(closing_button(view, &id))
+        .child(action(
+            &id,
+            "different",
+            "Use a different email",
+            on(view, |v, cx| v.email_back(cx)),
+        ));
     (title, body.into_any_element(), footer)
 }
 
 /// Cancel, which changes nothing.
-fn closing_button(dialog: &SharedString) -> ui::component::button::Button {
-    action(dialog, "cancel", "Cancel", |window, cx| {
-        window.close_dialog(cx)
-    })
+fn closing_button(
+    view: &WeakEntity<Settings>,
+    dialog: &SharedString,
+) -> ui::component::button::Button {
+    action(dialog, "cancel", "Cancel", leave(view))
 }
 
 fn wallet(view: &WeakEntity<Settings>, data: &AccountData) -> Shown {
@@ -286,11 +290,11 @@ fn wallet(view: &WeakEntity<Settings>, data: &AccountData) -> Shown {
         return (
             title,
             line(ids::part(&id, "not-available"), NO_SIGN_IN),
-            closing(&id),
+            closing(view, &id),
         );
     };
     let again = || {
-        DialogFooter::new().child(closing_button(&id)).child(
+        DialogFooter::new().child(closing_button(view, &id)).child(
             action(
                 &id,
                 "again",
@@ -306,7 +310,7 @@ fn wallet(view: &WeakEntity<Settings>, data: &AccountData) -> Shown {
             return (
                 title,
                 line(ids::part(&id, "starting"), "Starting\u{2026}"),
-                closing(&id),
+                closing(view, &id),
             );
         }
         Loaded::Failed(why) => {
@@ -321,7 +325,7 @@ fn wallet(view: &WeakEntity<Settings>, data: &AccountData) -> Shown {
                  yours. Your Isonomic Account will be as safe as this wallet. Whoever controls \
                  the wallet controls the account."
             ),
-            DialogFooter::new().child(closing_button(&id)),
+            DialogFooter::new().child(closing_button(view, &id)),
         ),
         WalletStatus::Declined => ("declined", "You declined in your wallet.".into(), again()),
         WalletStatus::NoAnswer => ("no-answer", "No answer from the wallet.".into(), again()),
@@ -330,7 +334,7 @@ fn wallet(view: &WeakEntity<Settings>, data: &AccountData) -> Shown {
             "Your wallet was proved, but could not become your account. Sign in with email, \
              then link this wallet."
                 .into(),
-            closing(&id),
+            closing(view, &id),
         ),
         WalletStatus::Done(address) => (
             "done",
@@ -350,7 +354,11 @@ fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, cx: &mut App) -> Sh
             (None, Some(why)) => why.clone(),
             (None, None) => "This computer is signed out.".to_string(),
         };
-        return (title, line(ids::part(&id, "result"), said), closing(&id));
+        return (
+            title,
+            line(ids::part(&id, "result"), said),
+            closing(view, &id),
+        );
     };
     let guard = view.upgrade().is_some_and(|v| v.read(cx).kit_guard());
     let delete = flow.delete_data;
@@ -378,19 +386,20 @@ fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, cx: &mut App) -> Sh
     } else {
         "Chats, files, memory, models, connectors and backups stay and keep working."
     });
-    let footer = DialogFooter::new().child(closing_button(&id));
+    let footer = DialogFooter::new().child(closing_button(view, &id));
     let footer = if guard {
         body = body.child(line(
             ids::part(&id, "kit-guard"),
             "Save your recovery kit first. This is the only computer in your account.",
         ));
+        let release = leave(view);
         let view = view.clone();
         footer.child(action(
             &id,
             "save-kit",
             "Save recovery kit",
             move |window, cx| {
-                window.close_dialog(cx);
+                release(window, cx);
                 open(view.clone(), Which::Kit, window, cx);
             },
         ))
@@ -400,7 +409,7 @@ fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, cx: &mut App) -> Sh
     (title, body.into_any_element(), footer)
 }
 
-fn typed(which: &Which, data: &AccountData, parts: &Parts) -> Shown {
+fn typed(which: &Which, view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts) -> Shown {
     let id = which.id();
     let title: SharedString = match which {
         Which::Close => "Close account".into(),
@@ -412,7 +421,7 @@ fn typed(which: &Which, data: &AccountData, parts: &Parts) -> Shown {
             return (
                 title,
                 line(ids::part(&id, "cancelled"), "Nothing was changed."),
-                closing(&id),
+                closing(view, &id),
             )
         }
         Some(true) => {
@@ -421,7 +430,11 @@ fn typed(which: &Which, data: &AccountData, parts: &Parts) -> Shown {
                 (None, Some(why)) => why.clone(),
                 (None, None) => "Done.".to_string(),
             };
-            return (title, line(ids::part(&id, "result"), said), closing(&id));
+            return (
+                title,
+                line(ids::part(&id, "result"), said),
+                closing(view, &id),
+            );
         }
         None => {}
     }
