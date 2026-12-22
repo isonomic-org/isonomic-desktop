@@ -15,6 +15,7 @@
 # An item with no status is pending. A row marked later is drawn dimmed
 # with its "Later" word and does nothing; a row marked not-available is
 # part of version 1 but waits on the engine ("Not available yet").
+# crates/shell/tests/settings_inventory.rs reads this file and checks it.
 
 area: settings
 
@@ -33,14 +34,14 @@ kinds:
 # Treatments every page shares (crates/shell/src/settings/states.rs).
 shared:
   - {id: "settings.{page}.offline", kind: banner, status: built, states: [shown, hidden, engine-reached], on: engine pages}
-  - {id: "settings.{page}.offline.alert", kind: banner, status: built}
-  - {id: "settings.{page}.offline.open-engine", kind: pressable, status: built, states: [opens-engine]}
+  - {id: "settings.{page}.offline.alert", kind: banner, status: built, on: engine pages}
+  - {id: "settings.{page}.offline.open-engine", kind: pressable, status: built, states: [opens-engine], on: engine pages}
   - {id: "settings.{page}.{section}", kind: not-built, status: built, states: [not-available], note: "each section not built yet"}
   - {id: "settings.{page}.{section}.panel", kind: not-built, status: built}
   - {id: "{row}.why", kind: tooltip, status: built, states: [hover, focus], note: "reason on a later or not-available row"}
-  - {id: "{call}.retry", kind: pressable, status: built, states: [failed, retried]}
-  - {kind: state, name: loading, status: built, note: "placeholders keep row titles"}
-  - {kind: state, name: empty, status: built}
+  - {id: "{call}.retry", kind: pressable, states: [failed, retried]}
+  - {kind: state, name: loading, note: "placeholders keep row titles"}
+  - {kind: state, name: empty}
   - {kind: state, name: paused, note: "'Only this device' is on and the row needs the network"}
   - {kind: state, name: undo, note: "a notice with Undo after forgetting or removing"}
 
@@ -254,7 +255,7 @@ screens:
     id: settings.memory
     status: built
     engine: true
-    tabs: {everywhere: kit}
+    tabs: {everywhere: pending}
     sections: [switches, what-isonomic-knows, per-app, data, notes, skills]
     controls:
       - {id: use-memory, kind: switch, states: [not-available]}

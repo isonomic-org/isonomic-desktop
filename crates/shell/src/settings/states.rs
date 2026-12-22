@@ -73,13 +73,10 @@ fn unusable(
     let keywords = [title.clone()];
     let badge_title = title.clone();
     let field = SettingField::render(move |_, _, _| {
-        let badge = StatusBadge::new(ElementId::from(id.clone()), word).tone(Tone::Neutral);
-        ExplainedTooltip::new(
-            ElementId::from(ids::part(&id, "why")),
-            badge,
-            badge_title.clone(),
-        )
-        .off_because(why.clone())
+        let badge = StatusBadge::new("badge", word).tone(Tone::Neutral);
+        let tooltip =
+            ExplainedTooltip::new("tooltip", badge, badge_title.clone()).off_because(why.clone());
+        findable(id.clone(), findable(ids::part(&id, "why"), tooltip))
     });
     SettingItem::new(title, field)
         .disabled(true)
@@ -140,7 +137,13 @@ pub fn offline(key: &str, open_engine: Action) -> impl IntoElement {
         .test_support()
         .w_full()
         .gap_2()
-        .child(Alert::warning(ids::part(&id, "alert"), OFFLINE))
+        .child(
+            ui::div()
+                .id(ids::part(&id, "alert"))
+                .test_support()
+                .w_full()
+                .child(Alert::warning("message", OFFLINE)),
+        )
         .child(
             Button::new(ids::part(&id, "open-engine"))
                 .label(OPEN_ENGINE)
@@ -154,8 +157,19 @@ pub fn offline(key: &str, open_engine: Action) -> impl IntoElement {
 pub fn not_built(id: SharedString) -> impl IntoElement {
     let panel_id = ids::part(&id, "panel");
     ui::div().id(id).test_support().w_full().child(
-        EmptyStatePanel::new(panel_id, EmptyReason::Fresh, NOT_AVAILABLE, NOT_BUILT)
-            .compact(true)
-            .bare(true),
+        ui::div().id(panel_id).test_support().w_full().child(
+            EmptyStatePanel::new("empty", EmptyReason::Fresh, NOT_AVAILABLE, NOT_BUILT)
+                .compact(true)
+                .bare(true),
+        ),
     )
+}
+
+/// `child` under the id `id`, so that checks find it by that id. The
+/// library's badges, alerts and panels are not found by their own ids.
+pub fn findable(id: impl Into<SharedString>, child: impl IntoElement) -> impl IntoElement {
+    ui::div()
+        .id(ElementId::from(id.into()))
+        .test_support()
+        .child(child)
 }

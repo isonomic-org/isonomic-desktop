@@ -7,8 +7,11 @@
 //! the screen. Reading them changes nothing and asks the engine nothing:
 //! every fact is one the window already holds.
 
+use std::rc::Rc;
+
 use isonomic_client::Live;
 use serde_json::{json, Value};
+use ui::component::dialog::Dialog;
 use ui::component::WindowExt as _;
 use ui::{App, Entity, SharedString, Window};
 
@@ -98,11 +101,35 @@ impl AppState {
 }
 
 impl Shell {
-    /// Say that the dialog just opened is `id`, for checks. A dialog not
-    /// named this way is reported as `dialog`. The name is dropped once a
-    /// report finds no dialog open.
-    pub fn name_dialog(&mut self, id: impl Into<SharedString>) {
-        self.dialog.replace(Some(id.into()));
+    /// Open a dialog that checks know as `id`. The name lives as long as
+    /// the dialog: the dialog holds the only strong handle to it, so once
+    /// the dialog is gone the name is too, and a later dialog opened
+    /// without one is reported as `dialog`.
+    pub fn open_named_dialog<F>(
+        &mut self,
+        id: impl Into<SharedString>,
+        window: &mut Window,
+        cx: &mut App,
+        build: F,
+    ) where
+        F: Fn(Dialog, &mut Window, &mut App) -> Dialog + 'static,
+    {
+        let token = Rc::new(());
+        self.dialogs.retain(|(_, alive)| alive.strong_count() > 0);
+        self.dialogs.push((id.into(), Rc::downgrade(&token)));
+        window.open_dialog(cx, move |dialog, window, cx| {
+            let _named = &token;
+            build(dialog, window, cx)
+        });
+    }
+
+    /// The name of the newest named dialog still open.
+    fn dialog_name(&self) -> Option<&SharedString> {
+        self.dialogs
+            .iter()
+            .rev()
+            .find(|(_, alive)| alive.strong_count() > 0)
+            .map(|(id, _)| id)
     }
 
     fn route(&self, cx: &App) -> String {
@@ -157,17 +184,11 @@ impl ReportState for Shell {
     fn report_state(view: &Entity<Self>, window: &mut Window, cx: &mut App) -> AppState {
         let open = window.has_active_dialog(cx);
         let shell = view.read(cx);
-        let dialog = if open {
-            let named = shell.dialog.borrow();
-            Some(
-                named
-                    .as_ref()
-                    .map_or_else(|| "dialog".into(), ToString::to_string),
-            )
-        } else {
-            shell.dialog.replace(None);
-            None
-        };
+        let dialog = open.then(|| {
+            shell
+                .dialog_name()
+                .map_or_else(|| "dialog".into(), ToString::to_string)
+        });
         AppState {
             route: shell.route(cx),
             dialog,

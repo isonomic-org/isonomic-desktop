@@ -144,11 +144,12 @@ pub(super) fn item(
     };
     let about = row.about();
     let field = SettingField::render(move |_, _, _| {
-        StatusBadge::new(
-            ids::part(&ids::section(PAGE, SECTION), "status"),
-            row.status(),
+        let badge = StatusBadge::new("badge", row.status()).tone(row.tone());
+        let id = ids::section(PAGE, SECTION);
+        states::findable(
+            id.clone(),
+            states::findable(ids::part(&id, "status"), badge),
         )
-        .tone(row.tone())
     });
     let item = SettingItem::new(ROW, field).description(about);
     Some(if searched {

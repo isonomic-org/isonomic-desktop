@@ -398,33 +398,3 @@ fn the_kit_row_says_the_engine_is_not_running_and_asks_once_it_is(cx: &mut TestA
         Some(KitRow::Known(KitStatus::default()))
     );
 }
-
-/// Every page and every section of it is listed in the inventory checks
-/// count coverage against, under the id the page carries.
-#[test]
-fn every_page_and_section_is_in_the_inventory() {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../qa/inventory/settings.yaml"
-    );
-    let inventory = std::fs::read_to_string(path).expect("the inventory reads");
-    for page in nav::pages() {
-        let head = format!("\n  {}:\n    id: {}\n", page.key, ids::page(page.key));
-        let at = inventory
-            .find(&head)
-            .unwrap_or_else(|| panic!("{} is not in the inventory", page.key));
-        let rest = &inventory[at + head.len()..];
-        let listed = rest
-            .lines()
-            .find_map(|line| line.trim().strip_prefix("sections: ["))
-            .and_then(|line| line.strip_suffix(']'))
-            .unwrap_or_else(|| panic!("{} lists no sections", page.key));
-        let listed: Vec<&str> = listed.split(", ").collect();
-        let built: Vec<String> = page
-            .sections
-            .iter()
-            .map(|title| shell::settings::pages::slug(title))
-            .collect();
-        assert_eq!(listed, built, "the sections of {}", page.key);
-    }
-}

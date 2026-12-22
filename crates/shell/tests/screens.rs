@@ -275,20 +275,42 @@ fn the_window_reports_its_state_for_checks(cx: &mut TestAppContext) {
     assert_eq!(report(cx).route, "settings/models/installed");
 
     // A dialog the window named, then one it did not.
-    cx.update_window(h.window, |_, window, cx| {
-        window.open_dialog(cx, |dialog, _, _| dialog.title("Remove"));
-        h.shell
-            .update(cx, |shell, _| shell.name_dialog("settings.models.remove"));
-    })
-    .unwrap();
+    let open_named = |cx: &mut TestAppContext| {
+        cx.update_window(h.window, |_, window, cx| {
+            h.shell.update(cx, |shell, cx| {
+                shell.open_named_dialog("settings.models.remove", window, cx, |dialog, _, _| {
+                    dialog.title("Remove")
+                })
+            })
+        })
+        .unwrap()
+    };
+    let close = |cx: &mut TestAppContext| {
+        cx.update_window(h.window, |_, window, cx| window.close_all_dialogs(cx))
+            .unwrap();
+        cx.run_until_parked();
+    };
+    open_named(cx);
     assert_eq!(report(cx).dialog.as_deref(), Some("settings.models.remove"));
-    cx.update_window(h.window, |_, window, cx| window.close_all_dialogs(cx))
-        .unwrap();
-    cx.run_until_parked();
+    close(cx);
     assert_eq!(report(cx).dialog, None);
     cx.update_window(h.window, |_, window, cx| {
         window.open_dialog(cx, |dialog, _, _| dialog.title("Other"));
     })
     .unwrap();
     assert_eq!(report(cx).dialog.as_deref(), Some("dialog"));
+    close(cx);
+
+    // The name goes with its dialog even when no report runs between
+    // the named dialog closing and an unnamed one opening.
+    open_named(cx);
+    close(cx);
+    cx.update_window(h.window, |_, window, cx| {
+        window.open_dialog(cx, |dialog, _, _| dialog.title("Other"));
+    })
+    .unwrap();
+    assert_eq!(report(cx).dialog.as_deref(), Some("dialog"));
+
+    // Reading the state twice gives the same answer.
+    assert_eq!(report(cx), report(cx));
 }
