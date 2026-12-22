@@ -426,6 +426,36 @@ fn the_last_report_mode_chosen_is_the_one_kept(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
+fn a_report_mode_that_cannot_be_saved_shows_what_was_saved(cx: &mut TestAppContext) {
+    let h = open(cx);
+    let capsule = tempfile::tempdir().unwrap();
+    // A file where the settings folder goes: every save is refused.
+    std::fs::write(capsule.path().join("settings"), "").unwrap();
+    let kept = Arc::new(reports::kept::Kept::in_capsule(capsule.path()));
+    h.view
+        .update(cx, |view, cx| view.use_reports(Arc::clone(&kept), cx));
+    cx.run_until_parked();
+    h.view.update(cx, |view, cx| {
+        view.set_report_mode(Mode::Never, cx);
+        view.set_report_mode(Mode::Always, cx);
+    });
+    cx.run_until_parked();
+    let data = h.view.read_with(cx, |view, _| view.privacy_data().clone());
+    assert_eq!(data.report_mode, Some(kept.settings().mode));
+    assert_eq!(data.report_mode, Some(Mode::Ask));
+    assert!(data.report_failed.is_some());
+    // A later choice that is saved leaves no error behind.
+    std::fs::remove_file(capsule.path().join("settings")).unwrap();
+    h.view.update(cx, |view, cx| {
+        view.set_report_mode(Mode::Never, cx);
+    });
+    cx.run_until_parked();
+    let data = h.view.read_with(cx, |view, _| view.privacy_data().clone());
+    assert_eq!(data.report_mode, Some(Mode::Never));
+    assert_eq!(data.report_failed, None);
+}
+
+#[ui::test]
 fn reset_all_before_the_kept_settings_are_read_keeps_none_of_them(cx: &mut TestAppContext) {
     let store = Arc::new(MemorySettings::default());
     store.set(

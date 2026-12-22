@@ -64,6 +64,8 @@ impl Settings {
             return;
         };
         let changes = self.privacy.report_changes;
+        self.privacy.report_reads += 1;
+        let reads = self.privacy.report_reads;
         let saved = self.report_saving.clone();
         let read = cx.background_spawn(async move {
             // After the saves under way, so the mode read is the one saved.
@@ -75,8 +77,12 @@ impl Settings {
         cx.spawn(async move |view, cx| {
             let (pending, settings) = read.await;
             let _ = view.update(cx, |view, cx| {
+                // A later read, or a change made since this one began,
+                // wins over it.
+                if view.privacy.report_reads != reads {
+                    return;
+                }
                 view.privacy.reports = Loaded::Ready(pending);
-                // A change made since the read began wins over it.
                 if view.privacy.report_changes == changes {
                     view.privacy.report_mode = Some(settings.mode);
                 }
@@ -88,13 +94,13 @@ impl Settings {
 
     /// Ask each time, send automatically, or never send. Shown at once,
     /// then saved after the save before it, so the last choice is the one
-    /// kept. Put back, with the reason, when it cannot be saved and no
-    /// later choice was made.
+    /// kept. When the last choice cannot be saved, the reason is shown and
+    /// the mode is read back from what was saved; a choice replaced by a
+    /// later one is not reported.
     pub fn set_report_mode(&mut self, mode: Mode, cx: &mut Context<Self>) {
         let Some(kept) = self.reports.clone() else {
             return;
         };
-        let before = self.privacy.report_mode;
         self.privacy.report_mode = Some(mode);
         self.privacy.report_failed = None;
         self.privacy.report_changes += 1;
@@ -115,11 +121,12 @@ impl Settings {
             let answer = saved.await;
             let _ = view.update(cx, |view, cx| {
                 if let Err(error) = answer {
-                    if view.privacy.report_changes == change {
-                        view.privacy.report_mode = before;
+                    if view.privacy.report_changes != change {
+                        return;
                     }
                     view.privacy.report_failed =
                         Some(format!("The setting couldn\u{2019}t be saved ({error})."));
+                    view.read_reports(cx);
                     cx.notify();
                 }
             });

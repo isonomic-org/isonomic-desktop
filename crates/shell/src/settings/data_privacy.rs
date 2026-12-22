@@ -89,6 +89,9 @@ pub struct PrivacyData {
     /// How many times the report mode was changed: a read or a failed save
     /// from before the latest change does not put an older mode back.
     pub report_changes: u64,
+    /// How many times the kept reports were read: only the latest read's
+    /// list is shown.
+    pub report_reads: u64,
 }
 
 impl PrivacyData {
