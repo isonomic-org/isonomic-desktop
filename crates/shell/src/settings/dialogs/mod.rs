@@ -3,5 +3,7 @@
 
 //! Settings' dialogs, one file each.
 
+pub mod add_connection;
+pub mod add_provider;
 pub mod confirm;
 pub mod logs;

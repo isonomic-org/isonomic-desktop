@@ -1,0 +1,418 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Models and Connectors against the SDK's in-memory engine over the real
+//! client: download, cancel and remove a model; add and remove a provider,
+//! with the engine's refusal shown as written; add a connection by
+//! address, sign in to it with the state following the engine's event,
+//! and remove it.
+//!
+//! As in the Engine page's tests, the engine and client run on their own
+//! Tokio runtime and each call is finished there before GPUI sees it,
+//! since GPUI's test scheduler refuses wakeups from other threads.
+
+extern crate ui as gpui;
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use futures::future::BoxFuture;
+use futures::stream::BoxStream;
+use futures::StreamExt as _;
+use isonomic_app::MemorySettings;
+use isonomic_client::{Client, ClientError, ConnectionStates, Live};
+use isonomic_proto::connections::{AddConnection, Connection, ConnectionState, ConnectionTool};
+use isonomic_proto::identity::KitStatus;
+use isonomic_proto::models::{CatalogueEntry, DownloadProgress};
+use isonomic_proto::providers::{AddProvider, ModelProvider};
+use isonomic_proto::HardwareProfile;
+use isonomic_testkit::{DownloadStep, Gate, TestEngine};
+use shell::logs::LogSource;
+use shell::settings::data::Loaded;
+use shell::settings::dialogs::{add_connection, add_provider};
+use shell::settings::engine::{Answer, SettingsEngine};
+use shell::settings::pages::{connectors, models};
+use shell::settings::Settings;
+use tokio::runtime::{Handle, Runtime};
+use tokio::sync::watch;
+use ui::{
+    px, size, AppContext as _, Bounds, Entity, Point, TestAppContext, WindowBounds, WindowOptions,
+};
+
+/// Calls over the real client, finished on the engine's runtime.
+struct Relayed {
+    client: Client,
+    runtime: Handle,
+    live: watch::Receiver<Live>,
+    changes: watch::Receiver<ConnectionStates>,
+}
+
+fn said(error: ClientError) -> String {
+    shell::workspace::engine::said(error)
+}
+
+impl Relayed {
+    fn call<T, F>(&self, call: impl FnOnce(Client) -> F) -> Answer<T>
+    where
+        T: Send + 'static,
+        F: std::future::Future<Output = Result<T, ClientError>>,
+    {
+        let answer = self
+            .runtime
+            .block_on(call(self.client.clone()))
+            .map_err(said);
+        Box::pin(async move { answer })
+    }
+}
+
+impl LogSource for Relayed {
+    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+
+    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
+        Box::pin(async { Ok(()) })
+    }
+}
+
+impl SettingsEngine for Relayed {
+    fn live(&self) -> watch::Receiver<Live> {
+        self.live.clone()
+    }
+
+    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
+        Box::pin(async { Ok(KitStatus::default()) })
+    }
+
+    fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
+        Box::pin(async { Ok(()) })
+    }
+
+    fn catalogue(&self) -> Answer<Vec<CatalogueEntry>> {
+        self.call(|c| async move { c.models().catalogue().await })
+    }
+
+    /// The events that come within a moment; a download still running
+    /// after that stays open, as the engine's would.
+    fn download(&self, model: &str) -> BoxStream<'static, Result<DownloadProgress, String>> {
+        let (client, model) = (self.client.clone(), model.to_string());
+        let events = self.runtime.block_on(async move {
+            let mut stream = match client.models().download(&model).await {
+                Ok(stream) => stream,
+                Err(error) => return (vec![Err(said(error))], true),
+            };
+            let mut events = Vec::new();
+            loop {
+                match tokio::time::timeout(Duration::from_millis(300), stream.next()).await {
+                    Ok(Some(event)) => {
+                        let ended = event.as_ref().map_or(true, |e| e.outcome.is_some());
+                        events.push(event.map_err(said));
+                        if ended {
+                            return (events, true);
+                        }
+                    }
+                    Ok(None) => return (events, true),
+                    Err(_) => return (events, false),
+                }
+            }
+        });
+        let (events, ended) = events;
+        let shown = futures::stream::iter(events);
+        if ended {
+            shown.boxed()
+        } else {
+            shown.chain(futures::stream::pending()).boxed()
+        }
+    }
+
+    fn cancel_download(&self, model: &str) -> Answer<()> {
+        let model = model.to_string();
+        self.call(|c| async move { c.models().cancel_download(&model).await })
+    }
+
+    fn remove_model(&self, model: &str) -> Answer<()> {
+        let model = model.to_string();
+        self.call(|c| async move { c.models().remove(&model).await })
+    }
+
+    fn profile(&self) -> Answer<HardwareProfile> {
+        self.call(|c| async move { c.profile().await })
+    }
+
+    fn providers(&self) -> Answer<Vec<ModelProvider>> {
+        self.call(|c| async move { c.models().providers().await })
+    }
+
+    fn add_provider(&self, add: AddProvider) -> Answer<ModelProvider> {
+        self.call(|c| async move { c.models().add_provider(add).await })
+    }
+
+    fn remove_provider(&self, id: &str) -> Answer<()> {
+        let id = id.to_string();
+        self.call(|c| async move { c.models().remove_provider(&id).await })
+    }
+
+    fn connections(&self) -> Answer<Vec<Connection>> {
+        self.call(|c| async move { c.connections().list().await })
+    }
+
+    fn connection_changes(&self) -> Option<watch::Receiver<ConnectionStates>> {
+        Some(self.changes.clone())
+    }
+
+    fn add_connection(&self, add: AddConnection) -> Answer<Connection> {
+        self.call(|c| async move { c.connections().add(add).await })
+    }
+
+    fn sign_in(&self, id: &str) -> Answer<String> {
+        let id = id.to_string();
+        self.call(|c| async move { c.connections().sign_in(&id).await.map(|s| s.url) })
+    }
+
+    fn remove_connection(&self, id: &str) -> Answer<()> {
+        let id = id.to_string();
+        self.call(|c| async move { c.connections().remove(&id).await })
+    }
+
+    fn tools(&self, id: &str) -> Answer<Vec<ConnectionTool>> {
+        let id = id.to_string();
+        self.call(|c| async move { c.connections().tools(&id).await })
+    }
+}
+
+struct Harness {
+    engine: TestEngine,
+    client: Client,
+    view: Entity<Settings>,
+    relay: watch::Sender<ConnectionStates>,
+    _live: watch::Sender<Live>,
+    runtime: Runtime,
+}
+
+fn open(cx: &mut TestAppContext, page: &str) -> Harness {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()
+        .unwrap();
+    let engine = TestEngine::new();
+    let client = {
+        let _inside = runtime.enter();
+        engine.client()
+    };
+    let (live_tx, live) = watch::channel(Live {
+        connected: true,
+        ..Live::default()
+    });
+    let (relay, changes) = watch::channel(ConnectionStates::default());
+    let source: Arc<dyn SettingsEngine> = Arc::new(Relayed {
+        client: client.clone(),
+        runtime: runtime.handle().clone(),
+        live,
+        changes,
+    });
+    let (_, view) = cx.update(|cx| {
+        ui::init(cx);
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(Bounds {
+                origin: Point::default(),
+                size: size(px(1376.), px(968.)),
+            })),
+            ..Default::default()
+        };
+        ui::open_window(options, cx, |_, cx| {
+            cx.new(|cx| Settings::new(Arc::new(MemorySettings::default()), Some(source), cx))
+        })
+        .expect("open test window")
+    });
+    assert!(view.update(cx, |view, cx| view.open(page, cx)));
+    cx.run_until_parked();
+    // The page is shown from the next frame; ask as showing it does.
+    view.update(cx, |view, cx| view.refresh(cx));
+    cx.run_until_parked();
+    Harness {
+        engine,
+        client,
+        view,
+        relay,
+        _live: live_tx,
+        runtime,
+    }
+}
+
+impl Harness {
+    fn installed(&self, cx: &mut TestAppContext) -> Vec<String> {
+        self.view.read_with(cx, |view, _| {
+            let data = view.models_data();
+            let installed = data.installed().expect("the catalogue is read");
+            installed.iter().map(|e| e.detail.info.id.clone()).collect()
+        })
+    }
+
+    /// Show the window the connection events the client has seen.
+    fn relay_changes(&self, cx: &mut TestAppContext, want: impl Fn(&ConnectionStates) -> bool) {
+        let mut changes = self.client.connections().changes();
+        let seen = self.runtime.block_on(async {
+            let wait = changes.wait_for(|seen| want(seen));
+            tokio::time::timeout(Duration::from_secs(10), wait)
+                .await
+                .map(|seen| seen.map(|seen| seen.clone()))
+        });
+        let seen = seen.expect("the event came").expect("the client runs");
+        self.relay.send_replace(seen);
+        cx.run_until_parked();
+    }
+}
+
+#[ui::test]
+fn a_model_downloads_cancels_and_is_removed(cx: &mut TestAppContext) {
+    let h = open(cx, models::PAGE);
+    assert_eq!(h.installed(cx), ["chat-small", "embed-small"]);
+    let profile = h.view.read_with(cx, |v, _| v.models_data().profile.clone());
+    assert!(matches!(profile, Loaded::Ready(_)), "{profile:?}");
+
+    // Download to the end: installed, and nothing followed any more.
+    h.engine.models().uninstall("embed-small");
+    h.engine
+        .models()
+        .script_download("embed-small", vec![DownloadStep::Progress(1 << 30)]);
+    h.view.update(cx, |v, cx| v.load_models(cx));
+    cx.run_until_parked();
+    assert_eq!(h.installed(cx), ["chat-small"]);
+    h.view
+        .update(cx, |v, cx| v.download_model("embed-small".into(), cx));
+    cx.run_until_parked();
+    assert!(h.engine.models().installed("embed-small"));
+    assert_eq!(h.installed(cx), ["chat-small", "embed-small"]);
+    assert!(h
+        .view
+        .read_with(cx, |v, _| v.models_data().downloads.is_empty()));
+
+    // A held download shows its progress until Cancel stops it.
+    h.engine.models().uninstall("embed-small");
+    let gate = Gate::new();
+    h.engine.models().script_download(
+        "embed-small",
+        vec![DownloadStep::Progress(1 << 20), DownloadStep::Hold(gate)],
+    );
+    h.view
+        .update(cx, |v, cx| v.download_model("embed-small".into(), cx));
+    cx.run_until_parked();
+    let following = h
+        .view
+        .read_with(cx, |v, _| v.models_data().downloads.clone());
+    assert_eq!(following["embed-small"].received, 1 << 20);
+    h.view
+        .update(cx, |v, cx| v.cancel_download("embed-small".into(), cx));
+    cx.run_until_parked();
+    assert!(h
+        .view
+        .read_with(cx, |v, _| v.models_data().downloads.is_empty()));
+    assert!(!h.engine.models().installed("embed-small"));
+
+    // Remove: the engine forgets the file and the list follows.
+    h.view
+        .update(cx, |v, cx| v.remove_model("chat-small".into(), cx));
+    cx.run_until_parked();
+    assert!(!h.engine.models().installed("chat-small"));
+    assert!(h.installed(cx).is_empty());
+}
+
+#[ui::test]
+fn a_provider_is_added_refused_in_the_engines_words_and_removed(cx: &mut TestAppContext) {
+    let h = open(cx, models::PAGE);
+    let providers = |cx: &mut TestAppContext| {
+        h.view.read_with(cx, |v, _| {
+            v.models_data()
+                .providers
+                .ready()
+                .cloned()
+                .expect("providers read")
+        })
+    };
+    assert!(providers(cx).is_empty());
+
+    let refused = add_provider::call("Lab", 0, "https://lab.example/v1", "").unwrap();
+    let task = h.view.update(cx, |v, cx| v.add_provider(refused, cx));
+    cx.run_until_parked();
+    let answer = cx.foreground_executor().block_test(task);
+    assert_eq!(answer, Err("A provider needs a key.".to_string()));
+
+    let add = add_provider::call("Lab", 0, "https://lab.example/v1", "key-1").unwrap();
+    let task = h.view.update(cx, |v, cx| v.add_provider(add, cx));
+    cx.run_until_parked();
+    assert_eq!(cx.foreground_executor().block_test(task), Ok(()));
+    cx.run_until_parked();
+    let added = providers(cx);
+    assert_eq!(added.len(), 1);
+
+    h.view
+        .update(cx, |v, cx| v.remove_provider(added[0].id.clone(), cx));
+    cx.run_until_parked();
+    assert!(providers(cx).is_empty());
+}
+
+#[ui::test]
+fn a_connection_is_added_signed_in_and_removed(cx: &mut TestAppContext) {
+    let h = open(cx, connectors::PAGE);
+    let list = |cx: &mut TestAppContext| {
+        h.view.read_with(cx, |v, _| {
+            v.connectors_data()
+                .list
+                .ready()
+                .cloned()
+                .expect("connections read")
+        })
+    };
+    assert!(list(cx).is_empty());
+
+    // No token: the engine says it needs a sign-in, which starts at once;
+    // the engine's event brings it to ready.
+    let add = add_connection::call(
+        add_connection::Kind::Address,
+        "https://tools.example/mcp",
+        "",
+    )
+    .unwrap();
+    let task = h
+        .view
+        .update(cx, |v, cx| v.add_connection("custom".into(), add, cx));
+    cx.run_until_parked();
+    assert_eq!(cx.foreground_executor().block_test(task), Ok(()));
+    cx.run_until_parked();
+    let added = list(cx);
+    assert_eq!(added.len(), 1);
+    let id = added[0].id.clone();
+    h.relay_changes(cx, |seen| {
+        seen.get(&id)
+            .is_some_and(|c| c.state == ConnectionState::Ready)
+    });
+    assert_eq!(list(cx)[0].state, ConnectionState::Ready);
+
+    // Its sub-page reads its tools; Remove takes it away and goes back.
+    h.view.update(cx, |v, cx| v.open_connection(id.clone(), cx));
+    cx.run_until_parked();
+    let tools = h
+        .view
+        .read_with(cx, |v, _| v.connectors_data().tools.clone());
+    assert!(
+        matches!(tools, Loaded::Ready(ref t) if t.is_empty()),
+        "{tools:?}"
+    );
+    h.view
+        .update(cx, |v, cx| v.remove_connection(id.clone(), cx));
+    cx.run_until_parked();
+    assert!(list(cx).is_empty());
+    assert!(h
+        .view
+        .read_with(cx, |v, _| v.connectors_data().open.is_none()));
+}
+
+#[test]
+fn a_coming_soon_entry_cannot_be_added() {
+    let soon = shell::connectors::CONNECTORS
+        .iter()
+        .find(|c| !c.available)
+        .expect("one entry is coming soon");
+    assert!(soon.add("").is_none() && soon.add("token").is_none());
+}

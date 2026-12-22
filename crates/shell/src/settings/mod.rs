@@ -13,6 +13,8 @@
 //! (`ISONOMIC_SETTINGS`), until the engine keeps settings itself.
 
 pub mod actions;
+pub mod connectors_ops;
+pub mod data;
 pub mod diagnostics;
 pub mod dialogs;
 pub mod engine;
@@ -20,10 +22,12 @@ pub mod host;
 pub mod icons;
 pub mod ids;
 pub mod model;
+pub mod models_ops;
 pub mod nav;
 pub mod pages;
 pub mod states;
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use isonomic_app::SettingsStore;
@@ -35,6 +39,7 @@ use ui::{
 };
 
 use crate::menubar::LoginToggle;
+use data::{ConnectorsData, ModelsData};
 use engine::SettingsEngine;
 use model::{ModelEvent, SettingsModel};
 use pages::about::AboutInputs;
@@ -62,6 +67,14 @@ pub struct Settings {
     kit: Option<KitRow>,
     /// The kit's status still being asked for; replacing it drops it.
     kit_ask: Option<Task<()>>,
+    /// What Models shows from the engine.
+    models: ModelsData,
+    /// Downloads this window follows, by model id.
+    downloads: HashMap<String, Task<()>>,
+    /// What Connectors shows from the engine.
+    connectors: ConnectorsData,
+    /// Following the connections while Connectors is shown.
+    following: Option<Task<()>>,
     /// Following the engine's reachability.
     _live: Option<Task<()>>,
 }
@@ -94,7 +107,11 @@ impl Settings {
     ) -> Self {
         cx.observe(&model, |_, _, cx| cx.notify()).detach();
         let selection = cx.new(|_| SettingsSelection::new());
-        cx.observe(&selection, |_, _, cx| cx.notify()).detach();
+        cx.observe(&selection, |view, _, cx| {
+            view.page_shown(cx);
+            cx.notify();
+        })
+        .detach();
         let (first, live) = match &engine {
             Some(engine) => {
                 let mut live = engine.live();
@@ -116,6 +133,8 @@ impl Settings {
                                     // and its row says why.
                                     if view.kit.is_some() {
                                         view.refresh(cx);
+                                    } else {
+                                        view.ask_again(cx);
                                     }
                                     cx.notify();
                                 }
@@ -148,6 +167,10 @@ impl Settings {
             about: AboutInputs::default(),
             kit: None,
             kit_ask: None,
+            models: ModelsData::default(),
+            downloads: HashMap::new(),
+            connectors: ConnectorsData::default(),
+            following: None,
             _live: live,
         }
     }
@@ -159,6 +182,34 @@ impl Settings {
             self.follow_kit(engine, cx);
         }
         self.read_login(cx);
+        self.ask_again(cx);
+    }
+
+    /// Read again what the page on show has from the engine.
+    fn ask_again(&mut self, cx: &mut Context<Self>) {
+        self.models.asked = false;
+        self.connectors.asked = false;
+        self.page_shown(cx);
+    }
+
+    /// Ask the engine for what the page on show needs, once each time it
+    /// is shown; stop following what a page that left needs.
+    fn page_shown(&mut self, cx: &mut Context<Self>) {
+        let page = self.page(cx);
+        if page != pages::models::PAGE {
+            self.models.asked = false;
+        }
+        if page != pages::connectors::PAGE {
+            self.stop_following();
+        }
+        if self.engine.is_none() || !self.connected {
+            return;
+        }
+        match page {
+            pages::models::PAGE if !self.models.asked => self.load_models(cx),
+            pages::connectors::PAGE if !self.connectors.asked => self.load_connections(cx),
+            _ => {}
+        }
     }
 
     /// What About shows from the window: updates and the acknowledgements.
@@ -233,6 +284,8 @@ impl Render for Settings {
             ops: self.ops.clone(),
             login: self.login_row.clone(),
             about: self.about.clone(),
+            models: self.models.clone(),
+            connectors: self.connectors.clone(),
         };
         let mut window = SettingsWindow::new(ids::WINDOW).selection(&self.selection);
         for section in nav::SECTIONS {

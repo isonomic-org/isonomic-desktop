@@ -18,6 +18,7 @@ use isonomic_client::Live;
 use isonomic_proto::identity::KitStatus;
 use shell::logs::LogSource;
 use shell::settings::engine::SettingsEngine;
+use shell::settings::pages::connectors::DEVELOPER_TABS;
 use shell::settings::pages::slug;
 use shell::settings::{ids, nav, Settings};
 use tokio::sync::watch;
@@ -27,6 +28,9 @@ use ui::{
     WindowBounds, WindowOptions,
 };
 use yaml_rust2::{Yaml, YamlLoader};
+
+#[path = "support/settings_fake.rs"]
+mod fake;
 
 const STATUSES: &[&str] = &["built", "pending", "kit", "later"];
 
@@ -328,23 +332,30 @@ fn drawn(
                 selection.select_tab(page_ix, tab_ix, cx)
             });
             cx.run_until_parked();
-            cx.update_window(window, |_, window, cx| {
-                window.render_frame(cx);
-                window.render_frame(cx);
-                // An element is drawn when it, or one inside it, is found.
-                for element in window.elements() {
-                    for id in element.path() {
-                        if let ElementId::Name(name) = id {
-                            if name == ids::AREA || name.starts_with("settings.") {
-                                found.insert(name.to_string());
-                            }
-                        }
-                    }
-                }
-            })
-            .unwrap();
+            found.extend(drawn_now(cx, window));
         }
     }
+    found
+}
+
+/// Every id under `settings` drawn now.
+fn drawn_now(cx: &mut TestAppContext, window: AnyWindowHandle) -> BTreeSet<String> {
+    let mut found = BTreeSet::new();
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        window.render_frame(cx);
+        // An element is drawn when it, or one inside it, is found.
+        for element in window.elements() {
+            for id in element.path() {
+                if let ElementId::Name(name) = id {
+                    if name == ids::AREA || name.starts_with("settings.") {
+                        found.insert(name.to_string());
+                    }
+                }
+            }
+        }
+    })
+    .unwrap();
     found
 }
 
@@ -385,6 +396,29 @@ fn every_built_id_is_drawn_and_every_drawn_id_is_listed(cx: &mut TestAppContext)
     let mut drawn = drawn(cx, window, &view);
     let (window, view) = open(cx, None);
     drawn.extend(self::drawn(cx, window, &view));
+    // Models and Connectors with their lists filled, empty, and from an
+    // engine too old to answer; and one connection's sub-page.
+    let (_kept, live) = fake::connected();
+    for lists in [fake::Lists::Filled, fake::Lists::Empty, fake::Lists::Old] {
+        let engine: Arc<dyn SettingsEngine> = Arc::new(fake::Fake {
+            live: live.clone(),
+            lists,
+        });
+        let (window, view) = open(cx, Some(engine));
+        view.update(cx, |view, cx| {
+            view.model().update(cx, |model, cx| {
+                model.set(DEVELOPER_TABS, serde_json::Value::Bool(true), cx)
+            })
+        });
+        drawn.extend(self::drawn(cx, window, &view));
+        if lists == fake::Lists::Filled {
+            view.update(cx, |view, cx| view.open("connectors", cx));
+            drawn_now(cx, window);
+            view.update(cx, |view, cx| view.open_connection("linear".into(), cx));
+            cx.run_until_parked();
+            drawn.extend(drawn_now(cx, window));
+        }
+    }
 
     let items = items();
     let own = own_rows(&inventory());

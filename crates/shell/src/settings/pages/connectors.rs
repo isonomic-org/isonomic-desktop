@@ -1,0 +1,381 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Connectors: what is connected, live from the engine's `connection`
+//! events; the catalogue of services to connect (the window's own copy,
+//! since the engine has none yet, G11); and servers added by hand. Each
+//! connection opens its own sub-page (`connection`). Through
+//! `connections.list`, `add`, `sign_in`, `remove` and `tools`.
+
+use isonomic_proto::connections::{Connection, ConnectionState};
+use ui::base::h_flex;
+use ui::component::button::{Button, ButtonVariants as _};
+use ui::component::setting::{SettingField, SettingItem};
+use ui::component::{Disableable as _, Sizable as _};
+use ui::extra::common::Tone;
+use ui::extra::explained_tooltip::ExplainedTooltip;
+use ui::extra::status_badge::StatusBadge;
+use ui::{div, IntoElement, ParentElement as _, SharedString, Styled as _};
+
+use super::super::dialogs::add_connection::{self, Kind};
+use super::super::{ids, nav, states};
+use super::models::{not_listed, Retry};
+use super::{slug, PageInputs};
+use crate::connectors::{self as catalogue, Access, Connector, Endpoint, CONNECTORS};
+
+pub const PAGE: &str = "connectors";
+pub const FIRST: &str = "connected";
+
+/// The window setting that offers developer tools, local servers among
+/// them (Advanced, "Show developer tabs").
+pub const DEVELOPER_TABS: &str = "advanced.developer_tabs";
+
+/// Why a catalogue entry cannot be connected yet.
+pub const COMING_SOON: &str = "Isonomic is registering with this service.";
+
+const LOAD: Retry = |view, cx| view.load_connections(cx);
+
+/// The id of a connection's row on Connected, or of a part of it.
+pub fn row_id(connection: &str, part: &str) -> SharedString {
+    let row = ids::control(PAGE, &format!("connected.{}", slug(connection)));
+    if part.is_empty() {
+        row
+    } else {
+        ids::part(&row, part)
+    }
+}
+
+/// The id of a catalogue entry's row.
+pub fn entry_id(key: &str) -> SharedString {
+    ids::control(PAGE, &format!("catalog.{}", slug(key)))
+}
+
+/// A connection's state in a word, and how it reads at a glance.
+pub fn state_word(state: ConnectionState) -> (&'static str, Tone) {
+    match state {
+        ConnectionState::Ready => ("Connected", Tone::Success),
+        ConnectionState::Connecting => ("Connecting", Tone::Info),
+        ConnectionState::NeedsSignIn => ("Needs sign-in", Tone::Warning),
+        ConnectionState::Failed => ("Failed", Tone::Danger),
+        _ => ("Unknown", Tone::Neutral),
+    }
+}
+
+/// The rows of the section `title`, or `None` when it is not Connectors'.
+pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
+    let items = match title {
+        "Connected" => connected(inputs),
+        "Catalog" => catalog(inputs),
+        "Custom" => custom(inputs),
+        _ => return None,
+    };
+    Some(items)
+}
+
+fn select_tab(inputs: &PageInputs, tab: usize) -> states::Action {
+    let selection = inputs.selection.clone();
+    std::rc::Rc::new(move |_, cx| {
+        let page = nav::index(PAGE).unwrap_or_default();
+        selection.update(cx, |selection, cx| selection.select_tab(page, tab, cx));
+    })
+}
+
+fn connected(inputs: &PageInputs) -> Vec<SettingItem> {
+    let id = ids::section(PAGE, "Connected");
+    if let Some(item) = not_listed(
+        id.clone(),
+        ("Connectors", "Connected"),
+        &inputs.connectors.list,
+        inputs,
+        LOAD,
+    ) {
+        return vec![item];
+    }
+    let list = inputs.connectors.list.ready().cloned().unwrap_or_default();
+    if list.is_empty() {
+        let browse = select_tab(inputs, 1);
+        return vec![SettingItem::render(move |_, _, _| {
+            let browse = browse.clone();
+            states::findable(
+                id.clone(),
+                ui::base::v_flex()
+                    .w_full()
+                    .gap_2()
+                    .child(states::empty(
+                        ids::part(&id, "empty"),
+                        "Nothing connected yet",
+                        "Connect a service from the catalog.",
+                        None,
+                    ))
+                    .child(
+                        Button::new(ids::control(PAGE, "connected.browse"))
+                            .label("Open Catalog")
+                            .small()
+                            .outline()
+                            .on_click(move |_, window, cx| browse(window, cx)),
+                    ),
+            )
+        })
+        .keywords(["Connected", "Connectors"])];
+    }
+    list.iter()
+        .enumerate()
+        .map(|(ix, connection)| connected_row(ix == 0, connection, inputs))
+        .collect()
+}
+
+fn connected_row(first: bool, connection: &Connection, inputs: &PageInputs) -> SettingItem {
+    let id = connection.id.clone();
+    let (word, tone) = state_word(connection.state);
+    let needs = connection.state == ConnectionState::NeedsSignIn;
+    let signing = inputs.connectors.signing_in.contains(&id);
+    let usable = !inputs.offline;
+    let view = inputs.view.clone();
+    let field = SettingField::render(move |_, _, _| {
+        let sign_in = needs.then(|| {
+            let (view, id) = (view.clone(), id.clone());
+            Button::new(row_id(&id, "sign-in"))
+                .label("Sign in again")
+                .small()
+                .outline()
+                .loading(signing)
+                .disabled(signing || !usable)
+                .on_click(move |_, _, cx| {
+                    let id = id.clone();
+                    let _ = view.update(cx, |view, cx| view.sign_in(id, cx));
+                })
+        });
+        let open = {
+            let (view, id) = (view.clone(), id.clone());
+            Button::new(row_id(&id, ""))
+                .label("Details")
+                .small()
+                .ghost()
+                .on_click(move |_, _, cx| {
+                    let id = id.clone();
+                    let _ = view.update(cx, |view, cx| view.open_connection(id, cx));
+                })
+        };
+        let row = h_flex()
+            .gap_2()
+            .items_center()
+            .child(StatusBadge::new("state", word).tone(tone))
+            .children(sign_in)
+            .child(open);
+        if first {
+            states::findable(ids::section(PAGE, "Connected"), row).into_any_element()
+        } else {
+            row.into_any_element()
+        }
+    });
+    let failed = inputs
+        .connectors
+        .failed
+        .as_ref()
+        .filter(|(failed, _)| *failed == connection.id)
+        .map(|(_, why)| why.clone());
+    let tools = match connection.tools {
+        1 => "1 tool".to_string(),
+        n => format!("{n} tools"),
+    };
+    let description = failed.or_else(|| connection.error.clone()).unwrap_or(tools);
+    SettingItem::new(connection.name.clone(), field)
+        .description(SharedString::from(description))
+        .keywords([
+            connection.name.clone(),
+            "Connected".into(),
+            "Connectors".into(),
+        ])
+}
+
+fn catalog(inputs: &PageInputs) -> Vec<SettingItem> {
+    let mut items = vec![catalog_search(inputs), catalog_filter(inputs)];
+    let sought = inputs.connectors.search.clone();
+    let category = inputs.connectors.category.clone();
+    let tab = catalogue::tabs()
+        .iter()
+        .position(|tab| *tab == category)
+        .unwrap_or(0);
+    let shown: Vec<&'static Connector> = CONNECTORS
+        .iter()
+        .filter(|c| c.endpoint != Endpoint::Typed)
+        .filter(|c| catalogue::listed(c, tab, &sought))
+        .collect();
+    if shown.is_empty() {
+        let id = ids::section(PAGE, "Catalog");
+        items.push(SettingItem::render(move |_, _, _| {
+            states::findable(
+                id.clone(),
+                states::empty(
+                    ids::part(&id, "empty"),
+                    "No match",
+                    "Try other words.",
+                    None,
+                ),
+            )
+        }));
+    }
+    for (ix, connector) in shown.into_iter().enumerate() {
+        items.push(catalog_row(ix == 0, connector, inputs));
+    }
+    items
+}
+
+fn catalog_search(inputs: &PageInputs) -> SettingItem {
+    let (now, view) = (inputs.connectors.search.clone(), inputs.view.clone());
+    SettingItem::new(
+        "Search the catalog",
+        SettingField::input(
+            move |_| SharedString::from(now.clone()),
+            move |typed: SharedString, cx| {
+                let _ = view.update(cx, |view, cx| {
+                    view.filter_connectors(Some(typed.to_string()), None);
+                    cx.notify();
+                });
+            },
+        ),
+    )
+    .keywords(["Catalog", "Connectors"])
+}
+
+fn catalog_filter(inputs: &PageInputs) -> SettingItem {
+    let options = catalogue::tabs()
+        .into_iter()
+        .map(|tab| (SharedString::from(tab), SharedString::from(tab)))
+        .collect();
+    let now = match inputs.connectors.category.as_str() {
+        "" => catalogue::ALL.to_string(),
+        chosen => chosen.to_string(),
+    };
+    let view = inputs.view.clone();
+    SettingItem::new(
+        "Category",
+        SettingField::dropdown(
+            options,
+            move |_| SharedString::from(now.clone()),
+            move |category: SharedString, cx| {
+                let _ = view.update(cx, |view, cx| {
+                    view.filter_connectors(None, Some(category.to_string()));
+                    cx.notify();
+                });
+            },
+        ),
+    )
+}
+
+fn catalog_row(first: bool, connector: &'static Connector, inputs: &PageInputs) -> SettingItem {
+    let connected = inputs.connectors.from_catalogue(connector.key).is_some();
+    let adding = inputs.connectors.adding.contains(connector.key);
+    let usable = inputs.engine.is_some() && !inputs.offline;
+    let view = inputs.view.clone();
+    let field = SettingField::render(move |_, _, _| {
+        let id = entry_id(connector.key);
+        let shown = if connected {
+            StatusBadge::new("connected", "Connected")
+                .tone(Tone::Success)
+                .into_any_element()
+        } else if !connector.available {
+            states::findable(
+                ids::part(&id, "why"),
+                ExplainedTooltip::new(
+                    "why",
+                    StatusBadge::new("coming-soon", "Coming soon"),
+                    "Coming soon",
+                )
+                .off_because(COMING_SOON),
+            )
+            .into_any_element()
+        } else {
+            let view = view.clone();
+            Button::new(ids::part(&id, "connect"))
+                .label("Connect")
+                .small()
+                .outline()
+                .loading(adding)
+                .disabled(adding || !usable)
+                .on_click(move |_, window, cx| connect(connector, view.clone(), window, cx))
+                .into_any_element()
+        };
+        let row = states::findable(id, div().child(shown));
+        if first {
+            states::findable(ids::section(PAGE, "Catalog"), row).into_any_element()
+        } else {
+            row.into_any_element()
+        }
+    });
+    let failed = inputs
+        .connectors
+        .failed
+        .as_ref()
+        .filter(|(key, _)| key == connector.key)
+        .map(|(_, why)| why.clone());
+    SettingItem::new(connector.name, field)
+        .description(SharedString::from(
+            failed.unwrap_or_else(|| connector.about.to_string()),
+        ))
+        .keywords([connector.name, connector.category, "Catalog"])
+}
+
+/// Connect a catalogue entry: ask for its token first where it takes one.
+fn connect(
+    connector: &'static Connector,
+    view: ui::WeakEntity<super::super::Settings>,
+    window: &mut ui::Window,
+    cx: &mut ui::App,
+) {
+    if connector.access == Access::Token {
+        add_connection::open(view, Kind::Token(connector), window, cx);
+        return;
+    }
+    let Some(add) = connector.add("") else {
+        return;
+    };
+    let _ = view.update(cx, |view, cx| {
+        view.add_connection(connector.key.to_string(), add, cx)
+            .detach()
+    });
+}
+
+fn custom(inputs: &PageInputs) -> Vec<SettingItem> {
+    let usable = inputs.engine.is_some() && !inputs.offline;
+    let view = inputs.view.clone();
+    let remote = SettingField::render(move |_, _, _| {
+        let view = view.clone();
+        Button::new(ids::control(PAGE, "custom.add-remote"))
+            .label("Add by address")
+            .small()
+            .outline()
+            .disabled(!usable)
+            .on_click(move |_, window, cx| {
+                add_connection::open(view.clone(), Kind::Address, window, cx)
+            })
+    });
+    let (view, model) = (inputs.view.clone(), inputs.model.clone());
+    let local = SettingItem::render(move |_, _, cx| {
+        let view = view.clone();
+        // Offered only with developer tools on (Advanced).
+        let offered = model.read(cx).flag(DEVELOPER_TABS, false);
+        let button = offered.then(|| {
+            Button::new(ids::control(PAGE, "custom.add-local"))
+                .label("Add a local server")
+                .small()
+                .outline()
+                .disabled(!usable)
+                .on_click(move |_, window, cx| {
+                    add_connection::open(view.clone(), Kind::Local, window, cx)
+                })
+        });
+        div().children(button)
+    });
+    vec![
+        SettingItem::new("Add a server by address", remote)
+            .description("A tool server reached over https, with a token if it needs one.")
+            .keywords(["Custom", "Server", "Connectors"]),
+        local,
+        states::later(
+            ids::control(PAGE, "open-bundle-file"),
+            "Open a bundle file",
+            "Comes in a later version.",
+        ),
+    ]
+}
