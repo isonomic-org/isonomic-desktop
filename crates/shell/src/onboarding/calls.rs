@@ -27,7 +27,7 @@ use crate::workspace::size;
 /// Write the kit's document so that only this person's account can read
 /// it: the file is half of what brings an ID back, and the folder it is
 /// saved in may be shared or synced. A file already there is narrowed too.
-fn write_kit_file(path: &Path, document: &str) -> std::io::Result<()> {
+pub(crate) fn write_kit_file(path: &Path, document: &str) -> std::io::Result<()> {
     use std::io::Write as _;
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create(true).truncate(true);

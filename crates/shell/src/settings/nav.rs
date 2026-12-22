@@ -115,6 +115,10 @@ pub const SECTIONS: &[Section] = &[
                 "user-avatar",
                 &[
                     "Sign in",
+                    "Account",
+                    "Sign-in methods",
+                    "Computers",
+                    "Your data",
                     "Profile",
                     "This computer\u{2019}s identity",
                     "Recovery kit",

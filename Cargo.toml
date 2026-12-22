@@ -30,6 +30,7 @@ isonomic-client = { path = "../isonomic-sdk/crates/client" }
 isonomic-proto = { path = "../isonomic-sdk/crates/proto" }
 isonomic-reports = { path = "../isonomic-sdk/crates/reports" }
 isonomic-testkit = { path = "../isonomic-sdk/crates/testkit" }
+isonomic-words = { path = "../isonomic-sdk/crates/words" }
 # The SDK's contract as checks, run on the real engine by the feature tests.
 isonomic-conformance = { path = "../isonomic-sdk/crates/conformance" }
 # The app platform: the trait every first-party app crate implements.
@@ -53,6 +54,8 @@ grid-formats = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v
 grid-interact = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.15" }
 grid-gpui = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.15" }
 futures = "0.3"
+# This computer's name, shown on Devices & sync.
+gethostname = "1"
 libc = "0.2"
 # Menu bar status item on macOS. Pinned exactly: it drives native APIs.
 tray-icon = { version = "=0.26.1", default-features = false }

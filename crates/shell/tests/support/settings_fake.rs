@@ -9,7 +9,7 @@
 use futures::future::BoxFuture;
 use isonomic_client::Live;
 use isonomic_proto::connections::{Connection, ConnectionTool};
-use isonomic_proto::identity::KitStatus;
+use isonomic_proto::identity::{Identity, KitStatus};
 use isonomic_proto::models::CatalogueEntry;
 use isonomic_proto::permissions::Permissions;
 use isonomic_proto::providers::ModelProvider;
@@ -99,6 +99,14 @@ impl SettingsEngine for Fake {
 
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
         Box::pin(async { Ok(()) })
+    }
+
+    fn identity(&self) -> Answer<Identity> {
+        let made = || Identity {
+            id: "test-id-0001".into(),
+            created: false,
+        };
+        answer(self.lists, made, made())
     }
 
     fn catalogue(&self) -> Answer<Vec<CatalogueEntry>> {
@@ -224,5 +232,56 @@ pub fn sub_pages(
     view.update(cx, |view, cx| view.open_installed_app(APP.into(), cx));
     cx.run_until_parked();
     found.extend(drawn_now(cx, window));
+    found
+}
+
+/// Account signed in through the scripted port: to an account made on a
+/// computer with a fork found on the chain, to a wallet account, and
+/// signed out with sign-in on offer.
+pub fn signed_in() -> Vec<std::sync::Arc<dyn shell::settings::account_port::AccountPort>> {
+    use shell::settings::account_fake::Scripted;
+    use shell::settings::account_port::{AccountKind, ChainStatus};
+    vec![
+        std::sync::Arc::new(Scripted::signed_in_with(
+            AccountKind::Device,
+            ChainStatus::ForkFound,
+        )),
+        std::sync::Arc::new(Scripted::signed_in_with(
+            AccountKind::Wallet,
+            ChainStatus::OnChain,
+        )),
+        std::sync::Arc::new(Scripted::default()),
+    ]
+}
+
+/// Every id drawn with each of Account's dialogs open over `view`.
+pub fn account_dialogs(
+    cx: &mut TestAppContext,
+    window: AnyWindowHandle,
+    view: &Entity<Settings>,
+    drawn_now: fn(&mut TestAppContext, AnyWindowHandle) -> std::collections::BTreeSet<String>,
+) -> std::collections::BTreeSet<String> {
+    use shell::settings::dialogs::account::{open, Which};
+    use ui::component::WindowExt as _;
+    use ui::AppContext as _;
+    let mut found = std::collections::BTreeSet::new();
+    for which in [
+        Which::Kit,
+        Which::Restore,
+        Which::Email,
+        Which::Wallet,
+        Which::SignOut,
+        Which::Close,
+        Which::Remove("test-computer-1".into()),
+    ] {
+        let weak = view.downgrade();
+        cx.update_window(window, |_, window, cx| open(weak, which, window, cx))
+            .unwrap();
+        cx.run_until_parked();
+        found.extend(drawn_now(cx, window));
+        cx.update_window(window, |_, window, cx| window.close_dialog(cx))
+            .unwrap();
+        cx.run_until_parked();
+    }
     found
 }

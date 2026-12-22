@@ -12,9 +12,15 @@
 //! The whole of Settings is offered only behind its switch
 //! (`ISONOMIC_SETTINGS`), until the engine keeps settings itself.
 
+#[cfg(debug_assertions)]
+pub mod account_fake;
+pub mod account_ops;
+pub mod account_port;
+pub mod account_sign_in;
 pub mod actions;
 pub mod connectors_ops;
 pub mod data;
+pub mod data_account;
 pub mod data_privacy;
 pub mod diagnostics;
 pub mod dialogs;
@@ -42,7 +48,9 @@ use ui::{
 };
 
 use crate::menubar::LoginToggle;
+use account_port::AccountPort;
 use data::{ConnectorsData, ModelsData};
+use data_account::AccountData;
 use data_privacy::{InstalledApp, PrivacyData, Shortcut};
 use engine::SettingsEngine;
 use model::{ModelEvent, SettingsModel};
@@ -93,6 +101,14 @@ pub struct Settings {
     reports: Option<Arc<reports::kept::Kept>>,
     /// The last save of the report mode, which the next one waits for.
     report_saving: Option<window_ops::Saving>,
+    /// What Account and Devices & sync show, and Account's dialogs.
+    account: AccountData,
+    /// What account questions are asked of: `Unavailable` in every real
+    /// build until the engine has account calls.
+    account_port: Arc<dyn AccountPort>,
+    /// Redrawing Resend's countdown, and following a wallet.
+    email_tick: Option<Task<()>>,
+    wallet_poll: Option<Task<()>>,
     /// Following the engine's reachability.
     _live: Option<Task<()>>,
 }
@@ -196,8 +212,16 @@ impl Settings {
             shortcut_search: String::new(),
             reports: None,
             report_saving: None,
+            account: AccountData {
+                sign_in: false,
+                ..AccountData::default()
+            },
+            account_port: std::sync::Arc::new(account_port::Unavailable),
+            email_tick: None,
+            wallet_poll: None,
             _live: live,
         }
+        .with_build_port()
     }
 
     /// Ask the engine again for what the pages show from it: each time
@@ -215,7 +239,15 @@ impl Settings {
         self.models.asked = false;
         self.connectors.asked = false;
         self.privacy.asked = false;
+        self.account.asked = false;
         self.page_shown(cx);
+    }
+
+    /// The account port this build answers with.
+    fn with_build_port(mut self) -> Self {
+        self.account_port = account_port::for_this_build();
+        self.account.sign_in = self.account_port.available();
+        self
     }
 
     /// Ask the engine for what the page on show needs, once each time it
@@ -237,6 +269,13 @@ impl Settings {
             if self.engine.is_none() || !self.connected {
                 self.privacy.asked = true;
             }
+        }
+        let account_page = matches!(page, pages::account::PAGE | pages::devices::PAGE);
+        if !account_page {
+            self.account.asked = false;
+        } else if !self.account.asked {
+            // The account port answers with or without the engine.
+            self.load_account(cx);
         }
         if self.engine.is_none() || !self.connected {
             return;
@@ -329,6 +368,8 @@ impl Render for Settings {
             shortcuts: self.shortcuts.clone(),
             shortcut_search: self.shortcut_search.clone(),
             reports_kept: self.reports.is_some(),
+            account: self.account.clone(),
+            kit_guard: self.kit_guard(),
         };
         let mut window = SettingsWindow::new(ids::WINDOW).selection(&self.selection);
         for section in nav::SECTIONS {

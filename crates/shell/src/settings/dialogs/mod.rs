@@ -3,7 +3,9 @@
 
 //! Settings' dialogs, one file each.
 
+pub mod account;
 pub mod add_connection;
 pub mod add_provider;
 pub mod confirm;
 pub mod logs;
+pub mod sign_in;

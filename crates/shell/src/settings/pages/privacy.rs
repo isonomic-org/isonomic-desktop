@@ -42,6 +42,16 @@ pub const COLLECTED: &str = "Which features are used and how often, the app vers
 /// Said under Your account while no account is signed in.
 pub const NO_ACCOUNT: &str = "You are not signed in. Everything you keep stays on this computer.";
 
+/// What is kept where, once signed in.
+pub const KEPT_WHERE: [&str; 3] = [
+    "On this computer only: display name and picture, the names of your computers, chats, \
+     files, memory, provider and connector keys. The recovery kit\u{2019}s words are never stored.",
+    "On the Isonomic chain, in public: the account address, that its keys changed and when, \
+     the public keys, and a linked wallet\u{2019}s address. No name, email, device model or content.",
+    "With Isonomic\u{2019}s sign-in service: the email address and the account address it \
+     points to. Deleted when you close the account.",
+];
+
 /// The control first on the page, for tests.
 pub const FIRST: &str = "summary";
 
@@ -240,6 +250,7 @@ fn clear_approvals(inputs: &PageInputs) -> SettingItem {
 
 fn your_account(inputs: &PageInputs) -> SettingItem {
     let view = inputs.view.clone();
+    let signed_in = inputs.account.signed_in().is_some();
     SettingItem::render(move |_, _, _| {
         let open = go_to(
             &view,
@@ -247,15 +258,19 @@ fn your_account(inputs: &PageInputs) -> SettingItem {
             "Open Account",
             "account",
         );
-        // Signing in needs the engine's account calls (G5), so no one is
-        // signed in yet and the line for that case is all there is.
+        // Signing in needs the engine's account calls (G5); only the
+        // scripted account port signs in until then.
+        let said = if signed_in {
+            v_flex()
+                .gap_1()
+                .children(KEPT_WHERE.map(|line| ui::div().child(line)))
+        } else {
+            v_flex().child(NO_ACCOUNT)
+        };
         v_flex()
             .w_full()
             .gap_2()
-            .child(states::findable(
-                ids::control(PAGE, "your-account"),
-                ui::div().child(NO_ACCOUNT),
-            ))
+            .child(states::findable(ids::control(PAGE, "your-account"), said))
             .child(open)
     })
     .keywords(["Your account", "Account", "Privacy & permissions"])
