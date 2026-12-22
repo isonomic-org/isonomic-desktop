@@ -155,9 +155,7 @@ impl Settings {
         // Compute's kept view, once the kept settings are read.
         cx.subscribe(&model, |view, _, event, cx| {
             if *event == ModelEvent::Loaded {
-                view.compute.shown = false;
-                let page = view.page(cx);
-                view.compute_shown(page, cx);
+                view.compute_loaded(cx);
             }
         })
         .detach();

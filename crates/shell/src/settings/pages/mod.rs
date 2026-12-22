@@ -43,7 +43,7 @@ use std::sync::Arc;
 
 use isonomic_client::Live;
 use ui::component::setting::{SettingGroup, SettingItem, SettingPage, SettingsSelection};
-use ui::{Entity, SharedString, WeakEntity};
+use ui::{Entity, WeakEntity};
 
 use super::compute_ops::ComputeState;
 use super::data::{ConnectorsData, ModelsData};
@@ -269,17 +269,7 @@ fn section_items(
         dictionary::PAGE => dictionary::items(title, inputs),
         storage::PAGE => storage::items(title, inputs),
         backups::PAGE => backups::items(title, inputs),
-        // A section on every tab is searched on its first copy only.
-        compute::PAGE => compute::items(title, inputs).map(|items| {
-            if searched {
-                items
-            } else {
-                items
-                    .into_iter()
-                    .map(|item| item.keywords(Vec::<SharedString>::new()))
-                    .collect()
-            }
-        }),
+        compute::PAGE => compute::items(title, inputs),
         _ => None,
     };
     if let Some(items) = built {

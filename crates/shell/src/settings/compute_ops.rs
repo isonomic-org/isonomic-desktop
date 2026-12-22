@@ -19,6 +19,9 @@ pub struct ComputeState {
     pub selected: Option<String>,
     /// The page is on show and its kept view was chosen for it.
     pub shown: bool,
+    /// The view chosen on arriving, when nothing was kept: a view that
+    /// differs from it was the person's choice.
+    pub arrived: usize,
 }
 
 impl Settings {
@@ -48,24 +51,46 @@ impl Settings {
         let model = self.model.read(cx);
         let kept = model.value(compute::VIEW).and_then(Value::as_str);
         let wanted = compute::remembered(kept, reduce);
+        let kept = kept.and_then(|kept| compute::VIEWS.iter().position(|v| *v == kept));
         let loaded = model.loaded();
         let tab = self.selection.read(cx).tab_ix(ix);
         if !self.compute.shown {
             self.compute.shown = true;
+            self.compute.arrived = wanted;
             if tab != wanted {
                 self.selection
                     .update(cx, |selection, cx| selection.select_tab(ix, wanted, cx));
             }
             return;
         }
-        if tab != wanted && loaded {
-            let view = compute::VIEWS
-                .get(tab)
-                .copied()
-                .unwrap_or(compute::VIEWS[0]);
-            self.model.update(cx, |model, cx| {
-                model.set(compute::VIEW, Value::String(view.into()), cx)
-            });
+        if loaded && tab != kept.unwrap_or(self.compute.arrived) {
+            self.keep_compute_view(tab, cx);
         }
+    }
+
+    /// The kept settings were read. A view picked before that is kept;
+    /// otherwise the kept view is chosen now.
+    pub(super) fn compute_loaded(&mut self, cx: &mut Context<Self>) {
+        let page = self.page(cx);
+        let Some(ix) = nav::index(compute::PAGE) else {
+            return;
+        };
+        let tab = self.selection.read(cx).tab_ix(ix);
+        if page == compute::PAGE && self.compute.shown && tab != self.compute.arrived {
+            self.keep_compute_view(tab, cx);
+            return;
+        }
+        self.compute.shown = false;
+        self.compute_shown(page, cx);
+    }
+
+    fn keep_compute_view(&mut self, tab: usize, cx: &mut Context<Self>) {
+        let view = compute::VIEWS
+            .get(tab)
+            .copied()
+            .unwrap_or(compute::VIEWS[0]);
+        self.model.update(cx, |model, cx| {
+            model.set(compute::VIEW, Value::String(view.into()), cx)
+        });
     }
 }

@@ -179,7 +179,15 @@ pub const SECTIONS: &[Section] = &[
                     true,
                 ),
                 &["Hardware", "Flow", "List"],
-                &[None, Some(0), Some(0), Some(1), Some(2), Some(2), None],
+                &[
+                    Some(0),
+                    Some(0),
+                    Some(0),
+                    Some(1),
+                    Some(2),
+                    Some(2),
+                    Some(0),
+                ],
             ),
             tabbed(
                 page(

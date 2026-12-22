@@ -17,7 +17,7 @@ screens:
     states: [view-kept, list-first-when-motion-is-reduced]
     sections: [devices, this-device, running-here, flow, on-this-device, sharing, inspector]
     controls:
-      - {id: add-device, kind: pressable, status: built, states: [opens-devices]}
+      - {id: add-device, kind: pressable, status: built, states: [opens-devices], note: "on Hardware; Flow's empty state has the same action"}
       - {id: this-device, kind: pressable, status: built, states: [selected]}
       - {id: this-device.badge, kind: value, status: built}
       - {id: memory, kind: value, status: built, states: [no-engine, reading, failed]}
@@ -48,6 +48,6 @@ screens:
       - {id: inspector.size, kind: value, note: "a model picked"}
       - {id: inspector.context, kind: value, note: "a model picked"}
       - {id: inspector.runs-on, kind: value, note: "a model picked"}
-      - {id: inspector.switch-model, kind: pressable, status: built, states: [not-available]}
-      - {id: inspector.move-to, kind: pressable, status: built, states: [not-available]}
+      - {id: inspector.switch-model, kind: value, status: built, states: [not-available]}
+      - {id: inspector.move-to, kind: value, status: built, states: [not-available]}
     later: [keep-free, share-models, battery, host-sandboxes]

@@ -26,8 +26,7 @@ use super::{devices, slug, storage, PageInputs};
 
 pub const PAGE: &str = "compute";
 
-/// The control first on the page's own rows, for tests: Add a device is
-/// on every tab.
+/// The control first on the page's own rows, for tests.
 pub const FIRST: &str = "this-device";
 
 /// The view the person last chose, kept in the window's settings.
@@ -88,7 +87,7 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
         "Devices" => vec![add_device(inputs)],
         "This device" => this_device(inputs),
         "Running here" => running_here(inputs),
-        "Flow" => vec![flow()],
+        "Flow" => vec![flow(inputs)],
         "On this device" => super::compute_list::on_this_device(inputs),
         // G10: the sharing settings are written through `compute.settings`.
         "Sharing" => vec![
@@ -271,11 +270,21 @@ fn chip(entry: &CatalogueEntry, inputs: &PageInputs) -> SettingItem {
         .keywords([name.as_str(), "Running here", "Compute"])
 }
 
-fn flow() -> SettingItem {
+fn flow(inputs: &PageInputs) -> SettingItem {
     let id = ids::control(PAGE, "flow");
+    let selection = inputs.selection.clone();
     tag(
         SettingItem::render(move |_, _, _| {
-            states::empty(id.clone(), "Nothing to show yet", FLOW_EMPTY, None)
+            let selection = selection.clone();
+            let add: states::Action = std::rc::Rc::new(move |_, cx| {
+                selection.update(cx, |selection, cx| selection.select_page_key("devices", cx));
+            });
+            states::empty(
+                id.clone(),
+                "Nothing to show yet",
+                FLOW_EMPTY,
+                Some(("Add a device".into(), add)),
+            )
         }),
         "Flow",
     )
