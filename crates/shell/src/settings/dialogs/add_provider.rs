@@ -49,6 +49,12 @@ pub fn call(name: &str, format: usize, url: &str, key: &str) -> Result<AddProvid
     if !(url.starts_with("https://") || on_this_computer(url)) {
         return Err("The address starts with https://.");
     }
+    // The key goes in its own field, never in the address.
+    let authority = url.split("://").nth(1).unwrap_or_default();
+    let authority = authority.split('/').next().unwrap_or_default();
+    if authority.contains('@') || url.contains('?') || url.contains('#') {
+        return Err("Put the key in its own field, not in the address.");
+    }
     Ok(AddProvider {
         name: name.to_string(),
         key: None,
@@ -229,6 +235,9 @@ mod tests {
         assert!(call("Lab", 0, "http://lab.example/v1", "k").is_err());
         assert!(call("Lab", 0, "http://localhost:8080/v1", "k").is_ok());
         assert!(call("Lab", 0, "http://[::1]:8080/v1", "k").is_ok());
+        assert!(call("Lab", 0, "http://localhost:x@far.example/v1", "k").is_err());
+        assert!(call("Lab", 0, "https://u:k@x.example/v1", "k").is_err());
+        assert!(call("Lab", 0, "https://x.example/v1?key=k", "k").is_err());
         let add = call(" Lab ", 1, "https://x.example/v1 ", " k ").unwrap();
         assert_eq!(add.name, "Lab");
         assert_eq!(add.format, ProviderFormat::Messages);

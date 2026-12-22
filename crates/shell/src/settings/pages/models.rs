@@ -390,8 +390,8 @@ mod tests {
     #[test]
     fn model_rows_have_one_part_per_model() {
         assert_eq!(
-            row_id("installed", "llama-3.2", "remove"),
-            ids::part(&ids::control(PAGE, "installed.llama-3-2"), "remove")
+            row_id("installed", "local-3.2", "remove"),
+            ids::part(&ids::control(PAGE, "installed.local-3-2"), "remove")
         );
     }
 }

@@ -217,6 +217,12 @@ impl ConnectorsData {
                     *known = newer.clone();
                 }
             }
+            // One the events told of while the list was being read.
+            for (id, newer) in &self.seen {
+                if !self.removed.contains(id) && !list.iter().any(|c| &c.id == id) {
+                    list.push(newer.clone());
+                }
+            }
         }
         self.list = Loaded::from(answer);
     }
