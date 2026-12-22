@@ -9,6 +9,8 @@
 //! As text, for pasting, import and export, the list is one entry per
 //! line: the word, then ` = ` and how it sounds when that is given.
 
+use std::collections::HashSet;
+
 use serde_json::{json, Map, Value};
 
 use super::model::SettingsModel;
@@ -109,13 +111,11 @@ pub fn parse_line(line: &str) -> Option<Entry> {
 
 /// Every entry in `text`, one per line, each word once (the first wins).
 pub fn parse_many(text: &str) -> Vec<Entry> {
-    let mut out: Vec<Entry> = Vec::new();
-    for entry in text.lines().filter_map(parse_line) {
-        if !out.iter().any(|kept| same_word(&kept.word, &entry.word)) {
-            out.push(entry);
-        }
-    }
-    out
+    let mut seen = HashSet::new();
+    text.lines()
+        .filter_map(parse_line)
+        .filter(|entry| seen.insert(entry.word.to_lowercase()))
+        .collect()
 }
 
 /// The list as text, one entry per line.
@@ -137,13 +137,14 @@ pub struct Merged {
 
 /// `new` added after `list`, leaving out words the list already has.
 pub fn merge(list: &mut Vec<Entry>, new: Vec<Entry>) -> Merged {
+    let mut seen: HashSet<String> = list.iter().map(|kept| kept.word.to_lowercase()).collect();
     let mut merged = Merged::default();
     for entry in new {
-        if list.iter().any(|kept| same_word(&kept.word, &entry.word)) {
-            merged.skipped += 1;
-        } else {
+        if seen.insert(entry.word.to_lowercase()) {
             list.push(entry);
             merged.added += 1;
+        } else {
+            merged.skipped += 1;
         }
     }
     merged

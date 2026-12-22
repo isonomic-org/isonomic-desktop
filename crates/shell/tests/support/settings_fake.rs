@@ -237,7 +237,9 @@ pub fn data_pages(
     found.extend(drawn_now(cx, window));
     type Open = fn(ui::WeakEntity<Settings>, &mut ui::Window, &mut ui::App);
     let opens: [Open; 3] = [
-        delete_all::open,
+        |view, window, cx| {
+            delete_all::open(view, window, cx);
+        },
         |view, window, cx| dictionary::open_entry(view, None, window, cx),
         dictionary::open_paste,
     ];

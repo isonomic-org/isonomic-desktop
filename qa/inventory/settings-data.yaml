@@ -56,9 +56,9 @@ screens:
       - {id: add, kind: pressable, status: built}
       - {id: paste, kind: pressable, status: built}
       - {id: undo, kind: pressable, status: built, note: "after Remove, until the next change"}
-      - {id: list, kind: list, status: built, states: [empty, no-match]}
+      - {id: list, kind: list, status: built, states: [loading, empty, no-match], note: "loading until the kept settings are read; changes wait for it"}
       - {id: search, kind: field, status: kit, states: [no-match]}
-      - {id: "word-{word}", kind: value, status: built, note: "one row per entry: the word and how it sounds"}
+      - {id: "word-{word}", kind: value, status: built, note: "one row per entry by its place in the list (word-0, word-1): the word and how it sounds"}
       - {id: "word-{word}.edit", kind: pressable, status: built}
       - {id: "word-{word}.remove", kind: pressable, status: built, states: [undo]}
       - {id: entry-dialog, kind: dialog, status: built, states: [add, edit]}
@@ -96,6 +96,7 @@ screens:
       - {id: own-encryption, kind: banner, status: built}
       - {id: delete-all, kind: pressable, status: built, states: [not-available, deleting]}
       - {id: delete-all.failed, kind: banner, note: "the engine's words when it refused"}
+      - {id: delete-all.done, kind: banner, note: "once the engine says everything was deleted"}
       - {id: delete-all-dialog, kind: typed-dialog, status: built}
       - {id: remove-dialog, kind: dialog}
       - {id: remove-dialog.cancel, kind: pressable}

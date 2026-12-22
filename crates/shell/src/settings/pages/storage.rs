@@ -33,6 +33,9 @@ pub const UNUSED_MODELS_PAGE: &str = "storage/unused-models";
 pub const OWN_ENCRYPTION: &str =
     "Isonomic does not encrypt the Capsule itself. The system\u{2019}s disk encryption protects it.";
 
+/// Said once the engine has deleted everything.
+pub const DELETED: &str = "Everything Isonomic kept on this computer was deleted.";
+
 /// The control first on the page, for tests.
 pub const FIRST: &str = "disk";
 
@@ -217,6 +220,7 @@ fn delete_all_row(inputs: &PageInputs) -> SettingItem {
     }
     let (view, busy) = (inputs.view.clone(), storage.deleting);
     let failed = storage.delete_failed.clone();
+    let deleted = storage.deleted;
     let id = ids::control(PAGE, "delete-all");
     let field =
         SettingField::render(move |_, _, _| {
@@ -231,10 +235,15 @@ fn delete_all_row(inputs: &PageInputs) -> SettingItem {
                         .danger()
                         .loading(busy)
                         .disabled(busy)
-                        .on_click(move |_, window, cx| delete_all::open(view.clone(), window, cx)),
+                        .on_click(move |_, window, cx| {
+                            delete_all::open(view.clone(), window, cx);
+                        }),
                 )
                 .children(failed.clone().map(|why| {
                     states::findable(ids::part(&id, "failed"), Alert::error("failed", why))
+                }))
+                .children(deleted.then(|| {
+                    states::findable(ids::part(&id, "done"), Alert::success("done", DELETED))
                 }))
         });
     tag(

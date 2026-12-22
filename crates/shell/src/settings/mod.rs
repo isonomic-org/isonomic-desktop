@@ -392,6 +392,7 @@ impl Render for Settings {
             kit_guard: self.kit_guard(),
             dictionary: DictionaryState {
                 words: dictionary::read(self.model.read(cx)),
+                loaded: self.model.read(cx).loaded(),
                 ..self.dictionary.clone()
             },
             storage: self.storage.clone(),

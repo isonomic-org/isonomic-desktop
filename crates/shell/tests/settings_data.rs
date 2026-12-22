@@ -19,11 +19,13 @@ use isonomic_app::{MemorySettings, SettingsStore};
 use isonomic_client::Live;
 use isonomic_proto::identity::KitStatus;
 use shell::logs::LogSource;
+use shell::settings::dialogs::delete_all;
 use shell::settings::dictionary::{self, Entry};
 use shell::settings::engine::{Answer, SettingsEngine};
 use shell::settings::pages::{backups, dictionary as page, memory, skills, storage};
 use shell::settings::{ids, Settings};
 use tokio::sync::watch;
+use ui::extra::typed_confirm_dialog::ConfirmEvent;
 use ui::test::TestWindowExt as _;
 use ui::{
     px, size, AnyWindowHandle, AppContext as _, Bounds, Entity, Point, SharedString,
@@ -100,7 +102,8 @@ fn the_dictionary_survives_a_restart(cx: &mut TestAppContext) {
             .update(cx, |m, cx| m.set(dictionary::SUGGEST, true.into(), cx));
     });
     cx.run_until_parked();
-    assert!(shows(cx, &h, &ids::control(page::PAGE, "word-capsules")));
+    // Rows are found by their place in the list.
+    assert!(shows(cx, &h, &ids::control(page::PAGE, "word-1")));
 
     let again = open(cx, store, None);
     assert_eq!(words(cx, &again), ["Isonomic = eye so nom ick", "Capsules"]);
@@ -125,7 +128,7 @@ fn remove_has_undo_and_import_adds_only_new_words(cx: &mut TestAppContext) {
     assert!(!shows(cx, &h, &ids::control(page::PAGE, "undo")));
 
     h.view.update(cx, |view, cx| {
-        view.import_done(Ok("TWO\nfour = for\n\n".into()), cx);
+        view.import_done(Ok(dictionary::parse_many("TWO\nfour = for\n\n")), cx);
     });
     assert_eq!(words(cx, &h), ["one", "two", "three", "four = for"]);
     assert!(shows(
@@ -136,8 +139,47 @@ fn remove_has_undo_and_import_adds_only_new_words(cx: &mut TestAppContext) {
     // Search narrows the list.
     h.view
         .update(cx, |view, cx| view.search_dictionary("fo".into(), cx));
-    assert!(shows(cx, &h, &ids::control(page::PAGE, "word-four")));
-    assert!(!shows(cx, &h, &ids::control(page::PAGE, "word-one")));
+    assert!(shows(cx, &h, &ids::control(page::PAGE, "word-3")));
+    assert!(!shows(cx, &h, &ids::control(page::PAGE, "word-0")));
+    // A file that can't be read says why and changes nothing.
+    h.view.update(cx, |view, cx| {
+        view.import_done(Err("The file couldn\u{2019}t be read.".into()), cx)
+    });
+    assert_eq!(words(cx, &h).len(), 4);
+    assert!(shows(
+        cx,
+        &h,
+        &ids::control(page::PAGE, "import-export.said")
+    ));
+}
+
+#[ui::test]
+fn nothing_changes_the_list_before_it_is_read(cx: &mut TestAppContext) {
+    let store = Arc::new(MemorySettings::default());
+    store.set(
+        shell::settings::APP,
+        shell::settings::KEY,
+        serde_json::json!({ dictionary::WORDS: [{"word": "kept"}] }),
+    );
+    let (refused, added) = cx.update(|cx| {
+        ui::init(cx);
+        let (_, view) = ui::open_window(WindowOptions::default(), cx, |_, cx| {
+            cx.new(|cx| Settings::new(store.clone(), None, cx))
+        })
+        .expect("open test window");
+        view.update(cx, |view, cx| {
+            let refused = view.put_word(None, Entry::new("early", ""), cx);
+            let added = view.add_words(vec![Entry::new("early", "")], cx);
+            (refused, added)
+        })
+    });
+    assert_eq!(refused, Err(shell::settings::dictionary_ops::STILL_READING));
+    assert_eq!(added.added, 0);
+    cx.run_until_parked();
+    let kept = store
+        .get(shell::settings::APP, shell::settings::KEY)
+        .unwrap();
+    assert_eq!(dictionary::from_value(&kept[dictionary::WORDS]).len(), 1);
 }
 
 /// An engine that says whether it can delete all data, and counts asks.
@@ -207,9 +249,19 @@ fn delete_all_waits_for_an_engine_that_can(cx: &mut TestAppContext) {
     let (h, asked) = with_engine(cx, true);
     go(cx, &h, storage::PAGE);
     assert!(!shows(cx, &h, &ids::part(&delete, "why")));
-    h.view.update(cx, |view, cx| view.delete_all_data(cx));
-    cx.run_until_parked();
-    assert_eq!(asked.load(Ordering::SeqCst), 1);
+    // Through the typed dialog: Cancel asks nothing, Confirm asks once.
+    for (event, times) in [(ConfirmEvent::Cancel, 0), (ConfirmEvent::Confirm, 1)] {
+        let weak = h.view.downgrade();
+        let typed = cx
+            .update_window(h.window, |_, window, cx| delete_all::open(weak, window, cx))
+            .unwrap();
+        cx.run_until_parked();
+        assert!(shows(cx, &h, &delete_all::id()));
+        typed.update(cx, |_, cx| cx.emit(event));
+        cx.run_until_parked();
+        assert!(!shows(cx, &h, &delete_all::id()), "the dialog closes");
+        assert_eq!(asked.load(Ordering::SeqCst), times);
+    }
     assert!(shows(cx, &h, &ids::part(&delete, "failed")));
 }
 

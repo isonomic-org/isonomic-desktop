@@ -35,6 +35,8 @@ pub struct StorageData {
     /// Delete all data was confirmed and not yet answered.
     pub deleting: bool,
     pub delete_failed: Option<String>,
+    /// The engine said everything was deleted.
+    pub deleted: bool,
 }
 
 /// The disk holding `path`.
@@ -145,12 +147,14 @@ impl Settings {
         };
         self.storage.deleting = true;
         self.storage.delete_failed = None;
+        self.storage.deleted = false;
         cx.notify();
         let delete = engine.delete_all_data();
         cx.spawn(async move |view, cx| {
             let answer = delete.await;
             let _ = view.update(cx, |view, cx| {
                 view.storage.deleting = false;
+                view.storage.deleted = answer.is_ok();
                 view.storage.delete_failed = answer.err();
                 cx.notify();
             });

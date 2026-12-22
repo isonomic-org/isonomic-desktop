@@ -8,7 +8,7 @@
 use ui::component::WindowExt as _;
 use ui::extra::typed_confirm_dialog::{ConfirmEvent, TypedConfirmDialog};
 use ui::{
-    div, App, AppContext as _, InteractiveElement as _, ParentElement as _, SharedString,
+    div, App, AppContext as _, Entity, InteractiveElement as _, ParentElement as _, SharedString,
     TestSupportExt as _, WeakEntity, Window,
 };
 
@@ -29,8 +29,13 @@ pub fn id() -> SharedString {
     ids::control("storage", "delete-all-dialog")
 }
 
-/// Open the typed confirmation over Settings, `view`.
-pub fn open(view: WeakEntity<Settings>, window: &mut Window, cx: &mut App) {
+/// Open the typed confirmation over Settings, `view`. The engine is asked
+/// only when it confirms, which it does only once the word is typed.
+pub fn open(
+    view: WeakEntity<Settings>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Entity<TypedConfirmDialog> {
     let typed = cx.new(|cx| {
         let mut dialog = TypedConfirmDialog::new(
             "Delete all data on this computer",
@@ -55,9 +60,11 @@ pub fn open(view: WeakEntity<Settings>, window: &mut Window, cx: &mut App) {
     })
     .detach();
     let id = id();
+    let shown = typed.clone();
     window.open_dialog(cx, move |dialog, _, _| {
         dialog
             .centered()
-            .child(div().id(id.clone()).test_support().child(typed.clone()))
+            .child(div().id(id.clone()).test_support().child(shown.clone()))
     });
+    typed
 }

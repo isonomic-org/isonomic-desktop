@@ -13,6 +13,9 @@ use ui::{AppContext as _, Context, PathPromptOptions};
 use super::dictionary::{self, Entry, Merged};
 use super::Settings;
 
+/// Said when a change is asked for before the kept list is read.
+pub const STILL_READING: &str = "Your words are still being read. Try again in a moment.";
+
 /// The file Export offers.
 pub const EXPORT_FILE: &str = "Isonomic dictionary.txt";
 
@@ -21,6 +24,9 @@ pub const EXPORT_FILE: &str = "Isonomic dictionary.txt";
 pub struct DictionaryState {
     /// The list as kept, read when Settings is drawn.
     pub words: Vec<Entry>,
+    /// The kept settings have been read: until then the list can't be
+    /// changed, or what was kept would be lost.
+    pub loaded: bool,
     pub search: String,
     /// The last entry removed and its place, while it can be put back.
     pub removed: Option<(usize, Entry)>,
@@ -33,6 +39,11 @@ pub struct DictionaryState {
 impl Settings {
     fn words(&self, cx: &Context<Self>) -> Vec<Entry> {
         dictionary::read(self.model.read(cx))
+    }
+
+    /// Whether the kept list has been read, so a change can't replace it.
+    fn words_read(&self, cx: &Context<Self>) -> bool {
+        self.model.read(cx).loaded()
     }
 
     fn keep_words(&mut self, list: &[Entry], cx: &mut Context<Self>) {
@@ -56,6 +67,9 @@ impl Settings {
         entry: Entry,
         cx: &mut Context<Self>,
     ) -> Result<(), &'static str> {
+        if !self.words_read(cx) {
+            return Err(STILL_READING);
+        }
         let mut list = self.words(cx);
         dictionary::put(&mut list, was.as_deref(), entry)?;
         self.dictionary.removed = None;
@@ -65,6 +79,9 @@ impl Settings {
 
     /// Remove `word`; Undo puts it back where it was.
     pub fn remove_word(&mut self, word: &str, cx: &mut Context<Self>) {
+        if !self.words_read(cx) {
+            return;
+        }
         let mut list = self.words(cx);
         let Some(ix) = list
             .iter()
@@ -94,6 +111,9 @@ impl Settings {
 
     /// Add every entry of `new`, leaving out words already there.
     pub fn add_words(&mut self, new: Vec<Entry>, cx: &mut Context<Self>) -> Merged {
+        if !self.words_read(cx) {
+            return Merged::default();
+        }
         let mut list = self.words(cx);
         let merged = dictionary::merge(&mut list, new);
         self.dictionary.removed = None;
@@ -105,7 +125,7 @@ impl Settings {
 
     /// Ask for a text file in the system's picker and add its entries.
     pub fn import_words(&mut self, cx: &mut Context<Self>) {
-        if self.dictionary.busy {
+        if self.dictionary.busy || !self.words_read(cx) {
             return;
         }
         self.dictionary.busy = true;
@@ -138,26 +158,25 @@ impl Settings {
                 });
                 return;
             };
+            // Read and taken apart off the foreground thread: a long
+            // file never holds up a frame.
             let read = cx
-                .background_spawn(async move { std::fs::read_to_string(&path) })
+                .background_spawn(async move {
+                    std::fs::read_to_string(&path)
+                        .map(|text| dictionary::parse_many(&text))
+                        .map_err(|error| format!("The file couldn\u{2019}t be read ({error})."))
+                })
                 .await;
-            let _ = view.update(cx, |view, cx| {
-                let read =
-                    read.map_err(|error| format!("The file couldn\u{2019}t be read ({error})."));
-                view.import_done(read, cx);
-            });
+            let _ = view.update(cx, |view, cx| view.import_done(read, cx));
         })
         .detach();
     }
 
-    /// Add what a file held, or say why it could not be read.
-    pub fn import_done(&mut self, text: Result<String, String>, cx: &mut Context<Self>) {
+    /// Add the entries a file held, or say why it could not be read.
+    pub fn import_done(&mut self, read: Result<Vec<Entry>, String>, cx: &mut Context<Self>) {
         self.dictionary.busy = false;
-        self.dictionary.said = Some(match text {
-            Ok(text) => {
-                let merged = self.add_words(dictionary::parse_many(&text), cx);
-                imported_words(merged)
-            }
+        self.dictionary.said = Some(match read {
+            Ok(found) => imported_words(self.add_words(found, cx)),
             Err(why) => why,
         });
         cx.notify();
@@ -165,7 +184,7 @@ impl Settings {
 
     /// Ask where in the system's picker and write the list there.
     pub fn export_words(&mut self, cx: &mut Context<Self>) {
-        if self.dictionary.busy {
+        if self.dictionary.busy || !self.words_read(cx) {
             return;
         }
         self.dictionary.busy = true;

@@ -16,7 +16,7 @@ use ui::{IntoElement as _, ParentElement as _, SharedString, Styled as _};
 use super::super::dialogs::dictionary as dialogs;
 use super::super::dictionary::{self, Entry};
 use super::super::{ids, states};
-use super::{slug, PageInputs};
+use super::PageInputs;
 
 pub const PAGE: &str = "dictionary";
 
@@ -70,20 +70,28 @@ fn words(inputs: &PageInputs) -> Vec<SettingItem> {
     let list = &state.words;
     let count = dictionary::count_words(list.len());
     let (add_view, paste_view) = (inputs.view.clone(), inputs.view.clone());
+    // Until the kept list is read a change would replace it.
+    let waiting = !state.loaded;
     let actions = SettingField::render(move |_, _, _| {
         let (add_view, paste_view) = (add_view.clone(), paste_view.clone());
         ui::base::h_flex()
             .gap_2()
-            .child(button(
-                ids::control(PAGE, "add"),
-                "Add a word",
-                move |window, cx| dialogs::open_entry(add_view.clone(), None, window, cx),
-            ))
-            .child(button(
-                ids::control(PAGE, "paste"),
-                "Paste many",
-                move |window, cx| dialogs::open_paste(paste_view.clone(), window, cx),
-            ))
+            .child(
+                button(
+                    ids::control(PAGE, "add"),
+                    "Add a word",
+                    move |window, cx| dialogs::open_entry(add_view.clone(), None, window, cx),
+                )
+                .disabled(waiting),
+            )
+            .child(
+                button(
+                    ids::control(PAGE, "paste"),
+                    "Paste many",
+                    move |window, cx| dialogs::open_paste(paste_view.clone(), window, cx),
+                )
+                .disabled(waiting),
+            )
     });
     let mut items = vec![
         SettingItem::new(
@@ -109,6 +117,13 @@ fn words(inputs: &PageInputs) -> Vec<SettingItem> {
                     let _ = view.update(cx, |view, cx| view.undo_remove_word(cx));
                 }))
         }));
+    }
+    if waiting {
+        let id = ids::control(PAGE, "list");
+        items.push(SettingItem::render(move |_, _, _| {
+            states::loading(id.clone(), "Custom words")
+        }));
+        return items;
     }
     if list.is_empty() {
         let id = ids::control(PAGE, "list");
@@ -143,15 +158,17 @@ fn words(inputs: &PageInputs) -> Vec<SettingItem> {
             states::empty(id.clone(), "No match", "Try other words.", None)
         }));
     }
-    for (ix, (_, entry)) in shown.into_iter().enumerate() {
-        items.push(row(entry, ix == 0, inputs));
+    for (shown_ix, (place, entry)) in shown.into_iter().enumerate() {
+        items.push(row(place, entry, shown_ix == 0, inputs));
     }
     items
 }
 
 /// One entry: its word, how it sounds, Edit and Remove.
-fn row(entry: &Entry, first: bool, inputs: &PageInputs) -> SettingItem {
-    let id = ids::control(PAGE, &format!("word-{}", slug(&entry.word)));
+/// Its id is by its place in the list: two words can read the same in an
+/// id's letters ("C++", "C#").
+fn row(place: usize, entry: &Entry, first: bool, inputs: &PageInputs) -> SettingItem {
+    let id = ids::control(PAGE, &format!("word-{place}"));
     let (edit_view, remove_view) = (inputs.view.clone(), inputs.view.clone());
     let (edited, removed) = (entry.clone(), entry.word.clone());
     let field = SettingField::render(move |_, _, _| {
@@ -181,7 +198,7 @@ fn row(entry: &Entry, first: bool, inputs: &PageInputs) -> SettingItem {
 
 fn import_export(inputs: &PageInputs) -> SettingItem {
     let (import, export) = (inputs.view.clone(), inputs.view.clone());
-    let busy = inputs.dictionary.busy;
+    let busy = inputs.dictionary.busy || !inputs.dictionary.loaded;
     let said = inputs.dictionary.said.clone();
     let field = SettingField::render(move |_, _, _| {
         let (import, export) = (import.clone(), export.clone());
