@@ -40,12 +40,16 @@ impl Settings {
         let Some(engine) = self.engine.clone() else {
             return;
         };
+        self.models.catalogue_ask += 1;
+        let ask = self.models.catalogue_ask;
         let catalogue = engine.catalogue();
         cx.spawn(async move |view, cx| {
             let answer = catalogue.await;
             let _ = view.update(cx, |view, cx| {
-                view.models.catalogue = Loaded::from(answer);
-                cx.notify();
+                if view.models.catalogue_ask == ask {
+                    view.models.catalogue = Loaded::from(answer);
+                    cx.notify();
+                }
             });
         })
         .detach();
@@ -55,12 +59,16 @@ impl Settings {
         let Some(engine) = self.engine.clone() else {
             return;
         };
+        self.models.providers_ask += 1;
+        let ask = self.models.providers_ask;
         let providers = engine.providers();
         cx.spawn(async move |view, cx| {
             let answer = providers.await;
             let _ = view.update(cx, |view, cx| {
-                view.models.providers = Loaded::from(answer);
-                cx.notify();
+                if view.models.providers_ask == ask {
+                    view.models.providers = Loaded::from(answer);
+                    cx.notify();
+                }
             });
         })
         .detach();
@@ -131,24 +139,29 @@ impl Settings {
         self.downloads.insert(model, task);
     }
 
-    /// Stop `model`'s download.
+    /// Stop `model`'s download. Cancel waits for the engine's answer; a
+    /// refusal is shown on the row and the download goes on.
     pub fn cancel_download(&mut self, model: String, cx: &mut Context<Self>) {
         let Some(engine) = self.engine.clone() else {
             return;
         };
+        if !self.models.cancelling.insert(model.clone()) {
+            return;
+        }
+        self.models.cancel_failed = None;
+        cx.notify();
         let cancel = engine.cancel_download(&model);
         cx.spawn(async move |view, cx| {
             let answer = cancel.await;
             let _ = view.update(cx, |view, cx| {
+                view.models.cancelling.remove(&model);
                 match answer {
                     Ok(()) => {
                         view.downloads.remove(&model);
                         view.models.downloads.remove(&model);
                         view.read_catalogue(cx);
                     }
-                    Err(why) => {
-                        view.models.download_failed.insert(model, why);
-                    }
+                    Err(why) => view.models.cancel_failed = Some((model, why)),
                 }
                 cx.notify();
             });

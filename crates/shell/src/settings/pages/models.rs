@@ -271,6 +271,7 @@ pub fn downloading(
         Some(total) => format!("{} of {}", size_words(progress.received), size_words(total)),
         None => size_words(progress.received),
     };
+    let cancelling = data.cancelling.contains(model);
     let model = model.to_string();
     h_flex()
         .gap_2()
@@ -287,6 +288,8 @@ pub fn downloading(
                 .label("Cancel")
                 .small()
                 .outline()
+                .loading(cancelling)
+                .disabled(cancelling)
                 .on_click(move |_, _, cx| {
                     let model = model.clone();
                     let _ = view.update(cx, |view, cx| view.cancel_download(model, cx));

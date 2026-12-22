@@ -60,7 +60,11 @@ pub fn call(kind: Kind, first: &str, token: &str) -> Result<AddConnection, &'sta
                 .strip_prefix("https://")
                 .ok_or("The address starts with https://.")?;
             let host = host.split('/').next().unwrap_or_default();
-            if host.is_empty() || host.contains('@') {
+            if host.is_empty() {
+                return Err("The address names no server.");
+            }
+            // A token goes in its own field, never in the address.
+            if host.contains('@') || first.contains('?') || first.contains('#') {
                 return Err("Put the token in its own field, not in the address.");
             }
             Ok(AddConnection {
@@ -166,6 +170,11 @@ pub fn open(view: WeakEntity<Settings>, kind: Kind, window: &mut Window, cx: &mu
         dialog
             .title(title.clone())
             .centered()
+            // While the engine answers, the dialog stays: its answer
+            // closes this dialog and no other.
+            .keyboard(!busy)
+            .overlay_closable(!busy)
+            .close_button(!busy)
             .child(
                 div()
                     .id(id.clone())
@@ -179,6 +188,7 @@ pub fn open(view: WeakEntity<Settings>, kind: Kind, window: &mut Window, cx: &mu
                     .child(
                         Button::new(ids::part(&id, "cancel"))
                             .label("Cancel")
+                            .disabled(busy)
                             .on_click(|_, window, cx| window.close_dialog(cx)),
                     )
                     .child(
@@ -250,6 +260,8 @@ mod tests {
     fn an_address_is_https_and_never_carries_the_token() {
         assert!(call(Kind::Address, "http://tools.example", "").is_err());
         assert!(call(Kind::Address, "https://me:pw@tools.example", "").is_err());
+        assert!(call(Kind::Address, "https://tools.example/mcp?token=t", "").is_err());
+        assert!(call(Kind::Address, "https://tools.example/mcp#t", "").is_err());
         let add = call(Kind::Address, "https://tools.example/mcp", "t-1").unwrap();
         assert_eq!(add.name, "tools.example");
         assert_eq!(

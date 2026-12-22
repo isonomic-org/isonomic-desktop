@@ -35,7 +35,7 @@ use isonomic_client::Live;
 use ui::component::setting::{Settings as SettingsWindow, SettingsSelection};
 use ui::{
     div, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, SharedString, Styled as _, Task, TestSupportExt as _, Window,
+    ParentElement as _, Render, Styled as _, Task, TestSupportExt as _, Window,
 };
 
 use crate::menubar::LoginToggle;
@@ -229,14 +229,14 @@ impl Settings {
     }
 
     /// Open the page called `key` (one of `nav`'s); false when there is
-    /// none. It shows from the next frame.
+    /// none. The selection moves at once, so what the page needs from the
+    /// engine is asked for at once too.
     pub fn open(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
-        if nav::find(key).is_none() {
+        let Some(ix) = nav::index(key) else {
             return false;
-        }
-        let key = SharedString::from(key.to_string());
+        };
         self.selection
-            .update(cx, |selection, cx| selection.select_page_key(key, cx));
+            .update(cx, |selection, cx| selection.select_page(ix, cx));
         true
     }
 

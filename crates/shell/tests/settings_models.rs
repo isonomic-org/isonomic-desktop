@@ -226,9 +226,7 @@ fn open(cx: &mut TestAppContext, page: &str) -> Harness {
         .expect("open test window")
     });
     assert!(view.update(cx, |view, cx| view.open(page, cx)));
-    cx.run_until_parked();
-    // The page is shown from the next frame; ask as showing it does.
-    view.update(cx, |view, cx| view.refresh(cx));
+    // Opening the page by its key is enough to ask the engine for it.
     cx.run_until_parked();
     Harness {
         engine,
@@ -406,6 +404,9 @@ fn a_connection_is_added_signed_in_and_removed(cx: &mut TestAppContext) {
     assert!(h
         .view
         .read_with(cx, |v, _| v.connectors_data().open.is_none()));
+    // Showing the client's events again does not bring it back.
+    h.relay_changes(cx, |_| true);
+    assert!(list(cx).is_empty());
 }
 
 #[test]

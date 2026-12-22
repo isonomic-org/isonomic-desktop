@@ -63,6 +63,10 @@ impl Progress {
 pub struct ModelsData {
     /// Asked for since the page was last shown.
     pub asked: bool,
+    /// How many times the catalogue and the providers were asked for: an
+    /// answer to an older ask is dropped.
+    pub catalogue_ask: u64,
+    pub providers_ask: u64,
     pub catalogue: Loaded<Vec<CatalogueEntry>>,
     pub providers: Loaded<Vec<ModelProvider>>,
     pub profile: Loaded<HardwareProfile>,
@@ -74,6 +78,10 @@ pub struct ModelsData {
     pub removing: BTreeSet<String>,
     /// The last removal the engine refused: the id and its words.
     pub remove_failed: Option<(String, String)>,
+    /// Downloads whose Cancel is waiting for the engine's answer.
+    pub cancelling: BTreeSet<String>,
+    /// The last Cancel the engine refused: the model and its words.
+    pub cancel_failed: Option<(String, String)>,
     /// What is typed in Available's search.
     pub search: String,
     /// Available's tag filter; empty for every tag.
@@ -136,6 +144,9 @@ impl ModelsData {
 pub struct ConnectorsData {
     /// Asked for since the page was last shown.
     pub asked: bool,
+    /// How many times the list was asked for: an answer to an older ask
+    /// is dropped.
+    pub list_ask: u64,
     pub list: Loaded<Vec<Connection>>,
     /// The connection whose sub-page is open.
     pub open: Option<String>,
@@ -149,6 +160,11 @@ pub struct ConnectorsData {
     pub removing: BTreeSet<String>,
     /// The last action the engine refused: the id or key, and its words.
     pub failed: Option<(String, String)>,
+    /// The engine's `connection` events as last folded in, by id.
+    pub seen: BTreeMap<String, Connection>,
+    /// Connections this window removed: a later event does not bring
+    /// them back.
+    pub removed: BTreeSet<String>,
     /// What is typed in Catalog's search.
     pub search: String,
     /// Catalog's category; empty for every category.
@@ -169,24 +185,84 @@ impl ConnectorsData {
             .find(|c| c.key.as_deref() == Some(key))
     }
 
-    /// Fold what the engine's events say into the list: a connection's
-    /// new state replaces the old, a new one is added.
+    /// Fold what the engine's events say into the list: only the
+    /// connections whose state changed since the last events, never one
+    /// this window removed; a new one is added.
     pub fn fold(&mut self, changes: &BTreeMap<String, Connection>) {
+        let changed: Vec<Connection> = changes
+            .iter()
+            .filter(|(id, c)| self.seen.get(*id) != Some(*c) && !self.removed.contains(*id))
+            .map(|(_, c)| c.clone())
+            .collect();
+        self.seen = changes.clone();
         let Loaded::Ready(list) = &mut self.list else {
             return;
         };
-        for (id, changed) in changes {
-            match list.iter_mut().find(|c| &c.id == id) {
-                Some(known) => *known = changed.clone(),
-                None => list.push(changed.clone()),
+        for changed in changed {
+            match list.iter_mut().find(|c| c.id == changed.id) {
+                Some(known) => *known = changed,
+                None => list.push(changed),
             }
         }
+    }
+
+    /// Take a fresh list, with the states the engine's events have said
+    /// since laid over it (an event is never older than a list).
+    pub fn take_list(&mut self, answer: Result<Vec<Connection>, String>) {
+        let mut answer = answer;
+        if let Ok(list) = &mut answer {
+            list.retain(|c| !self.removed.contains(&c.id));
+            for known in list.iter_mut() {
+                if let Some(newer) = self.seen.get(&known.id) {
+                    *known = newer.clone();
+                }
+            }
+        }
+        self.list = Loaded::from(answer);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use isonomic_proto::connections::ConnectionState;
+
+    fn connection(id: &str, state: &str) -> Connection {
+        serde_json::from_value(serde_json::json!({
+            "id": id, "name": id, "server": {"kind": "remote", "url": "https://t.example"},
+            "state": state,
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_removed_connection_stays_removed_and_old_events_change_nothing() {
+        let mut data = ConnectorsData::default();
+        data.take_list(Ok(vec![connection("a", "ready"), connection("b", "ready")]));
+        let mut events = BTreeMap::new();
+        events.insert("a".to_string(), connection("a", "failed"));
+        data.fold(&events);
+        assert_eq!(data.connection("a").unwrap().state, ConnectionState::Failed);
+        // Removed here, then another connection's event arrives.
+        data.removed.insert("a".into());
+        if let Loaded::Ready(list) = &mut data.list {
+            list.retain(|c| c.id != "a");
+        }
+        events.insert("b".to_string(), connection("b", "connecting"));
+        data.fold(&events);
+        assert!(data.connection("a").is_none());
+        assert_eq!(
+            data.connection("b").unwrap().state,
+            ConnectionState::Connecting
+        );
+        // A list read before the event still shows the event's state.
+        data.take_list(Ok(vec![connection("a", "ready"), connection("b", "ready")]));
+        assert!(data.connection("a").is_none());
+        assert_eq!(
+            data.connection("b").unwrap().state,
+            ConnectionState::Connecting
+        );
+    }
 
     #[test]
     fn progress_is_a_share_only_when_the_size_is_known() {

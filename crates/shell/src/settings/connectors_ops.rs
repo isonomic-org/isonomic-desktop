@@ -58,12 +58,16 @@ impl Settings {
         let Some(engine) = self.engine.clone() else {
             return;
         };
+        self.connectors.list_ask += 1;
+        let ask = self.connectors.list_ask;
         let list = engine.connections();
         cx.spawn(async move |view, cx| {
             let answer = list.await;
             let _ = view.update(cx, |view, cx| {
-                view.connectors.list = Loaded::from(answer);
-                cx.notify();
+                if view.connectors.list_ask == ask {
+                    view.connectors.take_list(answer);
+                    cx.notify();
+                }
             });
         })
         .detach();
@@ -178,6 +182,7 @@ impl Settings {
                 view.connectors.removing.remove(&id);
                 match answer {
                     Ok(()) => {
+                        view.connectors.removed.insert(id.clone());
                         if let Loaded::Ready(list) = &mut view.connectors.list {
                             list.retain(|c| c.id != id);
                         }

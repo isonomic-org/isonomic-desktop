@@ -46,7 +46,7 @@ pub fn call(name: &str, format: usize, url: &str, key: &str) -> Result<AddProvid
     if name.is_empty() {
         return Err("Give the provider a name.");
     }
-    if !(url.starts_with("https://") || url.starts_with("http://")) {
+    if !(url.starts_with("https://") || on_this_computer(url)) {
         return Err("The address starts with https://.");
     }
     Ok(AddProvider {
@@ -60,6 +60,20 @@ pub fn call(name: &str, format: usize, url: &str, key: &str) -> Result<AddProvid
         url: url.to_string(),
         secret: ConnectionSecret::new(key.trim()),
     })
+}
+
+/// A plain http address is taken only for a provider on this computer:
+/// a key never crosses the network unencrypted.
+fn on_this_computer(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("http://") else {
+        return false;
+    };
+    let host = rest.split('/').next().unwrap_or_default();
+    let host = match host.strip_prefix('[') {
+        Some(v6) => v6.split(']').next().unwrap_or_default(),
+        None => host.split(':').next().unwrap_or_default(),
+    };
+    matches!(host, "localhost" | "127.0.0.1" | "::1")
 }
 
 /// Open the dialog over Settings, `view`.
@@ -122,6 +136,11 @@ pub fn open(view: WeakEntity<Settings>, window: &mut Window, cx: &mut App) {
         dialog
             .title("Add a provider")
             .centered()
+            // While the engine answers, the dialog stays: its answer
+            // closes this dialog and no other.
+            .keyboard(!busy)
+            .overlay_closable(!busy)
+            .close_button(!busy)
             .child(
                 div()
                     .id(id.clone())
@@ -134,6 +153,7 @@ pub fn open(view: WeakEntity<Settings>, window: &mut Window, cx: &mut App) {
                     .child(
                         Button::new(ids::part(&id, "cancel"))
                             .label("Cancel")
+                            .disabled(busy)
                             .on_click(|_, window, cx| window.close_dialog(cx)),
                     )
                     .child(
@@ -206,6 +226,9 @@ mod tests {
     fn the_fields_make_the_call_and_say_what_is_missing() {
         assert!(call(" ", 0, "https://x.example", "k").is_err());
         assert!(call("Lab", 0, "x.example", "k").is_err());
+        assert!(call("Lab", 0, "http://lab.example/v1", "k").is_err());
+        assert!(call("Lab", 0, "http://localhost:8080/v1", "k").is_ok());
+        assert!(call("Lab", 0, "http://[::1]:8080/v1", "k").is_ok());
         let add = call(" Lab ", 1, "https://x.example/v1 ", " k ").unwrap();
         assert_eq!(add.name, "Lab");
         assert_eq!(add.format, ProviderFormat::Messages);

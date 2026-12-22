@@ -163,10 +163,16 @@ fn row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> SettingItem 
             row.into_any_element()
         }
     });
-    let description = match inputs.models.download_failed.get(&entry.detail.info.id) {
-        Some(why) => why.clone(),
-        None => about(entry),
-    };
+    let id = &entry.detail.info.id;
+    let cancel_refused = inputs
+        .models
+        .cancel_failed
+        .as_ref()
+        .filter(|(model, _)| model == id)
+        .map(|(_, why)| why.clone());
+    let description = cancel_refused
+        .or_else(|| inputs.models.download_failed.get(id).cloned())
+        .unwrap_or_else(|| about(entry));
     SettingItem::new(name.clone(), field)
         .description(SharedString::from(description))
         .keywords([name, "Available".into(), "Download".into()])

@@ -64,8 +64,8 @@ pub fn provider() -> ModelProvider {
 
 pub fn connection(state: &str) -> Connection {
     serde_json::from_value(json!({
-        "id": "linear", "name": "Linear", "key": "linear",
-        "server": {"kind": "remote", "url": "https://mcp.linear.app/mcp"},
+        "id": "tracker", "name": "Tracker", "key": "tracker",
+        "server": {"kind": "remote", "url": "https://tools.example/mcp"},
         "state": state, "tools": 1,
     }))
     .expect("a connection")

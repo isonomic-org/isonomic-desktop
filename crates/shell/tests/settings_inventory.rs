@@ -414,7 +414,7 @@ fn every_built_id_is_drawn_and_every_drawn_id_is_listed(cx: &mut TestAppContext)
         if lists == fake::Lists::Filled {
             view.update(cx, |view, cx| view.open("connectors", cx));
             drawn_now(cx, window);
-            view.update(cx, |view, cx| view.open_connection("linear".into(), cx));
+            view.update(cx, |view, cx| view.open_connection("tracker".into(), cx));
             cx.run_until_parked();
             drawn.extend(drawn_now(cx, window));
         }
