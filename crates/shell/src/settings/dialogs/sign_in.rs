@@ -1,0 +1,450 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Account's sign-in dialogs: an email and its one-time code, connecting a
+//! wallet, signing out on this computer, and the typed confirmations of
+//! closing the account and removing a computer. Each draws where its flow
+//! stands in the view and goes through the account port.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
+use ui::base::v_flex;
+use ui::component::alert::Alert;
+use ui::component::button::ButtonVariants as _;
+use ui::component::checkbox::Checkbox;
+use ui::component::dialog::DialogFooter;
+use ui::component::input::{Input, InputEvent, InputState};
+use ui::component::{Disableable as _, WindowExt as _};
+use ui::extra::typed_confirm_dialog::{ConfirmEvent, TypedConfirmDialog};
+use ui::extra::verification_code_field::{CodeEvent, VerificationCodeField};
+use ui::{
+    div, App, AppContext as _, Entity, InteractiveElement as _, IntoElement as _,
+    ParentElement as _, SharedString, Styled as _, TestSupportExt as _, WeakEntity, Window,
+};
+
+use super::super::account_port::{EmailSignedIn, WalletStatus, NO_SIGN_IN};
+use super::super::data::Loaded;
+use super::super::data_account::{well_formed, AccountData};
+use super::super::{ids, Settings};
+use super::account::{action, closing, line, on, open, Shown, Which};
+
+/// What these dialogs keep between frames.
+pub struct Parts {
+    email: Entity<InputState>,
+    code: Entity<VerificationCodeField>,
+    typed: Option<Entity<TypedConfirmDialog>>,
+    /// Close account also deletes this computer's data.
+    delete: Arc<AtomicBool>,
+    /// The typed confirmation went ahead, or was backed out of.
+    confirmed: Arc<Mutex<Option<bool>>>,
+    /// What the code field was last told, so it is told once.
+    told: Arc<Mutex<(Option<String>, Option<u32>)>>,
+}
+
+impl Parts {
+    pub fn new(
+        view: &WeakEntity<Settings>,
+        which: &Which,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self {
+        let email = cx.new(|cx| InputState::new(window, cx).placeholder("name@example.com"));
+        // Continue follows what is typed.
+        cx.subscribe(&email, |_, _: &InputEvent, cx| cx.refresh_windows())
+            .detach();
+        let code = cx.new(|cx| VerificationCodeField::new(6, cx).groups(vec![3, 3]));
+        let codes = view.clone();
+        cx.subscribe(&code, move |_, event: &CodeEvent, cx| {
+            let _ = codes.update(cx, |view, cx| match event {
+                CodeEvent::Complete(code) => view.verify_code(code, cx),
+                CodeEvent::Resend => {
+                    let email = view.account().email.as_ref().map(|f| f.email.clone());
+                    if let Some(email) = email {
+                        view.send_code(&email, cx);
+                    }
+                }
+            });
+        })
+        .detach();
+        let (delete, confirmed) = (Arc::new(AtomicBool::new(false)), Arc::new(Mutex::new(None)));
+        let typed = match which {
+            Which::Close => Some(typed_dialog(
+                "Close your account?",
+                "CLOSE",
+                "Close account",
+                CLOSE_SAYS.iter().map(|s| SharedString::from(*s)).collect(),
+                window,
+                cx,
+            )),
+            Which::Remove(_) => Some(typed_dialog(
+                "Remove this computer from your account?",
+                "REMOVE",
+                "Remove",
+                vec!["It leaves the account and can no longer sign in to it.".into()],
+                window,
+                cx,
+            )),
+            _ => None,
+        };
+        if let Some(typed) = &typed {
+            let (view, which) = (view.clone(), which.clone());
+            let (delete, confirmed) = (Arc::clone(&delete), Arc::clone(&confirmed));
+            cx.subscribe(typed, move |_, event: &ConfirmEvent, cx| {
+                let go = *event == ConfirmEvent::Confirm;
+                *confirmed.lock().unwrap() = Some(go);
+                if go {
+                    let _ = view.update(cx, |view, cx| match &which {
+                        Which::Close => view.close_account(delete.load(Ordering::Relaxed), cx),
+                        Which::Remove(id) => view.remove_computer(id.clone(), cx),
+                        _ => {}
+                    });
+                }
+                cx.refresh_windows();
+            })
+            .detach();
+        }
+        Self {
+            email,
+            code,
+            typed,
+            delete,
+            confirmed,
+            told: Arc::default(),
+        }
+    }
+}
+
+/// What Close account lists before it is typed.
+pub const CLOSE_SAYS: [&str; 5] = [
+    "The email address is deleted from the sign-in service and no longer finds the account.",
+    "Every computer is signed out.",
+    "The address and the dates its keys changed stay on the chain. A chain cannot erase them. \
+     They carry no name, no email and no content.",
+    "Data on this computer is not touched unless you choose to delete it below.",
+    "For a wallet account: the wallet keeps its address. Closing ends its use as an Isonomic Account.",
+];
+
+fn typed_dialog(
+    title: &'static str,
+    word: &'static str,
+    action: &'static str,
+    says: Vec<SharedString>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Entity<TypedConfirmDialog> {
+    cx.new(|cx| {
+        let mut dialog = TypedConfirmDialog::new(title, word, action, window, cx);
+        dialog.set_consequences(says, cx);
+        dialog
+    })
+}
+
+/// The body of the dialog `which`.
+pub fn body(
+    which: &Which,
+    view: &WeakEntity<Settings>,
+    data: &AccountData,
+    parts: &Parts,
+    cx: &mut App,
+) -> Shown {
+    match which {
+        Which::Email => email(view, data, parts, cx),
+        Which::Wallet => wallet(view, data),
+        Which::SignOut => sign_out(view, data, cx),
+        _ => typed(which, data, parts),
+    }
+}
+
+/// After signing in, the kit's save is offered when it is not saved.
+fn offer_kit(view: &WeakEntity<Settings>, dialog: &SharedString) -> DialogFooter {
+    let view = view.clone();
+    closing(dialog).child(action(
+        dialog,
+        "save-kit",
+        "Save recovery kit",
+        move |window, cx| {
+            window.close_dialog(cx);
+            open(view.clone(), Which::Kit, window, cx);
+        },
+    ))
+}
+
+fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mut App) -> Shown {
+    let id = Which::Email.id();
+    let title: SharedString = "Sign in with email".into();
+    let Some(flow) = &data.email else {
+        return (
+            title,
+            line(ids::part(&id, "not-available"), NO_SIGN_IN),
+            closing(&id),
+        );
+    };
+    if let Some(done) = flow.done {
+        let said = match done {
+            EmailSignedIn::NewAccount => {
+                "You\u{2019}re signed in. Your account is not on the chain yet."
+            }
+            EmailSignedIn::Joined => "You\u{2019}re signed in. Your other computers were told.",
+        };
+        return (
+            title,
+            line(ids::part(&id, "signed-in"), said),
+            offer_kit(view, &id),
+        );
+    }
+    let mut body = v_flex().gap_3().w_full();
+    if let Some(why) = &flow.error {
+        body = body.child(
+            div()
+                .id(ids::part(&id, "error"))
+                .test_support()
+                .child(Alert::error("alert", why.clone())),
+        );
+    }
+    let Some(_) = flow.sent else {
+        let typed = parts.email.read(cx).value().to_string();
+        let ok = well_formed(&typed);
+        body = body.child(Input::new(&parts.email));
+        let footer = DialogFooter::new().child(closing_button(&id)).child(
+            action(
+                &id,
+                "continue",
+                if flow.error.is_some() {
+                    "Try again"
+                } else {
+                    "Continue"
+                },
+                {
+                    let email = parts.email.clone();
+                    let view = view.clone();
+                    move |_, cx| {
+                        let typed = email.read(cx).value().to_string();
+                        let _ = view.update(cx, |v, cx| v.send_code(&typed, cx));
+                    }
+                },
+            )
+            .primary()
+            .disabled(!ok || flow.busy),
+        );
+        return (title, body.into_any_element(), footer);
+    };
+    // Tell the code field what changed, once each.
+    let resend = flow.resend_in(Instant::now()) as u32;
+    let mut told = parts.told.lock().unwrap();
+    if told.0 != flow.code_error {
+        told.0 = flow.code_error.clone();
+        let error = flow.code_error.clone().map(SharedString::from);
+        parts
+            .code
+            .update(cx, |field, cx| field.set_error(error, cx));
+    }
+    if told.1 != Some(resend) {
+        told.1 = Some(resend);
+        parts
+            .code
+            .update(cx, |field, cx| field.set_resend_in(Some(resend), cx));
+    }
+    parts
+        .code
+        .update(cx, |field, cx| field.set_checking(flow.busy, cx));
+    body = body
+        .child(line(
+            ids::part(&id, "code-sent"),
+            format!("We sent a 6-digit code to {}.", flow.email),
+        ))
+        .child(
+            div()
+                .id(ids::part(&id, "code"))
+                .test_support()
+                .child(parts.code.clone()),
+        );
+    if let Some(why) = &flow.code_error {
+        body = body.child(line(ids::part(&id, "code-error"), why.clone()));
+    }
+    let footer = DialogFooter::new().child(closing_button(&id)).child(action(
+        &id,
+        "different",
+        "Use a different email",
+        on(view, |v, cx| v.email_back(cx)),
+    ));
+    (title, body.into_any_element(), footer)
+}
+
+/// Cancel, which changes nothing.
+fn closing_button(dialog: &SharedString) -> ui::component::button::Button {
+    action(dialog, "cancel", "Cancel", |window, cx| {
+        window.close_dialog(cx)
+    })
+}
+
+fn wallet(view: &WeakEntity<Settings>, data: &AccountData) -> Shown {
+    let id = Which::Wallet.id();
+    let title: SharedString = "Connect a wallet".into();
+    let Some(flow) = &data.wallet else {
+        return (
+            title,
+            line(ids::part(&id, "not-available"), NO_SIGN_IN),
+            closing(&id),
+        );
+    };
+    let again = || {
+        DialogFooter::new().child(closing_button(&id)).child(
+            action(
+                &id,
+                "again",
+                "Try again",
+                on(view, |v, cx| v.start_wallet(cx)),
+            )
+            .primary(),
+        )
+    };
+    let pairing = match &flow.pairing {
+        Loaded::Ready(pairing) => pairing.clone(),
+        Loaded::Waiting => {
+            return (
+                title,
+                line(ids::part(&id, "starting"), "Starting\u{2026}"),
+                closing(&id),
+            );
+        }
+        Loaded::Failed(why) => {
+            return (title, line(ids::part(&id, "failed"), why.clone()), again())
+        }
+    };
+    let (name, said, footer) = match &flow.status {
+        WalletStatus::Waiting => (
+            "waiting",
+            format!(
+                "Open this in your wallet: {pairing}. It will ask you to prove this address is \
+                 yours. Your Isonomic Account will be as safe as this wallet. Whoever controls \
+                 the wallet controls the account."
+            ),
+            DialogFooter::new().child(closing_button(&id)),
+        ),
+        WalletStatus::Declined => ("declined", "You declined in your wallet.".into(), again()),
+        WalletStatus::NoAnswer => ("no-answer", "No answer from the wallet.".into(), again()),
+        WalletStatus::Refused => (
+            "refused",
+            "Your wallet was proved, but could not become your account. Sign in with email, \
+             then link this wallet."
+                .into(),
+            closing(&id),
+        ),
+        WalletStatus::Done(address) => (
+            "done",
+            format!("You\u{2019}re signed in. Your account is {address}."),
+            offer_kit(view, &id),
+        ),
+    };
+    (title, line(ids::part(&id, name), said), footer)
+}
+
+fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, cx: &mut App) -> Shown {
+    let id = Which::SignOut.id();
+    let title: SharedString = "Sign out on this computer".into();
+    let Some(flow) = &data.sign_out else {
+        let said = match (&data.busy, &data.failed) {
+            (Some(_), _) => "Signing out\u{2026}".to_string(),
+            (None, Some(why)) => why.clone(),
+            (None, None) => "This computer is signed out.".to_string(),
+        };
+        return (title, line(ids::part(&id, "result"), said), closing(&id));
+    };
+    let guard = view.upgrade().is_some_and(|v| v.read(cx).kit_guard());
+    let delete = flow.delete_data;
+    let choice = |name: &str, label: &'static str, on_delete: bool| {
+        let view = view.clone();
+        Checkbox::new(ids::part(&id, name))
+            .label(label)
+            .checked(delete == on_delete)
+            .on_click(move |_, _, cx| {
+                let _ = view.update(cx, |v, cx| v.sign_out_deletes(on_delete, cx));
+            })
+    };
+    let mut body = v_flex()
+        .gap_3()
+        .w_full()
+        .child("This computer leaves your account. Your other computers stay signed in.")
+        .child(choice("keep-data", "Keep my data on this computer", false))
+        .child(choice(
+            "delete-data",
+            "Delete all Isonomic data on this computer",
+            true,
+        ));
+    body = body.child(if delete {
+        "Everything Isonomic keeps on this computer is deleted."
+    } else {
+        "Chats, files, memory, models, connectors and backups stay and keep working."
+    });
+    let footer = DialogFooter::new().child(closing_button(&id));
+    let footer = if guard {
+        body = body.child(line(
+            ids::part(&id, "kit-guard"),
+            "Save your recovery kit first. This is the only computer in your account.",
+        ));
+        let view = view.clone();
+        footer.child(action(
+            &id,
+            "save-kit",
+            "Save recovery kit",
+            move |window, cx| {
+                window.close_dialog(cx);
+                open(view.clone(), Which::Kit, window, cx);
+            },
+        ))
+    } else {
+        footer.child(action(&id, "confirm", "Sign out", on(view, |v, cx| v.sign_out(cx))).primary())
+    };
+    (title, body.into_any_element(), footer)
+}
+
+fn typed(which: &Which, data: &AccountData, parts: &Parts) -> Shown {
+    let id = which.id();
+    let title: SharedString = match which {
+        Which::Close => "Close account".into(),
+        _ => "Remove a computer".into(),
+    };
+    let confirmed = *parts.confirmed.lock().unwrap();
+    match confirmed {
+        Some(false) => {
+            return (
+                title,
+                line(ids::part(&id, "cancelled"), "Nothing was changed."),
+                closing(&id),
+            )
+        }
+        Some(true) => {
+            let said = match (&data.busy, &data.failed) {
+                (Some(_), _) => "Working\u{2026}".to_string(),
+                (None, Some(why)) => why.clone(),
+                (None, None) => "Done.".to_string(),
+            };
+            return (title, line(ids::part(&id, "result"), said), closing(&id));
+        }
+        None => {}
+    }
+    let mut body = v_flex().gap_3().w_full();
+    if let Some(typed) = &parts.typed {
+        body = body.child(
+            div()
+                .id(ids::part(&id, "typed"))
+                .test_support()
+                .child(typed.clone()),
+        );
+    }
+    if *which == Which::Close {
+        let delete = Arc::clone(&parts.delete);
+        body = body.child(
+            Checkbox::new(ids::part(&id, "delete-data"))
+                .label("Also delete all Isonomic data on this computer")
+                .checked(delete.load(Ordering::Relaxed))
+                .on_click(move |on, window, _| {
+                    delete.store(*on, Ordering::Relaxed);
+                    window.refresh();
+                }),
+        );
+    }
+    (title, body.into_any_element(), DialogFooter::new())
+}

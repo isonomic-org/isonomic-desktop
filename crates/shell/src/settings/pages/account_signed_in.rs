@@ -1,0 +1,278 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Account's rows when this computer is signed in: the account's address
+//! and where it stands on the chain, its sign-in methods, its computers,
+//! exporting its record, and signing out or closing it. Each comes from
+//! the account port, so none is reached in a build without it.
+
+use std::rc::Rc;
+
+use ui::base::h_flex;
+use ui::component::alert::Alert;
+use ui::component::copy_button::CopyButton;
+use ui::component::setting::{SettingField, SettingItem};
+use ui::extra::common::Tone;
+use ui::extra::explained_tooltip::ExplainedTooltip;
+use ui::extra::status_badge::StatusBadge;
+use ui::{ParentElement as _, SharedString, Styled as _};
+
+use super::super::account_port::{AccountInfo, AccountKind, ChainStatus};
+use super::super::dialogs::{account::Which, confirm};
+use super::super::{ids, states};
+use super::account::{button, day, opens, PAGE};
+use super::PageInputs;
+
+/// Why a wallet account has no Unlink.
+pub const OWN_WALLET: &str =
+    "This account lives at this wallet's address, so it can't be unlinked.";
+
+/// The rows of the signed-in sections; `None` when `title` is not one.
+pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
+    let Some(account) = inputs.account.signed_in().cloned() else {
+        return matches!(
+            title,
+            "Account" | "Sign-in methods" | "Computers" | "Your data"
+        )
+        .then(Vec::new);
+    };
+    Some(match title {
+        "Account" => account_rows(&account),
+        "Sign-in methods" => methods(&account, inputs),
+        "Computers" => vec![computers(&account, inputs)],
+        "Your data" => your_data(inputs),
+        _ => return None,
+    })
+}
+
+fn account_rows(account: &AccountInfo) -> Vec<SettingItem> {
+    let address = account.address.clone();
+    let id = ids::control(PAGE, "address");
+    let address_row = SettingItem::new(
+        "Account address",
+        SettingField::render(move |_, _, _| {
+            h_flex()
+                .gap_2()
+                .child(states::findable(
+                    id.clone(),
+                    ui::div().child(address.clone()),
+                ))
+                .child(
+                    CopyButton::new(ids::part(&id, "copy"))
+                        .value(address.clone())
+                        .tooltip("Copy"),
+                )
+        }),
+    )
+    .keywords(["Account address", "Account"]);
+    let chain = account.chain;
+    let tone = match chain {
+        ChainStatus::OnChain => Tone::Success,
+        ChainStatus::ForkFound => Tone::Danger,
+        ChainStatus::NotOnChainYet | ChainStatus::Checking => Tone::Neutral,
+    };
+    let status = SettingItem::new(
+        "Status",
+        SettingField::render(move |_, _, _| {
+            let badge = StatusBadge::new("badge", chain.words()).tone(tone);
+            let tooltip =
+                ExplainedTooltip::new("tooltip", badge, chain.words()).body(chain.explained());
+            states::findable(ids::control(PAGE, "chain-status"), tooltip)
+        }),
+    )
+    .keywords(["Status", "chain", "Account"]);
+    let kind = match account.kind {
+        AccountKind::Device => "Made on a computer",
+        AccountKind::Wallet => "Wallet account",
+    };
+    let kind_line = format!("{kind}, created {}", day(account.created_at));
+    let kind_row = SettingItem::new(
+        "Kind",
+        SettingField::render(move |_, _, _| {
+            states::findable(
+                ids::control(PAGE, "kind"),
+                ui::div().child(kind_line.clone()),
+            )
+        }),
+    )
+    .keywords(["Kind", "Account"]);
+    let mut rows = Vec::new();
+    if chain == ChainStatus::ForkFound {
+        rows.push(SettingItem::render(move |_, _, _| {
+            states::findable(
+                ids::control(PAGE, "fork-found"),
+                Alert::error("alert", ChainStatus::ForkFound.explained()),
+            )
+        }));
+    }
+    rows.extend([address_row, status, kind_row]);
+    rows
+}
+
+fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
+    let view = inputs.view.clone();
+    let email = match &account.email {
+        Some(address) => {
+            let change = opens(inputs, "email.change", "Change", true, Which::Email);
+            let remove = button(
+                ids::control(PAGE, "email.remove"),
+                "Remove",
+                true,
+                move |window, cx| {
+                    let view = view.clone();
+                    confirm::open(
+                        ids::control(PAGE, "email.remove-dialog"),
+                        "Remove this email?",
+                        "It will no longer find your account.",
+                        "Remove",
+                        Rc::new(move |_, cx| {
+                            let _ = view.update(cx, |view, cx| view.remove_email(cx));
+                        }),
+                        window,
+                        cx,
+                    )
+                },
+            );
+            SettingItem::new(
+                "Email",
+                SettingField::render(move |_, _, _| {
+                    h_flex().gap_2().child(change()).child(remove())
+                }),
+            )
+            .description(SharedString::from(address.clone()))
+        }
+        None => {
+            let add = opens(inputs, "email.add", "Add an email", true, Which::Email);
+            SettingItem::new("Email", SettingField::render(move |_, _, _| add()))
+                .description("No email finds this account.")
+        }
+    };
+    let view = inputs.view.clone();
+    let wallet = match (&account.wallet, account.kind) {
+        (Some(address), AccountKind::Wallet) => SettingItem::new(
+            "Wallet",
+            SettingField::render(|_, _, _| {
+                states::findable(
+                    ids::control(PAGE, "wallet.unlink"),
+                    ui::div().child(OWN_WALLET),
+                )
+            }),
+        )
+        .description(SharedString::from(address.clone())),
+        (Some(address), AccountKind::Device) => {
+            let unlink = button(
+                ids::control(PAGE, "wallet.unlink"),
+                "Unlink",
+                true,
+                move |window, cx| {
+                    let view = view.clone();
+                    confirm::open(
+                        ids::control(PAGE, "wallet.unlink-dialog"),
+                        "Unlink this wallet?",
+                        "It will no longer sign in to your account.",
+                        "Unlink",
+                        Rc::new(move |_, cx| {
+                            let _ = view.update(cx, |view, cx| view.unlink_wallet(cx));
+                        }),
+                        window,
+                        cx,
+                    )
+                },
+            );
+            SettingItem::new("Wallet", SettingField::render(move |_, _, _| unlink()))
+                .description(SharedString::from(address.clone()))
+        }
+        (None, _) => {
+            let link = opens(inputs, "wallet.link", "Link a wallet", true, Which::Wallet);
+            SettingItem::new("Wallet", SettingField::render(move |_, _, _| link())).description(
+                "This links the wallet's address to your account in public, on the chain.",
+            )
+        }
+    };
+    vec![
+        email.keywords(["Email", "Sign-in methods", "Account"]),
+        wallet.keywords(["Wallet", "Sign-in methods", "Account"]),
+    ]
+}
+
+fn computers(account: &AccountInfo, inputs: &PageInputs) -> SettingItem {
+    let selection = inputs.selection.clone();
+    let open = button(
+        ids::control(PAGE, "computers"),
+        "Open Devices & sync",
+        true,
+        move |_, cx| {
+            selection.update(cx, |selection, cx| selection.select_page_key("devices", cx));
+        },
+    );
+    let count = match account.computers {
+        1 => "1 computer in this account".to_string(),
+        n => format!("{n} computers in this account"),
+    };
+    SettingItem::new(count, SettingField::render(move |_, _, _| open())).keywords([
+        "Computers",
+        "devices",
+        "Account",
+    ])
+}
+
+fn your_data(inputs: &PageInputs) -> Vec<SettingItem> {
+    let view = inputs.view.clone();
+    let export = button(
+        ids::control(PAGE, "export"),
+        "Export\u{2026}",
+        inputs.account.busy.is_none(),
+        move |_, cx| {
+            let _ = view.update(cx, |view, cx| view.export_account(cx));
+        },
+    );
+    let said = inputs
+        .account
+        .failed
+        .clone()
+        .or_else(|| inputs.account.exported.clone())
+        .unwrap_or_else(|| {
+            "The account record, its key history and its sign-in methods, as one file. \
+             No chats or files."
+                .into()
+        });
+    let later = |name: &str, title: &'static str| {
+        states::later(ids::control(PAGE, name), title, "Comes in a later version.")
+            .keywords([title, "Account"])
+    };
+    vec![
+        SettingItem::new(
+            "Export account data",
+            SettingField::render(move |_, _, _| export()),
+        )
+        .description(SharedString::from(said))
+        .keywords(["Export account data", "Account"]),
+        later("sign-in-with-isonomic", "Sign in with Isonomic"),
+        later("guardians", "Guardians"),
+        later("verified-status", "Verified status"),
+    ]
+}
+
+/// Sign out and Close account, when signed in.
+pub fn danger_zone(inputs: &PageInputs) -> Vec<SettingItem> {
+    if inputs.account.signed_in().is_none() {
+        return Vec::new();
+    }
+    let idle = inputs.account.busy.is_none();
+    let sign_out = opens(inputs, "sign-out", "Sign out\u{2026}", idle, Which::SignOut);
+    let close = opens(inputs, "close", "Close account\u{2026}", idle, Which::Close);
+    vec![
+        SettingItem::new(
+            "Sign out on this computer",
+            SettingField::render(move |_, _, _| sign_out()),
+        )
+        .description("This computer leaves your account. Your other computers stay signed in.")
+        .keywords(["Sign out", "Danger zone", "Account"]),
+        SettingItem::new(
+            "Close account",
+            SettingField::render(move |_, _, _| close()),
+        )
+        .description("Ends the account on every computer.")
+        .keywords(["Close account", "Danger zone", "Account"]),
+    ]
+}

@@ -1,0 +1,85 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Settings, version 1, continued: Account and Devices & sync. The rules are
+# in settings.yaml; the checks read every file as one. Signed-in rows and
+# the sign-in dialogs are drawn through the scripted account port, since
+# no build has the engine's account calls yet.
+
+screens:
+  account:
+    id: settings.account
+    status: built
+    engine: true
+    rows: own
+    states: [signed-out, signed-in, not-on-the-chain-yet, on-the-chain, checking, fork-found]
+    sections: [sign-in, account, sign-in-methods, computers, your-data, profile, this-computer-s-identity, recovery-kit, danger-zone]
+    controls:
+      - {id: sign-in, kind: value, status: built, note: "the sign-in card, signed out only"}
+      - {id: sign-in.email, kind: pressable, status: built, states: [not-available]}
+      - {id: sign-in.wallet, kind: pressable, status: built, states: [not-available]}
+      - {id: sign-in.note, kind: value, status: built, note: "Sign-in is not available in this build yet"}
+      - {id: display-name, kind: field, status: kit}
+      - {id: picture.choose, kind: pressable, status: built}
+      - {id: local-id, kind: value, status: built, states: [no-engine, loading, known, failed]}
+      - {id: local-id.copy, kind: pressable, status: built}
+      - {id: local-id.retry, kind: pressable, status: built}
+      - {id: recovery-kit, kind: value, status: built, states: [no-engine]}
+      - {id: recovery-kit.status, kind: value, status: built, states: [checking, saved, not-saved, shown-not-confirmed, unknown]}
+      - {id: recovery-kit.save, kind: pressable, status: built}
+      - {id: recovery-kit.restore, kind: pressable, status: built}
+      - {id: no-password-note, kind: banner, status: built}
+      - {id: erase-identity, kind: pressable, status: built, states: [not-available]}
+      - {id: "erase-identity.why", kind: value, status: built}
+      - {id: address, kind: value, status: built}
+      - {id: address.copy, kind: pressable, status: built}
+      - {id: chain-status, kind: value, status: built}
+      - {id: fork-found, kind: banner, status: built}
+      - {id: kind, kind: value, status: built}
+      - {id: email.change, kind: pressable, status: built}
+      - {id: email.remove, kind: pressable, status: built}
+      - {id: email.remove-dialog, kind: dialog}
+      - {id: email.add, kind: pressable, status: built}
+      - {id: wallet.unlink, kind: pressable, status: built, states: [own-wallet-says-why]}
+      - {id: wallet.unlink-dialog, kind: dialog}
+      - {id: wallet.link, kind: pressable, status: built}
+      - {id: computers, kind: pressable, status: built, states: [opens-devices]}
+      - {id: export, kind: pressable, status: built}
+      - {id: sign-out, kind: pressable, status: built}
+      - {id: close, kind: pressable, status: built}
+      - {id: "{row}.why", kind: value, status: built, note: "why a later or not-available row cannot be used"}
+    dialogs:
+      - {id: email-dialog, kind: dialog, status: built, states: [address-invalid, code-sent, code-wrong, code-expired, resend-wait, offline, closed-at-code, new-account, joined]}
+      - {id: "email-dialog.{part}", kind: pressable, status: built, note: "continue, cancel, different, code, code-sent, code-error, error, signed-in, save-kit, close, not-available"}
+      - {id: wallet-dialog, kind: dialog, status: built, states: [declined, no-answer, refused, done]}
+      - {id: "wallet-dialog.{part}", kind: pressable, status: built, note: "starting, waiting, declined, no-answer, refused, done, failed, again, cancel, save-kit, close"}
+      - {id: kit-dialog, kind: dialog, status: built, states: [words-shown, file-saved, ticked, closed-early, refused, engine-too-old]}
+      - {id: "kit-dialog.{part}", kind: pressable, status: built, note: "words, file, file-saved, ticked, done, cancel, leaving, stay, leave, making, refused, saved, close"}
+      - {id: restore-dialog, kind: dialog, status: built, states: [word-not-on-list, checksum-wrong, not-this-kit, replace-unused, refused]}
+      - {id: "restore-dialog.{part}", kind: pressable, status: built, note: "file, file-name, problem, replace-unused, refused, restore, cancel, closed, close"}
+      - {id: sign-out-dialog, kind: dialog, status: built, states: [keep-data, delete-data, kit-guard]}
+      - {id: "sign-out-dialog.{part}", kind: pressable, status: built, note: "keep-data, delete-data, kit-guard, save-kit, confirm, cancel, result, close"}
+      - {id: close-dialog, kind: typed-dialog, status: built}
+      - {id: "close-dialog.{part}", kind: pressable, status: built, note: "typed, delete-data, cancelled, result, close"}
+      - {id: erase-dialog, kind: typed-dialog}
+    later: [make-new-kit, sign-in-with-isonomic, guardians, verified-status]
+
+  devices:
+    id: settings.devices
+    status: built
+    engine: true
+    rows: own
+    sections: [this-computer, computers-in-this-account, other-devices, sync, network, history]
+    controls:
+      - {id: name, kind: value, status: built}
+      - {id: kind, kind: value, status: built}
+      - {id: fingerprint, kind: value, status: built, states: [not-available]}
+      - {id: key-store, kind: value, status: built, states: [not-available]}
+      - {id: computers, kind: list, status: built, note: "the line under this computer's row while not signed in"}
+      - {id: "computers.{computer}", kind: value, status: built, states: [this-computer-badge, waiting-for-chain]}
+      - {id: "computers.{computer}.remove", kind: pressable, status: built, states: [not-available, only-computer-guard]}
+      - {id: remove-dialog, kind: typed-dialog, status: built}
+      - {id: "remove-dialog.{part}", kind: pressable, status: built}
+      - {id: other-devices, kind: list, status: built, states: [empty]}
+      - {id: "{row}.why", kind: value, status: built}
+    later: [allow-connections, add-device, join-another-computer, device-page, sync, network, history]

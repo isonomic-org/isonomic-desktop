@@ -21,7 +21,7 @@
 
 mod art;
 pub mod backend;
-mod calls;
+pub(crate) mod calls;
 mod device;
 pub mod engine;
 mod flow;

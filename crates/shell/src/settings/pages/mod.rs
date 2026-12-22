@@ -12,11 +12,13 @@
 
 pub mod about;
 pub mod account;
+pub mod account_signed_in;
 pub mod advanced;
 pub mod appearance;
 pub mod apps;
 pub mod connection;
 pub mod connectors;
+pub mod devices;
 pub mod engine;
 pub mod general;
 pub mod models;
@@ -37,6 +39,7 @@ use ui::component::setting::{SettingGroup, SettingItem, SettingPage, SettingsSel
 use ui::{Entity, WeakEntity};
 
 use super::data::{ConnectorsData, ModelsData};
+use super::data_account::AccountData;
 use super::data_privacy::{InstalledApp, PrivacyData, Shortcut};
 use super::engine::SettingsEngine;
 use super::icons;
@@ -85,6 +88,10 @@ pub struct PageInputs {
     pub shortcut_search: String,
     /// Whether this window keeps problem reports.
     pub reports_kept: bool,
+    /// What Account and Devices & sync show.
+    pub account: AccountData,
+    /// Signing out must wait until the recovery kit is saved.
+    pub kit_guard: bool,
 }
 
 /// Actions on the engine taken from the Engine page.
@@ -146,6 +153,10 @@ pub fn build(page: &'static Page, inputs: &PageInputs) -> SettingPage {
         };
         for (copy, tab) in shown_on.into_iter().enumerate() {
             let items = section_items(page, title, copy == 0, inputs);
+            if items.is_empty() {
+                // Nothing in this state: Account signed in or out.
+                continue;
+            }
             let group = SettingGroup::new().title(*title).items(items);
             built = built.group(on_tab(page, tab, group));
         }
@@ -179,6 +190,8 @@ pub fn first_id(page: &Page) -> String {
         privacy::PAGE => ids::control(page.key, privacy::FIRST).into(),
         advanced::PAGE => ids::control(page.key, advanced::FIRST).into(),
         apps::PAGE => ids::section(page.key, "Installed").into(),
+        account::PAGE => ids::control(page.key, "local-id").into(),
+        devices::PAGE => ids::control(page.key, devices::FIRST).into(),
         key => ids::section(key, page.sections[0]).into(),
     }
 }
@@ -222,6 +235,8 @@ fn section_items(
         privacy::PAGE => privacy::items(title, inputs),
         apps::PAGE => apps::items(title, inputs),
         advanced::PAGE => advanced::items(title, inputs),
+        account::PAGE => account::items(title, inputs),
+        devices::PAGE => devices::items(title, inputs),
         _ => None,
     };
     if let Some(items) = built {
@@ -234,11 +249,8 @@ fn section_item(
     page: &'static Page,
     title: &'static str,
     searched: bool,
-    inputs: &PageInputs,
+    _inputs: &PageInputs,
 ) -> SettingItem {
-    if let Some(item) = account::item(page.key, title, searched, inputs) {
-        return item;
-    }
     let id = ids::section(page.key, title);
     let item = SettingItem::render(move |_, _, _| states::not_built(id.clone()));
     if searched {

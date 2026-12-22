@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The Settings inventory (`qa/inventory/settings.yaml`, with Keyboard
-//! shortcuts and Notifications in `settings-window.yaml` and the screens
-//! from Privacy & safety on in `settings-system.yaml`), read as YAML,
+//! shortcuts and Notifications in `settings-window.yaml`, Account and
+//! Devices & sync in `settings-account.yaml`, and the screens from
+//! Privacy & safety on in `settings-system.yaml`), read as YAML,
 //! says what Settings draws: every page and section under the id it
 //! carries, every id `settings::ids` builds, and every id marked
 //! `status: built` drawn on the page that holds it.
@@ -35,9 +36,10 @@ mod fake;
 
 const STATUSES: &[&str] = &["built", "pending", "kit", "later"];
 
-const FILES: [&str; 3] = [
+const FILES: [&str; 4] = [
     "settings.yaml",
     "settings-window.yaml",
+    "settings-account.yaml",
     "settings-system.yaml",
 ];
 
@@ -433,6 +435,18 @@ fn every_built_id_is_drawn_and_every_drawn_id_is_listed(cx: &mut TestAppContext)
         if lists != fake::Lists::Empty {
             drawn.extend(fake::sub_pages(cx, window, &view, drawn_now));
         }
+    }
+    // Account signed in through the scripted port, and each of its dialogs.
+    for scripted in fake::signed_in() {
+        let engine: Arc<dyn SettingsEngine> = Arc::new(fake::Fake {
+            live: live.clone(),
+            lists: fake::Lists::Filled,
+        });
+        let (window, view) = open(cx, Some(engine));
+        view.update(cx, |view, cx| view.set_account_port(scripted, cx));
+        cx.run_until_parked();
+        drawn.extend(self::drawn(cx, window, &view));
+        drawn.extend(fake::account_dialogs(cx, window, &view, drawn_now));
     }
 
     let items = items();

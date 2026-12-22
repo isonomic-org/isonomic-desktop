@@ -1,0 +1,393 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Account and Devices & sync. The recovery kit against the SDK's
+//! in-memory engine over the real client: save it (shown once, written to
+//! a file as given, recorded as saved), then restore it, which spends it
+//! and leads straight to saving the new one. Signing in, connecting a
+//! wallet, signing out and closing the account through the scripted
+//! account port, and the disabled sign-in of a build without it. Only the
+//! test engine's public test words and made-up accounts appear here.
+
+extern crate ui as gpui;
+
+use std::sync::Arc;
+
+use futures::future::BoxFuture;
+use isonomic_app::MemorySettings;
+use isonomic_client::{Client, Live};
+use isonomic_proto::identity::{Identity, KitRestore, KitRestored, KitStatus, RecoveryKit};
+use isonomic_testkit::TestEngine;
+use shell::logs::LogSource;
+use shell::settings::account_fake::Scripted;
+use shell::settings::account_port::{AccountPort, EmailSignedIn, Unavailable, WalletStatus};
+use shell::settings::engine::{Answer, SettingsEngine};
+use shell::settings::pages::account::KitRow;
+use shell::settings::Settings;
+use tokio::runtime::{Handle, Runtime};
+use tokio::sync::watch;
+use ui::{
+    px, size, AppContext as _, Bounds, Entity, Point, TestAppContext, WindowBounds, WindowOptions,
+};
+
+struct Relayed {
+    client: Client,
+    runtime: Handle,
+    live: watch::Receiver<Live>,
+}
+
+impl Relayed {
+    fn call<T, F>(&self, call: impl FnOnce(Client) -> F) -> Answer<T>
+    where
+        T: Send + 'static,
+        F: std::future::Future<Output = Result<T, isonomic_client::ClientError>>,
+    {
+        let answer = self
+            .runtime
+            .block_on(call(self.client.clone()))
+            .map_err(shell::workspace::engine::said);
+        Box::pin(async move { answer })
+    }
+}
+
+impl LogSource for Relayed {
+    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+
+    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
+        Box::pin(async { Ok(()) })
+    }
+}
+
+impl SettingsEngine for Relayed {
+    fn live(&self) -> watch::Receiver<Live> {
+        self.live.clone()
+    }
+
+    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
+        self.call(|c| async move { c.kit_status().await })
+    }
+
+    fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
+        Box::pin(async { Ok(()) })
+    }
+
+    fn identity(&self) -> Answer<Identity> {
+        self.call(|c| async move { c.identity().await })
+    }
+
+    fn kit_export(&self) -> Answer<RecoveryKit> {
+        self.call(|c| async move { c.kit_export(true).await })
+    }
+
+    fn kit_saved(&self) -> Answer<()> {
+        self.call(|c| async move { c.kit_saved().await })
+    }
+
+    fn kit_restore(&self, restore: KitRestore) -> Answer<KitRestored> {
+        self.call(|c| async move { c.kit_restore(restore).await })
+    }
+}
+
+struct Harness {
+    view: Entity<Settings>,
+    _engine: TestEngine,
+    _live: watch::Sender<Live>,
+    _runtime: Runtime,
+}
+
+fn open(cx: &mut TestAppContext, port: Arc<dyn AccountPort>) -> Harness {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()
+        .unwrap();
+    let engine = TestEngine::new();
+    let client = {
+        let _inside = runtime.enter();
+        engine.client()
+    };
+    let (live_tx, live) = watch::channel(Live {
+        connected: true,
+        ..Live::default()
+    });
+    let source: Arc<dyn SettingsEngine> = Arc::new(Relayed {
+        client,
+        runtime: runtime.handle().clone(),
+        live,
+    });
+    let (_, view) = cx.update(|cx| {
+        ui::init(cx);
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(Bounds {
+                origin: Point::default(),
+                size: size(px(1376.), px(968.)),
+            })),
+            ..Default::default()
+        };
+        ui::open_window(options, cx, |_, cx| {
+            cx.new(|cx| Settings::new(Arc::new(MemorySettings::default()), Some(source), cx))
+        })
+        .expect("open test window")
+    });
+    view.update(cx, |view, cx| {
+        view.set_account_port(port, cx);
+        view.refresh(cx);
+        view.open("account", cx);
+    });
+    cx.run_until_parked();
+    Harness {
+        view,
+        _engine: engine,
+        _live: live_tx,
+        _runtime: runtime,
+    }
+}
+
+fn kit_row(cx: &mut TestAppContext, h: &Harness) -> Option<KitRow> {
+    h.view.read_with(cx, |view, _| view.kit().cloned())
+}
+
+#[ui::test]
+fn the_kit_is_saved_then_restored_and_its_successor_saved(cx: &mut TestAppContext) {
+    let h = open(cx, Arc::new(Unavailable));
+    let id = h.view.read_with(cx, |v, _| {
+        v.account().identity.ready().map(|i| i.id.clone())
+    });
+    assert!(id.is_some(), "the local ID is read from the engine");
+    assert_eq!(kit_row(cx, &h).unwrap().status(), "Not saved");
+
+    // Save: the words are shown once, the file is the kit as given.
+    h.view.update(cx, |v, cx| v.save_kit(cx));
+    cx.run_until_parked();
+    let words = h
+        .view
+        .read_with(cx, |v, _| v.kit_words().map(<[String]>::to_vec))
+        .unwrap();
+    assert_eq!(words.len(), 24);
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("kit.json");
+    h.view.update(cx, |v, cx| v.save_kit_to(file.clone(), cx));
+    cx.run_until_parked();
+    let saved = std::fs::read_to_string(&file).unwrap();
+    let given = h.view.read_with(cx, |v, _| {
+        v.account()
+            .kit
+            .as_ref()
+            .unwrap()
+            .kit
+            .ready()
+            .unwrap()
+            .kit
+            .clone()
+    });
+    assert_eq!(saved, given);
+    assert!(
+        !saved.contains(&words.join(" ")),
+        "the file never holds the words"
+    );
+
+    // Done waits for the tick, then records the kit as saved.
+    h.view.update(cx, |v, cx| v.finish_kit(cx));
+    cx.run_until_parked();
+    assert!(h.view.read_with(cx, |v, _| v.account().kit.is_some()));
+    h.view.update(cx, |v, cx| {
+        v.tick_kit(true, cx);
+        v.finish_kit(cx);
+    });
+    cx.run_until_parked();
+    assert!(h.view.read_with(cx, |v, _| v.account().kit.is_none()));
+    assert_eq!(kit_row(cx, &h).unwrap().status(), "Saved");
+
+    // Restore: a word off the list is named by position, then the person
+    // is asked before the unused ID is set aside.
+    h.view.update(cx, |v, cx| {
+        v.start_restore(cx);
+        v.use_restore_file(file.clone(), cx);
+    });
+    cx.run_until_parked();
+    let mut typed = words.clone();
+    typed[2] = "notaword".into();
+    h.view
+        .update(cx, |v, cx| v.restore_kit(&typed.join(" "), cx));
+    let problem = h.view.read_with(cx, |v, _| {
+        v.account().restore.as_ref().unwrap().problem.clone()
+    });
+    assert_eq!(problem.as_deref(), Some("Word 3 is not on the list."));
+    let typed = words.join(" ");
+    h.view.update(cx, |v, cx| v.restore_kit(&typed, cx));
+    assert!(h
+        .view
+        .read_with(cx, |v, _| v.account().restore.as_ref().unwrap().confirming));
+    h.view.update(cx, |v, cx| v.restore_kit(&typed, cx));
+    cx.run_until_parked();
+
+    // The old kit is spent: the save step of the new kit follows at once,
+    // with the engine's note as written.
+    let (restored, note) = h.view.read_with(cx, |v, _| {
+        let account = v.account();
+        assert!(account.restore.is_none());
+        let flow = account.kit.as_ref().expect("the new kit's save step");
+        (
+            v.kit_words().map(<[String]>::to_vec).unwrap(),
+            flow.note.clone(),
+        )
+    });
+    assert_ne!(restored, words, "a restore makes new words");
+    assert!(note.is_some_and(|n| !n.is_empty()));
+
+    // The spent kit is refused, in the engine's words.
+    h.view.update(cx, |v, cx| {
+        v.close_kit(cx);
+        v.close_kit(cx);
+        v.start_restore(cx);
+        v.use_restore_file(file.clone(), cx);
+    });
+    cx.run_until_parked();
+    h.view.update(cx, |v, cx| {
+        v.restore_kit(&typed, cx);
+        v.restore_kit(&typed, cx);
+    });
+    cx.run_until_parked();
+    let refused = h.view.read_with(cx, |v, _| {
+        v.account().restore.as_ref().unwrap().refused.clone()
+    });
+    assert!(refused.is_some_and(|why| why.contains("Nothing was changed")));
+}
+
+#[ui::test]
+fn a_build_without_the_account_calls_offers_no_sign_in(cx: &mut TestAppContext) {
+    let h = open(cx, Arc::new(Unavailable));
+    h.view.update(cx, |v, cx| {
+        v.start_email(cx);
+        v.start_wallet(cx);
+    });
+    let account = h.view.read_with(cx, |v, _| v.account().clone());
+    assert!(!account.sign_in);
+    assert!(account.email.is_none() && account.wallet.is_none());
+    assert!(account.signed_in().is_none());
+}
+
+#[ui::test]
+fn signing_in_with_an_email_code(cx: &mut TestAppContext) {
+    let port = Arc::new(Scripted::default());
+    let h = open(cx, port.clone());
+    h.view.update(cx, |v, cx| {
+        v.start_email(cx);
+        v.send_code("not an address", cx);
+    });
+    let sent = |cx: &mut TestAppContext| {
+        h.view.read_with(cx, |v, _| {
+            v.account().email.as_ref().unwrap().sent.is_some()
+        })
+    };
+    assert!(!sent(cx), "a malformed address is not sent");
+    h.view
+        .update(cx, |v, cx| v.send_code("offline@example.com", cx));
+    cx.run_until_parked();
+    let error = h
+        .view
+        .read_with(cx, |v, _| v.account().email.as_ref().unwrap().error.clone());
+    assert!(error.is_some() && !sent(cx));
+    h.view
+        .update(cx, |v, cx| v.send_code("person@example.com", cx));
+    cx.run_until_parked();
+    assert!(sent(cx));
+    // Resend waits for its countdown.
+    h.view
+        .update(cx, |v, cx| v.send_code("person@example.com", cx));
+    assert_eq!(
+        port.calls().iter().filter(|c| *c == "email_begin").count(),
+        2
+    );
+
+    for (code, said) in [
+        ("000000", "That code is not right."),
+        ("111111", "That code has expired."),
+    ] {
+        h.view.update(cx, |v, cx| v.verify_code(code, cx));
+        cx.run_until_parked();
+        let error = h.view.read_with(cx, |v, _| {
+            v.account().email.as_ref().unwrap().code_error.clone()
+        });
+        assert_eq!(error.as_deref(), Some(said));
+    }
+    h.view.update(cx, |v, cx| v.verify_code("123456", cx));
+    cx.run_until_parked();
+    let account = h.view.read_with(cx, |v, _| v.account().clone());
+    assert_eq!(
+        account.email.as_ref().unwrap().done,
+        Some(EmailSignedIn::NewAccount)
+    );
+    assert_eq!(
+        account.signed_in().unwrap().email.as_deref(),
+        Some("person@example.com")
+    );
+}
+
+#[ui::test]
+fn connecting_a_wallet_after_a_decline(cx: &mut TestAppContext) {
+    let port = Arc::new(Scripted::default().wallet_answers(vec![WalletStatus::Declined]));
+    let h = open(cx, port);
+    h.view.update(cx, |v, cx| v.start_wallet(cx));
+    cx.run_until_parked();
+    let status = h
+        .view
+        .read_with(cx, |v, _| v.account().wallet.clone().unwrap().status);
+    assert_eq!(status, WalletStatus::Declined);
+    h.view.update(cx, |v, cx| v.start_wallet(cx));
+    cx.run_until_parked();
+    let account = h.view.read_with(cx, |v, _| v.account().clone());
+    assert!(matches!(
+        account.wallet.as_ref().unwrap().status,
+        WalletStatus::Done(_)
+    ));
+    assert!(account.signed_in().is_some());
+}
+
+#[ui::test]
+fn signing_out_waits_for_the_kit_and_closing_ends_the_account(cx: &mut TestAppContext) {
+    let port = Arc::new(Scripted::signed_in());
+    let h = open(cx, port.clone());
+    // The only computer, its kit not saved: signing out waits.
+    assert!(h.view.read_with(cx, |v, _| v.kit_guard()));
+    h.view.update(cx, |v, cx| {
+        v.start_sign_out(cx);
+        v.sign_out(cx);
+    });
+    cx.run_until_parked();
+    assert!(!port.calls().iter().any(|c| c.starts_with("sign_out")));
+
+    h.view.update(cx, |v, cx| {
+        v.save_kit(cx);
+    });
+    cx.run_until_parked();
+    h.view.update(cx, |v, cx| {
+        v.tick_kit(true, cx);
+        v.finish_kit(cx);
+    });
+    cx.run_until_parked();
+    assert!(!h.view.read_with(cx, |v, _| v.kit_guard()));
+    h.view.update(cx, |v, cx| {
+        v.start_sign_out(cx);
+        v.sign_out_deletes(false, cx);
+        v.sign_out(cx);
+    });
+    cx.run_until_parked();
+    assert!(port.calls().contains(&"sign_out delete=false".to_string()));
+    assert!(h
+        .view
+        .read_with(cx, |v, _| v.account().signed_in().is_none()));
+
+    let port = Arc::new(Scripted::signed_in());
+    h.view
+        .update(cx, |v, cx| v.set_account_port(port.clone(), cx));
+    cx.run_until_parked();
+    h.view.update(cx, |v, cx| v.close_account(true, cx));
+    cx.run_until_parked();
+    assert!(port.calls().contains(&"close delete=true".to_string()));
+    assert!(h
+        .view
+        .read_with(cx, |v, _| v.account().signed_in().is_none()));
+}

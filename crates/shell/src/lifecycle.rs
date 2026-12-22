@@ -22,6 +22,10 @@ use ui::{
 /// exits anyway. The engine keeps stopping in order on its own after that.
 pub const QUIT_WAIT: Duration = Duration::from_secs(20);
 
+/// How long the window waits before asking a service that is still
+/// working again, and between the ticks of a countdown it shows.
+pub const ASK_AGAIN: Duration = Duration::from_secs(1);
+
 /// The window's title, as macOS shows it in the title bar, the Window menu
 /// and the app switcher.
 pub const TITLE: &str = "Isonomic";

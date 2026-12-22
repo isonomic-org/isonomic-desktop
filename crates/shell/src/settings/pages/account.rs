@@ -1,29 +1,44 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Account. Until signing in exists this page is the computer's own
-//! identity, kept on this computer. An account is local only, or an
-//! account on the chain reached through a wallet or through a managed
-//! email sign-in, once those exist.
+//! Account. Signed out, the page is this computer's own identity: a
+//! profile kept on this computer, the local ID (`identity.get`), and the
+//! recovery kit, saved and restored over the engine's identity calls. An
+//! account is local only, or an account on the chain reached through a
+//! wallet or a managed email sign-in; signing in goes through the account
+//! port, which every real build answers "not available yet", so the
+//! sign-in buttons are drawn disabled with a note. Signed in, the
+//! account's own rows replace the sign-in card (`account_signed_in`).
 //!
-//! On the engine's data today: the recovery kit's row, whether the current
-//! kit was saved and when (`identity.kit_status`). Settings asks each time
+//! The kit's status row says whether the current kit was saved and when
+//! (`identity.kit_status`). Settings asks each time
 //! it is shown, without blocking the window; the row says "Checking" until
 //! the engine answers, and why not if it can't: at once while the engine is
 //! not running, asking again once it is back. Dates are the day in UTC.
 
+use std::rc::Rc;
 use std::sync::Arc;
 
 use isonomic_proto::identity::KitStatus;
 
+use ui::base::{h_flex, v_flex};
+use ui::component::alert::Alert;
+use ui::component::avatar::Avatar;
+use ui::component::button::Button;
+use ui::component::copy_button::CopyButton;
 use ui::component::setting::{SettingField, SettingItem};
+use ui::component::{Disableable as _, Sizable as _};
 use ui::extra::common::Tone;
 use ui::extra::status_badge::StatusBadge;
-use ui::Context;
+use ui::{App, Context, IntoElement as _, ParentElement as _, SharedString, Styled as _, Window};
 
+use super::super::account_port::NO_SIGN_IN;
+use super::super::account_sign_in::{DISPLAY_NAME, PICTURE};
+use super::super::data::Loaded;
+use super::super::dialogs::account::{self, Which};
 use super::super::engine::SettingsEngine;
 use super::super::{ids, states, Settings};
-use super::PageInputs;
+use super::{account_signed_in, PageInputs};
 
 /// The page and section the kit's row is in.
 pub const PAGE: &str = "account";
@@ -123,24 +138,199 @@ impl Settings {
     }
 }
 
-/// The item for the section `title` of the page `key`, where Account has
-/// one of its own.
-pub(super) fn item(
-    key: &str,
-    title: &str,
-    searched: bool,
+/// Under the note about passwords.
+pub const NO_PASSWORD: &str =
+    "There is no password. If you lose every computer and the kit, the account cannot be recovered.";
+
+/// The rows of the section `title`, or `None` when it is not this page's.
+/// A section with no rows in the current state is left out.
+pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
+    let signed_in = inputs.account.signed_in().is_some();
+    Some(match title {
+        "Sign in" if signed_in => Vec::new(),
+        "Sign in" => vec![sign_in(inputs)],
+        "Profile" => vec![display_name(inputs), picture(inputs)],
+        "This computer\u{2019}s identity" => vec![local_id(inputs)],
+        SECTION => recovery_kit(inputs),
+        "Danger zone" => danger_zone(inputs),
+        other => account_signed_in::items(other, inputs)?,
+    })
+}
+
+/// A small button on a row: `act` runs on press when `enabled`.
+pub(super) fn button(
+    id: SharedString,
+    label: &'static str,
+    enabled: bool,
+    act: impl Fn(&mut Window, &mut App) + 'static,
+) -> Make {
+    let act = Rc::new(act);
+    Rc::new(move || {
+        let act = Rc::clone(&act);
+        Button::new(id.clone())
+            .label(label)
+            .small()
+            .outline()
+            .disabled(!enabled)
+            .on_click(move |_, window, cx| act(window, cx))
+    })
+}
+
+/// Makes a row's button, each frame.
+pub(super) type Make = Rc<dyn Fn() -> Button>;
+
+/// A button that opens one of Account's dialogs.
+pub(super) fn opens(
     inputs: &PageInputs,
-) -> Option<SettingItem> {
-    if key != PAGE || title != SECTION {
-        return None;
+    name: &str,
+    label: &'static str,
+    enabled: bool,
+    which: Which,
+) -> Make {
+    opens_id(inputs, ids::control(PAGE, name), label, enabled, which)
+}
+
+/// The same, under the id `id`.
+pub(super) fn opens_id(
+    inputs: &PageInputs,
+    id: SharedString,
+    label: &'static str,
+    enabled: bool,
+    which: Which,
+) -> Make {
+    let view = inputs.view.clone();
+    button(id, label, enabled, move |window, cx| {
+        account::open(view.clone(), which.clone(), window, cx)
+    })
+}
+
+fn sign_in(inputs: &PageInputs) -> SettingItem {
+    let usable = inputs.account.sign_in;
+    let email = opens(
+        inputs,
+        "sign-in.email",
+        "Continue with email",
+        usable,
+        Which::Email,
+    );
+    let wallet = opens(
+        inputs,
+        "sign-in.wallet",
+        "Connect a wallet",
+        usable,
+        Which::Wallet,
+    );
+    SettingItem::render(move |_, _, _| {
+        let mut card = v_flex()
+            .w_full()
+            .gap_2()
+            .child(ui::div().child("Sign in to Isonomic"))
+            .child(h_flex().gap_2().child(email()).child(wallet()))
+            .child(ui::div().child("Everything on this computer works without an account."))
+            .child(ui::div().child(
+                "An account adds the same identity on your other computers, \
+                 and a way back in if this one is lost.",
+            ));
+        if !usable {
+            card = card.child(states::findable(
+                ids::control(PAGE, "sign-in.note"),
+                ui::div().child(NO_SIGN_IN),
+            ));
+        }
+        states::findable(ids::control(PAGE, "sign-in"), card)
+    })
+    .keywords(["Sign in", "email", "wallet", "Account"])
+}
+
+fn display_name(inputs: &PageInputs) -> SettingItem {
+    let (read, write) = (inputs.model.clone(), inputs.model.clone());
+    let field = SettingField::input(
+        move |cx| SharedString::from(read.read(cx).text(DISPLAY_NAME, "").to_string()),
+        move |name, cx| {
+            write.update(cx, |model, cx| {
+                model.set(DISPLAY_NAME, name.trim().to_string().into(), cx)
+            })
+        },
+    );
+    SettingItem::new("Display name", field)
+        .description("Kept on this computer and never sent.")
+        .keywords(["Display name", "Profile", "Account"])
+}
+
+fn picture(inputs: &PageInputs) -> SettingItem {
+    let model = inputs.model.clone();
+    let view = inputs.view.clone();
+    let choose = button(
+        ids::control(PAGE, "picture.choose"),
+        "Choose\u{2026}",
+        true,
+        move |_, cx| {
+            let _ = view.update(cx, |view, cx| view.choose_picture(cx));
+        },
+    );
+    let field = SettingField::render(move |_, _, cx| {
+        let model = model.read(cx);
+        let name = model.text(DISPLAY_NAME, "").to_string();
+        let mut avatar = Avatar::new().name(name);
+        if let Some(path) = model.value(PICTURE).and_then(|v| v.as_str()) {
+            avatar = avatar.src(std::path::PathBuf::from(path));
+        }
+        h_flex().gap_2().child(avatar).child(choose())
+    });
+    SettingItem::new("Picture", field)
+        .description("Kept on this computer and never sent.")
+        .keywords(["Picture", "Profile", "Account"])
+}
+
+fn local_id(inputs: &PageInputs) -> SettingItem {
+    let id = ids::control(PAGE, "local-id");
+    let title = "Local ID";
+    if inputs.engine.is_none() {
+        return states::not_available(id, title, "This needs the engine.")
+            .keywords([title, "Account"]);
     }
+    let view = inputs.view.clone();
+    let identity = inputs.account.identity.clone();
+    let field = SettingField::render(move |_, _, _| match &identity {
+        Loaded::Ready(identity) => h_flex()
+            .gap_2()
+            .child(states::findable(
+                id.clone(),
+                ui::div().child(identity.id.clone()),
+            ))
+            .child(
+                CopyButton::new(ids::part(&id, "copy"))
+                    .value(identity.id.clone())
+                    .tooltip("Copy"),
+            )
+            .into_any_element(),
+        Loaded::Waiting => states::loading(id.clone(), "Local ID").into_any_element(),
+        Loaded::Failed(why) => {
+            let view = view.clone();
+            states::failed(
+                id.clone(),
+                why.clone(),
+                Rc::new(move |_, cx| {
+                    let _ = view.update(cx, |view, cx| view.load_account(cx));
+                }),
+            )
+            .into_any_element()
+        }
+    });
+    SettingItem::new(title, field)
+        .description("This computer\u{2019}s own identity. Shown as the engine gives it.")
+        .keywords([title, "identity", "Account"])
+}
+
+fn recovery_kit(inputs: &PageInputs) -> Vec<SettingItem> {
     let Some(row) = inputs.kit.clone() else {
         // Settings was given no engine to ask.
-        return Some(states::not_available(
+        return vec![states::not_available(
             ids::section(PAGE, SECTION),
             ROW,
             "This needs the engine.",
-        ));
+        )
+        .keywords([ROW, "Account"])];
     };
     let about = row.about();
     let field = SettingField::render(move |_, _, _| {
@@ -151,12 +341,68 @@ pub(super) fn item(
             states::findable(ids::part(&id, "status"), badge),
         )
     });
-    let item = SettingItem::new(ROW, field).description(about);
-    Some(if searched {
-        item.keywords(["Account", "recovery words"])
-    } else {
-        item
+    let usable = !inputs.offline;
+    let save = opens(
+        inputs,
+        "recovery-kit.save",
+        "Save recovery kit",
+        usable,
+        Which::Kit,
+    );
+    let restore = opens(
+        inputs,
+        "recovery-kit.restore",
+        "Use my recovery kit",
+        usable,
+        Which::Restore,
+    );
+    let note = SettingItem::render(|_, _, _| {
+        states::findable(
+            ids::control(PAGE, "no-password-note"),
+            Alert::info("alert", NO_PASSWORD),
+        )
     })
+    .keywords(["password", "Recovery kit", "Account"]);
+    vec![
+        SettingItem::new(ROW, field).description(about).keywords([
+            "Account",
+            "Recovery kit",
+            "recovery words",
+        ]),
+        SettingItem::new(
+            "Save recovery kit",
+            SettingField::render(move |_, _, _| save()),
+        )
+        .description("24 words to write down, and a file to keep.")
+        .keywords(["Save recovery kit", "Account"]),
+        SettingItem::new(
+            "I have a recovery kit",
+            SettingField::render(move |_, _, _| restore()),
+        )
+        .description("Bring my account to this computer.")
+        .keywords(["I have a recovery kit", "restore", "Account"]),
+        states::later(
+            ids::control(PAGE, "make-new-kit"),
+            "Make a new kit",
+            "Comes in a later version.",
+        )
+        .keywords(["Make a new kit", "Account"]),
+        note,
+    ]
+}
+
+fn danger_zone(inputs: &PageInputs) -> Vec<SettingItem> {
+    let mut rows = account_signed_in::danger_zone(inputs);
+    // `identity.erase` does not exist in the engine yet.
+    rows.push(
+        states::not_available(
+            ids::control(PAGE, "erase-identity"),
+            "Erase this identity from this computer",
+            "This needs an engine update.",
+        )
+        .keywords(["Erase this identity", "Danger zone", "Account"]),
+    );
+    rows
 }
 
 /// "Nov 14, 2026": the UTC day of `secs` after the Unix epoch.

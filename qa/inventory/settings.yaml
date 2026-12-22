@@ -17,9 +17,10 @@
 # An item with no status is pending. A row marked later is drawn dimmed
 # with its "Later" word and does nothing; a row marked not-available is
 # part of version 1 but waits on the engine ("Not available yet").
-# Keyboard shortcuts and Notifications are in settings-window.yaml, the
-# screens from Privacy & safety on in settings-system.yaml.
-# crates/shell/tests/settings_inventory.rs reads the three and checks them.
+# Keyboard shortcuts and Notifications are in settings-window.yaml, Account
+# and Devices & sync in settings-account.yaml, the screens from Privacy &
+# safety on in settings-system.yaml.
+# crates/shell/tests/settings_inventory.rs reads the four and checks them.
 
 area: settings
 
@@ -96,61 +97,6 @@ screens:
       - {id: reset-dialog.cancel, kind: pressable}
       - {id: reset-dialog.confirm, kind: pressable}
     later: [code-font, code-text-size]
-
-  account:
-    id: settings.account
-    status: built
-    engine: true
-    states: [signed-out, signed-in, not-on-the-chain-yet, on-the-chain, checking, fork-found]
-    sections: [sign-in, profile, this-computer-s-identity, recovery-kit, danger-zone]
-    controls:
-      - {id: recovery-kit, kind: value, status: built, states: [no-engine]}
-      - {id: recovery-kit.status, kind: value, status: built, states: [checking, saved, not-saved, shown-not-confirmed, unknown]}
-      - {id: recovery-kit.save, kind: pressable}
-      - {id: recovery-kit.restore, kind: pressable}
-      - {id: sign-in.email, kind: pressable}
-      - {id: sign-in.wallet, kind: pressable}
-      - {id: display-name, kind: field}
-      - {id: picture.choose, kind: pressable}
-      - {id: local-id.copy, kind: pressable}
-      - {id: no-password-note, kind: banner}
-      - {id: erase-identity, kind: pressable, states: [not-available]}
-      - {id: address.copy, kind: pressable}
-      - {id: chain-status, kind: value}
-      - {id: kind, kind: value}
-      - {id: email.change, kind: pressable}
-      - {id: email.remove, kind: pressable}
-      - {id: email.add, kind: pressable}
-      - {id: wallet.unlink, kind: pressable, states: [own-wallet-says-why]}
-      - {id: wallet.link, kind: pressable}
-      - {id: computers, kind: pressable, states: [opens-devices]}
-      - {id: export, kind: pressable}
-      - {id: sign-out, kind: pressable}
-      - {id: close, kind: pressable}
-    dialogs:
-      - {id: email-dialog, kind: dialog, states: [address-invalid, code-sent, code-wrong, code-expired, resend-wait, offline, closed-at-code, new-account, joined]}
-      - {id: wallet-dialog, kind: dialog, states: [declined, no-answer, refused, done]}
-      - {id: kit-dialog, kind: dialog, states: [words-shown, file-saved, ticked, closed-early, refused, engine-too-old]}
-      - {id: restore-dialog, kind: dialog, states: [word-not-on-list, checksum-wrong, not-this-kit, replace-unused, refused]}
-      - {id: sign-out-dialog, kind: dialog, states: [keep-data, delete-data, kit-guard]}
-      - {id: close-dialog, kind: typed-dialog}
-      - {id: erase-dialog, kind: typed-dialog}
-    later: [make-new-kit, sign-in-with-isonomic, guardians, verified-status]
-
-  devices:
-    id: settings.devices
-    status: built
-    engine: true
-    sections: [this-computer, computers-in-this-account, other-devices, sync, network, history]
-    controls:
-      - {id: name, kind: value}
-      - {id: kind, kind: value}
-      - {id: fingerprint, kind: value, states: [not-available]}
-      - {id: computers, kind: list, states: [this-computer-badge, waiting-for-chain]}
-      - {id: "computers.{computer}.remove", kind: pressable, states: [not-available, only-computer-guard]}
-      - {id: remove-dialog, kind: typed-dialog}
-      - {id: other-devices, kind: list, states: [empty]}
-    later: [allow-connections, add-device, join-another-computer, device-page, sync, network, history]
 
   models:
     id: settings.models
