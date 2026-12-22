@@ -19,8 +19,9 @@
 # part of version 1 but waits on the engine ("Not available yet").
 # Keyboard shortcuts and Notifications are in settings-window.yaml, Account
 # and Devices & sync in settings-account.yaml, the screens from Privacy &
-# safety on in settings-system.yaml.
-# crates/shell/tests/settings_inventory.rs reads the four and checks them.
+# safety on in settings-system.yaml, and Memory, Skills, Dictionary,
+# Capsule & storage and Backups in settings-data.yaml.
+# crates/shell/tests/settings_inventory.rs reads the five and checks them.
 
 area: settings
 
@@ -218,27 +219,6 @@ screens:
           - {id: settings.connectors.remove-dialog, kind: dialog}
         later: [sign-out, recent-calls, server-log]
     later: [open-bundle-file]
-
-  memory:
-    id: settings.memory
-    status: built
-    engine: true
-    tabs: {everywhere: pending}
-    sections: [switches, what-isonomic-knows, per-app, data, notes, skills]
-    controls:
-      - {id: use-memory, kind: switch, states: [not-available]}
-      - {id: list, kind: list, states: [not-available]}
-      - {id: search, kind: field}
-      - {id: add, kind: pressable}
-      - {id: "{memory}.edit", kind: pressable}
-      - {id: "{memory}.forget", kind: pressable, states: [undo]}
-      - {id: "{memory}.source", kind: pressable, states: [source-deleted]}
-      - {id: "app.{app}", kind: switch}
-      - {id: figures, kind: value, states: [not-available]}
-      - {id: reset, kind: pressable}
-      - {id: reset-dialog, kind: typed-dialog}
-      - {id: note, kind: banner}
-    later: [suggest, behaviour, other-people, history, unused, per-project, export, import, saved-skills]
 
 # Keys kept for pages of a later version; none is in the sidebar.
 later-pages: [wallet, organization, voice, automations, sandbox]

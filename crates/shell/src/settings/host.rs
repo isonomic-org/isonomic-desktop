@@ -52,6 +52,8 @@ pub struct Slot {
     shortcuts: Vec<Shortcut>,
     /// The problem reports the window keeps.
     reports: Option<Arc<Kept>>,
+    /// The Capsule folder, for Capsule & storage.
+    capsule: Option<std::path::PathBuf>,
     /// Whether the pages stand in the tabs' place.
     pub(crate) shown: bool,
 }
@@ -121,6 +123,11 @@ impl Shell {
         self.settings.reports = Some(kept);
     }
 
+    /// The Capsule folder, shown and measured on Capsule & storage.
+    pub fn offer_settings_capsule(&mut self, capsule: std::path::PathBuf) {
+        self.settings.capsule = Some(capsule);
+    }
+
     /// The apps on the rail, in rail order, as their manifests name them.
     fn installed_apps(&self, cx: &ui::App) -> Vec<InstalledApp> {
         self.tabs
@@ -147,6 +154,7 @@ impl Shell {
         let login = self.settings.login.clone();
         let shortcuts = self.settings.shortcuts.clone();
         let kept = self.settings.reports.clone();
+        let capsule = self.settings.capsule.clone();
         let fresh = self.settings.view.is_none();
         let view = self
             .settings
@@ -163,6 +171,9 @@ impl Shell {
                     view.set_shortcuts(shortcuts, cx);
                     if let Some(kept) = kept {
                         view.use_reports(kept, cx);
+                    }
+                    if let Some(capsule) = capsule {
+                        view.set_capsule(capsule, cx);
                     }
                     view
                 })

@@ -28,6 +28,10 @@ use ui::{AppContext as _, Context, EventEmitter, Task};
 pub const APP: &str = "isonomic";
 pub const KEY: &str = "settings";
 
+/// Fields that hold the person's own data, not a preference: Reset all
+/// settings leaves them as they are.
+pub const KEPT_THROUGH_RESET: &[&str] = &["dictionary.words"];
+
 /// Said once the kept settings have been read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ModelEvent {
@@ -102,6 +106,13 @@ impl SettingsModel {
         };
         if cleared_all {
             self.pending = true;
+            for field in KEPT_THROUGH_RESET {
+                if let Some(value) = kept.get(*field) {
+                    self.values
+                        .entry(field.to_string())
+                        .or_insert_with(|| value.clone());
+                }
+            }
             return;
         }
         for (field, value) in kept {
@@ -170,9 +181,11 @@ impl SettingsModel {
     }
 
     /// Put every field back to its default: what the window keeps is
-    /// emptied, whatever build wrote it.
+    /// emptied, whatever build wrote it, except the person's own data
+    /// (`KEPT_THROUGH_RESET`).
     pub fn reset_all(&mut self, cx: &mut Context<Self>) {
-        self.values.clear();
+        self.values
+            .retain(|field, _| KEPT_THROUGH_RESET.contains(&field.as_str()));
         self.cleared.clear();
         if !self.loaded {
             self.cleared_all = true;

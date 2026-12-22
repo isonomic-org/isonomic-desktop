@@ -57,6 +57,8 @@ futures = "0.3"
 # This computer's name, shown on Devices & sync.
 gethostname = "1"
 libc = "0.2"
+# Free and total space on the Capsule's disk, without unsafe code.
+rustix = { version = "1", default-features = false, features = ["std", "fs"] }
 # Menu bar status item on macOS. Pinned exactly: it drives native APIs.
 tray-icon = { version = "=0.26.1", default-features = false }
 # The system's sound player on macOS: the versions the lock already builds.

@@ -1,8 +1,9 @@
 # Copyright 2026 Anud Inc.
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Settings, version 1, continued: the screens from Privacy & safety to
-# About. The rules are in settings.yaml; the checks read both files as one.
+# Settings, version 1, continued: Privacy & permissions, Apps, Engine,
+# Advanced and About. The rules are in settings.yaml; the checks read
+# every file as one.
 
 screens:
   privacy:
@@ -84,49 +85,6 @@ screens:
           - {id: permissions, kind: pressable, status: built, states: [opens-privacy-app]}
           - {id: storage, kind: value, status: built, states: [not-available]}
     later: [update-automatically, updates-available, open-files-with, app-catalog, remove-app]
-
-  storage:
-    id: settings.storage
-    status: built
-    engine: true
-    sections: [this-computer, what-takes-space, by-app, location, clean-up, protection, your-data]
-    controls:
-      - {id: disk, kind: value}
-      - {id: what-takes-space, kind: value, states: [not-available]}
-      - {id: by-app, kind: list, states: [not-available]}
-      - {id: capsule-folder.show, kind: pressable}
-      - {id: models-folder, kind: value, states: [not-available]}
-      - {id: unused-models, kind: pressable, states: [opens-sub-page]}
-      - {id: encryption, kind: value, states: [on, off]}
-      - {id: encryption.open, kind: pressable}
-      - {id: delete-all, kind: pressable, states: [not-available]}
-      - {id: delete-all-dialog, kind: typed-dialog}
-    sub-pages:
-      unused-models:
-        id: settings.storage.unused-models
-        controls:
-          - {id: list, kind: list}
-          - {id: remove, kind: pressable}
-    later: [old-chats, old-logs, keep-logs-for, export-everything]
-
-  backups:
-    id: settings.backups
-    status: built
-    engine: true
-    sections: [automatic-backups, status, snapshots, restore, cloud-copy]
-    controls:
-      - {id: automatic, kind: switch, states: [asks-for-kit, not-available]}
-      - {id: how-often, kind: choice}
-      - {id: destination.change, kind: pressable}
-      - {id: keep, kind: value}
-      - {id: encrypted-note, kind: banner}
-      - {id: encrypted-note.open-account, kind: pressable}
-      - {id: status, kind: value, states: [overdue]}
-      - {id: now, kind: pressable}
-      - {id: snapshots, kind: list}
-      - {id: restore, kind: pressable}
-      - {id: restore-dialog, kind: dialog, states: [everything, one-app, one-document, last-step-names-what-is-replaced]}
-    later: [move-to-another-computer, vault]
 
   engine:
     id: settings.engine

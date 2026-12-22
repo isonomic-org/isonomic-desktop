@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Settings: seventeen pages in six headed sections, drawn with the
+//! Settings: nineteen pages in six headed sections, drawn with the
 //! library's settings window (sidebar, search, page tabs, sub-pages).
 //!
 //! The window's own settings live in one model every page observes
@@ -24,6 +24,8 @@ pub mod data_account;
 pub mod data_privacy;
 pub mod diagnostics;
 pub mod dialogs;
+pub mod dictionary;
+pub mod dictionary_ops;
 pub mod engine;
 pub mod host;
 pub mod icons;
@@ -34,6 +36,7 @@ pub mod nav;
 pub mod pages;
 pub mod privacy_ops;
 pub mod states;
+pub mod storage_ops;
 pub mod window_ops;
 
 use std::collections::HashMap;
@@ -52,11 +55,13 @@ use account_port::AccountPort;
 use data::{ConnectorsData, ModelsData};
 use data_account::AccountData;
 use data_privacy::{InstalledApp, PrivacyData, Shortcut};
+use dictionary_ops::DictionaryState;
 use engine::SettingsEngine;
 use model::{ModelEvent, SettingsModel};
 use pages::about::AboutInputs;
 use pages::account::KitRow;
 use pages::{EngineOps, LoginRow, PageInputs};
+use storage_ops::StorageData;
 
 pub use model::{APP, KEY};
 
@@ -109,6 +114,10 @@ pub struct Settings {
     /// Redrawing Resend's countdown, and following a wallet.
     email_tick: Option<Task<()>>,
     wallet_poll: Option<Task<()>>,
+    /// What Dictionary shows besides its list.
+    dictionary: DictionaryState,
+    /// What Capsule & storage shows from the system.
+    storage: StorageData,
     /// Following the engine's reachability.
     _live: Option<Task<()>>,
 }
@@ -219,6 +228,8 @@ impl Settings {
             account_port: std::sync::Arc::new(account_port::Unavailable),
             email_tick: None,
             wallet_poll: None,
+            dictionary: DictionaryState::default(),
+            storage: StorageData::default(),
             _live: live,
         }
         .with_build_port()
@@ -254,8 +265,15 @@ impl Settings {
     /// is shown; stop following what a page that left needs.
     fn page_shown(&mut self, cx: &mut Context<Self>) {
         let page = self.page(cx);
-        if page != pages::models::PAGE {
+        let models_page = matches!(page, pages::models::PAGE | pages::storage::PAGE);
+        if !models_page {
             self.models.asked = false;
+        }
+        if page != pages::storage::PAGE {
+            self.storage.asked = false;
+        } else if !self.storage.asked {
+            // The system's answers, with or without the engine.
+            self.load_storage(cx);
         }
         if page != pages::connectors::PAGE {
             self.stop_following();
@@ -281,7 +299,9 @@ impl Settings {
             return;
         }
         match page {
-            pages::models::PAGE if !self.models.asked => self.load_models(cx),
+            pages::models::PAGE | pages::storage::PAGE if !self.models.asked => {
+                self.load_models(cx)
+            }
             pages::connectors::PAGE if !self.connectors.asked => self.load_connections(cx),
             pages::privacy::PAGE if !self.privacy.asked => self.load_privacy(cx),
             _ => {}
@@ -370,6 +390,13 @@ impl Render for Settings {
             reports_kept: self.reports.is_some(),
             account: self.account.clone(),
             kit_guard: self.kit_guard(),
+            dictionary: DictionaryState {
+                words: dictionary::read(self.model.read(cx)),
+                loaded: self.model.read(cx).loaded(),
+                ..self.dictionary.clone()
+            },
+            storage: self.storage.clone(),
+            can_delete_all: self.can_delete_all_data(),
         };
         let mut window = SettingsWindow::new(ids::WINDOW).selection(&self.selection);
         for section in nav::SECTIONS {

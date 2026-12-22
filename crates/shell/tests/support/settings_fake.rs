@@ -161,6 +161,14 @@ impl SettingsEngine for Fake {
         };
         answer(self.lists, || vec![tool], Vec::new())
     }
+
+    fn can_delete_all_data(&self) -> bool {
+        self.lists == Lists::Filled
+    }
+
+    fn delete_all_data(&self) -> Answer<()> {
+        Box::pin(async { Ok(()) })
+    }
 }
 
 impl LogSource for Fake {
@@ -200,6 +208,52 @@ pub fn window_parts(view: &mut Settings, cx: &mut Context<Settings>) {
         .expect("a kept report");
     let kept = reports::kept::Kept::in_capsule(capsule.path());
     view.use_reports(std::sync::Arc::new(kept), cx);
+    view.set_capsule(capsule.path().to_path_buf(), cx);
+    // Dictionary with two words, one removed so Undo shows.
+    for word in ["Isonomic", "Capsule", "sandbox"] {
+        let entry = shell::settings::dictionary::Entry::new(word, "");
+        view.put_word(None, entry, cx).expect("a new word");
+    }
+    view.remove_word("sandbox", cx);
+}
+
+/// What Capsule & storage's sub-page and dialog, and Dictionary's
+/// dialogs, draw over `view`, as `drawn_now` finds it.
+pub fn data_pages(
+    cx: &mut TestAppContext,
+    window: AnyWindowHandle,
+    view: &Entity<Settings>,
+    drawn_now: fn(&mut TestAppContext, AnyWindowHandle) -> std::collections::BTreeSet<String>,
+) -> std::collections::BTreeSet<String> {
+    use shell::settings::dialogs::{delete_all, dictionary};
+    use ui::component::WindowExt as _;
+    use ui::AppContext as _;
+    let mut found = std::collections::BTreeSet::new();
+    view.update(cx, |view, cx| view.open("storage", cx));
+    cx.run_until_parked();
+    drawn_now(cx, window);
+    view.update(cx, |view, cx| view.open_unused_models(cx));
+    cx.run_until_parked();
+    found.extend(drawn_now(cx, window));
+    type Open = fn(ui::WeakEntity<Settings>, &mut ui::Window, &mut ui::App);
+    let opens: [Open; 3] = [
+        |view, window, cx| {
+            delete_all::open(view, window, cx);
+        },
+        |view, window, cx| dictionary::open_entry(view, None, window, cx),
+        dictionary::open_paste,
+    ];
+    for open in opens {
+        let weak = view.downgrade();
+        cx.update_window(window, |_, window, cx| open(weak, window, cx))
+            .unwrap();
+        cx.run_until_parked();
+        found.extend(drawn_now(cx, window));
+        cx.update_window(window, |_, window, cx| window.close_dialog(cx))
+            .unwrap();
+        cx.run_until_parked();
+    }
+    found
 }
 
 /// What the sub-pages of Privacy & permissions and of Apps draw, as

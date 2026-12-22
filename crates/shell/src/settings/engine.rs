@@ -174,6 +174,18 @@ pub trait SettingsEngine: LogSource {
         let _ = (app, permission);
         unanswered()
     }
+
+    /// Whether this engine can delete everything Isonomic keeps on this
+    /// computer. None can yet (G4): no call is on the wire.
+    fn can_delete_all_data(&self) -> bool {
+        false
+    }
+
+    /// Delete everything Isonomic keeps on this computer. Asked only of an
+    /// engine that says it can.
+    fn delete_all_data(&self) -> Answer<()> {
+        unanswered()
+    }
 }
 
 /// `call` on `client` once the engine is reachable, its error in words.
