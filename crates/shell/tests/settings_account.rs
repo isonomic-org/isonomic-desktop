@@ -11,8 +11,10 @@
 
 extern crate ui as gpui;
 
-use std::sync::Arc;
+use std::collections::BTreeSet;
+use std::sync::{Arc, Mutex};
 
+use futures::channel::oneshot;
 use futures::future::BoxFuture;
 use isonomic_app::MemorySettings;
 use isonomic_client::{Client, Live};
@@ -21,19 +23,28 @@ use isonomic_testkit::TestEngine;
 use shell::logs::LogSource;
 use shell::settings::account_fake::Scripted;
 use shell::settings::account_port::{AccountPort, EmailSignedIn, Unavailable, WalletStatus};
+use shell::settings::dialogs::{self, account::Which};
 use shell::settings::engine::{Answer, SettingsEngine};
+use shell::settings::ids;
 use shell::settings::pages::account::KitRow;
 use shell::settings::Settings;
 use tokio::runtime::{Handle, Runtime};
 use tokio::sync::watch;
+use ui::component::WindowExt as _;
+use ui::test::{TestQueryExt as _, TestWindowExt as _};
 use ui::{
-    px, size, AppContext as _, Bounds, Entity, Point, TestAppContext, WindowBounds, WindowOptions,
+    px, size, AnyWindowHandle, AppContext as _, Bounds, ElementId, Entity, Point, TestAppContext,
+    WindowBounds, WindowOptions,
 };
+
+/// Holds the next "kit saved" answer back until the test lets it go.
+type Gate = Arc<Mutex<Option<oneshot::Receiver<()>>>>;
 
 struct Relayed {
     client: Client,
     runtime: Handle,
     live: watch::Receiver<Live>,
+    gate: Gate,
 }
 
 impl Relayed {
@@ -82,7 +93,14 @@ impl SettingsEngine for Relayed {
     }
 
     fn kit_saved(&self) -> Answer<()> {
-        self.call(|c| async move { c.kit_saved().await })
+        let answer = self.call(|c| async move { c.kit_saved().await });
+        match self.gate.lock().unwrap().take() {
+            Some(held) => Box::pin(async move {
+                let _ = held.await;
+                answer.await
+            }),
+            None => answer,
+        }
     }
 
     fn kit_restore(&self, restore: KitRestore) -> Answer<KitRestored> {
@@ -92,6 +110,7 @@ impl SettingsEngine for Relayed {
 
 struct Harness {
     view: Entity<Settings>,
+    gate: Gate,
     _engine: TestEngine,
     _live: watch::Sender<Live>,
     _runtime: Runtime,
@@ -112,10 +131,12 @@ fn open(cx: &mut TestAppContext, port: Arc<dyn AccountPort>) -> Harness {
         connected: true,
         ..Live::default()
     });
+    let gate = Gate::default();
     let source: Arc<dyn SettingsEngine> = Arc::new(Relayed {
         client,
         runtime: runtime.handle().clone(),
         live,
+        gate: gate.clone(),
     });
     let (_, view) = cx.update(|cx| {
         ui::init(cx);
@@ -139,6 +160,7 @@ fn open(cx: &mut TestAppContext, port: Arc<dyn AccountPort>) -> Harness {
     cx.run_until_parked();
     Harness {
         view,
+        gate,
         _engine: engine,
         _live: live_tx,
         _runtime: runtime,
@@ -147,6 +169,24 @@ fn open(cx: &mut TestAppContext, port: Arc<dyn AccountPort>) -> Harness {
 
 fn kit_row(cx: &mut TestAppContext, h: &Harness) -> Option<KitRow> {
     h.view.read_with(cx, |view, _| view.kit().cloned())
+}
+
+/// Every named element drawn in `window` now.
+fn drawn(cx: &mut TestAppContext, window: AnyWindowHandle) -> BTreeSet<String> {
+    let mut found = BTreeSet::new();
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        window.render_frame(cx);
+        for element in window.elements() {
+            for id in element.path() {
+                if let ElementId::Name(name) = id {
+                    found.insert(name.to_string());
+                }
+            }
+        }
+    })
+    .unwrap();
+    found
 }
 
 #[ui::test]
@@ -200,12 +240,16 @@ fn the_kit_is_saved_then_restored_and_its_successor_saved(cx: &mut TestAppContex
     assert!(h.view.read_with(cx, |v, _| v.account().kit.is_none()));
     assert_eq!(kit_row(cx, &h).unwrap().status(), "Saved");
 
-    // Restore: a word off the list is named by position, then the person
-    // is asked before the unused ID is set aside.
-    h.view.update(cx, |v, cx| {
-        v.start_restore(cx);
-        v.use_restore_file(file.clone(), cx);
-    });
+    // Restore, from its dialog: a word off the list is named by position,
+    // then the person is asked before the unused ID is set aside.
+    let window = cx.update(|cx| cx.windows()[0]);
+    let weak = h.view.downgrade();
+    cx.update_window(window, |_, window, cx| {
+        dialogs::account::open(weak, Which::Restore, window, cx)
+    })
+    .unwrap();
+    h.view
+        .update(cx, |v, cx| v.use_restore_file(file.clone(), cx));
     cx.run_until_parked();
     let mut typed = words.clone();
     typed[2] = "notaword".into();
@@ -237,10 +281,22 @@ fn the_kit_is_saved_then_restored_and_its_successor_saved(cx: &mut TestAppContex
     assert_ne!(restored, words, "a restore makes new words");
     assert!(note.is_some_and(|n| !n.is_empty()));
 
+    // Saving the new kit ends the restore dialog on "saved", not on
+    // "Nothing was changed".
+    h.view.update(cx, |v, cx| {
+        v.tick_kit(true, cx);
+        v.finish_kit(cx);
+    });
+    cx.run_until_parked();
+    let shown = drawn(cx, window);
+    assert!(shown.contains(&ids::part(&Which::Kit.id(), "saved").to_string()));
+    assert!(!shown.contains(&ids::part(&Which::Restore.id(), "closed").to_string()));
+    cx.update_window(window, |_, window, cx| window.close_dialog(cx))
+        .unwrap();
+    h.view.update(cx, |v, cx| v.release_account_dialogs(cx));
+
     // The spent kit is refused, in the engine's words.
     h.view.update(cx, |v, cx| {
-        v.close_kit(cx);
-        v.close_kit(cx);
         v.start_restore(cx);
         v.use_restore_file(file.clone(), cx);
     });
@@ -393,7 +449,7 @@ fn signing_out_waits_for_the_kit_and_closing_ends_the_account(cx: &mut TestAppCo
 }
 
 #[ui::test]
-fn a_dialog_closed_any_way_ends_its_flow(cx: &mut TestAppContext) {
+fn letting_the_dialogs_go_ends_their_flows(cx: &mut TestAppContext) {
     let port = Arc::new(Scripted::default().wallet_answers(vec![WalletStatus::Waiting]));
     let h = open(cx, port.clone());
     h.view.update(cx, |v, cx| {
@@ -421,5 +477,58 @@ fn a_dialog_closed_any_way_ends_its_flow(cx: &mut TestAppContext) {
     assert!(
         h.view.read_with(cx, |v, _| v.kit_words().is_none()),
         "no words held"
+    );
+}
+
+#[ui::test]
+fn a_late_answer_lands_only_in_its_own_flow(cx: &mut TestAppContext) {
+    let port = Arc::new(Scripted::default());
+    let h = open(cx, port.clone());
+    // A code sent from a dialog that was closed and opened again does not
+    // move the new one on, and Resend still waits for its countdown.
+    h.view.update(cx, |v, cx| {
+        v.start_email(cx);
+        v.send_code("person@example.com", cx);
+        v.close_email(cx);
+        v.start_email(cx);
+    });
+    cx.run_until_parked();
+    let flow = h
+        .view
+        .read_with(cx, |v, _| v.account().email.clone().unwrap());
+    assert!(flow.sent.is_none() && flow.email.is_empty());
+    h.view
+        .update(cx, |v, cx| v.send_code("person@example.com", cx));
+    cx.run_until_parked();
+    assert_eq!(
+        port.calls().iter().filter(|c| *c == "email_begin").count(),
+        1,
+        "reopening does not skip the Resend wait"
+    );
+
+    // Done on one kit, then a new kit asked for before the answer: the
+    // new kit's words stay on show.
+    h.view.update(cx, |v, cx| v.save_kit(cx));
+    cx.run_until_parked();
+    let (release, held) = oneshot::channel();
+    *h.gate.lock().unwrap() = Some(held);
+    h.view.update(cx, |v, cx| {
+        v.tick_kit(true, cx);
+        v.finish_kit(cx);
+        v.release_account_dialogs(cx);
+        v.save_kit(cx);
+    });
+    cx.run_until_parked();
+    let shown = h
+        .view
+        .read_with(cx, |v, _| v.kit_words().map(<[String]>::to_vec));
+    assert!(shown.is_some());
+    release.send(()).unwrap();
+    cx.run_until_parked();
+    assert_eq!(
+        h.view
+            .read_with(cx, |v, _| v.kit_words().map(<[String]>::to_vec)),
+        shown,
+        "the older Done does not end the newer kit"
     );
 }

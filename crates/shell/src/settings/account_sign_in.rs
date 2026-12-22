@@ -30,12 +30,18 @@ impl Settings {
     /// "Continue with email".
     pub fn start_email(&mut self, cx: &mut Context<Self>) {
         if self.account.sign_in {
-            self.account.email = Some(EmailFlow::default());
+            self.account.flow_ask += 1;
+            self.account.email = Some(EmailFlow {
+                last_sent: self.account.code_sent,
+                ..EmailFlow::default()
+            });
+            self.tick_resend(cx);
             cx.notify();
         }
     }
 
     pub fn close_email(&mut self, cx: &mut Context<Self>) {
+        self.account.flow_ask += 1;
         self.account.email = None;
         self.email_tick = None;
         cx.notify();
@@ -64,9 +70,23 @@ impl Settings {
         flow.error = None;
         cx.notify();
         let sent = self.account_port.email_begin(email);
+        let ask = self.account.flow_ask;
         cx.spawn(async move |view, cx| {
             let sent = sent.await;
             let _ = view.update(cx, |view, cx| {
+                if sent.is_ok() {
+                    // Resend waits even when the dialog was closed and
+                    // opened again since.
+                    let now = Some(Instant::now());
+                    view.account.code_sent = now;
+                    if let Some(flow) = &mut view.account.email {
+                        flow.last_sent = now;
+                        view.tick_resend(cx);
+                    }
+                }
+                if view.account.flow_ask != ask {
+                    return;
+                }
                 if let Some(flow) = &mut view.account.email {
                     flow.busy = false;
                     match sent {
@@ -116,9 +136,15 @@ impl Settings {
         let checked = self
             .account_port
             .email_verify(flow.email.clone(), code.to_string());
+        let ask = self.account.flow_ask;
         cx.spawn(async move |view, cx| {
             let checked = checked.await;
             let _ = view.update(cx, |view, cx| {
+                if view.account.flow_ask != ask {
+                    // A sign-in that finished still shows on the page.
+                    view.load_account(cx);
+                    return;
+                }
                 if let Some(flow) = &mut view.account.email {
                     flow.busy = false;
                     match checked {

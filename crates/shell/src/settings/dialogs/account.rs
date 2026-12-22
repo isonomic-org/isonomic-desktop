@@ -81,6 +81,7 @@ pub fn open(view: WeakEntity<Settings>, which: Which, window: &mut Window, cx: &
         let words_shown = settings.read(cx).kit_words().map(<[String]>::to_vec);
         // A restore that worked moves on to saving the new kit.
         let showing = match (&which, &data.kit) {
+            (Which::Restore, _) if data.restored => Which::Kit,
             (Which::Restore, Some(_)) if data.restore.is_none() => Which::Kit,
             _ => which.clone(),
         };
@@ -253,12 +254,10 @@ fn kit(view: &WeakEntity<Settings>, data: &AccountData, words: Option<Vec<String
         body = body.child(Alert::error("refused", why.clone()));
     }
     let footer = DialogFooter::new()
-        .child(action(
-            &id,
-            "cancel",
-            "Close",
-            on(view, |v, cx| v.close_kit(cx)),
-        ))
+        .child(
+            action(&id, "cancel", "Close", on(view, |v, cx| v.close_kit(cx)))
+                .disabled(flow.finishing),
+        )
         .child(
             action(&id, "done", "Done", on(view, |v, cx| v.finish_kit(cx)))
                 .primary()

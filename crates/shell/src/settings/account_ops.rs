@@ -113,12 +113,16 @@ impl Settings {
             return;
         };
         let (document, to) = (kit.kit.clone(), path.clone());
+        let ask = self.account.kit_ask;
         let written = cx
             .background_executor()
             .spawn(async move { write_kit_file(&to, &document) });
         cx.spawn(async move |view, cx| {
             let written = written.await;
             let _ = view.update(cx, |view, cx| {
+                if view.account.kit_ask != ask {
+                    return;
+                }
                 if let Some(flow) = &mut view.account.kit {
                     flow.file = Some(match written {
                         Ok(()) => Ok(path.display().to_string()),
@@ -155,17 +159,24 @@ impl Settings {
         flow.finishing = true;
         flow.refused = None;
         cx.notify();
+        let ask = self.account.kit_ask;
         let saved = engine.kit_saved();
         cx.spawn(async move |view, cx| {
             let saved = saved.await;
             let _ = view.update(cx, |view, cx| {
+                // An answer for a kit no longer on show only reads the
+                // status again; a newer kit's words stay where they are.
+                let current = view.account.kit_ask == ask;
                 match saved {
                     Ok(()) => {
-                        view.account.kit = None;
+                        if current {
+                            view.account.kit = None;
+                        }
                         if let Some(engine) = view.engine.clone() {
                             view.follow_kit(engine, cx);
                         }
                     }
+                    Err(_) if !current => {}
                     Err(why) => {
                         if let Some(flow) = &mut view.account.kit {
                             flow.finishing = false;
@@ -215,6 +226,8 @@ impl Settings {
         let account = &mut self.account;
         account.kit = None;
         account.kit_ask += 1;
+        account.flow_ask += 1;
+        account.restored = false;
         if !account.restore.as_ref().is_some_and(|flow| flow.busy) {
             account.restore = None;
         }
@@ -228,11 +241,14 @@ impl Settings {
 
     /// "I have a recovery kit": the restore dialog.
     pub fn start_restore(&mut self, cx: &mut Context<Self>) {
+        self.account.flow_ask += 1;
+        self.account.restored = false;
         self.account.restore = Some(RestoreFlow::default());
         cx.notify();
     }
 
     pub fn close_restore(&mut self, cx: &mut Context<Self>) {
+        self.account.flow_ask += 1;
         self.account.restore = None;
         cx.notify();
     }
@@ -245,10 +261,15 @@ impl Settings {
             multiple: false,
             prompt: Some("Open".into()),
         });
+        let ask = self.account.flow_ask;
         cx.spawn(async move |view, cx| {
             if let Ok(Ok(Some(paths))) = asked.await {
                 if let Some(path) = paths.into_iter().next() {
-                    let _ = view.update(cx, |view, cx| view.use_restore_file(path, cx));
+                    let _ = view.update(cx, |view, cx| {
+                        if view.account.flow_ask == ask {
+                            view.use_restore_file(path, cx);
+                        }
+                    });
                 }
             }
         })
@@ -261,9 +282,13 @@ impl Settings {
             let path = path.clone();
             async move { crate::onboarding::recover::read_kit_file(&path) }
         });
+        let ask = self.account.flow_ask;
         cx.spawn(async move |view, cx| {
             let read = read.await;
             let _ = view.update(cx, |view, cx| {
+                if view.account.flow_ask != ask {
+                    return;
+                }
                 if let Some(flow) = &mut view.account.restore {
                     match read {
                         Ok(text) => {
@@ -332,6 +357,7 @@ impl Settings {
                 match restored {
                     Ok(restored) => {
                         view.account.restore = None;
+                        view.account.restored = true;
                         view.account.kit_ask += 1;
                         view.account.kit = Some(KitFlow {
                             kit: Loaded::Ready(RecoveryKit {

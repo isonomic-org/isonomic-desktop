@@ -42,6 +42,14 @@ pub struct AccountData {
     /// How many times a kit was asked for: an answer to an older ask is
     /// dropped, so the words on show never change under the person.
     pub kit_ask: u64,
+    /// How many times a restore or email dialog was opened or let go: an
+    /// answer meant for an earlier one is dropped.
+    pub flow_ask: u64,
+    /// A restore worked and its dialog moved on to saving the new kit.
+    pub restored: bool,
+    /// When the last email code was sent, kept across the email dialog
+    /// opening again, so Resend still waits.
+    pub code_sent: Option<std::time::Instant>,
     pub restore: Option<RestoreFlow>,
     pub email: Option<EmailFlow>,
     pub wallet: Option<WalletFlow>,

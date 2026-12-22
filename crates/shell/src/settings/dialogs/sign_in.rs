@@ -208,6 +208,14 @@ fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mu
         let typed = parts.email.read(cx).value().to_string();
         let ok = well_formed(&typed);
         body = body.child(Input::new(&parts.email));
+        // A code went out moments ago: the next one waits its turn.
+        let wait = flow.resend_in(Instant::now());
+        if wait > 0 {
+            body = body.child(line(
+                ids::part(&id, "wait"),
+                format!("You can send another code in {wait} seconds."),
+            ));
+        }
         let footer = DialogFooter::new().child(closing_button(view, &id)).child(
             action(
                 &id,
@@ -227,7 +235,7 @@ fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mu
                 },
             )
             .primary()
-            .disabled(!ok || flow.busy),
+            .disabled(!ok || flow.busy || wait > 0),
         );
         return (title, body.into_any_element(), footer);
     };
