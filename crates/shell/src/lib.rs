@@ -30,6 +30,7 @@ pub mod preview;
 pub mod problems;
 pub mod search;
 pub mod settings;
+pub mod state;
 pub mod updates;
 pub mod user_input;
 mod view;
@@ -103,6 +104,9 @@ pub struct Shell {
     table_store: Option<Arc<dyn data_store::TableStore>>,
     /// Hands the editable table's edits to the store.
     data_saving: Option<ui::Subscription>,
+    /// The dialogs opened with a name, for checks (`state`); a name
+    /// counts while its dialog still holds the other end.
+    dialogs: Vec<(SharedString, std::rc::Weak<()>)>,
 }
 
 impl Shell {
@@ -141,6 +145,7 @@ impl Shell {
             data: None,
             table_store: None,
             data_saving: None,
+            dialogs: Vec::new(),
         }
     }
 

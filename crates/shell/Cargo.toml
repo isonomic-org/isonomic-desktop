@@ -33,6 +33,7 @@ isonomic-testkit.workspace = true
 hello-app.workspace = true
 isonomic-app = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
+yaml-rust2.workspace = true
 # The real engine, started the way the window does: the feature tests
 # and the full-stack suites.
 engine-link.workspace = true
