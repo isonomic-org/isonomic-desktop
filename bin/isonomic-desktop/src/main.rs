@@ -197,6 +197,8 @@ fn main() {
                         window_settings::offer(
                             &mut shell, &settings, client, agent, kept, window, cx,
                         );
+                        // Capsule & storage shows and measures it.
+                        shell.offer_settings_capsule(size_root.clone());
                         window_settings::on_close(Arc::clone(&settings), window, cx);
                     }
                     shell.serve_requests(queued, Arc::new(request_client), cx);

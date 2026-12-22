@@ -39,11 +39,12 @@ mod fake;
 
 const STATUSES: &[&str] = &["built", "pending", "kit", "later"];
 
-const FILES: [&str; 4] = [
+const FILES: [&str; 5] = [
     "settings.yaml",
     "settings-window.yaml",
     "settings-account.yaml",
     "settings-system.yaml",
+    "settings-data.yaml",
 ];
 
 fn read(file: &str) -> Yaml {
@@ -434,9 +435,11 @@ fn every_built_id_is_drawn_and_every_drawn_id_is_listed(cx: &mut TestAppContext)
             cx.run_until_parked();
             drawn.extend(drawn_now(cx, window));
         }
-        // The sub-pages of Privacy & permissions and of Apps.
+        // The sub-pages of Privacy & permissions and of Apps; Capsule &
+        // storage's and Dictionary's, and their dialogs.
         if lists != fake::Lists::Empty {
             drawn.extend(fake::sub_pages(cx, window, &view, drawn_now));
+            drawn.extend(fake::data_pages(cx, window, &view, drawn_now));
         }
     }
     // Account signed in through the scripted port, and each of its dialogs.

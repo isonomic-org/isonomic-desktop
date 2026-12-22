@@ -194,9 +194,22 @@ pub const SECTIONS: &[Section] = &[
                     "Per app",
                     "Data",
                     "Notes",
-                    "Skills",
                 ],
                 true,
+            ),
+            page(
+                "skills",
+                "Skills",
+                "build-tool",
+                &["Saved skills", "Add a skill"],
+                true,
+            ),
+            page(
+                "dictionary",
+                "Dictionary",
+                "book",
+                &["Words", "Suggestions", "Import and export", "Notes"],
+                false,
             ),
         ],
     },
@@ -331,7 +344,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_sidebar_has_seventeen_pages_in_six_sections_in_order() {
+    fn the_sidebar_has_nineteen_pages_in_six_sections_in_order() {
         let titles: Vec<_> = SECTIONS.iter().map(|section| section.title).collect();
         assert_eq!(
             titles,
@@ -358,6 +371,8 @@ mod tests {
                 "compute",
                 "connectors",
                 "memory",
+                "skills",
+                "dictionary",
                 "privacy",
                 "apps",
                 "storage",
@@ -378,7 +393,7 @@ mod tests {
             assert!(!page.sections.is_empty(), "{} has no sections", page.key);
         }
         assert_eq!(find(FIRST).map(|page| page.title), Some("General"));
-        assert_eq!(index("about"), Some(16));
+        assert_eq!(index("about"), Some(18));
         assert_eq!(find("wallet"), None);
     }
 

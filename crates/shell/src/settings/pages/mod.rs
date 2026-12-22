@@ -16,11 +16,14 @@ pub mod account_signed_in;
 pub mod advanced;
 pub mod appearance;
 pub mod apps;
+pub mod backups;
 pub mod connection;
 pub mod connectors;
 pub mod devices;
+pub mod dictionary;
 pub mod engine;
 pub mod general;
+pub mod memory;
 pub mod models;
 pub mod models_available;
 pub mod notifications;
@@ -29,6 +32,8 @@ pub mod privacy_app;
 pub mod privacy_reports;
 pub mod providers;
 pub mod shortcuts;
+pub mod skills;
+pub mod storage;
 
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -41,11 +46,13 @@ use ui::{Entity, WeakEntity};
 use super::data::{ConnectorsData, ModelsData};
 use super::data_account::AccountData;
 use super::data_privacy::{InstalledApp, PrivacyData, Shortcut};
+use super::dictionary_ops::DictionaryState;
 use super::engine::SettingsEngine;
 use super::icons;
 use super::ids;
 use super::model::SettingsModel;
 use super::nav::{self, Page};
+use super::storage_ops::StorageData;
 use super::{states, Settings};
 use about::AboutInputs;
 use account::KitRow;
@@ -92,6 +99,12 @@ pub struct PageInputs {
     pub account: AccountData,
     /// Signing out must wait until the recovery kit is saved.
     pub kit_guard: bool,
+    /// What Dictionary shows.
+    pub dictionary: DictionaryState,
+    /// What Capsule & storage shows from the system.
+    pub storage: StorageData,
+    /// The engine can delete all data on this computer.
+    pub can_delete_all: bool,
 }
 
 /// Actions on the engine taken from the Engine page.
@@ -173,6 +186,9 @@ pub fn build(page: &'static Page, inputs: &PageInputs) -> SettingPage {
     if page.key == apps::PAGE {
         built = built.sub_page(apps::sub_page(inputs));
     }
+    if page.key == storage::PAGE {
+        built = built.sub_page(storage::sub_page(inputs));
+    }
     built
 }
 
@@ -192,6 +208,11 @@ pub fn first_id(page: &Page) -> String {
         apps::PAGE => ids::section(page.key, "Installed").into(),
         account::PAGE => ids::control(page.key, "local-id").into(),
         devices::PAGE => ids::control(page.key, devices::FIRST).into(),
+        memory::PAGE => ids::control(page.key, memory::FIRST).into(),
+        skills::PAGE => ids::control(page.key, skills::FIRST).into(),
+        dictionary::PAGE => ids::control(page.key, dictionary::FIRST).into(),
+        storage::PAGE => ids::control(page.key, storage::FIRST).into(),
+        backups::PAGE => ids::control(page.key, backups::FIRST).into(),
         key => ids::section(key, page.sections[0]).into(),
     }
 }
@@ -237,6 +258,11 @@ fn section_items(
         advanced::PAGE => advanced::items(title, inputs),
         account::PAGE => account::items(title, inputs),
         devices::PAGE => devices::items(title, inputs),
+        memory::PAGE => memory::items(title, inputs),
+        skills::PAGE => skills::items(title, inputs),
+        dictionary::PAGE => dictionary::items(title, inputs),
+        storage::PAGE => storage::items(title, inputs),
+        backups::PAGE => backups::items(title, inputs),
         _ => None,
     };
     if let Some(items) = built {
