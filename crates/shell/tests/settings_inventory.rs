@@ -9,6 +9,9 @@
 //! carries, every id `settings::ids` builds, and every id marked
 //! `status: built` drawn on the page that holds it.
 
+// The scripted account port exists only with debug assertions.
+#![cfg(debug_assertions)]
+
 extern crate ui as gpui;
 
 use std::collections::BTreeSet;

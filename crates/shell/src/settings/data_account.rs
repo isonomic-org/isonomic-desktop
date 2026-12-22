@@ -16,6 +16,9 @@ use super::data::Loaded;
 
 /// How long before a code can be sent again.
 pub const RESEND_AFTER: u64 = 30;
+/// Said when an account change waits for another to end.
+pub const ONE_AT_A_TIME: &str =
+    "Another account change is still under way. Nothing was changed; try again when it ends.";
 
 /// Account's and Devices & sync's data.
 #[derive(Debug, Clone, Default)]
@@ -154,6 +157,8 @@ pub struct WalletFlow {
 pub struct SignOutFlow {
     /// Delete all Isonomic data on this computer as well.
     pub delete_data: bool,
+    /// Sign out was pressed while another account change was under way.
+    pub blocked: bool,
 }
 
 /// Whether `email` looks like an address: something, one `@`, and a

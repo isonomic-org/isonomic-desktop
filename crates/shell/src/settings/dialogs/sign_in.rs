@@ -26,7 +26,7 @@ use ui::{
 
 use super::super::account_port::{EmailSignedIn, WalletStatus, NO_SIGN_IN};
 use super::super::data::Loaded;
-use super::super::data_account::{well_formed, AccountData};
+use super::super::data_account::{well_formed, AccountData, ONE_AT_A_TIME};
 use super::super::{ids, Settings};
 use super::account::{action, closing, leave, line, on, open, Shown, Which};
 
@@ -37,8 +37,8 @@ pub struct Parts {
     typed: Option<Entity<TypedConfirmDialog>>,
     /// Close account also deletes this computer's data.
     delete: Arc<AtomicBool>,
-    /// The typed confirmation went ahead, or was backed out of.
-    confirmed: Arc<Mutex<Option<bool>>>,
+    /// What came of the typed confirmation.
+    confirmed: Arc<Mutex<Option<Typed>>>,
     /// What the code field was last told, so it is told once.
     told: Arc<Mutex<(Option<String>, Option<u32>)>>,
 }
@@ -92,15 +92,21 @@ impl Parts {
             let (view, which) = (view.clone(), which.clone());
             let (delete, confirmed) = (Arc::clone(&delete), Arc::clone(&confirmed));
             cx.subscribe(typed, move |_, event: &ConfirmEvent, cx| {
-                let go = *event == ConfirmEvent::Confirm;
-                *confirmed.lock().unwrap() = Some(go);
-                if go {
-                    let _ = view.update(cx, |view, cx| match &which {
+                let outcome = if *event == ConfirmEvent::Confirm {
+                    let started = view.update(cx, |view, cx| match &which {
                         Which::Close => view.close_account(delete.load(Ordering::Relaxed), cx),
                         Which::Remove(id) => view.remove_computer(id.clone(), cx),
-                        _ => {}
+                        _ => false,
                     });
-                }
+                    if matches!(started, Ok(true)) {
+                        Typed::Started
+                    } else {
+                        Typed::Refused
+                    }
+                } else {
+                    Typed::Cancelled
+                };
+                *confirmed.lock().unwrap() = Some(outcome);
                 cx.refresh_windows();
             })
             .detach();
@@ -394,6 +400,9 @@ fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, cx: &mut App) -> Sh
     } else {
         "Chats, files, memory, models, connectors and backups stay and keep working."
     });
+    if flow.blocked {
+        body = body.child(line(ids::part(&id, "blocked"), ONE_AT_A_TIME));
+    }
     let footer = DialogFooter::new().child(closing_button(view, &id));
     let footer = if guard {
         body = body.child(line(
@@ -425,14 +434,28 @@ fn typed(which: &Which, view: &WeakEntity<Settings>, data: &AccountData, parts: 
     };
     let confirmed = *parts.confirmed.lock().unwrap();
     match confirmed {
-        Some(false) => {
+        Some(Typed::Cancelled) => {
             return (
                 title,
                 line(ids::part(&id, "cancelled"), "Nothing was changed."),
                 closing(view, &id),
             )
         }
-        Some(true) => {
+        Some(Typed::Refused) => {
+            return (
+                title,
+                line(
+                    ids::part(&id, "refused"),
+                    if data.busy.is_some() {
+                        ONE_AT_A_TIME
+                    } else {
+                        "This computer can\u{2019}t be removed now. Nothing was changed."
+                    },
+                ),
+                closing(view, &id),
+            )
+        }
+        Some(Typed::Started) => {
             let said = match (&data.busy, &data.failed) {
                 (Some(_), _) => "Working\u{2026}".to_string(),
                 (None, Some(why)) => why.clone(),
@@ -468,4 +491,14 @@ fn typed(which: &Which, view: &WeakEntity<Settings>, data: &AccountData, parts: 
         );
     }
     (title, body.into_any_element(), DialogFooter::new())
+}
+
+/// What came of a typed confirmation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Typed {
+    Cancelled,
+    /// Confirmed, but not sent: another account change was under way, or
+    /// the change is not allowed.
+    Refused,
+    Started,
 }

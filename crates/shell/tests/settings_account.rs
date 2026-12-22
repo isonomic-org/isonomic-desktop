@@ -9,6 +9,9 @@
 //! account port, and the disabled sign-in of a build without it. Only the
 //! test engine's public test words and made-up accounts appear here.
 
+// The scripted account port exists only with debug assertions.
+#![cfg(debug_assertions)]
+
 extern crate ui as gpui;
 
 use std::collections::BTreeSet;
@@ -22,7 +25,9 @@ use isonomic_proto::identity::{Identity, KitRestore, KitRestored, KitStatus, Rec
 use isonomic_testkit::TestEngine;
 use shell::logs::LogSource;
 use shell::settings::account_fake::Scripted;
-use shell::settings::account_port::{AccountPort, EmailSignedIn, Unavailable, WalletStatus};
+use shell::settings::account_port::{
+    AccountKind, AccountPort, ChainStatus, EmailSignedIn, Unavailable, WalletStatus,
+};
 use shell::settings::dialogs::{self, account::Which};
 use shell::settings::engine::{Answer, SettingsEngine};
 use shell::settings::ids;
@@ -440,7 +445,9 @@ fn signing_out_waits_for_the_kit_and_closing_ends_the_account(cx: &mut TestAppCo
     h.view
         .update(cx, |v, cx| v.set_account_port(port.clone(), cx));
     cx.run_until_parked();
-    h.view.update(cx, |v, cx| v.close_account(true, cx));
+    h.view.update(cx, |v, cx| {
+        assert!(v.close_account(true, cx));
+    });
     cx.run_until_parked();
     assert!(port.calls().contains(&"close delete=true".to_string()));
     assert!(h
@@ -531,4 +538,39 @@ fn a_late_answer_lands_only_in_its_own_flow(cx: &mut TestAppContext) {
         shown,
         "the older Done does not end the newer kit"
     );
+}
+
+#[ui::test]
+fn one_account_change_at_a_time_and_never_this_computer(cx: &mut TestAppContext) {
+    let port = Arc::new(Scripted::signed_in_with(
+        AccountKind::Wallet,
+        ChainStatus::OnChain,
+    ));
+    let h = open(cx, port.clone());
+    // A wallet account is never held back by the kit.
+    assert!(!h.view.read_with(cx, |v, _| v.kit_guard()));
+    let this = h.view.read_with(cx, |v, _| {
+        let computers = v.account().computers.ready().unwrap().clone();
+        computers.iter().find(|c| c.this).unwrap().id.clone()
+    });
+    h.view.update(cx, |v, cx| {
+        assert!(!v.remove_computer(this.clone(), cx), "never this computer");
+        // While one change is under way, the others are not sent.
+        v.remove_email(cx);
+        assert!(!v.close_account(false, cx));
+        assert!(!v.remove_computer("test-computer-1".into(), cx));
+        v.start_sign_out(cx);
+        v.sign_out(cx);
+        assert!(v.account().sign_out.as_ref().unwrap().blocked);
+    });
+    cx.run_until_parked();
+    let calls = port.calls();
+    assert!(calls.contains(&"email_remove".to_string()));
+    assert!(!calls
+        .iter()
+        .any(|c| c.starts_with("close") || c.starts_with("sign_out") || c.starts_with("remove")));
+    // Once it ends, signing out goes ahead.
+    h.view.update(cx, |v, cx| v.sign_out(cx));
+    cx.run_until_parked();
+    assert!(port.calls().iter().any(|c| c.starts_with("sign_out")));
 }

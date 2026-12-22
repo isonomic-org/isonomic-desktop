@@ -17,7 +17,7 @@ use ui::extra::explained_tooltip::ExplainedTooltip;
 use ui::extra::status_badge::StatusBadge;
 use ui::{ParentElement as _, SharedString, Styled as _};
 
-use super::super::account_port::{AccountInfo, AccountKind, ChainStatus};
+use super::super::account_port::{AccountInfo, AccountKind, ChainStatus, NOT_YET};
 use super::super::dialogs::{account::Which, confirm};
 use super::super::{ids, states};
 use super::account::{button, day, opens, PAGE};
@@ -113,7 +113,9 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
     let view = inputs.view.clone();
     let email = match &account.email {
         Some(address) => {
-            let change = opens(inputs, "email.change", "Change", true, Which::Email);
+            // Changing it needs `account.email_change`, which the engine
+            // does not have yet; the sign-in flow would sign in instead.
+            let change = opens(inputs, "email.change", "Change", false, Which::Email);
             let remove = button(
                 ids::control(PAGE, "email.remove"),
                 "Remove",
@@ -139,12 +141,17 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
                     h_flex().gap_2().child(change()).child(remove())
                 }),
             )
-            .description(SharedString::from(address.clone()))
+            .description(SharedString::from(format!(
+                "{address}. Changing it: {NOT_YET}"
+            )))
         }
         None => {
-            let add = opens(inputs, "email.add", "Add an email", true, Which::Email);
-            SettingItem::new("Email", SettingField::render(move |_, _, _| add()))
-                .description("No email finds this account.")
+            let add = opens(inputs, "email.add", "Add an email", false, Which::Email);
+            SettingItem::new("Email", SettingField::render(move |_, _, _| add())).description(
+                SharedString::from(format!(
+                    "No email finds this account. Adding one: {NOT_YET}"
+                )),
+            )
         }
     };
     let view = inputs.view.clone();
@@ -183,9 +190,12 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
                 .description(SharedString::from(address.clone()))
         }
         (None, _) => {
-            let link = opens(inputs, "wallet.link", "Link a wallet", true, Which::Wallet);
+            // Linking needs `account.wallet_link`, not the sign-in flow.
+            let link = opens(inputs, "wallet.link", "Link a wallet", false, Which::Wallet);
             SettingItem::new("Wallet", SettingField::render(move |_, _, _| link())).description(
-                "This links the wallet's address to your account in public, on the chain.",
+                SharedString::from(format!(
+                    "This links the wallet's address to your account in public, on the chain. {NOT_YET}"
+                )),
             )
         }
     };

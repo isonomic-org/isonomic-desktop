@@ -73,7 +73,7 @@ pub fn open(view: WeakEntity<Settings>, which: Which, window: &mut Window, cx: &
     });
     let parts = sign_in::Parts::new(&view, &which, window, cx);
     let id = which.id();
-    window.open_dialog(cx, move |dialog, _, cx| {
+    window.open_dialog(cx, move |dialog, window, cx| {
         let Some(settings) = view.upgrade() else {
             return dialog;
         };
@@ -85,6 +85,10 @@ pub fn open(view: WeakEntity<Settings>, which: Which, window: &mut Window, cx: &
             (Which::Restore, Some(_)) if data.restore.is_none() => Which::Kit,
             _ => which.clone(),
         };
+        // The old words are not kept once the restore is done.
+        if data.restored && !words.read(cx).value().is_empty() {
+            words.update(cx, |field, cx| field.set_value("", window, cx));
+        }
         // While the words are on show, and while a restore is under way,
         // the dialog's own buttons are the only way out.
         let locked = match &showing {

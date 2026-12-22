@@ -49,7 +49,10 @@ impl Settings {
 
     /// "Use a different email": back to the address, which stays typed.
     pub fn email_back(&mut self, cx: &mut Context<Self>) {
+        // A code still on its way belongs to the address left behind.
+        self.account.flow_ask += 1;
         if let Some(flow) = &mut self.account.email {
+            flow.busy = false;
             flow.sent = None;
             flow.code_error = None;
             cx.notify();
@@ -258,37 +261,71 @@ impl Settings {
         if self.kit_guard() {
             return;
         }
+        if self.account.busy.is_some() {
+            if let Some(flow) = &mut self.account.sign_out {
+                flow.blocked = true;
+                cx.notify();
+            }
+            return;
+        }
         self.account.sign_out = None;
         let call = self.account_port.sign_out(delete);
         self.account_action("sign-out", call, cx);
     }
 
-    /// Close the account, after its typed confirmation.
-    pub fn close_account(&mut self, delete_data: bool, cx: &mut Context<Self>) {
+    /// Close the account, after its typed confirmation. Whether it went
+    /// to the port: not while another account change is under way.
+    pub fn close_account(&mut self, delete_data: bool, cx: &mut Context<Self>) -> bool {
+        if self.account.busy.is_some() {
+            return false;
+        }
         let call = self.account_port.close(delete_data);
-        self.account_action("close", call, cx);
+        self.account_action("close", call, cx)
     }
 
     pub fn remove_email(&mut self, cx: &mut Context<Self>) {
-        let call = self.account_port.email_remove();
-        self.account_action("email.remove", call, cx);
+        if self.account.busy.is_none() {
+            let call = self.account_port.email_remove();
+            self.account_action("email.remove", call, cx);
+        }
     }
 
     pub fn unlink_wallet(&mut self, cx: &mut Context<Self>) {
-        let call = self.account_port.wallet_unlink();
-        self.account_action("wallet.unlink", call, cx);
+        if self.account.busy.is_none() {
+            let call = self.account_port.wallet_unlink();
+            self.account_action("wallet.unlink", call, cx);
+        }
     }
 
     /// Remove a computer from the account, after its typed confirmation.
-    pub fn remove_computer(&mut self, id: String, cx: &mut Context<Self>) {
+    /// Never this computer, and never the only one while its kit is not
+    /// saved; not while another account change is under way. Whether it
+    /// went to the port.
+    pub fn remove_computer(&mut self, id: String, cx: &mut Context<Self>) -> bool {
+        let computers = self
+            .account
+            .computers
+            .ready()
+            .map_or(&[][..], Vec::as_slice);
+        let this = computers.iter().any(|c| c.id == id && c.this);
+        let only = computers.len() <= 1;
+        if this || (only && self.kit_guard()) || self.account.busy.is_some() {
+            return false;
+        }
         let call = self.account_port.remove_device(id);
-        self.account_action("remove", call, cx);
+        self.account_action("remove", call, cx)
     }
 
-    /// Run an account action, then read the account again.
-    fn account_action(&mut self, name: &'static str, call: Answer<()>, cx: &mut Context<Self>) {
+    /// Run an account action, then read the account again. Whether it
+    /// started: one account change at a time.
+    fn account_action(
+        &mut self,
+        name: &'static str,
+        call: Answer<()>,
+        cx: &mut Context<Self>,
+    ) -> bool {
         if self.account.busy.is_some() {
-            return;
+            return false;
         }
         self.account.busy = Some(name);
         self.account.failed = None;
@@ -303,6 +340,7 @@ impl Settings {
             });
         })
         .detach();
+        true
     }
 
     /// "Export account data": ask where, then ask the port for the record
