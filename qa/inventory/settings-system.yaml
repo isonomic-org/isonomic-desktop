@@ -15,7 +15,8 @@ screens:
       - {id: summary, kind: banner, status: built}
       - {id: summary.only-this-device, kind: pressable, status: built, states: [opens-models]}
       - {id: by-app, kind: list, status: built, states: [empty]}
-      - {id: "app.{app}", kind: pressable, status: built, states: [opens-sub-page, loading, failed]}
+      - {id: "app.{app}", kind: pressable, status: built, states: [opens-sub-page, loading]}
+      - {id: "app.{app}.retry", kind: pressable, status: built, note: "in place of Open when the app could not be read"}
       - {id: clear-approvals, kind: pressable, status: built, states: [busy, failed]}
       - {id: clear-approvals-dialog, kind: dialog}
       - {id: clear-approvals-dialog.cancel, kind: pressable}
@@ -36,7 +37,8 @@ screens:
         rows: own
         controls:
           - {id: loading, kind: value}
-          - {id: error, kind: banner, status: built}
+          - {id: error, kind: banner, status: built, states: [offline, failed]}
+          - {id: error.retry, kind: pressable, status: built}
           - {id: failed, kind: banner}
           - {id: folders, kind: list, status: built, states: [empty, unreachable]}
           - {id: link-folder, kind: pressable, status: built, states: [picker, no-files-kit]}

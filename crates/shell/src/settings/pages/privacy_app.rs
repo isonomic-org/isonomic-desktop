@@ -50,21 +50,31 @@ pub fn sub_page(inputs: &PageInputs) -> SettingPage {
         .unwrap_or_default();
     let (Some(app), Loaded::Ready(held)) = (open, held.clone()) else {
         let id = ids::control(PAGE, "app");
+        let offline = inputs.offline || inputs.engine.is_none();
         let failed = match held {
             Loaded::Failed(why) => Some(why),
-            _ if inputs.offline || inputs.engine.is_none() => {
-                Some(super::super::states::OFFLINE.to_string())
-            }
             _ => None,
         };
+        let (view, open_id) = (inputs.view.clone(), inputs.privacy.open.clone());
         return page.group(
             SettingGroup::new().item(SettingItem::render(move |_, _, _| {
-                let shown = match &failed {
-                    Some(why) => {
-                        states::findable(part_id("error"), Alert::error("error", why.clone()))
+                let shown = match (&failed, offline) {
+                    (_, true) => {
+                        states::findable(part_id("error"), Alert::error("error", states::OFFLINE))
                             .into_any_element()
                     }
-                    None => states::loading(part_id("loading"), "Permissions").into_any_element(),
+                    (Some(why), false) => {
+                        let (view, app) = (view.clone(), open_id.clone());
+                        let retry: states::Action = std::rc::Rc::new(move |_, cx| {
+                            if let Some(app) = app.clone() {
+                                let _ = view.update(cx, |view, cx| view.read_held(app, cx));
+                            }
+                        });
+                        states::failed(part_id("error"), why.clone(), retry).into_any_element()
+                    }
+                    (None, false) => {
+                        states::loading(part_id("loading"), "Permissions").into_any_element()
+                    }
                 };
                 states::findable(id.clone(), shown)
             })),
@@ -244,7 +254,8 @@ pub fn effect_words(approval: &RememberedApproval) -> String {
 
 fn approvals(app: &InstalledApp, held: &Permissions, inputs: &PageInputs) -> SettingItem {
     let list: Vec<RememberedApproval> = always(held).into_iter().cloned().collect();
-    let usable = usable(inputs);
+    // Clear all is revoking them already.
+    let usable = usable(inputs) && !inputs.privacy.clearing;
     let busy = inputs.privacy.busy.clone();
     let (view, app_id) = (inputs.view.clone(), app.id.clone());
     SettingItem::render(move |_, _, _| {

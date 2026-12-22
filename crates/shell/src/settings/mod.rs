@@ -91,6 +91,8 @@ pub struct Settings {
     shortcut_search: String,
     /// The problem reports this window keeps.
     reports: Option<Arc<reports::kept::Kept>>,
+    /// The last save of the report mode, which the next one waits for.
+    report_saving: Option<window_ops::Saving>,
     /// Following the engine's reachability.
     _live: Option<Task<()>>,
 }
@@ -193,6 +195,7 @@ impl Settings {
             shortcuts: Vec::new(),
             shortcut_search: String::new(),
             reports: None,
+            report_saving: None,
             _live: live,
         }
     }
@@ -228,8 +231,12 @@ impl Settings {
         if page != pages::privacy::PAGE {
             self.privacy.asked = false;
         } else if !self.privacy.asked {
-            // Kept reports are the window's own: read even with no engine.
+            // Kept reports are the window's own: read even with no engine,
+            // once each time the page is shown.
             self.read_reports(cx);
+            if self.engine.is_none() || !self.connected {
+                self.privacy.asked = true;
+            }
         }
         if self.engine.is_none() || !self.connected {
             return;

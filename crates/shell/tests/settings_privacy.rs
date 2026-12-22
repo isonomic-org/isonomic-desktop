@@ -296,3 +296,158 @@ fn the_window_s_own_pages_keep_their_switches(cx: &mut TestAppContext) {
     assert_eq!(h.store.get(APP, KEY), Some(json!({})));
     assert!(!model.read_with(cx, |model, _| model.flag(DEVELOPER_TABS, false)));
 }
+
+/// An engine that remembers approvals, which the test engine does not:
+/// what Revoke and Clear all do to them.
+struct Remembering {
+    live: watch::Receiver<Live>,
+    held: std::sync::Mutex<Permissions>,
+}
+
+impl LogSource for Remembering {
+    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+
+    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
+        Box::pin(async { Ok(()) })
+    }
+}
+
+impl SettingsEngine for Remembering {
+    fn live(&self) -> watch::Receiver<Live> {
+        self.live.clone()
+    }
+
+    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
+        Box::pin(async { Ok(KitStatus::default()) })
+    }
+
+    fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
+        Box::pin(async { Ok(()) })
+    }
+
+    fn app_permissions(&self, _: &str) -> Answer<Permissions> {
+        let held = self.held.lock().unwrap().clone();
+        Box::pin(async move { Ok(held) })
+    }
+
+    fn revoke(&self, _: &str, permission: Revocable) -> Answer<()> {
+        let Revocable::Approval(id) = permission else {
+            return Box::pin(async { Err("only approvals here".to_string()) });
+        };
+        self.held.lock().unwrap().approvals.retain(|a| a.id != id);
+        Box::pin(async { Ok(()) })
+    }
+}
+
+fn remembering(cx: &mut TestAppContext) -> (Entity<Settings>, watch::Sender<Live>) {
+    let (live_tx, live) = watch::channel(Live {
+        connected: true,
+        ..Live::default()
+    });
+    let held: Permissions = serde_json::from_value(json!({
+        "app": CHAT,
+        "approvals": [
+            {"id": "a1", "remember": "always"},
+            {"id": "a2", "remember": "always"},
+            {"id": "a3", "remember": "always"},
+            {"id": "s1", "remember": "session"},
+        ],
+    }))
+    .unwrap();
+    let source: Arc<dyn SettingsEngine> = Arc::new(Remembering {
+        live,
+        held: std::sync::Mutex::new(held),
+    });
+    let (_, view) = cx.update(|cx| {
+        ui::init(cx);
+        ui::open_window(WindowOptions::default(), cx, |_, cx| {
+            cx.new(|cx| {
+                let mut view = Settings::new(Arc::new(MemorySettings::default()), Some(source), cx);
+                view.set_apps(vec![InstalledApp::from_manifest(&manifest())], cx);
+                view
+            })
+        })
+        .expect("open test window")
+    });
+    view.update(cx, |view, cx| view.open(privacy::PAGE, cx));
+    cx.run_until_parked();
+    (view, live_tx)
+}
+
+fn remembered(cx: &mut TestAppContext, view: &Entity<Settings>) -> Vec<String> {
+    view.read_with(cx, |view, _| {
+        view.privacy_data()
+            .remembered()
+            .into_iter()
+            .map(|(_, approval)| approval.id)
+            .collect()
+    })
+}
+
+#[ui::test]
+fn revoke_forgets_one_approval_and_clear_all_the_rest(cx: &mut TestAppContext) {
+    let (view, _live) = remembering(cx);
+    // Only those kept until revoked are listed.
+    assert_eq!(remembered(cx, &view), ["a1", "a2", "a3"]);
+    view.update(cx, |view, cx| {
+        view.revoke_approval(CHAT.into(), "a2".into(), cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(remembered(cx, &view), ["a1", "a3"]);
+    view.update(cx, |view, cx| view.clear_approvals(cx));
+    cx.run_until_parked();
+    assert!(remembered(cx, &view).is_empty());
+    let data = view.read_with(cx, |view, _| view.privacy_data().clone());
+    assert!(!data.clearing);
+    assert_eq!(data.clear_failed, None);
+}
+
+#[ui::test]
+fn the_last_report_mode_chosen_is_the_one_kept(cx: &mut TestAppContext) {
+    let h = open(cx);
+    let capsule = tempfile::tempdir().unwrap();
+    let kept = Arc::new(reports::kept::Kept::in_capsule(capsule.path()));
+    h.view
+        .update(cx, |view, cx| view.use_reports(Arc::clone(&kept), cx));
+    // Two quick choices, with a read started between them.
+    h.view.update(cx, |view, cx| {
+        view.set_report_mode(Mode::Never, cx);
+        view.open(privacy::PAGE, cx);
+        view.set_report_mode(Mode::Always, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(kept.settings().mode, Mode::Always);
+    let shown = h
+        .view
+        .read_with(cx, |view, _| view.privacy_data().report_mode);
+    assert_eq!(shown, Some(Mode::Always));
+}
+
+#[ui::test]
+fn reset_all_before_the_kept_settings_are_read_keeps_none_of_them(cx: &mut TestAppContext) {
+    let store = Arc::new(MemorySettings::default());
+    store.set(
+        APP,
+        KEY,
+        json!({DEVELOPER_TABS: true, "notify.sound": false}),
+    );
+    let kept = Arc::clone(&store);
+    let (_, view) = cx.update(|cx| {
+        ui::init(cx);
+        ui::open_window(WindowOptions::default(), cx, |_, cx| {
+            cx.new(|cx| Settings::new(kept, None, cx))
+        })
+        .expect("open test window")
+    });
+    // At once, before the read off the foreground thread comes back.
+    view.update(cx, |view, cx| view.reset_all(cx));
+    cx.run_until_parked();
+    let model = view.read_with(cx, |view, _| view.model().clone());
+    let flushed = model.read_with(cx, |model, _| model.flushed());
+    cx.foreground_executor().block_test(flushed);
+    assert!(model.read_with(cx, |model, _| model.loaded()));
+    assert!(!model.read_with(cx, |model, _| model.flag(DEVELOPER_TABS, false)));
+    assert_eq!(store.get(APP, KEY), Some(json!({})));
+}

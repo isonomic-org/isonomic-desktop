@@ -64,9 +64,9 @@ pub struct Shortcut {
 pub struct PrivacyData {
     /// Asked for since the page was last shown.
     pub asked: bool,
-    /// How many times the lists were asked for: an answer to an older ask
-    /// is dropped.
-    pub ask: u64,
+    /// How many times each app was asked for, by app id: an answer to an
+    /// older ask is dropped.
+    pub asks: BTreeMap<String, u64>,
     /// What each app holds, by app id.
     pub held: BTreeMap<String, Loaded<Permissions>>,
     /// The app whose permissions sub-page is open.
@@ -86,6 +86,9 @@ pub struct PrivacyData {
     pub report_mode: Option<Mode>,
     /// The last change to reports that could not be saved, in words.
     pub report_failed: Option<String>,
+    /// How many times the report mode was changed: a read or a failed save
+    /// from before the latest change does not put an older mode back.
+    pub report_changes: u64,
 }
 
 impl PrivacyData {

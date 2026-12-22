@@ -8,6 +8,9 @@
 
 use std::sync::Arc;
 
+use futures::future::BoxFuture;
+use futures::future::{FutureExt as _, Shared};
+
 use reports::kept::Kept;
 use reports::settings::{Mode, ReportSettings};
 use reports::store::Pending;
@@ -17,6 +20,9 @@ use super::data::Loaded;
 use super::data_privacy::{InstalledApp, Shortcut};
 use super::pages::{advanced, apps};
 use super::Settings;
+
+/// The report-mode saves under way, the last one last.
+pub type Saving = Shared<BoxFuture<'static, ()>>;
 
 impl Settings {
     /// The apps on the rail, in rail order.
@@ -57,20 +63,33 @@ impl Settings {
         let Some(kept) = self.reports.clone() else {
             return;
         };
-        let read = cx.background_spawn(async move { (kept.pending(), kept.settings()) });
+        let changes = self.privacy.report_changes;
+        let saved = self.report_saving.clone();
+        let read = cx.background_spawn(async move {
+            // After the saves under way, so the mode read is the one saved.
+            if let Some(saved) = saved {
+                saved.await;
+            }
+            (kept.pending(), kept.settings())
+        });
         cx.spawn(async move |view, cx| {
             let (pending, settings) = read.await;
             let _ = view.update(cx, |view, cx| {
                 view.privacy.reports = Loaded::Ready(pending);
-                view.privacy.report_mode = Some(settings.mode);
+                // A change made since the read began wins over it.
+                if view.privacy.report_changes == changes {
+                    view.privacy.report_mode = Some(settings.mode);
+                }
                 cx.notify();
             });
         })
         .detach();
     }
 
-    /// Ask each time, send automatically, or never send. Shown at once;
-    /// put back, with the reason, when it cannot be saved.
+    /// Ask each time, send automatically, or never send. Shown at once,
+    /// then saved after the save before it, so the last choice is the one
+    /// kept. Put back, with the reason, when it cannot be saved and no
+    /// later choice was made.
     pub fn set_report_mode(&mut self, mode: Mode, cx: &mut Context<Self>) {
         let Some(kept) = self.reports.clone() else {
             return;
@@ -78,14 +97,27 @@ impl Settings {
         let before = self.privacy.report_mode;
         self.privacy.report_mode = Some(mode);
         self.privacy.report_failed = None;
+        self.privacy.report_changes += 1;
+        let change = self.privacy.report_changes;
         cx.notify();
-        let saved =
-            cx.background_spawn(async move { kept.save_settings(&ReportSettings { mode }) });
+        let earlier = self.report_saving.take();
+        let saved = cx
+            .background_spawn(async move {
+                if let Some(earlier) = earlier {
+                    earlier.await;
+                }
+                kept.save_settings(&ReportSettings { mode })
+                    .map_err(|error| error.to_string())
+            })
+            .shared();
+        self.report_saving = Some(saved.clone().map(|_| ()).boxed().shared());
         cx.spawn(async move |view, cx| {
             let answer = saved.await;
             let _ = view.update(cx, |view, cx| {
                 if let Err(error) = answer {
-                    view.privacy.report_mode = before;
+                    if view.privacy.report_changes == change {
+                        view.privacy.report_mode = before;
+                    }
                     view.privacy.report_failed =
                         Some(format!("The setting couldn\u{2019}t be saved ({error})."));
                     cx.notify();

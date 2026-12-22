@@ -159,17 +159,33 @@ fn by_app(inputs: &PageInputs) -> Vec<SettingItem> {
                 Some(Loaded::Failed(why)) => why.clone(),
                 _ => "Shown once the engine is running.".to_string(),
             };
+            let failed = matches!(inputs.privacy.held.get(&app.id), Some(Loaded::Failed(_)))
+                && inputs.engine.is_some()
+                && !inputs.offline;
             let (view, id) = (inputs.view.clone(), app.id.clone());
             let field = SettingField::render(move |_, _, _| {
                 let (view, id) = (view.clone(), id.clone());
-                let button = Button::new(ids::control(PAGE, &format!("app.{}", slug(&id))))
-                    .label("Open")
-                    .small()
-                    .ghost()
-                    .on_click(move |_, _, cx| {
-                        let id = id.clone();
-                        let _ = view.update(cx, |view, cx| view.open_app_permissions(id, cx));
-                    });
+                let row = ids::control(PAGE, &format!("app.{}", slug(&id)));
+                let button = if failed {
+                    // The engine's words are the row's description.
+                    Button::new(ids::part(&row, "retry"))
+                        .label("Retry")
+                        .small()
+                        .outline()
+                        .on_click(move |_, _, cx| {
+                            let id = id.clone();
+                            let _ = view.update(cx, |view, cx| view.read_held(id, cx));
+                        })
+                } else {
+                    Button::new(row)
+                        .label("Open")
+                        .small()
+                        .ghost()
+                        .on_click(move |_, _, cx| {
+                            let id = id.clone();
+                            let _ = view.update(cx, |view, cx| view.open_app_permissions(id, cx));
+                        })
+                };
                 if ix == 0 {
                     states::findable(ids::section(PAGE, "By app"), button).into_any_element()
                 } else {

@@ -22,24 +22,34 @@ impl Settings {
     /// Read what every app holds.
     pub fn load_privacy(&mut self, cx: &mut Context<Self>) {
         self.privacy.asked = true;
-        self.privacy.ask += 1;
         let apps: Vec<String> = self.apps.iter().map(|app| app.id.clone()).collect();
         for app in apps {
             self.read_held(app, cx);
         }
     }
 
-    /// Read what `app` holds.
-    fn read_held(&mut self, app: String, cx: &mut Context<Self>) {
+    /// Read what `app` holds. Only the answer to the latest ask for an
+    /// app is kept, so an answer that comes late never shows an older
+    /// state.
+    pub fn read_held(&mut self, app: String, cx: &mut Context<Self>) {
         let Some(engine) = self.engine.clone() else {
             return;
         };
-        let ask = self.privacy.ask;
+        let ask = {
+            let asks = self.privacy.asks.entry(app.clone()).or_default();
+            *asks += 1;
+            *asks
+        };
+        if matches!(self.privacy.held.get(&app), Some(Loaded::Failed(_))) {
+            // Retried: wait again rather than show the old failure.
+            self.privacy.held.insert(app.clone(), Loaded::Waiting);
+            cx.notify();
+        }
         let listed = engine.app_permissions(&app);
         cx.spawn(async move |view, cx| {
             let answer = listed.await;
             let _ = view.update(cx, |view, cx| {
-                if view.privacy.ask == ask {
+                if view.privacy.asks.get(&app) == Some(&ask) {
                     view.privacy.held.insert(app, Loaded::from(answer));
                     cx.notify();
                 }
@@ -144,12 +154,10 @@ impl Settings {
             let answer = granted.await;
             let _ = view.update(cx, |view, cx| {
                 view.privacy.busy.remove(&key);
-                match answer {
-                    Ok(held) => {
-                        view.privacy.held.insert(app.clone(), Loaded::Ready(held));
-                    }
-                    Err(why) => view.privacy.failed = Some(why),
+                if let Err(why) = answer {
+                    view.privacy.failed = Some(why);
                 }
+                // What the app holds now: any read still under way is older.
                 view.read_held(app, cx);
                 cx.notify();
             });
