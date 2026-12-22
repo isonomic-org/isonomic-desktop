@@ -31,6 +31,7 @@ pub mod grid {
     pub use grid_interact as interact;
 }
 
+pub mod appearance;
 pub mod data_edits;
 pub mod data_table;
 pub mod logo;

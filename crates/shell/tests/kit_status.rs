@@ -61,6 +61,20 @@ impl SettingsEngine for Engine {
     fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
         (self.answer)()
     }
+
+    fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
+        Box::pin(async { Ok(()) })
+    }
+}
+
+impl shell::logs::LogSource for Engine {
+    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+
+    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
+        Box::pin(async { Ok(()) })
+    }
 }
 
 fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Settings>) {

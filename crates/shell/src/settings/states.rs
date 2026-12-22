@@ -71,14 +71,17 @@ fn unusable(
 ) -> SettingItem {
     let keywords = [title.clone()];
     let badge_title = title.clone();
+    // Found in tests by `id`.
     let field = SettingField::render(move |_, _, _| {
-        let badge = StatusBadge::new(ElementId::from(id.clone()), word).tone(Tone::Neutral);
-        ExplainedTooltip::new(
+        let badge_id = SharedString::from(format!("{id}-badge"));
+        let badge = StatusBadge::new(ElementId::from(badge_id), word).tone(Tone::Neutral);
+        let explained = ExplainedTooltip::new(
             ElementId::from(SharedString::from(format!("{id}-why"))),
             badge,
             badge_title.clone(),
         )
-        .off_because(why.clone())
+        .off_because(why.clone());
+        ui::div().id(id.clone()).test_support().child(explained)
     });
     SettingItem::new(title, field)
         .disabled(true)

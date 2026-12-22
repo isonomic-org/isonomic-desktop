@@ -19,6 +19,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use futures::future::{FutureExt as _, Shared};
 use isonomic_app::SettingsStore;
 use serde_json::{Map, Value};
 use ui::{AppContext as _, Context, EventEmitter, Task};
@@ -43,9 +44,10 @@ pub struct SettingsModel {
     /// Fields put back to their defaults before the kept settings were
     /// read: what was kept for them is not taken back.
     cleared: BTreeSet<String>,
-    /// The write in flight; a newer one waits for it, so the last change
-    /// is the one kept.
-    writing: Option<Task<()>>,
+    /// The last write. Each write waits for the one before it, so the last
+    /// change is the one kept; waiting for it (`flushed`) leaves it in
+    /// the chain.
+    writing: Option<Shared<Task<()>>>,
 }
 
 impl EventEmitter<ModelEvent> for SettingsModel {}
@@ -85,6 +87,8 @@ impl SettingsModel {
     }
 
     /// Put what was kept under what was changed before it arrived.
+    /// A field put back to its default before now is written only when
+    /// something was kept for it.
     fn take_kept(&mut self, kept: Option<Value>) {
         self.loaded = true;
         let cleared = std::mem::take(&mut self.cleared);
@@ -92,7 +96,11 @@ impl SettingsModel {
             return;
         };
         for (field, value) in kept {
-            if is_sample(&field) || cleared.contains(&field) {
+            if cleared.contains(&field) {
+                self.pending = true;
+                continue;
+            }
+            if is_sample(&field) {
                 continue;
             }
             self.values.entry(field).or_insert(value);
@@ -140,11 +148,15 @@ impl SettingsModel {
         self.values
             .retain(|field, _| !fields.contains(&field.as_str()));
         if !self.loaded {
+            // Written once the kept settings are read, and only if
+            // something kept or changed is put back.
             self.cleared
                 .extend(fields.iter().map(|field| field.to_string()));
+        }
+        if self.values.len() != before {
             self.write(cx);
-        } else if self.values.len() != before {
-            self.write(cx);
+        } else {
+            cx.notify();
         }
     }
 
@@ -160,17 +172,24 @@ impl SettingsModel {
         let kept = Value::Object(self.values.clone());
         let store = Arc::clone(&self.store);
         let before = self.writing.take();
-        self.writing = Some(cx.background_spawn(async move {
+        let write = cx.background_spawn(async move {
             if let Some(before) = before {
                 before.await;
             }
             store.set(APP, KEY, kept);
-        }));
+        });
+        self.writing = Some(write.shared());
     }
 
-    /// Wait until every change so far is written. For tests.
-    pub fn flushed(&mut self) -> Option<Task<()>> {
-        self.writing.take()
+    /// Wait until every change so far is written. The writes go on in
+    /// order whether or not this is awaited.
+    pub fn flushed(&self) -> impl std::future::Future<Output = ()> + use<> {
+        let last = self.writing.clone();
+        async move {
+            if let Some(last) = last {
+                last.await;
+            }
+        }
     }
 }
 

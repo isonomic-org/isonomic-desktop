@@ -14,9 +14,10 @@ use isonomic_app::{MemorySettings, SettingsStore};
 use isonomic_client::Live;
 use isonomic_proto::identity::KitStatus;
 use serde_json::{json, Value};
+use shell::logs::LogSource;
 use shell::settings::engine::SettingsEngine;
 use shell::settings::pages::account::KitRow;
-use shell::settings::pages::slug;
+use shell::settings::pages::first_id;
 use shell::settings::{nav, Settings, APP, KEY};
 use tokio::sync::watch;
 use ui::component::theme::{Theme, ThemeMode};
@@ -38,6 +39,20 @@ impl SettingsEngine for Engine {
 
     fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
         Box::pin(async { Ok(KitStatus::default()) })
+    }
+
+    fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
+        Box::pin(async { Ok(()) })
+    }
+}
+
+impl LogSource for Engine {
+    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+
+    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
+        Box::pin(async { Ok(()) })
     }
 }
 
@@ -99,9 +114,9 @@ fn go(cx: &mut TestAppContext, h: &Harness, key: &str) -> &'static str {
     h.view.read_with(cx, |view, cx| view.page(cx))
 }
 
-/// The id of the first section of `page` on its first tab.
+/// The id of something on the first section of `page` on its first tab.
 fn first_section(page: &nav::Page) -> String {
-    format!("settings-{}-{}", page.key, slug(page.sections[0]))
+    first_id(page)
 }
 
 #[ui::test]
@@ -109,7 +124,7 @@ fn settings_opens_on_general(cx: &mut TestAppContext) {
     let h = open(cx);
     assert_eq!(h.view.read_with(cx, |view, cx| view.page(cx)), "general");
     assert!(shows(cx, &h, "settings-page-general"));
-    assert!(shows(cx, &h, "settings-general-startup"));
+    assert!(shows(cx, &h, "settings-general-start-at-login"));
 }
 
 #[ui::test]
