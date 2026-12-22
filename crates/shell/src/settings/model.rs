@@ -44,6 +44,9 @@ pub struct SettingsModel {
     /// Fields put back to their defaults before the kept settings were
     /// read: what was kept for them is not taken back.
     cleared: BTreeSet<String>,
+    /// Everything was put back to its defaults before the kept settings
+    /// were read: none of what was kept comes back.
+    cleared_all: bool,
     /// The last write. Each write waits for the one before it, so the last
     /// change is the one kept; waiting for it (`flushed`) leaves it in
     /// the chain.
@@ -77,6 +80,7 @@ impl SettingsModel {
             loaded: false,
             pending: false,
             cleared: BTreeSet::new(),
+            cleared_all: false,
             writing: None,
         }
     }
@@ -92,9 +96,14 @@ impl SettingsModel {
     fn take_kept(&mut self, kept: Option<Value>) {
         self.loaded = true;
         let cleared = std::mem::take(&mut self.cleared);
+        let cleared_all = std::mem::take(&mut self.cleared_all);
         let Some(Value::Object(kept)) = kept else {
             return;
         };
+        if cleared_all {
+            self.pending = true;
+            return;
+        }
         for (field, value) in kept {
             if cleared.contains(&field) {
                 self.pending = true;
@@ -158,6 +167,17 @@ impl SettingsModel {
         } else {
             cx.notify();
         }
+    }
+
+    /// Put every field back to its default: what the window keeps is
+    /// emptied, whatever build wrote it.
+    pub fn reset_all(&mut self, cx: &mut Context<Self>) {
+        self.values.clear();
+        self.cleared.clear();
+        if !self.loaded {
+            self.cleared_all = true;
+        }
+        self.write(cx);
     }
 
     /// Show the change, then write the whole object off the foreground

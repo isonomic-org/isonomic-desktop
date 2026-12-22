@@ -193,7 +193,10 @@ fn main() {
                     if window_settings::offered() {
                         let agent = agent.clone();
                         let client = request_client.clone();
-                        window_settings::offer(&mut shell, &settings, client, agent, window, cx);
+                        let kept = kept.clone();
+                        window_settings::offer(
+                            &mut shell, &settings, client, agent, kept, window, cx,
+                        );
                         window_settings::on_close(Arc::clone(&settings), window, cx);
                     }
                     shell.serve_requests(queued, Arc::new(request_client), cx);
@@ -294,8 +297,11 @@ fn main() {
             let _ = window.update(cx, |_, window, cx| {
                 shell.update(cx, |shell, cx| shell.focus_rail(window, cx))
             });
-            parts::preview_from_env(window, shell.clone(), cx);
-            data_view::from_env(window, shell.clone(), cx);
+            // "Show developer tabs" (Advanced) opens both with their samples
+            // where their environment variables name nothing.
+            let developer = window_settings::developer_tabs(settings.as_ref());
+            parts::preview_from_env(window, shell.clone(), developer, cx);
+            data_view::from_env(window, shell.clone(), developer, cx);
             // After onboarding comes Chat, once its engine is connected.
             if onboard {
                 let (chat, mut live) = (shell.clone(), client.live());

@@ -9,61 +9,79 @@ screens:
     id: settings.privacy
     status: built
     engine: true
+    rows: own
     sections: [summary, by-app, remembered-approvals, your-account, screen-and-sound, problem-reports, usage-analytics, activity]
     controls:
-      - {id: summary, kind: banner}
-      - {id: summary.only-this-device, kind: pressable, states: [opens-models]}
-      - {id: "app.{app}", kind: pressable, states: [opens-sub-page]}
-      - {id: clear-approvals, kind: pressable}
+      - {id: summary, kind: banner, status: built}
+      - {id: summary.only-this-device, kind: pressable, status: built, states: [opens-models]}
+      - {id: by-app, kind: list, status: built, states: [empty]}
+      - {id: "app.{app}", kind: pressable, status: built, states: [opens-sub-page, loading, failed]}
+      - {id: clear-approvals, kind: pressable, status: built, states: [busy, failed]}
       - {id: clear-approvals-dialog, kind: dialog}
-      - {id: your-account, kind: value, states: [signed-out, signed-in]}
-      - {id: open-account, kind: pressable}
-      - {id: reports, kind: choice, states: [ask, automatic, never]}
-      - {id: reports-kept, kind: pressable, states: [opens-sub-page]}
-      - {id: analytics, kind: switch, states: [not-available]}
+      - {id: clear-approvals-dialog.cancel, kind: pressable}
+      - {id: clear-approvals-dialog.confirm, kind: pressable}
+      - {id: your-account, kind: value, status: built, states: [signed-out, signed-in]}
+      - {id: open-account, kind: pressable, status: built}
+      - {id: reports, kind: choice, status: built, states: [ask, automatic, never, not-kept]}
+      - {id: reports.segments, kind: choice, status: built}
+      - {id: reports-kept, kind: pressable, status: built, states: [opens-sub-page]}
+      - {id: analytics, kind: switch, status: kit, states: [paused]}
       - {id: analytics.learn-more, kind: pressable}
-      - {id: analytics-sent, kind: pressable, states: [opens-sub-page]}
-      - {id: open-activity, kind: pressable}
+      - {id: analytics-sent, kind: pressable, status: built, states: [opens-sub-page]}
+      - {id: open-activity, kind: pressable, status: built, states: [not-available]}
     sub-pages:
       app:
         id: settings.privacy.app
+        status: built
+        rows: own
         controls:
-          - {id: folders, kind: list, states: [unreachable]}
-          - {id: link-folder, kind: pressable}
-          - {id: "folders.{folder}.unlink", kind: pressable}
-          - {id: web, kind: switch, states: [not-asked]}
-          - {id: approvals, kind: list}
+          - {id: loading, kind: value}
+          - {id: error, kind: banner, status: built}
+          - {id: failed, kind: banner}
+          - {id: folders, kind: list, status: built, states: [empty, unreachable]}
+          - {id: link-folder, kind: pressable, status: built, states: [picker, no-files-kit]}
+          - {id: "folders.{folder}.unlink", kind: pressable, status: built}
+          - {id: web, kind: switch, status: kit, states: [not-asked, on, off, not-named]}
+          - {id: approvals, kind: list, status: built, states: [empty]}
           - {id: "approvals.{approval}.revoke", kind: pressable}
-          - {id: manifest, kind: list}
+          - {id: manifest, kind: list, status: built}
         later: [other-tool-kits]
       reports:
         id: settings.privacy.reports-kept
         controls:
-          - {id: list, kind: list}
-          - {id: "{report}.show", kind: pressable}
-          - {id: "{report}.delete", kind: pressable}
+          - {id: list, kind: list, status: built, states: [loading, empty]}
+          - {id: list.loading, kind: value}
+          - {id: list.empty, kind: value}
+          - {id: "{report}.show", kind: pressable, status: built}
+          - {id: "{report}.delete", kind: pressable, status: built}
+          - {id: report, kind: dialog}
+          - {id: done, kind: pressable}
       analytics-sent:
         id: settings.privacy.analytics-sent
         controls:
-          - {id: list, kind: list, states: [empty]}
+          - {id: list, kind: list, status: built, states: [empty]}
+          - {id: list.empty, kind: value, status: built}
     later: [screen-and-sound, apps-never-read]
 
   apps:
     id: settings.apps
     status: built
+    rows: own
     sections: [installed, updates, open-files-with, store]
     controls:
-      - {id: "{app}", kind: pressable, states: [opens-sub-page]}
-      - {id: "{app}.drag", kind: pressable, states: [reordered]}
+      - {id: installed, kind: list, status: built, states: [empty]}
+      - {id: "{app}", kind: pressable, status: built, states: [opens-sub-page]}
+      - {id: "{app}.drag", kind: pressable, states: [reordered], note: "hidden while one app is on the rail"}
     sub-pages:
       app:
         id: settings.apps.app
         controls:
-          - {id: about, kind: value}
-          - {id: open-settings, kind: pressable}
-          - {id: permissions, kind: pressable, states: [opens-privacy-app]}
-          - {id: storage, kind: value, states: [not-available]}
-    later: [remove-app, update-automatically, updates-available, open-files-with, app-catalog]
+          - {id: loading, kind: value}
+          - {id: about, kind: value, status: built}
+          - {id: open-settings, kind: pressable, status: built, states: [not-available]}
+          - {id: permissions, kind: pressable, status: built, states: [opens-privacy-app]}
+          - {id: storage, kind: value, status: built, states: [not-available]}
+    later: [update-automatically, updates-available, open-files-with, app-catalog, remove-app]
 
   storage:
     id: settings.storage
@@ -140,13 +158,17 @@ screens:
   advanced:
     id: settings.advanced
     status: built
+    rows: own
     sections: [developer, local-api, catalogs, network, model-tuning, reset]
     controls:
-      - {id: developer-tabs, kind: switch}
-      - {id: local-tool-server, kind: pressable, states: [opens-connectors-custom]}
-      - {id: network, kind: value, states: [not-available]}
-      - {id: reset, kind: pressable}
+      - {id: note, kind: banner, status: built}
+      - {id: developer-tabs, kind: switch, status: kit, note: "opens Preview and Data at the next start"}
+      - {id: local-tool-server, kind: pressable, status: built, states: [opens-connectors-custom]}
+      - {id: network, kind: value, status: built, states: [no-network-yet]}
+      - {id: reset, kind: pressable, status: built}
       - {id: reset-dialog, kind: dialog}
+      - {id: reset-dialog.cancel, kind: pressable}
+      - {id: reset-dialog.confirm, kind: pressable}
     later: [local-api, catalog-updates, own-chain-endpoints, proxy, model-tuning]
 
   about:

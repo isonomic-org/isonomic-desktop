@@ -1,8 +1,9 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The Settings inventory (`qa/inventory/settings.yaml` and, for the
-//! screens from Privacy & safety on, `settings-system.yaml`), read as YAML,
+//! The Settings inventory (`qa/inventory/settings.yaml`, with Keyboard
+//! shortcuts and Notifications in `settings-window.yaml` and the screens
+//! from Privacy & safety on in `settings-system.yaml`), read as YAML,
 //! says what Settings draws: every page and section under the id it
 //! carries, every id `settings::ids` builds, and every id marked
 //! `status: built` drawn on the page that holds it.
@@ -34,7 +35,11 @@ mod fake;
 
 const STATUSES: &[&str] = &["built", "pending", "kit", "later"];
 
-const FILES: [&str; 2] = ["settings.yaml", "settings-system.yaml"];
+const FILES: [&str; 3] = [
+    "settings.yaml",
+    "settings-window.yaml",
+    "settings-system.yaml",
+];
 
 fn read(file: &str) -> Yaml {
     let path = format!("{}/../../qa/inventory/{file}", env!("CARGO_MANIFEST_DIR"));
@@ -44,22 +49,24 @@ fn read(file: &str) -> Yaml {
     docs.remove(0)
 }
 
-/// Both files as one: the second's screens join the first's.
+/// Every file as one: the later files' screens join the first's.
 fn inventory() -> Yaml {
-    let [first, rest] = FILES.map(read);
+    let [first, rest @ ..] = FILES.map(read);
     let Yaml::Hash(mut whole) = first else {
         panic!("the inventory is a map");
     };
     let key = Yaml::String("screens".into());
-    let more = rest["screens"].as_hash().expect("more screens").clone();
     let Some(Yaml::Hash(screens)) = whole.get_mut(&key) else {
         panic!("screens");
     };
-    for (name, screen) in more {
-        assert!(
-            screens.insert(name, screen).is_none(),
-            "a screen listed twice"
-        );
+    for more in rest {
+        let more = more["screens"].as_hash().expect("more screens").clone();
+        for (name, screen) in more {
+            assert!(
+                screens.insert(name, screen).is_none(),
+                "a screen listed twice"
+            );
+        }
     }
     Yaml::Hash(whole)
 }
@@ -410,6 +417,10 @@ fn every_built_id_is_drawn_and_every_drawn_id_is_listed(cx: &mut TestAppContext)
                 model.set(DEVELOPER_TABS, serde_json::Value::Bool(true), cx)
             })
         });
+        if lists != fake::Lists::Empty {
+            view.update(cx, fake::window_parts);
+        }
+        cx.run_until_parked();
         drawn.extend(self::drawn(cx, window, &view));
         if lists == fake::Lists::Filled {
             view.update(cx, |view, cx| view.open("connectors", cx));
@@ -417,6 +428,10 @@ fn every_built_id_is_drawn_and_every_drawn_id_is_listed(cx: &mut TestAppContext)
             view.update(cx, |view, cx| view.open_connection("tracker".into(), cx));
             cx.run_until_parked();
             drawn.extend(drawn_now(cx, window));
+        }
+        // The sub-pages of Privacy & permissions and of Apps.
+        if lists != fake::Lists::Empty {
+            drawn.extend(fake::sub_pages(cx, window, &view, drawn_now));
         }
     }
 

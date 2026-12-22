@@ -17,7 +17,9 @@
 # An item with no status is pending. A row marked later is drawn dimmed
 # with its "Later" word and does nothing; a row marked not-available is
 # part of version 1 but waits on the engine ("Not available yet").
-# crates/shell/tests/settings_inventory.rs reads this file and checks it.
+# Keyboard shortcuts and Notifications are in settings-window.yaml, the
+# screens from Privacy & safety on in settings-system.yaml.
+# crates/shell/tests/settings_inventory.rs reads the three and checks them.
 
 area: settings
 
@@ -94,37 +96,6 @@ screens:
       - {id: reset-dialog.cancel, kind: pressable}
       - {id: reset-dialog.confirm, kind: pressable}
     later: [code-font, code-text-size]
-
-  keyboard-shortcuts:
-    id: settings.keyboard-shortcuts
-    status: built
-    tabs: {all: kit, window: kit}
-    sections: [shortcuts, global-keys, reset]
-    controls:
-      - {id: search, kind: field, states: [no-match]}
-      - {id: "{action}", kind: value, note: "one row per bound action, read only"}
-      - {id: open-anywhere, kind: pressable, states: [not-available]}
-    later: [change-keys, restore-defaults, hold-to-talk]
-
-  notifications:
-    id: settings.notifications
-    status: built
-    sections: [system, what-to-notify, per-app, style]
-    controls:
-      - {id: system-off, kind: banner, states: [shown, hidden]}
-      - {id: system-off.open, kind: pressable}
-      - {id: not-sent-yet, kind: banner}
-      - {id: approvals, kind: switch}
-      - {id: downloads, kind: switch}
-      - {id: engine, kind: switch}
-      - {id: updates, kind: switch}
-      - {id: backups, kind: switch}
-      - {id: account, kind: switch}
-      - {id: "app.{app}", kind: switch}
-      - {id: sound, kind: switch}
-      - {id: badge, kind: switch}
-      - {id: show-content, kind: switch}
-    later: [automation-results, device-paired]
 
   account:
     id: settings.account

@@ -20,6 +20,9 @@ use ui::{
     IntoElement, ParentElement as _, Styled as _, TestSupportExt as _, Window,
 };
 
+use reports::kept::Kept;
+
+use super::data_privacy::{InstalledApp, Shortcut};
 use super::engine::SettingsEngine;
 use super::model::{ModelEvent, SettingsModel};
 use super::pages::about::AboutInputs;
@@ -45,6 +48,10 @@ pub struct Slot {
     acknowledgements: Option<Action>,
     /// Whether this copy updates itself.
     updates_on: bool,
+    /// The keys the window handles, for Keyboard shortcuts.
+    shortcuts: Vec<Shortcut>,
+    /// The problem reports the window keeps.
+    reports: Option<Arc<Kept>>,
     /// Whether the pages stand in the tabs' place.
     pub(crate) shown: bool,
 }
@@ -103,6 +110,26 @@ impl Shell {
         view.update(cx, |view, cx| view.set_about(about, cx));
     }
 
+    /// The keys the window handles, listed on Keyboard shortcuts.
+    pub fn offer_settings_shortcuts(&mut self, shortcuts: Vec<Shortcut>) {
+        self.settings.shortcuts = shortcuts;
+    }
+
+    /// The problem reports the window keeps, listed and set on Privacy &
+    /// permissions.
+    pub fn offer_settings_reports(&mut self, kept: Arc<Kept>) {
+        self.settings.reports = Some(kept);
+    }
+
+    /// The apps on the rail, in rail order, as their manifests name them.
+    fn installed_apps(&self, cx: &ui::App) -> Vec<InstalledApp> {
+        self.tabs
+            .iter()
+            .filter_map(|tab| tab.app.as_ref())
+            .map(|app| InstalledApp::from_manifest(app.read(cx).registration().manifest()))
+            .collect()
+    }
+
     /// Let Settings ask `engine` for what the engine knows. Given before
     /// Settings is first shown.
     pub fn offer_settings_engine(&mut self, engine: Arc<dyn SettingsEngine>) {
@@ -118,6 +145,8 @@ impl Shell {
         let engine = self.settings.engine.clone();
         let model = self.settings.model.clone();
         let login = self.settings.login.clone();
+        let shortcuts = self.settings.shortcuts.clone();
+        let kept = self.settings.reports.clone();
         let fresh = self.settings.view.is_none();
         let view = self
             .settings
@@ -131,6 +160,10 @@ impl Shell {
                     if let Some(login) = login {
                         view.use_login(login, cx);
                     }
+                    view.set_shortcuts(shortcuts, cx);
+                    if let Some(kept) = kept {
+                        view.use_reports(kept, cx);
+                    }
                     view
                 })
             })
@@ -138,7 +171,11 @@ impl Shell {
         if fresh {
             self.tell_settings_about(cx);
         }
-        view.update(cx, |view, cx| view.refresh(cx));
+        let installed = self.installed_apps(cx);
+        view.update(cx, |view, cx| {
+            view.set_apps(installed, cx);
+            view.refresh(cx);
+        });
         self.settings.shown = true;
         cx.notify();
     }

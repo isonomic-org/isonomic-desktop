@@ -15,6 +15,7 @@
 pub mod actions;
 pub mod connectors_ops;
 pub mod data;
+pub mod data_privacy;
 pub mod diagnostics;
 pub mod dialogs;
 pub mod engine;
@@ -25,7 +26,9 @@ pub mod model;
 pub mod models_ops;
 pub mod nav;
 pub mod pages;
+pub mod privacy_ops;
 pub mod states;
+pub mod window_ops;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -40,6 +43,7 @@ use ui::{
 
 use crate::menubar::LoginToggle;
 use data::{ConnectorsData, ModelsData};
+use data_privacy::{InstalledApp, PrivacyData, Shortcut};
 use engine::SettingsEngine;
 use model::{ModelEvent, SettingsModel};
 use pages::about::AboutInputs;
@@ -75,6 +79,18 @@ pub struct Settings {
     connectors: ConnectorsData,
     /// Following the connections while Connectors is shown.
     following: Option<Task<()>>,
+    /// The apps on the rail, in rail order.
+    apps: Vec<InstalledApp>,
+    /// What Privacy & permissions shows.
+    privacy: PrivacyData,
+    /// The app whose sub-page is open under Apps.
+    app_open: Option<String>,
+    /// The keys the window handles.
+    shortcuts: Vec<Shortcut>,
+    /// What Keyboard shortcuts' search holds.
+    shortcut_search: String,
+    /// The problem reports this window keeps.
+    reports: Option<Arc<reports::kept::Kept>>,
     /// Following the engine's reachability.
     _live: Option<Task<()>>,
 }
@@ -171,6 +187,12 @@ impl Settings {
             downloads: HashMap::new(),
             connectors: ConnectorsData::default(),
             following: None,
+            apps: Vec::new(),
+            privacy: PrivacyData::default(),
+            app_open: None,
+            shortcuts: Vec::new(),
+            shortcut_search: String::new(),
+            reports: None,
             _live: live,
         }
     }
@@ -189,6 +211,7 @@ impl Settings {
     fn ask_again(&mut self, cx: &mut Context<Self>) {
         self.models.asked = false;
         self.connectors.asked = false;
+        self.privacy.asked = false;
         self.page_shown(cx);
     }
 
@@ -202,12 +225,19 @@ impl Settings {
         if page != pages::connectors::PAGE {
             self.stop_following();
         }
+        if page != pages::privacy::PAGE {
+            self.privacy.asked = false;
+        } else if !self.privacy.asked {
+            // Kept reports are the window's own: read even with no engine.
+            self.read_reports(cx);
+        }
         if self.engine.is_none() || !self.connected {
             return;
         }
         match page {
             pages::models::PAGE if !self.models.asked => self.load_models(cx),
             pages::connectors::PAGE if !self.connectors.asked => self.load_connections(cx),
+            pages::privacy::PAGE if !self.privacy.asked => self.load_privacy(cx),
             _ => {}
         }
     }
@@ -286,6 +316,12 @@ impl Render for Settings {
             about: self.about.clone(),
             models: self.models.clone(),
             connectors: self.connectors.clone(),
+            apps: self.apps.clone(),
+            privacy: self.privacy.clone(),
+            app_open: self.app_open.clone(),
+            shortcuts: self.shortcuts.clone(),
+            shortcut_search: self.shortcut_search.clone(),
+            reports_kept: self.reports.is_some(),
         };
         let mut window = SettingsWindow::new(ids::WINDOW).selection(&self.selection);
         for section in nav::SECTIONS {

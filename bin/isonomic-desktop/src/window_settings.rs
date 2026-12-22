@@ -19,6 +19,7 @@ use isonomic_app::SettingsStore;
 use isonomic_client::Client;
 use shell::menubar::LoginToggle;
 use shell::settings::dialogs::confirm;
+use shell::settings::pages::connectors::DEVELOPER_TABS;
 use shell::settings::pages::general::{
     CONFIRM_QUIT, CONFIRM_QUIT_DEFAULT, KEEP_RUNNING, KEEP_RUNNING_DEFAULT, MENU_BAR,
     MENU_BAR_DEFAULT,
@@ -51,17 +52,28 @@ pub fn menu_bar(store: &dyn SettingsStore) -> bool {
     flag(store, MENU_BAR, MENU_BAR_DEFAULT)
 }
 
+/// Whether the Preview and Data tabs open with their samples at start
+/// (Advanced, "Show developer tabs"), as their environment variables do.
+pub fn developer_tabs(store: &dyn SettingsStore) -> bool {
+    flag(store, DEVELOPER_TABS, false)
+}
+
 /// Offer Settings on `shell`, with what it needs from the window.
 pub fn offer(
     shell: &mut Shell,
     store: &Arc<dyn SettingsStore>,
     client: Client,
     agent: Option<Arc<LoginAgent>>,
+    kept: Option<Arc<reports::kept::Kept>>,
     window: &mut Window,
     cx: &mut Context<Shell>,
 ) {
     shell.offer_settings(Arc::clone(store), cx);
     shell.offer_settings_engine(Arc::new(client));
+    shell.offer_settings_shortcuts(crate::parts::shortcuts());
+    if let Some(kept) = kept {
+        shell.offer_settings_reports(kept);
+    }
     if let Some(agent) = agent {
         shell.offer_settings_login(Arc::new(AtLogin(agent)) as Arc<dyn LoginToggle>);
     }

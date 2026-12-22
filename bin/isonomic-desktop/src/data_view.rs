@@ -12,10 +12,17 @@ use ui::AppContext as _;
 /// Show the table `ISONOMIC_DATA_VIEW` names in the Data tab: a file of
 /// comma- or tab-separated text with a header line, or `sample` for the
 /// bundled one. The file is read and parsed off the foreground thread; one
-/// that cannot be read is said in the tab. Edits to it are kept in the
+/// that cannot be read is said in the tab. With developer tabs on and
+/// nothing named, the sample. Edits to it are kept in the
 /// engine, not written back to the file.
-pub fn from_env(window: ui::AnyWindowHandle, shell: ui::Entity<shell::Shell>, cx: &mut ui::App) {
-    let Some(named) = std::env::var_os("ISONOMIC_DATA_VIEW") else {
+pub fn from_env(
+    window: ui::AnyWindowHandle,
+    shell: ui::Entity<shell::Shell>,
+    developer: bool,
+    cx: &mut ui::App,
+) {
+    let named = std::env::var_os("ISONOMIC_DATA_VIEW");
+    let Some(named) = named.or_else(|| developer.then(|| "sample".into())) else {
         return;
     };
     cx.spawn(async move |cx| {

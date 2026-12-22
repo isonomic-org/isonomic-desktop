@@ -2,20 +2,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! An engine that answers Settings at once with fixed lists, for tests
-//! that draw Models and Connectors: every list filled, every list empty,
-//! or an engine too old to answer them at all.
+//! that draw Models, Connectors and Privacy & permissions: every list
+//! filled, every list empty, or an engine too old to answer them at all.
+//! Also what the window hands Settings: an app, its keys, a kept report.
 
 use futures::future::BoxFuture;
 use isonomic_client::Live;
 use isonomic_proto::connections::{Connection, ConnectionTool};
 use isonomic_proto::identity::KitStatus;
 use isonomic_proto::models::CatalogueEntry;
+use isonomic_proto::permissions::Permissions;
 use isonomic_proto::providers::ModelProvider;
 use isonomic_proto::HardwareProfile;
 use serde_json::json;
 use shell::logs::LogSource;
+use shell::settings::data_privacy::{InstalledApp, Shortcut};
 use shell::settings::engine::{Answer, SettingsEngine};
+use shell::settings::Settings;
 use tokio::sync::watch;
+use ui::{AnyWindowHandle, Context, Entity, TestAppContext};
+
+/// The app on the fake rail.
+pub const APP: &str = "com.isonomic.chat";
 
 /// What the fake engine holds.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -118,6 +126,26 @@ impl SettingsEngine for Fake {
         answer(self.lists, || vec![connection("needs_sign_in")], Vec::new())
     }
 
+    fn app_permissions(&self, app: &str) -> Answer<Permissions> {
+        let held = |filled: bool| -> Permissions {
+            let value = if filled {
+                json!({
+                    "app": app,
+                    "folders": [{"id": "f1", "name": "Design", "path": "/Users/me/Design",
+                                 "access": "read_write", "reachable": false}],
+                    "kits": [{"kit": "web", "state": "not_asked"}],
+                    "approvals": [{"id": "a1", "remember": "always",
+                                   "effect": "modifies_data",
+                                   "scope": {"kind": "folder", "id": "f1", "label": "Design"}}],
+                })
+            } else {
+                json!({"app": app})
+            };
+            serde_json::from_value(value).expect("permissions")
+        };
+        answer(self.lists, || held(true), held(false))
+    }
+
     fn tools(&self, _: &str) -> Answer<Vec<ConnectionTool>> {
         let tool = ConnectionTool {
             name: "list_issues".into(),
@@ -135,4 +163,66 @@ impl LogSource for Fake {
     fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
         Box::pin(async { Ok(()) })
     }
+}
+
+/// Hand `view` what the window would: one app, its keys, and a kept
+/// report.
+pub fn window_parts(view: &mut Settings, cx: &mut Context<Settings>) {
+    let app = InstalledApp {
+        id: APP.into(),
+        name: "Chat".into(),
+        version: "1.0.0".into(),
+        kits: vec!["files".into(), "web".into()],
+    };
+    view.set_apps(vec![app], cx);
+    let keys = [("Open Settings", "cmd-,"), ("Quit Isonomic", "cmd-q")];
+    view.set_shortcuts(
+        keys.iter()
+            .map(|(name, keys)| Shortcut {
+                name: (*name).into(),
+                keys: (*keys).into(),
+            })
+            .collect(),
+        cx,
+    );
+    // Kept for the whole test run.
+    let capsule = Box::leak(Box::new(tempfile::tempdir().expect("a folder")));
+    reports::store::Store::in_capsule(capsule.path())
+        .save(&json!({"kind": "panic", "message": "x"}), 1_700_000_000_000)
+        .expect("a kept report");
+    let kept = reports::kept::Kept::in_capsule(capsule.path());
+    view.use_reports(std::sync::Arc::new(kept), cx);
+}
+
+/// What the sub-pages of Privacy & permissions and of Apps draw, as
+/// `drawn_now` finds it.
+pub fn sub_pages(
+    cx: &mut TestAppContext,
+    window: AnyWindowHandle,
+    view: &Entity<Settings>,
+    drawn_now: fn(&mut TestAppContext, AnyWindowHandle) -> std::collections::BTreeSet<String>,
+) -> std::collections::BTreeSet<String> {
+    use shell::settings::pages::privacy_reports::{REPORTS_PAGE, SENT_PAGE};
+    let mut found = std::collections::BTreeSet::new();
+    let open = |cx: &mut TestAppContext, sub: Option<&'static str>| {
+        view.update(cx, |view, cx| match sub {
+            Some(sub) => {
+                view.open("privacy", cx);
+                view.selection()
+                    .update(cx, |selection, cx| selection.open_sub_page(sub, cx));
+            }
+            None => view.open_app_permissions(APP.into(), cx),
+        });
+        cx.run_until_parked();
+    };
+    for sub in [None, Some(REPORTS_PAGE), Some(SENT_PAGE)] {
+        view.update(cx, |view, cx| view.open("privacy", cx));
+        drawn_now(cx, window);
+        open(cx, sub);
+        found.extend(drawn_now(cx, window));
+    }
+    view.update(cx, |view, cx| view.open_installed_app(APP.into(), cx));
+    cx.run_until_parked();
+    found.extend(drawn_now(cx, window));
+    found
 }
