@@ -173,6 +173,18 @@ fn add_a_device_opens_devices_and_sync(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
+fn add_a_device_loads_what_devices_and_sync_shows(cx: &mut TestAppContext) {
+    let h = open(cx, Arc::new(MemorySettings::default()), Some(filled()));
+    go(cx, &h);
+    click(cx, &h, &id("add-device"));
+    assert_eq!(h.view.read_with(cx, |view, cx| view.page(cx)), "devices");
+    // Devices & sync asked the engine for this computer's kind.
+    assert!(h
+        .view
+        .read_with(cx, |view, _| view.account().profile.ready().is_some()));
+}
+
+#[ui::test]
 fn the_chosen_view_is_kept(cx: &mut TestAppContext) {
     let store = Arc::new(MemorySettings::default());
     let h = open(cx, store.clone(), None);

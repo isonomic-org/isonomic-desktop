@@ -22,6 +22,8 @@ pub struct ComputeState {
     /// The view chosen on arriving, when nothing was kept: a view that
     /// differs from it was the person's choice.
     pub arrived: usize,
+    /// The tab last seen on Compute: the kit keeps it while away.
+    pub tab: usize,
 }
 
 impl Settings {
@@ -57,12 +59,23 @@ impl Settings {
         if !self.compute.shown {
             self.compute.shown = true;
             self.compute.arrived = wanted;
+            if tab != self.compute.tab {
+                // Compute was reached without the selection saying so (by
+                // search), and this is the person's first pick there.
+                self.compute.tab = tab;
+                if loaded && tab != kept.unwrap_or(wanted) {
+                    self.keep_compute_view(tab, cx);
+                }
+                return;
+            }
+            self.compute.tab = wanted;
             if tab != wanted {
                 self.selection
                     .update(cx, |selection, cx| selection.select_tab(ix, wanted, cx));
             }
             return;
         }
+        self.compute.tab = tab;
         if loaded && tab != kept.unwrap_or(self.compute.arrived) {
             self.keep_compute_view(tab, cx);
         }

@@ -109,17 +109,17 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
 }
 
 fn add_device(inputs: &PageInputs) -> SettingItem {
-    let selection = inputs.selection.clone();
+    let view = inputs.view.clone();
     let id = ids::control(PAGE, "add-device");
     let field = SettingField::render(move |_, _, _| {
-        let selection = selection.clone();
+        let view = view.clone();
         Button::new(id.clone())
             .label("Add a device")
             .small()
             .outline()
             .on_click(move |_, _, cx| {
                 // Pairing is later: Devices & sync is where it will be.
-                selection.update(cx, |selection, cx| selection.select_page_key("devices", cx));
+                let _ = view.update(cx, |view, cx| view.open("devices", cx));
             })
     });
     tag(
@@ -272,12 +272,12 @@ fn chip(entry: &CatalogueEntry, inputs: &PageInputs) -> SettingItem {
 
 fn flow(inputs: &PageInputs) -> SettingItem {
     let id = ids::control(PAGE, "flow");
-    let selection = inputs.selection.clone();
+    let view = inputs.view.clone();
     tag(
         SettingItem::render(move |_, _, _| {
-            let selection = selection.clone();
+            let view = view.clone();
             let add: states::Action = std::rc::Rc::new(move |_, cx| {
-                selection.update(cx, |selection, cx| selection.select_page_key("devices", cx));
+                let _ = view.update(cx, |view, cx| view.open("devices", cx));
             });
             states::empty(
                 id.clone(),

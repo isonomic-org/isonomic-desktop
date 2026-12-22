@@ -206,13 +206,13 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
 }
 
 fn computers(account: &AccountInfo, inputs: &PageInputs) -> SettingItem {
-    let selection = inputs.selection.clone();
+    let view = inputs.view.clone();
     let open = button(
         ids::control(PAGE, "computers"),
         "Open Devices & sync",
         true,
         move |_, cx| {
-            selection.update(cx, |selection, cx| selection.select_page_key("devices", cx));
+            let _ = view.update(cx, |view, cx| view.open("devices", cx));
         },
     );
     let count = match account.computers {
