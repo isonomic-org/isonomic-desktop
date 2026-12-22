@@ -185,32 +185,56 @@ screens:
     id: settings.models
     status: built
     engine: true
+    rows: own
     tabs: {installed: kit, available: kit, providers: kit}
     sections: [installed, available, providers, defaults, privacy-performance]
     controls:
-      - {id: installed, kind: list, states: [ready, idle, downloading]}
-      - {id: "installed.{model}.remove", kind: pressable}
+      - {id: installed, kind: list, status: built, states: [ready, idle, downloading, loading, error, empty]}
+      - {id: installed.loading, kind: value, status: built}
+      - {id: installed.error, kind: banner, status: built}
+      - {id: installed.error.retry, kind: pressable, status: built}
+      - {id: installed.empty, kind: value, status: built}
+      - {id: "installed.{model}", kind: value, status: built}
+      - {id: "installed.{model}.remove", kind: pressable, status: built}
       - {id: remove-dialog, kind: dialog}
-      - {id: "installed.{model}.default-for", kind: pressable, states: [not-available]}
-      - {id: installed.pick-one, kind: pressable, states: [opens-available]}
-      - {id: available.search, kind: field}
-      - {id: available.filter, kind: choice}
-      - {id: "available.{model}", kind: value, states: [recommended, not-recommended]}
-      - {id: "available.{model}.download", kind: pressable, states: [progress, failed, retried]}
+      - {id: "installed.{model}.default-for", kind: pressable, status: built, states: [not-available]}
+      - {id: "installed.{model}.default-for-why", kind: tooltip, status: built}
+      - {id: installed.pick-one, kind: pressable, status: built, states: [opens-available]}
+      - {id: available, kind: list, status: built, states: [loading, error, empty]}
+      - {id: available.loading, kind: value, status: built}
+      - {id: available.error, kind: banner, status: built}
+      - {id: available.error.retry, kind: pressable, status: built}
+      - {id: available.empty, kind: value, status: built}
+      - {id: available.search, kind: field, status: kit}
+      - {id: available.filter, kind: choice, status: kit}
+      - {id: "available.{model}", kind: value, status: built, states: [recommended, not-recommended]}
+      - {id: "available.{model}.fit", kind: tooltip, status: built}
+      - {id: "available.{model}.download", kind: pressable, status: built, states: [progress, failed, retried]}
+      - {id: "available.{model}.progress", kind: value}
       - {id: "available.{model}.cancel", kind: pressable}
-      - {id: providers, kind: list}
-      - {id: "providers.{provider}.remove", kind: pressable}
-      - {id: "providers.{provider}.test", kind: pressable, states: [not-available]}
-      - {id: "providers.{provider}.sent", kind: value, states: [not-available]}
-      - {id: providers.add, kind: pressable}
+      - {id: providers, kind: list, status: built, states: [loading, error, empty]}
+      - {id: providers.loading, kind: value, status: built}
+      - {id: providers.error, kind: banner, status: built}
+      - {id: providers.error.retry, kind: pressable, status: built}
+      - {id: providers.empty, kind: value, status: built}
+      - {id: "providers.{provider}", kind: value, status: built, states: [ready, failed]}
+      - {id: "providers.{provider}.remove", kind: pressable, status: built}
+      - {id: "providers.{provider}.test", kind: pressable, status: built, states: [not-available]}
+      - {id: "providers.{provider}.test-why", kind: tooltip, status: built}
+      - {id: "providers.{provider}.sent", kind: value, status: built, states: [not-available]}
+      - {id: providers.add, kind: pressable, status: built}
       - {id: add-provider-dialog, kind: dialog, states: [refused, added]}
+      - {id: add-provider-dialog.format, kind: choice}
+      - {id: add-provider-dialog.refused, kind: banner}
+      - {id: add-provider-dialog.cancel, kind: pressable}
+      - {id: add-provider-dialog.confirm, kind: pressable, states: [busy]}
       - {id: remove-provider-dialog, kind: dialog}
-      - {id: providers.keys-note, kind: banner}
-      - {id: default-chat, kind: choice, states: [not-available]}
-      - {id: only-this-device, kind: switch, states: [not-available]}
-      - {id: unload-idle, kind: choice, states: [not-available]}
-      - {id: hardware, kind: value}
-      - {id: folder, kind: value, states: [not-available]}
+      - {id: providers.keys-note, kind: banner, status: built}
+      - {id: default-chat, kind: choice, status: built, states: [not-available]}
+      - {id: only-this-device, kind: switch, status: built, states: [not-available]}
+      - {id: unload-idle, kind: choice, status: built, states: [not-available]}
+      - {id: hardware, kind: value, status: built}
+      - {id: folder, kind: value, status: built, states: [not-available]}
     later: [works-but-slow, import-model-file, inference-api, defaults-per-task, keep-loaded, disk-space]
 
   compute:
@@ -235,25 +259,44 @@ screens:
     id: settings.connectors
     status: built
     engine: true
+    rows: own
     tabs: {connected: kit, catalog: kit, custom: kit}
     sections: [connected, catalog, custom]
     controls:
-      - {id: connected, kind: list}
-      - {id: "connected.{connection}", kind: pressable, states: [opens-sub-page, needs-sign-in]}
-      - {id: "connected.{connection}.sign-in", kind: pressable}
-      - {id: catalog.search, kind: field}
-      - {id: catalog.filter, kind: choice}
-      - {id: "catalog.{connector}", kind: pressable, states: [connect, connected, coming-soon]}
-      - {id: custom.add-remote, kind: pressable}
-      - {id: custom.add-local, kind: pressable}
+      - {id: connected, kind: list, status: built, states: [loading, error, empty]}
+      - {id: connected.loading, kind: value, status: built}
+      - {id: connected.error, kind: banner, status: built}
+      - {id: connected.error.retry, kind: pressable, status: built}
+      - {id: connected.empty, kind: value, status: built}
+      - {id: connected.browse, kind: pressable, status: built, states: [opens-catalog]}
+      - {id: "connected.{connection}", kind: pressable, status: built, states: [opens-sub-page, needs-sign-in]}
+      - {id: "connected.{connection}.sign-in", kind: pressable, status: built, states: [opens-browser]}
+      - {id: catalog, kind: list, status: built, states: [no-match]}
+      - {id: catalog.empty, kind: value}
+      - {id: catalog.search, kind: field, status: kit}
+      - {id: catalog.filter, kind: choice, status: kit}
+      - {id: "catalog.{connector}", kind: value, status: built, states: [connect, connected, coming-soon]}
+      - {id: "catalog.{connector}.connect", kind: pressable, status: built, states: [asks-token, adds]}
+      - {id: "catalog.{connector}.why", kind: tooltip, status: built}
+      - {id: custom.add-remote, kind: pressable, status: built}
+      - {id: custom.add-local, kind: pressable, status: built, states: [developer-tabs-only]}
       - {id: add-dialog, kind: dialog, states: [refused, added, unsandboxed-warning]}
+      - {id: add-dialog.unsandboxed, kind: banner}
+      - {id: add-dialog.refused, kind: banner}
+      - {id: add-dialog.cancel, kind: pressable}
+      - {id: add-dialog.confirm, kind: pressable, states: [busy]}
     sub-pages:
       connection:
         id: settings.connectors.connection
+        rows: own
         controls:
-          - {id: status, kind: value, states: [error]}
-          - {id: "tool.{tool}", kind: choice, states: [allow, ask, off]}
-          - {id: remove, kind: pressable}
+          - {id: loading, kind: value}
+          - {id: status, kind: value, status: built, states: [error]}
+          - {id: tools, kind: list, status: built, states: [loading, error, empty], note: "read only until the engine has a switch per tool (Allow, Ask, Off)"}
+          - {id: tools.loading, kind: value}
+          - {id: tools.error, kind: banner}
+          - {id: tools.empty, kind: value}
+          - {id: remove, kind: pressable, status: built}
           - {id: back, kind: pressable, status: kit}
           - {id: settings.connectors.remove-dialog, kind: dialog}
         later: [sign-out, recent-calls, server-log]

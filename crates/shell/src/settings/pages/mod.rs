@@ -13,8 +13,13 @@
 pub mod about;
 pub mod account;
 pub mod appearance;
+pub mod connection;
+pub mod connectors;
 pub mod engine;
 pub mod general;
+pub mod models;
+pub mod models_available;
+pub mod providers;
 
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -24,6 +29,7 @@ use isonomic_client::Live;
 use ui::component::setting::{SettingGroup, SettingItem, SettingPage, SettingsSelection};
 use ui::{Entity, WeakEntity};
 
+use super::data::{ConnectorsData, ModelsData};
 use super::engine::SettingsEngine;
 use super::icons;
 use super::ids;
@@ -55,6 +61,10 @@ pub struct PageInputs {
     pub login: Option<LoginRow>,
     /// What About shows from the window.
     pub about: AboutInputs,
+    /// What Models shows from the engine.
+    pub models: ModelsData,
+    /// What Connectors shows from the engine.
+    pub connectors: ConnectorsData,
 }
 
 /// Actions on the engine taken from the Engine page.
@@ -123,6 +133,9 @@ pub fn build(page: &'static Page, inputs: &PageInputs) -> SettingPage {
     if page.key == about::PAGE {
         built = about::with_sub_pages(built);
     }
+    if page.key == connectors::PAGE {
+        built = built.sub_page(connection::sub_page(inputs));
+    }
     built
 }
 
@@ -133,6 +146,8 @@ pub fn first_id(page: &Page) -> String {
         appearance::PAGE => ids::control(page.key, appearance::FIRST).into(),
         engine::PAGE => ids::control(page.key, engine::FIRST).into(),
         about::PAGE => ids::control(page.key, about::FIRST).into(),
+        models::PAGE => ids::section(page.key, "Installed").into(),
+        connectors::PAGE => ids::section(page.key, "Connected").into(),
         key => ids::section(key, page.sections[0]).into(),
     }
 }
@@ -169,6 +184,8 @@ fn section_items(
         appearance::PAGE => appearance::items(title, &inputs.model),
         engine::PAGE => engine::items(title, inputs),
         about::PAGE => about::items(title, inputs),
+        models::PAGE => models::items(title, inputs),
+        connectors::PAGE => connectors::items(title, inputs),
         _ => None,
     };
     if let Some(items) = built {

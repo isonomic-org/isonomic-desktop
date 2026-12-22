@@ -1,0 +1,397 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Models: what is installed, what can be downloaded, the providers (in
+//! `providers`), the defaults and what stays on this computer. Everything
+//! comes from the engine through the SDK's client: `models.catalogue`,
+//! `download`, `download_cancel`, `remove` and `system.profile`. Where the
+//! SDK has no call yet the row says "Not available yet" and names the gap.
+
+use std::rc::Rc;
+
+use isonomic_proto::models::{CatalogueEntry, ModelState};
+use ui::base::h_flex;
+use ui::component::button::{Button, ButtonVariants as _};
+use ui::component::progress::Progress;
+use ui::component::setting::{SettingField, SettingItem};
+use ui::component::{Disableable as _, Sizable as _};
+use ui::extra::common::Tone;
+use ui::extra::explained_tooltip::ExplainedTooltip;
+use ui::extra::status_badge::StatusBadge;
+use ui::{div, IntoElement, ParentElement as _, SharedString, Styled as _};
+
+use super::super::data::{Loaded, ModelsData};
+use super::super::dialogs::confirm;
+use super::super::{ids, nav, states};
+use super::{slug, PageInputs};
+
+pub const PAGE: &str = "models";
+pub const FIRST: &str = "installed";
+
+/// Read everything the page shows again.
+pub const LOAD: Retry = |view, cx| view.load_models(cx);
+
+/// Said where the engine cannot keep model defaults yet (G8).
+const NO_DEFAULTS: &str = "This needs an engine update: the engine picks the default model today.";
+
+/// The id of a model's row on `list` (`installed`, `available`), or of a
+/// part of it when `part` is not empty.
+pub fn row_id(list: &str, model: &str, part: &str) -> SharedString {
+    let row = ids::control(PAGE, &format!("{list}.{}", slug(model)));
+    if part.is_empty() {
+        row
+    } else {
+        ids::part(&row, part)
+    }
+}
+
+/// A size in words: `4.2 GB`.
+pub fn size_words(bytes: u64) -> String {
+    const GB: f64 = 1_000_000_000.0;
+    const MB: f64 = 1_000_000.0;
+    let bytes = bytes as f64;
+    if bytes >= GB {
+        format!("{:.1} GB", bytes / GB)
+    } else {
+        format!("{:.0} MB", (bytes / MB).max(1.0))
+    }
+}
+
+/// A model's state in a word, and how it reads at a glance.
+pub fn state_word(state: ModelState) -> (&'static str, Tone) {
+    match state {
+        ModelState::Ready => ("Ready", Tone::Success),
+        ModelState::Stopped => ("Idle", Tone::Neutral),
+        ModelState::Starting => ("Loading", Tone::Info),
+        ModelState::Downloading => ("Downloading", Tone::Info),
+        ModelState::Degraded => ("Degraded", Tone::Danger),
+        ModelState::NotInstalled => ("Not installed", Tone::Neutral),
+        _ => ("Unknown", Tone::Neutral),
+    }
+}
+
+/// What a catalogue entry says about itself in one line.
+pub fn about(entry: &CatalogueEntry) -> String {
+    let detail = &entry.detail;
+    let mut parts = Vec::new();
+    if let Some(about) = &entry.about {
+        parts.push(about.clone());
+    }
+    if let Some(size) = detail.size_bytes {
+        parts.push(size_words(size));
+    }
+    if let Some(license) = &detail.license {
+        parts.push(license.clone());
+    }
+    if !detail.info.capabilities.is_empty() {
+        parts.push(detail.info.capabilities.join(", "));
+    }
+    parts.join(" \u{b7} ")
+}
+
+/// The rows of the section `title`, or `None` when it is not Models'.
+pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
+    let items = match title {
+        "Installed" => installed(inputs),
+        "Available" => super::models_available::items(inputs),
+        "Providers" => super::providers::items(inputs),
+        "Defaults" => defaults(),
+        "Privacy & performance" => privacy(inputs),
+        _ => return None,
+    };
+    Some(items)
+}
+
+/// Asks the engine again after a failure.
+pub type Retry = fn(&mut super::super::Settings, &mut ui::Context<super::super::Settings>);
+
+/// One block for a list that is not known yet: why there is none, its
+/// placeholders, or the engine's words with Retry.
+pub fn not_listed<T>(
+    id: SharedString,
+    (page, what): (&'static str, &'static str),
+    loaded: &Loaded<T>,
+    inputs: &PageInputs,
+    retry: Retry,
+) -> Option<SettingItem> {
+    if inputs.engine.is_none() {
+        return Some(
+            states::not_available(id, what, "This window was opened without the engine.")
+                .keywords([what, page]),
+        );
+    }
+    let view = inputs.view.clone();
+    let failed = match loaded {
+        Loaded::Ready(_) => return None,
+        Loaded::Failed(why) if !inputs.offline => Some(SharedString::from(why.clone())),
+        _ => None,
+    };
+    Some(
+        SettingItem::render(move |_, _, _| {
+            let body = match &failed {
+                Some(why) => {
+                    let view = view.clone();
+                    let retry: states::Action = Rc::new(move |_, cx| {
+                        let _ = view.update(cx, retry);
+                    });
+                    states::failed(ids::part(&id, "error"), why.clone(), retry).into_any_element()
+                }
+                None => states::loading(ids::part(&id, "loading"), what).into_any_element(),
+            };
+            states::findable(id.clone(), body)
+        })
+        .keywords([what, page]),
+    )
+}
+
+fn installed(inputs: &PageInputs) -> Vec<SettingItem> {
+    let id = ids::section(PAGE, "Installed");
+    if let Some(item) = not_listed(
+        id.clone(),
+        ("Models", "Installed"),
+        &inputs.models.catalogue,
+        inputs,
+        LOAD,
+    ) {
+        return vec![item];
+    }
+    let models = inputs.models.installed().unwrap_or_default();
+    if models.is_empty() {
+        let selection = inputs.selection.clone();
+        return vec![SettingItem::render(move |_, _, _| {
+            let selection = selection.clone();
+            states::findable(
+                id.clone(),
+                ui::base::v_flex()
+                    .w_full()
+                    .gap_2()
+                    .child(states::empty(
+                        ids::part(&id, "empty"),
+                        "No models installed",
+                        "Pick one in Available.",
+                        None,
+                    ))
+                    .child(
+                        Button::new(ids::control(PAGE, "installed.pick-one"))
+                            .label("Open Available")
+                            .small()
+                            .outline()
+                            .on_click(move |_, _, cx| {
+                                let page = nav::index(PAGE).unwrap_or_default();
+                                selection
+                                    .update(cx, |selection, cx| selection.select_tab(page, 1, cx));
+                            }),
+                    ),
+            )
+        })
+        .keywords(["Installed", "Models"])];
+    }
+    models
+        .into_iter()
+        .enumerate()
+        .map(|(ix, entry)| installed_row(ix == 0, entry, inputs))
+        .collect()
+}
+
+fn installed_row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> SettingItem {
+    let model = entry.detail.info.id.clone();
+    let name = entry.detail.info.name.clone();
+    let (word, tone) = state_word(entry.detail.state);
+    let busy = inputs.models.removing.contains(&model);
+    let usable = !inputs.offline;
+    let view = inputs.view.clone();
+    let shown = name.clone();
+    let field = SettingField::render(move |_, _, _| {
+        let (view, model, shown) = (view.clone(), model.clone(), shown.clone());
+        let default_for = ExplainedTooltip::new(
+            row_id("installed", &model, "default-for-why"),
+            Button::new(row_id("installed", &model, "default-for"))
+                .label("Set as default")
+                .small()
+                .ghost()
+                .disabled(true),
+            "Set as default",
+        )
+        // G8: no call keeps model defaults yet.
+        .off_because(NO_DEFAULTS);
+        let row_id_of = row_id("installed", &model, "");
+        let remove = Button::new(row_id("installed", &model, "remove"))
+            .label("Remove")
+            .small()
+            .outline()
+            .loading(busy)
+            .disabled(busy || !usable)
+            .on_click(move |_, window, cx| {
+                let (view, model) = (view.clone(), model.clone());
+                confirm::open(
+                    ids::control(PAGE, "remove-dialog"),
+                    format!("Remove {shown}?"),
+                    "Its file is deleted from this computer. You can download it again later.",
+                    "Remove",
+                    Rc::new(move |_, cx| {
+                        let model = model.clone();
+                        let _ = view.update(cx, |view, cx| view.remove_model(model, cx));
+                    }),
+                    window,
+                    cx,
+                );
+            });
+        let row = h_flex()
+            .gap_2()
+            .items_center()
+            .child(StatusBadge::new("state", word).tone(tone))
+            .child(default_for)
+            .child(remove);
+        let row = states::findable(row_id_of, row);
+        if first {
+            states::findable(ids::section(PAGE, "Installed"), row).into_any_element()
+        } else {
+            row.into_any_element()
+        }
+    });
+    let failed = inputs
+        .models
+        .remove_failed
+        .as_ref()
+        .filter(|(id, _)| *id == entry.detail.info.id)
+        .map(|(_, why)| why.clone());
+    SettingItem::new(name.clone(), field)
+        .description(SharedString::from(failed.unwrap_or_else(|| about(entry))))
+        .keywords([name, "Installed".into(), "Models".into()])
+}
+
+/// A download under way: how far, and Cancel.
+pub fn downloading(
+    model: &str,
+    data: &ModelsData,
+    view: ui::WeakEntity<super::super::Settings>,
+) -> impl IntoElement {
+    let progress = data.downloads.get(model).copied().unwrap_or_default();
+    let words = match progress.total {
+        Some(total) => format!("{} of {}", size_words(progress.received), size_words(total)),
+        None => size_words(progress.received),
+    };
+    let cancelling = data.cancelling.contains(model);
+    let model = model.to_string();
+    h_flex()
+        .gap_2()
+        .items_center()
+        .child(
+            div().flex_1().child(
+                Progress::new(row_id("available", &model, "progress"))
+                    .value(progress.percent().unwrap_or(0.0)),
+            ),
+        )
+        .child(SharedString::from(words))
+        .child(
+            Button::new(row_id("available", &model, "cancel"))
+                .label("Cancel")
+                .small()
+                .outline()
+                .loading(cancelling)
+                .disabled(cancelling)
+                .on_click(move |_, _, cx| {
+                    let model = model.clone();
+                    let _ = view.update(cx, |view, cx| view.cancel_download(model, cx));
+                }),
+        )
+}
+
+fn defaults() -> Vec<SettingItem> {
+    vec![
+        // G8: model defaults on the wire (isonomic-sdk#108).
+        states::not_available(
+            ids::control(PAGE, "default-chat"),
+            "Default chat model",
+            NO_DEFAULTS,
+        ),
+        states::later(
+            ids::control(PAGE, "defaults-per-task"),
+            "Defaults for code, memory search and speech",
+            "Comes in a later version.",
+        ),
+    ]
+}
+
+fn privacy(inputs: &PageInputs) -> Vec<SettingItem> {
+    vec![
+        // G6: no call sets or reads "Only this device" yet.
+        states::not_available(
+            ids::control(PAGE, "only-this-device"),
+            "Only this device",
+            "This needs an engine update. Downloads and update checks would still work; they carry no content.",
+        ),
+        // G8: idle unload (isonomic-sdk#108).
+        states::not_available(
+            ids::control(PAGE, "unload-idle"),
+            "Unload idle models after",
+            "This needs an engine update.",
+        ),
+        states::later(
+            ids::control(PAGE, "keep-loaded"),
+            "Keep a model loaded",
+            "Comes in a later version.",
+        ),
+        hardware(inputs),
+        states::later(
+            ids::control(PAGE, "disk-space"),
+            "Disk space models may use",
+            "Comes in a later version.",
+        ),
+        // G8: no call reports or moves the models folder.
+        states::not_available(
+            ids::control(PAGE, "folder"),
+            "Where models are stored",
+            "This needs an engine update.",
+        ),
+    ]
+}
+
+/// This computer's hardware profile, as the engine reads it.
+fn hardware(inputs: &PageInputs) -> SettingItem {
+    let id = ids::control(PAGE, "hardware");
+    let words = match (&inputs.engine, &inputs.models.profile) {
+        (None, _) => states::NOT_AVAILABLE.to_string(),
+        (_, Loaded::Ready(profile)) => format!(
+            "{} profile \u{b7} {} memory, {} free",
+            capitalised(&profile.profile),
+            size_words(profile.total_memory_bytes),
+            size_words(profile.available_memory_bytes),
+        ),
+        (_, Loaded::Failed(why)) => why.clone(),
+        (_, Loaded::Waiting) => "Reading\u{2026}".to_string(),
+    };
+    let field = SettingField::render(move |_, _, _| {
+        states::findable(id.clone(), div().child(SharedString::from(words.clone())))
+    });
+    SettingItem::new("Hardware profile of this computer", field)
+        .keywords(["Hardware", "Memory", "Models"])
+}
+
+fn capitalised(word: &str) -> String {
+    let mut chars = word.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sizes_read_in_words() {
+        assert_eq!(size_words(4_200_000_000), "4.2 GB");
+        assert_eq!(size_words(350_000_000), "350 MB");
+        assert_eq!(size_words(10), "1 MB");
+    }
+
+    #[test]
+    fn model_rows_have_one_part_per_model() {
+        assert_eq!(
+            row_id("installed", "local-3.2", "remove"),
+            ids::part(&ids::control(PAGE, "installed.local-3-2"), "remove")
+        );
+    }
+}

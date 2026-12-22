@@ -85,26 +85,35 @@ fn unusable(
 
 /// Placeholders for values not read yet: the rows keep their titles,
 /// nothing spins for the whole page.
-pub fn loading(id: impl Into<ElementId>, what: impl Into<SharedString>) -> impl IntoElement {
-    ui::base::v_flex()
+pub fn loading(id: impl Into<SharedString>, what: impl Into<SharedString>) -> impl IntoElement {
+    let id = id.into();
+    let skeletons = ui::base::v_flex()
         .w_full()
         .gap_2()
-        .child(Skeleton::new().w_full().h_4().loading_label(id, what))
-        .child(Skeleton::new().secondary().w_full().h_4())
+        .child(
+            Skeleton::new()
+                .w_full()
+                .h_4()
+                .loading_label(ElementId::from(id.clone()), what),
+        )
+        .child(Skeleton::new().secondary().w_full().h_4());
+    findable(id, skeletons)
 }
 
 /// A list with nothing in it: one line and, where it helps, one action.
 pub fn empty(
-    id: impl Into<ElementId>,
+    id: impl Into<SharedString>,
     title: impl Into<SharedString>,
     body: impl Into<SharedString>,
     action: Option<(SharedString, Action)>,
 ) -> impl IntoElement {
-    let panel = EmptyStatePanel::new(id, EmptyReason::Fresh, title, body).compact(true);
-    match action {
+    let id = id.into();
+    let panel = EmptyStatePanel::new("panel", EmptyReason::Fresh, title, body).compact(true);
+    let panel = match action {
         Some((label, act)) => panel.primary(label, move |window, cx| act(window, cx)),
         None => panel,
-    }
+    };
+    findable(id, panel)
 }
 
 /// A call that failed: the engine's words as it gave them, and Retry.
@@ -117,7 +126,7 @@ pub fn failed(
     ui::base::v_flex()
         .w_full()
         .gap_2()
-        .child(Alert::error(ElementId::from(id.clone()), message.into()))
+        .child(findable(id.clone(), Alert::error("alert", message.into())))
         .child(
             Button::new(ElementId::from(ids::part(&id, "retry")))
                 .label("Retry")
