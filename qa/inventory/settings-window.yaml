@@ -1,0 +1,42 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Settings, version 1, continued: the window's own pages from Keyboard
+# shortcuts to Notifications. The rules are in settings.yaml; the checks
+# read every file as one.
+
+screens:
+  keyboard-shortcuts:
+    id: settings.keyboard-shortcuts
+    status: built
+    rows: own
+    tabs: {all: kit, window: kit}
+    sections: [shortcuts, global-keys, reset]
+    controls:
+      - {id: shortcuts, kind: list, status: built, states: [empty, no-match], note: "the first row's keys, or the empty panel"}
+      - {id: search, kind: field, status: kit, states: [no-match]}
+      - {id: "{action}", kind: value, status: built, note: "one row per key the window binds, read only: open-settings, hide-the-window, quit-isonomic"}
+      - {id: open-anywhere, kind: pressable, status: built, states: [not-available]}
+    later: [change-keys, restore-defaults, hold-to-talk]
+
+  notifications:
+    id: settings.notifications
+    status: built
+    rows: own
+    sections: [system, what-to-notify, per-app, style]
+    controls:
+      - {id: system-off, kind: banner, states: [shown, hidden], note: "waits until the window can ask the system"}
+      - {id: system-off.open, kind: pressable}
+      - {id: not-sent-yet, kind: banner, status: built}
+      - {id: approvals, kind: switch, status: kit}
+      - {id: downloads, kind: switch, status: kit}
+      - {id: engine, kind: switch, status: kit}
+      - {id: updates, kind: switch, status: kit}
+      - {id: backups, kind: switch, status: kit}
+      - {id: account, kind: switch, status: kit}
+      - {id: per-app, kind: list, status: built, states: [empty], note: "the empty panel when no app is on the rail"}
+      - {id: "app.{app}", kind: switch, status: kit}
+      - {id: sound, kind: switch, status: kit}
+      - {id: badge, kind: switch, status: kit}
+      - {id: show-content, kind: switch, status: kit}
+    later: [automation-results, device-paired]

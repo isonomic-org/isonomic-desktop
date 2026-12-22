@@ -200,15 +200,7 @@ impl Folders {
             self.pending = Some(path);
             return;
         }
-        let grant = GrantPermission {
-            app: self.app.as_str().into(),
-            grant: Grantable::Folder(LinkFolder {
-                path: path_text(&path),
-                access: FolderAccess::ReadWrite,
-            }),
-            session: None,
-            expires_at: None,
-        };
+        let grant = link_grant(&self.app, &path);
         self.start(cx, async move |client: Client| {
             client.permissions().grant(grant).await.map(|_| ())
         });
@@ -300,6 +292,21 @@ impl Folders {
 /// The path as the engine takes it.
 fn path_text(path: &Path) -> String {
     path.to_string_lossy().into_owned()
+}
+
+/// Link `path` to `app`: read without asking, and change only after the
+/// person approves each change. Linking a linked path again sets its
+/// access to that. Settings links folders the same way.
+pub fn link_grant(app: &str, path: &Path) -> GrantPermission {
+    GrantPermission {
+        app: app.into(),
+        grant: Grantable::Folder(LinkFolder {
+            path: path_text(path),
+            access: FolderAccess::ReadWrite,
+        }),
+        session: None,
+        expires_at: None,
+    }
 }
 
 impl Render for Folders {

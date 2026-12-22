@@ -12,6 +12,7 @@ use isonomic_client::{Client, ConnectionStates, Live};
 use isonomic_proto::connections::{AddConnection, Connection, ConnectionTool};
 use isonomic_proto::identity::KitStatus;
 use isonomic_proto::models::{CatalogueEntry, DownloadProgress};
+use isonomic_proto::permissions::{GrantPermission, Permissions, Revocable};
 use isonomic_proto::providers::{AddProvider, ModelProvider};
 use isonomic_proto::HardwareProfile;
 use tokio::sync::watch;
@@ -124,6 +125,26 @@ pub trait SettingsEngine: LogSource {
     /// A connection's tools (`connections.tools`).
     fn tools(&self, id: &str) -> Answer<Vec<ConnectionTool>> {
         let _ = id;
+        unanswered()
+    }
+
+    /// What `app` holds: linked folders, kit switches, remembered
+    /// approvals (`permissions.list`).
+    fn app_permissions(&self, app: &str) -> Answer<Permissions> {
+        let _ = app;
+        unanswered()
+    }
+
+    /// Link a folder to an app or turn a kit on for it, after the person
+    /// acted (`permissions.grant`).
+    fn grant(&self, grant: GrantPermission) -> Answer<Permissions> {
+        let _ = grant;
+        unanswered()
+    }
+
+    /// End one permission of `app` (`permissions.revoke`).
+    fn revoke(&self, app: &str, permission: Revocable) -> Answer<()> {
+        let _ = (app, permission);
         unanswered()
     }
 }
@@ -266,5 +287,26 @@ impl SettingsEngine for Client {
             self,
             move |c| async move { c.connections().tools(&id).await },
         )
+    }
+
+    fn app_permissions(&self, app: &str) -> Answer<Permissions> {
+        let app = app.to_string();
+        ask(self, move |c| async move {
+            c.permissions().list(Some(&app)).await
+        })
+    }
+
+    fn grant(&self, grant: GrantPermission) -> Answer<Permissions> {
+        ask(
+            self,
+            move |c| async move { c.permissions().grant(grant).await },
+        )
+    }
+
+    fn revoke(&self, app: &str, permission: Revocable) -> Answer<()> {
+        let app = app.to_string();
+        ask(self, move |c| async move {
+            c.permissions().revoke(&app, permission).await
+        })
     }
 }

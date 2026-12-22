@@ -12,14 +12,21 @@
 
 pub mod about;
 pub mod account;
+pub mod advanced;
 pub mod appearance;
+pub mod apps;
 pub mod connection;
 pub mod connectors;
 pub mod engine;
 pub mod general;
 pub mod models;
 pub mod models_available;
+pub mod notifications;
+pub mod privacy;
+pub mod privacy_app;
+pub mod privacy_reports;
 pub mod providers;
+pub mod shortcuts;
 
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -30,6 +37,7 @@ use ui::component::setting::{SettingGroup, SettingItem, SettingPage, SettingsSel
 use ui::{Entity, WeakEntity};
 
 use super::data::{ConnectorsData, ModelsData};
+use super::data_privacy::{InstalledApp, PrivacyData, Shortcut};
 use super::engine::SettingsEngine;
 use super::icons;
 use super::ids;
@@ -65,6 +73,18 @@ pub struct PageInputs {
     pub models: ModelsData,
     /// What Connectors shows from the engine.
     pub connectors: ConnectorsData,
+    /// The apps on the rail.
+    pub apps: Vec<InstalledApp>,
+    /// What Privacy & permissions shows.
+    pub privacy: PrivacyData,
+    /// The app whose sub-page is open under Apps.
+    pub app_open: Option<String>,
+    /// The keys the window handles.
+    pub shortcuts: Vec<Shortcut>,
+    /// What Keyboard shortcuts' search holds.
+    pub shortcut_search: String,
+    /// Whether this window keeps problem reports.
+    pub reports_kept: bool,
 }
 
 /// Actions on the engine taken from the Engine page.
@@ -136,6 +156,12 @@ pub fn build(page: &'static Page, inputs: &PageInputs) -> SettingPage {
     if page.key == connectors::PAGE {
         built = built.sub_page(connection::sub_page(inputs));
     }
+    if page.key == privacy::PAGE {
+        built = privacy::with_sub_pages(built, inputs);
+    }
+    if page.key == apps::PAGE {
+        built = built.sub_page(apps::sub_page(inputs));
+    }
     built
 }
 
@@ -148,6 +174,11 @@ pub fn first_id(page: &Page) -> String {
         about::PAGE => ids::control(page.key, about::FIRST).into(),
         models::PAGE => ids::section(page.key, "Installed").into(),
         connectors::PAGE => ids::section(page.key, "Connected").into(),
+        notifications::PAGE => ids::control(page.key, notifications::FIRST).into(),
+        shortcuts::PAGE => ids::section(page.key, "Shortcuts").into(),
+        privacy::PAGE => ids::control(page.key, privacy::FIRST).into(),
+        advanced::PAGE => ids::control(page.key, advanced::FIRST).into(),
+        apps::PAGE => ids::section(page.key, "Installed").into(),
         key => ids::section(key, page.sections[0]).into(),
     }
 }
@@ -186,6 +217,11 @@ fn section_items(
         about::PAGE => about::items(title, inputs),
         models::PAGE => models::items(title, inputs),
         connectors::PAGE => connectors::items(title, inputs),
+        notifications::PAGE => notifications::items(title, inputs),
+        shortcuts::PAGE => shortcuts::items(title, searched, inputs),
+        privacy::PAGE => privacy::items(title, inputs),
+        apps::PAGE => apps::items(title, inputs),
+        advanced::PAGE => advanced::items(title, inputs),
         _ => None,
     };
     if let Some(items) = built {

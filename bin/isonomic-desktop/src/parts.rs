@@ -12,6 +12,7 @@ use engine_link::agent::LoginAgent;
 use engine_link::settings::FileSettings;
 use isonomic_app::{Registration, SettingsStore};
 use shell::menubar::LoginToggle;
+use shell::settings::data_privacy::Shortcut;
 use ui::{AppContext as _, KeyBinding, Menu, MenuItem};
 
 use crate::{Acknowledgements, Hide, OpenSettings, Quit};
@@ -105,11 +106,31 @@ pub fn report_sender() -> Option<reports::send::HttpSender> {
 /// elsewhere).
 pub fn bind_keys(cx: &mut ui::App) {
     cx.bind_keys([
-        KeyBinding::new("cmd-q", Quit, None),
-        KeyBinding::new("cmd-w", Hide, None),
+        KeyBinding::new(QUIT_KEY, Quit, None),
+        KeyBinding::new(HIDE_KEY, Hide, None),
         KeyBinding::new(SETTINGS_KEY, OpenSettings, None),
     ]);
 }
+
+/// The keys `bind_keys` binds, as Keyboard shortcuts lists them.
+pub fn shortcuts() -> Vec<Shortcut> {
+    [
+        ("Open Settings", SETTINGS_KEY),
+        ("Hide the window", HIDE_KEY),
+        ("Quit Isonomic", QUIT_KEY),
+    ]
+    .into_iter()
+    .map(|(name, keys)| Shortcut {
+        name: name.into(),
+        keys: keys.into(),
+    })
+    .collect()
+}
+
+/// The key that quits.
+pub const QUIT_KEY: &str = "cmd-q";
+/// The key that hides the window.
+pub const HIDE_KEY: &str = "cmd-w";
 
 /// The key that opens Settings.
 #[cfg(target_os = "macos")]
@@ -157,14 +178,17 @@ pub fn set_menus(cx: &mut ui::App) {
 }
 
 /// Show the view document `ISONOMIC_PREVIEW_VIEW` names in the Preview tab:
-/// a file of view markup, or `sample` for the bundled one. The file is read
+/// a file of view markup, or `sample` for the bundled one. With developer
+/// tabs on and nothing named, the sample. The file is read
 /// off the foreground thread; one that cannot be read is said in the tab.
 pub fn preview_from_env(
     window: ui::AnyWindowHandle,
     shell: ui::Entity<shell::Shell>,
+    developer: bool,
     cx: &mut ui::App,
 ) {
-    let Some(named) = std::env::var_os("ISONOMIC_PREVIEW_VIEW") else {
+    let named = std::env::var_os("ISONOMIC_PREVIEW_VIEW");
+    let Some(named) = named.or_else(|| developer.then(|| "sample".into())) else {
         return;
     };
     cx.spawn(async move |cx| {
