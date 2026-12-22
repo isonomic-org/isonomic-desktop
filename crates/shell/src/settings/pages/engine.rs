@@ -28,17 +28,22 @@ use ui::{
 };
 
 use super::super::dialogs::{confirm, logs};
-use super::super::states;
+use super::super::{ids, states};
 use super::{general, PageInputs};
 
 pub const PAGE: &str = "engine";
 
 /// Ids of the page's parts.
-pub const SERVICES: &str = "settings-engine-services";
-pub const VERSIONS: &str = "settings-engine-versions";
-pub const DIAGNOSTICS: &str = "settings-engine-diagnostics";
-pub const RESTART: &str = "settings-engine-restart";
-pub const FIRST: &str = SERVICES;
+/// Controls by name.
+pub const VERSIONS: &str = "versions";
+pub const DIAGNOSTICS: &str = "diagnostics";
+pub const RESTART: &str = "restart";
+pub const FIRST: &str = VERSIONS;
+
+/// The id the services are drawn under: `settings.engine.services`.
+pub fn services_id() -> SharedString {
+    ids::section(PAGE, "Services")
+}
 
 /// The window's version, as built.
 pub const WINDOW_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -66,9 +71,15 @@ pub fn state_word(state: ServiceState) -> (&'static str, Tone) {
     }
 }
 
-/// The id of a service's part: `settings-engine-service-postgres-retry`.
+/// The id of a service's row, `settings.engine.service.postgres`, or of a
+/// part of it (`retry`, `log`) when `part` is not empty.
 pub fn service_id(service: &str, part: &str) -> SharedString {
-    SharedString::from(format!("settings-engine-service-{service}-{part}"))
+    let row = ids::control(PAGE, &format!("service.{service}"));
+    if part.is_empty() {
+        row
+    } else {
+        ids::part(&row, part)
+    }
 }
 
 /// The rows of the section `title`, or `None` when it is not Engine's.
@@ -78,21 +89,18 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
         "Startup" => vec![
             general::at_login(
                 inputs,
+                PAGE,
                 "Start the engine at login",
                 "The engine starts when you sign in, so apps are ready.",
             ),
             general::keep_running(&inputs.model),
         ],
         "Performance" => vec![states::later(
-            "settings-engine-resource-profile",
+            ids::control(PAGE, "resource-profile"),
             "Resource profile",
             "Comes in a later version.",
         )],
-        "Diagnostics" => vec![
-            versions(VERSIONS, inputs),
-            diagnostics(inputs),
-            restart(inputs),
-        ],
+        "Diagnostics" => vec![versions(PAGE, inputs), diagnostics(inputs), restart(inputs)],
         _ => return None,
     };
     Some(items)
@@ -102,7 +110,7 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
 fn services(inputs: &PageInputs) -> Vec<SettingItem> {
     if inputs.engine.is_none() {
         return vec![states::not_available(
-            SERVICES,
+            services_id(),
             "Services",
             "This window was opened without the engine.",
         )
@@ -110,12 +118,12 @@ fn services(inputs: &PageInputs) -> Vec<SettingItem> {
     }
     if inputs.offline {
         return vec![SettingItem::render(|_, _, _| {
-            div().id(SERVICES).test_support().w_full().child(
+            div().id(services_id()).test_support().w_full().child(
                 div()
-                    .id("settings-engine-offline")
+                    .id(ids::part(&services_id(), "offline"))
                     .test_support()
                     .child(Alert::warning(
-                        "settings-engine-offline-alert",
+                        ids::part(&services_id(), "offline-alert"),
                         states::OFFLINE,
                     )),
             )
@@ -125,11 +133,11 @@ fn services(inputs: &PageInputs) -> Vec<SettingItem> {
     let Some(system) = inputs.live.system.clone() else {
         return vec![SettingItem::render(|_, _, _| {
             div()
-                .id(SERVICES)
+                .id(services_id())
                 .test_support()
                 .w_full()
                 .child(states::loading(
-                    "settings-engine-services-loading",
+                    ids::part(&services_id(), "loading"),
                     "Services",
                 ))
         })
@@ -138,11 +146,11 @@ fn services(inputs: &PageInputs) -> Vec<SettingItem> {
     if system.services.is_empty() {
         return vec![SettingItem::render(|_, _, _| {
             div()
-                .id(SERVICES)
+                .id(services_id())
                 .test_support()
                 .w_full()
                 .child(states::empty(
-                    "settings-engine-services-empty",
+                    ids::part(&services_id(), "empty"),
                     "No services",
                     "The engine reports no services.",
                     None,
@@ -197,7 +205,7 @@ fn service_row(first: bool, status: &ServiceStatus, inputs: &PageInputs) -> Sett
                 })
         });
         let row = h_flex()
-            .id(service_id(&service, "row"))
+            .id(service_id(&service, ""))
             .test_support()
             .gap_2()
             .items_center()
@@ -206,7 +214,7 @@ fn service_row(first: bool, status: &ServiceStatus, inputs: &PageInputs) -> Sett
             .children(open_log);
         if first {
             div()
-                .id(SERVICES)
+                .id(services_id())
                 .test_support()
                 .child(row)
                 .into_any_element()
@@ -228,7 +236,8 @@ fn service_row(first: bool, status: &ServiceStatus, inputs: &PageInputs) -> Sett
 }
 
 /// The window's and the engine's versions, with a way to copy them.
-pub fn versions(id: &'static str, inputs: &PageInputs) -> SettingItem {
+pub fn versions(page: &'static str, inputs: &PageInputs) -> SettingItem {
+    let id = ids::control(page, VERSIONS);
     let engine_version = inputs.live.engine.clone();
     SettingItem::render(move |_, _, _| {
         let engine = engine_version
@@ -239,11 +248,16 @@ pub fn versions(id: &'static str, inputs: &PageInputs) -> SettingItem {
             .item("Isonomic Desktop", WINDOW_VERSION.to_string(), 1)
             .item("Engine", engine.clone(), 1);
         let copied = format!("Isonomic Desktop {WINDOW_VERSION}\nEngine {engine}");
-        div().id(id).test_support().w_full().child(list).child(
-            CopyButton::new(SharedString::from(format!("{id}-copy")))
-                .label("Copy versions")
-                .value(copied),
-        )
+        div()
+            .id(id.clone())
+            .test_support()
+            .w_full()
+            .child(list)
+            .child(
+                CopyButton::new(ids::part(&id, "copy"))
+                    .label("Copy versions")
+                    .value(copied),
+            )
     })
     .keywords([
         "Version",
@@ -260,16 +274,19 @@ fn diagnostics(inputs: &PageInputs) -> SettingItem {
     let usable = inputs.engine.is_some();
     let field = SettingField::render(move |_, _, _| {
         let view = view.clone();
-        div().id(DIAGNOSTICS).test_support().child(
-            Button::new("settings-engine-diagnostics-button")
-                .label("Collect diagnostics")
-                .outline()
-                .loading(busy)
-                .disabled(busy || !usable)
-                .on_click(move |_, _, cx| {
-                    let _ = view.update(cx, |view, cx| view.collect_diagnostics(cx));
-                }),
-        )
+        div()
+            .id(ids::control(PAGE, DIAGNOSTICS))
+            .test_support()
+            .child(
+                Button::new(ids::part(&ids::control(PAGE, DIAGNOSTICS), "button"))
+                    .label("Collect diagnostics")
+                    .outline()
+                    .loading(busy)
+                    .disabled(busy || !usable)
+                    .on_click(move |_, _, cx| {
+                        let _ = view.update(cx, |view, cx| view.collect_diagnostics(cx));
+                    }),
+            )
     });
     let description = said.unwrap_or_else(|| {
         "Each service\u{2019}s last lines and the engine\u{2019}s status, in one file you choose."
@@ -286,8 +303,8 @@ fn restart(inputs: &PageInputs) -> SettingItem {
     let usable = inputs.engine.is_some() && !inputs.offline;
     let field = SettingField::render(move |_, _, _| {
         let view = view.clone();
-        div().id(RESTART).test_support().child(
-            Button::new("settings-engine-restart-button")
+        div().id(ids::control(PAGE, RESTART)).test_support().child(
+            Button::new(ids::part(&ids::control(PAGE, RESTART), "button"))
                 .label("Restart the engine")
                 .outline()
                 .loading(busy)
@@ -295,7 +312,7 @@ fn restart(inputs: &PageInputs) -> SettingItem {
                 .on_click(move |_, window, cx| {
                     let view = view.clone();
                     confirm::open(
-                        "settings-engine-restart-confirm",
+                        ids::control(PAGE, "restart-dialog"),
                         "Restart the engine?",
                         "Apps pause while it restarts, and any task running now stops.",
                         "Restart",

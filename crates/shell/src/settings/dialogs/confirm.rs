@@ -14,12 +14,13 @@ use ui::{
     Window,
 };
 
+use super::super::ids;
 use super::super::states::Action;
 
 /// Open the confirmation `id`: `title`, then `sentence`; `verb` does
 /// `act` and closes it, Cancel only closes it.
 pub fn open(
-    id: &'static str,
+    id: SharedString,
     title: impl Into<SharedString>,
     sentence: impl Into<SharedString>,
     verb: impl Into<SharedString>,
@@ -33,16 +34,16 @@ pub fn open(
         dialog
             .title(title.clone())
             .centered()
-            .child(div().id(id).test_support().child(sentence.clone()))
+            .child(div().id(id.clone()).test_support().child(sentence.clone()))
             .footer(
                 DialogFooter::new()
                     .child(
-                        Button::new(SharedString::from(format!("{id}-cancel")))
+                        Button::new(ids::part(&id, "cancel"))
                             .label("Cancel")
                             .on_click(|_, window, cx| window.close_dialog(cx)),
                     )
                     .child(
-                        Button::new(SharedString::from(format!("{id}-confirm")))
+                        Button::new(ids::part(&id, "confirm"))
                             .primary()
                             .label(verb.clone())
                             .on_click(move |_, window, cx| {

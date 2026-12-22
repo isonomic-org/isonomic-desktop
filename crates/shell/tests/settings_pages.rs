@@ -17,7 +17,7 @@ use serde_json::{json, Value};
 use shell::menubar::LoginToggle;
 use shell::settings::pages::about::{self, AboutInputs};
 use shell::settings::pages::{appearance, general};
-use shell::settings::{Settings, APP, KEY};
+use shell::settings::{ids, Settings, APP, KEY};
 use shell::updates::{UpdateStage, UpdateStatus};
 use ui::component::theme::{ActiveTheme as _, ThemeMode};
 use ui::test::TestWindowExt as _;
@@ -106,7 +106,11 @@ fn general_values_survive_a_restart(cx: &mut TestAppContext) {
     });
     go(cx, &again, general::PAGE);
     // No login item in a copy that is not installed: it says so.
-    assert!(shows(cx, &again, general::FIRST));
+    assert!(shows(
+        cx,
+        &again,
+        &ids::control(general::PAGE, general::FIRST)
+    ));
 }
 
 #[ui::test]
@@ -116,7 +120,11 @@ fn the_look_applies_at_once_and_when_it_is_read(cx: &mut TestAppContext) {
     let base = cx.update(|cx| cx.theme().font_size);
     let model = h.view.read_with(cx, |view, _| view.model().clone());
     go(cx, &h, appearance::PAGE);
-    assert!(shows(cx, &h, appearance::MODE_SWITCHER));
+    assert!(shows(
+        cx,
+        &h,
+        &ids::control(appearance::PAGE, appearance::MODE_SWITCHER)
+    ));
 
     model.update(cx, |m, cx| {
         m.set(appearance::MODE, json!("dark"), cx);
@@ -217,11 +225,15 @@ fn start_at_login_follows_the_system(cx: &mut TestAppContext) {
 fn about_says_where_updates_stand(cx: &mut TestAppContext) {
     let h = open(cx, Arc::new(MemorySettings::default()));
     go(cx, &h, about::PAGE);
-    assert!(shows(cx, &h, about::VERSIONS));
-    assert!(shows(cx, &h, about::UPDATE_STATUS));
+    assert!(shows(cx, &h, &ids::control(about::PAGE, about::FIRST)));
+    assert!(shows(
+        cx,
+        &h,
+        &ids::control(about::PAGE, about::UPDATE_STATUS)
+    ));
     let (word, _, line) = about::update_word(&AboutInputs::default());
     assert_eq!((word, line.as_str()), ("Not set up", about::NOT_SET_UP));
-    assert!(!shows(cx, &h, about::RELAUNCH));
+    assert!(!shows(cx, &h, &relaunch()));
 
     let relaunched = Arc::new(AtomicBool::new(false));
     let flag = relaunched.clone();
@@ -238,8 +250,8 @@ fn about_says_where_updates_stand(cx: &mut TestAppContext) {
         acknowledgements: None,
     };
     h.view.update(cx, |view, cx| view.set_about(ready, cx));
-    assert!(shows(cx, &h, about::RELAUNCH));
-    cx.update_window(h.window, |_, window, cx| window.click(about::RELAUNCH, cx))
+    assert!(shows(cx, &h, &relaunch()));
+    cx.update_window(h.window, |_, window, cx| window.click(relaunch(), cx))
         .unwrap();
     cx.run_until_parked();
     assert!(relaunched.load(Ordering::SeqCst));
@@ -250,7 +262,7 @@ fn about_says_where_updates_stand(cx: &mut TestAppContext) {
             .update(cx, |s, cx| s.open_sub_page(about::SUB_PAGES[1].0, cx))
     });
     cx.run_until_parked();
-    assert!(shows(cx, &h, "settings-about-terms"));
+    assert!(shows(cx, &h, &about::sub_page_id("about/terms")));
 }
 
 #[ui::test]
@@ -300,4 +312,8 @@ fn a_reset_before_loading_that_changes_nothing_writes_nothing(cx: &mut TestAppCo
         store.get(APP, KEY),
         Some(json!({ "later.of_a_newer_build": 1 }))
     );
+}
+
+fn relaunch() -> SharedString {
+    ids::control(about::PAGE, about::RELAUNCH)
 }

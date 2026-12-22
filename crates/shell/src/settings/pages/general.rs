@@ -14,7 +14,7 @@ use ui::component::setting::{SettingField, SettingItem};
 use ui::{Entity, SharedString};
 
 use super::super::model::SettingsModel;
-use super::super::states;
+use super::super::{ids, states};
 use super::PageInputs;
 
 pub const PAGE: &str = "general";
@@ -32,8 +32,8 @@ pub const CONFIRM_QUIT_DEFAULT: bool = false;
 /// Every field General keeps.
 pub const FIELDS: [&str; 4] = [START_AT_LOGIN, MENU_BAR, KEEP_RUNNING, CONFIRM_QUIT];
 
-/// The id of the first thing on the page, for tests.
-pub const FIRST: &str = "settings-general-start-at-login";
+/// The control first on the page, for tests.
+pub const FIRST: &str = "start-at-login";
 
 /// The rows of the section `title`, or `None` when it is not General's.
 pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
@@ -42,6 +42,7 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
         "Startup" => vec![
             at_login(
                 inputs,
+                PAGE,
                 "Start Isonomic at login",
                 "Opens when you sign in to this computer.",
             ),
@@ -65,12 +66,12 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
             // The window does not remember the app used last yet, so only
             // Home could be chosen.
             states::not_available(
-                "settings-general-open-on",
+                ids::control(PAGE, "open-on"),
                 "Open on",
                 "Opening on the last app used needs the window to remember it. This comes in an update.",
             ),
             states::later(
-                "settings-general-apps-loaded",
+                ids::control(PAGE, "apps-kept-loaded"),
                 "Apps kept loaded at once",
                 "Comes in a later version.",
             ),
@@ -78,12 +79,12 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
         "Language & region" => vec![
             language(),
             states::later(
-                "settings-general-time-format",
+                ids::control(PAGE, "time-format"),
                 "Time format",
                 "Comes in a later version.",
             ),
             states::later(
-                "settings-general-first-day",
+                ids::control(PAGE, "first-day-of-week"),
                 "First day of the week",
                 "Comes in a later version.",
             ),
@@ -91,12 +92,12 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
         // No app reads a save folder from the window yet, so choosing one
         // would change nothing.
         "Files" => vec![states::not_available(
-            "settings-general-files-folder",
+            ids::control(PAGE, "files-folder"),
             "Where apps save files",
             "Apps can\u{2019}t use a chosen folder yet. This needs an engine update.",
         )],
         "Power" => vec![states::later(
-            "settings-general-keep-awake",
+            ids::control(PAGE, "keep-awake"),
             "Keep this computer awake while a task runs",
             "Comes in a later version.",
         )],
@@ -110,12 +111,13 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
 /// login item, and says so.
 pub fn at_login(
     inputs: &PageInputs,
+    page: &'static str,
     title: &'static str,
     description: &'static str,
 ) -> SettingItem {
     let Some(login) = inputs.login.clone() else {
         return states::not_available(
-            FIRST,
+            ids::control(page, FIRST),
             title,
             "This copy of Isonomic isn\u{2019}t installed, so it can\u{2019}t start at login.",
         )

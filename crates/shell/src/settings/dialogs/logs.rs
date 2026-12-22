@@ -13,6 +13,7 @@ use ui::component::dialog::DialogFooter;
 use ui::component::WindowExt as _;
 use ui::{tokens, App, AppContext as _, ParentElement as _, SharedString, Window};
 
+use super::super::ids;
 use crate::logs::{LogSource, LogsView};
 
 /// Open the log of `service`, named `name` for the person.
@@ -33,7 +34,7 @@ pub fn open(
             .child(view.clone())
             .footer(
                 DialogFooter::new().child(
-                    Button::new("settings-engine-log-done")
+                    Button::new(ids::part(&ids::control("engine", "log-dialog"), "done"))
                         .label("Done")
                         .on_click(|_, window, cx| window.close_dialog(cx)),
                 ),

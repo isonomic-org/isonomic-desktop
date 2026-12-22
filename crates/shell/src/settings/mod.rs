@@ -18,6 +18,7 @@ pub mod dialogs;
 pub mod engine;
 pub mod host;
 pub mod icons;
+pub mod ids;
 pub mod model;
 pub mod nav;
 pub mod pages;
@@ -194,6 +195,15 @@ impl Settings {
         nav::pages().nth(ix).map_or(nav::FIRST, |page| page.key)
     }
 
+    /// The tab on show, in words and dashes (`installed`), on a page with
+    /// tabs.
+    pub fn tab(&self, cx: &ui::App) -> Option<String> {
+        let selection = self.selection.read(cx);
+        let page = nav::pages().nth(selection.page_ix())?;
+        let tab = page.tabs.get(selection.tab_ix(selection.page_ix()))?;
+        Some(pages::slug(tab))
+    }
+
     /// What the pages and the rest of the window open pages with.
     pub fn selection(&self) -> &Entity<SettingsSelection> {
         &self.selection
@@ -224,7 +234,7 @@ impl Render for Settings {
             login: self.login_row.clone(),
             about: self.about.clone(),
         };
-        let mut window = SettingsWindow::new("settings-window").selection(&self.selection);
+        let mut window = SettingsWindow::new(ids::WINDOW).selection(&self.selection);
         for section in nav::SECTIONS {
             window = window.section(section.title, pages::section_pages(section, &inputs));
         }
@@ -233,13 +243,13 @@ impl Render for Settings {
         // from page to page; the page on show is marked beside it.
         let page = self.page(cx);
         div()
-            .id("settings")
+            .id(ids::AREA)
             .test_support()
             .relative()
             .size_full()
             .child(
                 div()
-                    .id(SharedString::from(format!("settings-page-{page}")))
+                    .id(ids::page(page))
                     .test_support()
                     .absolute()
                     .top_0()

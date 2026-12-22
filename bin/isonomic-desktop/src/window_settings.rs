@@ -90,7 +90,7 @@ pub fn quit(
     let quit = Rc::new(quit);
     let _ = target.update(cx, |_, window, cx| {
         confirm::open(
-            "quit-confirm",
+            "quit-confirm".into(),
             "Quit Isonomic?",
             "Apps and tasks stop until you open Isonomic again.",
             "Quit",

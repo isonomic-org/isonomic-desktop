@@ -22,7 +22,7 @@ use ui::extra::status_badge::StatusBadge;
 use ui::Context;
 
 use super::super::engine::SettingsEngine;
-use super::super::{states, Settings};
+use super::super::{ids, states, Settings};
 use super::PageInputs;
 
 /// The page and section the kit's row is in.
@@ -137,14 +137,19 @@ pub(super) fn item(
     let Some(row) = inputs.kit.clone() else {
         // Settings was given no engine to ask.
         return Some(states::not_available(
-            "settings-account-kit",
+            ids::section(PAGE, SECTION),
             ROW,
             "This needs the engine.",
         ));
     };
     let about = row.about();
     let field = SettingField::render(move |_, _, _| {
-        StatusBadge::new("settings-account-kit-status", row.status()).tone(row.tone())
+        let badge = StatusBadge::new("badge", row.status()).tone(row.tone());
+        let id = ids::section(PAGE, SECTION);
+        states::findable(
+            id.clone(),
+            states::findable(ids::part(&id, "status"), badge),
+        )
     });
     let item = SettingItem::new(ROW, field).description(about);
     Some(if searched {

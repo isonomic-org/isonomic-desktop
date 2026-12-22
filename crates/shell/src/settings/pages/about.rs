@@ -25,16 +25,17 @@ use ui::{
     Styled as _, TestSupportExt as _,
 };
 
+use super::super::ids;
 use super::super::states::{self, Action};
 use super::{engine, PageInputs};
 use crate::updates::{UpdateStage, UpdateStatus};
 
 pub const PAGE: &str = "about";
 
-pub const VERSIONS: &str = "settings-about-versions";
-pub const UPDATE_STATUS: &str = "settings-about-update-status";
-pub const RELAUNCH: &str = "settings-about-relaunch";
-pub const FIRST: &str = VERSIONS;
+/// Controls by name.
+pub const UPDATE_STATUS: &str = "update-status";
+pub const RELAUNCH: &str = "restart-to-update";
+pub const FIRST: &str = engine::VERSIONS;
 
 /// What a build without an update feed says.
 pub const NOT_SET_UP: &str = "Updates are not set up in this build.";
@@ -110,7 +111,7 @@ pub fn update_word(about: &AboutInputs) -> (&'static str, Tone, String) {
 pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     let items = match title {
         "Version" => vec![
-            engine::versions(VERSIONS, inputs),
+            engine::versions(PAGE, inputs),
             sub_page_link(&inputs.selection, 0),
         ],
         "Updates" => vec![
@@ -118,17 +119,17 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
             // The updater checks on its own schedule and has no way to be
             // turned off or asked now.
             states::not_available(
-                "settings-about-auto-updates",
+                ids::control(PAGE, "check-automatically"),
                 "Check for updates automatically",
                 "Isonomic always checks for updates. A switch for it needs an update to the updater.",
             ),
             states::not_available(
-                "settings-about-check-now",
+                ids::control(PAGE, "check-now"),
                 "Check now",
                 "Isonomic checks for updates every few hours. Checking by hand needs an update to the updater.",
             ),
             states::later(
-                "settings-about-channel",
+                ids::control(PAGE, "release-channel"),
                 "Release channel",
                 "Comes in a later version.",
             ),
@@ -143,12 +144,12 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
             // Reports are made when something goes wrong; starting one by
             // hand needs a way in the report flow.
             states::not_available(
-                "settings-about-report",
+                ids::control(PAGE, "report-problem"),
                 "Report a problem",
                 "Reports are made for you when something goes wrong. Starting one yourself comes in an update.",
             ),
             states::not_available(
-                "settings-about-docs",
+                ids::control(PAGE, "documentation"),
                 "Open documentation",
                 "The documentation\u{2019}s address is not set yet.",
             ),
@@ -158,10 +159,17 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     Some(items)
 }
 
+/// The id of what the sub-page `key` (`about/terms`) says:
+/// `settings.about.terms.page`.
+pub fn sub_page_id(key: &str) -> SharedString {
+    let name = key.rsplit('/').next().unwrap_or(key);
+    ids::part(&ids::control(PAGE, name), "page")
+}
+
 /// The page with its sub-pages added.
 pub fn with_sub_pages(mut page: SettingPage) -> SettingPage {
     for (key, title, text) in SUB_PAGES {
-        let id = SharedString::from(format!("settings-{}", key.replace('/', "-")));
+        let id = sub_page_id(key);
         let body = SettingItem::render(move |_, _, _| {
             div().id(id.clone()).test_support().w_full().child(text)
         });
@@ -190,7 +198,7 @@ fn status(about: &AboutInputs) -> SettingItem {
     let relaunch = about.relaunch.clone();
     let field = SettingField::render(move |_, _, _| {
         let button = ready.then(|| relaunch.clone()).flatten().map(|act| {
-            Button::new(RELAUNCH)
+            Button::new(ids::control(PAGE, RELAUNCH))
                 .primary()
                 .small()
                 .label("Restart to update")
@@ -199,11 +207,14 @@ fn status(about: &AboutInputs) -> SettingItem {
                 .on_click(move |_, window, cx| act(window, cx))
         });
         h_flex()
-            .id(UPDATE_STATUS)
+            .id(ids::control(PAGE, UPDATE_STATUS))
             .test_support()
             .gap_2()
             .items_center()
-            .child(StatusBadge::new("settings-about-update-word", word).tone(tone))
+            .child(
+                StatusBadge::new(ids::part(&ids::control(PAGE, UPDATE_STATUS), "word"), word)
+                    .tone(tone),
+            )
             .children(button)
             .into_any_element()
     });
@@ -218,7 +229,7 @@ fn acknowledgements(about: &AboutInputs) -> SettingItem {
             .description("The licences of what Isonomic bundles.")
             .keywords(["Acknowledgements", "Licences"]),
         None => states::not_available(
-            "settings-about-acknowledgements",
+            ids::control(PAGE, "acknowledgements"),
             "Acknowledgements",
             "This window was opened without them.",
         ),

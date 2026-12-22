@@ -23,6 +23,7 @@ use isonomic_proto::ServiceState;
 use isonomic_testkit::TestEngine;
 use shell::logs::{LogSource, LINES};
 use shell::settings::engine::SettingsEngine;
+use shell::settings::ids;
 use shell::settings::pages::account::KitRow;
 use shell::settings::pages::engine::{self as page, service_id};
 use shell::settings::Settings;
@@ -189,10 +190,10 @@ impl Harness {
 #[ui::test]
 fn services_show_live_and_retry_starts_a_degraded_one(cx: &mut TestAppContext) {
     let h = open(cx);
-    assert!(h.shown(cx, page::SERVICES));
-    assert!(h.shown(cx, &service_id("postgres", "row")));
+    assert!(h.shown(cx, &page::services_id()));
+    assert!(h.shown(cx, &service_id("postgres", "")));
     assert!(!h.shown(cx, &service_id("postgres", "retry")));
-    assert!(h.shown(cx, page::VERSIONS));
+    assert!(h.shown(cx, &ids::control(page::PAGE, page::VERSIONS)));
 
     h.engine.set_state("postgres", ServiceState::Degraded);
     h.engine.on_retry("postgres", ServiceState::Healthy);
@@ -231,10 +232,13 @@ fn a_refused_retry_says_why(cx: &mut TestAppContext) {
 #[ui::test]
 fn restart_asks_first_then_stops_the_engine_in_order(cx: &mut TestAppContext) {
     let h = open(cx);
-    h.click(cx, "settings-engine-restart-button");
-    assert!(h.shown(cx, "settings-engine-restart-confirm"));
+    h.click(
+        cx,
+        &ids::part(&ids::control(page::PAGE, page::RESTART), "button"),
+    );
+    assert!(h.shown(cx, &dialog()));
     assert!(!h.engine.shutdown_requested());
-    h.click(cx, "settings-engine-restart-confirm-confirm");
+    h.click(cx, &ids::part(&dialog(), "confirm"));
     assert!(h.engine.shutdown_requested());
     assert!(!h.view.read_with(cx, |v, _| v.ops().restarting));
 }
@@ -258,5 +262,9 @@ fn the_engine_going_away_ends_a_kit_ask_still_waiting(cx: &mut TestAppContext) {
         "not left checking: {row:?}"
     );
     // The Engine page says the engine is not running.
-    assert!(h.shown(cx, "settings-engine-offline"));
+    assert!(h.shown(cx, &ids::part(&page::services_id(), "offline")));
+}
+
+fn dialog() -> ui::SharedString {
+    ids::control(page::PAGE, "restart-dialog")
 }

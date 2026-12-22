@@ -10,13 +10,11 @@ use serde_json::Value;
 use ui::appearance::{self, Appearance, Mode, Motion, TextSize};
 use ui::component::setting::{SettingField, SettingItem};
 use ui::extra::segmented_switcher::{Segment, SegmentedSwitcher};
-use ui::{
-    App, Entity, InteractiveElement as _, ParentElement as _, SharedString, TestSupportExt as _,
-};
+use ui::{App, Entity, SharedString};
 
 use super::super::dialogs::confirm;
 use super::super::model::SettingsModel;
-use super::super::states;
+use super::super::{ids, states};
 
 pub const PAGE: &str = "appearance";
 
@@ -28,11 +26,10 @@ pub const REDUCE_MOTION: &str = "appearance.reduce_motion";
 /// Every field Appearance keeps: what "Reset appearance" clears.
 pub const FIELDS: [&str; 4] = [MODE, ACCENT, TEXT_SIZE, REDUCE_MOTION];
 
-/// The mode switcher's id; also the first thing on the page.
-pub const MODE_SWITCHER: &str = "settings-appearance-mode";
-const MODE_SEGMENTS: &str = "settings-appearance-mode-segments";
+/// Controls by name: the mode switcher, first on the page, and Reset.
+pub const MODE_SWITCHER: &str = "mode";
 pub const FIRST: &str = MODE_SWITCHER;
-pub const RESET: &str = "settings-appearance-reset";
+pub const RESET: &str = "reset";
 
 /// The choices kept in `model`, defaults where nothing usable is kept.
 pub fn kept(model: &SettingsModel) -> Appearance {
@@ -68,7 +65,7 @@ pub fn items(title: &str, model: &Entity<SettingsModel>) -> Option<Vec<SettingIt
             // The library's theme has one accent; a colour of the
             // person's own would need a set of accents in the library.
             states::later(
-                "settings-appearance-accent",
+                ids::control(PAGE, "accent"),
                 "Accent colour",
                 "Comes when the library offers a choice of accents.",
             ),
@@ -76,12 +73,12 @@ pub fn items(title: &str, model: &Entity<SettingsModel>) -> Option<Vec<SettingIt
         "Text" => vec![
             interface_text(model),
             states::later(
-                "settings-appearance-code-font",
+                ids::control(PAGE, "code-font"),
                 "Code font",
                 "Comes in a later version.",
             ),
             states::later(
-                "settings-appearance-code-size",
+                ids::control(PAGE, "code-text-size"),
                 "Code text size",
                 "Comes in a later version.",
             ),
@@ -89,7 +86,7 @@ pub fn items(title: &str, model: &Entity<SettingsModel>) -> Option<Vec<SettingIt
         "Motion" => vec![reduce_motion(model)],
         // The library has no high-contrast theme yet.
         "Contrast" => vec![states::not_available(
-            "settings-appearance-contrast",
+            ids::control(PAGE, "increase-contrast"),
             "Increase contrast",
             "This needs a high-contrast theme in Isonomic UI.",
         )],
@@ -102,18 +99,19 @@ pub fn items(title: &str, model: &Entity<SettingsModel>) -> Option<Vec<SettingIt
 fn mode(model: &Entity<SettingsModel>) -> SettingItem {
     let model = model.clone();
     let field = SettingField::render(move |_, _, cx| {
+        let mode_id = ids::control(PAGE, MODE_SWITCHER);
         let now = Mode::parse(model.read(cx).text(MODE, Mode::default().key()));
         let selected = Mode::ALL.iter().position(|m| *m == now).unwrap_or(0);
         let segments = Mode::ALL.iter().map(|m| Segment::new(m.label())).collect();
         let model = model.clone();
-        let switcher = SegmentedSwitcher::new(MODE_SEGMENTS, segments, selected)
+        let switcher = SegmentedSwitcher::new(ids::part(&mode_id, "segments"), segments, selected)
             .label("Mode")
             .on_select(move |ix, _, cx| {
                 if let Some(mode) = Mode::ALL.get(ix) {
                     choose(&model, MODE, Value::String(mode.key().into()), cx);
                 }
             });
-        ui::div().id(MODE_SWITCHER).test_support().child(switcher)
+        states::findable(mode_id, switcher)
     });
     SettingItem::new("Mode", field)
         .description("Light, dark, or the same as this computer.")
@@ -173,13 +171,15 @@ fn reset(model: &Entity<SettingsModel>) -> SettingItem {
     let model = model.clone();
     let field = SettingField::render(move |_, _, _| {
         let model = model.clone();
-        ui::div().id(RESET).test_support().child(
-            ui::component::button::Button::new(SharedString::from(format!("{RESET}-button")))
+        let reset_id = ids::control(PAGE, RESET);
+        states::findable(
+            reset_id.clone(),
+            ui::component::button::Button::new(ids::part(&reset_id, "button"))
                 .label("Reset appearance")
                 .on_click(move |_, window, cx| {
                     let model = model.clone();
                     confirm::open(
-                        "settings-appearance-reset-confirm",
+                        ids::control(PAGE, "reset-dialog"),
                         "Reset appearance?",
                         "Mode, text size and motion go back to their defaults.",
                         "Reset",

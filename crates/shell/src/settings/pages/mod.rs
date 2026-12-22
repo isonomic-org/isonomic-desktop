@@ -22,10 +22,11 @@ use std::sync::Arc;
 
 use isonomic_client::Live;
 use ui::component::setting::{SettingGroup, SettingItem, SettingPage, SettingsSelection};
-use ui::{Entity, SharedString, WeakEntity};
+use ui::{Entity, WeakEntity};
 
 use super::engine::SettingsEngine;
 use super::icons;
+use super::ids;
 use super::model::SettingsModel;
 use super::nav::{self, Page};
 use super::{states, Settings};
@@ -101,7 +102,11 @@ pub fn build(page: &'static Page, inputs: &PageInputs) -> SettingPage {
     let tabs = page.tabs.len().max(1);
     if page.engine && inputs.offline {
         for tab in 0..tabs {
-            built = built.group(on_tab(page, tab, offline_group(&inputs.selection)));
+            built = built.group(on_tab(
+                page,
+                tab,
+                offline_group(page.key, &inputs.selection),
+            ));
         }
     }
     for (ix, title) in page.sections.iter().enumerate() {
@@ -124,11 +129,11 @@ pub fn build(page: &'static Page, inputs: &PageInputs) -> SettingPage {
 /// The id of something on the first section of `page`, on its first tab.
 pub fn first_id(page: &Page) -> String {
     match page.key {
-        general::PAGE => general::FIRST.into(),
-        appearance::PAGE => appearance::FIRST.into(),
-        engine::PAGE => engine::FIRST.into(),
-        about::PAGE => about::FIRST.into(),
-        key => format!("settings-{key}-{}", slug(page.sections[0])),
+        general::PAGE => ids::control(page.key, general::FIRST).into(),
+        appearance::PAGE => ids::control(page.key, appearance::FIRST).into(),
+        engine::PAGE => ids::control(page.key, engine::FIRST).into(),
+        about::PAGE => ids::control(page.key, about::FIRST).into(),
+        key => ids::section(key, page.sections[0]).into(),
     }
 }
 
@@ -141,13 +146,13 @@ fn on_tab(page: &Page, tab: usize, group: SettingGroup) -> SettingGroup {
 }
 
 /// The banner on a page that needs the engine while it is not running.
-fn offline_group(selection: &Entity<SettingsSelection>) -> SettingGroup {
+fn offline_group(key: &'static str, selection: &Entity<SettingsSelection>) -> SettingGroup {
     let selection = selection.clone();
     let open: states::Action = Rc::new(move |_, cx| {
         selection.update(cx, |selection, cx| selection.select_page_key("engine", cx));
     });
     SettingGroup::new().item(SettingItem::render(move |_, _, _| {
-        states::offline(Rc::clone(&open))
+        states::offline(key, Rc::clone(&open))
     }))
 }
 
@@ -181,7 +186,7 @@ fn section_item(
     if let Some(item) = account::item(page.key, title, searched, inputs) {
         return item;
     }
-    let id = SharedString::from(format!("settings-{}-{}", page.key, slug(title)));
+    let id = ids::section(page.key, title);
     let item = SettingItem::render(move |_, _, _| states::not_built(id.clone()));
     if searched {
         item.keywords([page.title, title])
