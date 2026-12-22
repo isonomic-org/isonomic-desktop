@@ -17,6 +17,8 @@ pub mod advanced;
 pub mod appearance;
 pub mod apps;
 pub mod backups;
+pub mod compute;
+pub mod compute_list;
 pub mod connection;
 pub mod connectors;
 pub mod devices;
@@ -41,8 +43,9 @@ use std::sync::Arc;
 
 use isonomic_client::Live;
 use ui::component::setting::{SettingGroup, SettingItem, SettingPage, SettingsSelection};
-use ui::{Entity, WeakEntity};
+use ui::{Entity, SharedString, WeakEntity};
 
+use super::compute_ops::ComputeState;
 use super::data::{ConnectorsData, ModelsData};
 use super::data_account::AccountData;
 use super::data_privacy::{InstalledApp, PrivacyData, Shortcut};
@@ -105,6 +108,8 @@ pub struct PageInputs {
     pub storage: StorageData,
     /// The engine can delete all data on this computer.
     pub can_delete_all: bool,
+    /// What is picked on Compute.
+    pub compute: ComputeState,
 }
 
 /// Actions on the engine taken from the Engine page.
@@ -213,6 +218,7 @@ pub fn first_id(page: &Page) -> String {
         dictionary::PAGE => ids::control(page.key, dictionary::FIRST).into(),
         storage::PAGE => ids::control(page.key, storage::FIRST).into(),
         backups::PAGE => ids::control(page.key, backups::FIRST).into(),
+        compute::PAGE => ids::control(page.key, compute::FIRST).into(),
         key => ids::section(key, page.sections[0]).into(),
     }
 }
@@ -263,6 +269,17 @@ fn section_items(
         dictionary::PAGE => dictionary::items(title, inputs),
         storage::PAGE => storage::items(title, inputs),
         backups::PAGE => backups::items(title, inputs),
+        // A section on every tab is searched on its first copy only.
+        compute::PAGE => compute::items(title, inputs).map(|items| {
+            if searched {
+                items
+            } else {
+                items
+                    .into_iter()
+                    .map(|item| item.keywords(Vec::<SharedString>::new()))
+                    .collect()
+            }
+        }),
         _ => None,
     };
     if let Some(items) = built {

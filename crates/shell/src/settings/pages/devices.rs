@@ -69,9 +69,14 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
 }
 
 /// This computer's name as the system gives it, without a local suffix.
+/// Read from the system once: pages are drawn often.
 pub fn computer_name() -> String {
-    let name = gethostname::gethostname().to_string_lossy().into_owned();
-    name.strip_suffix(".local").unwrap_or(&name).to_string()
+    static NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    NAME.get_or_init(|| {
+        let name = gethostname::gethostname().to_string_lossy().into_owned();
+        name.strip_suffix(".local").unwrap_or(&name).to_string()
+    })
+    .clone()
 }
 
 /// What this computer is, from the engine's hardware profile.

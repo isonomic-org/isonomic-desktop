@@ -115,7 +115,8 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     Some(items)
 }
 
-fn disk_words(inputs: &PageInputs) -> String {
+/// The disk the Capsule is on: free and total space.
+pub fn disk_words(inputs: &PageInputs) -> String {
     match &inputs.storage.disk {
         Loaded::Waiting => "Reading\u{2026}".into(),
         Loaded::Failed(why) => why.clone(),

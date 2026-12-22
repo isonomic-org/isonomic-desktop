@@ -18,6 +18,7 @@ pub mod account_ops;
 pub mod account_port;
 pub mod account_sign_in;
 pub mod actions;
+pub mod compute_ops;
 pub mod connectors_ops;
 pub mod data;
 pub mod data_account;
@@ -118,6 +119,8 @@ pub struct Settings {
     dictionary: DictionaryState,
     /// What Capsule & storage shows from the system.
     storage: StorageData,
+    /// What is picked on Compute, and whether its view was chosen.
+    compute: compute_ops::ComputeState,
     /// Following the engine's reachability.
     _live: Option<Task<()>>,
 }
@@ -149,6 +152,15 @@ impl Settings {
         cx: &mut Context<Self>,
     ) -> Self {
         cx.observe(&model, |_, _, cx| cx.notify()).detach();
+        // Compute's kept view, once the kept settings are read.
+        cx.subscribe(&model, |view, _, event, cx| {
+            if *event == ModelEvent::Loaded {
+                view.compute.shown = false;
+                let page = view.page(cx);
+                view.compute_shown(page, cx);
+            }
+        })
+        .detach();
         let selection = cx.new(|_| SettingsSelection::new());
         cx.observe(&selection, |view, _, cx| {
             view.page_shown(cx);
@@ -230,6 +242,7 @@ impl Settings {
             wallet_poll: None,
             dictionary: DictionaryState::default(),
             storage: StorageData::default(),
+            compute: compute_ops::ComputeState::default(),
             _live: live,
         }
         .with_build_port()
@@ -265,11 +278,15 @@ impl Settings {
     /// is shown; stop following what a page that left needs.
     fn page_shown(&mut self, cx: &mut Context<Self>) {
         let page = self.page(cx);
-        let models_page = matches!(page, pages::models::PAGE | pages::storage::PAGE);
+        let models_page = matches!(
+            page,
+            pages::models::PAGE | pages::storage::PAGE | pages::compute::PAGE
+        );
         if !models_page {
             self.models.asked = false;
         }
-        if page != pages::storage::PAGE {
+        self.compute_shown(page, cx);
+        if !matches!(page, pages::storage::PAGE | pages::compute::PAGE) {
             self.storage.asked = false;
         } else if !self.storage.asked {
             // The system's answers, with or without the engine.
@@ -299,7 +316,9 @@ impl Settings {
             return;
         }
         match page {
-            pages::models::PAGE | pages::storage::PAGE if !self.models.asked => {
+            pages::models::PAGE | pages::storage::PAGE | pages::compute::PAGE
+                if !self.models.asked =>
+            {
                 self.load_models(cx)
             }
             pages::connectors::PAGE if !self.connectors.asked => self.load_connections(cx),
@@ -356,6 +375,11 @@ impl Settings {
         &self.selection
     }
 
+    /// Whether Settings was given an engine to ask.
+    pub fn has_engine(&self) -> bool {
+        self.engine.is_some()
+    }
+
     /// The window's own settings.
     pub fn model(&self) -> &Entity<SettingsModel> {
         &self.model
@@ -397,6 +421,7 @@ impl Render for Settings {
             },
             storage: self.storage.clone(),
             can_delete_all: self.can_delete_all_data(),
+            compute: self.compute.clone(),
         };
         let mut window = SettingsWindow::new(ids::WINDOW).selection(&self.selection);
         for section in nav::SECTIONS {

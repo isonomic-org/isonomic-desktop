@@ -79,6 +79,7 @@ pub fn open(view: WeakEntity<Settings>, which: Which, window: &mut Window, cx: &
         };
         let data = settings.read(cx).account().clone();
         let words_shown = settings.read(cx).kit_words().map(<[String]>::to_vec);
+        let no_engine = !settings.read(cx).has_engine();
         // A restore that worked moves on to saving the new kit.
         let showing = match (&which, &data.kit) {
             (Which::Restore, _) if data.restored => Which::Kit,
@@ -100,7 +101,7 @@ pub fn open(view: WeakEntity<Settings>, which: Which, window: &mut Window, cx: &
             _ => false,
         };
         let (title, body, footer) = match &showing {
-            Which::Kit => kit(&view, &data, words_shown),
+            Which::Kit => kit(&view, &data, words_shown, no_engine),
             Which::Restore => restore(&view, &data, &words, cx),
             other => sign_in::body(other, &view, &data, &parts, cx),
         };
@@ -168,11 +169,25 @@ pub fn line(id: SharedString, text: impl Into<SharedString>) -> AnyElement {
         .into_any_element()
 }
 
-fn kit(view: &WeakEntity<Settings>, data: &AccountData, words: Option<Vec<String>>) -> Shown {
+fn kit(
+    view: &WeakEntity<Settings>,
+    data: &AccountData,
+    words: Option<Vec<String>>,
+    no_engine: bool,
+) -> Shown {
     let id = Which::Kit.id();
     let title: SharedString = "Your recovery kit".into();
     let Some(flow) = &data.kit else {
-        let body = line(ids::part(&id, "saved"), "Your recovery kit is saved.");
+        // No kit is being made: either Done was pressed, or there is no
+        // engine to make one.
+        let body = if no_engine {
+            line(
+                ids::part(&id, "no-engine"),
+                "Making a recovery kit needs the engine. Nothing was saved.",
+            )
+        } else {
+            line(ids::part(&id, "saved"), "Your recovery kit is saved.")
+        };
         return (title, body, closing(view, &id));
     };
     let words = match (&flow.kit, words) {

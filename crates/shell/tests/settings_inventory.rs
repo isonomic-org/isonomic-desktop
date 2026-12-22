@@ -39,12 +39,13 @@ mod fake;
 
 const STATUSES: &[&str] = &["built", "pending", "kit", "later"];
 
-const FILES: [&str; 5] = [
+const FILES: [&str; 6] = [
     "settings.yaml",
     "settings-window.yaml",
     "settings-account.yaml",
     "settings-system.yaml",
     "settings-data.yaml",
+    "settings-compute.yaml",
 ];
 
 fn read(file: &str) -> Yaml {

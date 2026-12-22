@@ -167,11 +167,19 @@ pub const SECTIONS: &[Section] = &[
                     "compute",
                     "Compute",
                     "chip",
-                    &["Hardware", "Flow", "List"],
+                    &[
+                        "Devices",
+                        "This device",
+                        "Running here",
+                        "Flow",
+                        "On this device",
+                        "Sharing",
+                        "Inspector",
+                    ],
                     true,
                 ),
                 &["Hardware", "Flow", "List"],
-                &[Some(0), Some(1), Some(2)],
+                &[None, Some(0), Some(0), Some(1), Some(2), Some(2), None],
             ),
             tabbed(
                 page(
