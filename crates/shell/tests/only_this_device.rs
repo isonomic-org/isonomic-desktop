@@ -118,7 +118,10 @@ fn setup_goes_on_to_the_way_chosen(cx: &mut TestAppContext) {
     run.click(cx, "onboarding-wallet");
     run.click(cx, "onboarding-only-here-off");
     assert!(run.shown(cx, "onboarding-waiting"));
-    assert_eq!(sent(&run.accounts)[..2], ["leave_only_this_device", "web_begin Wallet"]);
+    assert_eq!(
+        sent(&run.accounts)[..2],
+        ["leave_only_this_device", "web_begin Wallet"]
+    );
 }
 
 #[ui::test]
@@ -128,7 +131,9 @@ fn setup_says_when_the_setting_cannot_be_turned_off(cx: &mut TestAppContext) {
     run.click(cx, "onboarding-email");
     run.click(cx, "onboarding-only-here-off");
     assert!(run.shown(cx, "onboarding-only-here"));
-    assert!(run.trouble(cx).is_some_and(|why| why.contains("could not be changed")));
+    assert!(run
+        .trouble(cx)
+        .is_some_and(|why| why.contains("could not be changed")));
     assert_eq!(sent(&run.accounts), ["leave_only_this_device"]);
     run.accounts.only_here_stays(false);
     run.click(cx, "onboarding-only-here-off");

@@ -54,7 +54,7 @@ pub const KIT_FILE: &str = "Isonomic Recovery Kit.json";
 const SAID: Duration = Duration::from_secs(4);
 
 /// `answer`, or that none came within [`WAIT`].
-pub(super) fn in_time<T: Send + 'static>(
+pub(crate) fn in_time<T: Send + 'static>(
     answer: Answer<T>,
     cx: &App,
 ) -> impl Future<Output = Result<T, String>> {

@@ -28,9 +28,10 @@ use crate::onboarding::calls::in_time;
 
 pub const TITLE: &str = "\u{201c}Only this device\u{201d} is on";
 /// What signing in needs, and what turning the setting off changes.
-pub const ABOUT: &str = "Signing in uses the internet, so this setting has to be off. Turning it \
+pub const ABOUT: &str =
+    "Signing in uses the internet, so this setting has to be off first. Turning it \
      off also lets online models you have connected be used. Nothing has been sent yet.";
-pub const TURN_OFF: &str = "Turn off and continue";
+pub const TURN_OFF: &str = "Turn it off";
 pub const KEEP_ON: &str = "Keep it on";
 
 /// A way to sign in was chosen, and the setting stands in between.
@@ -95,10 +96,16 @@ impl Settings {
         .detach();
     }
 
-    /// "Turn off and continue".
+    /// "Turn it off", and go on to the way chosen.
     pub fn leave_only_here(&mut self, cx: &mut Context<Self>) {
         let asking = |only: &&OnlyHere| matches!(only.stands, Stands::Asking(_));
-        let Some(with) = self.account.only_here.as_ref().filter(asking).map(|o| o.with) else {
+        let Some(with) = self
+            .account
+            .only_here
+            .as_ref()
+            .filter(asking)
+            .map(|o| o.with)
+        else {
             return;
         };
         self.only_here_stands(Stands::TurningOff, cx);
@@ -135,7 +142,12 @@ impl Settings {
 }
 
 /// The dialog `which` while the setting stands in between.
-pub fn body(which: &Which, title: SharedString, view: &WeakEntity<Settings>, only: &OnlyHere) -> Shown {
+pub fn body(
+    which: &Which,
+    title: SharedString,
+    view: &WeakEntity<Settings>,
+    only: &OnlyHere,
+) -> Shown {
     let id = which.id();
     let failed = match &only.stands {
         Stands::Reading => {
@@ -150,7 +162,10 @@ pub fn body(which: &Which, title: SharedString, view: &WeakEntity<Settings>, onl
         Stands::TurningOff => None,
     };
     let busy = only.stands == Stands::TurningOff;
-    let mut body = v_flex().gap_3().w_full().child(line(ids::part(&id, "only-here"), ABOUT));
+    let mut body = v_flex()
+        .gap_3()
+        .w_full()
+        .child(line(ids::part(&id, "only-here"), ABOUT));
     if let Some(why) = failed {
         body = body.child(
             div()
@@ -162,9 +177,14 @@ pub fn body(which: &Which, title: SharedString, view: &WeakEntity<Settings>, onl
     let footer = DialogFooter::new()
         .child(action(&id, "cancel", KEEP_ON, leave(view)).disabled(busy))
         .child(
-            action(&id, "turn-off", TURN_OFF, on(view, |v, cx| v.leave_only_here(cx)))
-                .primary()
-                .disabled(busy),
+            action(
+                &id,
+                "turn-off",
+                TURN_OFF,
+                on(view, |v, cx| v.leave_only_here(cx)),
+            )
+            .primary()
+            .disabled(busy),
         );
     (TITLE.into(), body.into_any_element(), footer)
 }

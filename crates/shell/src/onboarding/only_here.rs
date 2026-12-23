@@ -23,7 +23,12 @@ use crate::settings::only_here::{OnlyHere, Stands, ABOUT, KEEP_ON, TITLE, TURN_O
 impl Onboarding {
     /// "Connect wallet" and "Continue with email": start that way, once
     /// "Only this device" is known to be off.
-    pub fn ask_to_sign_in(&mut self, with: SignInWith, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn ask_to_sign_in(
+        &mut self,
+        with: SignInWith,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let offered = with != SignInWith::Wallet || self.accounts.offers_wallet();
         if !self.may_sign_in() || !offered || self.email.is_some() {
             return;
@@ -53,7 +58,7 @@ impl Onboarding {
         .detach();
     }
 
-    /// "Turn off and continue".
+    /// "Turn it off", and go on to the way chosen.
     pub fn leave_only_here(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let asking = |only: &&mut OnlyHere| only.stands == Stands::Asking(None);
         let Some(only) = self.only_here.as_mut().filter(asking) else {
@@ -118,15 +123,12 @@ impl Onboarding {
                 view.trouble = None;
                 view.forget_only_here(cx);
             }));
-        let card = card()
-            .id("onboarding-only-here")
-            .test_support()
-            .child(row(
-                true,
-                mark(IconName::Laptop),
-                named(TITLE, ABOUT),
-                vec![held(off), held(keep)],
-            ));
+        let card = card().id("onboarding-only-here").test_support().child(row(
+            true,
+            mark(IconName::Laptop),
+            named(TITLE, ABOUT),
+            vec![held(off), held(keep)],
+        ));
         Some(card.into_any_element())
     }
 }

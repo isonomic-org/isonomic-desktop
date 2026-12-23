@@ -60,7 +60,14 @@ impl Account {
     /// that a wallet also signs in to, and `only_this_device` where that
     /// setting is on.
     pub fn new(has: &Value) -> Result<Arc<Self>, String> {
-        let known = ["signed_in", "chain", "wallet", "computers", "linked_wallet", "only_this_device"];
+        let known = [
+            "signed_in",
+            "chain",
+            "wallet",
+            "computers",
+            "linked_wallet",
+            "only_this_device",
+        ];
         only(has, "account", &known)?;
         let stands = chain(has["chain"].as_str().unwrap_or("not-on-the-chain-yet"))?;
         let inner = match has["signed_in"].as_str() {
