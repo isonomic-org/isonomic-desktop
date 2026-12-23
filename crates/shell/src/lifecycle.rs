@@ -16,7 +16,7 @@ use std::time::Duration;
 use futures::future::{join, select, Either};
 use isonomic_client::Client;
 use ui::{
-    size, tokens, App, AsyncApp, Bounds, Global, Pixels, Size, Task, TitlebarOptions, Window,
+    tokens, App, AsyncApp, Bounds, Global, Pixels, Size, Task, TitlebarOptions, Window,
     WindowBounds, WindowOptions,
 };
 
@@ -214,7 +214,7 @@ async fn stop_engine(client: &Client, cx: &mut AsyncApp) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ui::px;
+    use ui::{px, size};
 
     #[test]
     fn the_window_opens_at_the_design_size_or_the_last_one_and_always_fits() {
