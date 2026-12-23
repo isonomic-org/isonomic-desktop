@@ -14,7 +14,7 @@ use yaml_rust2::{Yaml, YamlLoader};
 /// the real app on a Mac.
 pub const HERE: &str = "l1";
 /// What a story can be tagged with.
-const TAGS: &[&str] = &["later", "not-available", "visual", "a11y"];
+const TAGS: &[&str] = &["later", "not-available", "visual", "a11y", "smoke"];
 const LAYERS: &[&str] = &["l1", "l2", "l3"];
 
 #[derive(Debug, Clone)]

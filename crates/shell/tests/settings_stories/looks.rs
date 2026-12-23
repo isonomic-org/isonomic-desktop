@@ -16,6 +16,9 @@ use crate::tree::{Node, Target, Tree, CONTROLS};
 /// What needs a real picture, which this layer does not have.
 const PAINTED: &[&str] = &["focus_ring_visible", "matches_design"];
 
+/// What is read from the frames of a window run here.
+const READ_BACK: &[&str] = &["contrast", "no_cut_text", "still", "moves"];
+
 fn painted<'a>(tree: &'a Tree, within: &Target) -> Result<Vec<&'a Run>, String> {
     if tree.painted.is_none() {
         return Err("this story runs where frames are not read".into());
@@ -63,7 +66,9 @@ fn part(with: &Value) -> Result<Target, String> {
 }
 
 pub fn check(run: &mut steps::Run, tree: &Tree, check: &str, with: &Value) -> Result<(), String> {
-    if PAINTED.contains(&check) {
+    // The port tells of the running app's elements, not of what it painted.
+    let unread = run.world.real.is_some() && READ_BACK.contains(&check);
+    if PAINTED.contains(&check) || unread {
         run.unchecked.push(check.to_string());
         return Ok(());
     }
@@ -251,6 +256,10 @@ pub fn check(run: &mut steps::Run, tree: &Tree, check: &str, with: &Value) -> Re
         "lacks_words" => {
             let mut wrong = Vec::new();
             let words = with.as_array().filter(|words| !words.is_empty());
+            if run.world.real.is_some() {
+                // The port tells only the words some components say they draw.
+                run.unchecked.push(check.to_string());
+            }
             for word in words.ok_or("lacks_words lists words")? {
                 let word = word.as_str().ok_or("lacks_words lists words")?;
                 let sought = word.to_lowercase();

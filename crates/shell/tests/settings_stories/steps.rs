@@ -195,7 +195,7 @@ impl Run {
     /// Where the port puts the pointer for `target`: the control it names,
     /// or, for a row that holds none, what the row draws.
     fn aim(&mut self, target: &Target, control_only: bool) -> Result<Value, String> {
-        let tree = self.world.tree()?;
+        let tree = self.world.tree_with(target)?;
         let refused = match tree.control(target) {
             Ok(node) => return Ok(json!({"path": node.path})),
             Err(words) => words,
@@ -230,6 +230,9 @@ impl Run {
         }
         let target = Target::parse(&with["target"])?;
         let named = target.words();
+        if until == "absent" && target.text.is_some() && self.world.real.is_some() {
+            self.unchecked.push(format!("that {named} is nowhere"));
+        }
         let value = with["value"].as_str().map(str::to_string);
         let met = move |tree: &Tree| match until {
             "present" if tree.present(&target) => Ok(()),
@@ -249,7 +252,13 @@ impl Run {
             }
             other => Err(format!("wait has no {other:?}")),
         };
-        self.world.wait(limit, met)?;
+        if let Err(why) = self.world.wait(limit, met) {
+            // It may have come in where the window has to be scrolled to.
+            let looked = Target::parse(&with["target"])?;
+            if until != "present" || !self.world.tree_with(&looked)?.present(&looked) {
+                return Err(why);
+            }
+        }
         if until == "present" {
             // What comes in fades in.
             self.world.pass(Duration::from_millis(300));

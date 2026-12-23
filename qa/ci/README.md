@@ -33,7 +33,7 @@ The repository variable `ISONOMIC_QA_MACHINES` lists the machines, as JSON:
 `os` is `linux`, `macos` or `windows`; `labels` are the labels a job asks
 for. Every run uses every machine listed. For Linux or Windows with no
 machine listed, GitHub's own machine runs instead; by hand, "hosted" adds
-both. GitHub's macOS machines are never used. With the variable unset, the
+both. GitHub's macOS machines are not used here; they run the check build's stories (`app-stories.yml`, see `qa/stories/README.md`). With the variable unset, the
 nightly run uses GitHub's Linux and Windows machines only.
 
 The jobs use the same secrets as the `ci` workflow: `SDK_DEPLOY_KEY`,
