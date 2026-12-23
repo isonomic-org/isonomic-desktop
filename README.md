@@ -44,7 +44,7 @@ It builds the window and the sibling engine repo in release mode for both archit
 
 ## Release builds
 
-The `release` workflow (nightly on `main`, Actions > release > Run workflow, or a tag `v<version>`) builds the downloads on the registered machines: the Mac disk image (`cargo xtask release`), and the Linux and Windows archives (`packaging/ci/package.sh`). Every build goes to a private store and nowhere else. The `publish` workflow copies one build to the release store and signs its update manifest, once the release owner approves the run. The engine a build ships is isonomic-capsule at the commit in `CAPSULE_REF`. `.github/workflows/release.yml` and `publish.yml` list the settings they read.
+The `release` workflow (nightly on `main`, Actions > release > Run workflow, or a tag `v<version>`) builds the downloads on the registered machines: the Mac disk image (`cargo xtask release`), and the Linux and Windows archives (`packaging/ci/package.sh`). A run started by hand builds the Mac download, and the others when ticked. Every build goes to a private store and nowhere else. The `publish` workflow copies one build to the release store and signs its update manifest, once the release owner approves the run; it refuses a Mac download that is not signed and notarized, and any build that would not read that channel or trust the signing key. Publishing replaces the channel's whole manifest, so once a channel has Linux downloads, tick `linux` too. The variable `ISONOMIC_MAC_MACHINE` set to `hosted` builds the Mac download on a fresh hosted Mac instead of the registered one. The engine a build ships is isonomic-capsule at the commit in `CAPSULE_REF`. `.github/workflows/release.yml` and `publish.yml` list the settings they read.
 
 ## Updates
 

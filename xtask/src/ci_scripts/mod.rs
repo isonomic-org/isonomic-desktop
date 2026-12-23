@@ -13,6 +13,7 @@ mod package;
 mod plan;
 mod prepare;
 mod store;
+mod store_build;
 mod store_fetch;
 mod workflows;
 

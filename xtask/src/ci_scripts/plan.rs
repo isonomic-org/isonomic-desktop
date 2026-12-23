@@ -91,7 +91,7 @@ fn the_kind_follows_the_branch_or_tag() {
 }
 
 #[test]
-fn windows_is_built_only_when_a_run_by_hand_asks_for_it() {
+fn a_run_by_hand_builds_the_mac_and_what_it_asks_for() {
     let names = |env: &[(&str, &str)]| -> Vec<String> {
         machines(&plan(env).unwrap())
             .into_iter()
@@ -99,21 +99,19 @@ fn windows_is_built_only_when_a_run_by_hand_asks_for_it() {
             .collect()
     };
     let windows = ("ISONOMIC_RELEASE_WINDOWS", "true");
+    let linux = ("ISONOMIC_RELEASE_LINUX", "true");
+    let by_hand = (EVENT, "workflow_dispatch");
+    assert!(names(&[by_hand]).is_empty());
+    assert_eq!(plan(&[by_hand]).unwrap()["machines"], "[]");
+    assert_eq!(names(&[by_hand, windows]), ["windows-x64"]);
+    assert_eq!(names(&[by_hand, linux]), ["linux-x64", "linux-arm64"]);
     assert_eq!(
-        names(&[(EVENT, "workflow_dispatch")]),
-        ["linux-x64", "linux-arm64"]
-    );
-    assert_eq!(
-        names(&[(EVENT, "workflow_dispatch"), windows]),
+        names(&[by_hand, linux, windows]),
         ["linux-x64", "linux-arm64", "windows-x64"]
     );
-    assert_eq!(
-        names(&[
-            (EVENT, "workflow_dispatch"),
-            ("ISONOMIC_RELEASE_WINDOWS", "false")
-        ]),
-        ["linux-x64", "linux-arm64"]
-    );
+    let not_windows = ("ISONOMIC_RELEASE_WINDOWS", "false");
+    let not_linux = ("ISONOMIC_RELEASE_LINUX", "false");
+    assert!(names(&[by_hand, not_linux, not_windows]).is_empty());
     // Never on a nightly or a tag, whatever is set.
     for event in ["schedule", "push"] {
         assert_eq!(
@@ -127,6 +125,7 @@ fn windows_is_built_only_when_a_run_by_hand_asks_for_it() {
 fn every_machine_is_a_registered_one_and_only_windows_goes_without_the_engine() {
     let plan = plan(&[
         (EVENT, "workflow_dispatch"),
+        ("ISONOMIC_RELEASE_LINUX", "true"),
         ("ISONOMIC_RELEASE_WINDOWS", "true"),
     ])
     .unwrap();
@@ -142,7 +141,8 @@ fn every_machine_is_a_registered_one_and_only_windows_goes_without_the_engine() 
         assert_eq!(prepare, engine, "{name}");
     }
     for (name, labels, _) in &all {
-        // Never one of GitHub's machines: these jobs hold signing secrets.
+        // One of GitHub's machines only when the settings say so: these
+        // jobs hold signing secrets.
         assert_eq!(labels[0], "self-hosted", "{name}");
         assert_eq!(labels.last().unwrap(), "isonomic-desktop-qa", "{name}");
         assert!(
@@ -150,4 +150,20 @@ fn every_machine_is_a_registered_one_and_only_windows_goes_without_the_engine() 
             "{name}"
         );
     }
+}
+
+#[test]
+fn the_mac_is_built_on_a_hosted_machine_only_when_that_is_set() {
+    let mac = |machine: &str| {
+        plan(&[
+            (EVENT, "workflow_dispatch"),
+            ("ISONOMIC_MAC_MACHINE", machine),
+        ])
+        .map(|plan| plan["mac"].clone())
+    };
+    // An unset variable reaches the script empty.
+    assert_eq!(mac(""), mac("registered"));
+    assert!(mac("").unwrap().contains("self-hosted"));
+    assert_eq!(mac("hosted").unwrap(), "[\"macos-15\"]");
+    assert!(mac("anything else").is_none());
 }

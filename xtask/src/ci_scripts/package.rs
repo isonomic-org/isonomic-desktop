@@ -91,7 +91,11 @@ impl World {
 #[test]
 fn the_linux_download_holds_the_window_the_engine_and_its_services() {
     let world = World::new("linux", true);
-    let ran = world.package(&[]);
+    let url = "https://updates.example/updates/stable.json";
+    let ran = world.package(&[
+        ("ISONOMIC_UPDATE_URL", url),
+        ("ISONOMIC_UPDATE_KEY", "ABCDEF01\n"),
+    ]);
     assert!(ran.ok, "{}", ran.text);
     assert_eq!(
         world.archive(),
@@ -124,6 +128,9 @@ fn the_linux_download_holds_the_window_the_engine_and_its_services() {
     assert_eq!(manifest["engine_commit"], commit.as_str());
     assert_eq!(manifest["services"][0], "database");
     assert_eq!(manifest["signed"], "none");
+    // What the window was built to update from, as publishing compares it.
+    assert_eq!(manifest["update_url"], url);
+    assert_eq!(manifest["update_key"], "abcdef01");
     // The staging folder is gone.
     assert!(!world.desktop.join("dist/stage").exists());
 }
