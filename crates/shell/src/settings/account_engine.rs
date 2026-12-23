@@ -12,7 +12,6 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use futures::stream::BoxStream;
 use futures::StreamExt as _;
@@ -25,12 +24,8 @@ use super::account_port::{
     WalletStatus, WebPage, NOT_YET,
 };
 use super::engine::Answer;
+use crate::lifecycle::SIGN_IN_STEP;
 use crate::workspace::engine::{connected, said};
-
-/// How long one step of signing in with a code waits. Checking a code is
-/// two or three calls, and whoever asked gives up after half a minute: the
-/// steps end before that, so none is left running unseen.
-const STEP: Duration = Duration::from_secs(9);
 
 /// What is said when a code is checked with none sent, or for another
 /// address than it was sent to.
@@ -284,7 +279,7 @@ impl AccountPort for EngineAccounts {
             return Box::pin(async { Err(NO_CODE.to_owned()) });
         };
         self.ask(move |this, _| async move {
-            let calls = this.client.with_call_timeout(Some(STEP)).account();
+            let calls = this.client.with_call_timeout(Some(SIGN_IN_STEP)).account();
             let checked = calls
                 .email_verify(&challenge, OneTimeCode::new(code))
                 .await?;
