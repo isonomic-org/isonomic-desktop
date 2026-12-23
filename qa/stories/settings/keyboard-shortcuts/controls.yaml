@@ -1,0 +1,205 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: keyboard-shortcuts
+stories:
+- id: keyboard-shortcuts
+  title: 'Keyboard shortcuts, settings.keyboard-shortcuts: open from the sidebar; every section is drawn'
+  covers: {settings.keyboard-shortcuts: [light]}
+  steps:
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Keyboard shortcuts}}
+  - wait: {until: idle}
+  - expect: {present: settings.keyboard-shortcuts}
+  - expect: {text: {target: settings.keyboard-shortcuts, contains: [Shortcuts, Global keys, Reset]}}
+  - expect: {all_named: settings.window}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: keyboard-shortcuts.tab-all
+  title: 'Keyboard shortcuts, settings.keyboard-shortcuts#tab:all: what it does on press, arrow keys, Enter and Space'
+  covers: {settings.keyboard-shortcuts: [tab-all]}
+  steps:
+  - open: settings/keyboard-shortcuts
+  - act: {click: {role: Tab, name: Window}}
+  - wait: {until: idle}
+  - act: {click: {role: Tab, name: All}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: All}, unselected: {role: Tab, name: Window}}
+  - expect: {text: {target: settings.keyboard-shortcuts, contains: Open Settings}}
+  - act: {focus: {role: Tab, name: All}}
+  - key: right
+  - wait: {until: idle}
+  - expect: {focused: {role: Tab, name: Window}, selected: {role: Tab, name: All}}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Window}, unselected: {role: Tab, name: All}}
+  - key: left
+  - wait: {until: idle}
+  - expect: {focused: {role: Tab, name: All}}
+  - key: space
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: All}, unselected: {role: Tab, name: Window}}
+- id: keyboard-shortcuts.tab-all@selected
+  title: 'Keyboard shortcuts: settings.keyboard-shortcuts#tab:all in state "selected"'
+  covers: {settings.keyboard-shortcuts: [tab-all]}
+  steps:
+  - open: settings/keyboard-shortcuts
+  - act: {click: {role: Tab, name: All}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: All}}
+- id: keyboard-shortcuts.tab-window
+  title: 'Keyboard shortcuts, settings.keyboard-shortcuts#tab:window: what it does on press, arrow keys, Enter and Space'
+  covers: {settings.keyboard-shortcuts: [tab-window]}
+  steps:
+  - open: settings/keyboard-shortcuts
+  - act: {click: {role: Tab, name: All}}
+  - wait: {until: idle}
+  - act: {click: {role: Tab, name: Window}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Window}, unselected: {role: Tab, name: All}}
+  - expect: {text: {target: settings.keyboard-shortcuts, contains: Open Settings}}
+  - act: {focus: {role: Tab, name: Window}}
+  - key: left
+  - wait: {until: idle}
+  - expect: {focused: {role: Tab, name: All}, selected: {role: Tab, name: Window}}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: All}, unselected: {role: Tab, name: Window}}
+  - key: right
+  - wait: {until: idle}
+  - expect: {focused: {role: Tab, name: Window}}
+  - key: space
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Window}, unselected: {role: Tab, name: All}}
+- id: keyboard-shortcuts.tab-window@selected
+  title: 'Keyboard shortcuts: settings.keyboard-shortcuts#tab:window in state "selected"'
+  covers: {settings.keyboard-shortcuts: [tab-window]}
+  steps:
+  - open: settings/keyboard-shortcuts
+  - act: {click: {role: Tab, name: Window}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Window}}
+- id: keyboard-shortcuts.shortcuts
+  title: 'Keyboard shortcuts, settings.keyboard-shortcuts.shortcuts: what it says'
+  covers: {settings.keyboard-shortcuts.shortcuts: [many]}
+  steps:
+  - open: settings/keyboard-shortcuts
+  - expect: {count: {starts: settings.keyboard-shortcuts.new-, is: 1}}
+  - expect: {text: {target: settings.keyboard-shortcuts, contains: [Open Settings, Quit Isonomic, New chat]}}
+- id: keyboard-shortcuts.shortcuts@no-match
+  title: 'Keyboard shortcuts: settings.keyboard-shortcuts.shortcuts in state "no-match"'
+  covers: {settings.keyboard-shortcuts.shortcuts: [no-match]}
+  steps:
+  - open: settings/keyboard-shortcuts
+  - act: {click: {role: TextInput, name: Search shortcuts}}
+  - type: zzzz-no-match
+  - wait: {until: idle}
+  - expect: {absent: [settings.keyboard-shortcuts.open-settings, settings.keyboard-shortcuts.new-chat], text: {target: settings.keyboard-shortcuts, not_empty: true}}
+- id: keyboard-shortcuts.search
+  title: 'Keyboard shortcuts, settings.keyboard-shortcuts.search: what it does on press and type'
+  covers: {settings.keyboard-shortcuts.search: [focused, empty, filled]}
+  steps:
+  - open: settings/keyboard-shortcuts
+  - act: {click: {role: TextInput, name: Search shortcuts}}
+  - wait: {until: focused, target: {role: TextInput, name: Search shortcuts}}
+  - type: new
+  - wait: {until: idle}
+  - expect: {present: settings.keyboard-shortcuts.new-chat, absent: settings.keyboard-shortcuts.open-settings, value: {target: {role: TextInput, name: Search shortcuts}, equals: new}}
+  - key: cmd-a
+  - key: backspace
+  - wait: {until: idle}
+  - expect: {value: {target: {role: TextInput, name: Search shortcuts}, equals: ''}, present: settings.keyboard-shortcuts.open-settings}
+- id: keyboard-shortcuts.search@no-match
+  title: 'Keyboard shortcuts: settings.keyboard-shortcuts.search in state "no-match"'
+  covers: {settings.keyboard-shortcuts.search: [no-match]}
+  steps:
+  - open: settings/keyboard-shortcuts
+  - act: {click: {role: TextInput, name: Search shortcuts}}
+  - type: zzzz-no-match
+  - wait: {until: idle}
+  - expect: {absent: [settings.keyboard-shortcuts.open-settings, settings.keyboard-shortcuts.new-chat], text: {target: settings.keyboard-shortcuts, not_empty: true}}
+- id: keyboard-shortcuts.open-settings
+  title: 'Keyboard shortcuts, settings.keyboard-shortcuts.open-settings: what it says'
+  covers: {'settings.keyboard-shortcuts.{action}': [known]}
+  steps:
+  - open: settings/keyboard-shortcuts
+  - expect: {text: {target: settings.keyboard-shortcuts.open-settings, contains: [$command, ',']}}
+  - expect: {text: {target: settings.keyboard-shortcuts.quit-isonomic, contains: [$command, Q]}}
+  - expect: {text: {target: settings.keyboard-shortcuts.new-chat, contains: [$command, N]}}
+- id: keyboard-shortcuts.open-anywhere
+  title: 'Keyboard shortcuts, settings.keyboard-shortcuts.open-anywhere: off, says "Not available yet"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.keyboard-shortcuts.open-anywhere: [hover, pressed, disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/keyboard-shortcuts
+  - expect: {present: settings.keyboard-shortcuts.open-anywhere, disabled: settings.keyboard-shortcuts.open-anywhere, text: {target: settings.keyboard-shortcuts.open-anywhere, contains: Not available yet}}
+  - act: {hover: settings.keyboard-shortcuts.open-anywhere}
+  - pass: 1
+  - expect: {present: settings.keyboard-shortcuts.open-anywhere.why, changed: {target: settings.keyboard-shortcuts, state: text}}
+  - act: {click: settings.keyboard-shortcuts.open-anywhere}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: keyboard-shortcuts.open-anywhere@not-available
+  title: 'Keyboard shortcuts: settings.keyboard-shortcuts.open-anywhere in state "not-available"'
+  covers: {settings.keyboard-shortcuts.open-anywhere: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/keyboard-shortcuts
+  - expect: {present: settings.keyboard-shortcuts.open-anywhere, disabled: settings.keyboard-shortcuts.open-anywhere, text: {target: settings.keyboard-shortcuts.open-anywhere, contains: Not available yet}}
+  - act: {click: settings.keyboard-shortcuts.open-anywhere}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: keyboard-shortcuts.change-keys
+  title: 'Keyboard shortcuts, settings.keyboard-shortcuts.change-keys: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.keyboard-shortcuts.change-keys: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/keyboard-shortcuts
+  - expect: {present: settings.keyboard-shortcuts.change-keys, disabled: settings.keyboard-shortcuts.change-keys, text: {target: settings.keyboard-shortcuts.change-keys, contains: Later}}
+  - act: {hover: settings.keyboard-shortcuts.change-keys}
+  - pass: 1
+  - expect: {present: settings.keyboard-shortcuts.change-keys.why, changed: {target: settings.keyboard-shortcuts, state: text}}
+  - act: {click: settings.keyboard-shortcuts.change-keys}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: keyboard-shortcuts.restore-defaults
+  title: 'Keyboard shortcuts, settings.keyboard-shortcuts.restore-defaults: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.keyboard-shortcuts.restore-defaults: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/keyboard-shortcuts
+  - expect: {present: settings.keyboard-shortcuts.restore-defaults, disabled: settings.keyboard-shortcuts.restore-defaults, text: {target: settings.keyboard-shortcuts.restore-defaults, contains: Later}}
+  - act: {hover: settings.keyboard-shortcuts.restore-defaults}
+  - pass: 1
+  - expect: {present: settings.keyboard-shortcuts.restore-defaults.why, changed: {target: settings.keyboard-shortcuts, state: text}}
+  - act: {click: settings.keyboard-shortcuts.restore-defaults}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: keyboard-shortcuts.hold-to-talk
+  title: 'Keyboard shortcuts, settings.keyboard-shortcuts.hold-to-talk: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.keyboard-shortcuts.hold-to-talk: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/keyboard-shortcuts
+  - expect: {present: settings.keyboard-shortcuts.hold-to-talk, disabled: settings.keyboard-shortcuts.hold-to-talk, text: {target: settings.keyboard-shortcuts.hold-to-talk, contains: Later}}
+  - act: {hover: settings.keyboard-shortcuts.hold-to-talk}
+  - pass: 1
+  - expect: {present: settings.keyboard-shortcuts.hold-to-talk.why, changed: {target: settings.keyboard-shortcuts, state: text}}
+  - act: {click: settings.keyboard-shortcuts.hold-to-talk}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0

@@ -1,0 +1,278 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: connectors
+stories:
+- id: connectors.flow.sign-in-denied-in-browser
+  title: 'The person refuses in the browser: the row says that it failed, and why'
+  covers: {'settings.connectors.connected.{connection}': ['flow:sign-in-denied-in-browser']}
+  steps:
+  - open: settings/connectors/connected
+  - act: {click: settings.connectors.connected.notes.sign-in}
+  - wait: {until: idle}
+  - fake: {connection: notes, to: {state: failed, error: Sign-in was refused.}}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.connectors, contains: [Failed, Sign-in was refused.]}}
+- id: connectors.flow.sign-in-abandoned
+  title: 'The person does nothing in the browser: the row keeps Sign in, nothing spins, and pressing it again asks again'
+  covers: {'settings.connectors.connected.{connection}.sign-in': ['flow:sign-in-abandoned']}
+  steps:
+  - open: settings/connectors/connected
+  - act: {click: settings.connectors.connected.notes.sign-in}
+  - wait: {until: idle}
+  - expect: {enabled: settings.connectors.connected.notes.sign-in, no_spinner: true}
+  - act: {click: settings.connectors.connected.notes.sign-in}
+  - wait: {until: idle}
+  backend:
+  - call: {name: connections.sign_in, times: 2}
+- id: connectors.flow.sign-in-double-press
+  title: Two quick presses on Sign in ask for one sign-in
+  covers: {'settings.connectors.connected.{connection}.sign-in': ['flow:sign-in-double-press']}
+  steps:
+  - fake: {hold: connections.sign_in}
+  - open: settings/connectors/connected
+  - act: {double: settings.connectors.connected.notes.sign-in}
+  - wait: {until: idle}
+  - fake: {release: connections.sign_in}
+  - wait: {until: idle}
+  backend:
+  - call: {name: connections.sign_in, times: 1}
+- id: connectors.flow.reconnect-after-expiry
+  title: 'A sign-in that expires: the row offers Sign in, signing in makes it ready again, and no second connection is made'
+  covers: {'settings.connectors.connected.{connection}': ['flow:reconnect-after-expiry']}
+  steps:
+  - open: settings/connectors/connected
+  - expect: {absent: settings.connectors.connected.tracker.sign-in}
+  - fake: {connection: tracker, to: {state: needs_sign_in}}
+  - wait: {until: present, target: settings.connectors.connected.tracker.sign-in}
+  - act: {click: settings.connectors.connected.tracker.sign-in}
+  - wait: {until: idle}
+  - fake: {connection: tracker, to: {state: ready}}
+  - wait: {until: absent, target: settings.connectors.connected.tracker.sign-in}
+  - expect: {count: {text: Tracker, is: 1}}
+  backend:
+  - call: {name: connections.add, times: 0}
+- id: connectors.flow.token-expired
+  title: A connection whose token is refused says Failed, with the engine's words
+  covers: {settings.connectors.connection.status: ['flow:token-expired']}
+  steps:
+  - open: settings/connectors/connected
+  - fake: {connection: tracker, to: {state: failed, error: The token was refused.}}
+  - wait: {until: idle}
+  - act: {click: settings.connectors.connected.tracker}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.connectors.connection.status, contains: Failed}}
+  - expect: {text: {target: settings.connectors, contains: The token was refused.}}
+- id: connectors.flow.open-entry-own-app
+  title: An entry that needs neither a sign-in nor a token connects at once
+  covers: {'settings.connectors.catalog.{connector}.connect': ['flow:open-entry-own-app']}
+  steps:
+  - open: settings/connectors/catalog
+  - act: {click: settings.connectors.catalog.$open-1.connect}
+  - wait: {until: idle}
+  - expect: {absent: settings.connectors.catalog.$open-1.connect}
+  backend:
+  - call: {name: connections.add, times: 1, with: {key: $open-1, secret: null}}
+- id: connectors.flow.open-entry-app-not-running
+  title: 'The app behind an entry is not running: the refusal is shown on the row and Connect is offered again'
+  covers: {'settings.connectors.catalog.{connector}': ['flow:open-entry-app-not-running']}
+  steps:
+  - fake: {fail: connections.add, with: Nothing is listening at that address.}
+  - open: settings/connectors/catalog
+  - act: {click: settings.connectors.catalog.$open-1.connect}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.connectors, contains: Nothing is listening at that address.}}
+  - expect: {enabled: settings.connectors.catalog.$open-1.connect}
+- id: connectors.flow.custom-remote-add
+  title: 'Custom, by address: an https address and an optional token add a connection named after the host'
+  covers: {settings.connectors.custom.add-remote: ['flow:custom-remote-add']}
+  given: {engine: {connections: []}}
+  steps:
+  - open: settings/connectors/custom
+  - act: {click: settings.connectors.custom.add-remote}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: {role: TextInput, name: Address}}
+  - wait: {until: focused, target: {role: TextInput, name: Address}}
+  - key: cmd-a
+  - type: https://tools.example.test/mcp
+  - act: {click: {role: PasswordInput, name: Token (optional)}}
+  - wait: {until: focused, target: {role: PasswordInput, name: Token (optional)}}
+  - key: cmd-a
+  - type: secret-9
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  - open: settings/connectors/connected
+  - expect: {text: {target: settings.connectors, contains: tools.example.test}}
+  backend:
+  - call: {name: connections.add, times: 1, with: {name: tools.example.test, server: {kind: remote, url: 'https://tools.example.test/mcp'}, secret: secret-9}}
+  - secret_absent: secret-9
+- id: connectors.flow.custom-remote-no-https
+  title: 'Custom, by address: "http://tools.example.test/mcp" is refused with "The address starts with https://." before any call'
+  covers: {settings.connectors.add-dialog.refused: ['flow:custom-remote-no-https']}
+  steps:
+  - open: settings/connectors/custom
+  - act: {click: settings.connectors.custom.add-remote}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: {role: TextInput, name: Address}}
+  - wait: {until: focused, target: {role: TextInput, name: Address}}
+  - key: cmd-a
+  - type: http://tools.example.test/mcp
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.connectors.add-dialog.refused, contains: 'The address starts with https://.'}}
+  - expect: {present: settings.connectors.add-dialog}
+  backend:
+  - call: {name: connections.add, times: 0}
+- id: connectors.flow.custom-remote-no-host
+  title: 'Custom, by address: "https://" is refused with "The address names no server." before any call'
+  covers: {settings.connectors.add-dialog.refused: ['flow:custom-remote-no-host']}
+  steps:
+  - open: settings/connectors/custom
+  - act: {click: settings.connectors.custom.add-remote}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: {role: TextInput, name: Address}}
+  - wait: {until: focused, target: {role: TextInput, name: Address}}
+  - key: cmd-a
+  - type: https://
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.connectors.add-dialog.refused, contains: The address names no server.}}
+  - expect: {present: settings.connectors.add-dialog}
+  backend:
+  - call: {name: connections.add, times: 0}
+- id: connectors.flow.custom-remote-token-in-address
+  title: 'Custom, by address: "https://user:tok@tools.example.test/mcp" is refused with "Put the token in its own field, not in the address." before any call'
+  covers: {settings.connectors.add-dialog.refused: ['flow:custom-remote-token-in-address']}
+  steps:
+  - open: settings/connectors/custom
+  - act: {click: settings.connectors.custom.add-remote}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: {role: TextInput, name: Address}}
+  - wait: {until: focused, target: {role: TextInput, name: Address}}
+  - key: cmd-a
+  - type: https://user:tok@tools.example.test/mcp
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.connectors.add-dialog.refused, contains: 'Put the token in its own field, not in the address.'}}
+  - expect: {present: settings.connectors.add-dialog}
+  backend:
+  - call: {name: connections.add, times: 0}
+- id: connectors.flow.custom-remote-query-in-address
+  title: 'Custom, by address: "https://tools.example.test/mcp?key=abc" is refused with "Put the token in its own field, not in the address." before any call'
+  covers: {settings.connectors.add-dialog.refused: ['flow:custom-remote-query-in-address']}
+  steps:
+  - open: settings/connectors/custom
+  - act: {click: settings.connectors.custom.add-remote}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: {role: TextInput, name: Address}}
+  - wait: {until: focused, target: {role: TextInput, name: Address}}
+  - key: cmd-a
+  - type: https://tools.example.test/mcp?key=abc
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.connectors.add-dialog.refused, contains: 'Put the token in its own field, not in the address.'}}
+  - expect: {present: settings.connectors.add-dialog}
+  backend:
+  - call: {name: connections.add, times: 0}
+- id: connectors.flow.custom-remote-fragment-in-address
+  title: 'Custom, by address: "https://tools.example.test/mcp#abc" is refused with "Put the token in its own field, not in the address." before any call'
+  covers: {settings.connectors.add-dialog.refused: ['flow:custom-remote-fragment-in-address']}
+  steps:
+  - open: settings/connectors/custom
+  - act: {click: settings.connectors.custom.add-remote}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: {role: TextInput, name: Address}}
+  - wait: {until: focused, target: {role: TextInput, name: Address}}
+  - key: cmd-a
+  - type: https://tools.example.test/mcp#abc
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.connectors.add-dialog.refused, contains: 'Put the token in its own field, not in the address.'}}
+  - expect: {present: settings.connectors.add-dialog}
+  backend:
+  - call: {name: connections.add, times: 0}
+- id: connectors.flow.custom-remote-no-token
+  title: Custom, by address, with the token left empty sends no secret at all (not an empty one)
+  covers: {settings.connectors.custom.add-remote: ['flow:custom-remote-no-token']}
+  steps:
+  - open: settings/connectors/custom
+  - act: {click: settings.connectors.custom.add-remote}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: {role: TextInput, name: Address}}
+  - wait: {until: focused, target: {role: TextInput, name: Address}}
+  - key: cmd-a
+  - type: https://tools.example.test/mcp
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  backend:
+  - call: {name: connections.add, times: 1, with: {secret: null}}
+- id: connectors.flow.custom-local-hidden
+  title: Add a local server is not offered while developer tabs are off
+  covers: {settings.connectors.custom.add-local: ['flow:custom-local-hidden']}
+  steps:
+  - open: settings/connectors/custom
+  - expect: {absent: settings.connectors.custom.add-local, present: settings.connectors.custom.add-remote}
+- id: connectors.flow.custom-local-add
+  title: 'With developer tabs on: the local form warns that it runs outside any sandbox, and a command with arguments is split into the two'
+  covers: {settings.connectors.custom.add-local: ['flow:custom-local-add']}
+  given: {store: {advanced.developer_tabs: true}}
+  steps:
+  - open: settings/connectors/custom
+  - act: {click: settings.connectors.custom.add-local}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - expect: {text: {target: settings.connectors.add-dialog.unsandboxed, contains: outside any sandbox}}
+  - act: {click: {role: TextInput, name: Command}}
+  - wait: {until: focused, target: {role: TextInput, name: Command}}
+  - key: cmd-a
+  - type: /usr/local/bin/story-tools --port 0 --quiet
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  backend:
+  - call: {name: connections.add, times: 1, with: {name: story-tools, server: {kind: local, command: /usr/local/bin/story-tools, args: [--port, '0', --quiet]}}}
+- id: connectors.flow.custom-local-empty
+  title: Local form with nothing typed is refused with "Type the command that starts it."
+  covers: {settings.connectors.add-dialog.refused: ['flow:custom-local-empty']}
+  given: {store: {advanced.developer_tabs: true}}
+  steps:
+  - open: settings/connectors/custom
+  - act: {click: settings.connectors.custom.add-local}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.connectors.add-dialog.refused, contains: Type the command that starts it.}}
+  backend:
+  - call: {name: connections.add, times: 0}
+- id: connectors.flow.coming-soon
+  title: A Coming soon entry has no Connect, its badge explains itself under the pointer, and pressing it makes no call
+  covers: {'settings.connectors.catalog.{connector}.why': ['flow:coming-soon']}
+  steps:
+  - open: settings/connectors/catalog
+  - act: {hover: settings.connectors.catalog.$soon-1.why}
+  - pass: 1
+  - expect: {present: {text: Isonomic is registering}}
+  - act: {click: settings.connectors.catalog.$soon-1}
+  - wait: {until: idle}
+  - expect: {absent: settings.connectors.add-dialog}
+  backend:
+  - call: {name: connections.add, times: 0}
+- id: connectors.flow.already-connected
+  title: An entry already connected shows Connected and no Connect button, so it cannot be added twice
+  covers: {'settings.connectors.catalog.{connector}': ['flow:already-connected']}
+  given: {engine: {connections: [{id: one, name: One, key: $token-1, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}]}}
+  steps:
+  - open: settings/connectors/catalog
+  - expect: {text: {target: settings.connectors.catalog.$token-1, contains: Connected}}
+  - expect: {absent: settings.connectors.catalog.$token-1.connect}
+- id: connectors.flow.open-connection
+  title: Pressing a connection opens its page with its status and its tools, which can only be read; Back returns to Connected
+  covers: {'settings.connectors.connected.{connection}': ['flow:open-connection']}
+  steps:
+  - open: settings/connectors/connected
+  - act: {click: settings.connectors.connected.tracker}
+  - wait: {until: idle}
+  - expect: {route: settings/connectors/connection, present: [settings.connectors.connection.status, settings.connectors.connection.tools], absent: {role: Switch}}
+  - act: {click: {role: Button, name: Back}}
+  - wait: {until: idle}
+  - expect: {route: settings/connectors/connected}
+  backend:
+  - call: {name: connections.tools, times: 1, with: {id: tracker}}

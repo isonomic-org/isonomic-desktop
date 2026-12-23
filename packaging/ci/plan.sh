@@ -10,7 +10,10 @@
 #   ISONOMIC_RELEASE_REF_TYPE  branch or tag
 #   ISONOMIC_RELEASE_REF_NAME  the branch's or the tag's name
 #   ISONOMIC_NIGHTLY           true switches the nightly on
+#   ISONOMIC_RELEASE_LINUX     by hand: true adds the Linux downloads
 #   ISONOMIC_RELEASE_WINDOWS   by hand: true adds the Windows download
+#   ISONOMIC_MAC_MACHINE       registered (or unset): the registered Mac;
+#                              hosted: a fresh Mac of GitHub's
 #
 # - run: a nightly builds only once it is switched on; every other start
 #   builds.
@@ -18,8 +21,9 @@
 #   else. It is the first part of the build's key in the private store.
 # - mac: the labels of the machine that builds the Mac download.
 # - machines: for each other download its name, its machine's labels, and
-#   what prepare.sh is given. Windows gets no engine: it does not build
-#   there yet.
+#   what prepare.sh is given. A run by hand builds the Mac download, and the
+#   others only when asked; a nightly and a tag build Linux too. Windows
+#   gets no engine: it does not build there yet.
 set -euo pipefail
 
 event=${ISONOMIC_RELEASE_EVENT:-}
@@ -42,11 +46,18 @@ else
 fi
 
 label=isonomic-desktop-qa
-mac="[\"self-hosted\", \"macOS\", \"ARM64\", \"$label\"]"
-machines="{\"name\": \"linux-x64\", \"labels\": [\"self-hosted\", \"Linux\", \"X64\", \"$label\"], \"prepare\": \"--engine\"}"
-machines="$machines, {\"name\": \"linux-arm64\", \"labels\": [\"self-hosted\", \"Linux\", \"ARM64\", \"$label\"], \"prepare\": \"--engine\"}"
+case ${ISONOMIC_MAC_MACHINE:-registered} in
+  registered) mac="[\"self-hosted\", \"macOS\", \"ARM64\", \"$label\"]" ;;
+  hosted) mac="[\"macos-15\"]" ;;
+  *) echo "ISONOMIC_MAC_MACHINE is \"$ISONOMIC_MAC_MACHINE\": it is registered or hosted" >&2; exit 2 ;;
+esac
+machines=""
+if [ "$event" != workflow_dispatch ] || [ "${ISONOMIC_RELEASE_LINUX:-}" = true ]; then
+  machines="{\"name\": \"linux-x64\", \"labels\": [\"self-hosted\", \"Linux\", \"X64\", \"$label\"], \"prepare\": \"--engine\"}"
+  machines="$machines, {\"name\": \"linux-arm64\", \"labels\": [\"self-hosted\", \"Linux\", \"ARM64\", \"$label\"], \"prepare\": \"--engine\"}"
+fi
 if [ "$event" = workflow_dispatch ] && [ "${ISONOMIC_RELEASE_WINDOWS:-}" = true ]; then
-  machines="$machines, {\"name\": \"windows-x64\", \"labels\": [\"self-hosted\", \"Windows\", \"X64\", \"$label\"], \"prepare\": \"\"}"
+  machines="$machines${machines:+, }{\"name\": \"windows-x64\", \"labels\": [\"self-hosted\", \"Windows\", \"X64\", \"$label\"], \"prepare\": \"\"}"
 fi
 
 echo "run=$run"

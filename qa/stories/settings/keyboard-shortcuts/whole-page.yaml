@@ -1,0 +1,101 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: keyboard-shortcuts
+stories:
+- id: keyboard-shortcuts.x.light
+  title: 'Keyboard shortcuts: whole page in light'
+  covers: {settings.keyboard-shortcuts: [light]}
+  tags: [visual]
+  steps:
+  - window: {theme: light}
+  - open: settings/keyboard-shortcuts
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.keyboard-shortcuts, theme: light}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+  - expect: {contrast: settings.keyboard-shortcuts}
+- id: keyboard-shortcuts.x.dark
+  title: 'Keyboard shortcuts: whole page in dark'
+  covers: {settings.keyboard-shortcuts: [dark]}
+  tags: [visual]
+  steps:
+  - window: {theme: dark}
+  - open: settings/keyboard-shortcuts
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.keyboard-shortcuts, theme: dark}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+  - expect: {contrast: settings.keyboard-shortcuts}
+- id: keyboard-shortcuts.x.narrow
+  title: 'Keyboard shortcuts: whole page in narrow'
+  covers: {settings.keyboard-shortcuts: [narrow]}
+  tags: [visual]
+  steps:
+  - window: {size: [900, 700]}
+  - open: settings/keyboard-shortcuts
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.keyboard-shortcuts, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.keyboard-shortcuts}}
+- id: keyboard-shortcuts.x.wide
+  title: 'Keyboard shortcuts: whole page in wide'
+  covers: {settings.keyboard-shortcuts: [wide]}
+  tags: [visual]
+  steps:
+  - window: {size: [1920, 1200]}
+  - open: settings/keyboard-shortcuts
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.keyboard-shortcuts, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.keyboard-shortcuts}}
+- id: keyboard-shortcuts.x.large-text
+  title: 'Keyboard shortcuts: whole page in large-text'
+  covers: {settings.keyboard-shortcuts: [large-text]}
+  tags: [visual]
+  steps:
+  - window: {text_size: 24}
+  - open: settings/keyboard-shortcuts
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.keyboard-shortcuts}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: keyboard-shortcuts.x.reduced-motion
+  title: 'Keyboard shortcuts: what moves otherwise keeps still in reduced motion'
+  covers: {settings.keyboard-shortcuts: [reduced-motion]}
+  tags: [visual]
+  steps:
+  - open: settings/keyboard-shortcuts
+  - wait: {until: idle}
+  - act: {click: {role: Tab, name: Window}}
+  - expect: {moves: true}
+  - restart: null
+  - window: {reduce_motion: true}
+  - open: settings/keyboard-shortcuts
+  - wait: {until: idle}
+  - act: {click: {role: Tab, name: Window}}
+  - expect: {still: true}
+- id: keyboard-shortcuts.x.keyboard-only
+  title: 'Keyboard shortcuts: every control reached with Tab, in reading order, no trap'
+  covers: {settings.keyboard-shortcuts: [keyboard-only]}
+  tags: [a11y]
+  steps:
+  - open: settings/keyboard-shortcuts
+  - tab_through: settings.window
+  - key: shift-tab
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: keyboard-shortcuts.x.screen-reader-names
+  title: 'Keyboard shortcuts: every node with a role has a name; switches say on/off; disabled rows say why'
+  covers: {settings.keyboard-shortcuts: [screen-reader-names]}
+  tags: [a11y]
+  steps:
+  - open: settings/keyboard-shortcuts
+  - expect: {all_named: settings.window, names_differ: settings.window, values_said: settings.window, off_rows_say_why: settings.window}
+- id: keyboard-shortcuts.x.no-sign-up-password-or-fee
+  title: 'Keyboard shortcuts: text search of the whole tree finds no "Sign up", "Password", "Session" or fee wording'
+  covers: {settings.keyboard-shortcuts: [no-sign-up-password-or-fee]}
+  steps:
+  - open: settings/keyboard-shortcuts
+  - expect: {lacks_words: [Sign up, Password, Session, fee]}

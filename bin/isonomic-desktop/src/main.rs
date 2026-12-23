@@ -7,6 +7,7 @@
 
 extern crate ui as gpui;
 
+mod automation;
 mod data_view;
 mod engine_notices;
 mod parts;
@@ -295,6 +296,7 @@ fn main() {
                 })
             })
             .expect("failed to open the window");
+            automation::start(window, cx);
             // Keyboard focus starts on the rail (or first run).
             let _ = window.update(cx, |_, window, cx| {
                 shell.update(cx, |shell, cx| shell.focus_rail(window, cx))

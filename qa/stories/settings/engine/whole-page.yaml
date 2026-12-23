@@ -1,0 +1,102 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: engine
+stories:
+- id: engine.x.light
+  title: 'Engine: whole page in light'
+  covers: {settings.engine: [light]}
+  tags: [visual]
+  known: {why: Some words are fainter on the light theme than 4.5 to 1., fails: 'contrast: 2: "Healthy" at 4.1; "Healthy" at 4.1'}
+  steps:
+  - window: {theme: light}
+  - open: settings/engine
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.engine, theme: light}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+  - expect: {contrast: settings.engine}
+- id: engine.x.dark
+  title: 'Engine: whole page in dark'
+  covers: {settings.engine: [dark]}
+  tags: [visual]
+  steps:
+  - window: {theme: dark}
+  - open: settings/engine
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.engine, theme: dark}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+  - expect: {contrast: settings.engine}
+- id: engine.x.narrow
+  title: 'Engine: whole page in narrow'
+  covers: {settings.engine: [narrow]}
+  tags: [visual]
+  steps:
+  - window: {size: [900, 700]}
+  - open: settings/engine
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.engine, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.engine}}
+- id: engine.x.wide
+  title: 'Engine: whole page in wide'
+  covers: {settings.engine: [wide]}
+  tags: [visual]
+  steps:
+  - window: {size: [1920, 1200]}
+  - open: settings/engine
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.engine, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.engine}}
+- id: engine.x.large-text
+  title: 'Engine: whole page in large-text'
+  covers: {settings.engine: [large-text]}
+  tags: [visual]
+  steps:
+  - window: {text_size: 24}
+  - open: settings/engine
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.engine}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: engine.x.reduced-motion
+  title: 'Engine: what moves otherwise keeps still in reduced motion'
+  covers: {settings.engine: [reduced-motion]}
+  tags: [visual]
+  steps:
+  - open: settings/engine
+  - wait: {until: idle}
+  - act: {click: settings.engine.restart.button}
+  - expect: {moves: true}
+  - restart: null
+  - window: {reduce_motion: true}
+  - open: settings/engine
+  - wait: {until: idle}
+  - act: {click: settings.engine.restart.button}
+  - expect: {still: true}
+- id: engine.x.keyboard-only
+  title: 'Engine: every control reached with Tab, in reading order, no trap'
+  covers: {settings.engine: [keyboard-only]}
+  tags: [a11y]
+  steps:
+  - open: settings/engine
+  - tab_through: settings.window
+  - key: shift-tab
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: engine.x.screen-reader-names
+  title: 'Engine: every node with a role has a name; switches say on/off; disabled rows say why'
+  covers: {settings.engine: [screen-reader-names]}
+  tags: [a11y]
+  steps:
+  - open: settings/engine
+  - expect: {all_named: settings.window, names_differ: settings.window, values_said: settings.window, off_rows_say_why: settings.window}
+- id: engine.x.no-sign-up-password-or-fee
+  title: 'Engine: text search of the whole tree finds no "Sign up", "Password", "Session" or fee wording'
+  covers: {settings.engine: [no-sign-up-password-or-fee]}
+  steps:
+  - open: settings/engine
+  - expect: {lacks_words: [Sign up, Password, Session, fee]}

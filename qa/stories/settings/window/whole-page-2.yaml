@@ -1,0 +1,451 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: window
+stories:
+- id: window.x.search-finds-every-row
+  title: 'Settings window: type the title of a row into search: its page is found'
+  covers: {settings.window: [search-finds-every-row]}
+  steps:
+  - open: settings/general
+  - act: {click: {role: TextInput, name: Search...}}
+  - key: cmd-a
+  - type: Show Isonomic in the menu bar
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: General}}
+  - key: cmd-a
+  - type: Confirm before quitting
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: General}}
+  - key: cmd-a
+  - type: Open on
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: General}}
+  - key: cmd-a
+  - type: Apps kept loaded at once
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: General}}
+  - key: cmd-a
+  - type: Language
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: General}}
+  - key: cmd-a
+  - type: Time format
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: General}}
+  - key: cmd-a
+  - type: First day of the week
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: General}}
+  - key: cmd-a
+  - type: Where apps save files
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: General}}
+  - key: cmd-a
+  - type: Keep this computer awake while a task runs
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: General}}
+  - key: cmd-a
+  - type: Mode
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Appearance}}
+  - key: cmd-a
+  - type: Accent colour
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Appearance}}
+  - key: cmd-a
+  - type: Interface text size
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Appearance}}
+  - key: cmd-a
+  - type: Code font
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Appearance}}
+  - key: cmd-a
+  - type: Code text size
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Appearance}}
+  - key: cmd-a
+  - type: Reduce motion
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Appearance}}
+  - key: cmd-a
+  - type: Increase contrast
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Appearance}}
+  - key: cmd-a
+  - type: Reset appearance
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Appearance}}
+  - key: cmd-a
+  - type: Search shortcuts
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Keyboard shortcuts}}
+  - key: cmd-a
+  - type: Open Settings
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Keyboard shortcuts}}
+  - key: cmd-a
+  - type: Quit Isonomic
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Keyboard shortcuts}}
+  - key: cmd-a
+  - type: New chat
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Keyboard shortcuts}}
+  - key: cmd-a
+  - type: Open Isonomic from anywhere
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Keyboard shortcuts}}
+  - key: cmd-a
+  - type: Hold-to-talk key
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Keyboard shortcuts}}
+  - key: cmd-a
+  - type: Change keys
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Keyboard shortcuts}}
+  - key: cmd-a
+  - type: Restore defaults
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Keyboard shortcuts}}
+  - key: cmd-a
+  - type: Approvals waiting
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Notifications}}
+  - key: cmd-a
+  - type: Downloads finished or failed
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Notifications}}
+  - key: cmd-a
+  - type: Engine problems
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Notifications}}
+  - key: cmd-a
+  - type: Updates ready
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Notifications}}
+  - key: cmd-a
+  - type: Backups failed
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Notifications}}
+  - key: cmd-a
+  - type: Account changes
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Notifications}}
+  - key: cmd-a
+  - type: Play a sound
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Notifications}}
+  - key: cmd-a
+  - type: Show a badge on the icon
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Notifications}}
+  - key: cmd-a
+  - type: Show content in notifications
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Notifications}}
+  - key: cmd-a
+  - type: Local ID
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Account}}
+  - key: cmd-a
+  - type: Recovery kit
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Account}}
+  - key: cmd-a
+  - type: I have a recovery kit
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Account}}
+  - key: cmd-a
+  - type: Key fingerprint
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Devices & sync}}
+  - key: cmd-a
+  - type: Where the key is kept
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Devices & sync}}
+  - key: cmd-a
+  - type: Add a device
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Devices & sync}}
+  - key: cmd-a
+  - type: Default chat model
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Models}}
+  - key: cmd-a
+  - type: Only this device
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Models}}
+  - key: cmd-a
+  - type: Unload idle models after
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Models}}
+  - key: cmd-a
+  - type: Keep a model loaded
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Models}}
+  - key: cmd-a
+  - type: Disk space models may use
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Models}}
+  - key: cmd-a
+  - type: Use memory
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Memory}}
+  - key: cmd-a
+  - type: Add a memory
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Memory}}
+  - key: cmd-a
+  - type: Export memory
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Memory}}
+  - key: cmd-a
+  - type: Reset memory
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Memory}}
+  - key: cmd-a
+  - type: Add a skill
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Skills}}
+  - key: cmd-a
+  - type: Import a skill from a file
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Skills}}
+  - key: cmd-a
+  - type: Custom words
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Dictionary}}
+  - key: cmd-a
+  - type: Suggest words from my corrections
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Dictionary}}
+  - key: cmd-a
+  - type: Import or export the list
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Dictionary}}
+  - key: cmd-a
+  - type: Update apps automatically
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Apps}}
+  - key: cmd-a
+  - type: Open files with
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Apps}}
+  - key: cmd-a
+  - type: Remove an app
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Apps}}
+  - key: cmd-a
+  - type: Clear all remembered approvals
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Privacy & permissions}}
+  - key: cmd-a
+  - type: Apps that are never read
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Privacy & permissions}}
+  - key: cmd-a
+  - type: Reports kept on this computer
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Privacy & permissions}}
+  - key: cmd-a
+  - type: Open Activity
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Privacy & permissions}}
+  - key: cmd-a
+  - type: Space Isonomic uses
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Capsule & storage}}
+  - key: cmd-a
+  - type: Space by app
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Capsule & storage}}
+  - key: cmd-a
+  - type: Capsule folder
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Capsule & storage}}
+  - key: cmd-a
+  - type: Unused models
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Capsule & storage}}
+  - key: cmd-a
+  - type: Old chats
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Capsule & storage}}
+  - key: cmd-a
+  - type: Old logs
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Capsule & storage}}
+  - key: cmd-a
+  - type: Keep logs for
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Capsule & storage}}
+  - key: cmd-a
+  - type: Disk encryption
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Capsule & storage}}
+  - key: cmd-a
+  - type: Export everything
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Capsule & storage}}
+  - key: cmd-a
+  - type: Delete all data on this computer
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Capsule & storage}}
+  - key: cmd-a
+  - type: Back up automatically
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Backups}}
+  - key: cmd-a
+  - type: How often
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Backups}}
+  - key: cmd-a
+  - type: Destination folder
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Backups}}
+  - key: cmd-a
+  - type: Back up now
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Backups}}
+  - key: cmd-a
+  - type: Recent snapshots
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Backups}}
+  - key: cmd-a
+  - type: Restore from a backup
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Backups}}
+  - key: cmd-a
+  - type: Move to another computer
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Backups}}
+  - key: cmd-a
+  - type: Start the engine at login
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Engine}}
+  - key: cmd-a
+  - type: Resource profile
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Engine}}
+  - key: cmd-a
+  - type: Collect diagnostics into a file
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Engine}}
+  - key: cmd-a
+  - type: Restart the engine
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Engine}}
+  - key: cmd-a
+  - type: Show developer tabs
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Advanced}}
+  - key: cmd-a
+  - type: Add a local tool server
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Advanced}}
+  - key: cmd-a
+  - type: Local API
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Advanced}}
+  - key: cmd-a
+  - type: Use my own chain endpoints
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Advanced}}
+  - key: cmd-a
+  - type: Proxy
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Advanced}}
+  - key: cmd-a
+  - type: Reset all settings
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Advanced}}
+  - key: cmd-a
+  - type: What’s new
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: About & updates}}
+  - key: cmd-a
+  - type: Check for updates automatically
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: About & updates}}
+  - key: cmd-a
+  - type: Check now
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: About & updates}}
+  - key: cmd-a
+  - type: Release channel
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: About & updates}}
+  - key: cmd-a
+  - type: Terms
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: About & updates}}
+  - key: cmd-a
+  - type: Privacy policy
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: About & updates}}
+  - key: cmd-a
+  - type: Licences
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: About & updates}}
+  - key: cmd-a
+  - type: Acknowledgements
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: About & updates}}
+  - key: cmd-a
+  - type: Report a problem
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: About & updates}}
+  - key: cmd-a
+  - type: Open documentation
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: About & updates}}
+- id: window.x.min-size
+  title: 'Settings window: at the smallest size every page and the sidebar scroll to their end, no control lies over another or outside the window, and the search can still be used'
+  covers: {settings.window: [min-size]}
+  known: {why: The choices for problem reports on Privacy run past the side of a small window., fails: 'stop 1: inside_the_window: 2: Tab Some("Send automatically")'}
+  steps:
+  - window: {size: [800, 600]}
+  - open: settings/general
+  - scroll_through: {in: settings-sidebar, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - act: {click: {role: TextInput, name: Search...}}
+  - wait: {until: focused, target: {role: TextInput, name: Search...}}
+  - open: settings/general
+  - scroll_through: {in: settings.general, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/appearance
+  - scroll_through: {in: settings.appearance, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/keyboard-shortcuts
+  - scroll_through: {in: settings.keyboard-shortcuts, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/notifications
+  - scroll_through: {in: settings.notifications, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/account
+  - scroll_through: {in: settings.account, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/devices
+  - scroll_through: {in: settings.devices, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/models
+  - scroll_through: {in: settings.models, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/compute
+  - scroll_through: {in: settings.compute, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/connectors
+  - scroll_through: {in: settings.connectors, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/memory
+  - scroll_through: {in: settings.memory, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/skills
+  - scroll_through: {in: settings.skills, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/dictionary
+  - scroll_through: {in: settings.dictionary, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/apps
+  - scroll_through: {in: settings.apps, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/storage
+  - scroll_through: {in: settings.storage, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/backups
+  - scroll_through: {in: settings.backups, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/engine
+  - scroll_through: {in: settings.engine, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/advanced
+  - scroll_through: {in: settings.advanced, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/about
+  - scroll_through: {in: settings.about, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/privacy
+  - scroll_through: {in: settings.privacy, expect: {no_overlap: settings.window, inside_the_window: true}}

@@ -1,0 +1,296 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: notifications
+stories:
+- id: notifications
+  title: 'Notifications, settings.notifications: open from the sidebar; every section is drawn'
+  covers: {settings.notifications: [light]}
+  steps:
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Notifications}}
+  - wait: {until: idle}
+  - expect: {present: settings.notifications}
+  - expect: {text: {target: settings.notifications, contains: [System, What to notify, Per app, Style]}}
+  - expect: {all_named: settings.window}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: notifications.system-off
+  title: 'Notifications, settings.notifications.system-off: check when it is shown and hidden; alert banners are announced'
+  covers: {settings.notifications.system-off: [drawn]}
+  blocked: 'Not built: Isonomic sends no notifications yet, so there is no system setting to compare with.'
+- id: notifications.system-off@shown
+  title: 'Notifications: settings.notifications.system-off in state "shown"'
+  covers: {settings.notifications.system-off: [shown]}
+  blocked: 'Not built: Isonomic sends no notifications yet, so there is no system setting to compare with.'
+- id: notifications.system-off@hidden
+  title: 'Notifications: settings.notifications.system-off in state "hidden"'
+  covers: {settings.notifications.system-off: [hidden]}
+  blocked: 'Not built: Isonomic sends no notifications yet, so there is no system setting to compare with.'
+- id: notifications.system-off.open
+  title: 'Notifications, settings.notifications.system-off.open: hover, focus, press by pointer, Enter and Space'
+  covers: {settings.notifications.system-off.open: [rest, hover, pressed, focused, disabled]}
+  blocked: 'Not built: Isonomic sends no notifications yet, so there is no system setting to compare with.'
+- id: notifications.not-sent-yet
+  title: 'Notifications, settings.notifications.not-sent-yet: what it says'
+  covers: {settings.notifications.not-sent-yet: [drawn]}
+  steps:
+  - open: settings/notifications
+  - expect: {present: settings.notifications.not-sent-yet}
+  - expect: {text: {target: settings.notifications.not-sent-yet, contains: Isonomic does not send notifications yet. Your choices are saved.}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: notifications.approvals
+  title: 'Notifications, settings.notifications.approvals: toggle'
+  covers: {settings.notifications.approvals: [rest, pressed, focused, 'on', 'off']}
+  steps:
+  - open: settings/notifications
+  - expect: {'on': {role: Switch, name: Approvals waiting}}
+  - act: {click: {role: Switch, name: Approvals waiting}}
+  - wait: {until: idle}
+  - expect: {'off': {role: Switch, name: Approvals waiting}}
+  - expect: {store: {notify.approvals: false}}
+  - restart: null
+  - open: settings/notifications
+  - expect: {'off': {role: Switch, name: Approvals waiting}}
+  - act: {focus: {role: Switch, name: Approvals waiting}}
+  - wait: {until: focused, target: {role: Switch, name: Approvals waiting}}
+  - key: space
+  - wait: {until: idle}
+  - expect: {'on': {role: Switch, name: Approvals waiting}}
+  backend:
+  - store: {notify.approvals: true}
+  - engine_calls: reads
+- id: notifications.downloads
+  title: 'Notifications, settings.notifications.downloads: toggle'
+  covers: {settings.notifications.downloads: [rest, pressed, focused, 'on', 'off']}
+  steps:
+  - open: settings/notifications
+  - expect: {'on': {role: Switch, name: Downloads finished or failed}}
+  - act: {click: {role: Switch, name: Downloads finished or failed}}
+  - wait: {until: idle}
+  - expect: {'off': {role: Switch, name: Downloads finished or failed}}
+  - expect: {store: {notify.downloads: false}}
+  - restart: null
+  - open: settings/notifications
+  - expect: {'off': {role: Switch, name: Downloads finished or failed}}
+  - act: {focus: {role: Switch, name: Downloads finished or failed}}
+  - wait: {until: focused, target: {role: Switch, name: Downloads finished or failed}}
+  - key: space
+  - wait: {until: idle}
+  - expect: {'on': {role: Switch, name: Downloads finished or failed}}
+  backend:
+  - store: {notify.downloads: true}
+  - engine_calls: reads
+- id: notifications.engine
+  title: 'Notifications, settings.notifications.engine: toggle'
+  covers: {settings.notifications.engine: [rest, pressed, focused, 'on', 'off']}
+  steps:
+  - open: settings/notifications
+  - expect: {'on': {role: Switch, name: Engine problems}}
+  - act: {click: {role: Switch, name: Engine problems}}
+  - wait: {until: idle}
+  - expect: {'off': {role: Switch, name: Engine problems}}
+  - expect: {store: {notify.engine: false}}
+  - restart: null
+  - open: settings/notifications
+  - expect: {'off': {role: Switch, name: Engine problems}}
+  - act: {focus: {role: Switch, name: Engine problems}}
+  - wait: {until: focused, target: {role: Switch, name: Engine problems}}
+  - key: space
+  - wait: {until: idle}
+  - expect: {'on': {role: Switch, name: Engine problems}}
+  backend:
+  - store: {notify.engine: true}
+  - engine_calls: reads
+- id: notifications.updates
+  title: 'Notifications, settings.notifications.updates: toggle'
+  covers: {settings.notifications.updates: [rest, pressed, focused, 'on', 'off']}
+  steps:
+  - open: settings/notifications
+  - expect: {'on': {role: Switch, name: Updates ready}}
+  - act: {click: {role: Switch, name: Updates ready}}
+  - wait: {until: idle}
+  - expect: {'off': {role: Switch, name: Updates ready}}
+  - expect: {store: {notify.updates: false}}
+  - restart: null
+  - open: settings/notifications
+  - expect: {'off': {role: Switch, name: Updates ready}}
+  - act: {focus: {role: Switch, name: Updates ready}}
+  - wait: {until: focused, target: {role: Switch, name: Updates ready}}
+  - key: space
+  - wait: {until: idle}
+  - expect: {'on': {role: Switch, name: Updates ready}}
+  backend:
+  - store: {notify.updates: true}
+  - engine_calls: reads
+- id: notifications.backups
+  title: 'Notifications, settings.notifications.backups: toggle'
+  covers: {settings.notifications.backups: [rest, pressed, focused, 'on', 'off']}
+  steps:
+  - open: settings/notifications
+  - expect: {'on': {role: Switch, name: Backups failed}}
+  - act: {click: {role: Switch, name: Backups failed}}
+  - wait: {until: idle}
+  - expect: {'off': {role: Switch, name: Backups failed}}
+  - expect: {store: {notify.backups: false}}
+  - restart: null
+  - open: settings/notifications
+  - expect: {'off': {role: Switch, name: Backups failed}}
+  - act: {focus: {role: Switch, name: Backups failed}}
+  - wait: {until: focused, target: {role: Switch, name: Backups failed}}
+  - key: space
+  - wait: {until: idle}
+  - expect: {'on': {role: Switch, name: Backups failed}}
+  backend:
+  - store: {notify.backups: true}
+  - engine_calls: reads
+- id: notifications.account
+  title: 'Notifications, settings.notifications.account: toggle'
+  covers: {settings.notifications.account: [rest, pressed, focused, 'on', 'off']}
+  steps:
+  - open: settings/notifications
+  - expect: {'on': {role: Switch, name: Account changes}}
+  - act: {click: {role: Switch, name: Account changes}}
+  - wait: {until: idle}
+  - expect: {'off': {role: Switch, name: Account changes}}
+  - expect: {store: {notify.account: false}}
+  - restart: null
+  - open: settings/notifications
+  - expect: {'off': {role: Switch, name: Account changes}}
+  - act: {focus: {role: Switch, name: Account changes}}
+  - wait: {until: focused, target: {role: Switch, name: Account changes}}
+  - key: space
+  - wait: {until: idle}
+  - expect: {'on': {role: Switch, name: Account changes}}
+  backend:
+  - store: {notify.account: true}
+  - engine_calls: reads
+- id: notifications.per-app
+  title: 'Notifications, settings.notifications.per-app: what it lists'
+  covers: {settings.notifications.per-app: [many]}
+  steps:
+  - open: settings/notifications
+  - expect: {present: settings.notifications}
+  - expect: {text: {target: settings.notifications, contains: [Chat, Allow this app to notify you.]}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: notifications.app.chat
+  title: 'Notifications, settings.notifications.app.chat: what it does on press and Space; kept when the window opens again'
+  covers: {'settings.notifications.app.{app}': [rest, pressed, focused, 'on', 'off']}
+  steps:
+  - open: settings/notifications
+  - expect: {'on': {role: Switch, name: Chat}}
+  - act: {click: {role: Switch, name: Chat}}
+  - wait: {until: idle}
+  - expect: {'off': {role: Switch, name: Chat}}
+  - expect: {store: {notify.app.com.isonomic.chat: false}}
+  - restart: null
+  - open: settings/notifications
+  - expect: {'off': {role: Switch, name: Chat}}
+  - act: {focus: {role: Switch, name: Chat}}
+  - wait: {until: focused, target: {role: Switch, name: Chat}}
+  - key: space
+  - wait: {until: idle}
+  - expect: {'on': {role: Switch, name: Chat}}
+  backend:
+  - store: {notify.app.com.isonomic.chat: true}
+  - engine_calls: reads
+- id: notifications.sound
+  title: 'Notifications, settings.notifications.sound: toggle'
+  covers: {settings.notifications.sound: [rest, pressed, focused, 'on', 'off']}
+  steps:
+  - open: settings/notifications
+  - expect: {'on': {role: Switch, name: Play a sound}}
+  - act: {click: {role: Switch, name: Play a sound}}
+  - wait: {until: idle}
+  - expect: {'off': {role: Switch, name: Play a sound}}
+  - expect: {store: {notify.sound: false}}
+  - restart: null
+  - open: settings/notifications
+  - expect: {'off': {role: Switch, name: Play a sound}}
+  - act: {focus: {role: Switch, name: Play a sound}}
+  - wait: {until: focused, target: {role: Switch, name: Play a sound}}
+  - key: space
+  - wait: {until: idle}
+  - expect: {'on': {role: Switch, name: Play a sound}}
+  backend:
+  - store: {notify.sound: true}
+  - engine_calls: reads
+- id: notifications.badge
+  title: 'Notifications, settings.notifications.badge: toggle'
+  covers: {settings.notifications.badge: [rest, pressed, focused, 'on', 'off']}
+  steps:
+  - open: settings/notifications
+  - expect: {'on': {role: Switch, name: Show a badge on the icon}}
+  - act: {click: {role: Switch, name: Show a badge on the icon}}
+  - wait: {until: idle}
+  - expect: {'off': {role: Switch, name: Show a badge on the icon}}
+  - expect: {store: {notify.badge: false}}
+  - restart: null
+  - open: settings/notifications
+  - expect: {'off': {role: Switch, name: Show a badge on the icon}}
+  - act: {focus: {role: Switch, name: Show a badge on the icon}}
+  - wait: {until: focused, target: {role: Switch, name: Show a badge on the icon}}
+  - key: space
+  - wait: {until: idle}
+  - expect: {'on': {role: Switch, name: Show a badge on the icon}}
+  backend:
+  - store: {notify.badge: true}
+  - engine_calls: reads
+- id: notifications.show-content
+  title: 'Notifications, settings.notifications.show-content: toggle'
+  covers: {settings.notifications.show-content: [rest, pressed, focused, 'on', 'off']}
+  steps:
+  - open: settings/notifications
+  - expect: {'off': {role: Switch, name: Show content in notifications}}
+  - act: {click: {role: Switch, name: Show content in notifications}}
+  - wait: {until: idle}
+  - expect: {'on': {role: Switch, name: Show content in notifications}}
+  - expect: {store: {notify.show_content: true}}
+  - restart: null
+  - open: settings/notifications
+  - expect: {'on': {role: Switch, name: Show content in notifications}}
+  - act: {focus: {role: Switch, name: Show content in notifications}}
+  - wait: {until: focused, target: {role: Switch, name: Show content in notifications}}
+  - key: space
+  - wait: {until: idle}
+  - expect: {'off': {role: Switch, name: Show content in notifications}}
+  backend:
+  - store: {notify.show_content: false}
+  - engine_calls: reads
+- id: notifications.automation-results
+  title: 'Notifications, settings.notifications.automation-results: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.notifications.automation-results: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/notifications
+  - expect: {present: settings.notifications.automation-results, disabled: settings.notifications.automation-results, text: {target: settings.notifications.automation-results, contains: Later}}
+  - act: {hover: settings.notifications.automation-results}
+  - pass: 1
+  - expect: {present: settings.notifications.automation-results.why, changed: {target: settings.notifications, state: text}}
+  - act: {click: settings.notifications.automation-results}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: notifications.device-paired
+  title: 'Notifications, settings.notifications.device-paired: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.notifications.device-paired: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/notifications
+  - expect: {present: settings.notifications.device-paired, disabled: settings.notifications.device-paired, text: {target: settings.notifications.device-paired, contains: Later}}
+  - act: {hover: settings.notifications.device-paired}
+  - pass: 1
+  - expect: {present: settings.notifications.device-paired.why, changed: {target: settings.notifications, state: text}}
+  - act: {click: settings.notifications.device-paired}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0

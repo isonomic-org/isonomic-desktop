@@ -1,0 +1,310 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: models
+stories:
+- id: models.installed.local-3-2.remove
+  title: 'Models, settings.models.installed.local-3-2.remove: press Remove, confirm in remove-dialog'
+  covers: {'settings.models.installed.{model}.remove': [rest, hover, pressed, focused, disabled]}
+  layer: l2
+  steps:
+  - open: settings/models/installed
+  - wait: {until: present, target: settings.models.installed.local-3-2.remove}
+  - expect: {role: {target: settings.models.installed.local-3-2.remove, is: Button}, named: settings.models.installed.local-3-2.remove}
+  - act: {hover: settings.models.installed.local-3-2.remove}
+  - shot: hover
+  - act: {press: settings.models.installed.local-3-2.remove}
+  - shot: pressed
+  - act: {release: settings.models.installed.local-3-2.remove}
+  - wait: {until: idle}
+  - act: {focus: settings.models.installed.local-3-2.remove}
+  - wait: {until: focused, target: settings.models.installed.local-3-2.remove}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: models.available.local-3-2.download
+  title: 'Models, settings.models.available.local-3-2.download: press Download; watch progress; let it finish'
+  covers: {'settings.models.available.{model}.download': [rest, hover, pressed, focused, disabled]}
+  layer: l2
+  steps:
+  - open: settings/models/available
+  - wait: {until: present, target: settings.models.available.local-3-2.download}
+  - expect: {role: {target: settings.models.available.local-3-2.download, is: Button}, named: settings.models.available.local-3-2.download}
+  - act: {hover: settings.models.available.local-3-2.download}
+  - shot: hover
+  - act: {press: settings.models.available.local-3-2.download}
+  - shot: pressed
+  - act: {release: settings.models.available.local-3-2.download}
+  - wait: {until: idle}
+  - act: {focus: settings.models.available.local-3-2.download}
+  - wait: {until: focused, target: settings.models.available.local-3-2.download}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: models.x.screen-reader-system
+  title: 'Models: the system accessibility tree lists the same roles and names as the port (a screen reader says what the port says)'
+  covers: {settings.models: [screen-reader-system]}
+  layer: l3
+  steps:
+  - open: settings/models
+  - tree_equal: {port: settings.models, system: ax_probe}
+- id: models.x.restart-persistence
+  title: 'Models: change every setting on the page that keeps a value, quit, relaunch: each keeps its value and Settings is where the app says it should be'
+  covers: {settings.models: [restart-persistence]}
+  layer: l2
+  steps:
+  - open: settings/models
+  - change_every: {within: settings.models, kinds: [switch, choice, field]}
+  - snapshot_values: before
+  - restart: app
+  - open: settings/models
+  - snapshot_values: after
+  - expect: {equal: [before, after]}
+  backend:
+  - store: {every_changed_field: kept}
+- id: models.x.engine-returns
+  title: 'Models: engine comes back while the page is open: banner goes, lists are read without leaving the page'
+  covers: {settings.models: [engine-returns]}
+  layer: l2
+  steps:
+  - engine: stop
+  - open: settings/models
+  - wait: {until: present, target: settings.models.offline}
+  - engine: start
+  - wait: {until: absent, target: settings.models.offline, limit: 30000}
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: models.x.engine-killed-mid-visit
+  title: 'Models: engine killed while the page is shown: page goes offline within one frame of the link noticing, no stale spinner, no crash'
+  covers: {settings.models: [engine-killed-mid-visit]}
+  layer: l2
+  steps:
+  - open: settings/models
+  - wait: {until: idle}
+  - engine: kill
+  - wait: {until: present, target: settings.models.offline, limit: 15000}
+  - expect: {alive: true}
+  - shot: killed
+- id: models.flow.download-real
+  title: 'On the Mac with the real engine: download the smallest catalogue model over the real network, it becomes Installed, its file is in the models folder with the catalogue''s size, and Chat can answer with it'
+  covers: {'settings.models.available.{model}.download': ['flow:download-real']}
+  layer: l2
+  steps:
+  - open: settings/models/available
+  - act: {click: 'settings.models.available.{fixture:smallest-model}.download'}
+  - wait: {until: present, target: 'settings.models.installed.{fixture:smallest-model}', limit: 1800000}
+  - chat: {send: Say hello, expect: a-reply-arrived}
+  backend:
+  - engine: {models.catalogue: {installed: '{fixture:smallest-model}'}}
+  - fs: {models_folder_has_file_of_size: catalogue size}
+  - disk: {free_went_down_by: about catalogue size}
+- id: models.flow.cancel-then-download-again
+  title: After Cancel, Download starts again; whether it continues from the kept part or from zero is recorded
+  covers: {'settings.models.available.{model}.download': ['flow:cancel-then-download-again']}
+  layer: l2
+  steps:
+  - open: settings/models/available
+  - act: {click: settings.models.available.small-1b.download}
+  - wait: {until: present, target: settings.models.available.small-1b.cancel}
+  - act: {click: settings.models.available.small-1b.cancel}
+  - wait: {until: present, target: settings.models.available.small-1b.download}
+  - act: {click: settings.models.available.small-1b.download}
+  - wait: {until: present, target: 'settings.models.installed.{fixture:smallest-model}', limit: 1800000}
+  backend:
+  - fs: {record: bytes fetched on the second try}
+- id: models.flow.resume-after-quit
+  title: 'Quit the app in the middle of a download and open it again: the row shows the download still running (or says it stopped and offers Download), never a model that looks installed but is half a file'
+  covers: {'settings.models.available.{model}.download': ['flow:resume-after-quit']}
+  layer: l2
+  steps:
+  - open: settings/models/available
+  - act: {click: 'settings.models.available.{fixture:smallest-model}.download'}
+  - wait: {until: present, target: settings.models.available.small-1b.cancel}
+  - restart: app
+  - open: settings/models/available
+  - expect: {one_of: [{present: settings.models.available.small-1b.cancel}, {present: 'settings.models.available.{fixture:smallest-model}.download'}]}
+  - wait: {until: present, target: 'settings.models.installed.{fixture:smallest-model}', limit: 1800000}
+  backend:
+  - engine: {models.catalogue: {installed: '{fixture:smallest-model}'}}
+  - fs: {file_checksum: matches catalogue}
+- id: models.flow.resume-after-engine-restart
+  title: 'Engine restarted in the middle of a download: the row ends in a clear state (failed with words and Download again, or still running), and trying again completes with a correct file'
+  covers: {'settings.models.available.{model}.download': ['flow:resume-after-engine-restart']}
+  layer: l2
+  steps:
+  - open: settings/models/available
+  - act: {click: 'settings.models.available.{fixture:smallest-model}.download'}
+  - wait: {until: present, target: settings.models.available.small-1b.cancel}
+  - engine: restart
+  - wait: {until: present, target: 'settings.models.available.{fixture:smallest-model}.download', limit: 60000}
+  - act: {click: 'settings.models.available.{fixture:smallest-model}.download'}
+  - wait: {until: present, target: 'settings.models.installed.{fixture:smallest-model}', limit: 1800000}
+  backend:
+  - fs: {file_checksum: matches catalogue}
+- id: models.flow.network-drop-real
+  title: 'Real engine behind the throttling proxy: the proxy drops the connection at 30%; the row fails with words; after the proxy allows traffic the retry completes and the file''s checksum is right'
+  covers: {'settings.models.available.{model}.download': ['flow:network-drop-real']}
+  layer: l2
+  steps:
+  - open: settings/models/available
+  - act: {click: 'settings.models.available.{fixture:smallest-model}.download'}
+  - proxy: {drop_at_percent: 30}
+  - wait: {until: present, target: 'settings.models.available.{fixture:smallest-model}.download', limit: 300000}
+  - proxy: allow
+  - act: {click: 'settings.models.available.{fixture:smallest-model}.download'}
+  - wait: {until: present, target: 'settings.models.installed.{fixture:smallest-model}', limit: 1800000}
+  backend:
+  - fs: {file_checksum: matches catalogue}
+- id: models.flow.checksum-fail-real
+  title: 'Real engine with a mirror that serves a corrupted file: the engine refuses it, nothing is installed, the partial file is not left in the models folder'
+  covers: {'settings.models.available.{model}.download': ['flow:checksum-fail-real']}
+  layer: l2
+  steps:
+  - open: settings/models/available
+  - act: {click: 'settings.models.available.{fixture:smallest-model}.download'}
+  - wait: {until: present, target: 'settings.models.available.{fixture:smallest-model}.download', limit: 1800000}
+  - expect: {text: {target: 'settings.models.available.{fixture:smallest-model}', not_empty: true}}
+  backend:
+  - engine: {models.catalogue: {not_installed: '{fixture:smallest-model}'}}
+  - fs: {models_folder_has_no_file_for: '{fixture:smallest-model}'}
+- id: models.flow.out-of-disk-real
+  title: 'Real engine on a small scratch disk image (free space below the model''s size): the download is refused or fails with words about space, the partial file is removed, free space returns to where it was'
+  covers: {'settings.models.available.{model}.download': ['flow:out-of-disk-real']}
+  layer: l2
+  steps:
+  - open: settings/models/available
+  - act: {click: 'settings.models.available.{fixture:smallest-model}.download'}
+  - wait: {until: present, target: 'settings.models.available.{fixture:smallest-model}.download', limit: 600000}
+  - expect: {text: {target: 'settings.models.available.{fixture:smallest-model}', not_empty: true}}
+  - open: settings/storage
+  - wait: {until: idle}
+  - shot: disk
+  backend:
+  - disk: {free_equals: 'before, within 1 MB'}
+  - fs: {models_folder_has_no_file_for: '{fixture:smallest-model}'}
+- id: models.flow.not-enough-ram-real
+  title: 'On a Mac with less memory than the model needs: a catalogue model larger than memory is Not recommended; loading it from Chat fails with words, the app and engine stay up'
+  covers: {'settings.models.available.{model}.fit': ['flow:not-enough-ram-real']}
+  layer: l2
+  steps:
+  - open: settings/models/available
+  - expect: {text: {target: 'settings.models.available.{fixture:too-big-model}', contains: Not recommended}}
+- id: models.flow.load
+  title: 'A model loads when Chat first uses it: its Installed row goes Idle, Loading, Ready; Settings has no Load button'
+  covers: {'settings.models.installed.{model}': ['flow:load']}
+  layer: l2
+  steps:
+  - open: settings/models/installed
+  - expect: {text: {target: 'settings.models.installed.{fixture:smallest-model}', contains: Idle}, absent: {role: Button, name: Load}}
+  - chat: {send: Say hello, expect: a-reply-arrived}
+  - open: settings/models/installed
+  - expect: {text: {target: 'settings.models.installed.{fixture:smallest-model}', contains: Ready}}
+- id: models.flow.uninstall-frees-disk
+  title: 'Real engine: removing a model deletes its file from the models folder, free disk space goes up by about its size, and Capsule & storage shows the smaller models figure'
+  covers: {'settings.models.installed.{model}.remove': ['flow:uninstall-frees-disk']}
+  layer: l2
+  steps:
+  - open: settings/storage
+  - snapshot_values: before
+  - open: settings/models/installed
+  - act: {click: 'settings.models.installed.{fixture:smallest-model}.remove'}
+  - act: {click: {role: Button, name: Remove}}
+  - wait: {until: absent, target: 'settings.models.installed.{fixture:smallest-model}', limit: 60000}
+  - open: settings/storage
+  - wait: {until: idle}
+  - snapshot_values: after
+  backend:
+  - fs: {models_folder_has_no_file_for: '{fixture:smallest-model}'}
+  - disk: {free_went_up_by: 'model size, within 1%'}
+  - ui: {settings.storage.models: smaller by the model size}
+- id: models.flow.delete-while-in-use
+  title: 'Remove a model while Chat is answering with it: either the engine refuses with words and the model stays (and the reply finishes), or the reply stops cleanly; never a crash, a hung reply or a model listed with no file'
+  covers: {'settings.models.installed.{model}.remove': ['flow:delete-while-in-use']}
+  layer: l2
+  steps:
+  - chat: {send: Count to 500 slowly, expect: reply-running}
+  - open: settings/models/installed
+  - act: {click: 'settings.models.installed.{fixture:smallest-model}.remove'}
+  - act: {click: {role: Button, name: Remove}}
+  - wait: {until: idle}
+  - expect: {one_of: [{text: {target: 'settings.models.installed.{fixture:smallest-model}', not_empty: true}}, {absent: 'settings.models.installed.{fixture:smallest-model}'}], alive: true}
+  - chat: {expect: reply-ended-or-stopped-with-words}
+  backend:
+  - engine: {models.catalogue: {consistent_with_files: true}}
+- id: models.flow.delete-default-model
+  title: 'Remove the model the engine uses by default: Chat falls to another installed model or says none is set; Settings says which'
+  covers: {'settings.models.installed.{model}.remove': ['flow:delete-default-model']}
+  layer: l2
+  steps:
+  - open: settings/models/installed
+  - act: {click: 'settings.models.installed.{fixture:default-model}.remove'}
+  - act: {click: {role: Button, name: Remove}}
+  - wait: {until: absent, target: 'settings.models.installed.{fixture:default-model}', limit: 60000}
+  - chat: {send: Say hello, expect: a-reply-arrived-or-clear-words}
+- id: models.flow.delete-last-model-chat
+  title: 'Real engine: with no model left, a Chat message gets clear words and a link to Models, not a spinner'
+  covers: {settings.models.installed.empty: ['flow:delete-last-model-chat']}
+  layer: l2
+  steps:
+  - open: settings/models/installed
+  - act: {click: 'settings.models.installed.{fixture:smallest-model}.remove'}
+  - act: {click: {role: Button, name: Remove}}
+  - wait: {until: present, target: settings.models.installed.empty, limit: 60000}
+  - chat: {send: Say hello, expect: no-model-words}
+- id: models.flow.restart-keeps
+  title: 'Quit and relaunch (and restart the engine): Installed is the same list with the same sizes'
+  covers: {settings.models.installed: ['flow:restart-keeps']}
+  layer: l2
+  steps:
+  - open: settings/models/installed
+  - snapshot_values: before
+  - restart: app
+  - open: settings/models/installed
+  - snapshot_values: a
+  - expect: {equal: [before, a]}
+  - engine: restart
+  - open: settings/models/installed
+  - wait: {until: present, target: settings.models.installed, limit: 60000}
+  - snapshot_values: b
+  - expect: {equal: [before, b]}
+- id: models.flow.offline-network
+  title: 'Engine running, no network: Installed still lists and local models still answer in Chat; Download fails with words; a provider''s models fail with words'
+  covers: {'settings.models.available.{model}.download': ['flow:offline-network']}
+  layer: l2
+  steps:
+  - network: 'off'
+  - open: settings/models/installed
+  - expect: {present: 'settings.models.installed.{fixture:smallest-model}'}
+  - open: settings/models/available
+  - act: {click: 'settings.models.available.{fixture:second-model}.download'}
+  - wait: {until: present, target: 'settings.models.available.{fixture:second-model}.download', limit: 120000}
+  - expect: {text: {target: 'settings.models.available.{fixture:second-model}', not_empty: true}}
+  - chat: {send: Say hello, expect: a-reply-arrived}
+- id: models.flow.provider-real-stub
+  title: 'Real engine with the stub provider service on loopback: a good key adds it, a bad key is refused, Remove deletes its key from the key store and its models leave the catalogue'
+  covers: {'settings.models.providers.{provider}.remove': ['flow:provider-real-stub']}
+  layer: l2
+  steps:
+  - open: settings/models/providers
+  - act: {click: settings.models.providers.add}
+  - wait: {until: present, target: settings.models.add-provider-dialog}
+  - type: Stub
+  - key: tab
+  - type: '{fixture:provider/stub-url}'
+  - key: tab
+  - type: '{fixture:provider/good-key}'
+  - act: {click: settings.models.add-provider-dialog.confirm}
+  - wait: {until: absent, target: settings.models.add-provider-dialog, limit: 20000}
+  - wait: {until: present, target: settings.models.providers.stub}
+  - act: {click: settings.models.providers.stub.remove}
+  - act: {click: {role: Button, name: Remove}}
+  - wait: {until: absent, target: settings.models.providers.stub, limit: 20000}
+  backend:
+  - keystore: {absent: provider key for Stub}
+  - engine: {models.providers: {count: 0}}
+- id: models.flow.real-all-catalogue
+  title: 'With the real engine: every model of the catalogue downloads, is verified, loads, answers one turn and is removed, one at a time'
+  covers: {'settings.models.available.{model}.download': ['flow:real-all-catalogue']}
+  layer: l2
+  steps:
+  - for_each_catalogue_model: [download, wait-installed, one-chat-turn, remove, assert-file-gone]

@@ -1,0 +1,330 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: account
+stories:
+- id: account.close-dialog.delete-data
+  title: 'Account: dialog part settings.account.close-dialog.delete-data is drawn in its step and named'
+  covers: {'settings.account.close-dialog.{part}': [delete-data]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.close}
+  - wait: {until: present, target: settings.account.close-dialog}
+  - expect: {'off': settings.account.close-dialog.delete-data}
+  - expect: {named: settings.account.close-dialog.delete-data}
+  - act: {click: settings.account.close-dialog.delete-data}
+  - wait: {until: idle}
+  - expect: {'on': settings.account.close-dialog.delete-data}
+  - act: {click: {role: TextInput, name: Type CLOSE}}
+  - wait: {until: focused, target: {role: TextInput, name: Type CLOSE}}
+  - key: cmd-a
+  - type: CLOSE
+  - wait: {until: idle}
+  - act: {click: {role: Button, name: Close account}}
+  - wait: {until: idle}
+  - expect: {present: settings.account.close-dialog.result}
+  backend:
+  - call: {name: account.close, times: 1, with: {delete_data: true}}
+- id: account.close-dialog.cancelled
+  title: 'Account: dialog part settings.account.close-dialog.cancelled is drawn in its step'
+  covers: {'settings.account.close-dialog.{part}': [cancelled]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.close}
+  - wait: {until: present, target: settings.account.close-dialog}
+  - act: {click: {role: Button, name: Cancel}}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.close-dialog.cancelled, contains: Nothing was changed.}}
+  backend:
+  - call: {name: account.close, times: 0}
+- id: account.close-dialog.result
+  title: 'Account: dialog part settings.account.close-dialog.result is drawn in its step'
+  covers: {'settings.account.close-dialog.{part}': [result]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - fake: {fail: account.close, with: The chain could not be reached.}
+  - act: {click: settings.account.close}
+  - wait: {until: present, target: settings.account.close-dialog}
+  - act: {click: {role: TextInput, name: Type CLOSE}}
+  - wait: {until: focused, target: {role: TextInput, name: Type CLOSE}}
+  - key: cmd-a
+  - type: CLOSE
+  - wait: {until: idle}
+  - act: {click: {role: Button, name: Close account}}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.close-dialog.result, contains: The chain could not be reached.}}
+- id: account.close-dialog.close
+  title: 'Account: dialog part settings.account.close-dialog.close is drawn in its step and named'
+  covers: {'settings.account.close-dialog.{part}': [close]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.close}
+  - wait: {until: present, target: settings.account.close-dialog}
+  - act: {click: {role: Button, name: Cancel}}
+  - wait: {until: idle}
+  - expect: {named: settings.account.close-dialog.close}
+  - act: {click: settings.account.close-dialog.close}
+  - wait: {until: absent, target: settings.account.close-dialog}
+- id: account.erase-dialog
+  title: 'Account, settings.account.erase-dialog: open, Cancel, type the wrong word (confirm stays off), type the right word (confirm turns on), Confirm'
+  covers: {settings.account.erase-dialog: [open, cancel, word-wrong, word-right, confirm]}
+  blocked: 'Not built: the engine cannot erase an identity yet.'
+- id: account.make-new-kit
+  title: 'Account, settings.account.make-new-kit: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.account.make-new-kit: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.make-new-kit, disabled: settings.account.make-new-kit, text: {target: settings.account.make-new-kit, contains: Later}}
+  - act: {hover: settings.account.make-new-kit}
+  - pass: 1
+  - expect: {present: settings.account.make-new-kit.why, changed: {target: settings.account, state: text}}
+  - act: {click: settings.account.make-new-kit}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: account.sign-in-with-isonomic
+  title: 'Account, settings.account.sign-in-with-isonomic: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.account.sign-in-with-isonomic: [drawn]}
+  given: {account: {signed_in: email}}
+  tags: [later]
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.sign-in-with-isonomic, disabled: settings.account.sign-in-with-isonomic, text: {target: settings.account.sign-in-with-isonomic, contains: Later}}
+  - act: {hover: settings.account.sign-in-with-isonomic}
+  - pass: 1
+  - expect: {present: settings.account.sign-in-with-isonomic.why, changed: {target: settings.account, state: text}}
+  - act: {click: settings.account.sign-in-with-isonomic}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: account.guardians
+  title: 'Account, settings.account.guardians: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.account.guardians: [drawn]}
+  given: {account: {signed_in: email}}
+  tags: [later]
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.guardians, disabled: settings.account.guardians, text: {target: settings.account.guardians, contains: Later}}
+  - act: {hover: settings.account.guardians}
+  - pass: 1
+  - expect: {present: settings.account.guardians.why, changed: {target: settings.account, state: text}}
+  - act: {click: settings.account.guardians}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: account.verified-status
+  title: 'Account, settings.account.verified-status: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.account.verified-status: [drawn]}
+  given: {account: {signed_in: email}}
+  tags: [later]
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.verified-status, disabled: settings.account.verified-status, text: {target: settings.account.verified-status, contains: Later}}
+  - act: {hover: settings.account.verified-status}
+  - pass: 1
+  - expect: {present: settings.account.verified-status.why, changed: {target: settings.account, state: text}}
+  - act: {click: settings.account.verified-status}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: account.flow.signed-out-build
+  title: In this build the sign-in card says "Sign-in is not available in this build yet.", both buttons are off, and no wording about sign up, password or fee appears
+  covers: {settings.account.sign-in: ['flow:signed-out-build']}
+  steps:
+  - open: settings/account
+  - expect: {text: {target: settings.account.sign-in.note, contains: not available in this build}}
+  - expect: {disabled: [settings.account.sign-in.email, settings.account.sign-in.wallet], lacks_words: [Sign up, Password, fee]}
+  backend:
+  - engine_calls: reads
+- id: account.flow.recovery-kit-save
+  title: 'Save recovery kit: the words are shown, the file is saved, the box ticked, and Done says that the kit is saved'
+  covers: {settings.account.kit-dialog: ['flow:recovery-kit-save']}
+  given: {system: true}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.recovery-kit.save}
+  - wait: {until: present, target: settings.account.kit-dialog.words}
+  - act: {click: settings.account.kit-dialog.file}
+  - wait: {until: idle}
+  - pick: {save: kit.json}
+  - wait: {until: present, target: settings.account.kit-dialog.file-saved}
+  - act: {click: settings.account.kit-dialog.ticked}
+  - wait: {until: idle}
+  - act: {click: settings.account.kit-dialog.done}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.kit-dialog.saved}
+  - act: {click: settings.account.kit-dialog.close}
+  - wait: {until: absent, target: settings.account.kit-dialog}
+  backend:
+  - call: {name: identity.kit_export, times: 1}
+  - call: {name: identity.kit_saved, times: 1}
+  - secret_absent: yarrow
+- id: account.flow.recovery-kit-restore
+  title: 'Restore from a kit: a word that is not on the list and words whose check fails are refused before the engine is asked; the right words restore the account and show its new kit'
+  covers: {settings.account.restore-dialog: ['flow:recovery-kit-restore']}
+  given: {system: true, files: {kit.json: '{"kit": "one"}'}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.recovery-kit.restore}
+  - wait: {until: present, target: settings.account.restore-dialog}
+  - act: {click: settings.account.restore-dialog.file}
+  - wait: {until: idle}
+  - pick: {file: kit.json}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.restore-dialog.file-name}
+  - act: {click: {role: MultilineTextInput}}
+  - key: cmd-a
+  - type: 'notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword '
+  - act: {click: settings.account.restore-dialog.restore}
+  - wait: {until: idle}
+  - expect: {present: settings.account.restore-dialog.problem}
+  - act: {click: {role: MultilineTextInput}}
+  - key: cmd-a
+  - type: 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon '
+  - act: {click: settings.account.restore-dialog.restore}
+  - wait: {until: idle}
+  - expect: {present: settings.account.restore-dialog.problem}
+  - act: {click: {role: MultilineTextInput}}
+  - key: cmd-a
+  - type: abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art
+  - act: {click: settings.account.restore-dialog.restore}
+  - wait: {until: idle}
+  - expect: {absent: settings.account.restore-dialog.problem, present: settings.account.restore-dialog.replace-unused}
+  - act: {click: settings.account.restore-dialog.restore}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.kit-dialog.words}
+  backend:
+  - call: {name: identity.kit_restore, times: 1}
+- id: account.flow.email-sign-in-scripted
+  title: 'Sign in with an email address: an invalid address is refused, then a wrong code and an expired one; the right code signs in, and the page shows the address, the kind and "Not on the chain yet"'
+  covers: {settings.account.email-dialog: ['flow:email-sign-in-scripted']}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - key: cmd-a
+  - type: not-an-address
+  - wait: {until: idle}
+  - expect: {disabled: settings.account.email-dialog.continue}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - key: cmd-a
+  - type: qa@example.com
+  - wait: {until: idle}
+  - act: {click: settings.account.email-dialog.continue}
+  - wait: {until: present, target: settings.account.email-dialog.code-sent}
+  - act: {click: settings.account.email-dialog.code}
+  - type: '000000'
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.email-dialog.code-error, contains: not right}}
+  - act: {click: settings.account.email-dialog.code}
+  - type: '111111'
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.email-dialog.code-error, contains: expired}}
+  - act: {click: settings.account.email-dialog.code}
+  - type: '246810'
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog.signed-in}
+  - act: {click: settings.account.email-dialog.close}
+  - wait: {until: absent, target: settings.account.email-dialog}
+  - expect: {text: {target: settings.account.address, contains: test-account-0001}}
+  - expect: {text: {target: settings.account.kind, contains: Made on a computer}}
+  - expect: {text: {target: settings.account.chain-status, contains: Not on the chain yet}}
+  - expect: {text: {target: settings.account, contains: qa@example.com}}
+  backend:
+  - call: {name: account.email_begin, times: 1}
+  - call: {name: account.email_verify, times: 3}
+- id: account.flow.wallet-sign-in-scripted
+  title: 'Sign in with a wallet: waiting, declined, no answer, and connected on the third try'
+  covers: {settings.account.wallet-dialog: ['flow:wallet-sign-in-scripted']}
+  given: {account: {signed_in: null, wallet: [waiting, declined, no-answer]}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.wallet}
+  - wait: {until: present, target: settings.account.wallet-dialog}
+  - expect: {present: settings.account.wallet-dialog.waiting}
+  - pass: 2
+  - expect: {present: settings.account.wallet-dialog.declined}
+  - act: {click: settings.account.wallet-dialog.again}
+  - wait: {until: idle}
+  - expect: {present: settings.account.wallet-dialog.no-answer}
+  - act: {click: settings.account.wallet-dialog.again}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.wallet-dialog.done}
+  backend:
+  - call: {name: account.wallet_begin, times: 3}
+- id: account.flow.sign-out-scripted
+  title: Sign out with no saved kit is stopped and offers Save recovery kit; once the kit is saved, signing out with the data deleted goes through
+  covers: {settings.account.sign-out-dialog: ['flow:sign-out-scripted']}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-out}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - expect: {present: settings.account.sign-out-dialog.kit-guard, absent: settings.account.sign-out-dialog.confirm}
+  - act: {click: settings.account.sign-out-dialog.save-kit}
+  - wait: {until: present, target: settings.account.kit-dialog.words}
+  - act: {click: settings.account.kit-dialog.ticked}
+  - wait: {until: idle}
+  - act: {click: settings.account.kit-dialog.done}
+  - wait: {until: idle}
+  - act: {click: settings.account.kit-dialog.close}
+  - wait: {until: absent, target: settings.account.kit-dialog}
+  - act: {click: settings.account.sign-out}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - expect: {absent: settings.account.sign-out-dialog.kit-guard}
+  - act: {click: settings.account.sign-out-dialog.delete-data}
+  - wait: {until: idle}
+  - act: {click: settings.account.sign-out-dialog.confirm}
+  - wait: {until: idle}
+  - act: {click: settings.account.sign-out-dialog.close}
+  - wait: {until: absent, target: settings.account.sign-out-dialog}
+  - expect: {present: settings.account.sign-in}
+  backend:
+  - call: {name: account.sign_out, times: 1, with: {delete_data: true}}
+- id: account.kind.wallet
+  title: A wallet account says that it is one
+  covers: {settings.account.kind: [known]}
+  given: {account: {signed_in: wallet}}
+  steps:
+  - open: settings/account
+  - expect: {text: {target: settings.account.kind, contains: 'Wallet account, created Dec 3, 2026'}}
+- id: account.restore-dialog.word-problems
+  title: What is wrong with the words names a place and never a word
+  covers: {'settings.account.restore-dialog.{part}': [drawn]}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.recovery-kit.restore}
+  - wait: {until: present, target: settings.account.restore-dialog}
+  - act: {click: {role: MultilineTextInput}}
+  - key: cmd-a
+  - type: abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art
+  - act: {click: settings.account.restore-dialog.restore}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.restore-dialog.problem, contains: Open the kit file first.}}
+- id: account.close-dialog.says-it-all
+  title: Everything that closing the account does can be read in full before it is confirmed
+  covers: {settings.account.close-dialog: [open]}
+  given: {account: {signed_in: email}}
+  known: {why: What closing the account does is cut off at the end of its first line., fails: 'no_cut_text: 4: "The email address is deleted from the sign-in service and no "; "The address and the dates its keys changed stay on the chai"; "Data on this computer is not touched unless you choose to d"; "For a wallet account: the wallet keeps its address. Closing e"'}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.close}
+  - wait: {until: present, target: settings.account.close-dialog}
+  - expect: {no_cut_text: {role: Dialog}}

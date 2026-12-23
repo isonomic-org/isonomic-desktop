@@ -105,6 +105,11 @@ fn notary() -> Option<(String, Option<String>)> {
     Some((set(ENV_NOTARY_PROFILE)?, set(ENV_NOTARY_KEYCHAIN)))
 }
 
+/// Whether a signed release will be notarized too.
+pub fn notarizes() -> bool {
+    notary().is_some()
+}
+
 /// The `notarytool` arguments that submit `dmg` and wait for the answer.
 pub fn submit_arguments(dmg: &Path, profile: &str, keychain: Option<&str>) -> Vec<String> {
     let mut call = vec![

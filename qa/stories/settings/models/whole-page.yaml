@@ -1,0 +1,127 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: models
+stories:
+- id: models.x.light
+  title: 'Models: whole page in light'
+  covers: {settings.models: [light]}
+  tags: [visual]
+  known: {why: Some words are fainter on the light theme than 4.5 to 1., fails: 'contrast: 2: "Ready" at 4.1; "Idle" at 4.3'}
+  steps:
+  - window: {theme: light}
+  - open: settings/models
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.models, theme: light}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+  - expect: {contrast: settings.models}
+- id: models.x.dark
+  title: 'Models: whole page in dark'
+  covers: {settings.models: [dark]}
+  tags: [visual]
+  steps:
+  - window: {theme: dark}
+  - open: settings/models
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.models, theme: dark}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+  - expect: {contrast: settings.models}
+- id: models.x.narrow
+  title: 'Models: whole page in narrow'
+  covers: {settings.models: [narrow]}
+  tags: [visual]
+  steps:
+  - window: {size: [900, 700]}
+  - open: settings/models
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.models, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.models}}
+- id: models.x.wide
+  title: 'Models: whole page in wide'
+  covers: {settings.models: [wide]}
+  tags: [visual]
+  steps:
+  - window: {size: [1920, 1200]}
+  - open: settings/models
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.models, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.models}}
+- id: models.x.large-text
+  title: 'Models: whole page in large-text'
+  covers: {settings.models: [large-text]}
+  tags: [visual]
+  steps:
+  - window: {text_size: 24}
+  - open: settings/models
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.models}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: models.x.reduced-motion
+  title: 'Models: what moves otherwise keeps still in reduced motion'
+  covers: {settings.models: [reduced-motion]}
+  tags: [visual]
+  steps:
+  - fake: {hold: models.catalogue}
+  - open: settings/general
+  - wait: {until: idle}
+  - open: settings/models
+  - expect: {moves: true}
+  - restart: null
+  - window: {reduce_motion: true}
+  - fake: {hold: models.catalogue}
+  - open: settings/general
+  - wait: {until: idle}
+  - open: settings/models
+  - expect: {still: true}
+- id: models.x.keyboard-only
+  title: 'Models: every control reached with Tab, in reading order, no trap'
+  covers: {settings.models: [keyboard-only]}
+  tags: [a11y]
+  steps:
+  - open: settings/models
+  - tab_through: settings.window
+  - key: shift-tab
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: models.x.screen-reader-names
+  title: 'Models: every node with a role has a name; switches say on/off; disabled rows say why'
+  covers: {settings.models: [screen-reader-names]}
+  tags: [a11y]
+  steps:
+  - open: settings/models
+  - expect: {all_named: settings.window, names_differ: settings.window, values_said: settings.window, off_rows_say_why: settings.window}
+- id: models.x.no-sign-up-password-or-fee
+  title: 'Models: text search of the whole tree finds no "Sign up", "Password", "Session" or fee wording'
+  covers: {settings.models: [no-sign-up-password-or-fee]}
+  steps:
+  - open: settings/models
+  - expect: {lacks_words: [Sign up, Password, Session, fee]}
+- id: models.x.engine-offline
+  title: 'Models: engine not running: banner with "The engine is not running." and Open Engine; the page asks the engine nothing'
+  covers: {settings.models: [engine-offline]}
+  steps:
+  - engine: stop
+  - open: settings/models
+  - wait: {until: present, target: settings.models.offline}
+  - expect: {present: settings.models.offline.alert}
+  - expect: {text: {target: settings.models.offline, contains: The engine is not running.}}
+  - act: {click: settings.models.offline.open-engine}
+  - wait: {until: idle}
+  - expect: {route: settings/engine}
+  backend:
+  - engine_calls: none
+- id: models.x.engine-too-old
+  title: 'Models: engine reachable but lacks a call: the row says "This needs an engine update." and nothing spins for ever'
+  covers: {settings.models: [engine-too-old]}
+  steps:
+  - fake: {too_old: true}
+  - open: settings/models
+  - wait: {until: idle}
+  - expect: {alive: true, no_spinner: true}
+  - expect: {text: {target: settings.models, contains: engine update}}

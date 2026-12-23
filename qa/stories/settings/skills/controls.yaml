@@ -1,0 +1,136 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: skills
+stories:
+- id: skills
+  title: 'Skills, settings.skills: open from the sidebar; every section is drawn'
+  covers: {settings.skills: [light]}
+  steps:
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Skills}}
+  - wait: {until: idle}
+  - expect: {present: settings.skills}
+  - expect: {text: {target: settings.skills, contains: [Saved skills, Add a skill]}}
+  - expect: {all_named: settings.window}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: skills.list
+  title: 'Skills, settings.skills.list: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.skills.list: [disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/skills
+  - expect: {present: settings.skills.list, disabled: settings.skills.list, text: {target: settings.skills.list, contains: Not available yet}}
+  - act: {hover: settings.skills.list}
+  - pass: 1
+  - expect: {present: settings.skills.list.why, changed: {target: settings.skills, state: text}}
+  - act: {click: settings.skills.list}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: skills.list@not-available
+  title: 'Skills: settings.skills.list in state "not-available"'
+  covers: {settings.skills.list: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/skills
+  - expect: {present: settings.skills.list, disabled: settings.skills.list, text: {target: settings.skills.list, contains: Not available yet}}
+  - act: {click: settings.skills.list}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: skills.chat-saves-none
+  title: 'Skills, settings.skills.chat-saves-none: shown when it applies'
+  covers: {settings.skills.chat-saves-none: [drawn]}
+  steps:
+  - open: settings/skills
+  - expect: {present: settings.skills.chat-saves-none}
+  - expect: {text: {target: settings.skills.chat-saves-none, contains: Isonomic Chat does not save skills on its own.}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: skills.add
+  title: 'Skills, settings.skills.add: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.skills.add: [hover, pressed, disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/skills
+  - expect: {present: settings.skills.add, disabled: settings.skills.add, text: {target: settings.skills.add, contains: Not available yet}}
+  - act: {hover: settings.skills.add}
+  - pass: 1
+  - expect: {present: settings.skills.add.why, changed: {target: settings.skills, state: text}}
+  - act: {click: settings.skills.add}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: skills.add@not-available
+  title: 'Skills: settings.skills.add in state "not-available"'
+  covers: {settings.skills.add: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/skills
+  - expect: {present: settings.skills.add, disabled: settings.skills.add, text: {target: settings.skills.add, contains: Not available yet}}
+  - act: {click: settings.skills.add}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: skills.import
+  title: 'Skills, settings.skills.import: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.skills.import: [hover, pressed, disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/skills
+  - expect: {present: settings.skills.import, disabled: settings.skills.import, text: {target: settings.skills.import, contains: Not available yet}}
+  - act: {hover: settings.skills.import}
+  - pass: 1
+  - expect: {present: settings.skills.import.why, changed: {target: settings.skills, state: text}}
+  - act: {click: settings.skills.import}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: skills.import@not-available
+  title: 'Skills: settings.skills.import in state "not-available"'
+  covers: {settings.skills.import: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/skills
+  - expect: {present: settings.skills.import, disabled: settings.skills.import, text: {target: settings.skills.import, contains: Not available yet}}
+  - act: {click: settings.skills.import}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: skills.search
+  title: 'Skills, settings.skills.search: type, clear, paste, type text that is not allowed'
+  covers: {settings.skills.search: [rest, focused, disabled, empty, filled, invalid]}
+  blocked: 'Not built: the engine has no skills calls yet, so nothing is listed.'
+- id: skills.s1.switch
+  title: 'Skills, settings.skills.s1.switch: turn on and off by pointer and Space'
+  covers: {'settings.skills.{skill}.switch': [rest, hover, pressed, focused, disabled, 'on', 'off']}
+  blocked: 'Not built: the engine has no skills calls yet, so nothing is listed.'
+- id: skills.s1.edit
+  title: 'Skills, settings.skills.s1.edit: hover, focus, press by pointer, Enter and Space'
+  covers: {'settings.skills.{skill}.edit': [rest, hover, pressed, focused, disabled]}
+  blocked: 'Not built: the engine has no skills calls yet, so nothing is listed.'
+- id: skills.s1.edit@opens-sub-page
+  title: 'Skills: settings.skills.s1.edit in state "opens-sub-page"'
+  covers: {'settings.skills.{skill}.edit': [opens-sub-page]}
+  blocked: 'Not built: the engine has no skills calls yet, so nothing is listed.'
+- id: skills.s1.remove
+  title: 'Skills, settings.skills.s1.remove: hover, focus, press by pointer, Enter and Space'
+  covers: {'settings.skills.{skill}.remove': [rest, hover, pressed, focused, disabled]}
+  blocked: 'Not built: the engine has no skills calls yet, so nothing is listed.'
+- id: skills.s1.remove@undo
+  title: 'Skills: settings.skills.s1.remove in state "undo"'
+  covers: {'settings.skills.{skill}.remove': [undo]}
+  blocked: 'Not built: the engine has no skills calls yet, so nothing is listed.'

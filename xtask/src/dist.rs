@@ -12,6 +12,9 @@
 //!   Opening Isonomic the first time.md      the same note, beside the download
 //! ```
 //!
+//! A notarized release has no first-open note: macOS opens it like any
+//! other app, and the note says it is not signed.
+//!
 //! The app is universal and ad-hoc signed (`bundle`). Without `--sign`,
 //! Developer ID signing, notarization and stapling run as a dry run:
 //! skipped with no certificate, printed with one. With `--sign` they run
@@ -22,6 +25,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use sha2::{Digest, Sha256};
+use updates::{ENV_KEY, ENV_URL};
 
 use crate::bundle::{self, APP_NAME, MINIMUM_MACOS};
 use crate::{developer_id, release, util};
@@ -41,7 +45,7 @@ pub trait Steps {
     fn disk_image(
         &mut self,
         app: &Path,
-        note: &Path,
+        note: Option<&Path>,
         version: &str,
         dmg: &Path,
     ) -> Result<(), String>;
@@ -75,7 +79,7 @@ impl Steps for Mac {
     fn disk_image(
         &mut self,
         app: &Path,
-        note: &Path,
+        note: Option<&Path>,
         version: &str,
         dmg: &Path,
     ) -> Result<(), String> {
@@ -92,22 +96,68 @@ pub struct Release<'a> {
     pub sign: bool,
     pub version: &'a str,
     pub build: &'a str,
-    /// The first-open note.
-    pub note: &'a Path,
+    /// The first-open note; none for a release that will be notarized.
+    pub note: Option<&'a Path>,
+    /// Where the app looks for updates and the key it trusts, when set.
+    pub updates: Option<&'a Updates>,
     /// The release folder, emptied first.
     pub out: &'a Path,
+}
+
+/// The update address and public key compiled into the app.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Updates {
+    pub url: String,
+    pub key: String,
+}
+
+impl Updates {
+    /// From `ISONOMIC_UPDATE_URL` and `ISONOMIC_UPDATE_KEY`, as the build
+    /// compiles them in. `None` when neither is set. Anything the app would
+    /// not take is an error: it would never update itself, and nothing in
+    /// it could put that right afterwards.
+    pub fn read(url: Option<String>, key: Option<String>) -> Result<Option<Self>, String> {
+        let set = |value: Option<String>| value.filter(|value| !value.is_empty());
+        let (url, key) = match (set(url), set(key)) {
+            (None, None) => return Ok(None),
+            (Some(url), Some(key)) => (url, key),
+            _ => {
+                return Err(format!(
+                    "{ENV_URL} and {ENV_KEY} go together: only one is set"
+                ))
+            }
+        };
+        match updates::Config::new(url.clone(), &key) {
+            // The key as publishing compares it; the app reads either form.
+            Some(_) => Ok(Some(Self {
+                url,
+                key: key.trim().to_ascii_lowercase(),
+            })),
+            None => Err(format!(
+                "the app would not take these update settings: {ENV_URL} is an https address that names a file, {ENV_KEY} is 64 hex digits"
+            )),
+        }
+    }
 }
 
 pub fn run(sign: bool) -> Result<(), String> {
     let desktop = util::desktop_root();
     let out = desktop.join("dist/release");
+    let env = |name: &str| std::env::var(name).ok();
+    let updates = Updates::read(env(ENV_URL), env(ENV_KEY))?;
+    match &updates {
+        Some(updates) => println!("updates: on, from {}", updates.url),
+        None => println!("updates: off (no {ENV_URL}): this build never updates itself"),
+    }
+    let note = desktop.join(FIRST_OPEN);
     let dmg = assemble(
         &mut Mac,
         &Release {
             sign,
             version: env!("CARGO_PKG_VERSION"),
             build: &release::build_number(&desktop),
-            note: &desktop.join(FIRST_OPEN),
+            note: (!(sign && developer_id::notarizes())).then_some(&*note),
+            updates: updates.as_ref(),
             out: &out,
         },
     )?;
@@ -178,12 +228,15 @@ pub fn assemble(steps: &mut dyn Steps, release: &Release) -> Result<PathBuf, Str
         architectures: &arches,
         signed,
         notarized,
+        updates: release.updates,
     };
     let manifest = manifest(version, release.build, &download);
     std::fs::write(out.join(format!("{stem}.json")), manifest)
         .map_err(|e| format!("writing the manifest: {e}"))?;
-    std::fs::copy(release.note, out.join(FIRST_OPEN_NAME))
-        .map_err(|e| format!("copying the first-open note: {e}"))?;
+    if let Some(note) = release.note {
+        std::fs::copy(note, out.join(FIRST_OPEN_NAME))
+            .map_err(|e| format!("copying the first-open note: {e}"))?;
+    }
     Ok(dmg)
 }
 
@@ -208,6 +261,7 @@ pub struct Download<'a> {
     /// `ad-hoc` or `developer-id`.
     pub signed: &'a str,
     pub notarized: bool,
+    pub updates: Option<&'a Updates>,
 }
 
 pub fn manifest(version: &str, build: &str, download: &Download) -> String {
@@ -222,13 +276,15 @@ pub fn manifest(version: &str, build: &str, download: &Download) -> String {
         "architectures": download.architectures,
         "signed": download.signed,
         "notarized": download.notarized,
+        "update_url": download.updates.map_or("", |updates| &updates.url),
+        "update_key": download.updates.map_or("", |updates| &updates.key),
     });
     serde_json::to_string_pretty(&value).expect("a JSON value") + "\n"
 }
 
 /// A compressed disk image holding the app, a link to Applications and the
-/// first-open note, with the app icon on the volume when the tools exist.
-fn disk_image(app: &Path, note: &Path, version: &str, dmg: &Path) -> Result<(), String> {
+/// first-open note when there is one, with the app icon on the volume when the tools exist.
+fn disk_image(app: &Path, note: Option<&Path>, version: &str, dmg: &Path) -> Result<(), String> {
     let stage: PathBuf = std::env::temp_dir().join(format!("isonomic-dmg-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&stage);
     std::fs::create_dir_all(&stage).map_err(|e| format!("staging: {e}"))?;
@@ -241,7 +297,9 @@ fn disk_image(app: &Path, note: &Path, version: &str, dmg: &Path) -> Result<(), 
     #[cfg(unix)]
     std::os::unix::fs::symlink("/Applications", stage.join("Applications"))
         .map_err(|e| format!("linking Applications: {e}"))?;
-    std::fs::copy(note, stage.join(FIRST_OPEN_NAME)).map_err(|e| format!("the note: {e}"))?;
+    if let Some(note) = note {
+        std::fs::copy(note, stage.join(FIRST_OPEN_NAME)).map_err(|e| format!("the note: {e}"))?;
+    }
     let icns = app.join(format!("Contents/Resources/{}.icns", release::ICON_NAME));
     if icns.is_file() {
         let _ = std::fs::copy(&icns, stage.join(".VolumeIcon.icns"));

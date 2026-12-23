@@ -1,0 +1,11 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: window
+stories:
+- id: sandbox
+  title: Settings has no Sandbox page yet
+  covers: {settings.sandbox: [absent]}
+  steps:
+  - open: settings/general
+  - expect: {present: {role: TreeItem, name: General}, absent: [{role: TreeItem, name: Sandbox}, settings.sandbox]}
