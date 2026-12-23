@@ -163,6 +163,7 @@ stories:
   - type: '  Robin  '
   - key: tab
   - wait: {until: idle}
+  - expect: {store: {account.display_name: Robin}}
   - restart: null
   - open: settings/account
   - expect: {value: {target: {role: TextInput, name: Display name}, equals: Robin}}

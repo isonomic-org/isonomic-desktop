@@ -194,6 +194,7 @@ stories:
 - id: engine.keep-running
   title: 'Engine, settings.engine.keep-running: toggle'
   covers: {settings.engine.keep-running: [rest, pressed, focused, 'on', 'off']}
+  tags: [smoke]
   steps:
   - open: settings/engine
   - expect: {'on': {role: Switch, name: Keep Isonomic running when the window is closed}}

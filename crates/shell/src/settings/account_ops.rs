@@ -32,7 +32,8 @@ impl Settings {
     /// kit, with its hold on signing out, and removing another computer.
     /// People get back into an account with their email or their wallet.
     /// The parts are kept working for a later version, and only their
-    /// tests ask for them.
+    /// tests ask for them, the check build through
+    /// `ISONOMIC_SETTINGS_LEFT_OUT`.
     pub fn show_left_out(&mut self, cx: &mut Context<Self>) {
         self.left_out = true;
         cx.notify();

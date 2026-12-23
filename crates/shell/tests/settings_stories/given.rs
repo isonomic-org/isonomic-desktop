@@ -1,0 +1,74 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! What the window is handed when it opens, read from the story's fixture:
+//! the apps, their shortcuts and the state of updates.
+
+use std::rc::Rc;
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+
+use serde_json::Value;
+use shell::settings::data_privacy::{InstalledApp, Shortcut};
+use shell::settings::pages::about::AboutInputs;
+use shell::updates::{UpdateStage, UpdateStatus};
+
+use crate::world::World;
+
+fn strings(value: &Value) -> Vec<String> {
+    let list = value.as_array().into_iter().flatten();
+    list.filter_map(|one| one.as_str().map(str::to_string))
+        .collect()
+}
+
+pub fn text(value: &Value) -> String {
+    value.as_str().unwrap_or_default().to_string()
+}
+
+impl World {
+    pub fn apps(&self) -> Vec<InstalledApp> {
+        let list = self.fixture["apps"].as_array().into_iter().flatten();
+        list.map(|app| InstalledApp {
+            id: text(&app["id"]),
+            name: text(&app["name"]),
+            version: text(&app["version"]),
+            kits: strings(&app["kits"]),
+        })
+        .collect()
+    }
+
+    pub fn shortcuts(&self) -> Vec<Shortcut> {
+        let list = self.fixture["shortcuts"].as_object().into_iter().flatten();
+        list.map(|(name, keys)| Shortcut {
+            name: name.clone(),
+            keys: text(keys),
+        })
+        .collect()
+    }
+
+    pub fn about(&self) -> AboutInputs {
+        let has = &self.fixture["updates"];
+        let stage = match has["stage"].as_str() {
+            Some("available") => UpdateStage::Available,
+            Some("ready") => UpdateStage::Ready,
+            Some("relaunching") => UpdateStage::Relaunching,
+            _ => UpdateStage::None,
+        };
+        let (pressed, relaunched) = (Arc::clone(&self.pressed), Arc::clone(&self.relaunched));
+        AboutInputs {
+            updates_on: has.is_object(),
+            status: UpdateStatus {
+                stage,
+                version: text(&has["version"]),
+                problem: has["problem"].as_str().map(str::to_string),
+                ..UpdateStatus::default()
+            },
+            relaunch: Some(Rc::new(move |_, _| {
+                relaunched.fetch_add(1, Ordering::Relaxed);
+            })),
+            acknowledgements: Some(Rc::new(move |_, _| {
+                pressed.fetch_add(1, Ordering::Relaxed);
+            })),
+        }
+    }
+}
