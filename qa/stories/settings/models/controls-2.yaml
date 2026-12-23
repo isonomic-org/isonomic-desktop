@@ -1,0 +1,349 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: models
+stories:
+- id: models.available.local-3-2@not-recommended
+  title: 'Models: settings.models.available.local-3-2 in state "not-recommended"'
+  covers: {'settings.models.available.{model}': [not-recommended]}
+  steps:
+  - open: settings/models/available
+  - expect: {text: {target: settings.models.available.large, contains: Not recommended}}
+- id: models.available.local-3-2.fit
+  title: 'Models, settings.models.available.local-3-2.fit: what it does on hover'
+  covers: {'settings.models.available.{model}.fit': [drawn]}
+  steps:
+  - open: settings/models/available
+  - expect: {text: {target: settings.models.available.large.fit, contains: Not recommended}}
+  - act: {hover: settings.models.available.large.fit}
+  - pass: 1
+  - expect: {present: {text: Needs more memory}}
+- id: models.available.local-3-2.download@progress
+  title: 'Models: settings.models.available.local-3-2.download in state "progress"'
+  covers: {'settings.models.available.{model}.download': [progress]}
+  steps:
+  - open: settings/models/available
+  - act: {click: settings.models.available.spare.download}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.cancel}
+  - fake: {download: spare, to: {received_bytes: 1500000000, total_bytes: 3000000000}}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.models, contains: 1.5 GB of 3.0 GB}}
+- id: models.available.local-3-2.download@failed
+  title: 'Models: settings.models.available.local-3-2.download in state "failed"'
+  covers: {'settings.models.available.{model}.download': [failed]}
+  steps:
+  - open: settings/models/available
+  - act: {click: settings.models.available.spare.download}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.cancel}
+  - fake: {download: spare, to: {outcome: failed, error: {code: internal, message: The connection was lost.}}}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.download}
+  - expect: {text: {target: settings.models, contains: The connection was lost.}}
+- id: models.available.local-3-2.download@retried
+  title: 'Models: settings.models.available.local-3-2.download in state "retried"'
+  covers: {'settings.models.available.{model}.download': [retried]}
+  steps:
+  - open: settings/models/available
+  - act: {click: settings.models.available.spare.download}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.cancel}
+  - fake: {download: spare, to: {outcome: failed}}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.models.available.spare.download, contains: Retry}}
+  - act: {click: settings.models.available.spare.download}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.cancel}
+  - fake: {download: spare, to: {outcome: installed}}
+  - wait: {until: idle}
+  - expect: {absent: settings.models.available.spare}
+- id: models.available.local-3-2.progress
+  title: 'Models, settings.models.available.local-3-2.progress: what it does on press'
+  covers: {'settings.models.available.{model}.progress': [known]}
+  steps:
+  - open: settings/models/available
+  - act: {click: settings.models.available.spare.download}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.cancel}
+  - fake: {download: spare, to: {received_bytes: 300000000, total_bytes: 3000000000}}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.models, contains: 300 MB of 3.0 GB}}
+  - fake: {download: spare, to: {received_bytes: 3000000000, total_bytes: 3000000000}}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.models, contains: 3.0 GB of 3.0 GB}}
+- id: models.available.local-3-2.cancel
+  title: 'Models, settings.models.available.local-3-2.cancel: what it does on hover and press'
+  covers: {'settings.models.available.{model}.cancel': [rest, hover, pressed]}
+  steps:
+  - open: settings/models/available
+  - act: {click: settings.models.available.spare.download}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.cancel}
+  - expect: {role: {target: settings.models.available.spare.cancel, is: Button}, named: settings.models.available.spare.cancel, enabled: settings.models.available.spare.cancel}
+  - act: {hover: settings.models.available.spare.cancel}
+  - act: {click: settings.models.available.spare.cancel}
+  - wait: {until: idle}
+  - expect: {absent: settings.models.available.spare.cancel, present: settings.models.available.spare.download}
+  backend:
+  - call: {name: models.download_cancel, times: 1, with: {model: spare}}
+- id: models.providers
+  title: 'Models, settings.models.providers: what it says'
+  covers: {settings.models.providers: [many]}
+  steps:
+  - open: settings/models/providers
+  - expect: {present: settings.models}
+  - expect: {text: {target: settings.models, contains: [Lab, 'Chat completions · 2 models · https://lab.example/v1']}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.providers.loading
+  title: 'Models, settings.models.providers.loading: read only: what it says'
+  covers: {settings.models.providers.loading: [loading]}
+  steps:
+  - open: settings/general
+  - fake: {hold: models.providers}
+  - open: settings/models/providers
+  - expect: {present: settings.models.providers.loading}
+  - fake: {release: models.providers}
+  - wait: {until: idle}
+  - expect: {absent: settings.models.providers.loading, present: settings.models.providers.lab}
+- id: models.providers.error
+  title: 'Models, settings.models.providers.error: shown when it applies'
+  covers: {settings.models.providers.error: [drawn]}
+  steps:
+  - open: settings/general
+  - fake: {fail: models.providers, with: The list did not come.}
+  - open: settings/models/providers
+  - expect: {text: {target: settings.models.providers.error, contains: The list did not come.}}
+- id: models.providers.error.retry
+  title: 'Models, settings.models.providers.error.retry: press by pointer, focus, Enter'
+  covers: {settings.models.providers.error.retry: [rest, pressed, focused]}
+  steps:
+  - open: settings/general
+  - fake: {fail: models.providers, with: The list did not come.}
+  - open: settings/models/providers
+  - expect: {named: settings.models.providers.error.retry}
+  - act: {click: settings.models.providers.error.retry}
+  - wait: {until: idle}
+  - expect: {present: settings.models.providers.error}
+  - fake: {answer: models.providers}
+  - act: {focus: settings.models.providers.error.retry}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {absent: settings.models.providers.error, present: settings.models.providers.lab}
+- id: models.providers.empty
+  title: 'Models, settings.models.providers.empty: read only: what it says'
+  covers: {settings.models.providers.empty: [known]}
+  given: {engine: {providers: []}}
+  steps:
+  - open: settings/models/providers
+  - expect: {present: settings.models.providers.empty}
+  - expect: {text: {target: settings.models.providers.empty, contains: No providers}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.providers.acme
+  title: 'Models, settings.models.providers.acme: what it says'
+  covers: {'settings.models.providers.{provider}': [known]}
+  steps:
+  - open: settings/models/providers
+  - expect: {present: settings.models.providers.lab}
+  - expect: {text: {target: settings.models.providers.lab, contains: [Ready, Test connection, Remove]}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.providers.acme@ready
+  title: 'Models: settings.models.providers.acme in state "ready"'
+  covers: {'settings.models.providers.{provider}': [ready]}
+  steps:
+  - open: settings/models/providers
+  - expect: {text: {target: settings.models.providers.lab, contains: Ready}}
+- id: models.providers.acme@failed
+  title: 'Models: settings.models.providers.acme in state "failed"'
+  covers: {'settings.models.providers.{provider}': [failed]}
+  given: {engine: {providers: [{id: lab, name: Lab, format: chat, url: 'https://lab.example/v1', state: failed, models: 2, error: The key was refused.}]}}
+  steps:
+  - open: settings/models/providers
+  - expect: {text: {target: settings.models.providers.lab, contains: Failed}}
+  - expect: {text: {target: settings.models, contains: The key was refused.}}
+- id: models.providers.acme.remove
+  title: 'Models, settings.models.providers.acme.remove: what it does on hover, press, Enter and Space'
+  covers: {'settings.models.providers.{provider}.remove': [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/models/providers
+  - expect: {role: {target: settings.models.providers.lab.remove, is: Button}, named: settings.models.providers.lab.remove, enabled: settings.models.providers.lab.remove}
+  - act: {hover: settings.models.providers.lab.remove}
+  - act: {click: settings.models.providers.lab.remove}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.models.remove-provider-dialog}
+  - act: {click: settings.models.remove-provider-dialog.cancel}
+  - wait: {until: absent, target: settings.models.remove-provider-dialog}
+  - act: {focus: settings.models.providers.lab.remove}
+  - wait: {until: focused, target: settings.models.providers.lab.remove}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.models.remove-provider-dialog}
+  - act: {click: settings.models.remove-provider-dialog.cancel}
+  - wait: {until: absent, target: settings.models.remove-provider-dialog}
+  - act: {focus: settings.models.providers.lab.remove}
+  - wait: {until: focused, target: settings.models.providers.lab.remove}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.models.remove-provider-dialog}
+- id: models.providers.acme.test
+  title: 'Models, settings.models.providers.acme.test: off; pressing it does nothing'
+  covers: {'settings.models.providers.{provider}.test': [disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/models/providers
+  - expect: {disabled: settings.models.providers.lab.test}
+  - act: {click: settings.models.providers.lab.test}
+  - wait: {until: idle}
+- id: models.providers.acme.test@not-available
+  title: 'Models: settings.models.providers.acme.test in state "not-available"'
+  covers: {'settings.models.providers.{provider}.test': [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/models/providers
+  - expect: {disabled: settings.models.providers.lab.test}
+  - act: {click: settings.models.providers.lab.test}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+- id: models.providers.acme.test-why
+  title: 'Models, settings.models.providers.acme.test-why: what it does on hover'
+  covers: {'settings.models.providers.{provider}.test-why': [drawn]}
+  steps:
+  - open: settings/models/providers
+  - act: {hover: settings.models.providers.lab.test}
+  - pass: 1
+  - expect: {present: {text: This needs an engine update.}}
+- id: models.providers.acme.sent
+  title: 'Models, settings.models.providers.acme.sent: what it says'
+  covers: {'settings.models.providers.{provider}.sent': [unknown]}
+  steps:
+  - open: settings/models/providers
+  - expect: {present: settings.models.providers.lab.sent}
+  - expect: {text: {target: settings.models.providers.lab.sent, contains: 'Sent this month: not available yet'}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.providers.acme.sent@not-available
+  title: 'Models: settings.models.providers.acme.sent in state "not-available"'
+  covers: {'settings.models.providers.{provider}.sent': [not-available]}
+  steps:
+  - open: settings/models/providers
+  - expect: {text: {target: settings.models.providers.lab.sent, contains: not available yet}}
+- id: models.providers.add
+  title: 'Models, settings.models.providers.add: what it does on hover, press, Enter and Space'
+  covers: {settings.models.providers.add: [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/models/providers
+  - expect: {role: {target: settings.models.providers.add, is: Button}, named: settings.models.providers.add, enabled: settings.models.providers.add}
+  - act: {hover: settings.models.providers.add}
+  - act: {click: settings.models.providers.add}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.models.add-provider-dialog}
+  - act: {click: settings.models.add-provider-dialog.cancel}
+  - wait: {until: absent, target: settings.models.add-provider-dialog}
+  - act: {focus: settings.models.providers.add}
+  - wait: {until: focused, target: settings.models.providers.add}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.models.add-provider-dialog}
+  - act: {click: settings.models.add-provider-dialog.cancel}
+  - wait: {until: absent, target: settings.models.add-provider-dialog}
+  - act: {focus: settings.models.providers.add}
+  - wait: {until: focused, target: settings.models.providers.add}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.models.add-provider-dialog}
+- id: models.add-provider-dialog
+  title: 'Models, settings.models.add-provider-dialog: what it does on press and Escape'
+  covers: {settings.models.add-provider-dialog: [open, cancel, escape]}
+  steps:
+  - open: settings/models/providers
+  - act: {click: settings.models.providers.add}
+  - wait: {until: present, target: settings.models.add-provider-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: [Add a provider, Name, Format, Address, API key]}}
+  - key: escape
+  - wait: {until: absent, target: settings.models.add-provider-dialog}
+  - act: {click: settings.models.providers.add}
+  - wait: {until: present, target: settings.models.add-provider-dialog}
+  - act: {click: settings.models.add-provider-dialog.cancel}
+  - wait: {until: absent, target: settings.models.add-provider-dialog}
+  backend:
+  - engine_calls: reads
+- id: models.add-provider-dialog@refused
+  title: 'Models: settings.models.add-provider-dialog in state "refused"'
+  covers: {settings.models.add-provider-dialog: [refused]}
+  steps:
+  - open: settings/models/providers
+  - fake: {fail: models.provider_add, with: The provider did not accept this key.}
+  - act: {click: settings.models.providers.add}
+  - wait: {until: present, target: settings.models.add-provider-dialog}
+  - act: {click: {role: TextInput, name: Name}}
+  - wait: {until: focused, target: {role: TextInput, name: Name}}
+  - key: cmd-a
+  - type: Acme
+  - act: {click: {role: TextInput, name: Address}}
+  - wait: {until: focused, target: {role: TextInput, name: Address}}
+  - key: cmd-a
+  - type: https://acme.example/v1
+  - act: {click: {role: PasswordInput, name: API key}}
+  - wait: {until: focused, target: {role: PasswordInput, name: API key}}
+  - key: cmd-a
+  - type: test-key-4411
+  - act: {click: settings.models.add-provider-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.models.add-provider-dialog.refused, contains: The provider did not accept this key.}}
+- id: models.add-provider-dialog@added
+  title: 'Models: settings.models.add-provider-dialog in state "added"'
+  covers: {settings.models.add-provider-dialog: [added]}
+  steps:
+  - open: settings/models/providers
+  - act: {click: settings.models.providers.add}
+  - wait: {until: present, target: settings.models.add-provider-dialog}
+  - act: {click: {role: TextInput, name: Name}}
+  - wait: {until: focused, target: {role: TextInput, name: Name}}
+  - key: cmd-a
+  - type: Acme
+  - act: {click: {role: TextInput, name: Address}}
+  - wait: {until: focused, target: {role: TextInput, name: Address}}
+  - key: cmd-a
+  - type: https://acme.example/v1
+  - act: {click: {role: PasswordInput, name: API key}}
+  - wait: {until: focused, target: {role: PasswordInput, name: API key}}
+  - key: cmd-a
+  - type: test-key-4411
+  - act: {click: settings.models.add-provider-dialog.confirm}
+  - wait: {until: absent, target: settings.models.add-provider-dialog}
+  - expect: {present: settings.models.providers.acme}
+- id: models.add-provider-dialog.format
+  title: 'Models, settings.models.add-provider-dialog.format: what it does on press and arrow keys'
+  covers: {settings.models.add-provider-dialog.format: [rest, focused, each-value]}
+  steps:
+  - open: settings/models/providers
+  - act: {click: settings.models.providers.add}
+  - wait: {until: present, target: settings.models.add-provider-dialog}
+  - expect: {'on': {role: RadioButton, name: Chat completions}, 'off': {role: RadioButton, name: Messages}}
+  - act: {click: {role: RadioButton, name: Messages}}
+  - wait: {until: idle}
+  - expect: {'on': {role: RadioButton, name: Messages}, 'off': {role: RadioButton, name: Chat completions}}
+  - act: {focus: {role: RadioButton, name: Messages}}
+  - key: left
+  - wait: {until: idle}
+  - expect: {'on': {role: RadioButton, name: Chat completions}}
+- id: models.add-provider-dialog.refused
+  title: 'Models, settings.models.add-provider-dialog.refused: shown when it applies'
+  covers: {settings.models.add-provider-dialog.refused: [drawn]}
+  steps:
+  - open: settings/models/providers
+  - act: {click: settings.models.providers.add}
+  - wait: {until: present, target: settings.models.add-provider-dialog}
+  - act: {click: settings.models.add-provider-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.models.add-provider-dialog.refused, contains: Give the provider a name.}}
+  backend:
+  - call: {name: models.provider_add, times: 0}

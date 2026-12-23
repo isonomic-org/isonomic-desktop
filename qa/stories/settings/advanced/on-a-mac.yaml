@@ -1,0 +1,59 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: advanced
+stories:
+- id: advanced.developer-tabs
+  title: 'Advanced, settings.advanced.developer-tabs: turn on, relaunch'
+  covers: {settings.advanced.developer-tabs: [rest, hover, pressed, focused, disabled, 'on', 'off']}
+  layer: l2
+  steps:
+  - open: settings/advanced
+  - wait: {until: present, target: settings.advanced.developer-tabs}
+  - expect: {named: settings.advanced.developer-tabs}
+  - act: {click: settings.advanced.developer-tabs}
+  - wait: {until: idle}
+  - expect: {changed: {target: settings.advanced.developer-tabs, state: checked}}
+  - act: {focus: settings.advanced.developer-tabs}
+  - wait: {until: focused, target: settings.advanced.developer-tabs}
+  - key: space
+  - wait: {until: idle}
+  - expect: {changed: {target: settings.advanced.developer-tabs, state: checked}}
+  - shot: after
+  backend:
+  - store: {changed_once_per_step: true}
+- id: advanced.x.screen-reader-system
+  title: 'Advanced: the system accessibility tree lists the same roles and names as the port (a screen reader says what the port says)'
+  covers: {settings.advanced: [screen-reader-system]}
+  layer: l3
+  steps:
+  - open: settings/advanced
+  - tree_equal: {port: settings.advanced, system: ax_probe}
+- id: advanced.x.restart-persistence
+  title: 'Advanced: change every setting on the page that keeps a value, quit, relaunch: each keeps its value and Settings is where the app says it should be'
+  covers: {settings.advanced: [restart-persistence]}
+  layer: l2
+  steps:
+  - open: settings/advanced
+  - change_every: {within: settings.advanced, kinds: [switch, choice, field]}
+  - snapshot_values: before
+  - restart: app
+  - open: settings/advanced
+  - snapshot_values: after
+  - expect: {equal: [before, after]}
+  backend:
+  - store: {every_changed_field: kept}
+- id: advanced.flow.developer-tabs
+  title: 'Developer tabs on: nothing changes until relaunch; after relaunch Preview and Data are on the rail and Connectors offers "Add a local server"; off and relaunch removes them'
+  covers: {settings.advanced.developer-tabs: ['flow:developer-tabs']}
+  layer: l2
+  steps:
+  - open: settings/advanced
+  - act: {click: {role: Switch, name: Show developer tabs}}
+  - expect: {absent: {role: Tab, name: Preview}}
+  - restart: app
+  - expect: {present: {role: Tab, name: Preview}}
+  - open: settings/connectors/custom
+  - expect: {present: settings.connectors.custom.add-local}
+  backend:
+  - store: {field: advanced.developer_tabs, equals: true}

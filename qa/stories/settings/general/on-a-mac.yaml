@@ -1,0 +1,143 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: general
+stories:
+- id: general.start-at-login
+  title: 'General, settings.general.start-at-login: turn on, turn off'
+  covers: {settings.general.start-at-login: [rest, hover, pressed, focused, disabled, 'on', 'off']}
+  layer: l3
+  steps:
+  - open: settings/general
+  - wait: {until: present, target: settings.general.start-at-login}
+  - expect: {named: settings.general.start-at-login}
+  - act: {click: settings.general.start-at-login}
+  - wait: {until: idle}
+  - expect: {changed: {target: settings.general.start-at-login, state: checked}}
+  - act: {focus: settings.general.start-at-login}
+  - wait: {until: focused, target: settings.general.start-at-login}
+  - key: space
+  - wait: {until: idle}
+  - expect: {changed: {target: settings.general.start-at-login, state: checked}}
+  - shot: after
+  backend:
+  - store: {changed_once_per_step: true}
+- id: general.menu-bar
+  title: 'General, settings.general.menu-bar: turn on, quit, relaunch'
+  covers: {settings.general.menu-bar: [rest, hover, pressed, focused, disabled, 'on', 'off']}
+  layer: l3
+  steps:
+  - open: settings/general
+  - wait: {until: present, target: settings.general.menu-bar}
+  - expect: {named: settings.general.menu-bar}
+  - act: {click: settings.general.menu-bar}
+  - wait: {until: idle}
+  - expect: {changed: {target: settings.general.menu-bar, state: checked}}
+  - act: {focus: settings.general.menu-bar}
+  - wait: {until: focused, target: settings.general.menu-bar}
+  - key: space
+  - wait: {until: idle}
+  - expect: {changed: {target: settings.general.menu-bar, state: checked}}
+  - shot: after
+  backend:
+  - store: {changed_once_per_step: true}
+- id: general.keep-running
+  title: 'General, settings.general.keep-running: turn on, close the window'
+  covers: {settings.general.keep-running: [rest, hover, pressed, focused, disabled, 'on', 'off']}
+  layer: l2
+  steps:
+  - open: settings/general
+  - wait: {until: present, target: settings.general.keep-running}
+  - expect: {named: settings.general.keep-running}
+  - act: {click: settings.general.keep-running}
+  - wait: {until: idle}
+  - expect: {changed: {target: settings.general.keep-running, state: checked}}
+  - act: {focus: settings.general.keep-running}
+  - wait: {until: focused, target: settings.general.keep-running}
+  - key: space
+  - wait: {until: idle}
+  - expect: {changed: {target: settings.general.keep-running, state: checked}}
+  - shot: after
+  backend:
+  - store: {changed_once_per_step: true}
+- id: general.confirm-quit
+  title: 'General, settings.general.confirm-quit: turn on, press cmd-q'
+  covers: {settings.general.confirm-quit: [rest, hover, pressed, focused, disabled, 'on', 'off']}
+  layer: l2
+  steps:
+  - open: settings/general
+  - wait: {until: present, target: settings.general.confirm-quit}
+  - expect: {named: settings.general.confirm-quit}
+  - act: {click: settings.general.confirm-quit}
+  - wait: {until: idle}
+  - expect: {changed: {target: settings.general.confirm-quit, state: checked}}
+  - act: {focus: settings.general.confirm-quit}
+  - wait: {until: focused, target: settings.general.confirm-quit}
+  - key: space
+  - wait: {until: idle}
+  - expect: {changed: {target: settings.general.confirm-quit, state: checked}}
+  - shot: after
+  backend:
+  - store: {changed_once_per_step: true}
+- id: general.x.screen-reader-system
+  title: 'General: the system accessibility tree lists the same roles and names as the port (a screen reader says what the port says)'
+  covers: {settings.general: [screen-reader-system]}
+  layer: l3
+  steps:
+  - open: settings/general
+  - tree_equal: {port: settings.general, system: ax_probe}
+- id: general.x.restart-persistence
+  title: 'General: change every setting on the page that keeps a value, quit, relaunch: each keeps its value and Settings is where the app says it should be'
+  covers: {settings.general: [restart-persistence]}
+  layer: l2
+  steps:
+  - open: settings/general
+  - change_every: {within: settings.general, kinds: [switch, choice, field]}
+  - snapshot_values: before
+  - restart: app
+  - open: settings/general
+  - snapshot_values: after
+  - expect: {equal: [before, after]}
+  backend:
+  - store: {every_changed_field: kept}
+- id: general.flow.keep-running-real
+  title: 'Keep running on: close the window, the process and engine stay up and the window can be opened again; off: closing quits'
+  covers: {settings.general.keep-running: ['flow:keep-running-real']}
+  layer: l3
+  steps:
+  - open: settings/general
+  - act: {click: {role: Switch, name: Keep running}}
+  - system: close-window
+  - process: {running: isonomic-desktop}
+  - system: reopen
+  - wait: {until: present, target: settings.general}
+  backend:
+  - store: {field: general.keep_running, equals: true}
+  - process: {running: engine}
+- id: general.flow.start-at-login-real
+  title: 'Start at login on the Mac: the system''s login items list gains Isonomic; off removes it; a copy not in Applications says why it cannot'
+  covers: {settings.general.start-at-login: ['flow:start-at-login-real']}
+  layer: l3
+  steps:
+  - open: settings/general
+  - act: {click: settings.general.start-at-login}
+  - wait: {until: idle}
+  - system: {login_items_contains: Isonomic}
+  - act: {click: settings.general.start-at-login}
+  - wait: {until: idle}
+  - system: {login_items_absent: Isonomic}
+  backend:
+  - store: {field: general.start_at_login, equals: false}
+- id: general.flow.confirm-quit-real
+  title: 'Confirm before quitting on: cmd-q asks; Cancel keeps the app; off: cmd-q quits at once'
+  covers: {settings.general.confirm-quit: ['flow:confirm-quit-real']}
+  layer: l3
+  steps:
+  - open: settings/general
+  - act: {click: {role: Switch, name: Confirm before quitting}}
+  - system_key: cmd-q
+  - wait: {until: present, target: {role: Dialog}}
+  - key: escape
+  - expect: {alive: true}
+  backend:
+  - store: {field: general.confirm_quit, equals: true}

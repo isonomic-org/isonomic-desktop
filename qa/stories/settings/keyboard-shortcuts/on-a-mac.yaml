@@ -1,0 +1,26 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: keyboard-shortcuts
+stories:
+- id: keyboard-shortcuts.x.screen-reader-system
+  title: 'Keyboard shortcuts: the system accessibility tree lists the same roles and names as the port (a screen reader says what the port says)'
+  covers: {settings.keyboard-shortcuts: [screen-reader-system]}
+  layer: l3
+  steps:
+  - open: settings/keyboard-shortcuts
+  - tree_equal: {port: settings.keyboard-shortcuts, system: ax_probe}
+- id: keyboard-shortcuts.x.restart-persistence
+  title: 'Keyboard shortcuts: change every setting on the page that keeps a value, quit, relaunch: each keeps its value and Settings is where the app says it should be'
+  covers: {settings.keyboard-shortcuts: [restart-persistence]}
+  layer: l2
+  steps:
+  - open: settings/keyboard-shortcuts
+  - change_every: {within: settings.keyboard-shortcuts, kinds: [switch, choice, field]}
+  - snapshot_values: before
+  - restart: app
+  - open: settings/keyboard-shortcuts
+  - snapshot_values: after
+  - expect: {equal: [before, after]}
+  backend:
+  - store: {every_changed_field: kept}

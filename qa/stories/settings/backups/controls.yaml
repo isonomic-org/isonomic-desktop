@@ -1,0 +1,326 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: backups
+stories:
+- id: backups
+  title: 'Backups, settings.backups: open from the sidebar; every section is drawn'
+  covers: {settings.backups: [light]}
+  steps:
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Backups}}
+  - wait: {until: idle}
+  - expect: {present: settings.backups}
+  - expect: {text: {target: settings.backups, contains: [Automatic backups, Status, Snapshots, Restore, Cloud copy]}}
+  - expect: {all_named: settings.window}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: backups.none-yet
+  title: 'Backups, settings.backups.none-yet: what it says when it is empty'
+  covers: {settings.backups.none-yet: [empty]}
+  steps:
+  - open: settings/backups
+  - expect: {present: settings.backups.none-yet}
+  - expect: {text: {target: settings.backups.none-yet, contains: No backups yet. Choose a folder to start.}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: backups.automatic
+  title: 'Backups, settings.backups.automatic: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.backups.automatic: [hover, pressed, disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/backups
+  - expect: {present: settings.backups.automatic, disabled: settings.backups.automatic, text: {target: settings.backups.automatic, contains: Not available yet}}
+  - act: {hover: settings.backups.automatic}
+  - pass: 1
+  - expect: {present: settings.backups.automatic.why, changed: {target: settings.backups, state: text}}
+  - act: {click: settings.backups.automatic}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: backups.automatic@asks-for-kit
+  title: 'Backups: settings.backups.automatic in state "asks-for-kit"'
+  covers: {settings.backups.automatic: [asks-for-kit]}
+  blocked: 'Not drawn: the engine has no backup calls yet.'
+- id: backups.automatic@not-available
+  title: 'Backups: settings.backups.automatic in state "not-available"'
+  covers: {settings.backups.automatic: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/backups
+  - expect: {present: settings.backups.automatic, disabled: settings.backups.automatic, text: {target: settings.backups.automatic, contains: Not available yet}}
+  - act: {click: settings.backups.automatic}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: backups.how-often
+  title: 'Backups, settings.backups.how-often: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.backups.how-often: [hover, disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/backups
+  - expect: {present: settings.backups.how-often, disabled: settings.backups.how-often, text: {target: settings.backups.how-often, contains: Not available yet}}
+  - act: {hover: settings.backups.how-often}
+  - pass: 1
+  - expect: {present: settings.backups.how-often.why, changed: {target: settings.backups, state: text}}
+  - act: {click: settings.backups.how-often}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: backups.how-often@not-available
+  title: 'Backups: settings.backups.how-often in state "not-available"'
+  covers: {settings.backups.how-often: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/backups
+  - expect: {present: settings.backups.how-often, disabled: settings.backups.how-often, text: {target: settings.backups.how-often, contains: Not available yet}}
+  - act: {click: settings.backups.how-often}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: backups.destination
+  title: 'Backups, settings.backups.destination: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.backups.destination: [hover, pressed, disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/backups
+  - expect: {present: settings.backups.destination, disabled: settings.backups.destination, text: {target: settings.backups.destination, contains: Not available yet}}
+  - act: {hover: settings.backups.destination}
+  - pass: 1
+  - expect: {present: settings.backups.destination.why, changed: {target: settings.backups, state: text}}
+  - act: {click: settings.backups.destination}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: backups.destination@not-available
+  title: 'Backups: settings.backups.destination in state "not-available"'
+  covers: {settings.backups.destination: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/backups
+  - expect: {present: settings.backups.destination, disabled: settings.backups.destination, text: {target: settings.backups.destination, contains: Not available yet}}
+  - act: {click: settings.backups.destination}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: backups.keep
+  title: 'Backups, settings.backups.keep: read only: what it says'
+  covers: {settings.backups.keep: [known]}
+  steps:
+  - open: settings/backups
+  - expect: {present: settings.backups.keep}
+  - expect: {text: {target: settings.backups.keep, contains: '7 daily, 4 weekly, 12 monthly'}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: backups.encrypted-note
+  title: 'Backups, settings.backups.encrypted-note: shown when it applies'
+  covers: {settings.backups.encrypted-note: [drawn]}
+  steps:
+  - open: settings/backups
+  - expect: {present: settings.backups.encrypted-note}
+  - expect: {text: {target: settings.backups.encrypted-note, contains: [Backups are encrypted., you need your recovery kit]}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: backups.encrypted-note.open-account
+  title: 'Backups, settings.backups.encrypted-note.open-account: hover, press by pointer, focus, Enter and Space'
+  covers: {settings.backups.encrypted-note.open-account: [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/backups
+  - expect: {role: {target: settings.backups.encrypted-note.open-account, is: Button}, named: settings.backups.encrypted-note.open-account, enabled: settings.backups.encrypted-note.open-account}
+  - act: {hover: settings.backups.encrypted-note.open-account}
+  - act: {click: settings.backups.encrypted-note.open-account}
+  - wait: {until: idle}
+  - expect: {route: settings/account}
+  - open: settings/backups
+  - act: {focus: settings.backups.encrypted-note.open-account}
+  - wait: {until: focused, target: settings.backups.encrypted-note.open-account}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {route: settings/account}
+  - open: settings/backups
+  - act: {focus: settings.backups.encrypted-note.open-account}
+  - wait: {until: focused, target: settings.backups.encrypted-note.open-account}
+  - key: space
+  - wait: {until: idle}
+  - expect: {route: settings/account}
+- id: backups.status
+  title: 'Backups, settings.backups.status: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.backups.status: [disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/backups
+  - expect: {present: settings.backups.status, disabled: settings.backups.status, text: {target: settings.backups.status, contains: Not available yet}}
+  - act: {hover: settings.backups.status}
+  - pass: 1
+  - expect: {present: settings.backups.status.why, changed: {target: settings.backups, state: text}}
+  - act: {click: settings.backups.status}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: backups.status@overdue
+  title: 'Backups: settings.backups.status in state "overdue"'
+  covers: {settings.backups.status: [overdue]}
+  blocked: 'Not drawn: the engine has no backup calls yet.'
+- id: backups.status@not-available
+  title: 'Backups: settings.backups.status in state "not-available"'
+  covers: {settings.backups.status: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/backups
+  - expect: {present: settings.backups.status, disabled: settings.backups.status, text: {target: settings.backups.status, contains: Not available yet}}
+  - act: {click: settings.backups.status}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: backups.now
+  title: 'Backups, settings.backups.now: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.backups.now: [hover, pressed, disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/backups
+  - expect: {present: settings.backups.now, disabled: settings.backups.now, text: {target: settings.backups.now, contains: Not available yet}}
+  - act: {hover: settings.backups.now}
+  - pass: 1
+  - expect: {present: settings.backups.now.why, changed: {target: settings.backups, state: text}}
+  - act: {click: settings.backups.now}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: backups.now@not-available
+  title: 'Backups: settings.backups.now in state "not-available"'
+  covers: {settings.backups.now: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/backups
+  - expect: {present: settings.backups.now, disabled: settings.backups.now, text: {target: settings.backups.now, contains: Not available yet}}
+  - act: {click: settings.backups.now}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: backups.snapshots
+  title: 'Backups, settings.backups.snapshots: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.backups.snapshots: [disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/backups
+  - expect: {present: settings.backups.snapshots, disabled: settings.backups.snapshots, text: {target: settings.backups.snapshots, contains: Not available yet}}
+  - act: {hover: settings.backups.snapshots}
+  - pass: 1
+  - expect: {present: settings.backups.snapshots.why, changed: {target: settings.backups, state: text}}
+  - act: {click: settings.backups.snapshots}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: backups.snapshots@not-available
+  title: 'Backups: settings.backups.snapshots in state "not-available"'
+  covers: {settings.backups.snapshots: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/backups
+  - expect: {present: settings.backups.snapshots, disabled: settings.backups.snapshots, text: {target: settings.backups.snapshots, contains: Not available yet}}
+  - act: {click: settings.backups.snapshots}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: backups.restore
+  title: 'Backups, settings.backups.restore: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.backups.restore: [hover, pressed, disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/backups
+  - expect: {present: settings.backups.restore, disabled: settings.backups.restore, text: {target: settings.backups.restore, contains: Not available yet}}
+  - act: {hover: settings.backups.restore}
+  - pass: 1
+  - expect: {present: settings.backups.restore.why, changed: {target: settings.backups, state: text}}
+  - act: {click: settings.backups.restore}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: backups.restore@not-available
+  title: 'Backups: settings.backups.restore in state "not-available"'
+  covers: {settings.backups.restore: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/backups
+  - expect: {present: settings.backups.restore, disabled: settings.backups.restore, text: {target: settings.backups.restore, contains: Not available yet}}
+  - act: {click: settings.backups.restore}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: backups.restore-dialog
+  title: 'Backups, settings.backups.restore-dialog: open, Escape, Cancel, Confirm; focus starts on Cancel when the action destroys something; focus returns to the opener'
+  covers: {settings.backups.restore-dialog: [open, cancel, confirm, escape]}
+  blocked: 'Not built: the engine has no backup calls yet.'
+- id: backups.restore-dialog@everything
+  title: 'Backups: settings.backups.restore-dialog in state "everything"'
+  covers: {settings.backups.restore-dialog: [everything]}
+  blocked: 'Not built: the engine has no backup calls yet.'
+- id: backups.restore-dialog@one-app
+  title: 'Backups: settings.backups.restore-dialog in state "one-app"'
+  covers: {settings.backups.restore-dialog: [one-app]}
+  blocked: 'Not built: the engine has no backup calls yet.'
+- id: backups.restore-dialog@one-document
+  title: 'Backups: settings.backups.restore-dialog in state "one-document"'
+  covers: {settings.backups.restore-dialog: [one-document]}
+  blocked: 'Not built: the engine has no backup calls yet.'
+- id: backups.restore-dialog@last-step-names-what-is-replaced
+  title: 'Backups: settings.backups.restore-dialog in state "last-step-names-what-is-replaced"'
+  covers: {settings.backups.restore-dialog: [last-step-names-what-is-replaced]}
+  blocked: 'Not built: the engine has no backup calls yet.'
+- id: backups.move-to-another-computer
+  title: 'Backups, settings.backups.move-to-another-computer: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.backups.move-to-another-computer: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/backups
+  - expect: {present: settings.backups.move-to-another-computer, disabled: settings.backups.move-to-another-computer, text: {target: settings.backups.move-to-another-computer, contains: Later}}
+  - act: {hover: settings.backups.move-to-another-computer}
+  - pass: 1
+  - expect: {present: settings.backups.move-to-another-computer.why, changed: {target: settings.backups, state: text}}
+  - act: {click: settings.backups.move-to-another-computer}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: backups.vault
+  title: 'Backups, settings.backups.vault: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.backups.vault: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/backups
+  - expect: {present: settings.backups.vault, disabled: settings.backups.vault, text: {target: settings.backups.vault, contains: Later}}
+  - act: {hover: settings.backups.vault}
+  - pass: 1
+  - expect: {present: settings.backups.vault.why, changed: {target: settings.backups, state: text}}
+  - act: {click: settings.backups.vault}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0

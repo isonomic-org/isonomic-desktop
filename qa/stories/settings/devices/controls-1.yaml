@@ -1,0 +1,363 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: devices
+stories:
+- id: devices
+  title: 'Devices & sync, settings.devices: open from the sidebar; every section is drawn'
+  covers: {settings.devices: [light]}
+  steps:
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Devices & sync}}
+  - wait: {until: idle}
+  - expect: {present: settings.devices}
+  - expect: {text: {target: settings.devices, contains: [This computer, Computers in this account, Other devices, Sync, Network, History]}}
+  - expect: {all_named: settings.window}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: devices.name
+  title: 'Devices & sync, settings.devices.name: read only: what it says'
+  covers: {settings.devices.name: [known]}
+  steps:
+  - open: settings/devices
+  - expect: {present: settings.devices.name}
+  - expect: {text: {target: settings.devices, contains: Name}}
+- id: devices.kind
+  title: 'Devices & sync, settings.devices.kind: read only: what it says'
+  covers: {settings.devices.kind: [known]}
+  steps:
+  - open: settings/devices
+  - expect: {present: settings.devices.kind}
+  - expect: {text: {target: settings.devices.kind, contains: 'A standard computer, 15 GB of memory'}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: devices.fingerprint
+  title: 'Devices & sync, settings.devices.fingerprint: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.devices.fingerprint: [disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/devices
+  - expect: {present: settings.devices.fingerprint, disabled: settings.devices.fingerprint, text: {target: settings.devices.fingerprint, contains: Not available yet}}
+  - act: {hover: settings.devices.fingerprint}
+  - pass: 1
+  - expect: {present: settings.devices.fingerprint.why, changed: {target: settings.devices, state: text}}
+  - act: {click: settings.devices.fingerprint}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: devices.fingerprint@not-available
+  title: 'Devices & sync: settings.devices.fingerprint in state "not-available"'
+  covers: {settings.devices.fingerprint: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/devices
+  - expect: {present: settings.devices.fingerprint, disabled: settings.devices.fingerprint, text: {target: settings.devices.fingerprint, contains: Not available yet}}
+  - act: {click: settings.devices.fingerprint}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: devices.key-store
+  title: 'Devices & sync, settings.devices.key-store: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.devices.key-store: [disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/devices
+  - expect: {present: settings.devices.key-store, disabled: settings.devices.key-store, text: {target: settings.devices.key-store, contains: Not available yet}}
+  - act: {hover: settings.devices.key-store}
+  - pass: 1
+  - expect: {present: settings.devices.key-store.why, changed: {target: settings.devices, state: text}}
+  - act: {click: settings.devices.key-store}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: devices.key-store@not-available
+  title: 'Devices & sync: settings.devices.key-store in state "not-available"'
+  covers: {settings.devices.key-store: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/devices
+  - expect: {present: settings.devices.key-store, disabled: settings.devices.key-store, text: {target: settings.devices.key-store, contains: Not available yet}}
+  - act: {click: settings.devices.key-store}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: devices.computers
+  title: 'Devices & sync, settings.devices.computers: what it shows'
+  covers: {settings.devices.computers: [rest]}
+  steps:
+  - open: settings/devices
+  - expect: {present: settings.devices.computers}
+  - expect: {text: {target: settings.devices.computers, contains: Other computers show here once you sign in on them.}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: devices.computers.this-mac
+  title: 'Devices & sync, settings.devices.computers.this-mac: read only: what it says'
+  covers: {'settings.devices.computers.{computer}': [known]}
+  steps:
+  - open: settings/devices
+  - expect: {present: settings.devices.computers.this}
+  - expect: {text: {target: settings.devices.computers.this, contains: [This computer, Not available yet]}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: devices.computers.this-mac@this-computer-badge
+  title: 'Devices & sync: settings.devices.computers.this-mac in state "this-computer-badge"'
+  covers: {'settings.devices.computers.{computer}': [this-computer-badge]}
+  given: {account: {signed_in: email, computers: [{id: one, name: Study, this: true, added_at: 1796256000, fingerprint: AA-1}, {id: two, name: Travel, added_at: 1796256000, fingerprint: BB-2, waiting: true}]}}
+  steps:
+  - open: settings/devices
+  - expect: {text: {target: settings.devices.computers.one, contains: [This computer, Sign out on Account to remove this computer]}}
+  - expect: {text: {target: settings.devices.computers.two, lacks: This computer}}
+- id: devices.computers.this-mac@waiting-for-chain
+  title: 'Devices & sync: settings.devices.computers.this-mac in state "waiting-for-chain"'
+  covers: {'settings.devices.computers.{computer}': [waiting-for-chain]}
+  given: {account: {signed_in: email, computers: [{id: one, name: Study, this: true, added_at: 1796256000, fingerprint: AA-1}, {id: two, name: Travel, added_at: 1796256000, fingerprint: BB-2, waiting: true}]}}
+  steps:
+  - open: settings/devices
+  - expect: {text: {target: settings.devices.computers.two, contains: A change is waiting to reach the chain}}
+  - expect: {text: {target: settings.devices.computers.one, lacks: A change is waiting}}
+- id: devices.computers.this-mac.remove
+  title: 'Devices & sync, settings.devices.computers.this-mac.remove: what it does on hover, press, Enter, Space and Escape'
+  covers: {'settings.devices.computers.{computer}.remove': [rest, hover, pressed, focused]}
+  given: {account: {signed_in: email, computers: [{id: one, name: Study, this: true, added_at: 1796256000, fingerprint: AA-1}, {id: two, name: Travel, added_at: 1796256000, fingerprint: BB-2, waiting: true}]}}
+  steps:
+  - open: settings/devices
+  - expect: {role: {target: settings.devices.computers.two.remove, is: Button}, named: settings.devices.computers.two.remove, enabled: settings.devices.computers.two.remove}
+  - act: {hover: settings.devices.computers.two.remove}
+  - act: {click: settings.devices.computers.two.remove}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.devices.remove-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.devices.remove-dialog}
+  - act: {focus: settings.devices.computers.two.remove}
+  - wait: {until: focused, target: settings.devices.computers.two.remove}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.devices.remove-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.devices.remove-dialog}
+  - act: {focus: settings.devices.computers.two.remove}
+  - wait: {until: focused, target: settings.devices.computers.two.remove}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.devices.remove-dialog}
+- id: devices.computers.this-mac.remove@not-available
+  title: 'Devices & sync: settings.devices.computers.this-mac.remove in state "not-available"'
+  covers: {'settings.devices.computers.{computer}.remove': [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/devices
+  - expect: {disabled: settings.devices.computers.this.remove}
+  - expect: {text: {target: settings.devices.computers.this, contains: Not available yet}}
+  - act: {click: settings.devices.computers.this.remove}
+  - wait: {until: idle}
+  - expect: {absent: settings.devices.remove-dialog}
+- id: devices.computers.this-mac.remove@only-computer-guard
+  title: 'Devices & sync: settings.devices.computers.this-mac.remove in state "only-computer-guard"'
+  covers: {'settings.devices.computers.{computer}.remove': [only-computer-guard]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/devices
+  - expect: {disabled: settings.devices.computers.test-computer-0.remove}
+  - expect: {text: {target: settings.devices.computers.test-computer-0, contains: Sign out on Account}}
+  backend:
+  - call: {name: account.device_remove, times: 0}
+- id: devices.remove-dialog
+  title: 'Devices & sync, settings.devices.remove-dialog: what it does on press and type'
+  covers: {settings.devices.remove-dialog: [open, cancel, word-wrong, word-right, confirm]}
+  given: {account: {signed_in: email, computers: [{id: one, name: Study, this: true, added_at: 1796256000, fingerprint: AA-1}, {id: two, name: Travel, added_at: 1796256000, fingerprint: BB-2, waiting: true}]}}
+  steps:
+  - open: settings/devices
+  - act: {click: settings.devices.computers.two.remove}
+  - wait: {until: present, target: settings.devices.remove-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: ['Remove this computer from your account?', It leaves the account and can no longer sign in to it.]}}
+  - expect: {disabled: {role: Button, name: Remove}}
+  - act: {click: {role: TextInput, name: Type REMOVE}}
+  - wait: {until: focused, target: {role: TextInput, name: Type REMOVE}}
+  - key: cmd-a
+  - type: remov
+  - wait: {until: idle}
+  - expect: {disabled: {role: Button, name: Remove}}
+  - act: {click: {role: Button, name: Cancel}}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.devices.remove-dialog.cancelled, contains: Nothing was changed.}}
+  - act: {click: settings.devices.remove-dialog.close}
+  - wait: {until: absent, target: settings.devices.remove-dialog}
+  - act: {click: settings.devices.computers.two.remove}
+  - wait: {until: present, target: settings.devices.remove-dialog}
+  - act: {click: {role: TextInput, name: Type REMOVE}}
+  - wait: {until: focused, target: {role: TextInput, name: Type REMOVE}}
+  - key: cmd-a
+  - type: REMOVE
+  - wait: {until: idle}
+  - expect: {enabled: {role: Button, name: Remove}}
+  - act: {click: {role: Button, name: Remove}}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.devices.remove-dialog.result, contains: Done.}}
+  - act: {click: settings.devices.remove-dialog.close}
+  - wait: {until: absent, target: settings.devices.remove-dialog}
+  - expect: {absent: settings.devices.computers.two}
+  backend:
+  - call: {name: account.device_remove, times: 1, with: {id: two}}
+- id: devices.remove-dialog.-part-
+  title: 'Devices & sync, settings.devices.remove-dialog.{part}: press by pointer'
+  covers: {'settings.devices.remove-dialog.{part}': [rest, pressed]}
+  given: {account: {signed_in: email, computers: [{id: one, name: Study, this: true, added_at: 1796256000, fingerprint: AA-1}, {id: two, name: Travel, added_at: 1796256000, fingerprint: BB-2, waiting: true}]}}
+  steps:
+  - open: settings/devices
+  - act: {click: settings.devices.computers.two.remove}
+  - wait: {until: present, target: settings.devices.remove-dialog}
+  - act: {click: {role: TextInput, name: Type REMOVE}}
+  - wait: {until: focused, target: {role: TextInput, name: Type REMOVE}}
+  - key: cmd-a
+  - type: REMOVE
+  - wait: {until: idle}
+  - expect: {enabled: {role: Button, name: Remove}}
+  - act: {click: {role: Button, name: Remove}}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.devices.remove-dialog.result, contains: Done.}}
+  - act: {click: settings.devices.remove-dialog.close}
+  - wait: {until: absent, target: settings.devices.remove-dialog}
+  - expect: {absent: settings.devices.computers.two}
+  backend:
+  - call: {name: account.device_remove, times: 1, with: {id: two}}
+- id: devices.other-devices
+  title: 'Devices & sync, settings.devices.other-devices: what it says when it is empty'
+  covers: {settings.devices.other-devices: [empty]}
+  steps:
+  - open: settings/devices
+  - expect: {present: settings.devices.other-devices}
+  - expect: {text: {target: settings.devices.other-devices, contains: No other devices yet}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: devices.settings.models.default-chat.why
+  title: 'Devices & sync: the reason that adding a device is off shows on hover'
+  covers: {'settings.devices.{row}.why': [known]}
+  steps:
+  - open: settings/devices
+  - expect: {present: settings.devices.add-device.why}
+  - act: {hover: settings.devices.add-device}
+  - pass: 1
+  - expect: {present: {text: Comes with device pairing.}}
+- id: devices.allow-connections
+  title: 'Devices & sync, settings.devices.allow-connections: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.devices.allow-connections: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/devices
+  - expect: {present: settings.devices.allow-connections, disabled: settings.devices.allow-connections, text: {target: settings.devices.allow-connections, contains: Later}}
+  - act: {hover: settings.devices.allow-connections}
+  - pass: 1
+  - expect: {present: settings.devices.allow-connections.why, changed: {target: settings.devices, state: text}}
+  - act: {click: settings.devices.allow-connections}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: devices.add-device
+  title: 'Devices & sync, settings.devices.add-device: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.devices.add-device: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/devices
+  - expect: {present: settings.devices.add-device, disabled: settings.devices.add-device, text: {target: settings.devices.add-device, contains: Later}}
+  - act: {hover: settings.devices.add-device}
+  - pass: 1
+  - expect: {present: settings.devices.add-device.why, changed: {target: settings.devices, state: text}}
+  - act: {click: settings.devices.add-device}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: devices.join-another-computer
+  title: 'Devices & sync, settings.devices.join-another-computer: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.devices.join-another-computer: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/devices
+  - expect: {present: settings.devices.join-another-computer, disabled: settings.devices.join-another-computer, text: {target: settings.devices.join-another-computer, contains: Later}}
+  - act: {hover: settings.devices.join-another-computer}
+  - pass: 1
+  - expect: {present: settings.devices.join-another-computer.why, changed: {target: settings.devices, state: text}}
+  - act: {click: settings.devices.join-another-computer}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: devices.device-page
+  title: 'Devices & sync, settings.devices.device-page: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.devices.device-page: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/devices
+  - expect: {present: settings.devices.device-page, disabled: settings.devices.device-page, text: {target: settings.devices.device-page, contains: Later}}
+  - act: {hover: settings.devices.device-page}
+  - pass: 1
+  - expect: {present: settings.devices.device-page.why, changed: {target: settings.devices, state: text}}
+  - act: {click: settings.devices.device-page}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: devices.sync
+  title: 'Devices & sync, settings.devices.sync: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.devices.sync: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/devices
+  - expect: {present: settings.devices.sync, disabled: settings.devices.sync, text: {target: settings.devices.sync, contains: Later}}
+  - act: {hover: settings.devices.sync}
+  - pass: 1
+  - expect: {present: settings.devices.sync.why, changed: {target: settings.devices, state: text}}
+  - act: {click: settings.devices.sync}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: devices.network
+  title: 'Devices & sync, settings.devices.network: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.devices.network: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/devices
+  - expect: {present: settings.devices.network, disabled: settings.devices.network, text: {target: settings.devices.network, contains: Later}}
+  - act: {hover: settings.devices.network}
+  - pass: 1
+  - expect: {present: settings.devices.network.why, changed: {target: settings.devices, state: text}}
+  - act: {click: settings.devices.network}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: devices.history
+  title: 'Devices & sync, settings.devices.history: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.devices.history: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/devices
+  - expect: {present: settings.devices.history, disabled: settings.devices.history, text: {target: settings.devices.history, contains: Later}}
+  - act: {hover: settings.devices.history}
+  - pass: 1
+  - expect: {present: settings.devices.history.why, changed: {target: settings.devices, state: text}}
+  - act: {click: settings.devices.history}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0

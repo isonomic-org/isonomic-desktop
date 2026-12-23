@@ -24,6 +24,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::profile;
 use crate::util::{self, megabytes};
 
 pub const APP_NAME: &str = "Isonomic";
@@ -44,8 +45,9 @@ pub struct Options {
     pub example_app: bool,
     /// Print what Developer ID signing would run (or that it is skipped).
     pub sign_dry_run: bool,
-    /// The check build for `self-check --full`: Isonomic UI's test support,
-    /// marked `Contents/Resources/check-build`. Never for a release.
+    /// The check build for `self-check --full` and the UI stories: Isonomic
+    /// UI's test support and automation port, marked
+    /// `Contents/Resources/check-build`. Never for a release.
     pub check_build: bool,
 }
 
@@ -177,12 +179,20 @@ pub fn run(options: &Options) -> Result<Built, String> {
         // from the window and from the engine.
         let number = crate::release::build_number(&desktop);
         std::env::set_var(crate::release::ENV_BUILD_NUMBER, &number);
-        build(&desktop, WINDOW_BIN, target, window_features, &[])?;
+        let profile = profile::window(options.check_build);
+        build(&desktop, WINDOW_BIN, target, profile, window_features, &[])?;
         let engine_env = [
             (ENV_ENGINE_BUILD, number),
             (ENV_ENGINE_COMMIT, engine_commit(&capsule)?),
         ];
-        build(&capsule, ENGINE_BIN, target, &[], &engine_env)?;
+        build(
+            &capsule,
+            ENGINE_BIN,
+            target,
+            profile::RELEASE,
+            &[],
+            &engine_env,
+        )?;
     }
     let mut fetch = util::cargo(&capsule);
     fetch.args(["xtask", "fetch-sidecars"]);
@@ -196,7 +206,8 @@ pub fn run(options: &Options) -> Result<Built, String> {
 
     let app = app_path();
     same_version(&capsule)?;
-    assemble(&app, &targets, &desktop, &capsule)?;
+    let profile = profile::window(options.check_build);
+    assemble(&app, &targets, &desktop, &capsule, profile)?;
     if options.check_build {
         crate::selfcheck::mark_check_build(&app)?;
     }
@@ -227,6 +238,7 @@ fn build(
     repo: &Path,
     package: &str,
     target: &str,
+    profile: &str,
     extra: &[&str],
     env: &[(&str, String)],
 ) -> Result<(), String> {
@@ -236,7 +248,8 @@ fn build(
             .envs(env.iter().map(|(k, v)| (*k, v.as_str())))
             .args([
                 "build",
-                "--release",
+                "--profile",
+                profile,
                 "--package",
                 package,
                 "--target",
@@ -312,14 +325,13 @@ fn check_minimum(app: &Path) -> Result<(), String> {
     Err(message)
 }
 
-fn release_binary(repo: &Path, target: &str, name: &str) -> PathBuf {
-    util::target_dir(repo)
-        .join(target)
-        .join("release")
-        .join(name)
-}
-
-fn assemble(app: &Path, targets: &[String], desktop: &Path, capsule: &Path) -> Result<(), String> {
+fn assemble(
+    app: &Path,
+    targets: &[String],
+    desktop: &Path,
+    capsule: &Path,
+    window: &str,
+) -> Result<(), String> {
     if app.exists() {
         std::fs::remove_dir_all(app).map_err(|e| format!("removing old {}: {e}", app.display()))?;
     }
@@ -330,10 +342,13 @@ fn assemble(app: &Path, targets: &[String], desktop: &Path, capsule: &Path) -> R
         std::fs::create_dir_all(dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
     }
 
-    for (repo, name) in [(desktop, WINDOW_BIN), (capsule, ENGINE_BIN)] {
+    for (repo, name, profile) in [
+        (desktop, WINDOW_BIN, window),
+        (capsule, ENGINE_BIN, profile::RELEASE),
+    ] {
         let slices: Vec<PathBuf> = targets
             .iter()
-            .map(|t| release_binary(repo, t, name))
+            .map(|t| profile::built(repo, t, profile, name))
             .collect();
         fuse(&slices, &macos.join(name))?;
     }

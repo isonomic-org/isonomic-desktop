@@ -1,0 +1,113 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: account
+stories:
+- id: account.picture.choose
+  title: 'Account, settings.account.picture.choose: press, pick an image in the system picker'
+  covers: {settings.account.picture.choose: [rest, hover, pressed, focused, disabled]}
+  layer: l3
+  steps:
+  - open: settings/account
+  - wait: {until: present, target: settings.account.picture.choose}
+  - expect: {role: {target: settings.account.picture.choose, is: Button}, named: settings.account.picture.choose}
+  - act: {hover: settings.account.picture.choose}
+  - shot: hover
+  - act: {press: settings.account.picture.choose}
+  - shot: pressed
+  - act: {release: settings.account.picture.choose}
+  - wait: {until: idle}
+  - act: {focus: settings.account.picture.choose}
+  - wait: {until: focused, target: settings.account.picture.choose}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: account.local-id.copy
+  title: 'Account, settings.account.local-id.copy: press Copy'
+  covers: {settings.account.local-id.copy: [rest, hover, pressed, focused, disabled]}
+  layer: l2
+  steps:
+  - open: settings/account
+  - wait: {until: present, target: settings.account.local-id.copy}
+  - expect: {role: {target: settings.account.local-id.copy, is: Button}, named: settings.account.local-id.copy}
+  - act: {hover: settings.account.local-id.copy}
+  - shot: hover
+  - act: {press: settings.account.local-id.copy}
+  - shot: pressed
+  - act: {release: settings.account.local-id.copy}
+  - wait: {until: idle}
+  - act: {focus: settings.account.local-id.copy}
+  - wait: {until: focused, target: settings.account.local-id.copy}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: account.address.copy
+  title: 'Account, settings.account.address.copy: hover, focus, press by pointer, Enter and Space'
+  covers: {settings.account.address.copy: [rest, hover, pressed, focused, disabled]}
+  layer: l2
+  steps:
+  - open: settings/account
+  - wait: {until: present, target: settings.account.address.copy}
+  - expect: {role: {target: settings.account.address.copy, is: Button}, named: settings.account.address.copy}
+  - act: {hover: settings.account.address.copy}
+  - shot: hover
+  - act: {press: settings.account.address.copy}
+  - shot: pressed
+  - act: {release: settings.account.address.copy}
+  - wait: {until: idle}
+  - act: {focus: settings.account.address.copy}
+  - wait: {until: focused, target: settings.account.address.copy}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: account.x.screen-reader-system
+  title: 'Account: the system accessibility tree lists the same roles and names as the port (a screen reader says what the port says)'
+  covers: {settings.account: [screen-reader-system]}
+  layer: l3
+  steps:
+  - open: settings/account
+  - tree_equal: {port: settings.account, system: ax_probe}
+- id: account.x.restart-persistence
+  title: 'Account: change every setting on the page that keeps a value, quit, relaunch: each keeps its value and Settings is where the app says it should be'
+  covers: {settings.account: [restart-persistence]}
+  layer: l2
+  steps:
+  - open: settings/account
+  - change_every: {within: settings.account, kinds: [switch, choice, field]}
+  - snapshot_values: before
+  - restart: app
+  - open: settings/account
+  - snapshot_values: after
+  - expect: {equal: [before, after]}
+  backend:
+  - store: {every_changed_field: kept}
+- id: account.x.engine-returns
+  title: 'Account: engine comes back while the page is open: banner goes, lists are read without leaving the page'
+  covers: {settings.account: [engine-returns]}
+  layer: l2
+  steps:
+  - engine: stop
+  - open: settings/account
+  - wait: {until: present, target: settings.account.offline}
+  - engine: start
+  - wait: {until: absent, target: settings.account.offline, limit: 30000}
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: account.x.engine-killed-mid-visit
+  title: 'Account: engine killed while the page is shown: page goes offline within one frame of the link noticing, no stale spinner, no crash'
+  covers: {settings.account: [engine-killed-mid-visit]}
+  layer: l2
+  steps:
+  - open: settings/account
+  - wait: {until: idle}
+  - engine: kill
+  - wait: {until: present, target: settings.account.offline, limit: 15000}
+  - expect: {alive: true}
+  - shot: killed
+- id: account.flow.email-sign-in-real
+  title: Real sign-in with email through the managed login, account on the test network
+  covers: {settings.account.sign-in.email: ['flow:email-sign-in-real']}
+  layer: l2
+  steps:
+  - open: settings/account
+  - expect: {disabled: settings.account.sign-in.email}

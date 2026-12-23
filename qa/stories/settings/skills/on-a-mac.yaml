@@ -1,0 +1,49 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: skills
+stories:
+- id: skills.x.screen-reader-system
+  title: 'Skills: the system accessibility tree lists the same roles and names as the port (a screen reader says what the port says)'
+  covers: {settings.skills: [screen-reader-system]}
+  layer: l3
+  steps:
+  - open: settings/skills
+  - tree_equal: {port: settings.skills, system: ax_probe}
+- id: skills.x.restart-persistence
+  title: 'Skills: change every setting on the page that keeps a value, quit, relaunch: each keeps its value and Settings is where the app says it should be'
+  covers: {settings.skills: [restart-persistence]}
+  layer: l2
+  steps:
+  - open: settings/skills
+  - change_every: {within: settings.skills, kinds: [switch, choice, field]}
+  - snapshot_values: before
+  - restart: app
+  - open: settings/skills
+  - snapshot_values: after
+  - expect: {equal: [before, after]}
+  backend:
+  - store: {every_changed_field: kept}
+- id: skills.x.engine-returns
+  title: 'Skills: engine comes back while the page is open: banner goes, lists are read without leaving the page'
+  covers: {settings.skills: [engine-returns]}
+  layer: l2
+  steps:
+  - engine: stop
+  - open: settings/skills
+  - wait: {until: present, target: settings.skills.offline}
+  - engine: start
+  - wait: {until: absent, target: settings.skills.offline, limit: 30000}
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: skills.x.engine-killed-mid-visit
+  title: 'Skills: engine killed while the page is shown: page goes offline within one frame of the link noticing, no stale spinner, no crash'
+  covers: {settings.skills: [engine-killed-mid-visit]}
+  layer: l2
+  steps:
+  - open: settings/skills
+  - wait: {until: idle}
+  - engine: kill
+  - wait: {until: present, target: settings.skills.offline, limit: 15000}
+  - expect: {alive: true}
+  - shot: killed

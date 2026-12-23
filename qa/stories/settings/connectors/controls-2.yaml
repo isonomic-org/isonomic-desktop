@@ -1,0 +1,335 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: connectors
+stories:
+- id: connectors.catalog.tracker.connect
+  title: 'Connectors, settings.connectors.catalog.tracker.connect: what it does on hover, press, Enter, Space and Escape'
+  covers: {'settings.connectors.catalog.{connector}.connect': [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/connectors/catalog
+  - expect: {role: {target: settings.connectors.catalog.$token-1.connect, is: Button}, named: settings.connectors.catalog.$token-1.connect, enabled: settings.connectors.catalog.$token-1.connect}
+  - act: {hover: settings.connectors.catalog.$token-1.connect}
+  - act: {click: settings.connectors.catalog.$token-1.connect}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  - act: {focus: settings.connectors.catalog.$token-1.connect}
+  - wait: {until: focused, target: settings.connectors.catalog.$token-1.connect}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  - act: {focus: settings.connectors.catalog.$token-1.connect}
+  - wait: {until: focused, target: settings.connectors.catalog.$token-1.connect}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+- id: connectors.catalog.tracker.connect@asks-token
+  title: 'Connectors: settings.connectors.catalog.tracker.connect in state "asks-token"'
+  covers: {'settings.connectors.catalog.{connector}.connect': [asks-token]}
+  steps:
+  - open: settings/connectors/catalog
+  - act: {click: settings.connectors.catalog.$token-1.connect}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: [Connect $token-1.name, Access token]}}
+- id: connectors.catalog.tracker.connect@adds
+  title: 'Connectors: settings.connectors.catalog.tracker.connect in state "adds"'
+  covers: {'settings.connectors.catalog.{connector}.connect': [adds]}
+  steps:
+  - open: settings/connectors/catalog
+  - act: {click: settings.connectors.catalog.$token-1.connect}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: {role: PasswordInput, name: Access token}}
+  - wait: {until: focused, target: {role: PasswordInput, name: Access token}}
+  - key: cmd-a
+  - type: test-token-0001
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.connectors.catalog.$token-1, contains: Connected}}
+  backend:
+  - call: {name: connections.add, times: 1}
+- id: connectors.catalog.tracker.why
+  title: 'Connectors, settings.connectors.catalog.tracker.why: what it does on hover'
+  covers: {'settings.connectors.catalog.{connector}.why': [drawn]}
+  steps:
+  - open: settings/connectors/catalog
+  - act: {hover: settings.connectors.catalog.$soon-1.why}
+  - pass: 1
+  - expect: {present: {text: Isonomic is registering}}
+- id: connectors.custom.add-remote
+  title: 'Connectors, settings.connectors.custom.add-remote: what it does on hover, press, Enter, Space and Escape'
+  covers: {settings.connectors.custom.add-remote: [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/connectors/custom
+  - expect: {role: {target: settings.connectors.custom.add-remote, is: Button}, named: settings.connectors.custom.add-remote, enabled: settings.connectors.custom.add-remote}
+  - act: {hover: settings.connectors.custom.add-remote}
+  - act: {click: settings.connectors.custom.add-remote}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  - act: {focus: settings.connectors.custom.add-remote}
+  - wait: {until: focused, target: settings.connectors.custom.add-remote}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  - act: {focus: settings.connectors.custom.add-remote}
+  - wait: {until: focused, target: settings.connectors.custom.add-remote}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+- id: connectors.custom.add-local
+  title: 'Connectors, settings.connectors.custom.add-local: what it does on hover, press, Enter, Space and Escape'
+  covers: {settings.connectors.custom.add-local: [rest, hover, pressed, focused]}
+  given: {store: {advanced.developer_tabs: true}}
+  steps:
+  - open: settings/connectors/custom
+  - expect: {role: {target: settings.connectors.custom.add-local, is: Button}, named: settings.connectors.custom.add-local, enabled: settings.connectors.custom.add-local}
+  - act: {hover: settings.connectors.custom.add-local}
+  - act: {click: settings.connectors.custom.add-local}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  - act: {focus: settings.connectors.custom.add-local}
+  - wait: {until: focused, target: settings.connectors.custom.add-local}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  - act: {focus: settings.connectors.custom.add-local}
+  - wait: {until: focused, target: settings.connectors.custom.add-local}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+- id: connectors.custom.add-local@developer-tabs-only
+  title: 'Connectors: settings.connectors.custom.add-local in state "developer-tabs-only"'
+  covers: {settings.connectors.custom.add-local: [developer-tabs-only]}
+  steps:
+  - open: settings/connectors/custom
+  - expect: {absent: settings.connectors.custom.add-local, present: settings.connectors.custom.add-remote}
+- id: connectors.add-dialog
+  title: 'Connectors, settings.connectors.add-dialog: what it does on press and Escape'
+  covers: {settings.connectors.add-dialog: [open, cancel, escape]}
+  steps:
+  - open: settings/connectors/custom
+  - act: {click: settings.connectors.custom.add-remote}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: [Add a server by address, Address, Token (optional)]}}
+  - key: escape
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  - act: {click: settings.connectors.custom.add-remote}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: settings.connectors.add-dialog.cancel}
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  backend:
+  - engine_calls: reads
+- id: connectors.add-dialog@refused
+  title: 'Connectors: settings.connectors.add-dialog in state "refused"'
+  covers: {settings.connectors.add-dialog: [refused]}
+  steps:
+  - open: settings/connectors/custom
+  - fake: {fail: connections.add, with: The server did not answer.}
+  - act: {click: settings.connectors.custom.add-remote}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: {role: TextInput, name: Address}}
+  - wait: {until: focused, target: {role: TextInput, name: Address}}
+  - key: cmd-a
+  - type: https://tools.example.test/mcp
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.connectors.add-dialog.refused, contains: The server did not answer.}}
+- id: connectors.add-dialog@added
+  title: 'Connectors: settings.connectors.add-dialog in state "added"'
+  covers: {settings.connectors.add-dialog: [added]}
+  steps:
+  - open: settings/connectors/custom
+  - act: {click: settings.connectors.custom.add-remote}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: {role: TextInput, name: Address}}
+  - wait: {until: focused, target: {role: TextInput, name: Address}}
+  - key: cmd-a
+  - type: https://tools.example.test/mcp
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  - open: settings/connectors/connected
+  - expect: {text: {target: settings.connectors, contains: tools.example.test}}
+- id: connectors.add-dialog@unsandboxed-warning
+  title: 'Connectors: settings.connectors.add-dialog in state "unsandboxed-warning"'
+  covers: {settings.connectors.add-dialog: [unsandboxed-warning]}
+  given: {store: {advanced.developer_tabs: true}}
+  steps:
+  - open: settings/connectors/custom
+  - act: {click: settings.connectors.custom.add-local}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - expect: {text: {target: settings.connectors.add-dialog.unsandboxed, contains: outside any sandbox}}
+- id: connectors.add-dialog.unsandboxed
+  title: 'Connectors, settings.connectors.add-dialog.unsandboxed: what it does on press'
+  covers: {settings.connectors.add-dialog.unsandboxed: [drawn]}
+  given: {store: {advanced.developer_tabs: true}}
+  steps:
+  - open: settings/connectors/custom
+  - act: {click: settings.connectors.custom.add-local}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - expect: {text: {target: settings.connectors.add-dialog.unsandboxed, contains: 'A local server runs on this computer as you, outside any sandbox.'}}
+- id: connectors.add-dialog.refused
+  title: 'Connectors, settings.connectors.add-dialog.refused: shown when it applies'
+  covers: {settings.connectors.add-dialog.refused: [drawn]}
+  steps:
+  - open: settings/connectors/custom
+  - act: {click: settings.connectors.custom.add-remote}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.connectors.add-dialog.refused, contains: 'The address starts with https://.'}}
+  backend:
+  - call: {name: connections.add, times: 0}
+- id: connectors.add-dialog.cancel
+  title: 'Connectors, settings.connectors.add-dialog.cancel: hover, press by pointer, focus, Enter and Space'
+  covers: {settings.connectors.add-dialog.cancel: [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/connectors/custom
+  - act: {click: settings.connectors.custom.add-remote}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: {role: TextInput, name: Address}}
+  - wait: {until: focused, target: {role: TextInput, name: Address}}
+  - key: cmd-a
+  - type: https://tools.example.test/mcp
+  - expect: {role: {target: settings.connectors.add-dialog.cancel, is: Button}, named: settings.connectors.add-dialog.cancel, enabled: settings.connectors.add-dialog.cancel}
+  - act: {hover: settings.connectors.add-dialog.cancel}
+  - act: {click: settings.connectors.add-dialog.cancel}
+  - wait: {until: idle}
+  - expect: {absent: settings.connectors.add-dialog}
+  - act: {click: settings.connectors.custom.add-remote}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {focus: settings.connectors.add-dialog.cancel}
+  - wait: {until: focused, target: settings.connectors.add-dialog.cancel}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {absent: settings.connectors.add-dialog}
+  - act: {click: settings.connectors.custom.add-remote}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {focus: settings.connectors.add-dialog.cancel}
+  - wait: {until: focused, target: settings.connectors.add-dialog.cancel}
+  - key: space
+  - wait: {until: idle}
+  - expect: {absent: settings.connectors.add-dialog}
+  backend:
+  - call: {name: connections.add, times: 0}
+- id: connectors.add-dialog.confirm
+  title: 'Connectors, settings.connectors.add-dialog.confirm: what it does on hover, press and type'
+  covers: {settings.connectors.add-dialog.confirm: [rest, hover, pressed]}
+  steps:
+  - open: settings/connectors/custom
+  - act: {click: settings.connectors.custom.add-remote}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: {role: TextInput, name: Address}}
+  - wait: {until: focused, target: {role: TextInput, name: Address}}
+  - key: cmd-a
+  - type: https://tools.example.test/mcp
+  - expect: {role: {target: settings.connectors.add-dialog.confirm, is: Button}, named: settings.connectors.add-dialog.confirm, enabled: settings.connectors.add-dialog.confirm}
+  - act: {hover: settings.connectors.add-dialog.confirm}
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {absent: settings.connectors.add-dialog}
+  backend:
+  - call: {name: connections.add, times: 1}
+- id: connectors.add-dialog.confirm@busy
+  title: 'Connectors: settings.connectors.add-dialog.confirm in state "busy"'
+  covers: {settings.connectors.add-dialog.confirm: [busy]}
+  steps:
+  - open: settings/connectors/custom
+  - act: {click: settings.connectors.custom.add-remote}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: {role: TextInput, name: Address}}
+  - wait: {until: focused, target: {role: TextInput, name: Address}}
+  - key: cmd-a
+  - type: https://tools.example.test/mcp
+  - fake: {hold: connections.add}
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {disabled: [settings.connectors.add-dialog.confirm, settings.connectors.add-dialog.cancel], present: settings.connectors.add-dialog}
+  - key: escape
+  - wait: {until: idle}
+  - expect: {present: settings.connectors.add-dialog}
+  - fake: {release: connections.add}
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+- id: connectors.connection.page
+  title: 'Connectors, settings.connectors.connection#page: open; every section is drawn'
+  covers: {settings.connectors.connection: [light]}
+  steps:
+  - open: {route: settings/connectors/connection, of: tracker}
+  - expect: {route: settings/connectors/connection, all_named: settings.window}
+  - expect: {text: {target: settings.connectors, contains: [Tracker, Status, Tools, Remove]}}
+  backend:
+  - engine_calls: reads
+- id: connectors.connection.loading
+  title: 'Connectors, settings.connectors.connection.loading: read only: check loading, known and unknown wording'
+  covers: {settings.connectors.connection.loading: [loading, known, unknown]}
+  blocked: 'Not here: a connection is opened from the list, so its page always has it.'
+- id: connectors.connection.status
+  title: 'Connectors, settings.connectors.connection.status: what it says'
+  covers: {settings.connectors.connection.status: [known]}
+  steps:
+  - open: {route: settings/connectors/connection, of: tracker}
+  - expect: {present: settings.connectors.connection.status}
+  - expect: {text: {target: settings.connectors.connection.status, contains: Connected}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: connectors.connection.status@error
+  title: 'Connectors: settings.connectors.connection.status in state "error"'
+  covers: {settings.connectors.connection.status: [rest]}
+  steps:
+  - open: {route: settings/connectors/connection, of: files}
+  - expect: {text: {target: settings.connectors.connection.status, contains: Failed}}
+  - expect: {text: {target: settings.connectors, contains: The server stopped.}}
+- id: connectors.connection.tools
+  title: 'Connectors, settings.connectors.connection.tools: what it says'
+  covers: {settings.connectors.connection.tools: [many]}
+  steps:
+  - open: {route: settings/connectors/connection, of: tracker}
+  - expect: {present: settings.connectors}
+  - expect: {text: {target: settings.connectors, contains: [Lists tasks., list_tasks, Adds a task., add_task]}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: connectors.connection.tools.loading
+  title: 'Connectors, settings.connectors.connection.tools.loading: read only: what it says'
+  covers: {settings.connectors.connection.tools.loading: [loading]}
+  steps:
+  - open: settings/general
+  - fake: {hold: connections.tools}
+  - open: {route: settings/connectors/connection, of: tracker}
+  - expect: {present: settings.connectors.connection.tools.loading}
+  - fake: {release: connections.tools}
+  - wait: {until: idle}
+  - expect: {absent: settings.connectors.connection.tools.loading}
+  - expect: {text: {target: settings.connectors, contains: Lists tasks.}}
+- id: connectors.connection.tools.error
+  title: 'Connectors, settings.connectors.connection.tools.error: shown when it applies'
+  covers: {settings.connectors.connection.tools.error: [drawn]}
+  steps:
+  - open: settings/general
+  - fake: {fail: connections.tools, with: The server did not answer.}
+  - open: {route: settings/connectors/connection, of: tracker}
+  - wait: {until: idle}
+  - expect: {present: settings.connectors.connection.tools.error}
+  - expect: {text: {target: settings.connectors, contains: The server did not answer.}}
+- id: connectors.connection.tools.empty
+  title: 'Connectors, settings.connectors.connection.tools.empty: read only: what it says'
+  covers: {settings.connectors.connection.tools.empty: [known]}
+  steps:
+  - open: {route: settings/connectors/connection, of: notes}
+  - expect: {present: settings.connectors.connection.tools.empty}
+  - expect: {text: {target: settings.connectors.connection.tools.empty, contains: No tools}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0

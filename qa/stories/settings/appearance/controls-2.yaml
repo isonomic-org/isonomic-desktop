@@ -1,0 +1,127 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: appearance
+stories:
+- id: appearance.flow.reset
+  title: 'Reset appearance: Confirm puts the mode back and leaves another page''s setting alone'
+  covers: {settings.appearance.reset-dialog: ['flow:reset']}
+  steps:
+  - open: settings/appearance
+  - act: {click: {role: Tab, name: Dark}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Dark}, store: {appearance.mode: dark}}
+  - open: settings/notifications
+  - act: {click: {role: Switch, name: Downloads finished or failed}}
+  - wait: {until: idle}
+  - open: settings/appearance
+  - act: {click: settings.appearance.reset.button}
+  - wait: {until: present, target: settings.appearance.reset-dialog}
+  - act: {click: settings.appearance.reset-dialog.confirm}
+  - wait: {until: absent, target: settings.appearance.reset-dialog}
+  - expect: {selected: {role: Tab, name: Match system}}
+  backend:
+  - store_lacks: [appearance.mode]
+  - store: {notify.downloads: false}
+- id: appearance.flow.text-size-every-page
+  title: 'The smallest and the largest text size on each of the 19 pages: no text is cut off and no control lies over another'
+  covers: {settings.appearance.text-size: ['flow:text-size-every-page']}
+  steps:
+  - window: {text_size: 13}
+  - open: settings/general
+  - expect: {no_cut_text: settings.general, no_overlap: settings.window}
+  - open: settings/appearance
+  - expect: {no_cut_text: settings.appearance, no_overlap: settings.window}
+  - open: settings/keyboard-shortcuts
+  - expect: {no_cut_text: settings.keyboard-shortcuts, no_overlap: settings.window}
+  - open: settings/notifications
+  - expect: {no_cut_text: settings.notifications, no_overlap: settings.window}
+  - open: settings/account
+  - expect: {no_cut_text: settings.account, no_overlap: settings.window}
+  - open: settings/devices
+  - expect: {no_cut_text: settings.devices, no_overlap: settings.window}
+  - open: settings/models
+  - expect: {no_cut_text: settings.models, no_overlap: settings.window}
+  - open: settings/compute
+  - expect: {no_cut_text: settings.compute, no_overlap: settings.window}
+  - open: settings/connectors
+  - expect: {no_cut_text: settings.connectors, no_overlap: settings.window}
+  - open: settings/memory
+  - expect: {no_cut_text: settings.memory, no_overlap: settings.window}
+  - open: settings/skills
+  - expect: {no_cut_text: settings.skills, no_overlap: settings.window}
+  - open: settings/dictionary
+  - expect: {no_cut_text: settings.dictionary, no_overlap: settings.window}
+  - open: settings/apps
+  - expect: {no_cut_text: settings.apps, no_overlap: settings.window}
+  - open: settings/privacy
+  - expect: {no_cut_text: settings.privacy, no_overlap: settings.window}
+  - open: settings/storage
+  - expect: {no_cut_text: settings.storage, no_overlap: settings.window}
+  - open: settings/backups
+  - expect: {no_cut_text: settings.backups, no_overlap: settings.window}
+  - open: settings/engine
+  - expect: {no_cut_text: settings.engine, no_overlap: settings.window}
+  - open: settings/advanced
+  - expect: {no_cut_text: settings.advanced, no_overlap: settings.window}
+  - open: settings/about
+  - expect: {no_cut_text: settings.about, no_overlap: settings.window}
+  - window: {text_size: 24}
+  - open: settings/general
+  - expect: {no_cut_text: settings.general, no_overlap: settings.window}
+  - open: settings/appearance
+  - expect: {no_cut_text: settings.appearance, no_overlap: settings.window}
+  - open: settings/keyboard-shortcuts
+  - expect: {no_cut_text: settings.keyboard-shortcuts, no_overlap: settings.window}
+  - open: settings/notifications
+  - expect: {no_cut_text: settings.notifications, no_overlap: settings.window}
+  - open: settings/account
+  - expect: {no_cut_text: settings.account, no_overlap: settings.window}
+  - open: settings/devices
+  - expect: {no_cut_text: settings.devices, no_overlap: settings.window}
+  - open: settings/models
+  - expect: {no_cut_text: settings.models, no_overlap: settings.window}
+  - open: settings/compute
+  - expect: {no_cut_text: settings.compute, no_overlap: settings.window}
+  - open: settings/connectors
+  - expect: {no_cut_text: settings.connectors, no_overlap: settings.window}
+  - open: settings/memory
+  - expect: {no_cut_text: settings.memory, no_overlap: settings.window}
+  - open: settings/skills
+  - expect: {no_cut_text: settings.skills, no_overlap: settings.window}
+  - open: settings/dictionary
+  - expect: {no_cut_text: settings.dictionary, no_overlap: settings.window}
+  - open: settings/apps
+  - expect: {no_cut_text: settings.apps, no_overlap: settings.window}
+  - open: settings/privacy
+  - expect: {no_cut_text: settings.privacy, no_overlap: settings.window}
+  - open: settings/storage
+  - expect: {no_cut_text: settings.storage, no_overlap: settings.window}
+  - open: settings/backups
+  - expect: {no_cut_text: settings.backups, no_overlap: settings.window}
+  - open: settings/engine
+  - expect: {no_cut_text: settings.engine, no_overlap: settings.window}
+  - open: settings/advanced
+  - expect: {no_cut_text: settings.advanced, no_overlap: settings.window}
+  - open: settings/about
+  - expect: {no_cut_text: settings.about, no_overlap: settings.window}
+- id: appearance.reset-dialog.starts-on-cancel
+  title: 'Appearance, settings.appearance.reset-dialog: opens with the focus on Cancel, as what it does cannot be undone'
+  covers: {settings.appearance.reset-dialog: [open]}
+  known: {why: 'A dialog opens with the focus on itself, so a question about losing something does not start on Cancel.', fails: 'focused: Button Some("Cancel") at'}
+  steps:
+  - open: settings/appearance
+  - act: {click: settings.appearance.reset.button}
+  - wait: {until: present, target: settings.appearance.reset-dialog}
+  - expect: {focused: settings.appearance.reset-dialog.cancel}
+- id: appearance.reset-dialog.gives-focus-back
+  title: 'Appearance, settings.appearance.reset-dialog: Escape gives the focus back to what opened it'
+  covers: {settings.appearance.reset-dialog: [escape]}
+  steps:
+  - open: settings/appearance
+  - act: {focus: settings.appearance.reset.button}
+  - key: space
+  - wait: {until: present, target: settings.appearance.reset-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.appearance.reset-dialog}
+  - expect: {focused: settings.appearance.reset.button}
