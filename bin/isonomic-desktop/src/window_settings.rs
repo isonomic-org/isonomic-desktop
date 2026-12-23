@@ -108,16 +108,19 @@ pub fn quit(
     };
     shell::lifecycle::show(cx);
     let quit = Rc::new(quit);
-    let _ = target.update(cx, |_, window, cx| {
-        confirm::open(
-            "quit-confirm".into(),
-            "Quit Isonomic?",
-            "Apps and tasks stop until you open Isonomic again.",
-            "Quit",
-            Rc::new(move |_, cx| quit(cx)),
-            window,
-            cx,
-        )
+    // A key or a command still holds the window while it is served.
+    cx.defer(move |cx| {
+        let _ = target.update(cx, |_, window, cx| {
+            confirm::open(
+                "quit-confirm".into(),
+                "Quit Isonomic?",
+                "Apps and tasks stop until you open Isonomic again.",
+                "Quit",
+                Rc::new(move |_, cx| quit(cx)),
+                window,
+                cx,
+            )
+        });
     });
 }
 

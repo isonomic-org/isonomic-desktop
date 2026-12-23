@@ -177,7 +177,9 @@ fn a_command_runs_once_the_box_is_away(cx: &mut TestAppContext) {
     let bell = Arc::clone(&rung);
     let window = h.window;
     cx.update(|cx| {
-        cx.on_action(move |_: &Ring, _| drop(bell.fetch_add(1, Ordering::SeqCst)));
+        cx.on_action(move |_: &Ring, _| {
+            bell.fetch_add(1, Ordering::SeqCst);
+        });
     });
     h.find(cx);
     h.keys(cx, "b e l l enter");

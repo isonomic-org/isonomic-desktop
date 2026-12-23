@@ -5,11 +5,12 @@
 //! between and close the tabs, and leave them alone while something else is
 //! in front; the search box and Settings open with theirs.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use futures::future::BoxFuture;
 use futures::stream::BoxStream;
-use isonomic_app::MemorySettings;
+use isonomic_app::{MemorySettings, SettingsStore as _};
 use isonomic_client::Live;
 use isonomic_testkit::TestEngine;
 use shell::apps::{lineup, AppHost, LINEUP};
@@ -25,6 +26,8 @@ use crate::parts::{
     bind_keys, commands, on_shell_keys, CLOSE_TAB_KEY, FIND_KEY, NEXT_TAB_KEY, PREVIOUS_TAB_KEY,
     SETTINGS_KEY,
 };
+use crate::window_settings::{self, QuitWindow};
+use crate::Quit;
 
 struct Idle;
 
@@ -183,6 +186,11 @@ fn a_model_install_keeps_the_keys_from_the_tabs(cx: &mut TestAppContext) {
 #[ui::test]
 fn the_search_box_opens_by_its_key_and_runs_the_windows_commands(cx: &mut TestAppContext) {
     let keys = Keys::new(cx);
+    // A drawer goes first, or the tab would stay.
+    cx.update_window(keys.window, |_, window, cx| {
+        window.open_drawer(cx, |drawer, _, _| drawer.title("Folders"));
+    })
+    .unwrap();
     keys.press(cx, FIND_KEY);
     for key in "c l o s e space t h e enter".split(' ') {
         keys.press(cx, key);
@@ -212,4 +220,29 @@ fn every_command_has_an_icon(_: &mut TestAppContext) {
             command.icon
         );
     }
+}
+
+#[ui::test]
+fn quit_asks_first_when_general_says_so(cx: &mut TestAppContext) {
+    let keys = Keys::new(cx);
+    let store = MemorySettings::default();
+    let asks = serde_json::json!({ "general.confirm_quit": true });
+    store.set(shell::settings::APP, shell::settings::KEY, asks);
+    let window = QuitWindow::default();
+    *window.borrow_mut() = Some(keys.window);
+    let quits = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&quits);
+    cx.update(|cx| {
+        cx.on_action(move |_: &Quit, cx| {
+            let count = Arc::clone(&count);
+            let quit = move |_: &mut ui::App| {
+                count.fetch_add(1, Ordering::SeqCst);
+            };
+            window_settings::quit(&store, &window, quit, cx)
+        });
+    });
+    keys.press(cx, QUIT_KEY);
+    let asked = cx.update_window(keys.window, |_, window, cx| window.has_active_dialog(cx));
+    assert!(asked.unwrap(), "no question was asked");
+    assert_eq!(quits.load(Ordering::SeqCst), 0);
 }

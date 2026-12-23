@@ -151,16 +151,19 @@ impl Shell {
             .parse()
             .ok()
             .and_then(|at: usize| finder.rows.into_iter().nth(at));
+        // An open drawer shows what belongs to the screen being left, and
+        // keeps the tabs' commands waiting.
+        if row.is_some() && window.has_active_drawer(cx) {
+            window.close_drawer(cx);
+        }
         match row {
             Some(Row::Tab(id)) => {
-                put_drawer_away(window, cx);
                 if let Some(index) = self.tabs.iter().position(|tab| tab.id == id) {
                     self.select(index, window, cx);
                     self.tabs[index].focus.focus(window, cx);
                 }
             }
             Some(Row::Page(key)) => {
-                put_drawer_away(window, cx);
                 self.show_settings_page(key, window, cx);
             }
             // As its key would, once this update is over.
@@ -169,12 +172,5 @@ impl Shell {
             }
             None => {}
         }
-    }
-}
-
-/// An open drawer shows what belongs to the screen being left.
-fn put_drawer_away(window: &mut Window, cx: &mut Context<Shell>) {
-    if window.has_active_drawer(cx) {
-        window.close_drawer(cx);
     }
 }
