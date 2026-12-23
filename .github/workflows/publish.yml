@@ -38,6 +38,8 @@ on:
 
 permissions:
   contents: read
+  # Reads whether the release environment needs a reviewer.
+  actions: read
   # The run reaches the store as itself.
   id-token: write
 

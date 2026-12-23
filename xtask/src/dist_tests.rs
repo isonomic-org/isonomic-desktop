@@ -28,6 +28,7 @@ fn the_manifest_says_what_the_download_is() {
         architectures: &["x86_64", "aarch64"],
         signed: "ad-hoc",
         notarized: false,
+        updates: None,
     };
     let text = manifest("0.0.1", "214", &download);
     let value: serde_json::Value = serde_json::from_str(&text).unwrap();
@@ -38,13 +39,43 @@ fn the_manifest_says_what_the_download_is() {
     assert_eq!(value["architectures"][1], "aarch64");
     assert_eq!(value["signed"], "ad-hoc");
     assert_eq!(value["notarized"], false);
+    assert_eq!(value["update_url"], "");
+    assert_eq!(value["update_key"], "");
 
+    let updates = Updates {
+        url: "https://updates.example/updates/stable.json".into(),
+        key: "ab".repeat(32),
+    };
+    download.updates = Some(&updates);
     download.signed = "developer-id";
     download.notarized = true;
     let text = manifest("0.0.1", "214", &download);
     let value: serde_json::Value = serde_json::from_str(&text).unwrap();
     assert_eq!(value["signed"], "developer-id");
     assert_eq!(value["notarized"], true);
+    assert_eq!(value["update_url"], updates.url.as_str());
+    assert_eq!(value["update_key"], updates.key.as_str());
+}
+
+#[test]
+fn update_settings_the_app_would_not_take_stop_the_release() {
+    let read = |url: &str, key: &str| Updates::read(Some(url.into()), Some(key.into()));
+    let url = "https://updates.example/updates/stable.json";
+    let key = "ab".repeat(32);
+    assert_eq!(Updates::read(None, None), Ok(None));
+    // An unset variable reaches the build empty.
+    assert_eq!(read("", ""), Ok(None));
+    let set = read(url, &key).unwrap().unwrap();
+    assert_eq!((set.url.as_str(), set.key.as_str()), (url, key.as_str()));
+    for (url, key) in [
+        (url, ""),
+        ("", &*key),
+        (url, "abcd"),
+        ("https://updates.example/", &key),
+        ("http://updates.example/updates/stable.json", &key),
+    ] {
+        assert!(read(url, key).is_err(), "{url} {key}");
+    }
 }
 
 #[test]
@@ -94,11 +125,14 @@ impl Steps for Recorded {
     fn disk_image(
         &mut self,
         _app: &Path,
-        _note: &Path,
+        note: Option<&Path>,
         _version: &str,
         dmg: &Path,
     ) -> Result<(), String> {
-        self.steps.push("disk image".into());
+        self.steps.push(match note {
+            Some(_) => "disk image with the note".into(),
+            None => "disk image".into(),
+        });
         std::fs::write(dmg, b"image").map_err(|e| e.to_string())
     }
 
@@ -130,7 +164,8 @@ impl Scratch {
                 sign,
                 version: "0.0.1",
                 build: "214",
-                note: &self.0.join("note.md"),
+                note: (!sign).then_some(&*self.0.join("note.md")),
+                updates: None,
                 out: &self.0.join("release"),
             },
         )
@@ -174,7 +209,8 @@ fn a_signed_release_signs_before_it_hashes() {
     assert_eq!(manifest["architectures"][0], "x86_64");
     let beside = std::fs::read_to_string(scratch.0.join("release/Isonomic-0.0.1-214.dmg.sha256"));
     assert_eq!(beside.unwrap(), format!("{hash}  Isonomic-0.0.1-214.dmg\n"));
-    assert!(scratch.0.join("release").join(FIRST_OPEN_NAME).is_file());
+    // macOS opens it like any other app: there is no note to read first.
+    assert!(!scratch.0.join("release").join(FIRST_OPEN_NAME).exists());
 }
 
 #[test]
@@ -197,7 +233,11 @@ fn an_unsigned_release_asks_for_no_certificate() {
     let scratch = Scratch::new("unsigned");
     let mut steps = Recorded::default();
     scratch.assemble(&mut steps, false).unwrap();
-    assert_eq!(steps.steps, ["bundle dry-run=true", "disk image"]);
+    assert_eq!(
+        steps.steps,
+        ["bundle dry-run=true", "disk image with the note"]
+    );
+    assert!(scratch.0.join("release").join(FIRST_OPEN_NAME).is_file());
     let manifest = scratch.manifest();
     assert_eq!(manifest["sha256"], sha256_hex(b"image").as_str());
     assert_eq!(manifest["signed"], "ad-hoc");

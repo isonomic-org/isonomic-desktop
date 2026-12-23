@@ -15,13 +15,16 @@
 # Where it runs
 # - packaging/ci/plan.sh says whether a run builds and on which machines:
 #   this repository's registered ones. Only the plan itself, a few seconds,
-#   runs on one of GitHub's.
+#   runs on one of GitHub's; with the variable ISONOMIC_MAC_MACHINE set to
+#   "hosted" the Mac download is built on one too, a fresh machine that is
+#   thrown away after the run, signing keychain included.
 #
 # What it builds
 # - macos: `cargo xtask release`. The universal app (Intel and Apple
 #   Silicon) with the engine and its services, in a disk image, with its
 #   SHA-256, a manifest and the first-open note.
-# - linux-x64, linux-arm64: packaging/ci/package.sh. The window, the engine
+# - linux-x64, linux-arm64, on a nightly and a tag, and by hand when the run
+#   ticks "linux": packaging/ci/package.sh. The window, the engine
 #   and the services the engine pins for that machine, as a .tar.gz with its
 #   SHA-256 and a manifest.
 # - windows-x64: the same script. The window only, as a .zip: the engine
@@ -68,6 +71,10 @@ on:
     - cron: "0 3 * * *"
   workflow_dispatch:
     inputs:
+      linux:
+        description: Also build the Linux downloads
+        type: boolean
+        default: false
       windows:
         description: Also build the Windows download
         type: boolean
@@ -124,7 +131,9 @@ jobs:
           ISONOMIC_RELEASE_REF_TYPE: ${{ github.ref_type }}
           ISONOMIC_RELEASE_REF_NAME: ${{ github.ref_name }}
           ISONOMIC_NIGHTLY: ${{ vars.ISONOMIC_NIGHTLY }}
+          ISONOMIC_RELEASE_LINUX: ${{ inputs.linux }}
           ISONOMIC_RELEASE_WINDOWS: ${{ inputs.windows }}
+          ISONOMIC_MAC_MACHINE: ${{ vars.ISONOMIC_MAC_MACHINE }}
         run: packaging/ci/plan.sh >> "$GITHUB_OUTPUT"
 
   macos:
@@ -205,7 +214,7 @@ jobs:
   package:
     name: ${{ matrix.machine.name }}
     needs: plan
-    if: needs.plan.outputs.run == 'true'
+    if: needs.plan.outputs.run == 'true' && needs.plan.outputs.machines != '[]'
     runs-on: ${{ matrix.machine.labels }}
     timeout-minutes: 120
     strategy:
