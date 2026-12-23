@@ -32,9 +32,32 @@ fn each(with: &Value) -> Vec<Value> {
     }
 }
 
+/// The checks that take a list and hold of each thing in it alone.
+const EACH: &[&str] = &[
+    "present",
+    "absent",
+    "text",
+    "named",
+    "disabled",
+    "enabled",
+    "on",
+    "off",
+    "selected",
+    "unselected",
+    "expanded",
+    "focused",
+];
+
 fn one(run: &mut Run, check: &str, with: &Value) -> Result<(), String> {
     if behind::CHECKS.contains(&check) {
         return behind::check(run, check, with);
+    }
+    // One at a time in the app: what comes into view for the second may
+    // take the first out of it.
+    if let (Some(_), true, Value::Array(list)) = (&run.world.real, EACH.contains(&check), with) {
+        if list.len() > 1 {
+            return list.iter().try_for_each(|with| one(run, check, with));
+        }
     }
     // Everything the check names is looked for where it stands on the page.
     let mut tree = run.world.tree()?;

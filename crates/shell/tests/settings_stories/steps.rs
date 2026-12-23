@@ -230,6 +230,9 @@ impl Run {
         }
         let target = Target::parse(&with["target"])?;
         let named = target.words();
+        if until == "absent" && target.text.is_some() && self.world.real.is_some() {
+            self.unchecked.push(format!("that {named} is nowhere"));
+        }
         let value = with["value"].as_str().map(str::to_string);
         let met = move |tree: &Tree| match until {
             "present" if tree.present(&target) => Ok(()),
