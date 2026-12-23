@@ -31,12 +31,15 @@ pub const ASK_AGAIN: Duration = Duration::from_secs(1);
 pub const TITLE: &str = "Isonomic";
 
 /// The size to open at: the one last kept, else the design's
-/// ([`tokens::window_size`], 1440 × 900), never larger than `screen`.
+/// ([`tokens::window_size`], 1440 × 900), never smaller than
+/// [`tokens::window_minimum`] and never larger than `screen`.
 pub fn opening_size(
     remembered: Option<Size<Pixels>>,
     screen: Option<Size<Pixels>>,
 ) -> Size<Pixels> {
-    let wanted = remembered.unwrap_or_else(tokens::window_size);
+    let wanted = remembered
+        .unwrap_or_else(tokens::window_size)
+        .max(&tokens::window_minimum());
     match screen {
         Some(fit) => size(wanted.width.min(fit.width), wanted.height.min(fit.height)),
         None => wanted,
@@ -53,6 +56,7 @@ pub fn window_options(cx: &App, remembered: Option<Size<Pixels>>) -> WindowOptio
             opening_size(remembered, screen),
             cx,
         ))),
+        window_min_size: Some(tokens::window_minimum()),
         titlebar: Some(TitlebarOptions {
             title: Some(TITLE.into()),
             ..Default::default()
@@ -178,5 +182,10 @@ mod tests {
         assert_eq!(opening_size(kept, mac13), size(px(1200.), px(800.)));
         let big = Some(size(px(2400.), px(1400.)));
         assert_eq!(opening_size(big, mac13), size(px(1440.), px(875.)));
+        // Kept by a build whose window could be made smaller.
+        let small = Some(size(px(300.), px(900.)));
+        assert_eq!(opening_size(small, mac13), size(px(720.), px(875.)));
+        let screen = Some(size(px(640.), px(480.)));
+        assert_eq!(opening_size(None, screen), size(px(640.), px(480.)));
     }
 }
