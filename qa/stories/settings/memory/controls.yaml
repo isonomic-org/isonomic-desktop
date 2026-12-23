@@ -148,7 +148,7 @@ stories:
   - store_writes: 0
 - id: memory.figures
   title: 'Memory, settings.memory.figures: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.memory.figures: [unknown]}
+  covers: {settings.memory.figures: [disabled]}
   tags: [not-available]
   steps:
   - open: settings/memory

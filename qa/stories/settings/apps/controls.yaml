@@ -147,7 +147,7 @@ stories:
   - expect: {route: settings/privacy/app}
 - id: apps.app.storage
   title: 'Apps, settings.apps.app.storage: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.apps.app.storage: [unknown]}
+  covers: {settings.apps.app.storage: [disabled]}
   tags: [not-available]
   steps:
   - open: {route: settings/apps/app, of: com.isonomic.chat}

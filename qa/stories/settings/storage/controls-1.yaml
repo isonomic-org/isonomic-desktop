@@ -22,7 +22,7 @@ stories:
   blocked: 'Not here: the disk is read before the first frame can be looked at.'
 - id: storage.isonomic-share
   title: 'Capsule & storage, settings.storage.isonomic-share: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.storage.isonomic-share: [unknown]}
+  covers: {settings.storage.isonomic-share: [disabled]}
   tags: [not-available]
   steps:
   - open: settings/storage
@@ -73,7 +73,7 @@ stories:
   - expect: {text: {target: settings.storage.models, contains: No models installed}}
 - id: storage.what-takes-space
   title: 'Capsule & storage, settings.storage.what-takes-space: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.storage.what-takes-space: [unknown]}
+  covers: {settings.storage.what-takes-space: [disabled]}
   tags: [not-available]
   steps:
   - open: settings/storage
@@ -139,7 +139,7 @@ stories:
   - store_writes: 0
 - id: storage.models-folder
   title: 'Capsule & storage, settings.storage.models-folder: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.storage.models-folder: [unknown]}
+  covers: {settings.storage.models-folder: [disabled]}
   tags: [not-available]
   steps:
   - open: settings/storage

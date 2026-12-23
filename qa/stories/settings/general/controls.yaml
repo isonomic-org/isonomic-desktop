@@ -81,7 +81,7 @@ stories:
   - expect: {absent: {role: Menu}, store_writes: 0}
 - id: general.files-folder
   title: 'General, settings.general.files-folder: off, says "Not available yet"; its reason shows on hover; pressing it does nothing'
-  covers: {settings.general.files-folder: [unknown]}
+  covers: {settings.general.files-folder: [disabled]}
   tags: [not-available]
   steps:
   - open: settings/general

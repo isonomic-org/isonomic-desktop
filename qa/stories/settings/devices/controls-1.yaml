@@ -35,7 +35,7 @@ stories:
   - store_writes: 0
 - id: devices.fingerprint
   title: 'Devices & sync, settings.devices.fingerprint: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.devices.fingerprint: [unknown]}
+  covers: {settings.devices.fingerprint: [disabled]}
   tags: [not-available]
   steps:
   - open: settings/devices
@@ -63,7 +63,7 @@ stories:
   - store_writes: 0
 - id: devices.key-store
   title: 'Devices & sync, settings.devices.key-store: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.devices.key-store: [unknown]}
+  covers: {settings.devices.key-store: [disabled]}
   tags: [not-available]
   steps:
   - open: settings/devices

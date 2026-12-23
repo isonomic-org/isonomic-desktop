@@ -158,7 +158,7 @@ stories:
   - expect: {route: settings/account}
 - id: backups.status
   title: 'Backups, settings.backups.status: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.backups.status: [unknown]}
+  covers: {settings.backups.status: [disabled]}
   tags: [not-available]
   steps:
   - open: settings/backups

@@ -219,7 +219,7 @@ stories:
   - store_writes: 0
 - id: models.folder
   title: 'Models, settings.models.folder: off, says "Not available yet"; its reason shows on hover; pressing it does nothing'
-  covers: {settings.models.folder: [unknown]}
+  covers: {settings.models.folder: [disabled]}
   tags: [not-available]
   steps:
   - open: settings/models

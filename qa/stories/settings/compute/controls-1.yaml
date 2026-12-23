@@ -222,7 +222,7 @@ stories:
   - expect: {route: settings/devices}
 - id: compute.meters
   title: 'Compute, settings.compute.meters: read only: what it says'
-  covers: {settings.compute.meters: [unknown]}
+  covers: {settings.compute.meters: [disabled]}
   tags: [not-available]
   steps:
   - open: settings/compute
