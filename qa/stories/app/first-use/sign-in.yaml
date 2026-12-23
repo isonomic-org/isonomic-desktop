@@ -29,12 +29,17 @@ stories:
   - open: first-use/sign-in
   - tab_through: {in: onboarding-sign-in, from: onboarding-wallet}
 - id: sign-in.email-only
-  title: Where only an email signs in, no wallet is offered
-  covers: {onboarding-ways: [email-only], onboarding-wallet: [absent]}
-  given: {account: {offers_wallet: false}}
+  title: Where only an email signs in, the wallet is off and says so
+  covers: {onboarding-ways: [email-only], onboarding-wallet: [disabled]}
+  given: {account: {wallet: none}}
   steps:
   - open: first-use/sign-in
-  - expect: {absent: onboarding-wallet, present: [onboarding-email, onboarding-local]}
+  - expect:
+      present: {text: Connecting a wallet is not available yet. Use your email for now.}
+      disabled: onboarding-wallet
+      enabled: [onboarding-email, onboarding-local]
+      no_cut_text: onboarding-sign-in
+      no_overlap: onboarding-sign-in
 - id: sign-in.not-offered
   title: A build that cannot sign in says so and carries on without an account
   covers: {onboarding-no-sign-in: [known], onboarding-ways: [local-only]}

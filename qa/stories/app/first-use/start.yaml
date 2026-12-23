@@ -90,9 +90,23 @@ stories:
   steps:
   - open: first-use/terms
   - scroll_through: onboarding-disclosure
+- id: first-use.recover.signs-in
+  title: Where signing in is offered, recovering is signing in, by way of the terms
+  covers: {onboarding-recover-link: [pressed]}
+  steps:
+  - open: first-use
+  - act: {click: onboarding-recover-link}
+  - play_out: null
+  - expect: {present: onboarding-terms, absent: recover}
+  - act: {click: onboarding-accept}
+  - play_out: null
+  - expect: {present: [onboarding-sign-in, onboarding-wallet, onboarding-email]}
+  backend:
+  - call: {name: setup.restore_kit, times: 0}
 - id: first-use.recover
   title: Recovering opens its card, and Back closes it
   covers: {recover: [open], recover-choose: [rest], recover-words: [empty], recover-count: ['0'], recover-restore: [disabled], recover-back: [pressed]}
+  given: {account: null}
   steps:
   - open: first-use
   - act: {click: onboarding-recover-link}
@@ -112,6 +126,7 @@ stories:
 - id: first-use.recover.words
   title: The card counts the words, and needs the kit file as well
   covers: {recover-words: [filled], recover-count: [some, '24']}
+  given: {account: null}
   steps:
   - open: first-use
   - act: {click: onboarding-recover-link}
@@ -123,7 +138,7 @@ stories:
 - id: first-use.recover.whole
   title: A kit file and its 24 words bring the ID back, and the terms come next
   covers: {recover-choose: [pressed], recover-kit: [chosen], recover-restore: [enabled, pressed], recover-note: [restored], recover-no-kit-yet: [known], recover-continue: [pressed]}
-  given: {system: true, files: {kit.json: '{"kit": "made for these stories"}'}}
+  given: {account: null, system: true, files: {kit.json: '{"kit": "made for these stories"}'}}
   steps:
   - open: first-use
   - act: {click: onboarding-recover-link}
@@ -143,7 +158,7 @@ stories:
 - id: first-use.recover.refused
   title: A kit the engine refuses is said in its words, and can be tried again
   covers: {recover-trouble: [refused]}
-  given: {system: true, files: {kit.json: '{"kit": "made for these stories"}'}}
+  given: {account: null, system: true, files: {kit.json: '{"kit": "made for these stories"}'}}
   steps:
   - open: first-use
   - fake: {fail: setup.restore_kit, with: These words are not this kit's.}
@@ -160,7 +175,7 @@ stories:
 - id: first-use.recover.not-a-kit
   title: A file that is no kit says so, and cancelling the picker changes nothing
   covers: {recover-kit: [none], recover-trouble: [bad-file]}
-  given: {system: true, files: {empty.json: ''}}
+  given: {account: null, system: true, files: {empty.json: ''}}
   steps:
   - open: first-use
   - act: {click: onboarding-recover-link}

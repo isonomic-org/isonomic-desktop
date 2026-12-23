@@ -56,18 +56,11 @@ fn wallet(name: &str) -> Result<WalletStatus, String> {
 impl Account {
     /// The service as a fixture's `account` writes it: `signed_in` is
     /// `email`, `wallet` or absent, with `chain`, `wallet` (the answers a
-    /// wallet gives), `computers`, `linked_wallet` for an email account
-    /// that a wallet also signs in to, and `offers_wallet: false` where
-    /// only an email signs in.
+    /// wallet gives, or `none` where no wallet is offered), `computers`,
+    /// and `linked_wallet` for an email account that a wallet also signs in
+    /// to.
     pub fn new(has: &Value) -> Result<Arc<Self>, String> {
-        let known = [
-            "signed_in",
-            "chain",
-            "wallet",
-            "computers",
-            "linked_wallet",
-            "offers_wallet",
-        ];
+        let known = ["signed_in", "chain", "wallet", "computers", "linked_wallet"];
         only(has, "account", &known)?;
         let stands = chain(has["chain"].as_str().unwrap_or("not-on-the-chain-yet"))?;
         let inner = match has["signed_in"].as_str() {
@@ -83,10 +76,6 @@ impl Account {
             .filter_map(Value::as_str)
             .map(wallet)
             .collect::<Result<_, _>>()?;
-        let inner = match has["offers_wallet"].as_bool() {
-            Some(false) => inner.without_wallet(),
-            _ => inner,
-        };
         let computers = has["computers"].as_array().map(|list| {
             list.iter()
                 .map(|one| AccountComputer {
@@ -102,7 +91,10 @@ impl Account {
         });
         Ok(Arc::new(Self {
             script: Script::default(),
-            inner: Arc::new(inner.wallet_answers(answers)),
+            inner: Arc::new(match has["wallet"].as_str() {
+                Some("none") => inner.without_wallet(),
+                _ => inner.wallet_answers(answers),
+            }),
             computers: Mutex::new(computers),
             linked: Mutex::new(has["linked_wallet"].as_str().map(str::to_string)),
         }))
@@ -201,12 +193,20 @@ impl AccountPort for Account {
         self.call("account.email_remove", Value::Null, |a| a.email_remove())
     }
 
-    fn wallet_begin(&self) -> Answer<String> {
+    fn wallet_begin(&self) -> Answer<WebPage> {
         self.call("account.wallet_begin", Value::Null, |a| a.wallet_begin())
     }
 
-    fn wallet_status(&self) -> Answer<WalletStatus> {
-        self.call("account.wallet_status", Value::Null, |a| a.wallet_status())
+    fn wallet_cancel(&self, id: String) -> Answer<()> {
+        self.call("account.wallet_cancel", Value::Null, |a| {
+            a.wallet_cancel(id)
+        })
+    }
+
+    fn wallet_status(&self, id: String) -> Answer<WalletStatus> {
+        self.call("account.wallet_status", Value::Null, |a| {
+            a.wallet_status(id)
+        })
     }
 
     fn wallet_unlink(&self) -> Answer<()> {

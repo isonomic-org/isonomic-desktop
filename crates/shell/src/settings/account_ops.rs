@@ -23,6 +23,7 @@ impl Settings {
     /// Answer account questions through `port`: the scripted one in tests.
     pub fn set_account_port(&mut self, port: Arc<dyn AccountPort>, cx: &mut Context<Self>) {
         self.account.sign_in = port.available();
+        self.account.by_wallet = port.offers_wallet();
         self.account_port = port;
         self.load_account(cx);
     }
@@ -232,10 +233,9 @@ impl Settings {
             account.restore = None;
         }
         account.email = None;
-        account.wallet = None;
         account.sign_out = None;
         self.email_tick = None;
-        self.wallet_poll = None;
+        self.forget_wallet(cx);
         cx.notify();
     }
 

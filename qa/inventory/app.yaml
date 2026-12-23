@@ -15,7 +15,7 @@ screens:
       - {id: onboarding, kind: screen, status: built, states: [settled, whole-flow]}
       - {id: onboarding-title, kind: value, status: built, states: [known]}
       - {id: onboarding-new-account, kind: pressable, status: built, states: [rest, named, focused]}
-      - {id: onboarding-recover-link, kind: pressable, status: built, states: [rest, named]}
+      - {id: onboarding-recover-link, kind: pressable, status: built, states: [rest, named, pressed]}
       - {id: onboarding-laptop, kind: value, status: built, states: [settled]}
       - {id: onboarding-terms, kind: screen, status: built, states: [open]}
       - {id: onboarding-stepper, kind: value, status: built, states: [step-1, step-2]}
@@ -37,7 +37,7 @@ screens:
     controls:
       - {id: onboarding-sign-in, kind: screen, status: built, states: [open]}
       - {id: onboarding-ways, kind: value, status: built, states: [wallet-and-email, email-only, local-only, refused, unread]}
-      - {id: onboarding-wallet, kind: pressable, status: built, states: [rest, focused, absent, pressed]}
+      - {id: onboarding-wallet, kind: pressable, status: built, states: [rest, focused, disabled, pressed]}
       - {id: onboarding-email, kind: pressable, status: built, states: [rest, focused, pressed]}
       - {id: onboarding-local, kind: pressable, status: built, states: [rest, focused, after-trouble, disabled, pressed, refused]}
       - {id: onboarding-sign-in-note, kind: banner, status: built, states: [known]}

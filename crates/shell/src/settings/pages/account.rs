@@ -32,7 +32,7 @@ use ui::extra::common::Tone;
 use ui::extra::status_badge::StatusBadge;
 use ui::{App, Context, IntoElement as _, ParentElement as _, SharedString, Styled as _, Window};
 
-use super::super::account_port::NO_SIGN_IN;
+use super::super::account_port::{NO_SIGN_IN, NO_WALLET};
 use super::super::account_sign_in::{DISPLAY_NAME, PICTURE};
 use super::super::data::Loaded;
 use super::super::dialogs::account::{self, Which};
@@ -138,9 +138,14 @@ impl Settings {
     }
 }
 
-/// Under the note about passwords.
+/// Under the note about passwords, without an account: only the kit
+/// carries this computer's ID.
+pub const NO_PASSWORD_LOCAL: &str =
+    "There is no password. Without an account, only your recovery kit brings this ID to another computer. If you lose this computer and the kit, the ID cannot be recovered.";
+
+/// The same, signed in.
 pub const NO_PASSWORD: &str =
-    "There is no password. If you lose every computer and the kit, the account cannot be recovered.";
+    "There is no password. On a new computer, the email or the wallet you sign in with finds your account.";
 
 /// The rows of the section `title`, or `None` when it is not this page's.
 /// A section with no rows in the current state is left out.
@@ -217,9 +222,14 @@ fn sign_in(inputs: &PageInputs) -> SettingItem {
         inputs,
         "sign-in.wallet",
         "Connect a wallet",
-        usable,
+        usable && inputs.account.by_wallet,
         Which::Wallet,
     );
+    let note = match (usable, inputs.account.by_wallet) {
+        (false, _) => Some(NO_SIGN_IN),
+        (true, false) => Some(NO_WALLET),
+        (true, true) => None,
+    };
     SettingItem::render(move |_, _, _| {
         let mut card = v_flex()
             .w_full()
@@ -231,10 +241,10 @@ fn sign_in(inputs: &PageInputs) -> SettingItem {
                 "An account adds the same identity on your other computers, \
                  and a way back in if this one is lost.",
             ));
-        if !usable {
+        if let Some(note) = note {
             card = card.child(states::findable(
                 ids::control(PAGE, "sign-in.note"),
-                ui::div().child(NO_SIGN_IN),
+                ui::div().child(note),
             ));
         }
         states::findable(ids::control(PAGE, "sign-in"), card)
@@ -356,10 +366,14 @@ fn recovery_kit(inputs: &PageInputs) -> Vec<SettingItem> {
         usable,
         Which::Restore,
     );
-    let note = SettingItem::render(|_, _, _| {
+    let says = match inputs.account.signed_in() {
+        Some(_) => NO_PASSWORD,
+        None => NO_PASSWORD_LOCAL,
+    };
+    let note = SettingItem::render(move |_, _, _| {
         states::findable(
             ids::control(PAGE, "no-password-note"),
-            Alert::info("alert", NO_PASSWORD),
+            Alert::info("alert", says),
         )
     })
     .keywords(["password", "Recovery kit", "Account"]);

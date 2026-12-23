@@ -29,13 +29,9 @@ use super::calls::{NO_ANSWER, WAIT};
 use super::rewind::Land;
 use super::stage::{self, Display, Drawn};
 use super::{Onboarding, FRAME};
-use crate::settings::account_port::{AccountInfo, SignInWith, WebPage};
+use crate::settings::account_port::{AccountInfo, SignInWith, WebPage, BAD_PAGE};
 
 static CARD: &[u8] = include_bytes!("../../../../assets/onboarding/id-card-black.glb");
-
-/// What is said when the page to open is not one of ours to open.
-const BAD_PAGE: &str =
-    "The sign-in page has an address Isonomic won\u{2019}t open. Try again later.";
 
 pub struct IdCard {
     model: Model,
@@ -125,13 +121,14 @@ impl Onboarding {
     /// Can a way to sign in be started now?
     pub(super) fn may_sign_in(&self) -> bool {
         let busy = self.waiting.is_some() || self.staying || self.signed_in.is_some();
-        self.choosing() && !busy && self.accounts.available()
+        self.choosing() && !busy && !self.reading && self.accounts.available()
     }
 
     /// Sign in on our web page ("Connect wallet"): open it in the browser,
     /// and go on once the engine says the person is done there.
     pub fn sign_in(&mut self, with: SignInWith, cx: &mut Context<Self>) {
-        if !self.may_sign_in() || self.email.is_some() {
+        let offered = with != SignInWith::Wallet || self.accounts.offers_wallet();
+        if !self.may_sign_in() || !offered || self.email.is_some() {
             return;
         }
         self.waiting = Some(Waiting { with, page: None });
