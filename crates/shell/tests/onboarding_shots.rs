@@ -256,7 +256,7 @@ fn main() {
     shots.keys("000000");
     shots.shot("sign-in-email-wrong-code");
     if std::env::var_os("ONBOARDING_SHOTS_LOCAL").is_some() {
-        shots.act(|view, cx| view.close_email(cx));
+        shots.act(|view, cx| view.cancel_email(cx));
         shots.act(|view, cx| view.stay_local(cx));
     } else {
         shots.keys("123456");

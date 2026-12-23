@@ -120,8 +120,10 @@ fn an_email_and_its_code_sign_in_without_leaving_the_window(cx: &mut TestAppCont
     run.keys(cx, "person");
     run.click(cx, "onboarding-email-continue");
     assert_eq!(run.made("email_begin"), 0);
+    // Enter does what Continue does.
     run.keys(cx, "@example.com");
-    run.click(cx, "onboarding-email-continue");
+    cx.simulate_keystrokes(run.window, "enter");
+    cx.run_until_parked();
     assert_eq!(run.made("email_begin"), 1);
 
     // The boxes have the focus: the last digit checks the code.
@@ -190,22 +192,35 @@ fn another_address_can_be_used_after_a_code_was_sent(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
-fn a_cancel_too_late_says_that_this_mac_is_signed_in(cx: &mut TestAppContext) {
-    let accounts = Scripted::default().email_waits();
-    let run = Run::over(accounts, cx);
-    run.click(cx, "onboarding-email");
-    run.keys(cx, PERSON);
-    run.click(cx, "onboarding-email-continue");
-    run.accounts.email_answers();
-    cx.run_until_parked();
+fn a_code_being_checked_is_not_left_behind(cx: &mut TestAppContext) {
+    let run = Run::sent(Scripted::default(), PERSON, cx);
     run.accounts.hold_email();
     run.keys(cx, "123456");
+    // It may sign this Mac in, so there is no way round its answer.
     run.click(cx, "onboarding-email-cancel");
+    run.click(cx, "onboarding-email-different");
+    run.click(cx, "onboarding-previous");
+    assert!(run.shown(cx, "onboarding-email-code"));
     run.accounts.email_answers();
     cx.run_until_parked();
-    assert!(run.shown(cx, "onboarding-signed-in"));
-    assert!(!run.shown(cx, "onboarding-created"));
-    run.click(cx, "onboarding-carry-on");
+    assert!(run.created(cx));
+    assert_eq!(run.id(cx).as_deref(), Some(TEST_ADDRESS));
+}
+
+#[ui::test]
+fn an_account_that_cannot_be_read_is_not_taken_for_staying_local(cx: &mut TestAppContext) {
+    let run = Run::sent(Scripted::default(), PERSON, cx);
+    run.accounts.unreadable(true);
+    run.keys(cx, "123456");
+    let said = run.view.read_with(cx, |view, _| view.trouble()).unwrap();
+    assert!(said.contains("signed in"), "{said}");
+    run.click(cx, "onboarding-local");
+    assert!(!run.sample.calls().contains(&"create_account".to_owned()));
+
+    // Trying again reads it, and asks for no other code.
+    run.accounts.unreadable(false);
+    run.click(cx, "onboarding-email");
+    assert_eq!(run.made("email_begin"), 1);
     assert!(run.created(cx));
     assert_eq!(run.id(cx).as_deref(), Some(TEST_ADDRESS));
 }

@@ -41,6 +41,8 @@ struct State {
     calls: Vec<String>,
     /// Only an email signs in.
     no_wallet: bool,
+    /// The account can't be read.
+    unreadable: bool,
     /// Who waits for the email calls' answers, while those are held.
     email_held: Option<Vec<oneshot::Sender<()>>>,
     /// The web attempts so far; whether they wait to be answered; the page
@@ -83,6 +85,11 @@ impl Scripted {
     pub fn without_wallet(self) -> Self {
         self.state.lock().unwrap().no_wallet = true;
         self
+    }
+
+    /// Reading the account fails, or works again.
+    pub fn unreadable(&self, unreadable: bool) {
+        self.state.lock().unwrap().unreadable = unreadable;
     }
 
     /// The email calls answer only at `email_answers`. What they do is done
@@ -197,7 +204,10 @@ impl AccountPort for Scripted {
     }
 
     fn get(&self) -> Answer<Option<AccountInfo>> {
-        self.answer("get", |state| Ok(state.account.clone()))
+        self.answer("get", |state| match state.unreadable {
+            true => Err("The engine did not answer.".into()),
+            false => Ok(state.account.clone()),
+        })
     }
 
     fn devices(&self) -> Answer<Vec<AccountComputer>> {

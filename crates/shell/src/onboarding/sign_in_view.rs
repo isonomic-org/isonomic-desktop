@@ -107,7 +107,7 @@ impl Onboarding {
             .disabled(!offered)
             .on_click(cx.listener(|view, _, window, cx| view.start_email(window, cx)));
         let local = outlined("onboarding-local", words::LOCAL.2, None)
-            .disabled(self.staying)
+            .disabled(self.staying || self.unread)
             .on_click(cx.listener(|view, _, _, cx| view.stay_local(cx)));
         card()
             .id("onboarding-ways")

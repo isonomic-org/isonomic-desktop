@@ -266,7 +266,7 @@ impl Onboarding {
     /// "Stay local": this Mac's own Isonomic ID, and no account.
     pub fn stay_local(&mut self, cx: &mut Context<Self>) {
         let busy = self.waiting.is_some() || self.email.is_some() || self.signed_in.is_some();
-        if !self.choosing() || busy {
+        if !self.choosing() || busy || self.unread {
             return;
         }
         if std::mem::replace(&mut self.staying, true) {
@@ -295,7 +295,7 @@ impl Onboarding {
 
     /// This Mac may be signed in already, from an onboarding that was
     /// closed before its end: then the fourth screen says so.
-    pub(super) fn find_account(&mut self, cx: &mut Context<Self>) {
+    fn find_account(&mut self, cx: &mut Context<Self>) {
         if !self.accounts.available() || self.signed_in.is_some() {
             return;
         }
@@ -396,7 +396,8 @@ impl Onboarding {
     /// terms are as they were before they were accepted. A sign-in still
     /// open in the browser is cancelled.
     pub fn previous_step(&mut self, cx: &mut Context<Self>) {
-        if self.staying || self.flow.is_some() || self.rewinding().is_some() {
+        if self.staying || self.checking_code() || self.flow.is_some() || self.rewinding().is_some()
+        {
             return;
         }
         let (Some(started), Some(signed), Some(t)) =

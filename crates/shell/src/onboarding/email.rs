@@ -8,8 +8,8 @@
 //! address and the code can be tried again. Nothing typed here is logged.
 //!
 //! An answer that comes after Cancel, "Previous step" or "Use a different
-//! email" belongs to what was left behind and changes nothing on screen,
-//! except that a Mac that was signed in all the same is said to be.
+//! email" belongs to what was left behind and changes nothing on screen. A
+//! code being checked can't be left behind: it may sign this Mac in.
 
 use std::time::Instant;
 
@@ -20,8 +20,7 @@ use ui::extra::verification_code_field::{CodeEvent, VerificationCodeField};
 use ui::onboarding::sign_in as design;
 use ui::{
     div, px, AnyElement, AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _,
-    IntoElement as _, MouseButton, ParentElement as _, SharedString, Styled as _,
-    TestSupportExt as _, Window,
+    IntoElement as _, MouseButton, ParentElement as _, Styled as _, TestSupportExt as _, Window,
 };
 
 use super::flow_bodies::{card, held, outlined};
@@ -39,6 +38,8 @@ pub(super) struct Entry {
     address: Entity<InputState>,
     code: Entity<VerificationCodeField>,
     flow: EmailFlow,
+    /// What is busy is sending another code, not checking one.
+    resending: bool,
 }
 
 impl Onboarding {
@@ -47,9 +48,10 @@ impl Onboarding {
         if !self.may_sign_in() || self.email.is_some() {
             return;
         }
-        // A Mac signed in a moment too late for Cancel says so instead.
-        self.find_account(cx);
         self.trouble = None;
+        if self.unread {
+            return self.read_account(cx);
+        }
         let address = cx.new(|cx| InputState::new(window, cx).placeholder("name@example.com"));
         cx.subscribe_in(
             &address,
@@ -73,6 +75,7 @@ impl Onboarding {
                 last_sent: self.code_sent,
                 ..EmailFlow::default()
             },
+            resending: false,
         });
         self.email_ask += 1;
         self.count_down(cx);
@@ -95,16 +98,26 @@ impl Onboarding {
         code
     }
 
-    /// "Cancel", and leaving the screen: the ways on are offered again.
-    pub fn close_email(&mut self, cx: &mut Context<Self>) {
+    /// Leave the email: the ways on are offered again.
+    pub(super) fn close_email(&mut self, cx: &mut Context<Self>) {
         self.email_ask += 1;
         if self.email.take().is_some() {
             cx.notify();
         }
     }
 
+    /// "Cancel".
+    pub fn cancel_email(&mut self, cx: &mut Context<Self>) {
+        if !self.checking_code() {
+            self.close_email(cx);
+        }
+    }
+
     /// "Use a different email": back to the address, which stays typed.
-    pub fn different_email(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn different_email(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.checking_code() {
+            return;
+        }
         self.email_ask += 1;
         // The digits typed for the address left behind go with their field.
         let code = Self::code_field(window, cx);
@@ -113,7 +126,6 @@ impl Onboarding {
             entry.flow.busy = false;
             entry.flow.sent = None;
             entry.flow.error = None;
-            entry.flow.code_error = None;
             window.focus(&entry.address.focus_handle(cx), cx);
             cx.notify();
         }
@@ -137,6 +149,7 @@ impl Onboarding {
         flow.email.clone_from(&address);
         flow.busy = true;
         flow.error = None;
+        entry.resending = flow.sent.is_some();
         let sending = self.accounts.email_begin(address);
         let ask = self.email_ask;
         cx.spawn_in(window, async move |view, cx| {
@@ -150,20 +163,22 @@ impl Onboarding {
                     }
                     view.count_down(cx);
                 }
+                // Digits typed meanwhile were for the code before: a new field.
+                let code = Self::code_field(window, cx);
                 let Some(entry) = view.email.as_mut().filter(|_| view.email_ask == ask) else {
                     return;
                 };
                 entry.flow.busy = false;
+                entry.resending = false;
+                if entry.flow.sent.is_some() || sent.is_ok() {
+                    window.focus(&code.focus_handle(cx), cx);
+                    entry.code = code;
+                }
                 match sent {
-                    Ok(()) => {
-                        entry.flow.sent = now;
-                        entry.flow.code_error = None;
-                        let code = entry.code.clone();
-                        code.update(cx, |code, cx| code.set_error(None, cx));
-                        window.focus(&code.focus_handle(cx), cx);
-                    }
+                    Ok(()) => entry.flow.sent = now,
                     Err(why) => entry.flow.error = Some(why),
                 }
+                view.count_down(cx);
                 cx.notify();
             });
         })
@@ -201,43 +216,49 @@ impl Onboarding {
             return;
         }
         entry.flow.busy = true;
-        entry.flow.code_error = None;
         let field = entry.code.clone();
         field.update(cx, |field, cx| field.set_checking(true, cx));
         let checking = self.accounts.email_verify(entry.flow.email.clone(), code);
-        let accounts = self.accounts.clone();
         let ask = self.email_ask;
         cx.spawn(async move |view, cx| {
-            let signed_in = match checking.await {
-                Ok(_) => match accounts.get().await {
-                    Ok(Some(account)) => Ok(account),
-                    Ok(None) => Err(words::NOT_READ.to_owned()),
-                    Err(why) => Err(format!("{} {why}", words::NOT_READ)),
-                },
+            let checked = checking.await;
+            let _ = view.update(cx, |view, cx| match checked {
+                Ok(_) => view.read_account(cx),
                 Err(why) => {
-                    let _ = view.update(cx, |view, cx| {
-                        if let Some(entry) = view.email.as_mut().filter(|_| view.email_ask == ask) {
-                            entry.flow.busy = false;
-                            let said = SharedString::from(why.clone());
-                            entry.flow.code_error = Some(why);
-                            entry
-                                .code
-                                .update(cx, |code, cx| code.set_error(Some(said), cx));
-                            cx.notify();
-                        }
-                    });
-                    return;
+                    let Some(entry) = view.email.as_mut().filter(|_| view.email_ask == ask) else {
+                        return;
+                    };
+                    entry.flow.busy = false;
+                    entry
+                        .code
+                        .update(cx, |code, cx| code.set_error(Some(why.into()), cx));
+                    cx.notify();
                 }
-            };
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// The code was right: read the account this Mac is now signed in to,
+    /// and go on. Until it is read, staying local is not offered, since it
+    /// would not be true.
+    fn read_account(&mut self, cx: &mut Context<Self>) {
+        self.unread = true;
+        let reading = self.accounts.get();
+        cx.spawn(async move |view, cx| {
+            let read = reading.await;
             let _ = view.update(cx, |view, cx| {
-                let wanted = view.email_ask == ask;
-                match signed_in {
-                    Ok(account) => view.signed_in_as(account, wanted, cx),
-                    Err(why) if wanted => {
-                        view.close_email(cx);
-                        view.troubled(why);
+                match read {
+                    Ok(Some(account)) => {
+                        view.unread = false;
+                        view.signed_in_as(account, true, cx);
                     }
-                    Err(_) => {}
+                    failed => {
+                        view.close_email(cx);
+                        let why = failed.err().unwrap_or_default();
+                        view.troubled(format!("{} {why}", words::NOT_READ).trim_end().to_owned());
+                    }
                 }
                 cx.notify();
             });
@@ -246,13 +267,22 @@ impl Onboarding {
         cx.notify();
     }
 
+    /// Is a code being checked? It can't be taken back, so nothing that
+    /// leaves it behind can be pressed until it is answered.
+    pub(super) fn checking_code(&self) -> bool {
+        self.email
+            .as_ref()
+            .is_some_and(|entry| entry.flow.busy && entry.flow.sent.is_some() && !entry.resending)
+    }
+
     /// The card while an email is being signed in with: the address, or
     /// the digits sent to it.
     pub(super) fn email_card(&self, entry: &Entry, cx: &mut Context<Self>) -> AnyElement {
         let flow = &entry.flow;
         let cancel = held(
             outlined("onboarding-email-cancel", "Cancel", None)
-                .on_click(cx.listener(|view, _, _, cx| view.close_email(cx))),
+                .disabled(self.checking_code())
+                .on_click(cx.listener(|view, _, _, cx| view.cancel_email(cx))),
         );
         let field = div()
             .w_full()
@@ -262,6 +292,7 @@ impl Onboarding {
         let (id, about, field, first): (_, _, _, _) = if flow.sent.is_some() {
             let different = held(
                 outlined("onboarding-email-different", "Use a different email", None)
+                    .disabled(self.checking_code())
                     .on_click(cx.listener(|view, _, window, cx| view.different_email(window, cx))),
             );
             let about = format!("We sent a six-digit code to {}.", flow.email);
@@ -282,7 +313,7 @@ impl Onboarding {
             let about = if flow.busy {
                 "Sending your code\u{2026}".to_owned()
             } else if wait > 0 {
-                format!("You can send another code in {wait} seconds.")
+                format!("You can send another code in {wait}\u{a0}s.")
             } else {
                 words::EMAIL.1.to_owned()
             };
