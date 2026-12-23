@@ -21,7 +21,9 @@ license = "GPL-3.0-or-later"
 
 [workspace.dependencies]
 # Named by `ui` alone, to turn on its automation port in the check build.
-isonomic-ui = { path = "../isonomic-ui/crates/ui", default-features = false }
+# `bidi-direction`: Hebrew and Arabic paragraphs run right to left. It needs
+# the `gpui-pre` patch below.
+isonomic-ui = { path = "../isonomic-ui/crates/ui", default-features = false, features = ["bidi-direction"] }
 ui = { path = "crates/ui", package = "desktop-ui" }
 engine-link = { path = "crates/engine-link" }
 shell = { path = "crates/shell" }
@@ -98,6 +100,9 @@ tokio = { version = "1", features = ["rt-multi-thread", "sync", "net", "time", "
 # extra components need it.
 [patch.crates-io]
 gpui-pre-macros = { path = "../isonomic-ui/vendor/gpui-pre-macros" }
+# Its copy of GPUI itself, which wraps right-to-left paragraphs in reading
+# order.
+gpui-pre = { path = "../isonomic-ui/vendor/gpui-pre" }
 
 # The editor, Views and Grid take Isonomic UI from its repository; this build takes it from
 # the sibling checkout at UI_REF. Both have to be one copy: the library's
