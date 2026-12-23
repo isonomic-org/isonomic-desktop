@@ -31,6 +31,7 @@ pub mod ids;
 pub mod model;
 pub mod models_ops;
 pub mod nav;
+pub mod only_here;
 pub mod pages;
 pub mod privacy_ops;
 mod search_key;

@@ -13,6 +13,7 @@ use isonomic_proto::HardwareProfile;
 
 use super::account_port::{AccountComputer, AccountInfo, EmailSignedIn, WalletStatus, WebPage};
 use super::data::Loaded;
+use super::only_here::OnlyHere;
 
 /// How long before a code can be sent again.
 pub const RESEND_AFTER: u64 = 30;
@@ -56,6 +57,9 @@ pub struct AccountData {
     /// opening again, so Resend still waits.
     pub code_sent: Option<std::time::Instant>,
     pub restore: Option<RestoreFlow>,
+    /// A way to sign in was chosen, and "Only this device" is being read
+    /// or asked about first.
+    pub only_here: Option<OnlyHere>,
     pub email: Option<EmailFlow>,
     pub wallet: Option<WalletFlow>,
     pub sign_out: Option<SignOutFlow>,

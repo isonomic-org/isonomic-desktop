@@ -94,7 +94,7 @@ fn row(first: bool, provider: &ModelProvider, inputs: &PageInputs) -> SettingIte
     let usable = !inputs.offline;
     let view = inputs.view.clone();
     let shown = name.clone();
-    let field = SettingField::render(move |_, _, cx| {
+    let field = SettingField::render(move |_, window, cx| {
         let (view, id, shown) = (view.clone(), id.clone(), shown.clone());
         // G8: no call tests a provider that is already connected.
         let test = states::why(
@@ -106,18 +106,23 @@ fn row(first: bool, provider: &ModelProvider, inputs: &PageInputs) -> SettingIte
                 .disabled(true),
             "Test connection",
             "This needs an engine update.",
+            window,
+            cx,
         );
         // G8: no call counts what was sent to a provider.
+        let badge = states::badge(
+            "sent",
+            "Sent this month: not available yet",
+            Tone::Neutral,
+            cx,
+        );
         let sent = states::why(
-            "sent-why",
-            states::badge(
-                "sent",
-                "Sent this month: not available yet",
-                Tone::Neutral,
-                cx,
-            ),
+            row_id(&id, "sent-why"),
+            badge,
             "Sent this month",
             "This needs an engine update.",
+            window,
+            cx,
         );
         let (row_of, sent_of) = (row_id(&id, ""), row_id(&id, "sent"));
         let remove = Button::new(row_id(&id, "remove"))

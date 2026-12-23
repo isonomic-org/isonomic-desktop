@@ -1,14 +1,15 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The keys of Account's sign-in dialogs: where each starts, and what
-//! Enter does in it outside its buttons.
+//! The keys of Account's sign-in dialogs: where the focus goes at
+//! each step, and what Enter does outside the buttons.
 
 use std::time::Instant;
 
-use ui::{App, FocusHandle, Focusable as _, WeakEntity, Window};
+use ui::{App, FocusHandle, Focusable as _, WeakEntity};
 
 use super::super::account_port::WalletStatus;
+use super::super::data::Loaded;
 use super::super::data_account::{well_formed, AccountData};
 use super::super::Settings;
 use super::account::Which;
@@ -16,23 +17,44 @@ use super::sign_in::Parts;
 use crate::dialog_keys::Enter;
 
 impl Parts {
-    /// Where the dialog `which` starts.
-    pub fn start(&self, which: &Which, cx: &App) -> Option<FocusHandle> {
-        match which {
-            Which::Email => Some(self.email.focus_handle(cx)),
-            Which::SignOut => Some(self.cancel.clone()),
-            Which::Close | Which::Remove(_) => {
-                self.typed.as_ref().map(|typed| typed.focus_handle(cx))
-            }
-            _ => None,
+    /// The step the dialog `which` is at, and where the focus goes when it
+    /// gets there: the field to type in, or Cancel before signing out.
+    pub fn step(
+        &self,
+        which: &Which,
+        data: &AccountData,
+        cx: &App,
+    ) -> (&'static str, Option<FocusHandle>) {
+        if let Some(only) = &data.only_here {
+            return (if only.asks() { "only-here" } else { "reading" }, None);
         }
-    }
-
-    /// Once the code is sent, what is typed next goes to its field.
-    pub fn follow(&self, data: &AccountData, window: &mut Window, cx: &mut App) {
-        let sent = data.email.as_ref().is_some_and(|flow| flow.sent.is_some());
-        if sent && self.email.focus_handle(cx).is_focused(window) {
-            self.code.focus_handle(cx).focus(window, cx);
+        match which {
+            Which::Email => match &data.email {
+                None => ("closed", None),
+                Some(flow) if flow.done.is_some() => ("done", None),
+                Some(flow) if flow.sent.is_some() => ("code", Some(self.code.focus_handle(cx))),
+                Some(_) => ("email", Some(self.email.focus_handle(cx))),
+            },
+            Which::Wallet => {
+                let step = match data.wallet.as_ref().map(|flow| (&flow.page, &flow.status)) {
+                    None => "closed",
+                    Some((Loaded::Failed(_), _)) => "failed",
+                    Some((Loaded::Ready(_), WalletStatus::Waiting)) => "waiting",
+                    Some((Loaded::Ready(_), WalletStatus::Declined | WalletStatus::NoAnswer)) => {
+                        "unanswered"
+                    }
+                    Some((Loaded::Ready(_), _)) => "over",
+                    Some(_) => "starting",
+                };
+                (step, None)
+            }
+            Which::SignOut if data.sign_out.is_some() => ("ask", Some(self.cancel.clone())),
+            Which::SignOut => ("result", None),
+            _ if self.confirmed.lock().unwrap().is_some() => ("result", None),
+            _ => (
+                "ask",
+                self.typed.as_ref().map(|typed| typed.focus_handle(cx)),
+            ),
         }
     }
 
@@ -44,6 +66,10 @@ impl Parts {
         data: &AccountData,
         cx: &App,
     ) -> Enter {
+        // Agreeing, or not, needs its button.
+        if data.only_here.as_ref().is_some_and(|only| only.asks()) {
+            return Enter::Stays;
+        }
         let under_way = match which {
             Which::Email => match &data.email {
                 Some(flow) if flow.done.is_none() => {

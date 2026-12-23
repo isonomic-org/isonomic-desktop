@@ -146,7 +146,12 @@ pub fn open_paste(view: WeakEntity<Settings>, window: &mut Window, cx: &mut App)
     let id = paste_id();
     let keys = DialogKeys::new(cx);
     let drawn = keys.clone();
-    window.open_dialog(cx, move |dialog, _, cx| {
+    window.open_dialog(cx, move |dialog, window, cx| {
+        let (at, typing) = match form.read(cx) {
+            PasteFields { text, review: None } => ("paste", Some(text.focus_handle(cx))),
+            _ => ("review", None),
+        };
+        drawn.follow(at, typing.as_ref(), window, cx);
         let state = form.read(cx);
         let body = match &state.review {
             None => div().id(id.clone()).test_support().child(
@@ -206,7 +211,6 @@ pub fn open_paste(view: WeakEntity<Settings>, window: &mut Window, cx: &mut App)
             Some(found) if found.len() == 1 => "Add 1 word".to_string(),
             Some(found) => format!("Add {} words", found.len()),
         };
-        let settle = drawn.clone();
         let step = Rc::new(move |window: &mut Window, cx: &mut App| {
             let review = step.read(cx).review.clone();
             match review {
@@ -216,9 +220,6 @@ pub fn open_paste(view: WeakEntity<Settings>, window: &mut Window, cx: &mut App)
                         form.review = Some(dictionary::parse_many(&text));
                         cx.notify();
                     });
-                    // The field is gone from the review, so the keys go
-                    // to the dialog.
-                    settle.rest(window, cx);
                 }
                 Some(found) => {
                     let _ = view.update(cx, |view, cx| {

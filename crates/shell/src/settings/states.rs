@@ -74,31 +74,14 @@ fn unusable(
     let keywords = [title.clone()];
     let badge_title = title.clone();
     let field = SettingField::render(move |_, window, cx| {
-        // Tab reaches the row, and its reason shows while it is there.
-        let focus = window
-            .use_keyed_state(ids::part(&id, "focus"), cx, |_, cx| {
-                cx.focus_handle().tab_stop(true)
-            })
-            .read(cx)
-            .clone();
-        let reason = focus.is_focused(window).then(|| {
-            ui::div()
-                .text_sm()
-                .text_color(cx.theme().foreground)
-                .child(why.clone())
-        });
-        let note = self::why(
-            "tooltip",
+        let shown = self::why(
+            ids::part(&id, "tooltip"),
             badge("badge", word, Tone::Neutral, cx),
             badge_title.clone(),
             why.clone(),
+            window,
+            cx,
         );
-        let shown = ui::base::v_flex()
-            .track_focus(&focus)
-            .items_end()
-            .gap_1()
-            .child(note)
-            .children(reason);
         findable(id.clone(), findable(ids::part(&id, "why"), shown))
     });
     SettingItem::new(title, field)
@@ -123,16 +106,37 @@ pub fn badge(
     }
 }
 
-/// `control`, which is off, with the reason on hover. The library draws a
-/// reason on one line and cuts it, so it is given as the note's body,
-/// which wraps.
+/// `control`, which is off, with the reason on hover, and under it while
+/// Tab is there. The library draws a reason on one line and cuts it, so it
+/// is given as the note's body, which wraps. `id` is the only one of its
+/// kind in the window.
 pub fn why(
-    id: impl Into<ElementId>,
+    id: impl Into<SharedString>,
     control: impl IntoElement,
     title: impl Into<SharedString>,
     reason: impl Into<SharedString>,
-) -> ExplainedTooltip {
-    ExplainedTooltip::new(id, control, title).body(reason)
+    window: &mut Window,
+    cx: &mut App,
+) -> impl IntoElement {
+    let (id, reason) = (id.into(), reason.into());
+    let focus = window
+        .use_keyed_state(ids::part(&id, "focus"), cx, |_, cx| {
+            cx.focus_handle().tab_stop(true)
+        })
+        .read(cx)
+        .clone();
+    let shown = focus.is_focused(window).then(|| {
+        ui::div()
+            .text_sm()
+            .text_color(cx.theme().foreground)
+            .child(reason.clone())
+    });
+    ui::base::v_flex()
+        .track_focus(&focus)
+        .items_end()
+        .gap_1()
+        .child(ExplainedTooltip::new(id, control, title).body(reason))
+        .children(shown)
 }
 
 /// Placeholders for values not read yet: the rows keep their titles,

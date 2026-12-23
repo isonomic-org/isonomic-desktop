@@ -24,6 +24,7 @@ const CALLS: &[&str] = &[
     "account.email_verify",
     "account.export",
     "account.get",
+    "account.leave_only_this_device",
     "account.sign_out",
     "account.wallet_begin",
     "account.wallet_cancel",

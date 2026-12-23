@@ -199,7 +199,7 @@ fn installed_row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> Se
     let usable = !inputs.offline;
     let view = inputs.view.clone();
     let shown = name.clone();
-    let field = SettingField::render(move |_, _, cx| {
+    let field = SettingField::render(move |_, window, cx| {
         let (view, model, shown) = (view.clone(), model.clone(), shown.clone());
         // G8: no call keeps model defaults yet.
         let default_for = states::why(
@@ -211,6 +211,8 @@ fn installed_row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> Se
                 .disabled(true),
             "Set as default",
             NO_DEFAULTS,
+            window,
+            cx,
         );
         let row_id_of = row_id("installed", &model, "");
         let remove = Button::new(row_id("installed", &model, "remove"))

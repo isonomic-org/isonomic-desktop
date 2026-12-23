@@ -9,7 +9,7 @@
 //! dialog only from its own close button.
 
 use std::rc::Rc;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use ui::component::dialog::{Dialog, DialogFooter};
 use ui::{
@@ -73,6 +73,8 @@ impl Enter {
 pub struct DialogKeys {
     /// The dialog itself, which has the focus when nothing in it does.
     whole: Arc<OnceLock<FocusHandle>>,
+    /// The step the dialog last drew.
+    step: Arc<Mutex<Option<&'static str>>>,
 }
 
 impl DialogKeys {
@@ -80,6 +82,7 @@ impl DialogKeys {
         bind(cx);
         Self {
             whole: Arc::default(),
+            step: Arc::default(),
         }
     }
 
@@ -93,10 +96,25 @@ impl DialogKeys {
         }
     }
 
-    /// Put the focus back on the dialog, when what had it is gone.
-    pub fn rest(&self, window: &mut Window, cx: &mut App) {
-        if let Some(whole) = self.whole.get() {
-            whole.focus(window, cx);
+    /// Call on each draw of a dialog that has steps. What had the focus is
+    /// gone once the step changes, and keys then reach nothing: they go to
+    /// `field`, where the step has one, or to the dialog itself.
+    pub fn follow(
+        &self,
+        step: &'static str,
+        field: Option<&FocusHandle>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let last = self.step.lock().unwrap().replace(step);
+        // A dialog is drawn a little longer while it closes, when the focus
+        // is back on what opened it. It is not taken from there.
+        let ours = last.is_none() || self.on_whole(window) || within(&[BODY, BUTTONS], window);
+        if last == Some(step) || !ours {
+            return;
+        }
+        if let Some(to) = field.or(self.whole.get()) {
+            to.focus(window, cx);
         }
     }
 
@@ -131,11 +149,18 @@ impl DialogKeys {
     /// Neither the dialog itself nor anything in its body is focused. Its
     /// other buttons take Enter themselves, so this is the close button.
     fn on_close_button(&self, window: &Window) -> bool {
-        let whole = self.whole.get().is_some_and(|h| h.is_focused(window));
-        let in_body = window
-            .context_stack()
-            .iter()
-            .any(|context| context.contains(BODY));
-        !whole && !in_body
+        !self.on_whole(window) && !within(&[BODY], window)
     }
+
+    fn on_whole(&self, window: &Window) -> bool {
+        self.whole.get().is_some_and(|h| h.is_focused(window))
+    }
+}
+
+/// Was what has the focus drawn inside one of `contexts`?
+fn within(contexts: &[&str], window: &Window) -> bool {
+    let stack = window.context_stack();
+    stack
+        .iter()
+        .any(|context| contexts.iter().any(|name| context.contains(name)))
 }

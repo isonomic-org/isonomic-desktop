@@ -23,8 +23,10 @@ use ui::{
     Window,
 };
 
+use super::super::account_port::SignInWith;
 use super::super::data::Loaded;
 use super::super::data_account::AccountData;
+use super::super::only_here::Stands;
 use super::super::{ids, Settings};
 use super::sign_in;
 use crate::dialog_keys::{DialogKeys, Enter};
@@ -65,8 +67,8 @@ pub fn open(view: WeakEntity<Settings>, which: Which, window: &mut Window, cx: &
     settings.update(cx, |settings, cx| match &which {
         Which::Kit => settings.save_kit(cx),
         Which::Restore => settings.start_restore(cx),
-        Which::Email => settings.start_email(cx),
-        Which::Wallet => settings.start_wallet(cx),
+        Which::Email => settings.ask_to_sign_in(SignInWith::Email, cx),
+        Which::Wallet => settings.ask_to_sign_in(SignInWith::Wallet, cx),
         Which::SignOut => settings.start_sign_out(cx),
         Which::Close | Which::Remove(_) => {}
     });
@@ -75,11 +77,6 @@ pub fn open(view: WeakEntity<Settings>, which: Which, window: &mut Window, cx: &
     });
     let parts = sign_in::Parts::new(&view, &which, window, cx);
     let id = which.id();
-    let start = match &which {
-        Which::Restore => Some(words.focus_handle(cx)),
-        Which::Kit => None,
-        other => parts.start(other, cx),
-    };
     let keys = DialogKeys::new(cx);
     let drawn = keys.clone();
     window.open_dialog(cx, move |dialog, window, cx| {
@@ -107,17 +104,26 @@ pub fn open(view: WeakEntity<Settings>, which: Which, window: &mut Window, cx: &
                 .as_ref()
                 .is_some_and(|flow| flow.kit.ready().is_some()),
             Which::Restore => data.restore.as_ref().is_some_and(|flow| flow.busy),
+            // What the person agreed to is on its way.
+            Which::Email | Which::Wallet => data
+                .only_here
+                .as_ref()
+                .is_some_and(|only| only.stands == Stands::TurningOff),
             _ => false,
         };
         let enter = match &showing {
             Which::Kit => Enter::Closes,
             Which::Restore if data.restore.is_some() => Enter::Stays,
             Which::Restore => Enter::Closes,
-            other => {
-                parts.follow(&data, window, cx);
-                parts.enter(other, &view, &data, cx)
-            }
+            other => parts.enter(other, &view, &data, cx),
         };
+        let (step, field) = match &showing {
+            Which::Kit => (kit_step(&data), None),
+            Which::Restore if data.restore.is_some() => ("words", Some(words.focus_handle(cx))),
+            Which::Restore => ("closed", None),
+            other => parts.step(other, &data, cx),
+        };
+        drawn.follow(step, field.as_ref(), window, cx);
         let (title, body, footer) = match &showing {
             Which::Kit => kit(&view, &data, words_shown, no_engine),
             Which::Restore => restore(&view, &data, &words, cx),
@@ -136,7 +142,7 @@ pub fn open(view: WeakEntity<Settings>, which: Which, window: &mut Window, cx: &
         let body = div().id(id.clone()).test_support().w_full().child(body);
         drawn.dress(dialog, body, footer, enter, cx)
     });
-    keys.start(start.as_ref(), window, cx);
+    keys.start(None, window, cx);
 }
 
 /// What a dialog shows: its title, its body and its buttons.
@@ -186,6 +192,19 @@ pub fn line(id: SharedString, text: impl Into<SharedString>) -> AnyElement {
         .test_support()
         .child(text.into())
         .into_any_element()
+}
+
+/// The step the kit's dialog is at.
+fn kit_step(data: &AccountData) -> &'static str {
+    match &data.kit {
+        None => "kit-saved",
+        Some(flow) if flow.leaving => "kit-leaving",
+        Some(flow) => match &flow.kit {
+            Loaded::Ready(_) => "kit-words",
+            Loaded::Failed(_) => "kit-refused",
+            _ => "kit-making",
+        },
+    }
 }
 
 fn kit(

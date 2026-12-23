@@ -50,3 +50,12 @@ stories:
   - key: escape
   - wait: {until: absent, target: settings.models.remove-provider-dialog}
   - expect: {focused: settings.models.providers.lab.remove}
+- id: models.installed.default-for-why.focus
+  title: 'Models: Tab reaches "Set as default", which is off, and shows why'
+  covers: {'settings.models.installed.{model}.default-for-why': [focus]}
+  steps:
+  - open: settings/models/installed
+  - expect: {absent: {text: This needs an engine update}}
+  - act: {focus: settings.models.installed.small.remove}
+  - key: shift-tab
+  - expect: {present: {text: This needs an engine update}}

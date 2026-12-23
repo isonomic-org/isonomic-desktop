@@ -266,21 +266,21 @@ fn catalog_row(first: bool, connector: &'static Connector, inputs: &PageInputs) 
     let adding = inputs.connectors.adding.contains(connector.key);
     let usable = inputs.engine.is_some() && !inputs.offline;
     let view = inputs.view.clone();
-    let field = SettingField::render(move |_, _, cx| {
+    let field = SettingField::render(move |_, window, cx| {
         let id = entry_id(connector.key);
         let shown = if connected {
             states::badge("connected", "Connected", Tone::Success, cx).into_any_element()
         } else if !connector.available {
-            states::findable(
-                ids::part(&id, "why"),
-                states::why(
-                    "why",
-                    states::badge("coming-soon", "Coming soon", Tone::Neutral, cx),
-                    "Coming soon",
-                    COMING_SOON,
-                ),
-            )
-            .into_any_element()
+            let badge = states::badge("coming-soon", "Coming soon", Tone::Neutral, cx);
+            let note = states::why(
+                ids::part(&id, "note"),
+                badge,
+                "Coming soon",
+                COMING_SOON,
+                window,
+                cx,
+            );
+            states::findable(ids::part(&id, "why"), note).into_any_element()
         } else {
             let view = view.clone();
             Button::new(ids::part(&id, "connect"))
