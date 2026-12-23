@@ -1,0 +1,165 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: connectors
+stories:
+- id: connectors.flow.many-events
+  title: 'Fifty connections all change state in one burst of events: every row ends on its last state, none is doubled or dropped'
+  covers: {settings.connectors.connected: ['flow:many-events']}
+  given: {engine: {connections: [{id: conn-00, name: Service 00, key: k00, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-01, name: Service 01, key: k01, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-02, name: Service 02, key: k02, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-03, name: Service 03, key: k03, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-04, name: Service 04, key: k04, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-05, name: Service 05, key: k05, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-06, name: Service 06, key: k06, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-07, name: Service 07, key: k07, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-08, name: Service 08, key: k08, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-09, name: Service 09, key: k09, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-10, name: Service 10, key: k10, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-11, name: Service 11, key: k11, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-12, name: Service 12, key: k12, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-13, name: Service 13, key: k13, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-14, name: Service 14, key: k14, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-15, name: Service 15, key: k15, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-16, name: Service 16, key: k16, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-17, name: Service 17, key: k17, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-18, name: Service 18, key: k18, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-19, name: Service 19, key: k19, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-20, name: Service 20, key: k20, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-21, name: Service 21, key: k21, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-22, name: Service 22, key: k22, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-23, name: Service 23, key: k23, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-24, name: Service 24, key: k24, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-25, name: Service 25, key: k25, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-26, name: Service 26, key: k26, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-27, name: Service 27, key: k27, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-28, name: Service 28, key: k28, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-29, name: Service 29, key: k29, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-30, name: Service 30, key: k30, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-31, name: Service 31, key: k31, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-32, name: Service 32, key: k32, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-33, name: Service 33, key: k33, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-34, name: Service 34, key: k34, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-35, name: Service 35, key: k35, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-36, name: Service 36, key: k36, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-37, name: Service 37, key: k37, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-38, name: Service 38, key: k38, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-39, name: Service 39, key: k39, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-40, name: Service 40, key: k40, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-41, name: Service 41, key: k41, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-42, name: Service 42, key: k42, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-43, name: Service 43, key: k43, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-44, name: Service 44, key: k44, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-45, name: Service 45, key: k45, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-46, name: Service 46, key: k46, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-47, name: Service 47, key: k47, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-48, name: Service 48, key: k48, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-49, name: Service 49, key: k49, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}]}}
+  steps:
+  - open: settings/connectors/connected
+  - fake: {connection: conn-00, to: {state: connecting}}
+  - fake: {connection: conn-01, to: {state: connecting}}
+  - fake: {connection: conn-02, to: {state: connecting}}
+  - fake: {connection: conn-03, to: {state: connecting}}
+  - fake: {connection: conn-04, to: {state: connecting}}
+  - fake: {connection: conn-05, to: {state: connecting}}
+  - fake: {connection: conn-06, to: {state: connecting}}
+  - fake: {connection: conn-07, to: {state: connecting}}
+  - fake: {connection: conn-08, to: {state: connecting}}
+  - fake: {connection: conn-09, to: {state: connecting}}
+  - fake: {connection: conn-10, to: {state: connecting}}
+  - fake: {connection: conn-11, to: {state: connecting}}
+  - fake: {connection: conn-12, to: {state: connecting}}
+  - fake: {connection: conn-13, to: {state: connecting}}
+  - fake: {connection: conn-14, to: {state: connecting}}
+  - fake: {connection: conn-15, to: {state: connecting}}
+  - fake: {connection: conn-16, to: {state: connecting}}
+  - fake: {connection: conn-17, to: {state: connecting}}
+  - fake: {connection: conn-18, to: {state: connecting}}
+  - fake: {connection: conn-19, to: {state: connecting}}
+  - fake: {connection: conn-20, to: {state: connecting}}
+  - fake: {connection: conn-21, to: {state: connecting}}
+  - fake: {connection: conn-22, to: {state: connecting}}
+  - fake: {connection: conn-23, to: {state: connecting}}
+  - fake: {connection: conn-24, to: {state: connecting}}
+  - fake: {connection: conn-25, to: {state: connecting}}
+  - fake: {connection: conn-26, to: {state: connecting}}
+  - fake: {connection: conn-27, to: {state: connecting}}
+  - fake: {connection: conn-28, to: {state: connecting}}
+  - fake: {connection: conn-29, to: {state: connecting}}
+  - fake: {connection: conn-30, to: {state: connecting}}
+  - fake: {connection: conn-31, to: {state: connecting}}
+  - fake: {connection: conn-32, to: {state: connecting}}
+  - fake: {connection: conn-33, to: {state: connecting}}
+  - fake: {connection: conn-34, to: {state: connecting}}
+  - fake: {connection: conn-35, to: {state: connecting}}
+  - fake: {connection: conn-36, to: {state: connecting}}
+  - fake: {connection: conn-37, to: {state: connecting}}
+  - fake: {connection: conn-38, to: {state: connecting}}
+  - fake: {connection: conn-39, to: {state: connecting}}
+  - fake: {connection: conn-40, to: {state: connecting}}
+  - fake: {connection: conn-41, to: {state: connecting}}
+  - fake: {connection: conn-42, to: {state: connecting}}
+  - fake: {connection: conn-43, to: {state: connecting}}
+  - fake: {connection: conn-44, to: {state: connecting}}
+  - fake: {connection: conn-45, to: {state: connecting}}
+  - fake: {connection: conn-46, to: {state: connecting}}
+  - fake: {connection: conn-47, to: {state: connecting}}
+  - fake: {connection: conn-48, to: {state: connecting}}
+  - fake: {connection: conn-49, to: {state: connecting}}
+  - fake: {connection: conn-00, to: {state: failed}}
+  - fake: {connection: conn-01, to: {state: failed}}
+  - fake: {connection: conn-02, to: {state: failed}}
+  - fake: {connection: conn-03, to: {state: failed}}
+  - fake: {connection: conn-04, to: {state: failed}}
+  - fake: {connection: conn-05, to: {state: failed}}
+  - fake: {connection: conn-06, to: {state: failed}}
+  - fake: {connection: conn-07, to: {state: failed}}
+  - fake: {connection: conn-08, to: {state: failed}}
+  - fake: {connection: conn-09, to: {state: failed}}
+  - fake: {connection: conn-10, to: {state: failed}}
+  - fake: {connection: conn-11, to: {state: failed}}
+  - fake: {connection: conn-12, to: {state: failed}}
+  - fake: {connection: conn-13, to: {state: failed}}
+  - fake: {connection: conn-14, to: {state: failed}}
+  - fake: {connection: conn-15, to: {state: failed}}
+  - fake: {connection: conn-16, to: {state: failed}}
+  - fake: {connection: conn-17, to: {state: failed}}
+  - fake: {connection: conn-18, to: {state: failed}}
+  - fake: {connection: conn-19, to: {state: failed}}
+  - fake: {connection: conn-20, to: {state: failed}}
+  - fake: {connection: conn-21, to: {state: failed}}
+  - fake: {connection: conn-22, to: {state: failed}}
+  - fake: {connection: conn-23, to: {state: failed}}
+  - fake: {connection: conn-24, to: {state: failed}}
+  - fake: {connection: conn-25, to: {state: failed}}
+  - fake: {connection: conn-26, to: {state: failed}}
+  - fake: {connection: conn-27, to: {state: failed}}
+  - fake: {connection: conn-28, to: {state: failed}}
+  - fake: {connection: conn-29, to: {state: failed}}
+  - fake: {connection: conn-30, to: {state: failed}}
+  - fake: {connection: conn-31, to: {state: failed}}
+  - fake: {connection: conn-32, to: {state: failed}}
+  - fake: {connection: conn-33, to: {state: failed}}
+  - fake: {connection: conn-34, to: {state: failed}}
+  - fake: {connection: conn-35, to: {state: failed}}
+  - fake: {connection: conn-36, to: {state: failed}}
+  - fake: {connection: conn-37, to: {state: failed}}
+  - fake: {connection: conn-38, to: {state: failed}}
+  - fake: {connection: conn-39, to: {state: failed}}
+  - fake: {connection: conn-40, to: {state: failed}}
+  - fake: {connection: conn-41, to: {state: failed}}
+  - fake: {connection: conn-42, to: {state: failed}}
+  - fake: {connection: conn-43, to: {state: failed}}
+  - fake: {connection: conn-44, to: {state: failed}}
+  - fake: {connection: conn-45, to: {state: failed}}
+  - fake: {connection: conn-46, to: {state: failed}}
+  - fake: {connection: conn-47, to: {state: failed}}
+  - fake: {connection: conn-48, to: {state: failed}}
+  - fake: {connection: conn-49, to: {state: failed}}
+  - fake: {connection: conn-00, to: {state: needs_sign_in}}
+  - fake: {connection: conn-01, to: {state: needs_sign_in}}
+  - fake: {connection: conn-02, to: {state: needs_sign_in}}
+  - fake: {connection: conn-03, to: {state: needs_sign_in}}
+  - fake: {connection: conn-04, to: {state: needs_sign_in}}
+  - fake: {connection: conn-05, to: {state: needs_sign_in}}
+  - fake: {connection: conn-06, to: {state: needs_sign_in}}
+  - fake: {connection: conn-07, to: {state: needs_sign_in}}
+  - fake: {connection: conn-08, to: {state: needs_sign_in}}
+  - fake: {connection: conn-09, to: {state: needs_sign_in}}
+  - fake: {connection: conn-10, to: {state: needs_sign_in}}
+  - fake: {connection: conn-11, to: {state: needs_sign_in}}
+  - fake: {connection: conn-12, to: {state: needs_sign_in}}
+  - fake: {connection: conn-13, to: {state: needs_sign_in}}
+  - fake: {connection: conn-14, to: {state: needs_sign_in}}
+  - fake: {connection: conn-15, to: {state: needs_sign_in}}
+  - fake: {connection: conn-16, to: {state: needs_sign_in}}
+  - fake: {connection: conn-17, to: {state: needs_sign_in}}
+  - fake: {connection: conn-18, to: {state: needs_sign_in}}
+  - fake: {connection: conn-19, to: {state: needs_sign_in}}
+  - fake: {connection: conn-20, to: {state: needs_sign_in}}
+  - fake: {connection: conn-21, to: {state: needs_sign_in}}
+  - fake: {connection: conn-22, to: {state: needs_sign_in}}
+  - fake: {connection: conn-23, to: {state: needs_sign_in}}
+  - fake: {connection: conn-24, to: {state: needs_sign_in}}
+  - fake: {connection: conn-25, to: {state: needs_sign_in}}
+  - fake: {connection: conn-26, to: {state: needs_sign_in}}
+  - fake: {connection: conn-27, to: {state: needs_sign_in}}
+  - fake: {connection: conn-28, to: {state: needs_sign_in}}
+  - fake: {connection: conn-29, to: {state: needs_sign_in}}
+  - fake: {connection: conn-30, to: {state: needs_sign_in}}
+  - fake: {connection: conn-31, to: {state: needs_sign_in}}
+  - fake: {connection: conn-32, to: {state: needs_sign_in}}
+  - fake: {connection: conn-33, to: {state: needs_sign_in}}
+  - fake: {connection: conn-34, to: {state: needs_sign_in}}
+  - fake: {connection: conn-35, to: {state: needs_sign_in}}
+  - fake: {connection: conn-36, to: {state: needs_sign_in}}
+  - fake: {connection: conn-37, to: {state: needs_sign_in}}
+  - fake: {connection: conn-38, to: {state: needs_sign_in}}
+  - fake: {connection: conn-39, to: {state: needs_sign_in}}
+  - fake: {connection: conn-40, to: {state: needs_sign_in}}
+  - fake: {connection: conn-41, to: {state: needs_sign_in}}
+  - fake: {connection: conn-42, to: {state: needs_sign_in}}
+  - fake: {connection: conn-43, to: {state: needs_sign_in}}
+  - fake: {connection: conn-44, to: {state: needs_sign_in}}
+  - fake: {connection: conn-45, to: {state: needs_sign_in}}
+  - fake: {connection: conn-46, to: {state: needs_sign_in}}
+  - fake: {connection: conn-47, to: {state: needs_sign_in}}
+  - fake: {connection: conn-48, to: {state: needs_sign_in}}
+  - fake: {connection: conn-49, to: {state: needs_sign_in}}
+  - wait: {until: idle}
+  - expect: {present: [settings.connectors.connected.conn-00.sign-in, settings.connectors.connected.conn-01.sign-in, settings.connectors.connected.conn-02.sign-in, settings.connectors.connected.conn-03.sign-in, settings.connectors.connected.conn-04.sign-in, settings.connectors.connected.conn-05.sign-in, settings.connectors.connected.conn-06.sign-in, settings.connectors.connected.conn-07.sign-in, settings.connectors.connected.conn-08.sign-in, settings.connectors.connected.conn-09.sign-in, settings.connectors.connected.conn-10.sign-in, settings.connectors.connected.conn-11.sign-in, settings.connectors.connected.conn-12.sign-in, settings.connectors.connected.conn-13.sign-in, settings.connectors.connected.conn-14.sign-in, settings.connectors.connected.conn-15.sign-in, settings.connectors.connected.conn-16.sign-in, settings.connectors.connected.conn-17.sign-in, settings.connectors.connected.conn-18.sign-in, settings.connectors.connected.conn-19.sign-in, settings.connectors.connected.conn-20.sign-in, settings.connectors.connected.conn-21.sign-in, settings.connectors.connected.conn-22.sign-in, settings.connectors.connected.conn-23.sign-in, settings.connectors.connected.conn-24.sign-in, settings.connectors.connected.conn-25.sign-in, settings.connectors.connected.conn-26.sign-in, settings.connectors.connected.conn-27.sign-in, settings.connectors.connected.conn-28.sign-in, settings.connectors.connected.conn-29.sign-in, settings.connectors.connected.conn-30.sign-in, settings.connectors.connected.conn-31.sign-in, settings.connectors.connected.conn-32.sign-in, settings.connectors.connected.conn-33.sign-in, settings.connectors.connected.conn-34.sign-in, settings.connectors.connected.conn-35.sign-in, settings.connectors.connected.conn-36.sign-in, settings.connectors.connected.conn-37.sign-in, settings.connectors.connected.conn-38.sign-in, settings.connectors.connected.conn-39.sign-in, settings.connectors.connected.conn-40.sign-in, settings.connectors.connected.conn-41.sign-in, settings.connectors.connected.conn-42.sign-in, settings.connectors.connected.conn-43.sign-in, settings.connectors.connected.conn-44.sign-in, settings.connectors.connected.conn-45.sign-in, settings.connectors.connected.conn-46.sign-in, settings.connectors.connected.conn-47.sign-in, settings.connectors.connected.conn-48.sign-in, settings.connectors.connected.conn-49.sign-in], count: {text: Needs sign-in, is: 50}}
+  backend:
+  - call: {name: connections.list, times: 1}

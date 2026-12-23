@@ -1,0 +1,265 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! What a story expects to find: on show, read from the window's element
+//! tree, or behind the window, read from the stand-ins ([`crate::behind`]).
+
+use serde_json::{json, Value};
+
+use crate::steps::Run;
+use crate::tree::{Node, Target, Tree, CONTROLS};
+use crate::{behind, looks};
+
+/// Every expectation in `with`: a map of checks, or a list of such maps.
+pub fn all(run: &mut Run, with: &Value) -> Result<(), String> {
+    if let Some(list) = with.as_array() {
+        return list.iter().try_for_each(|one| all(run, one));
+    }
+    let map = with.as_object().ok_or("expect holds checks")?;
+    for (check, with) in map {
+        one(run, check, with).map_err(|e| format!("{check}: {e}"))?;
+    }
+    Ok(())
+}
+
+fn each(with: &Value) -> Vec<Value> {
+    match with {
+        Value::Array(list) => list.clone(),
+        one => vec![one.clone()],
+    }
+}
+
+fn one(run: &mut Run, check: &str, with: &Value) -> Result<(), String> {
+    if behind::CHECKS.contains(&check) {
+        return behind::check(run, check, with);
+    }
+    let tree = run.world.tree()?;
+    match check {
+        // The window answered, so it is there.
+        "alive" => Ok(()),
+        "present" | "absent" => each(with).iter().try_for_each(|target| {
+            let target = Target::parse(target)?;
+            match (tree.present(&target), check) {
+                (true, "present") | (false, "absent") => Ok(()),
+                (true, _) => Err(format!("{} is on show", target.words())),
+                (false, _) => Err(format!("{} is not on show", target.words())),
+            }
+        }),
+        "text" => each(with).iter().try_for_each(|with| text(&tree, with)),
+        "named" => each(with).iter().try_for_each(|target| {
+            let target = Target::parse(target)?;
+            let nodes = tree.nodes(&target);
+            let node = match tree.control(&target) {
+                Ok(node) => node,
+                // Not a control: a dialog, a list.
+                Err(why) => *nodes.iter().find(|n| !n.role.is_empty()).ok_or(why)?,
+            };
+            let name = node.name.as_deref().unwrap_or_default().trim();
+            let named = !name.is_empty();
+            named
+                .then_some(())
+                .ok_or(format!("{} has no name", node.words()))
+        }),
+        "role" => {
+            let target = Target::parse(&with["target"])?;
+            let wanted = with["is"].as_str().ok_or("role says `is`")?;
+            let found = tree.nodes(&target);
+            let has = found.iter().any(|node| node.role == wanted);
+            let roles: Vec<&str> = found.iter().map(|node| node.role.as_str()).collect();
+            has.then_some(())
+                .ok_or_else(|| format!("{} is {roles:?}, not {wanted}", target.words()))
+        }
+        "disabled" | "enabled" => each(with).iter().try_for_each(|target| {
+            let target = Target::parse(target)?;
+            able(&tree, &target, check == "enabled")
+        }),
+        "on" | "off" => state(&tree, with, "checked", check == "on"),
+        "selected" | "expanded" | "focused" => state(&tree, with, check, true),
+        "unselected" => state(&tree, with, "selected", false),
+        "value" => {
+            let target = Target::parse(&with["target"])?;
+            let node = tree.control(&target)?;
+            let value = shown_value(node);
+            let wanted = with["equals"].as_str().ok_or("value says `equals`")?;
+            (value == wanted)
+                .then_some(())
+                .ok_or_else(|| format!("{} says {value:?}, not {wanted:?}", node.words()))
+        }
+        "changed" => changed(run, &tree, with),
+        "count" => {
+            let [exact, least] = ["is", "least"].map(|key| with[key].as_u64());
+            let wanted = exact.or(least).ok_or("count says `is` or `least`")? as usize;
+            let mut target = with.clone();
+            if let Some(target) = target.as_object_mut() {
+                target.remove("is");
+                target.remove("least");
+            }
+            let found = match target["starts"].as_str() {
+                Some(starts) => rows(&tree, starts).len(),
+                None => {
+                    let target = Target::parse(&target)?;
+                    let painted = target
+                        .text
+                        .as_ref()
+                        .map_or(0, |_| tree.painted(&target).len());
+                    tree.nodes(&target)
+                        .len()
+                        .max(tree.texts(&target).len())
+                        .max(painted)
+                }
+            };
+            (found == wanted || exact.is_none() && found > wanted)
+                .then_some(())
+                .ok_or_else(|| format!("{with} finds {found}"))
+        }
+        "order" => {
+            let mut last = f64::MIN;
+            for target in each(with) {
+                let target = Target::parse(&target)?;
+                let top = top(&tree, &target)?;
+                if top < last {
+                    return Err(format!("{} stands above the one before it", target.words()));
+                }
+                last = top;
+            }
+            Ok(())
+        }
+        "route" => {
+            let wanted = with.as_str().ok_or("route is a route")?;
+            let route = run.world.route()?;
+            (route == wanted)
+                .then_some(())
+                .ok_or_else(|| format!("the window is at {route}, not {wanted}"))
+        }
+        _ => looks::check(run, &tree, check, with),
+    }
+}
+
+/// `{target, contains | equals | lacks | not_empty}`.
+fn text(tree: &Tree, with: &Value) -> Result<(), String> {
+    let target = Target::parse(&with["target"])?;
+    if !tree.present(&target) {
+        return Err(format!("{} is not on show", target.words()));
+    }
+    let said = tree.said(&target);
+    let mut checked = false;
+    for wanted in each(&with["contains"]).iter().filter_map(Value::as_str) {
+        checked = true;
+        if !said.contains(wanted) {
+            return Err(format!("{} says {said:?}, not {wanted:?}", target.words()));
+        }
+    }
+    for barred in each(&with["lacks"]).iter().filter_map(Value::as_str) {
+        checked = true;
+        if said.contains(barred) {
+            return Err(format!("{} says {barred:?}: {said:?}", target.words()));
+        }
+    }
+    if with["not_empty"] == true {
+        checked = true;
+        if said.trim().is_empty() {
+            return Err(format!("{} says nothing", target.words()));
+        }
+    }
+    let known = ["target", "contains", "lacks", "not_empty"];
+    let odd = with.as_object().into_iter().flatten();
+    if let Some((odd, _)) = odd
+        .into_iter()
+        .find(|(key, _)| !known.contains(&key.as_str()))
+    {
+        return Err(format!("text has no {odd:?}"));
+    }
+    checked
+        .then_some(())
+        .ok_or("text says what it looks for".into())
+}
+
+/// Off means that nothing in `target` can be worked; on, that something
+/// can.
+fn able(tree: &Tree, target: &Target, wanted: bool) -> Result<(), String> {
+    if !tree.present(target) {
+        return Err(format!("{} is not on show", target.words()));
+    }
+    let nodes = tree.nodes(target);
+    let mut controls = nodes
+        .iter()
+        .filter(|node| CONTROLS.contains(&node.role.as_str()));
+    let on = controls.find(|node| node.is("disabled") != Some(true));
+    match (on, wanted) {
+        (Some(_), true) | (None, false) => Ok(()),
+        (Some(node), false) => Err(format!("{} can be worked", node.words())),
+        (None, true) => Err(format!("nothing in {} can be worked", target.words())),
+    }
+}
+
+fn state(tree: &Tree, with: &Value, state: &str, wanted: bool) -> Result<(), String> {
+    each(with).iter().try_for_each(|target| {
+        let target = Target::parse(target)?;
+        let nodes = tree.nodes(&target);
+        // The node that has the state at all, the outermost one first.
+        let node = nodes
+            .iter()
+            .find(|node| node.is(state).is_some())
+            .ok_or_else(|| format!("nothing in {} can be {state}", target.words()))?;
+        let any = state == "focused" && nodes.iter().any(|node| node.is(state) == Some(true));
+        (any || node.is(state) == Some(wanted))
+            .then_some(())
+            .ok_or_else(|| format!("{}: {state} is {:?}", node.words(), node.is(state)))
+    })
+}
+
+/// What a control shows as its value: its own, or, for a picker that is a
+/// button, its name.
+pub fn shown_value(node: &Node) -> String {
+    match (&node.value, &node.name) {
+        (Some(value), _) => value.clone(),
+        (None, Some(name)) => name.clone(),
+        _ => String::new(),
+    }
+}
+
+/// `{target, state: value | checked | selected | text}`: not what it was
+/// when the page was opened, or when this was last asked.
+fn changed(run: &mut Run, tree: &Tree, with: &Value) -> Result<(), String> {
+    let target = Target::parse(&with["target"])?;
+    let what = with["state"].as_str().ok_or("changed says which `state`")?;
+    let read = |tree: &Tree| -> Result<Value, String> {
+        Ok(match what {
+            "text" => json!(tree.said(&target)),
+            "value" => json!(shown_value(tree.control(&target)?)),
+            state => json!(tree.control(&target)?.is(state)),
+        })
+    };
+    let was = read(run.before.as_ref().ok_or("nothing was on show before")?)?;
+    let now = read(tree)?;
+    run.before = Some(tree.clone());
+    (was != now)
+        .then_some(())
+        .ok_or_else(|| format!("{} is still {now}", target.words()))
+}
+
+/// The ids on show that start with `starts` and hold no further part.
+pub fn rows(tree: &Tree, starts: &str) -> Vec<String> {
+    let paths = tree.nodes.iter().map(|node| &node.path);
+    let paths = paths.chain(tree.texts.iter().map(|text| &text.path));
+    let mut found: Vec<String> = paths
+        .flat_map(|path| path.split(['/', '#']))
+        .filter(|id| {
+            let rest = id.strip_prefix(starts);
+            rest.is_some_and(|rest| !rest.is_empty() && !rest.contains('.'))
+        })
+        .map(str::to_string)
+        .collect();
+    found.sort();
+    found.dedup();
+    found
+}
+
+fn top(tree: &Tree, target: &Target) -> Result<f64, String> {
+    let nodes = tree.nodes(target);
+    let texts = tree.texts(target);
+    let tops = nodes.iter().map(|node| node.bounds[1]);
+    tops.chain(texts.iter().map(|text| text.bounds[1]))
+        .reduce(f64::min)
+        .ok_or_else(|| format!("{} is not on show", target.words()))
+}

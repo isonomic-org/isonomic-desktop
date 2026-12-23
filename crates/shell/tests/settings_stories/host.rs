@@ -1,0 +1,98 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! What the window runs on. Most stories run where every frame can be read
+//! back ([`crate::paint`]). One that answers the system's file picker or
+//! looks at the page the browser was sent to runs on the other context,
+//! which has those and no frames to read.
+
+use std::path::PathBuf;
+use std::time::Duration;
+
+use ui::{AnyWindowHandle, AsyncApp, HeadlessAppContext, TestAppContext};
+
+use crate::paint::{self, Run};
+
+enum Kind {
+    Painted(
+        HeadlessAppContext,
+        std::sync::Arc<std::sync::Mutex<Vec<Run>>>,
+    ),
+    System(TestAppContext),
+}
+
+pub struct Host(Kind);
+
+impl Host {
+    pub fn new(system: bool) -> Self {
+        Self(match system {
+            true => Kind::System(TestAppContext::single()),
+            false => {
+                let (cx, frame) = paint::context();
+                Kind::Painted(cx, frame)
+            }
+        })
+    }
+
+    pub fn app(&mut self) -> AsyncApp {
+        match &mut self.0 {
+            Kind::Painted(cx, _) => cx.update(|cx| cx.to_async()),
+            Kind::System(cx) => cx.to_async(),
+        }
+    }
+
+    /// The words the window's last frame painted, where frames are read.
+    pub fn painted(&mut self, window: AnyWindowHandle) -> Result<Option<Vec<Run>>, String> {
+        match &mut self.0 {
+            Kind::Painted(cx, frame) => cx
+                .update(|cx| paint::read(frame, window, cx))
+                .map(Some)
+                .map_err(|e| e.to_string()),
+            Kind::System(_) => Ok(None),
+        }
+    }
+
+    pub fn park(&self) {
+        match &self.0 {
+            Kind::Painted(cx, _) => cx.run_until_parked(),
+            Kind::System(cx) => cx.run_until_parked(),
+        }
+    }
+
+    pub fn advance(&self, time: Duration) {
+        match &self.0 {
+            Kind::Painted(cx, _) => cx.advance_clock(time),
+            Kind::System(cx) => cx.executor().advance_clock(time),
+        }
+    }
+
+    fn system(&self) -> Result<&TestAppContext, String> {
+        match &self.0 {
+            Kind::System(cx) => Ok(cx),
+            Kind::Painted(..) => Err("this story needs `given: {system: true}`".into()),
+        }
+    }
+
+    pub fn opened_url(&self) -> Result<Option<String>, String> {
+        Ok(self.system()?.opened_url())
+    }
+
+    /// Answer the system's file picker with `place`, or cancel it.
+    pub fn pick(&self, place: Option<PathBuf>) -> Result<(), String> {
+        let cx = self.system()?;
+        if cx.did_prompt_for_new_path() {
+            cx.simulate_new_path_selection(|_| place);
+        } else if cx.did_prompt_for_paths() {
+            cx.simulate_path_prompt_response(|_| place.map(|place| vec![place]));
+        } else {
+            return Err("no file picker is open".into());
+        }
+        Ok(())
+    }
+
+    pub fn quit(&mut self) {
+        if let Kind::System(cx) = &mut self.0 {
+            cx.quit();
+        }
+    }
+}

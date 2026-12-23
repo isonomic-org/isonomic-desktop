@@ -1,0 +1,210 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! What holds behind the window: which calls were made and with what, what
+//! the window's own settings keep, which page the browser was sent to,
+//! which files were written, and that a secret went nowhere else.
+
+use std::path::Path;
+use std::sync::atomic::Ordering;
+
+use serde_json::Value;
+
+use crate::engine::READS;
+use crate::script::Call;
+use crate::steps::Run;
+
+pub const CHECKS: &[&str] = &[
+    "engine_calls",
+    "call",
+    "store",
+    "store_lacks",
+    "store_writes",
+    "opened_url",
+    "clipboard",
+    "file",
+    "no_file",
+    "login_item",
+    "pressed",
+    "relaunched",
+    "secret_absent",
+];
+
+fn calls(run: &Run) -> Vec<Call> {
+    let engine = run.world.engine.iter().flat_map(|e| e.script.calls());
+    let account = run.world.account.iter().flat_map(|a| a.script.calls());
+    engine.chain(account).collect()
+}
+
+fn named(calls: &[Call]) -> String {
+    let names: Vec<&str> = calls.iter().map(|call| call.name.as_str()).collect();
+    names.join(", ")
+}
+
+/// Whether `value` holds all that `wanted` says.
+fn holds(value: &Value, wanted: &Value) -> bool {
+    match (value, wanted) {
+        (Value::Object(value), Value::Object(wanted)) => wanted
+            .iter()
+            .all(|(key, wanted)| holds(value.get(key).unwrap_or(&Value::Null), wanted)),
+        (value, wanted) => value == wanted,
+    }
+}
+
+pub fn check(run: &mut Run, check: &str, with: &Value) -> Result<(), String> {
+    let ok = |met: bool, why: String| met.then_some(()).ok_or(why);
+    match check {
+        // `none`, or `reads`: only what showing a page asks.
+        "engine_calls" => {
+            let engine = run.world.engine.iter().flat_map(|e| e.script.calls());
+            let made: Vec<Call> = engine.collect();
+            let beyond: Vec<Call> = match with.as_str() {
+                Some("none") => made,
+                Some("reads") => {
+                    let acts = |call: &Call| !READS.contains(&call.name.as_str());
+                    made.into_iter().filter(acts).collect()
+                }
+                _ => return Err(format!("no {with}: `none` or `reads`")),
+            };
+            ok(beyond.is_empty(), format!("it asked {}", named(&beyond)))
+        }
+        // `{name, with, times | least}`.
+        "call" => {
+            let name = with["name"].as_str().ok_or("call has a `name`")?;
+            let made = calls(run);
+            let found: Vec<&Call> = made
+                .iter()
+                .filter(|call| call.name == name)
+                .filter(|call| holds(&call.with, &with["with"]) || with["with"].is_null())
+                .collect();
+            let n = found.len() as u64;
+            let met = match (with["times"].as_u64(), with["least"].as_u64()) {
+                (Some(times), _) => n == times,
+                (None, least) => n >= least.unwrap_or(1),
+            };
+            let with_what: Vec<&Value> = made
+                .iter()
+                .filter(|call| call.name == name)
+                .map(|call| &call.with)
+                .collect();
+            ok(
+                met,
+                format!("{with} was made {n} times; {name} with {with_what:?}"),
+            )
+        }
+        "store" => {
+            let kept = run.world.store.values();
+            for (field, wanted) in with.as_object().ok_or("store names fields")? {
+                let value = &kept[field.as_str()];
+                ok(value == wanted, format!("{field} is {value}, not {wanted}"))?;
+            }
+            Ok(())
+        }
+        "store_lacks" => {
+            let kept = run.world.store.values();
+            let fields = with.as_array().ok_or("store_lacks lists fields")?;
+            for field in fields.iter().filter_map(Value::as_str) {
+                let value = &kept[field];
+                ok(value.is_null(), format!("{field} is kept as {value}"))?;
+            }
+            Ok(())
+        }
+        "store_writes" => {
+            let wanted = with.as_u64().ok_or("store_writes is a number")?;
+            let writes = run.world.store.writes() as u64;
+            ok(writes == wanted, format!("written {writes} times"))
+        }
+        "opened_url" => {
+            let opened = run.world.host.opened_url()?;
+            ok(
+                opened.as_deref() == with.as_str(),
+                format!("it is {opened:?}"),
+            )
+        }
+        "clipboard" => {
+            let held = run.world.clipboard();
+            let wanted = with["contains"]
+                .as_str()
+                .ok_or("clipboard says `contains`")?;
+            ok(held.contains(wanted), format!("it holds {held:?}"))
+        }
+        "file" => {
+            let name = with["name"].as_str().ok_or("file has a `name`")?;
+            let text = std::fs::read_to_string(run.world.capsule.path().join(name))
+                .map_err(|e| format!("{name}: {e}"))?;
+            let wanted = with["contains"].as_str().unwrap_or_default();
+            ok(text.contains(wanted), format!("{name} holds {text:?}"))
+        }
+        "no_file" => {
+            let name = with.as_str().ok_or("no_file names a file")?;
+            let there = run.world.capsule.path().join(name).exists();
+            ok(!there, format!("{name} was written"))
+        }
+        "login_item" => {
+            let login = run.world.login.as_ref().ok_or("there is no login item")?;
+            ok(
+                with.as_bool() == Some(login.on()),
+                format!("it is {}", login.on()),
+            )
+        }
+        "pressed" | "relaunched" => {
+            let count = match check {
+                "pressed" => &run.world.pressed,
+                _ => &run.world.relaunched,
+            };
+            let count = count.load(Ordering::Relaxed) as u64;
+            ok(with.as_u64() == Some(count), format!("{count} times"))
+        }
+        "secret_absent" => secret(run, with.as_str().ok_or("secret_absent is the secret")?),
+        other => Err(format!("nothing checks {other:?}")),
+    }
+}
+
+/// `secret` is on show nowhere, and in nothing the window wrote. The log
+/// of the automation port is the test's own: it holds what was typed.
+fn secret(run: &mut Run, secret: &str) -> Result<(), String> {
+    fn search(folder: &Path, secret: &str) -> Option<String> {
+        for entry in std::fs::read_dir(folder).ok()?.flatten() {
+            let path = entry.path();
+            let found = if path.is_dir() {
+                search(&path, secret)
+            } else {
+                let text = std::fs::read(&path).unwrap_or_default();
+                let held = String::from_utf8_lossy(&text).contains(secret);
+                held.then(|| path.display().to_string())
+            };
+            if found.is_some() {
+                return found;
+            }
+        }
+        None
+    }
+    let tree = run.world.tree()?;
+    let shown = tree.texts.iter().map(|text| text.text.clone());
+    let painted = tree.painted.iter().flatten().map(|run| run.text.clone());
+    let shown = shown.chain(painted);
+    let said = tree.nodes.iter().flat_map(|node| {
+        let said = [&node.name, &node.value, &node.description];
+        said.into_iter().flatten().cloned().collect::<Vec<_>>()
+    });
+    if let Some(shown) = shown.chain(said).find(|text| text.contains(secret)) {
+        return Err(format!("the window shows {shown:?}"));
+    }
+    if run.world.store.values().to_string().contains(secret) {
+        return Err("the window's settings keep it".into());
+    }
+    let url = run
+        .world
+        .host
+        .opened_url()
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    if url.contains(secret) {
+        return Err("the browser was sent it".into());
+    }
+    match search(run.world.capsule.path(), secret) {
+        Some(file) => Err(format!("{file} holds it")),
+        None => Ok(()),
+    }
+}

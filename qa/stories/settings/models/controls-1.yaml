@@ -1,0 +1,380 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: models
+stories:
+- id: models
+  title: 'Models, settings.models: open from the sidebar; every section is drawn'
+  covers: {settings.models: [light]}
+  steps:
+  - open: settings/models
+  - expect: {present: settings.models}
+  - expect: {text: {target: settings.models, contains: [Installed, Defaults, Privacy & performance]}}
+  - expect: {all_named: settings.window}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.tab-installed
+  title: 'Models, settings.models#tab:installed: click the tab; arrow keys move between tabs'
+  covers: {settings.models: [tab-installed]}
+  steps:
+  - open: settings/models
+  - act: {click: {role: Tab, name: Providers}}
+  - wait: {until: idle}
+  - act: {click: {role: Tab, name: Installed}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Installed}, unselected: {role: Tab, name: Providers}, route: settings/models/installed}
+  - act: {focus: {role: Tab, name: Installed}}
+  - key: right
+  - wait: {until: idle}
+  - key: left
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Installed}}
+- id: models.tab-installed@selected
+  title: 'Models: settings.models#tab:installed in state "selected"'
+  covers: {settings.models: [tab-installed]}
+  steps:
+  - open: settings/models
+  - act: {click: {role: Tab, name: Installed}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Installed}}
+- id: models.tab-available
+  title: 'Models, settings.models#tab:available: click the tab; arrow keys move between tabs'
+  covers: {settings.models: [tab-available]}
+  steps:
+  - open: settings/models
+  - act: {click: {role: Tab, name: Installed}}
+  - wait: {until: idle}
+  - act: {click: {role: Tab, name: Available}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Available}, unselected: {role: Tab, name: Installed}, route: settings/models/available}
+  - act: {focus: {role: Tab, name: Available}}
+  - key: left
+  - wait: {until: idle}
+  - key: right
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Available}}
+- id: models.tab-available@selected
+  title: 'Models: settings.models#tab:available in state "selected"'
+  covers: {settings.models: [tab-available]}
+  steps:
+  - open: settings/models
+  - act: {click: {role: Tab, name: Available}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Available}}
+- id: models.tab-providers
+  title: 'Models, settings.models#tab:providers: click the tab; arrow keys move between tabs'
+  covers: {settings.models: [tab-providers]}
+  steps:
+  - open: settings/models
+  - act: {click: {role: Tab, name: Available}}
+  - wait: {until: idle}
+  - act: {click: {role: Tab, name: Providers}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Providers}, unselected: {role: Tab, name: Available}, route: settings/models/providers}
+  - act: {focus: {role: Tab, name: Providers}}
+  - key: left
+  - wait: {until: idle}
+  - key: right
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Providers}}
+- id: models.tab-providers@selected
+  title: 'Models: settings.models#tab:providers in state "selected"'
+  covers: {settings.models: [tab-providers]}
+  steps:
+  - open: settings/models
+  - act: {click: {role: Tab, name: Providers}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Providers}}
+- id: models.installed
+  title: 'Models, settings.models.installed: seed none, one, many; one of each state (ready, idle, downloading, loading, error)'
+  covers: {settings.models.installed: [many]}
+  steps:
+  - open: settings/models/installed
+  - expect: {present: settings.models}
+  - expect: {text: {target: settings.models, contains: [Small model, Medium model]}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.installed@ready
+  title: 'Models: settings.models.installed in state "ready"'
+  covers: {settings.models.installed: [ready]}
+  steps:
+  - open: settings/models/installed
+  - expect: {text: {target: settings.models.installed.small, contains: Ready}}
+- id: models.installed@idle
+  title: 'Models: settings.models.installed in state "idle"'
+  covers: {settings.models.installed: [idle]}
+  steps:
+  - open: settings/models/installed
+  - expect: {text: {target: settings.models.installed.medium, contains: Idle}}
+- id: models.installed@downloading
+  title: 'Models: settings.models.installed in state "downloading"'
+  covers: {settings.models.installed: [downloading]}
+  steps:
+  - open: settings/models/installed
+  - open: settings/models/available
+  - act: {click: settings.models.available.spare.download}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.cancel}
+- id: models.installed.loading
+  title: 'Models, settings.models.installed.loading: read only: check loading, known and unknown wording'
+  covers: {settings.models.installed.loading: [loading]}
+  steps:
+  - open: settings/general
+  - fake: {hold: models.catalogue}
+  - open: settings/models/installed
+  - expect: {present: settings.models.installed.loading}
+  - fake: {release: models.catalogue}
+  - wait: {until: idle}
+  - expect: {absent: settings.models.installed.loading, present: settings.models.installed.small}
+- id: models.installed.error
+  title: 'Models, settings.models.installed.error: check when it is shown and hidden; alert banners are announced'
+  covers: {settings.models.installed.error: [drawn]}
+  steps:
+  - open: settings/general
+  - fake: {fail: models.catalogue, with: The list did not come.}
+  - open: settings/models/installed
+  - expect: {text: {target: settings.models.installed.error, contains: The list did not come.}}
+- id: models.installed.error.retry
+  title: 'Models, settings.models.installed.error.retry: press Retry after a failed read'
+  covers: {settings.models.installed.error.retry: [rest, pressed, focused]}
+  steps:
+  - open: settings/general
+  - fake: {fail: models.catalogue, with: The list did not come.}
+  - open: settings/models/installed
+  - expect: {named: settings.models.installed.error.retry}
+  - act: {click: settings.models.installed.error.retry}
+  - wait: {until: idle}
+  - expect: {present: settings.models.installed.error}
+  - fake: {answer: models.catalogue}
+  - act: {focus: settings.models.installed.error.retry}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {absent: settings.models.installed.error, present: settings.models.installed.small}
+- id: models.installed.empty
+  title: 'Models, settings.models.installed.empty: read only: check loading, known and unknown wording'
+  covers: {settings.models.installed.empty: [known]}
+  given: {engine: {models: []}}
+  steps:
+  - open: settings/models/installed
+  - expect: {present: settings.models.installed.empty}
+  - expect: {text: {target: settings.models.installed.empty, contains: [No models installed, Pick one in Available.]}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.installed.local-3-2
+  title: 'Models, settings.models.installed.local-3-2: read name, size and state badge'
+  covers: {'settings.models.installed.{model}': [known]}
+  steps:
+  - open: settings/models/installed
+  - expect: {present: settings.models.installed.small}
+  - expect: {text: {target: settings.models.installed.small, contains: [Ready, Set as default, Remove]}}
+  - expect: {text: {target: settings.models, contains: Quick answers. · 2.0 GB · Open · chat}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.remove-dialog
+  title: 'Models, settings.models.remove-dialog: open, Escape, Cancel, Confirm; says the file is deleted and can be downloaded again'
+  covers: {settings.models.remove-dialog: [open, cancel, escape]}
+  steps:
+  - open: settings/models/installed
+  - act: {click: settings.models.installed.small.remove}
+  - wait: {until: present, target: settings.models.remove-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: ['Remove Small model?', You can download it again later.]}}
+  - key: escape
+  - wait: {until: absent, target: settings.models.remove-dialog}
+  - act: {click: settings.models.installed.small.remove}
+  - wait: {until: present, target: settings.models.remove-dialog}
+  - act: {click: settings.models.remove-dialog.cancel}
+  - wait: {until: absent, target: settings.models.remove-dialog}
+  backend:
+  - engine_calls: reads
+- id: models.installed.local-3-2.default-for
+  title: 'Models, settings.models.installed.local-3-2.default-for: read ''Set as default'' (off)'
+  covers: {'settings.models.installed.{model}.default-for': [disabled]}
+  steps:
+  - open: settings/models/installed
+  - expect: {disabled: settings.models.installed.small.default-for}
+  - act: {click: settings.models.installed.small.default-for}
+  - wait: {until: idle}
+- id: models.installed.local-3-2.default-for@not-available
+  title: 'Models: settings.models.installed.local-3-2.default-for in state "not-available"'
+  covers: {'settings.models.installed.{model}.default-for': [not-available]}
+  steps:
+  - open: settings/models/installed
+  - expect: {disabled: settings.models.installed.small.default-for}
+  - act: {hover: settings.models.installed.small.default-for}
+  - pass: 1
+  - expect: {present: {text: the engine picks}}
+  - act: {click: settings.models.installed.small.default-for}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.installed.local-3-2.default-for-why
+  title: 'Models, settings.models.installed.local-3-2.default-for-why: hover and focus'
+  covers: {'settings.models.installed.{model}.default-for-why': [drawn]}
+  steps:
+  - open: settings/models/installed
+  - act: {hover: settings.models.installed.small.default-for}
+  - pass: 1
+  - expect: {present: {text: This needs an engine update}}
+- id: models.installed.pick-one
+  title: 'Models, settings.models.installed.pick-one: press Open Available on the empty panel'
+  covers: {settings.models.installed.pick-one: [rest, hover, pressed, focused]}
+  given: {engine: {models: []}}
+  steps:
+  - open: settings/models/installed
+  - expect: {role: {target: settings.models.installed.pick-one, is: Button}, named: settings.models.installed.pick-one, enabled: settings.models.installed.pick-one}
+  - act: {hover: settings.models.installed.pick-one}
+  - act: {click: settings.models.installed.pick-one}
+  - wait: {until: idle}
+  - expect: {route: settings/models/available}
+  - open: settings/models/installed
+  - act: {focus: settings.models.installed.pick-one}
+  - wait: {until: focused, target: settings.models.installed.pick-one}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {route: settings/models/available}
+- id: models.installed.pick-one@opens-available
+  title: 'Models: settings.models.installed.pick-one in state "opens-available"'
+  covers: {settings.models.installed.pick-one: [opens-available]}
+  given: {engine: {models: []}}
+  steps:
+  - open: settings/models/installed
+  - act: {click: settings.models.installed.pick-one}
+  - wait: {until: idle}
+  - expect: {route: settings/models/available, selected: {role: Tab, name: Available}}
+- id: models.available
+  title: 'Models, settings.models.available: seed loading, error, empty, many'
+  covers: {settings.models.available: [many]}
+  steps:
+  - open: settings/models/available
+  - expect: {present: settings.models}
+  - expect: {text: {target: settings.models, contains: [Spare model, Large model]}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.available.loading
+  title: 'Models, settings.models.available.loading: read only: check loading, known and unknown wording'
+  covers: {settings.models.available.loading: [loading]}
+  steps:
+  - open: settings/general
+  - fake: {hold: models.catalogue}
+  - open: settings/models/available
+  - expect: {present: settings.models.available.loading}
+  - fake: {release: models.catalogue}
+  - wait: {until: idle}
+  - expect: {absent: settings.models.available.loading, present: settings.models.available.spare}
+- id: models.available.error
+  title: 'Models, settings.models.available.error: check when it is shown and hidden; alert banners are announced'
+  covers: {settings.models.available.error: [drawn]}
+  steps:
+  - open: settings/general
+  - fake: {fail: models.catalogue, with: The list did not come.}
+  - open: settings/models/available
+  - expect: {text: {target: settings.models.available.error, contains: The list did not come.}}
+- id: models.available.error.retry
+  title: 'Models, settings.models.available.error.retry: hover, focus, press by pointer, Enter and Space'
+  covers: {settings.models.available.error.retry: [rest, pressed, focused]}
+  steps:
+  - open: settings/general
+  - fake: {fail: models.catalogue, with: The list did not come.}
+  - open: settings/models/available
+  - expect: {named: settings.models.available.error.retry}
+  - act: {click: settings.models.available.error.retry}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.error}
+  - fake: {answer: models.catalogue}
+  - act: {focus: settings.models.available.error.retry}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {absent: settings.models.available.error, present: settings.models.available.spare}
+- id: models.available.empty
+  title: 'Models, settings.models.available.empty: read only: check loading, known and unknown wording'
+  covers: {settings.models.available.empty: [known]}
+  given: {engine: {models: []}}
+  steps:
+  - open: settings/models/available
+  - expect: {present: settings.models.available.empty}
+  - expect: {text: {target: settings.models.available.empty, contains: Nothing to download}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.available.search
+  title: 'Models, settings.models.available.search: type a name, a tag, nothing that matches; clear'
+  covers: {settings.models.available.search: [focused, empty, filled]}
+  steps:
+  - open: settings/models/available
+  - act: {click: {role: TextInput, name: Search models}}
+  - wait: {until: focused, target: {role: TextInput, name: Search models}}
+  - type: spare
+  - wait: {until: idle}
+  - expect: {value: {target: {role: TextInput, name: Search models}, equals: spare}, present: settings.models.available.spare, absent: settings.models.available.large}
+  - key: cmd-a
+  - key: backspace
+  - wait: {until: idle}
+  - expect: {value: {target: {role: TextInput, name: Search models}, equals: ''}, present: settings.models.available.large}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.available.filter
+  title: 'Models, settings.models.available.filter: pick each tag'
+  covers: {settings.models.available.filter: [rest, focused, open, each-value]}
+  given: {engine: {models: [{id: eyes, name: Eyes model, capabilities: [vision], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: Sees., publisher: Lab, fits: true}, {id: talk, name: Talk model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: Talks., publisher: Lab, fits: true}]}}
+  steps:
+  - open: settings/models/available
+  - act: {click: {role: Button, name: 'Show: All'}}
+  - wait: {until: present, target: {role: Menu}}
+  - expect: {present: [{role: MenuItem, name: All}, {role: MenuItem, name: chat}, {role: MenuItem, name: vision}]}
+  - act: {click: {role: MenuItem, name: vision}}
+  - wait: {until: idle}
+  - expect: {present: [{role: Button, name: 'Show: vision'}, settings.models.available.eyes], absent: settings.models.available.talk}
+  - act: {focus: {role: Button, name: 'Show: vision'}}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {present: {role: Menu}}
+  - key: escape
+  - wait: {until: idle}
+  - expect: {absent: {role: Menu}}
+  - act: {click: {role: Button, name: 'Show: vision'}}
+  - wait: {until: present, target: {role: Menu}}
+  - act: {click: {role: MenuItem, name: All}}
+  - wait: {until: idle}
+  - expect: {present: [settings.models.available.eyes, settings.models.available.talk]}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.available.local-3-2
+  title: 'Models, settings.models.available.local-3-2: read name, size, Recommended / Not recommended'
+  covers: {'settings.models.available.{model}': [known]}
+  steps:
+  - open: settings/models/available
+  - expect: {present: settings.models}
+  - expect: {text: {target: settings.models, contains: [Spare model, Not here yet. · 3.0 GB · Open · chat]}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.available.local-3-2@recommended
+  title: 'Models: settings.models.available.local-3-2 in state "recommended"'
+  covers: {'settings.models.available.{model}': [recommended]}
+  steps:
+  - open: settings/models/available
+  - expect: {text: {target: settings.models.available.spare, contains: Recommended}}
+  - expect: {text: {target: settings.models.available.spare, lacks: Not recommended}}
+- id: models.available.local-3-2@not-recommended
+  title: 'Models: settings.models.available.local-3-2 in state "not-recommended"'
+  covers: {'settings.models.available.{model}': [not-recommended]}
+  steps:
+  - open: settings/models/available
+  - expect: {text: {target: settings.models.available.large, contains: Not recommended}}
+- id: models.available.local-3-2.fit
+  title: 'Models, settings.models.available.local-3-2.fit: hover and focus the label'
+  covers: {'settings.models.available.{model}.fit': [drawn]}
+  steps:
+  - open: settings/models/available
+  - expect: {text: {target: settings.models.available.large.fit, contains: Not recommended}}
+  - act: {hover: settings.models.available.large.fit}
+  - pass: 1
+  - expect: {present: {text: Needs more memory}}

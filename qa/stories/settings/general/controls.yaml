@@ -1,0 +1,187 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: general
+stories:
+- id: general
+  title: 'General, settings.general: open from the sidebar; every section is drawn'
+  covers: {settings.general: [light]}
+  steps:
+  - open: settings/general
+  - expect: {present: settings.general}
+  - expect: {text: {target: settings.general, contains: [Startup, Window, Language & region, Files, Power]}}
+  - expect: {all_named: settings.window}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: general.start-at-login@system-refused
+  title: 'General: settings.general.start-at-login in state "system-refused"'
+  covers: {settings.general.start-at-login: [system-refused]}
+  given: {login: {'on': false, refuses: The system did not allow it.}}
+  steps:
+  - open: settings/general
+  - act: {click: {role: Switch, name: Start Isonomic at login}}
+  - wait: {until: idle}
+  - expect: {'off': {role: Switch, name: Start Isonomic at login}}
+  - expect: {text: {target: settings.general, contains: did not allow}}
+  backend:
+  - login_item: false
+- id: general.start-at-login@not-installed
+  title: 'General: settings.general.start-at-login in state "not-installed"'
+  covers: {settings.general.start-at-login: [not-installed]}
+  given: {login: null}
+  steps:
+  - open: settings/general
+  - expect: {text: {target: settings.general.start-at-login, contains: Not available yet}}
+  - expect: {disabled: settings.general.start-at-login}
+- id: general.open-on
+  title: 'General, settings.general.open-on: read the row'
+  covers: {settings.general.open-on: [rest, hover, focused, disabled, open, each-value]}
+  tags: [not-available]
+  steps:
+  - open: settings/general
+  - expect: {present: settings.general.open-on, disabled: settings.general.open-on, text: {target: settings.general.open-on, contains: Not available yet}}
+  - act: {hover: settings.general.open-on}
+  - pass: 1
+  - expect: {present: settings.general.open-on.why, changed: {target: settings.general, state: text}}
+  - act: {click: settings.general.open-on}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: general.open-on@not-available
+  title: 'General: settings.general.open-on in state "not-available"'
+  covers: {settings.general.open-on: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/general
+  - expect: {present: settings.general.open-on, disabled: settings.general.open-on, text: {target: settings.general.open-on, contains: Not available yet}}
+  - act: {click: settings.general.open-on}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: general.language
+  title: 'General, settings.general.language: read the row (read only: English)'
+  covers: {settings.general.language: [rest, disabled]}
+  steps:
+  - open: settings/general
+  - expect: {present: {role: Button, name: 'Language: English'}, disabled: {role: Button, name: 'Language: English'}}
+  - expect: {text: {target: settings.general, contains: More languages come later.}}
+- id: general.language@read-only
+  title: 'General: settings.general.language in state "read-only"'
+  covers: {settings.general.language: [read-only]}
+  steps:
+  - open: settings/general
+  - act: {click: {role: Button, name: 'Language: English'}}
+  - wait: {until: idle}
+  - expect: {absent: {role: Menu}, store_writes: 0}
+- id: general.files-folder
+  title: 'General, settings.general.files-folder: read the folder shown'
+  covers: {settings.general.files-folder: [loading, known, unknown]}
+  tags: [not-available]
+  steps:
+  - open: settings/general
+  - expect: {present: settings.general.files-folder, disabled: settings.general.files-folder, text: {target: settings.general.files-folder, contains: Not available yet}}
+  - act: {hover: settings.general.files-folder}
+  - pass: 1
+  - expect: {present: settings.general.files-folder.why, changed: {target: settings.general, state: text}}
+  - act: {click: settings.general.files-folder}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: general.files-folder@not-available
+  title: 'General: settings.general.files-folder in state "not-available"'
+  covers: {settings.general.files-folder: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/general
+  - expect: {present: settings.general.files-folder, disabled: settings.general.files-folder, text: {target: settings.general.files-folder, contains: Not available yet}}
+  - act: {click: settings.general.files-folder}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: general.files-folder.change
+  title: 'General, settings.general.files-folder.change: press Change, pick a folder in the system picker'
+  covers: {settings.general.files-folder.change: [rest, hover, pressed, focused, disabled]}
+  blocked: 'Not built: a folder for the files that apps save waits for the engine to keep it.'
+- id: general.apps-kept-loaded
+  title: 'General, settings.general.apps-kept-loaded: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.general.apps-kept-loaded: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/general
+  - expect: {present: settings.general.apps-kept-loaded, disabled: settings.general.apps-kept-loaded, text: {target: settings.general.apps-kept-loaded, contains: Later}}
+  - act: {hover: settings.general.apps-kept-loaded}
+  - pass: 1
+  - expect: {present: settings.general.apps-kept-loaded.why, changed: {target: settings.general, state: text}}
+  - act: {click: settings.general.apps-kept-loaded}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: general.time-format
+  title: 'General, settings.general.time-format: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.general.time-format: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/general
+  - expect: {present: settings.general.time-format, disabled: settings.general.time-format, text: {target: settings.general.time-format, contains: Later}}
+  - act: {hover: settings.general.time-format}
+  - pass: 1
+  - expect: {present: settings.general.time-format.why, changed: {target: settings.general, state: text}}
+  - act: {click: settings.general.time-format}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: general.first-day-of-week
+  title: 'General, settings.general.first-day-of-week: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.general.first-day-of-week: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/general
+  - expect: {present: settings.general.first-day-of-week, disabled: settings.general.first-day-of-week, text: {target: settings.general.first-day-of-week, contains: Later}}
+  - act: {hover: settings.general.first-day-of-week}
+  - pass: 1
+  - expect: {present: settings.general.first-day-of-week.why, changed: {target: settings.general, state: text}}
+  - act: {click: settings.general.first-day-of-week}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: general.keep-awake
+  title: 'General, settings.general.keep-awake: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.general.keep-awake: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/general
+  - expect: {present: settings.general.keep-awake, disabled: settings.general.keep-awake, text: {target: settings.general.keep-awake, contains: Later}}
+  - act: {hover: settings.general.keep-awake}
+  - pass: 1
+  - expect: {present: settings.general.keep-awake.why, changed: {target: settings.general, state: text}}
+  - act: {click: settings.general.keep-awake}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: general.flow.start-at-login-refused
+  title: 'The system refuses the login item: the switch goes back to off and the row says why'
+  covers: {settings.general.start-at-login: ['flow:start-at-login-refused']}
+  given: {login: {'on': false, refuses: The system did not allow it.}}
+  steps:
+  - open: settings/general
+  - act: {click: {role: Switch, name: Start Isonomic at login}}
+  - wait: {until: idle}
+  - expect: {'off': {role: Switch, name: Start Isonomic at login}}
+  - expect: {text: {target: settings.general, contains: did not allow}}
+  backend:
+  - login_item: false

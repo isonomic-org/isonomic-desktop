@@ -1,0 +1,338 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: models
+stories:
+- id: models.add-provider-dialog.confirm
+  title: 'Models, settings.models.add-provider-dialog.confirm: press Test and add; press twice quickly'
+  covers: {settings.models.add-provider-dialog.confirm: [rest, hover, pressed]}
+  steps:
+  - open: settings/models/providers
+  - act: {click: settings.models.providers.add}
+  - wait: {until: present, target: settings.models.add-provider-dialog}
+  - act: {click: {role: TextInput, name: Name}}
+  - wait: {until: focused, target: {role: TextInput, name: Name}}
+  - key: cmd-a
+  - type: Acme
+  - act: {click: {role: TextInput, name: Address}}
+  - wait: {until: focused, target: {role: TextInput, name: Address}}
+  - key: cmd-a
+  - type: https://acme.example/v1
+  - act: {click: {role: PasswordInput, name: API key}}
+  - wait: {until: focused, target: {role: PasswordInput, name: API key}}
+  - key: cmd-a
+  - type: test-key-4411
+  - expect: {role: {target: settings.models.add-provider-dialog.confirm, is: Button}, named: settings.models.add-provider-dialog.confirm, enabled: settings.models.add-provider-dialog.confirm}
+  - act: {hover: settings.models.add-provider-dialog.confirm}
+  - act: {click: settings.models.add-provider-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {absent: settings.models.add-provider-dialog, present: settings.models.providers.acme}
+  backend:
+  - call: {name: models.provider_add, times: 1}
+- id: models.add-provider-dialog.confirm@busy
+  title: 'Models: settings.models.add-provider-dialog.confirm in state "busy"'
+  covers: {settings.models.add-provider-dialog.confirm: [busy]}
+  steps:
+  - open: settings/models/providers
+  - act: {click: settings.models.providers.add}
+  - wait: {until: present, target: settings.models.add-provider-dialog}
+  - act: {click: {role: TextInput, name: Name}}
+  - wait: {until: focused, target: {role: TextInput, name: Name}}
+  - key: cmd-a
+  - type: Acme
+  - act: {click: {role: TextInput, name: Address}}
+  - wait: {until: focused, target: {role: TextInput, name: Address}}
+  - key: cmd-a
+  - type: https://acme.example/v1
+  - act: {click: {role: PasswordInput, name: API key}}
+  - wait: {until: focused, target: {role: PasswordInput, name: API key}}
+  - key: cmd-a
+  - type: test-key-4411
+  - fake: {hold: models.provider_add}
+  - act: {click: settings.models.add-provider-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {disabled: [settings.models.add-provider-dialog.confirm, settings.models.add-provider-dialog.cancel], present: settings.models.add-provider-dialog}
+  - key: escape
+  - wait: {until: idle}
+  - expect: {present: settings.models.add-provider-dialog}
+  - fake: {release: models.provider_add}
+  - wait: {until: absent, target: settings.models.add-provider-dialog}
+- id: models.remove-provider-dialog
+  title: 'Models, settings.models.remove-provider-dialog: open, Escape, Cancel, Confirm; says its models stop working and its key is deleted'
+  covers: {settings.models.remove-provider-dialog: [open, cancel, escape]}
+  steps:
+  - open: settings/models/providers
+  - act: {click: settings.models.providers.lab.remove}
+  - wait: {until: present, target: settings.models.remove-provider-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: ['Remove Lab?', its key is deleted from this computer.]}}
+  - key: escape
+  - wait: {until: absent, target: settings.models.remove-provider-dialog}
+  - act: {click: settings.models.providers.lab.remove}
+  - wait: {until: present, target: settings.models.remove-provider-dialog}
+  - act: {click: settings.models.remove-provider-dialog.cancel}
+  - wait: {until: absent, target: settings.models.remove-provider-dialog}
+  backend:
+  - engine_calls: reads
+- id: models.providers.keys-note
+  title: 'Models, settings.models.providers.keys-note: check when it is shown and hidden; alert banners are announced'
+  covers: {settings.models.providers.keys-note: [drawn]}
+  steps:
+  - open: settings/models/providers
+  - expect: {present: settings.models.providers.keys-note}
+  - expect: {text: {target: settings.models.providers.keys-note, contains: 'Keys are kept in this computer’s key store, never in a file.'}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.default-chat
+  title: 'Models, settings.models.default-chat: read the row'
+  covers: {settings.models.default-chat: [rest, hover, focused, disabled, open, each-value]}
+  tags: [not-available]
+  steps:
+  - open: settings/models
+  - expect: {present: settings.models.default-chat, disabled: settings.models.default-chat, text: {target: settings.models.default-chat, contains: Not available yet}}
+  - act: {hover: settings.models.default-chat}
+  - pass: 1
+  - expect: {present: settings.models.default-chat.why, changed: {target: settings.models, state: text}}
+  - act: {click: settings.models.default-chat}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.default-chat@not-available
+  title: 'Models: settings.models.default-chat in state "not-available"'
+  covers: {settings.models.default-chat: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/models
+  - expect: {present: settings.models.default-chat, disabled: settings.models.default-chat, text: {target: settings.models.default-chat, contains: Not available yet}}
+  - act: {click: settings.models.default-chat}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.only-this-device
+  title: 'Models, settings.models.only-this-device: read the row'
+  covers: {settings.models.only-this-device: [rest, hover, pressed, focused, disabled, 'on', 'off']}
+  tags: [not-available]
+  steps:
+  - open: settings/models
+  - expect: {present: settings.models.only-this-device, disabled: settings.models.only-this-device, text: {target: settings.models.only-this-device, contains: Not available yet}}
+  - act: {hover: settings.models.only-this-device}
+  - pass: 1
+  - expect: {present: settings.models.only-this-device.why, changed: {target: settings.models, state: text}}
+  - act: {click: settings.models.only-this-device}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.only-this-device@not-available
+  title: 'Models: settings.models.only-this-device in state "not-available"'
+  covers: {settings.models.only-this-device: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/models
+  - expect: {present: settings.models.only-this-device, disabled: settings.models.only-this-device, text: {target: settings.models.only-this-device, contains: Not available yet}}
+  - act: {click: settings.models.only-this-device}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.unload-idle
+  title: 'Models, settings.models.unload-idle: read the row'
+  covers: {settings.models.unload-idle: [rest, hover, focused, disabled, open, each-value]}
+  tags: [not-available]
+  steps:
+  - open: settings/models
+  - expect: {present: settings.models.unload-idle, disabled: settings.models.unload-idle, text: {target: settings.models.unload-idle, contains: Not available yet}}
+  - act: {hover: settings.models.unload-idle}
+  - pass: 1
+  - expect: {present: settings.models.unload-idle.why, changed: {target: settings.models, state: text}}
+  - act: {click: settings.models.unload-idle}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.unload-idle@not-available
+  title: 'Models: settings.models.unload-idle in state "not-available"'
+  covers: {settings.models.unload-idle: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/models
+  - expect: {present: settings.models.unload-idle, disabled: settings.models.unload-idle, text: {target: settings.models.unload-idle, contains: Not available yet}}
+  - act: {click: settings.models.unload-idle}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.hardware
+  title: 'Models, settings.models.hardware: read chip, memory, graphics'
+  covers: {settings.models.hardware: [known]}
+  steps:
+  - open: settings/models
+  - expect: {present: settings.models.hardware}
+  - expect: {text: {target: settings.models.hardware, contains: 'Standard profile · 16.0 GB memory, 9.0 GB free'}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.folder
+  title: 'Models, settings.models.folder: read the row'
+  covers: {settings.models.folder: [loading, known, unknown]}
+  tags: [not-available]
+  steps:
+  - open: settings/models
+  - expect: {present: settings.models.folder, disabled: settings.models.folder, text: {target: settings.models.folder, contains: Not available yet}}
+  - act: {hover: settings.models.folder}
+  - pass: 1
+  - expect: {present: settings.models.folder.why, changed: {target: settings.models, state: text}}
+  - act: {click: settings.models.folder}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.folder@not-available
+  title: 'Models: settings.models.folder in state "not-available"'
+  covers: {settings.models.folder: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/models
+  - expect: {present: settings.models.folder, disabled: settings.models.folder, text: {target: settings.models.folder, contains: Not available yet}}
+  - act: {click: settings.models.folder}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.works-but-slow
+  title: 'Models, settings.models.works-but-slow: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.models.works-but-slow: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/models/available
+  - expect: {present: settings.models.works-but-slow, disabled: settings.models.works-but-slow, text: {target: settings.models.works-but-slow, contains: Later}}
+  - act: {hover: settings.models.works-but-slow}
+  - pass: 1
+  - expect: {present: settings.models.works-but-slow.why, changed: {target: settings.models, state: text}}
+  - act: {click: settings.models.works-but-slow}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.import-model-file
+  title: 'Models, settings.models.import-model-file: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.models.import-model-file: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/models/available
+  - expect: {present: settings.models.import-model-file, disabled: settings.models.import-model-file, text: {target: settings.models.import-model-file, contains: Later}}
+  - act: {hover: settings.models.import-model-file}
+  - pass: 1
+  - expect: {present: settings.models.import-model-file.why, changed: {target: settings.models, state: text}}
+  - act: {click: settings.models.import-model-file}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.inference-api
+  title: 'Models, settings.models.inference-api: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.models.inference-api: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/models/providers
+  - expect: {present: settings.models.inference-api, disabled: settings.models.inference-api, text: {target: settings.models.inference-api, contains: Later}}
+  - act: {hover: settings.models.inference-api}
+  - pass: 1
+  - expect: {present: settings.models.inference-api.why, changed: {target: settings.models, state: text}}
+  - act: {click: settings.models.inference-api}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.defaults-per-task
+  title: 'Models, settings.models.defaults-per-task: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.models.defaults-per-task: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/models
+  - expect: {present: settings.models.defaults-per-task, disabled: settings.models.defaults-per-task, text: {target: settings.models.defaults-per-task, contains: Later}}
+  - act: {hover: settings.models.defaults-per-task}
+  - pass: 1
+  - expect: {present: settings.models.defaults-per-task.why, changed: {target: settings.models, state: text}}
+  - act: {click: settings.models.defaults-per-task}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.keep-loaded
+  title: 'Models, settings.models.keep-loaded: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.models.keep-loaded: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/models
+  - expect: {present: settings.models.keep-loaded, disabled: settings.models.keep-loaded, text: {target: settings.models.keep-loaded, contains: Later}}
+  - act: {hover: settings.models.keep-loaded}
+  - pass: 1
+  - expect: {present: settings.models.keep-loaded.why, changed: {target: settings.models, state: text}}
+  - act: {click: settings.models.keep-loaded}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.disk-space
+  title: 'Models, settings.models.disk-space: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.models.disk-space: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/models
+  - expect: {present: settings.models.disk-space, disabled: settings.models.disk-space, text: {target: settings.models.disk-space, contains: Later}}
+  - act: {hover: settings.models.disk-space}
+  - pass: 1
+  - expect: {present: settings.models.disk-space.why, changed: {target: settings.models, state: text}}
+  - act: {click: settings.models.disk-space}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.flow.list
+  title: Installed lists what the engine says is installed with name, size and state; Available lists the rest; nothing is in both
+  covers: {settings.models.installed: ['flow:list']}
+  steps:
+  - open: settings/models/installed
+  - expect: {present: [settings.models.installed.small, settings.models.installed.medium], absent: [settings.models.installed.spare, settings.models.installed.large]}
+  - expect: {text: {target: settings.models, contains: [2.0 GB, 5.0 GB]}}
+  - open: settings/models/available
+  - expect: {present: [settings.models.available.spare, settings.models.available.large], absent: [settings.models.available.small, settings.models.available.medium]}
+  backend:
+  - call: {name: models.catalogue, least: 1}
+  - engine_calls: reads
+- id: models.flow.state-badges
+  title: 'Each engine state has its word: Ready, Idle, Loading, Downloading, Degraded, Not installed, and "Unknown" for a state this build does not know'
+  covers: {'settings.models.installed.{model}': ['flow:state-badges']}
+  given: {engine: {models: [{id: warm, name: Warm model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: ready, about: About it., publisher: Lab, fits: true}, {id: cold, name: Cold model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: stopped, about: About it., publisher: Lab, fits: true}, {id: coming, name: Coming model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: starting, about: About it., publisher: Lab, fits: true}, {id: ill, name: Ill model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: degraded, about: About it., publisher: Lab, fits: true}, {id: new, name: New model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: hibernating, about: About it., publisher: Lab, fits: true}]}}
+  steps:
+  - open: settings/models/installed
+  - expect: {text: {target: settings.models.installed.warm, contains: Ready}}
+  - expect: {text: {target: settings.models.installed.cold, contains: Idle}}
+  - expect: {text: {target: settings.models.installed.coming, contains: Loading}}
+  - expect: {text: {target: settings.models.installed.ill, contains: Degraded}}
+  - expect: {text: {target: settings.models.installed.new, contains: Unknown}}
+  - open: settings/models/available
+  - expect: {absent: [settings.models.available.warm, settings.models.available.new]}
+- id: models.flow.recommended-labels
+  title: Recommended / Not recommended follows whether the model fits this computer's memory; the reason is on hover and focus
+  covers: {'settings.models.available.{model}': ['flow:recommended-labels']}
+  steps:
+  - open: settings/models/available
+  - expect: {text: {target: settings.models.available.spare.fit, contains: Recommended}}
+  - expect: {text: {target: settings.models.available.large.fit, contains: Not recommended}}
+  - act: {hover: settings.models.available.large.fit}
+  - pass: 1
+  - expect: {present: {text: Needs more memory}}

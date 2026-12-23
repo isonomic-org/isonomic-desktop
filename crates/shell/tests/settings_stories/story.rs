@@ -1,0 +1,229 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The story files in `qa/stories/settings` and the fixtures they start
+//! from in `qa/fixtures/settings`, read as YAML.
+
+use std::path::{Path, PathBuf};
+
+use serde_json::{json, Map, Value};
+use shell::connectors::{Access, Endpoint, CONNECTORS};
+use yaml_rust2::{Yaml, YamlLoader};
+
+/// The layer that runs here: headless, over stand-ins. The others run in
+/// the real app on a Mac.
+pub const HERE: &str = "l1";
+const LAYERS: &[&str] = &["l1", "l2", "l3"];
+
+#[derive(Debug, Clone)]
+pub struct Story {
+    pub id: String,
+    pub title: String,
+    pub page: String,
+    /// The inventory's ids this story covers, with the states of each.
+    pub covers: Vec<(String, Vec<String>)>,
+    pub layer: String,
+    pub fixture: String,
+    /// What this story changes in its fixture.
+    pub given: Value,
+    pub tags: Vec<String>,
+    /// Why it cannot run yet.
+    pub blocked: Option<String>,
+    /// What the window gets wrong today: the story fails until that is
+    /// put right, and says so when it no longer fails.
+    pub known: Option<String>,
+    pub steps: Vec<Value>,
+    /// What holds behind the window once the steps are done.
+    pub backend: Vec<Value>,
+}
+
+pub fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../qa")
+}
+
+fn json_of(yaml: &Yaml) -> Result<Value, String> {
+    Ok(match yaml {
+        Yaml::Null => Value::Null,
+        Yaml::Boolean(value) => json!(value),
+        Yaml::Integer(value) => json!(value),
+        Yaml::Real(text) => json!(text.parse::<f64>().map_err(|e| format!("{text}: {e}"))?),
+        Yaml::String(text) => json!(text),
+        Yaml::Array(list) => Value::Array(list.iter().map(json_of).collect::<Result<_, _>>()?),
+        Yaml::Hash(hash) => {
+            let mut map = Map::new();
+            for (key, value) in hash {
+                let key = key.as_str().ok_or_else(|| format!("{key:?} is no key"))?;
+                map.insert(key.to_string(), json_of(value)?);
+            }
+            Value::Object(map)
+        }
+        other => return Err(format!("{other:?} is not used here")),
+    })
+}
+
+pub fn read(path: &Path) -> Result<Value, String> {
+    let said = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
+    let text = std::fs::read_to_string(path).map_err(|e| said(&e))?;
+    let docs = YamlLoader::load_from_str(&text).map_err(|e| said(&e))?;
+    match &docs[..] {
+        [one] => json_of(one).map_err(|e| said(&e)),
+        _ => Err(said(&"not one document")),
+    }
+}
+
+/// `more` put over `base`: maps field by field, anything else whole.
+pub fn over(base: &mut Value, more: &Value) {
+    match (base, more) {
+        (Value::Object(base), Value::Object(more)) => {
+            for (key, value) in more {
+                over(base.entry(key.clone()).or_insert(Value::Null), value);
+            }
+        }
+        (base, more) => *base = more.clone(),
+    }
+}
+
+/// The fixture called `name`, over the one it says it starts from.
+pub fn fixture(name: &str) -> Result<Value, String> {
+    let path = root().join(format!("fixtures/settings/{name}.yaml"));
+    let mut own = read(&path)?;
+    let from = own.as_object_mut().and_then(|own| own.remove("from"));
+    match from.as_ref().and_then(Value::as_str) {
+        Some(from) => {
+            let mut whole = fixture(from)?;
+            over(&mut whole, &own);
+            Ok(whole)
+        }
+        None => Ok(own),
+    }
+}
+
+fn text(value: &Value, key: &str) -> Option<String> {
+    value[key].as_str().map(str::to_string)
+}
+
+fn texts(value: &Value) -> Vec<String> {
+    let list = value.as_array().into_iter().flatten();
+    list.filter_map(|one| one.as_str().map(str::to_string))
+        .collect()
+}
+
+const FIELDS: &[&str] = &[
+    "id", "title", "covers", "layer", "fixture", "given", "tags", "blocked", "known", "steps",
+    "backend",
+];
+
+fn story(value: &Value, page: &str, fixture: &str) -> Result<Story, String> {
+    let id = text(value, "id").ok_or_else(|| format!("a story with no id: {value}"))?;
+    let map = value.as_object().ok_or("a story is a map")?;
+    if let Some(odd) = map.keys().find(|key| !FIELDS.contains(&key.as_str())) {
+        return Err(format!("{id}: a story has no {odd:?}"));
+    }
+    let covers = value["covers"]
+        .as_object()
+        .ok_or(format!("{id} covers nothing"))?;
+    let layer = text(value, "layer").unwrap_or(HERE.into());
+    if !LAYERS.contains(&layer.as_str()) {
+        return Err(format!("{id}: no layer {layer:?}"));
+    }
+    let steps = value["steps"].as_array().cloned().unwrap_or_default();
+    let blocked = text(value, "blocked");
+    if steps.is_empty() && blocked.is_none() {
+        return Err(format!("{id} has no steps and does not say why"));
+    }
+    Ok(Story {
+        title: text(value, "title").ok_or(format!("{id} has no title"))?,
+        page: page.to_string(),
+        covers: covers
+            .iter()
+            .map(|(id, s)| (id.clone(), texts(s)))
+            .collect(),
+        layer,
+        fixture: text(value, "fixture").unwrap_or(fixture.to_string()),
+        given: value["given"].clone(),
+        tags: texts(&value["tags"]),
+        blocked,
+        known: text(value, "known"),
+        steps,
+        backend: value["backend"].as_array().cloned().unwrap_or_default(),
+        id,
+    })
+}
+
+/// The story files, by name.
+pub fn files() -> Vec<PathBuf> {
+    fn walk(folder: &Path, found: &mut Vec<PathBuf>) {
+        for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(&path, found);
+            } else if path.extension().is_some_and(|e| e == "yaml") {
+                found.push(path);
+            }
+        }
+    }
+    let mut found = Vec::new();
+    walk(&root().join("stories/settings"), &mut found);
+    found.sort();
+    found
+}
+
+/// The catalogue's entries by how they are connected, so that a story names
+/// `$token-1`, the first entry that takes a token, and not a service:
+/// `$browser-1` signs in through the browser, `$open-1` asks nothing and
+/// `$soon-1` is not offered yet. `$token-1.name` is its name on the page.
+fn entries() -> Vec<(String, &'static str)> {
+    let mut found = Vec::new();
+    let mut count = [0; 4];
+    for entry in CONNECTORS.iter().filter(|c| c.endpoint != Endpoint::Typed) {
+        let (nth, kind) = match (entry.available, entry.access) {
+            (false, _) => (3, "soon"),
+            (_, Access::Token) => (0, "token"),
+            (_, Access::Browser) => (1, "browser"),
+            (_, Access::Open) => (2, "open"),
+        };
+        count[nth] += 1;
+        let place = format!("${kind}-{}", count[nth]);
+        found.push((format!("{place}.name"), entry.name));
+        found.push((format!("{place}.about"), entry.about));
+        found.push((place, entry.key));
+    }
+    // `$soon-12` before `$soon-1`.
+    found.sort_by_key(|(place, _)| std::cmp::Reverse(place.len()));
+    found
+}
+
+fn fill(value: &mut Value, entries: &[(String, &'static str)]) {
+    let fill_text = |text: &mut String| {
+        for (place, with) in entries
+            .iter()
+            .filter(|_| text.contains('$'))
+            .collect::<Vec<_>>()
+        {
+            *text = text.replace(place.as_str(), with);
+        }
+    };
+    match value {
+        Value::String(text) => fill_text(text),
+        Value::Array(list) => list.iter_mut().for_each(|one| fill(one, entries)),
+        Value::Object(map) => map.values_mut().for_each(|one| fill(one, entries)),
+        _ => {}
+    }
+}
+
+/// Every story, or what is wrong with the files.
+pub fn all() -> Result<Vec<Story>, String> {
+    let mut stories = Vec::new();
+    let entries = entries();
+    for path in files() {
+        let mut file = read(&path)?;
+        fill(&mut file, &entries);
+        let said = |e: String| format!("{}: {e}", path.display());
+        let page = text(&file, "page").ok_or_else(|| said("names no page".into()))?;
+        let fixture = text(&file, "fixture").unwrap_or("defaults".into());
+        for one in file["stories"].as_array().into_iter().flatten() {
+            stories.push(story(one, &page, &fixture).map_err(said)?);
+        }
+    }
+    Ok(stories)
+}

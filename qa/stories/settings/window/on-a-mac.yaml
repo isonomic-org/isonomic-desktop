@@ -1,0 +1,14 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: window
+stories:
+- id: window.x.real-keys
+  title: 'Settings window: cmd-comma, cmd-f, Tab and Escape sent as real system key events do the same as through the port'
+  covers: {settings.window: [real-keys]}
+  layer: l3
+  steps:
+  - system_key: cmd-,
+  - wait: {until: present, target: settings.window}
+  - system_key: cmd-f
+  - wait: {until: focused, target: {role: TextInput, name: Search settings}}

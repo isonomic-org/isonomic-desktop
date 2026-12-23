@@ -59,6 +59,10 @@ cargo xtask report --no-build    # use the app already in dist/
 
 It starts the app's engine against a scratch Capsule, waits for healthy, force-kills PostgreSQL and times the recovery, asks for an ordered shutdown, checks that nothing is left running, and prints one block to paste back (also saved to `dist/report.txt`). The window's own part of the gate (the rail, the light, Quit) is checked by eye. On Linux it runs the engine repo's release build instead, for everything except the app.
 
+## Test Settings
+
+`cargo test -p shell --test settings_stories` runs every Settings story headless; the pull request checks run it too. `qa/stories/README.md` says how to run a few of them and how one is written. `cargo xtask bundle --check-build` makes the app that UI tests drive: when `ISONOMIC_UI_AUTOMATION_SOCKET` names a socket, it lists and works the window's controls over it. No release build has that port: it does not compile into one.
+
 ## Test against the real engine
 
 - **Feature tests:** `cargo xtask features` builds the engine from `../isonomic-capsule` for release, fetches or takes its services, and runs `crates/shell/tests/features/`. Without `ISONOMIC_E2E_ENGINE` and `ISONOMIC_E2E_BUNDLE` set, `cargo test` builds them and skips them. `ISONOMIC_E2E_MODELS` (`smallest`, `fits`, or catalogue numbers or ids) runs more models; `ISONOMIC_E2E_NETWORK=1` the connector rows on the internet; `ISONOMIC_E2E_STRICT=1` fails on known failures too.

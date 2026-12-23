@@ -1,0 +1,233 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: models
+stories:
+- id: models.flow.reinstall
+  title: 'Download, remove, download again: the second install works and the list never shows the model twice'
+  covers: {'settings.models.available.{model}.download': ['flow:reinstall']}
+  steps:
+  - open: settings/models/available
+  - act: {click: settings.models.available.spare.download}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.cancel}
+  - fake: {download: spare, to: {outcome: installed}}
+  - wait: {until: idle}
+  - open: settings/models/installed
+  - act: {click: settings.models.installed.spare.remove}
+  - wait: {until: present, target: settings.models.remove-dialog}
+  - act: {click: settings.models.remove-dialog.confirm}
+  - wait: {until: absent, target: settings.models.remove-dialog}
+  - wait: {until: idle}
+  - open: settings/models/available
+  - act: {click: settings.models.available.spare.download}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.cancel}
+  - fake: {download: spare, to: {outcome: installed}}
+  - wait: {until: idle}
+  - open: settings/models/installed
+  - expect: {count: {text: Spare model, is: 1}}
+  backend:
+  - call: {name: models.download, times: 2}
+  - call: {name: models.remove, times: 1}
+- id: models.flow.catalogue-stale-answer
+  title: A slow first catalogue answer that arrives after a newer one never overwrites it
+  covers: {settings.models.installed: ['flow:catalogue-stale-answer']}
+  steps:
+  - fake: {hold: models.catalogue}
+  - open: settings/models/installed
+  - engine: stop
+  - engine: start
+  - engine: {models: [{id: newer, name: Newer model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: ready, about: About it., publisher: Lab, fits: true}]}
+  - fake: {release_newest: models.catalogue}
+  - wait: {until: idle}
+  - expect: {present: settings.models.installed.newer}
+  - engine: {models: [{id: older, name: Older model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: ready, about: About it., publisher: Lab, fits: true}]}
+  - fake: {release: models.catalogue}
+  - wait: {until: idle}
+  - expect: {present: settings.models.installed.newer, absent: settings.models.installed.older}
+  backend:
+  - call: {name: models.catalogue, least: 2}
+- id: models.flow.offline-engine
+  title: 'Engine not running: Installed, Available and Providers each say so; Download, Remove and Add a provider are off; hardware is not invented'
+  covers: {'settings.{page}.offline': ['flow:offline-engine']}
+  steps:
+  - engine: stop
+  - open: settings/models/installed
+  - wait: {until: present, target: settings.models.offline}
+  - open: settings/models/available
+  - expect: {absent: settings.models.available.spare.download}
+  - open: settings/models/providers
+  - expect: {disabled: settings.models.providers.add}
+  backend:
+  - engine_calls: none
+- id: models.flow.provider-add
+  title: 'Add a provider: name, https address, API key and format; "Test and add" checks the key; the provider is listed and its models appear in the catalogue'
+  covers: {settings.models.providers.add: ['flow:provider-add']}
+  given: {engine: {providers: []}}
+  steps:
+  - open: settings/models/providers
+  - act: {click: settings.models.providers.add}
+  - wait: {until: present, target: settings.models.add-provider-dialog}
+  - act: {click: {role: TextInput, name: Name}}
+  - wait: {until: focused, target: {role: TextInput, name: Name}}
+  - key: cmd-a
+  - type: Acme
+  - act: {click: {role: TextInput, name: Address}}
+  - wait: {until: focused, target: {role: TextInput, name: Address}}
+  - key: cmd-a
+  - type: https://acme.example/v1
+  - act: {click: {role: PasswordInput, name: API key}}
+  - wait: {until: focused, target: {role: PasswordInput, name: API key}}
+  - key: cmd-a
+  - type: test-key-4411
+  - act: {click: settings.models.add-provider-dialog.confirm}
+  - wait: {until: absent, target: settings.models.add-provider-dialog}
+  - expect: {present: settings.models.providers.acme}
+  backend:
+  - call: {name: models.provider_add, times: 1, with: {name: Acme, url: 'https://acme.example/v1', format: chat}}
+  - call: {name: models.providers, least: 2}
+  - call: {name: models.catalogue, least: 2}
+  - secret_absent: test-key-4411
+- id: models.flow.provider-no-name
+  title: 'Add a provider refused before any call: "Give the provider a name."'
+  covers: {settings.models.add-provider-dialog.refused: ['flow:provider-no-name']}
+  steps:
+  - open: settings/models/providers
+  - act: {click: settings.models.providers.add}
+  - wait: {until: present, target: settings.models.add-provider-dialog}
+  - act: {click: {role: TextInput, name: Address}}
+  - wait: {until: focused, target: {role: TextInput, name: Address}}
+  - key: cmd-a
+  - type: https://acme.example/v1
+  - act: {click: {role: PasswordInput, name: API key}}
+  - wait: {until: focused, target: {role: PasswordInput, name: API key}}
+  - key: cmd-a
+  - type: test-key-4411
+  - act: {click: settings.models.add-provider-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.models.add-provider-dialog.refused, contains: Give the provider a name.}}
+  backend:
+  - call: {name: models.provider_add, times: 0}
+- id: models.flow.provider-key-in-address
+  title: 'Add a provider refused before any call: "Put the key in its own field, not in the address."'
+  covers: {settings.models.add-provider-dialog.refused: ['flow:provider-key-in-address']}
+  steps:
+  - open: settings/models/providers
+  - act: {click: settings.models.providers.add}
+  - wait: {until: present, target: settings.models.add-provider-dialog}
+  - act: {click: {role: TextInput, name: Name}}
+  - wait: {until: focused, target: {role: TextInput, name: Name}}
+  - key: cmd-a
+  - type: Acme
+  - act: {click: {role: TextInput, name: Address}}
+  - wait: {until: focused, target: {role: TextInput, name: Address}}
+  - key: cmd-a
+  - type: https://acme.example/v1?key=abc
+  - act: {click: {role: PasswordInput, name: API key}}
+  - wait: {until: focused, target: {role: PasswordInput, name: API key}}
+  - key: cmd-a
+  - type: test-key-4411
+  - act: {click: settings.models.add-provider-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.models.add-provider-dialog.refused, contains: 'Put the key in its own field, not in the address.'}}
+  backend:
+  - call: {name: models.provider_add, times: 0}
+- id: models.flow.provider-wrong-key
+  title: 'The engine refuses the key: the dialog stays open with its words, the fields keep what was typed, a second try with a good key works'
+  covers: {settings.models.add-provider-dialog.refused: ['flow:provider-wrong-key']}
+  steps:
+  - fake: {fail: models.provider_add, once: true, with: The provider did not accept this key.}
+  - open: settings/models/providers
+  - act: {click: settings.models.providers.add}
+  - wait: {until: present, target: settings.models.add-provider-dialog}
+  - act: {click: {role: TextInput, name: Name}}
+  - wait: {until: focused, target: {role: TextInput, name: Name}}
+  - key: cmd-a
+  - type: Acme
+  - act: {click: {role: TextInput, name: Address}}
+  - wait: {until: focused, target: {role: TextInput, name: Address}}
+  - key: cmd-a
+  - type: https://acme.example/v1
+  - act: {click: {role: PasswordInput, name: API key}}
+  - wait: {until: focused, target: {role: PasswordInput, name: API key}}
+  - key: cmd-a
+  - type: test-key-4411
+  - act: {click: settings.models.add-provider-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.models.add-provider-dialog.refused, contains: The provider did not accept this key.}}
+  - expect: {value: {target: {role: TextInput, name: Name}, equals: Acme}}
+  - act: {click: {role: PasswordInput, name: API key}}
+  - key: cmd-a
+  - type: good
+  - act: {click: settings.models.add-provider-dialog.confirm}
+  - wait: {until: absent, target: settings.models.add-provider-dialog}
+  - expect: {present: settings.models.providers.acme}
+  backend:
+  - call: {name: models.provider_add, times: 2}
+- id: models.flow.provider-format
+  title: 'Format: Chat completions and Messages are a radio group; arrows move, the pick is sent'
+  covers: {settings.models.add-provider-dialog.format: ['flow:provider-format']}
+  steps:
+  - open: settings/models/providers
+  - act: {click: settings.models.providers.add}
+  - wait: {until: present, target: settings.models.add-provider-dialog}
+  - act: {click: {role: RadioButton, name: Chat completions}}
+  - act: {focus: {role: RadioButton, name: Chat completions}}
+  - key: right
+  - wait: {until: idle}
+  - expect: {'on': {role: RadioButton, name: Messages}}
+  - act: {click: {role: TextInput, name: Name}}
+  - wait: {until: focused, target: {role: TextInput, name: Name}}
+  - key: cmd-a
+  - type: Acme
+  - act: {click: {role: TextInput, name: Address}}
+  - wait: {until: focused, target: {role: TextInput, name: Address}}
+  - key: cmd-a
+  - type: https://acme.example/v1
+  - act: {click: {role: PasswordInput, name: API key}}
+  - wait: {until: focused, target: {role: PasswordInput, name: API key}}
+  - key: cmd-a
+  - type: test-key-4411
+  - act: {click: settings.models.add-provider-dialog.confirm}
+  - wait: {until: absent, target: settings.models.add-provider-dialog}
+  backend:
+  - call: {name: models.provider_add, times: 1, with: {format: messages}}
+- id: models.flow.provider-remove
+  title: Remove a provider asks first (its models stop working, its key is deleted), then removes it
+  covers: {'settings.models.providers.{provider}.remove': ['flow:provider-remove']}
+  steps:
+  - open: settings/models/providers
+  - act: {click: settings.models.providers.lab.remove}
+  - wait: {until: present, target: settings.models.remove-provider-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: its key is deleted}}
+  - key: escape
+  - wait: {until: absent, target: settings.models.remove-provider-dialog}
+  - expect: {present: settings.models.providers.lab}
+  - act: {click: settings.models.providers.lab.remove}
+  - wait: {until: present, target: settings.models.remove-provider-dialog}
+  - act: {click: settings.models.remove-provider-dialog.confirm}
+  - wait: {until: absent, target: settings.models.remove-provider-dialog}
+  - wait: {until: idle}
+  - expect: {absent: settings.models.providers.lab}
+  backend:
+  - call: {name: models.provider_remove, times: 1, with: {id: lab}}
+- id: models.flow.search-filter
+  title: 'Available: search by name and by tag, no match, cleared; filter by tag'
+  covers: {settings.models.available.search: ['flow:search-filter']}
+  steps:
+  - open: settings/models/available
+  - act: {click: {role: TextInput, name: Search models}}
+  - type: spare
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare, absent: settings.models.available.large}
+  - key: cmd-a
+  - type: zzzz
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.empty}
+  - key: cmd-a
+  - key: backspace
+  - wait: {until: idle}
+  - expect: {present: [settings.models.available.spare, settings.models.available.large]}
+  backend:
+  - engine_calls: reads

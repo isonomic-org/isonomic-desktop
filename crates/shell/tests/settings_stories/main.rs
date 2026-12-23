@@ -1,0 +1,259 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Runs the Settings stories in `qa/stories/settings`: what a person does
+//! in Settings, step by step, and what must hold after. Each runs in a
+//! window of its own with nothing painted, over an engine, an account
+//! service and a settings store that the story scripts, and works the
+//! window through the automation port only.
+//!
+//! `STORIES=models` runs the stories whose id or page holds that word;
+//! commas part several. `SHOW=1` writes down what the window showed at the
+//! end of each, as a failure always does. qa/stories/README.md says how a
+//! story is written.
+
+extern crate ui as gpui;
+
+mod behind;
+mod engine;
+mod expect;
+mod host;
+#[path = "../support/inventory.rs"]
+mod inventory;
+mod looks;
+mod paint;
+mod report;
+mod script;
+mod stand_ins;
+mod steps;
+mod story;
+mod tree;
+mod world;
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
+
+use report::Outcome;
+use steps::{Run, MAC_VERBS, VERBS};
+use story::Story;
+use tree::Tree;
+use world::World;
+use yaml_rust2::Yaml;
+
+/// Run `story` in a window of its own.
+fn run(story: &Story) -> Result<Vec<String>, String> {
+    let mut fixture = story::fixture(&story.fixture)?;
+    if !story.given.is_null() {
+        story::over(&mut fixture, &story.given);
+    }
+    let mut run = Run {
+        world: World::new(fixture)?,
+        before: None,
+        unchecked: Vec::new(),
+    };
+    let mut ran = Ok(());
+    for (n, step) in story.steps.iter().enumerate() {
+        ran = run
+            .step(step)
+            .map_err(|e| format!("step {}: {step}: {e}", n + 1));
+        if ran.is_err() {
+            break;
+        }
+    }
+    if ran.is_ok() {
+        let mut checks = story.backend.iter();
+        ran = checks.try_for_each(|check| {
+            expect::all(&mut run, check).map_err(|e| format!("behind the window: {e}"))
+        });
+    }
+    if ran.is_err() || std::env::var_os("SHOW").is_some() {
+        if let Ok(tree) = run.world.tree() {
+            let calls = run.world.calls();
+            keep(&story.id, &tree, &calls);
+        }
+    }
+    ran?;
+    run.unchecked.sort();
+    run.unchecked.dedup();
+    Ok(run.unchecked)
+}
+
+/// Write down what the window showed, to read why a story failed.
+fn keep(id: &str, tree: &Tree, calls: &str) {
+    let mut text = String::new();
+    for node in &tree.nodes {
+        let bounds = node.bounds.map(|side| side as i64);
+        let _ = writeln!(
+            text,
+            "{} | {} | {:?} | {:?} | {:?} | {} | {bounds:?}",
+            node.path, node.role, node.name, node.value, node.description, node.state
+        );
+    }
+    for drawn in &tree.texts {
+        let bounds = drawn.bounds.map(|side| side as i64);
+        let _ = writeln!(text, "{} : {:?} {bounds:?}", drawn.path, drawn.text);
+    }
+    for run in tree.painted.iter().flatten() {
+        let bounds = run.bounds.map(|side| side as i64);
+        let cut = if run.cut { "cut" } else { "" };
+        let _ = writeln!(text, "P {:?} {bounds:?} {:?} {cut}", run.text, run.contrast);
+    }
+    let _ = writeln!(text, "\ncalls:\n{calls}");
+    let folder = report::folder().join("windows");
+    let kept = std::fs::create_dir_all(&folder)
+        .and_then(|()| std::fs::write(folder.join(format!("{id}.txt")), text));
+    if let Err(e) = kept {
+        eprintln!("{id}: its window was not kept: {e}");
+    }
+}
+
+fn outcome(story: &Story) -> Outcome {
+    if let Some(unrun) = Outcome::unrun(story) {
+        return unrun;
+    }
+    let ran = catch_unwind(AssertUnwindSafe(|| run(story))).unwrap_or_else(|panic| {
+        let words = panic.downcast_ref::<String>().cloned();
+        let words = words.or_else(|| panic.downcast_ref::<&str>().map(|s| s.to_string()));
+        Err(format!("it panicked: {}", words.unwrap_or_default()))
+    });
+    match (ran, &story.known) {
+        (Ok(_), Some(known)) => {
+            Outcome::Failed(format!("it holds now, so take its `known` away: {known}"))
+        }
+        (Ok(unchecked), None) => Outcome::held(story, unchecked),
+        (Err(why), Some(known)) => Outcome::Known(format!("{known} ({why})")),
+        (Err(why), None) => Outcome::Failed(why),
+    }
+}
+
+fn stories() -> Vec<Story> {
+    story::all().unwrap_or_else(|e| panic!("{e}"))
+}
+
+#[test]
+fn the_stories_hold() {
+    let mut stories = stories();
+    if let Ok(only) = std::env::var("STORIES") {
+        let words: Vec<&str> = only.split(',').collect();
+        stories.retain(|s| words.iter().any(|w| s.id.contains(w) || s.page == *w));
+    }
+    let next = AtomicUsize::new(0);
+    let results = Mutex::new(BTreeMap::new());
+    let at_once = std::thread::available_parallelism().map_or(2, |n| n.get());
+    std::thread::scope(|scope| {
+        for _ in 0..at_once {
+            scope.spawn(|| loop {
+                let n = next.fetch_add(1, Ordering::Relaxed);
+                let Some(story) = stories.get(n) else { break };
+                let outcome = outcome(story);
+                results.lock().unwrap().insert(n, (story.clone(), outcome));
+            });
+        }
+    });
+    let results: Vec<_> = results.into_inner().unwrap().into_values().collect();
+    report::write(&results).unwrap();
+    let failed: Vec<String> = results
+        .iter()
+        .filter_map(|(story, outcome)| match outcome {
+            Outcome::Failed(why) => Some(format!("{}: {why}", story.id)),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        failed.is_empty(),
+        "{} of {} stories failed; their windows are in {}\n{}",
+        failed.len(),
+        results.len(),
+        report::folder().join("windows").display(),
+        failed.join("\n")
+    );
+}
+
+/// The ids of the pages that come later, and of every screen's later rows.
+fn later(inventory: &Yaml) -> BTreeSet<String> {
+    fn names(list: &Yaml) -> impl Iterator<Item = &str> {
+        list.as_vec().into_iter().flatten().filter_map(Yaml::as_str)
+    }
+    let pages = names(&inventory["later-pages"]).map(|page| format!("settings.{page}"));
+    let screens = inventory["screens"].as_hash().expect("screens");
+    let rows = screens.iter().flat_map(|(_, screen)| {
+        let id = screen["id"].as_str().unwrap_or_default();
+        names(&screen["later"]).map(move |row| format!("{id}.{row}"))
+    });
+    pages.chain(rows).collect()
+}
+
+#[test]
+fn every_id_in_the_inventory_has_a_story() {
+    let listed = inventory::items();
+    let ids: BTreeSet<&str> = listed.iter().map(|item| item.id.as_str()).collect();
+    let stories = stories();
+    let covered: BTreeSet<&str> = stories
+        .iter()
+        .flat_map(|story| story.covers.iter().map(|(id, _)| id.as_str()))
+        .collect();
+    // The later pages and rows are listed by name only.
+    let later = later(&inventory::inventory());
+    let unknown = covered.difference(&ids).filter(|id| !later.contains(**id));
+    let unknown: Vec<_> = unknown.collect();
+    assert!(unknown.is_empty(), "not in the inventory: {unknown:?}");
+    let missed: Vec<_> = ids.difference(&covered).collect();
+    assert!(missed.is_empty(), "no story covers {missed:?}");
+}
+
+#[test]
+fn a_story_is_blocked_only_while_what_it_needs_is_not_built() {
+    let built: BTreeSet<String> = inventory::items()
+        .into_iter()
+        .filter(|item| item.status == "built")
+        .map(|item| item.id)
+        .collect();
+    let wrong: Vec<String> = stories()
+        .into_iter()
+        .filter(|story| {
+            let why = story.blocked.as_deref().unwrap_or_default();
+            why.starts_with("Not built") && story.covers.iter().all(|(id, _)| built.contains(id))
+        })
+        .map(|story| story.id)
+        .collect();
+    assert!(wrong.is_empty(), "built, so no longer blocked: {wrong:?}");
+}
+
+#[test]
+fn stories_are_written_as_the_runner_reads_them() {
+    let mut seen = BTreeSet::new();
+    let mut wrong = Vec::new();
+    for story in stories() {
+        if !seen.insert(story.id.clone()) {
+            wrong.push(format!("{}: twice", story.id));
+        }
+        if let Err(e) = story::fixture(&story.fixture) {
+            wrong.push(format!("{}: {e}", story.id));
+        }
+        let on_a_mac = story.layer != story::HERE;
+        let known = |verb: &str| VERBS.contains(&verb) || on_a_mac && MAC_VERBS.contains(&verb);
+        for step in &story.steps {
+            let verbs: Vec<&String> = step
+                .as_object()
+                .into_iter()
+                .flatten()
+                .map(|(v, _)| v)
+                .collect();
+            match verbs[..] {
+                [verb] if known(verb) => {}
+                _ => wrong.push(format!("{}: {step}", story.id)),
+            }
+            // A story points at things by id or by name, never by place.
+            if ["\"x\":", "\"y\":", "\"position\""]
+                .iter()
+                .any(|k| step.to_string().contains(k))
+            {
+                wrong.push(format!("{}: a place on the screen in {step}", story.id));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}

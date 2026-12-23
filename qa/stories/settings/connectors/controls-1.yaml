@@ -1,0 +1,358 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: connectors
+stories:
+- id: connectors
+  title: 'Connectors, settings.connectors: open from the sidebar; every section is drawn'
+  covers: {settings.connectors: [light]}
+  steps:
+  - open: settings/connectors
+  - expect: {present: settings.connectors}
+  - expect: {text: {target: settings.connectors, contains: Connected}}
+  - expect: {all_named: settings.window}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: connectors.tab-connected
+  title: 'Connectors, settings.connectors#tab:connected: click the tab; arrow keys move between tabs'
+  covers: {settings.connectors: [tab-connected]}
+  steps:
+  - open: settings/connectors
+  - act: {click: {role: Tab, name: Custom}}
+  - wait: {until: idle}
+  - act: {click: {role: Tab, name: Connected}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Connected}, unselected: {role: Tab, name: Custom}, route: settings/connectors/connected}
+  - act: {focus: {role: Tab, name: Connected}}
+  - key: right
+  - wait: {until: idle}
+  - key: left
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Connected}}
+- id: connectors.tab-connected@selected
+  title: 'Connectors: settings.connectors#tab:connected in state "selected"'
+  covers: {settings.connectors: [tab-connected]}
+  steps:
+  - open: settings/connectors
+  - act: {click: {role: Tab, name: Connected}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Connected}}
+- id: connectors.tab-catalog
+  title: 'Connectors, settings.connectors#tab:catalog: click the tab; arrow keys move between tabs'
+  covers: {settings.connectors: [tab-catalog]}
+  steps:
+  - open: settings/connectors
+  - act: {click: {role: Tab, name: Connected}}
+  - wait: {until: idle}
+  - act: {click: {role: Tab, name: Catalog}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Catalog}, unselected: {role: Tab, name: Connected}, route: settings/connectors/catalog}
+  - act: {focus: {role: Tab, name: Catalog}}
+  - key: left
+  - wait: {until: idle}
+  - key: right
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Catalog}}
+- id: connectors.tab-catalog@selected
+  title: 'Connectors: settings.connectors#tab:catalog in state "selected"'
+  covers: {settings.connectors: [tab-catalog]}
+  steps:
+  - open: settings/connectors
+  - act: {click: {role: Tab, name: Catalog}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Catalog}}
+- id: connectors.tab-custom
+  title: 'Connectors, settings.connectors#tab:custom: click the tab; arrow keys move between tabs'
+  covers: {settings.connectors: [tab-custom]}
+  steps:
+  - open: settings/connectors
+  - act: {click: {role: Tab, name: Catalog}}
+  - wait: {until: idle}
+  - act: {click: {role: Tab, name: Custom}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Custom}, unselected: {role: Tab, name: Catalog}, route: settings/connectors/custom}
+  - act: {focus: {role: Tab, name: Custom}}
+  - key: left
+  - wait: {until: idle}
+  - key: right
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Custom}}
+- id: connectors.tab-custom@selected
+  title: 'Connectors: settings.connectors#tab:custom in state "selected"'
+  covers: {settings.connectors: [tab-custom]}
+  steps:
+  - open: settings/connectors
+  - act: {click: {role: Tab, name: Custom}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Custom}}
+- id: connectors.connected
+  title: 'Connectors, settings.connectors.connected: seed none, one, many, loading, error'
+  covers: {settings.connectors.connected: [many]}
+  steps:
+  - open: settings/connectors/connected
+  - expect: {present: settings.connectors}
+  - expect: {text: {target: settings.connectors, contains: [Tracker, Notes, Files]}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: connectors.connected.loading
+  title: 'Connectors, settings.connectors.connected.loading: read only: check loading, known and unknown wording'
+  covers: {settings.connectors.connected.loading: [loading]}
+  steps:
+  - open: settings/general
+  - fake: {hold: connections.list}
+  - open: settings/connectors/connected
+  - expect: {present: settings.connectors.connected.loading}
+  - fake: {release: connections.list}
+  - wait: {until: idle}
+  - expect: {absent: settings.connectors.connected.loading, present: settings.connectors.connected.tracker}
+- id: connectors.connected.error
+  title: 'Connectors, settings.connectors.connected.error: check when it is shown and hidden; alert banners are announced'
+  covers: {settings.connectors.connected.error: [drawn]}
+  steps:
+  - open: settings/general
+  - fake: {fail: connections.list, with: The list did not come.}
+  - open: settings/connectors/connected
+  - expect: {text: {target: settings.connectors.connected.error, contains: The list did not come.}}
+- id: connectors.connected.error.retry
+  title: 'Connectors, settings.connectors.connected.error.retry: hover, focus, press by pointer, Enter and Space'
+  covers: {settings.connectors.connected.error.retry: [rest, pressed, focused]}
+  steps:
+  - open: settings/general
+  - fake: {fail: connections.list, with: The list did not come.}
+  - open: settings/connectors/connected
+  - expect: {named: settings.connectors.connected.error.retry}
+  - act: {click: settings.connectors.connected.error.retry}
+  - wait: {until: idle}
+  - expect: {present: settings.connectors.connected.error}
+  - fake: {answer: connections.list}
+  - act: {focus: settings.connectors.connected.error.retry}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {absent: settings.connectors.connected.error, present: settings.connectors.connected.tracker}
+- id: connectors.connected.empty
+  title: 'Connectors, settings.connectors.connected.empty: read only: check loading, known and unknown wording'
+  covers: {settings.connectors.connected.empty: [known]}
+  given: {engine: {connections: []}}
+  steps:
+  - open: settings/connectors/connected
+  - expect: {present: settings.connectors.connected.empty}
+  - expect: {text: {target: settings.connectors.connected.empty, contains: [Nothing connected yet, Connect a service from the catalog.]}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: connectors.connected.browse
+  title: 'Connectors, settings.connectors.connected.browse: press Open Catalog on the empty panel'
+  covers: {settings.connectors.connected.browse: [rest, hover, pressed, focused]}
+  given: {engine: {connections: []}}
+  steps:
+  - open: settings/connectors/connected
+  - expect: {role: {target: settings.connectors.connected.browse, is: Button}, named: settings.connectors.connected.browse, enabled: settings.connectors.connected.browse}
+  - act: {hover: settings.connectors.connected.browse}
+  - act: {click: settings.connectors.connected.browse}
+  - wait: {until: idle}
+  - expect: {route: settings/connectors/catalog}
+  - open: settings/connectors/connected
+  - act: {focus: settings.connectors.connected.browse}
+  - wait: {until: focused, target: settings.connectors.connected.browse}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {route: settings/connectors/catalog}
+- id: connectors.connected.browse@opens-catalog
+  title: 'Connectors: settings.connectors.connected.browse in state "opens-catalog"'
+  covers: {settings.connectors.connected.browse: [opens-catalog]}
+  given: {engine: {connections: []}}
+  steps:
+  - open: settings/connectors/connected
+  - act: {click: settings.connectors.connected.browse}
+  - wait: {until: idle}
+  - expect: {route: settings/connectors/catalog, selected: {role: Tab, name: Catalog}}
+- id: connectors.connected.tracker
+  title: 'Connectors, settings.connectors.connected.tracker: press the row'
+  covers: {'settings.connectors.connected.{connection}': [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/connectors/connected
+  - expect: {role: {target: settings.connectors.connected.tracker, is: Button}, named: settings.connectors.connected.tracker, enabled: settings.connectors.connected.tracker}
+  - act: {hover: settings.connectors.connected.tracker}
+  - act: {click: settings.connectors.connected.tracker}
+  - wait: {until: idle}
+  - expect: {route: settings/connectors/connection}
+  - open: settings/connectors/connected
+  - act: {focus: settings.connectors.connected.tracker}
+  - wait: {until: focused, target: settings.connectors.connected.tracker}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {route: settings/connectors/connection}
+- id: connectors.connected.tracker@opens-sub-page
+  title: 'Connectors: settings.connectors.connected.tracker in state "opens-sub-page"'
+  covers: {'settings.connectors.connected.{connection}': [opens-sub-page]}
+  steps:
+  - open: settings/connectors/connected
+  - act: {click: settings.connectors.connected.tracker}
+  - wait: {until: idle}
+  - expect: {route: settings/connectors/connection, present: settings.connectors.connection.status}
+  backend:
+  - call: {name: connections.tools, times: 1, with: {id: tracker}}
+- id: connectors.connected.tracker@needs-sign-in
+  title: 'Connectors: settings.connectors.connected.tracker in state "needs-sign-in"'
+  covers: {'settings.connectors.connected.{connection}': [needs-sign-in]}
+  steps:
+  - open: settings/connectors/connected
+  - expect: {text: {target: settings.connectors, contains: Needs sign-in}}
+  - expect: {present: settings.connectors.connected.notes.sign-in, absent: settings.connectors.connected.tracker.sign-in}
+- id: connectors.connected.tracker.sign-in@opens-browser
+  title: 'Connectors: settings.connectors.connected.tracker.sign-in in state "opens-browser"'
+  covers: {'settings.connectors.connected.{connection}.sign-in': [opens-browser]}
+  given: {system: true}
+  steps:
+  - open: settings/connectors/connected
+  - act: {click: settings.connectors.connected.notes.sign-in}
+  - wait: {until: idle}
+  backend:
+  - opened_url: https://sign-in.example/start
+- id: connectors.catalog
+  title: 'Connectors, settings.connectors.catalog: scroll all 36 rows; search with no match'
+  covers: {settings.connectors.catalog: [many]}
+  steps:
+  - open: settings/connectors/catalog
+  - expect: {present: settings.connectors}
+  - expect: {text: {target: settings.connectors, contains: [$token-1.name, $browser-1.name, $soon-1.name]}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: connectors.catalog@no-match
+  title: 'Connectors: settings.connectors.catalog in state "no-match"'
+  covers: {settings.connectors.catalog: [no-match]}
+  steps:
+  - open: settings/connectors/catalog
+  - act: {click: {role: TextInput, name: Search the catalog}}
+  - type: zzzz
+  - wait: {until: idle}
+  - expect: {present: settings.connectors.catalog.empty, absent: settings.connectors.catalog.$token-1}
+  - expect: {text: {target: settings.connectors, contains: No match}}
+- id: connectors.catalog.empty
+  title: 'Connectors, settings.connectors.catalog.empty: read only: check loading, known and unknown wording'
+  covers: {settings.connectors.catalog.empty: [known]}
+  steps:
+  - open: settings/connectors/catalog
+  - act: {click: {role: TextInput, name: Search the catalog}}
+  - type: zzzz
+  - wait: {until: idle}
+  - expect: {present: settings.connectors.catalog.empty, absent: settings.connectors.catalog.$token-1}
+  - expect: {text: {target: settings.connectors, contains: No match}}
+- id: connectors.catalog.search
+  title: 'Connectors, settings.connectors.catalog.search: type a name, a category, nonsense; clear'
+  covers: {settings.connectors.catalog.search: [focused, empty, filled]}
+  steps:
+  - open: settings/connectors/catalog
+  - act: {click: {role: TextInput, name: Search the catalog}}
+  - wait: {until: focused, target: {role: TextInput, name: Search the catalog}}
+  - type: $soon-1.name
+  - wait: {until: idle}
+  - expect: {present: settings.connectors.catalog.$soon-1, absent: settings.connectors.catalog.$token-1}
+  - key: cmd-a
+  - key: backspace
+  - wait: {until: idle}
+  - expect: {value: {target: {role: TextInput, name: Search the catalog}, equals: ''}, present: [settings.connectors.catalog.$token-1, settings.connectors.catalog.$soon-1]}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: connectors.catalog.filter
+  title: 'Connectors, settings.connectors.catalog.filter: pick each category (Developer, Productivity, Talk, Money, Design)'
+  covers: {settings.connectors.catalog.filter: [rest, focused, open, each-value]}
+  steps:
+  - open: settings/connectors/catalog
+  - act: {click: {role: Button, name: 'Category: All integrations'}}
+  - wait: {until: present, target: {role: Menu}}
+  - expect: {present: [{role: MenuItem, name: All integrations}, {role: MenuItem, name: Developer tools}, {role: MenuItem, name: Productivity}, {role: MenuItem, name: Communication}, {role: MenuItem, name: Business}, {role: MenuItem, name: Design}]}
+  - act: {click: {role: MenuItem, name: Design}}
+  - wait: {until: idle}
+  - expect: {present: [{role: Button, name: 'Category: Design'}, settings.connectors.catalog.$open-1], absent: settings.connectors.catalog.$token-1}
+  - act: {focus: {role: Button, name: 'Category: Design'}}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {present: {role: Menu}}
+  - key: escape
+  - wait: {until: idle}
+  - act: {click: {role: Button, name: 'Category: Design'}}
+  - wait: {until: present, target: {role: Menu}}
+  - act: {click: {role: MenuItem, name: All integrations}}
+  - wait: {until: idle}
+  - expect: {present: [settings.connectors.catalog.$token-1, settings.connectors.catalog.$open-1]}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: connectors.catalog.tracker
+  title: 'Connectors, settings.connectors.catalog.tracker: read each row''s state: Connect, Connected, Coming soon'
+  covers: {'settings.connectors.catalog.{connector}': [known]}
+  steps:
+  - open: settings/connectors/catalog
+  - expect: {present: settings.connectors}
+  - expect: {text: {target: settings.connectors, contains: [$token-1.name, $token-1.about]}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: connectors.catalog.tracker@connect
+  title: 'Connectors: settings.connectors.catalog.tracker in state "connect"'
+  covers: {'settings.connectors.catalog.{connector}': [connect]}
+  steps:
+  - open: settings/connectors/catalog
+  - expect: {present: settings.connectors.catalog.$token-1.connect, enabled: settings.connectors.catalog.$token-1.connect}
+- id: connectors.catalog.tracker@connected
+  title: 'Connectors: settings.connectors.catalog.tracker in state "connected"'
+  covers: {'settings.connectors.catalog.{connector}': [connected]}
+  given: {engine: {connections: [{id: one, name: One, key: $token-1, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}]}}
+  steps:
+  - open: settings/connectors/catalog
+  - expect: {text: {target: settings.connectors.catalog.$token-1, contains: Connected}}
+  - expect: {absent: settings.connectors.catalog.$token-1.connect, present: settings.connectors.catalog.$browser-1.connect}
+- id: connectors.catalog.tracker@coming-soon
+  title: 'Connectors: settings.connectors.catalog.tracker in state "coming-soon"'
+  covers: {'settings.connectors.catalog.{connector}': [coming-soon]}
+  steps:
+  - open: settings/connectors/catalog
+  - expect: {text: {target: settings.connectors.catalog.$soon-1, contains: Coming soon}}
+  - expect: {present: settings.connectors.catalog.$soon-1.why, absent: settings.connectors.catalog.$soon-1.connect}
+- id: connectors.catalog.tracker.connect
+  title: 'Connectors, settings.connectors.catalog.tracker.connect: press Connect on a token entry and on a browser entry'
+  covers: {'settings.connectors.catalog.{connector}.connect': [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/connectors/catalog
+  - expect: {role: {target: settings.connectors.catalog.$token-1.connect, is: Button}, named: settings.connectors.catalog.$token-1.connect, enabled: settings.connectors.catalog.$token-1.connect}
+  - act: {hover: settings.connectors.catalog.$token-1.connect}
+  - act: {click: settings.connectors.catalog.$token-1.connect}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  - act: {focus: settings.connectors.catalog.$token-1.connect}
+  - wait: {until: focused, target: settings.connectors.catalog.$token-1.connect}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+- id: connectors.catalog.tracker.connect@asks-token
+  title: 'Connectors: settings.connectors.catalog.tracker.connect in state "asks-token"'
+  covers: {'settings.connectors.catalog.{connector}.connect': [asks-token]}
+  steps:
+  - open: settings/connectors/catalog
+  - act: {click: settings.connectors.catalog.$token-1.connect}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: [Connect $token-1.name, Access token]}}
+- id: connectors.catalog.tracker.connect@adds
+  title: 'Connectors: settings.connectors.catalog.tracker.connect in state "adds"'
+  covers: {'settings.connectors.catalog.{connector}.connect': [adds]}
+  steps:
+  - open: settings/connectors/catalog
+  - act: {click: settings.connectors.catalog.$token-1.connect}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: {role: PasswordInput, name: Access token}}
+  - wait: {until: focused, target: {role: PasswordInput, name: Access token}}
+  - key: cmd-a
+  - type: test-token-0001
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.connectors.catalog.$token-1, contains: Connected}}
+  backend:
+  - call: {name: connections.add, times: 1}

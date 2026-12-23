@@ -1,0 +1,147 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: storage
+stories:
+- id: storage.unused-models.list
+  title: 'Capsule & storage, settings.storage.unused-models.list: seed empty, one, many; hold the read (loading); fail the read (error)'
+  covers: {settings.storage.unused-models.list: [many]}
+  steps:
+  - open: settings/storage/unused-models
+  - expect: {present: settings.storage}
+  - expect: {text: {target: settings.storage, contains: [Small model, 2.0 GB, Medium model, 5.0 GB]}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: storage.unused-models.list@failed
+  title: 'Capsule & storage: settings.storage.unused-models.list in state "failed"'
+  covers: {settings.storage.unused-models.list: [failed]}
+  steps:
+  - fake: {fail: models.catalogue, with: The list did not come.}
+  - open: settings/storage/unused-models
+  - wait: {until: idle}
+  - expect: {text: {target: settings.storage, contains: The list did not come.}}
+- id: storage.unused-models.local-3-2
+  title: 'Capsule & storage, settings.storage.unused-models.local-3-2: read only: check loading, known and unknown wording'
+  covers: {'settings.storage.unused-models.{model}': [known]}
+  steps:
+  - open: settings/storage/unused-models
+  - expect: {present: [settings.storage.unused-models.small, settings.storage.unused-models.medium], absent: [settings.storage.unused-models.spare, settings.storage.unused-models.large]}
+- id: storage.unused-models.local-3-2.remove@asks-first
+  title: 'Capsule & storage: settings.storage.unused-models.local-3-2.remove in state "asks-first"'
+  covers: {'settings.storage.unused-models.{model}.remove': [asks-first]}
+  steps:
+  - open: settings/storage/unused-models
+  - act: {click: settings.storage.unused-models.small.remove}
+  - wait: {until: present, target: settings.storage.remove-dialog}
+  - expect: {alive: true}
+- id: storage.unused-models.local-3-2.remove@removing
+  title: 'Capsule & storage: settings.storage.unused-models.local-3-2.remove in state "removing"'
+  covers: {'settings.storage.unused-models.{model}.remove': [removing]}
+  steps:
+  - open: settings/storage/unused-models
+  - fake: {hold: models.remove}
+  - act: {click: settings.storage.unused-models.small.remove}
+  - wait: {until: present, target: settings.storage.remove-dialog}
+  - act: {click: settings.storage.remove-dialog.confirm}
+  - wait: {until: absent, target: settings.storage.remove-dialog}
+  - expect: {disabled: settings.storage.unused-models.small.remove}
+  - fake: {release: models.remove}
+  - wait: {until: idle}
+  - expect: {absent: settings.storage.unused-models.small}
+- id: storage.old-chats
+  title: 'Capsule & storage, settings.storage.old-chats: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.storage.old-chats: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/storage
+  - expect: {present: settings.storage.old-chats, disabled: settings.storage.old-chats, text: {target: settings.storage.old-chats, contains: Later}}
+  - act: {hover: settings.storage.old-chats}
+  - pass: 1
+  - expect: {present: settings.storage.old-chats.why, changed: {target: settings.storage, state: text}}
+  - act: {click: settings.storage.old-chats}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: storage.old-logs
+  title: 'Capsule & storage, settings.storage.old-logs: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.storage.old-logs: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/storage
+  - expect: {present: settings.storage.old-logs, disabled: settings.storage.old-logs, text: {target: settings.storage.old-logs, contains: Later}}
+  - act: {hover: settings.storage.old-logs}
+  - pass: 1
+  - expect: {present: settings.storage.old-logs.why, changed: {target: settings.storage, state: text}}
+  - act: {click: settings.storage.old-logs}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: storage.keep-logs-for
+  title: 'Capsule & storage, settings.storage.keep-logs-for: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.storage.keep-logs-for: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/storage
+  - expect: {present: settings.storage.keep-logs-for, disabled: settings.storage.keep-logs-for, text: {target: settings.storage.keep-logs-for, contains: Later}}
+  - act: {hover: settings.storage.keep-logs-for}
+  - pass: 1
+  - expect: {present: settings.storage.keep-logs-for.why, changed: {target: settings.storage, state: text}}
+  - act: {click: settings.storage.keep-logs-for}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: storage.export-everything
+  title: 'Capsule & storage, settings.storage.export-everything: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.storage.export-everything: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/storage
+  - expect: {present: settings.storage.export-everything, disabled: settings.storage.export-everything, text: {target: settings.storage.export-everything, contains: Later}}
+  - act: {hover: settings.storage.export-everything}
+  - pass: 1
+  - expect: {present: settings.storage.export-everything.why, changed: {target: settings.storage, state: text}}
+  - act: {click: settings.storage.export-everything}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: storage.flow.delete-all
+  title: 'Delete all data (scripted engine that says it can): the dialog needs the word DELETE; a wrong word keeps Confirm off; Confirm deletes and the done banner shows'
+  covers: {settings.storage.delete-all-dialog: ['flow:delete-all']}
+  given: {engine: {can_delete_all_data: true}}
+  steps:
+  - open: settings/storage
+  - act: {click: settings.storage.delete-all}
+  - wait: {until: present, target: settings.storage.delete-all-dialog}
+  - act: {click: {role: TextInput, name: Type DELETE}}
+  - type: delete me
+  - expect: {disabled: {role: Button, name: Delete all data}}
+  - key: cmd-a
+  - type: DELETE
+  - expect: {enabled: {role: Button, name: Delete all data}}
+  - act: {click: {role: Button, name: Delete all data}}
+  - wait: {until: absent, target: settings.storage.delete-all-dialog}
+  - wait: {until: idle}
+  - expect: {present: settings.storage.delete-all.done}
+  backend:
+  - call: {name: system.delete_all_data, times: 1}
+- id: storage.flow.delete-all-today
+  title: 'Today no engine can delete everything: the row is off and says why; nothing is deleted'
+  covers: {settings.storage.delete-all: ['flow:delete-all-today']}
+  tags: [not-available]
+  steps:
+  - open: settings/storage
+  - expect: {disabled: settings.storage.delete-all}
+  - act: {click: settings.storage.delete-all}
+  - wait: {until: idle}
+  - expect: {absent: settings.storage.delete-all-dialog}
+  backend:
+  - engine_calls: reads

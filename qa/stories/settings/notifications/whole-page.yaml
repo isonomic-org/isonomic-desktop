@@ -1,0 +1,100 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: notifications
+stories:
+- id: notifications.x.light
+  title: 'Notifications: whole page in light'
+  covers: {settings.notifications: [light]}
+  tags: [visual]
+  steps:
+  - window: {theme: light}
+  - open: settings/notifications
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.notifications, theme: light, contrast: settings.notifications}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: notifications.x.dark
+  title: 'Notifications: whole page in dark'
+  covers: {settings.notifications: [dark]}
+  tags: [visual]
+  steps:
+  - window: {theme: dark}
+  - open: settings/notifications
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.notifications, theme: dark, contrast: settings.notifications}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: notifications.x.narrow
+  title: 'Notifications: whole page in narrow'
+  covers: {settings.notifications: [narrow]}
+  tags: [visual]
+  steps:
+  - window: {size: [900, 700]}
+  - open: settings/notifications
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.notifications}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: notifications.x.wide
+  title: 'Notifications: whole page in wide'
+  covers: {settings.notifications: [wide]}
+  tags: [visual]
+  steps:
+  - window: {size: [1920, 1200]}
+  - open: settings/notifications
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.notifications}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: notifications.x.large-text
+  title: 'Notifications: whole page in large-text'
+  covers: {settings.notifications: [large-text]}
+  tags: [visual]
+  steps:
+  - window: {text_size: 24}
+  - open: settings/notifications
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.notifications}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: notifications.x.reduced-motion
+  title: 'Notifications: whole page in reduced-motion'
+  covers: {settings.notifications: [reduced-motion]}
+  tags: [visual]
+  steps:
+  - window: {reduce_motion: true}
+  - open: settings/notifications
+  - wait: {until: idle}
+  - expect: {still: true}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: notifications.x.keyboard-only
+  title: 'Notifications: every control reached and worked with the keyboard alone, in reading order, focus always visible, no trap'
+  covers: {settings.notifications: [keyboard-only]}
+  tags: [a11y]
+  steps:
+  - open: settings/notifications
+  - tab_through: settings.window
+  - key: shift-tab
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: notifications.x.screen-reader-names
+  title: 'Notifications: every node with a role has a name; switches say on/off; disabled rows say why; alerts are announced'
+  covers: {settings.notifications: [screen-reader-names]}
+  tags: [a11y]
+  steps:
+  - open: settings/notifications
+  - expect: {all_named: settings.window, names_differ: settings.window, values_said: settings.window, off_rows_say_why: settings.window}
+- id: notifications.x.no-sign-up-password-or-fee
+  title: 'Notifications: text search of the whole tree finds no "Sign up", "Password", "Session" or fee wording'
+  covers: {settings.notifications: [no-sign-up-password-or-fee]}
+  steps:
+  - open: settings/notifications
+  - expect: {lacks_words: [Sign up, Password, Session, fee]}

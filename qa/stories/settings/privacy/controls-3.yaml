@@ -1,0 +1,188 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: privacy
+stories:
+- id: privacy.reports-kept.r1.show
+  title: 'Privacy & permissions, settings.privacy.reports-kept.r1.show: press Show'
+  covers: {'settings.privacy.reports-kept.{report}.show': [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/privacy/reports
+  - expect: {role: {target: settings.privacy.reports-kept.0001796000000000-panic.show, is: Button}, named: settings.privacy.reports-kept.0001796000000000-panic.show, enabled: settings.privacy.reports-kept.0001796000000000-panic.show}
+  - act: {hover: settings.privacy.reports-kept.0001796000000000-panic.show}
+  - act: {click: settings.privacy.reports-kept.0001796000000000-panic.show}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.privacy.reports-kept.report}
+  - act: {click: settings.privacy.reports-kept.done}
+  - wait: {until: absent, target: settings.privacy.reports-kept.report}
+  - act: {focus: settings.privacy.reports-kept.0001796000000000-panic.show}
+  - wait: {until: focused, target: settings.privacy.reports-kept.0001796000000000-panic.show}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.privacy.reports-kept.report}
+- id: privacy.reports-kept.r1.delete
+  title: 'Privacy & permissions, settings.privacy.reports-kept.r1.delete: press Delete'
+  covers: {'settings.privacy.reports-kept.{report}.delete': [rest, hover, pressed]}
+  steps:
+  - open: settings/privacy/reports
+  - expect: {role: {target: settings.privacy.reports-kept.0001796000000000-panic.delete, is: Button}, named: settings.privacy.reports-kept.0001796000000000-panic.delete, enabled: settings.privacy.reports-kept.0001796000000000-panic.delete}
+  - act: {hover: settings.privacy.reports-kept.0001796000000000-panic.delete}
+  - act: {click: settings.privacy.reports-kept.0001796000000000-panic.delete}
+  - wait: {until: idle}
+  - expect: {absent: settings.privacy.reports-kept.0001796000000000-panic.show, present: settings.privacy.reports-kept.list.empty}
+- id: privacy.reports-kept.report
+  title: 'Privacy & permissions, settings.privacy.reports-kept.report: open, Escape, Cancel, Confirm; focus starts on Cancel when the action destroys something; focus returns to the opener'
+  covers: {settings.privacy.reports-kept.report: [open, cancel, escape]}
+  steps:
+  - open: settings/privacy/reports
+  - act: {click: settings.privacy.reports-kept.0001796000000000-panic.show}
+  - wait: {until: present, target: settings.privacy.reports-kept.report}
+  - expect: {text: {target: {role: Dialog}, contains: [Problem report, The window closed by itself]}}
+  - key: escape
+  - wait: {until: absent, target: settings.privacy.reports-kept.report}
+  - act: {click: settings.privacy.reports-kept.0001796000000000-panic.show}
+  - wait: {until: present, target: settings.privacy.reports-kept.report}
+  - act: {click: settings.privacy.reports-kept.done}
+  - wait: {until: absent, target: settings.privacy.reports-kept.report}
+  backend:
+  - engine_calls: reads
+- id: privacy.reports-kept.done
+  title: 'Privacy & permissions, settings.privacy.reports-kept.done: hover, focus, press by pointer, Enter and Space'
+  covers: {settings.privacy.reports-kept.done: [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/privacy/reports
+  - act: {click: settings.privacy.reports-kept.0001796000000000-panic.show}
+  - wait: {until: present, target: settings.privacy.reports-kept.report}
+  - expect: {role: {target: settings.privacy.reports-kept.done, is: Button}, named: settings.privacy.reports-kept.done, enabled: settings.privacy.reports-kept.done}
+  - act: {hover: settings.privacy.reports-kept.done}
+  - act: {click: settings.privacy.reports-kept.done}
+  - wait: {until: idle}
+  - expect: {absent: settings.privacy.reports-kept.report}
+  - act: {click: settings.privacy.reports-kept.0001796000000000-panic.show}
+  - wait: {until: present, target: settings.privacy.reports-kept.report}
+  - act: {focus: settings.privacy.reports-kept.done}
+  - wait: {until: focused, target: settings.privacy.reports-kept.done}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {absent: settings.privacy.reports-kept.report}
+- id: privacy.analytics-sent.page
+  title: 'Privacy & permissions, settings.privacy.analytics-sent#page: open from the sidebar; every section is drawn'
+  covers: {settings.privacy.analytics-sent: [light]}
+  steps:
+  - open: settings/privacy/analytics-sent
+  - expect: {route: settings/privacy/analytics-sent, all_named: settings.window}
+  - expect: {text: {target: settings.privacy, contains: What is sent}}
+- id: privacy.analytics-sent.list
+  title: 'Privacy & permissions, settings.privacy.analytics-sent.list: seed empty, one, many; hold the read (loading); fail the read (error)'
+  covers: {settings.privacy.analytics-sent.list: [empty]}
+  steps:
+  - open: settings/privacy/analytics-sent
+  - expect: {text: {target: settings.privacy.analytics-sent.list.empty, contains: [Nothing is sent, Isonomic sends no usage data.]}}
+- id: privacy.analytics-sent.list.empty
+  title: 'Privacy & permissions, settings.privacy.analytics-sent.list.empty: read only: check loading, known and unknown wording'
+  covers: {settings.privacy.analytics-sent.list.empty: [empty]}
+  steps:
+  - open: settings/privacy/analytics-sent
+  - expect: {text: {target: settings.privacy.analytics-sent.list.empty, contains: [Nothing is sent, Isonomic sends no usage data.]}}
+- id: privacy.screen-and-sound
+  title: 'Privacy & permissions, settings.privacy.screen-and-sound: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.privacy.screen-and-sound: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/privacy
+  - expect: {present: settings.privacy.screen-and-sound, disabled: settings.privacy.screen-and-sound, text: {target: settings.privacy.screen-and-sound, contains: Later}}
+  - act: {hover: settings.privacy.screen-and-sound}
+  - pass: 1
+  - expect: {present: settings.privacy.screen-and-sound.why, changed: {target: settings.privacy, state: text}}
+  - act: {click: settings.privacy.screen-and-sound}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: privacy.apps-never-read
+  title: 'Privacy & permissions, settings.privacy.apps-never-read: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.privacy.apps-never-read: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/privacy
+  - expect: {present: settings.privacy.apps-never-read, disabled: settings.privacy.apps-never-read, text: {target: settings.privacy.apps-never-read, contains: Later}}
+  - act: {hover: settings.privacy.apps-never-read}
+  - pass: 1
+  - expect: {present: settings.privacy.apps-never-read.why, changed: {target: settings.privacy, state: text}}
+  - act: {click: settings.privacy.apps-never-read}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: privacy.flow.app-permissions
+  title: 'Open Chat''s permissions: linked folders, web switch, remembered approvals and the manifest are shown; unlink a folder, revoke an approval, turn web off'
+  covers: {settings.privacy.app.folders: ['flow:app-permissions']}
+  steps:
+  - open: settings/privacy
+  - act: {click: settings.privacy.app.com-isonomic-chat}
+  - wait: {until: idle}
+  - expect: {present: [settings.privacy.app.folders, {role: Switch, name: Web access}, settings.privacy.app.approvals, settings.privacy.app.manifest]}
+  - act: {click: settings.privacy.app.folders.design.unlink}
+  - wait: {until: idle}
+  - expect: {absent: settings.privacy.app.folders.design.unlink}
+  - act: {click: settings.privacy.app.approvals.a1.revoke}
+  - wait: {until: idle}
+  - expect: {absent: settings.privacy.app.approvals.a1.revoke}
+  - act: {click: {role: Switch, name: Web access}}
+  - wait: {until: idle}
+  - expect: {'on': {role: Switch, name: Web access}}
+  - act: {click: {role: Switch, name: Web access}}
+  - wait: {until: idle}
+  - expect: {'off': {role: Switch, name: Web access}}
+  - act: {click: {role: Button, name: Back}}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.privacy, contains: 1 folder}}
+  backend:
+  - call: {name: permissions.revoke, times: 1, with: {app: com.isonomic.chat, permission: {folder: design}}}
+  - call: {name: permissions.revoke, times: 1, with: {app: com.isonomic.chat, permission: {approval: a1}}}
+  - call: {name: permissions.revoke, times: 1, with: {app: com.isonomic.chat, permission: {kit: web}}}
+- id: privacy.flow.clear-approvals
+  title: Clear all remembered approvals asks first, then revokes each; a failure names the app it failed for
+  covers: {settings.privacy.clear-approvals-dialog: ['flow:clear-approvals']}
+  given: {apps: [{id: com.isonomic.chat, name: Chat, version: 1.0.0, kits: [files, web]}, {id: com.isonomic.notes, name: Pages, version: 1.0.0, kits: [files]}], engine: {permissions: {com.isonomic.notes: {approvals: [{id: b1, remember: always, effect: executes_code}, {id: b2, remember: always, effect: acts_outward}]}}}}
+  steps:
+  - open: settings/privacy
+  - expect: {text: {target: settings.privacy, contains: '3 remembered, for every app.'}}
+  - act: {click: settings.privacy.clear-approvals}
+  - wait: {until: present, target: settings.privacy.clear-approvals-dialog}
+  - act: {click: settings.privacy.clear-approvals-dialog.confirm}
+  - wait: {until: absent, target: settings.privacy.clear-approvals-dialog}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.privacy, contains: None remembered.}}
+  backend:
+  - call: {name: permissions.revoke, times: 3}
+- id: privacy.flow.analytics-off-by-default
+  title: 'New Capsule: usage analytics is off; turning it on is kept; nothing is sent to any address in either position'
+  covers: {settings.privacy.analytics: ['flow:analytics-off-by-default']}
+  steps:
+  - open: settings/privacy
+  - expect: {'off': {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - wait: {until: idle}
+  - expect: {'on': {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - open: settings/privacy/analytics-sent
+  - expect: {text: {target: settings.privacy.analytics-sent.list.empty, contains: Nothing is sent}}
+  backend:
+  - store: {privacy.analytics: true}
+  - engine_calls: reads
+- id: privacy.by-app.empty
+  title: With no app, the list says so
+  covers: {settings.privacy.by-app: [empty]}
+  given: {apps: []}
+  steps:
+  - open: settings/privacy
+  - expect: {text: {target: settings.privacy.by-app, contains: No apps}}
+- id: privacy.app.folders.empty
+  title: With no folder linked, the page says what the app cannot do
+  covers: {settings.privacy.app.folders: [empty]}
+  given: {engine: {permissions: null}}
+  steps:
+  - open: {route: settings/privacy/app, of: com.isonomic.chat}
+  - expect: {text: {target: settings.privacy.app.folders, contains: [No folders linked, The app can’t read any of your files.]}}

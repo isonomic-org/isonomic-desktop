@@ -1,0 +1,124 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: account
+stories:
+- id: account.x.light
+  title: 'Account: whole page in light'
+  covers: {settings.account: [light]}
+  tags: [visual]
+  known: Some words are fainter on the light theme than 4.5 to 1.
+  steps:
+  - window: {theme: light}
+  - open: settings/account
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.account, theme: light, contrast: settings.account}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: account.x.dark
+  title: 'Account: whole page in dark'
+  covers: {settings.account: [dark]}
+  tags: [visual]
+  steps:
+  - window: {theme: dark}
+  - open: settings/account
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.account, theme: dark, contrast: settings.account}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: account.x.narrow
+  title: 'Account: whole page in narrow'
+  covers: {settings.account: [narrow]}
+  tags: [visual]
+  steps:
+  - window: {size: [900, 700]}
+  - open: settings/account
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.account}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: account.x.wide
+  title: 'Account: whole page in wide'
+  covers: {settings.account: [wide]}
+  tags: [visual]
+  steps:
+  - window: {size: [1920, 1200]}
+  - open: settings/account
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.account}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: account.x.large-text
+  title: 'Account: whole page in large-text'
+  covers: {settings.account: [large-text]}
+  tags: [visual]
+  steps:
+  - window: {text_size: 24}
+  - open: settings/account
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.account}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: account.x.reduced-motion
+  title: 'Account: whole page in reduced-motion'
+  covers: {settings.account: [reduced-motion]}
+  tags: [visual]
+  steps:
+  - window: {reduce_motion: true}
+  - open: settings/account
+  - wait: {until: idle}
+  - expect: {still: true}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: account.x.keyboard-only
+  title: 'Account: every control reached and worked with the keyboard alone, in reading order, focus always visible, no trap'
+  covers: {settings.account: [keyboard-only]}
+  tags: [a11y]
+  steps:
+  - open: settings/account
+  - tab_through: settings.window
+  - key: shift-tab
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: account.x.screen-reader-names
+  title: 'Account: every node with a role has a name; switches say on/off; disabled rows say why; alerts are announced'
+  covers: {settings.account: [screen-reader-names]}
+  tags: [a11y]
+  steps:
+  - open: settings/account
+  - expect: {all_named: settings.window, names_differ: settings.window, values_said: settings.window, off_rows_say_why: settings.window}
+- id: account.x.no-sign-up-password-or-fee
+  title: 'Account: text search of the whole tree finds no "Sign up", "Password", "Session" or fee wording'
+  covers: {settings.account: [no-sign-up-password-or-fee]}
+  steps:
+  - open: settings/account
+  - expect: {lacks_words: [Sign up, Password, Session, fee]}
+- id: account.x.engine-offline
+  title: 'Account: engine not running: banner with "The engine is not running." and Open Engine; rows that need the engine are off, rows that do not still work; nothing crashes'
+  covers: {settings.account: [engine-offline]}
+  steps:
+  - engine: stop
+  - open: settings/account
+  - wait: {until: present, target: settings.account.offline}
+  - expect: {present: settings.account.offline.alert}
+  - expect: {text: {target: settings.account.offline, contains: The engine is not running.}}
+  - act: {click: settings.account.offline.open-engine}
+  - wait: {until: idle}
+  - expect: {route: settings/engine}
+  backend:
+  - engine_calls: none
+- id: account.x.engine-too-old
+  title: 'Account: engine reachable but lacks a call: the row says "This needs an engine update." and nothing spins for ever'
+  covers: {settings.account: [engine-too-old]}
+  steps:
+  - fake: {too_old: true}
+  - open: settings/account
+  - wait: {until: idle}
+  - expect: {alive: true, no_spinner: true}
+  - expect: {text: {target: settings.account, contains: engine update}}

@@ -1,0 +1,65 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: dictionary
+stories:
+- id: dictionary.flow.paste-list
+  title: 'Paste a list: review step shows what was found, twins are skipped, Back returns to the text, Add writes them'
+  covers: {settings.dictionary.paste-dialog: ['flow:paste-list']}
+  given: {store: {dictionary.words: [{word: Word00}, {word: Word01}, {word: Word02}, {word: Word03}, {word: Word04}, {word: Word05}, {word: Word06}, {word: Word07}, {word: Word08}, {word: Word09}, {word: Word10}, {word: Word11}, {word: Word12}, {word: Word13}, {word: Word14}, {word: Word15}, {word: Word16}, {word: Word17}, {word: Word18}, {word: Word19}]}}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.paste}
+  - wait: {until: present, target: settings.dictionary.paste-dialog}
+  - act: {click: {role: MultilineTextInput, name: One per line}}
+  - type: "Anud\nEnar = eh nar\nword00"
+  - act: {click: settings.dictionary.paste-dialog.confirm}
+  - wait: {until: present, target: settings.dictionary.paste-dialog.review}
+  - act: {click: settings.dictionary.paste-dialog.back}
+  - wait: {until: idle}
+  - expect: {value: {target: {role: MultilineTextInput, name: One per line}, equals: "Anud\nEnar = eh nar\nword00"}}
+  - act: {click: settings.dictionary.paste-dialog.confirm}
+  - wait: {until: present, target: settings.dictionary.paste-dialog.review}
+  - act: {click: settings.dictionary.paste-dialog.confirm}
+  - wait: {until: absent, target: settings.dictionary.paste-dialog}
+  - expect: {text: {target: settings.dictionary.count, contains: '22'}}
+  - expect: {text: {target: settings.dictionary, contains: 2 words added. 1 was already in the list.}}
+- id: dictionary.flow.import-export-failures
+  title: Picker cancelled (nothing changes, nothing said); unreadable file and unwritable folder are said in words
+  covers: {settings.dictionary.import-export.said: ['flow:import-export-failures']}
+  given: {store: {dictionary.words: [{word: Word00}, {word: Word01}, {word: Word02}, {word: Word03}, {word: Word04}, {word: Word05}, {word: Word06}, {word: Word07}, {word: Word08}, {word: Word09}, {word: Word10}, {word: Word11}, {word: Word12}, {word: Word13}, {word: Word14}, {word: Word15}, {word: Word16}, {word: Word17}, {word: Word18}, {word: Word19}]}, system: true}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.import}
+  - pick: cancel
+  - wait: {until: idle}
+  - expect: {absent: settings.dictionary.import-export.said}
+  - act: {click: settings.dictionary.import}
+  - pick: {file: gone.txt}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.import-export.said}
+  - act: {click: settings.dictionary.export}
+  - pick: {save: no-folder/out.txt}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.import-export.said}
+  backend:
+  - store_writes: 0
+- id: dictionary.flow.still-reading
+  title: A change pressed before the kept words are read says "Your words are still being read. Try again in a moment." and loses nothing
+  covers: {settings.dictionary.list: ['flow:still-reading']}
+  blocked: 'Not here: the headless window has read what it keeps before its first frame, so no press comes first.'
+- id: dictionary.flow.enter-saves
+  title: 'Type a word and press Enter: the word is kept, as Save keeps it'
+  covers: {settings.dictionary.entry-dialog.save: [focused]}
+  known: Enter closes a dialog without doing what its button says, and what was typed is lost.
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.add}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - act: {click: {role: TextInput, name: Word}}
+  - wait: {until: focused, target: {role: TextInput, name: Word}}
+  - key: cmd-a
+  - type: Kept
+  - key: enter
+  - wait: {until: absent, target: settings.dictionary.entry-dialog}
+  - expect: {text: {target: settings.dictionary, contains: Kept}}

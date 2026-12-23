@@ -1,0 +1,124 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: devices
+stories:
+- id: devices.x.light
+  title: 'Devices & sync: whole page in light'
+  covers: {settings.devices: [light]}
+  tags: [visual]
+  known: Some words are fainter on the light theme than 4.5 to 1.
+  steps:
+  - window: {theme: light}
+  - open: settings/devices
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.devices, theme: light, contrast: settings.devices}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: devices.x.dark
+  title: 'Devices & sync: whole page in dark'
+  covers: {settings.devices: [dark]}
+  tags: [visual]
+  steps:
+  - window: {theme: dark}
+  - open: settings/devices
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.devices, theme: dark, contrast: settings.devices}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: devices.x.narrow
+  title: 'Devices & sync: whole page in narrow'
+  covers: {settings.devices: [narrow]}
+  tags: [visual]
+  steps:
+  - window: {size: [900, 700]}
+  - open: settings/devices
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.devices}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: devices.x.wide
+  title: 'Devices & sync: whole page in wide'
+  covers: {settings.devices: [wide]}
+  tags: [visual]
+  steps:
+  - window: {size: [1920, 1200]}
+  - open: settings/devices
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.devices}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: devices.x.large-text
+  title: 'Devices & sync: whole page in large-text'
+  covers: {settings.devices: [large-text]}
+  tags: [visual]
+  steps:
+  - window: {text_size: 24}
+  - open: settings/devices
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.devices}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: devices.x.reduced-motion
+  title: 'Devices & sync: whole page in reduced-motion'
+  covers: {settings.devices: [reduced-motion]}
+  tags: [visual]
+  steps:
+  - window: {reduce_motion: true}
+  - open: settings/devices
+  - wait: {until: idle}
+  - expect: {still: true}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: devices.x.keyboard-only
+  title: 'Devices & sync: every control reached and worked with the keyboard alone, in reading order, focus always visible, no trap'
+  covers: {settings.devices: [keyboard-only]}
+  tags: [a11y]
+  steps:
+  - open: settings/devices
+  - tab_through: settings.window
+  - key: shift-tab
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: devices.x.screen-reader-names
+  title: 'Devices & sync: every node with a role has a name; switches say on/off; disabled rows say why; alerts are announced'
+  covers: {settings.devices: [screen-reader-names]}
+  tags: [a11y]
+  steps:
+  - open: settings/devices
+  - expect: {all_named: settings.window, names_differ: settings.window, values_said: settings.window, off_rows_say_why: settings.window}
+- id: devices.x.no-sign-up-password-or-fee
+  title: 'Devices & sync: text search of the whole tree finds no "Sign up", "Password", "Session" or fee wording'
+  covers: {settings.devices: [no-sign-up-password-or-fee]}
+  steps:
+  - open: settings/devices
+  - expect: {lacks_words: [Sign up, Password, Session, fee]}
+- id: devices.x.engine-offline
+  title: 'Devices & sync: engine not running: banner with "The engine is not running." and Open Engine; rows that need the engine are off, rows that do not still work; nothing crashes'
+  covers: {settings.devices: [engine-offline]}
+  steps:
+  - engine: stop
+  - open: settings/devices
+  - wait: {until: present, target: settings.devices.offline}
+  - expect: {present: settings.devices.offline.alert}
+  - expect: {text: {target: settings.devices.offline, contains: The engine is not running.}}
+  - act: {click: settings.devices.offline.open-engine}
+  - wait: {until: idle}
+  - expect: {route: settings/engine}
+  backend:
+  - engine_calls: none
+- id: devices.x.engine-too-old
+  title: 'Devices & sync: engine reachable but lacks a call: the row says "This needs an engine update." and nothing spins for ever'
+  covers: {settings.devices: [engine-too-old]}
+  steps:
+  - fake: {too_old: true}
+  - open: settings/devices
+  - wait: {until: idle}
+  - expect: {alive: true, no_spinner: true}
+  - expect: {text: {target: settings.devices, contains: engine update}}

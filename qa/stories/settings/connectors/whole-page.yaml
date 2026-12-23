@@ -1,0 +1,189 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: connectors
+stories:
+- id: connectors.x.light
+  title: 'Connectors: whole page in light'
+  covers: {settings.connectors: [light]}
+  tags: [visual]
+  known: Some words are fainter on the light theme than 4.5 to 1.
+  steps:
+  - window: {theme: light}
+  - open: settings/connectors
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.connectors, theme: light, contrast: settings.connectors}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: connectors.x.dark
+  title: 'Connectors: whole page in dark'
+  covers: {settings.connectors: [dark]}
+  tags: [visual]
+  steps:
+  - window: {theme: dark}
+  - open: settings/connectors
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.connectors, theme: dark, contrast: settings.connectors}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: connectors.x.narrow
+  title: 'Connectors: whole page in narrow'
+  covers: {settings.connectors: [narrow]}
+  tags: [visual]
+  steps:
+  - window: {size: [900, 700]}
+  - open: settings/connectors
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.connectors}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: connectors.x.wide
+  title: 'Connectors: whole page in wide'
+  covers: {settings.connectors: [wide]}
+  tags: [visual]
+  steps:
+  - window: {size: [1920, 1200]}
+  - open: settings/connectors
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.connectors}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: connectors.x.large-text
+  title: 'Connectors: whole page in large-text'
+  covers: {settings.connectors: [large-text]}
+  tags: [visual]
+  steps:
+  - window: {text_size: 24}
+  - open: settings/connectors
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.connectors}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: connectors.x.reduced-motion
+  title: 'Connectors: whole page in reduced-motion'
+  covers: {settings.connectors: [reduced-motion]}
+  tags: [visual]
+  steps:
+  - window: {reduce_motion: true}
+  - open: settings/connectors
+  - wait: {until: idle}
+  - expect: {still: true}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: connectors.x.keyboard-only
+  title: 'Connectors: every control reached and worked with the keyboard alone, in reading order, focus always visible, no trap'
+  covers: {settings.connectors: [keyboard-only]}
+  tags: [a11y]
+  steps:
+  - open: settings/connectors
+  - tab_through: settings.window
+  - key: shift-tab
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: connectors.x.screen-reader-names
+  title: 'Connectors: every node with a role has a name; switches say on/off; disabled rows say why; alerts are announced'
+  covers: {settings.connectors: [screen-reader-names]}
+  tags: [a11y]
+  steps:
+  - open: settings/connectors
+  - expect: {all_named: settings.window, names_differ: settings.window, values_said: settings.window, off_rows_say_why: settings.window}
+- id: connectors.x.no-sign-up-password-or-fee
+  title: 'Connectors: text search of the whole tree finds no "Sign up", "Password", "Session" or fee wording'
+  covers: {settings.connectors: [no-sign-up-password-or-fee]}
+  steps:
+  - open: settings/connectors
+  - expect: {lacks_words: [Sign up, Password, Session, fee]}
+- id: connectors.x.engine-offline
+  title: 'Connectors: engine not running: banner with "The engine is not running." and Open Engine; rows that need the engine are off, rows that do not still work; nothing crashes'
+  covers: {settings.connectors: [engine-offline]}
+  steps:
+  - engine: stop
+  - open: settings/connectors
+  - wait: {until: present, target: settings.connectors.offline}
+  - expect: {present: settings.connectors.offline.alert}
+  - expect: {text: {target: settings.connectors.offline, contains: The engine is not running.}}
+  - act: {click: settings.connectors.offline.open-engine}
+  - wait: {until: idle}
+  - expect: {route: settings/engine}
+  backend:
+  - engine_calls: none
+- id: connectors.x.engine-too-old
+  title: 'Connectors: engine reachable but lacks a call: the row says "This needs an engine update." and nothing spins for ever'
+  covers: {settings.connectors: [engine-too-old]}
+  steps:
+  - fake: {too_old: true}
+  - open: settings/connectors
+  - wait: {until: idle}
+  - expect: {alive: true, no_spinner: true}
+  - expect: {text: {target: settings.connectors, contains: engine update}}
+- id: connectors.x.sub-connection.light
+  title: 'Connectors: sub-page connectors/connection in light'
+  covers: {settings.connectors: [sub-connection.light]}
+  tags: [visual]
+  known: Some words are fainter on the light theme than 4.5 to 1.
+  steps:
+  - window: {theme: light}
+  - open: {route: settings/connectors/connection, of: tracker}
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: light, contrast: settings}
+- id: connectors.x.sub-connection.dark
+  title: 'Connectors: sub-page connectors/connection in dark'
+  covers: {settings.connectors: [sub-connection.dark]}
+  tags: [visual]
+  steps:
+  - window: {theme: dark}
+  - open: {route: settings/connectors/connection, of: tracker}
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: dark, contrast: settings}
+- id: connectors.x.sub-connection.narrow
+  title: 'Connectors: sub-page connectors/connection in narrow'
+  covers: {settings.connectors: [sub-connection.narrow]}
+  tags: [visual]
+  steps:
+  - window: {size: [900, 700]}
+  - open: {route: settings/connectors/connection, of: tracker}
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}
+- id: connectors.x.sub-connection.wide
+  title: 'Connectors: sub-page connectors/connection in wide'
+  covers: {settings.connectors: [sub-connection.wide]}
+  tags: [visual]
+  steps:
+  - window: {size: [1920, 1200]}
+  - open: {route: settings/connectors/connection, of: tracker}
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}
+- id: connectors.x.sub-connection.large-text
+  title: 'Connectors: sub-page connectors/connection in large-text'
+  covers: {settings.connectors: [sub-connection.large-text]}
+  tags: [visual]
+  steps:
+  - window: {text_size: 24}
+  - open: {route: settings/connectors/connection, of: tracker}
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}
+- id: connectors.x.sub-connection.reduced-motion
+  title: 'Connectors: sub-page connectors/connection in reduced-motion'
+  covers: {settings.connectors: [sub-connection.reduced-motion]}
+  tags: [visual]
+  steps:
+  - window: {reduce_motion: true}
+  - open: {route: settings/connectors/connection, of: tracker}
+  - wait: {until: idle}
+  - expect: {still: true}
+- id: connectors.x.sub-connection.keyboard-only
+  title: 'Connectors: sub-page connectors/connection by keyboard; Back returns focus to the row that opened it'
+  covers: {settings.connectors: [sub-connection.keyboard-only]}
+  tags: [a11y]
+  steps:
+  - open: {route: settings/connectors/connection, of: tracker}
+  - tab_through: settings.window
+  - act: {click: {role: Button, name: Back}}
+  - wait: {until: idle}
+  - expect: {route: settings/connectors/connected}

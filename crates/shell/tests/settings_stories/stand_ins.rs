@@ -1,0 +1,267 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! What stands in for the rest of the window's surroundings: the account
+//! service, the store that keeps the window's settings, and the login item.
+
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex};
+
+use isonomic_app::{MemorySettings, SettingsStore};
+use serde_json::{json, Value};
+use shell::menubar::LoginToggle;
+use shell::settings::account_fake::{Scripted, TEST_WALLET};
+use shell::settings::account_port::{
+    AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn,
+    WalletStatus,
+};
+use shell::settings::engine::Answer;
+
+use crate::script::Script;
+
+/// The account service: the window's own scripted one, with calls that a
+/// story can hold or refuse.
+pub struct Account {
+    pub script: Script,
+    inner: Arc<Scripted>,
+    computers: Mutex<Option<Vec<AccountComputer>>>,
+    linked: Mutex<Option<String>>,
+}
+
+fn chain(name: &str) -> Result<ChainStatus, String> {
+    Ok(match name {
+        "not-on-the-chain-yet" => ChainStatus::NotOnChainYet,
+        "on-the-chain" => ChainStatus::OnChain,
+        "checking" => ChainStatus::Checking,
+        "fork-found" => ChainStatus::ForkFound,
+        other => return Err(format!("no chain status {other:?}")),
+    })
+}
+
+fn wallet(name: &str) -> Result<WalletStatus, String> {
+    Ok(match name {
+        "waiting" => WalletStatus::Waiting,
+        "declined" => WalletStatus::Declined,
+        "no-answer" => WalletStatus::NoAnswer,
+        "refused" => WalletStatus::Refused,
+        "done" => WalletStatus::Done(TEST_WALLET.into()),
+        other => return Err(format!("no wallet status {other:?}")),
+    })
+}
+
+impl Account {
+    /// The service as a fixture's `account` writes it: `signed_in` is
+    /// `email`, `wallet` or absent, with `chain`, `wallet` (the answers a
+    /// wallet gives), `computers`, and `linked_wallet` for an email account
+    /// that a wallet also signs in to.
+    pub fn new(has: &Value) -> Result<Arc<Self>, String> {
+        let stands = chain(has["chain"].as_str().unwrap_or("not-on-the-chain-yet"))?;
+        let inner = match has["signed_in"].as_str() {
+            Some("email") => Scripted::signed_in_with(AccountKind::Device, stands),
+            Some("wallet") => Scripted::signed_in_with(AccountKind::Wallet, stands),
+            None => Scripted::default(),
+            Some(other) => return Err(format!("no account {other:?}")),
+        };
+        let answers: Vec<WalletStatus> = has["wallet"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(wallet)
+            .collect::<Result<_, _>>()?;
+        let computers = has["computers"].as_array().map(|list| {
+            list.iter()
+                .map(|one| AccountComputer {
+                    id: one["id"].as_str().unwrap_or_default().into(),
+                    name: one["name"].as_str().unwrap_or_default().into(),
+                    kind: one["kind"].as_str().unwrap_or("Laptop").into(),
+                    added_at: one["added_at"].as_u64(),
+                    fingerprint: one["fingerprint"].as_str().map(str::to_string),
+                    this: one["this"].as_bool().unwrap_or(false),
+                    waiting: one["waiting"].as_bool().unwrap_or(false),
+                })
+                .collect()
+        });
+        Ok(Arc::new(Self {
+            script: Script::default(),
+            inner: Arc::new(inner.wallet_answers(answers)),
+            computers: Mutex::new(computers),
+            linked: Mutex::new(has["linked_wallet"].as_str().map(str::to_string)),
+        }))
+    }
+
+    fn call<T: Send + 'static>(
+        &self,
+        name: &str,
+        with: Value,
+        act: impl FnOnce(&Scripted) -> Answer<T> + Send + 'static,
+    ) -> Answer<T> {
+        let inner = Arc::clone(&self.inner);
+        // The scripted service answers at once, so its answer is ready
+        // when it is first looked at.
+        self.script.answer(name, with, move || {
+            futures::FutureExt::now_or_never(act(&inner)).expect("the service answers at once")
+        })
+    }
+}
+
+impl AccountPort for Account {
+    fn available(&self) -> bool {
+        true
+    }
+
+    fn get(&self) -> Answer<Option<AccountInfo>> {
+        let count = self.computers.lock().unwrap().as_ref().map(Vec::len);
+        let linked = self.linked.lock().unwrap().clone();
+        self.call("account.get", Value::Null, move |a| {
+            let held = a.get();
+            Box::pin(async move {
+                let mut account = held.await?;
+                if let Some(account) = &mut account {
+                    account.computers = count.unwrap_or(account.computers);
+                    account.wallet = account.wallet.take().or(linked);
+                }
+                Ok(account)
+            })
+        })
+    }
+
+    fn devices(&self) -> Answer<Vec<AccountComputer>> {
+        let listed = self.computers.lock().unwrap().clone();
+        self.call("account.devices", Value::Null, |a| match listed {
+            Some(listed) => Box::pin(async move { Ok(listed) }),
+            None => a.devices(),
+        })
+    }
+
+    fn remove_device(&self, id: String) -> Answer<()> {
+        if let Some(listed) = self.computers.lock().unwrap().as_mut() {
+            listed.retain(|one| one.id != id);
+        }
+        self.call("account.device_remove", json!({"id": id}), |a| {
+            a.remove_device(id)
+        })
+    }
+
+    fn email_begin(&self, email: String) -> Answer<()> {
+        self.call("account.email_begin", json!({"email": email}), |a| {
+            a.email_begin(email)
+        })
+    }
+
+    fn email_verify(&self, email: String, code: String) -> Answer<EmailSignedIn> {
+        let with = json!({"email": email, "code": code});
+        self.call("account.email_verify", with, |a| {
+            a.email_verify(email, code)
+        })
+    }
+
+    fn email_remove(&self) -> Answer<()> {
+        self.call("account.email_remove", Value::Null, |a| a.email_remove())
+    }
+
+    fn wallet_begin(&self) -> Answer<String> {
+        self.call("account.wallet_begin", Value::Null, |a| a.wallet_begin())
+    }
+
+    fn wallet_status(&self) -> Answer<WalletStatus> {
+        self.call("account.wallet_status", Value::Null, |a| a.wallet_status())
+    }
+
+    fn wallet_unlink(&self) -> Answer<()> {
+        *self.linked.lock().unwrap() = None;
+        self.call("account.wallet_unlink", Value::Null, |a| a.wallet_unlink())
+    }
+
+    fn sign_out(&self, delete_data: bool) -> Answer<()> {
+        let with = json!({"delete_data": delete_data});
+        self.call("account.sign_out", with, move |a| a.sign_out(delete_data))
+    }
+
+    fn close(&self, delete_data: bool) -> Answer<()> {
+        let with = json!({"delete_data": delete_data});
+        self.call("account.close", with, move |a| a.close(delete_data))
+    }
+
+    fn export(&self) -> Answer<String> {
+        self.call("account.export", Value::Null, |a| a.export())
+    }
+}
+
+/// The window's settings kept in memory, with how often they were written.
+#[derive(Default)]
+pub struct Store {
+    kept: MemorySettings,
+    writes: Mutex<VecDeque<Value>>,
+}
+
+impl Store {
+    pub fn holding(values: &Value) -> Arc<Self> {
+        let store = Self::default();
+        if values.is_object() {
+            let (app, key) = (shell::settings::APP, shell::settings::KEY);
+            store.kept.set(app, key, values.clone());
+        }
+        Arc::new(store)
+    }
+
+    /// What is kept now: every field by its name.
+    pub fn values(&self) -> Value {
+        self.kept
+            .get(shell::settings::APP, shell::settings::KEY)
+            .unwrap_or_else(|| json!({}))
+    }
+
+    pub fn writes(&self) -> usize {
+        self.writes.lock().unwrap().len()
+    }
+}
+
+impl SettingsStore for Store {
+    fn get(&self, app: &str, key: &str) -> Option<Value> {
+        self.kept.get(app, key)
+    }
+
+    fn set(&self, app: &str, key: &str, value: Value) {
+        self.writes.lock().unwrap().push_back(value.clone());
+        self.kept.set(app, key, value);
+    }
+
+    fn remove(&self, app: &str, key: &str) {
+        self.writes.lock().unwrap().push_back(Value::Null);
+        self.kept.remove(app, key);
+    }
+}
+
+/// The login item, which the system may refuse to change.
+pub struct Login {
+    on: Mutex<bool>,
+    refuses: Option<String>,
+}
+
+impl Login {
+    pub fn new(has: &Value) -> Arc<Self> {
+        Arc::new(Self {
+            on: Mutex::new(has["on"].as_bool().unwrap_or(false)),
+            refuses: has["refuses"].as_str().map(str::to_string),
+        })
+    }
+
+    pub fn on(&self) -> bool {
+        *self.on.lock().unwrap()
+    }
+}
+
+impl LoginToggle for Login {
+    fn enabled(&self) -> bool {
+        self.on()
+    }
+
+    fn set_enabled(&self, on: bool) -> Result<(), String> {
+        if let Some(words) = &self.refuses {
+            return Err(words.clone());
+        }
+        *self.on.lock().unwrap() = on;
+        Ok(())
+    }
+}

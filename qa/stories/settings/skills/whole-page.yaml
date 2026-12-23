@@ -1,0 +1,123 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: skills
+stories:
+- id: skills.x.light
+  title: 'Skills: whole page in light'
+  covers: {settings.skills: [light]}
+  tags: [visual]
+  steps:
+  - window: {theme: light}
+  - open: settings/skills
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.skills, theme: light, contrast: settings.skills}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: skills.x.dark
+  title: 'Skills: whole page in dark'
+  covers: {settings.skills: [dark]}
+  tags: [visual]
+  steps:
+  - window: {theme: dark}
+  - open: settings/skills
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.skills, theme: dark, contrast: settings.skills}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: skills.x.narrow
+  title: 'Skills: whole page in narrow'
+  covers: {settings.skills: [narrow]}
+  tags: [visual]
+  steps:
+  - window: {size: [900, 700]}
+  - open: settings/skills
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.skills}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: skills.x.wide
+  title: 'Skills: whole page in wide'
+  covers: {settings.skills: [wide]}
+  tags: [visual]
+  steps:
+  - window: {size: [1920, 1200]}
+  - open: settings/skills
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.skills}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: skills.x.large-text
+  title: 'Skills: whole page in large-text'
+  covers: {settings.skills: [large-text]}
+  tags: [visual]
+  steps:
+  - window: {text_size: 24}
+  - open: settings/skills
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.skills}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: skills.x.reduced-motion
+  title: 'Skills: whole page in reduced-motion'
+  covers: {settings.skills: [reduced-motion]}
+  tags: [visual]
+  steps:
+  - window: {reduce_motion: true}
+  - open: settings/skills
+  - wait: {until: idle}
+  - expect: {still: true}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: skills.x.keyboard-only
+  title: 'Skills: every control reached and worked with the keyboard alone, in reading order, focus always visible, no trap'
+  covers: {settings.skills: [keyboard-only]}
+  tags: [a11y]
+  steps:
+  - open: settings/skills
+  - tab_through: settings.window
+  - key: shift-tab
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: skills.x.screen-reader-names
+  title: 'Skills: every node with a role has a name; switches say on/off; disabled rows say why; alerts are announced'
+  covers: {settings.skills: [screen-reader-names]}
+  tags: [a11y]
+  steps:
+  - open: settings/skills
+  - expect: {all_named: settings.window, names_differ: settings.window, values_said: settings.window, off_rows_say_why: settings.window}
+- id: skills.x.no-sign-up-password-or-fee
+  title: 'Skills: text search of the whole tree finds no "Sign up", "Password", "Session" or fee wording'
+  covers: {settings.skills: [no-sign-up-password-or-fee]}
+  steps:
+  - open: settings/skills
+  - expect: {lacks_words: [Sign up, Password, Session, fee]}
+- id: skills.x.engine-offline
+  title: 'Skills: engine not running: banner with "The engine is not running." and Open Engine; rows that need the engine are off, rows that do not still work; nothing crashes'
+  covers: {settings.skills: [engine-offline]}
+  steps:
+  - engine: stop
+  - open: settings/skills
+  - wait: {until: present, target: settings.skills.offline}
+  - expect: {present: settings.skills.offline.alert}
+  - expect: {text: {target: settings.skills.offline, contains: The engine is not running.}}
+  - act: {click: settings.skills.offline.open-engine}
+  - wait: {until: idle}
+  - expect: {route: settings/engine}
+  backend:
+  - engine_calls: none
+- id: skills.x.engine-too-old
+  title: 'Skills: engine reachable but lacks a call: the row says "This needs an engine update." and nothing spins for ever'
+  covers: {settings.skills: [engine-too-old]}
+  steps:
+  - fake: {too_old: true}
+  - open: settings/skills
+  - wait: {until: idle}
+  - expect: {alive: true, no_spinner: true}
+  - expect: {text: {target: settings.skills, contains: Not available yet}}

@@ -1,0 +1,362 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The steps of a story, each one verb with its arguments. The verbs that
+//! work the window go to the automation port by the port's own names; the
+//! rest speak for what is around the window: the engine, the account
+//! service, the system's file picker, time.
+
+use std::path::PathBuf;
+use std::time::Duration;
+
+use serde_json::{json, Value};
+
+use crate::engine::OPTIONAL;
+use crate::script::{Script, TOO_OLD};
+use crate::tree::{Target, Tree};
+use crate::world::World;
+use crate::{expect, looks};
+
+/// How long a wait lasts unless it says otherwise.
+const LIMIT: Duration = Duration::from_secs(5);
+
+/// A story while it runs.
+pub struct Run {
+    pub world: World,
+    /// What was on show when the story last looked for a change.
+    pub before: Option<Tree>,
+    /// Checks this layer has no means for, by name.
+    pub unchecked: Vec<String>,
+}
+
+/// Every verb a step can use.
+pub const VERBS: &[&str] = &[
+    "open",
+    "act",
+    "key",
+    "type",
+    "wait",
+    "window",
+    "expect",
+    "shot",
+    "engine",
+    "fake",
+    "pick",
+    "pass",
+    "restart",
+    "tab_through",
+    "scroll_through",
+];
+
+/// The verbs only a story for a Mac may use: they need the real app, the
+/// real engine, or the system around them. The runner there gives them
+/// their meaning; here they are only known by name.
+pub const MAC_VERBS: &[&str] = &[
+    "change_every",
+    "chat",
+    "disk",
+    "fake_signin",
+    "first_frame",
+    "for_each_catalogue_model",
+    "fs",
+    "network",
+    "process",
+    "proxy",
+    "snapshot_values",
+    "system",
+    "system_key",
+    "tree_equal",
+    "update_feed",
+    "wait_relaunch",
+];
+
+fn one<'a>(value: &'a Value, what: &str) -> Result<(&'a str, &'a Value), String> {
+    let map = value
+        .as_object()
+        .ok_or_else(|| format!("{what}: {value}"))?;
+    let (key, value) = map
+        .iter()
+        .next()
+        .ok_or_else(|| format!("an empty {what}"))?;
+    Ok((key, value))
+}
+
+fn words(value: &Value, what: &str) -> Result<String, String> {
+    let text = value.as_str().ok_or_else(|| format!("{what}: {value}"))?;
+    Ok(text.to_string())
+}
+
+fn list(value: &Value) -> Vec<Value> {
+    match value {
+        Value::Array(list) => list.clone(),
+        one => vec![one.clone()],
+    }
+}
+
+impl Run {
+    pub fn step(&mut self, step: &Value) -> Result<(), String> {
+        let (verb, with) = one(step, "step")?;
+        match verb {
+            "open" => self.open(with),
+            "act" => self.act(with),
+            "key" => {
+                let keys = list(with);
+                let keys: Vec<&str> = keys.iter().filter_map(Value::as_str).collect();
+                self.world.press(&keys)
+            }
+            "type" => {
+                let text = words(with, "text")?;
+                self.world.write(&text)
+            }
+            "window" => {
+                let mut call = with.clone();
+                call["call"] = json!("window");
+                self.world.call(call).map(drop)
+            }
+            "wait" => self.wait(with),
+            "expect" => expect::all(self, with),
+            // Headless, nothing is painted: the picture is taken where
+            // the story runs on a Mac.
+            "shot" => {
+                self.unchecked.push("picture".into());
+                Ok(())
+            }
+            "engine" => self.engine(with),
+            "fake" => list(with).iter().try_for_each(|one| self.fake(one)),
+            "pick" => self.pick(with),
+            "pass" => {
+                let seconds = with.as_f64().ok_or("pass takes seconds")?;
+                self.world.pass(Duration::from_secs_f64(seconds));
+                Ok(())
+            }
+            "restart" => self.world.restart(),
+            "tab_through" => looks::tab_through(self, with),
+            "scroll_through" => self.scroll_through(with),
+            other => Err(format!("no step {other:?}; a step is one of {VERBS:?}")),
+        }
+    }
+
+    fn open(&mut self, with: &Value) -> Result<(), String> {
+        let route = with["route"].as_str().or(with.as_str());
+        let route = route.ok_or("open names a route")?.to_string();
+        self.world.go(&route, with["of"].as_str())?;
+        self.before = Some(self.world.tree()?);
+        Ok(())
+    }
+
+    /// `{click: target}` and the port's other actions, and `{drag, to}`.
+    fn act(&mut self, with: &Value) -> Result<(), String> {
+        let map = with.as_object().ok_or("act names an action")?;
+        let extra = ["to", "delta", "offset", "button"];
+        let (action, target) = map
+            .iter()
+            .find(|(key, _)| !extra.contains(&key.as_str()))
+            .ok_or("act names an action")?;
+        let target = Target::parse(target)?;
+        let mut call = json!({
+            "call": "act",
+            "action": action,
+            "target": self.aim(&target, action == "focus")?,
+        });
+        for key in ["delta", "offset", "button"] {
+            if let Some(value) = map.get(key) {
+                call[key] = value.clone();
+            }
+        }
+        if let Some(to) = map.get("to") {
+            call["to"] = self.aim(&Target::parse(to)?, false)?;
+        }
+        self.world.call(call).map(drop)
+    }
+
+    /// Where the port puts the pointer for `target`: the control it names,
+    /// or, for a row that holds none, what the row draws.
+    fn aim(&mut self, target: &Target, control_only: bool) -> Result<Value, String> {
+        let tree = self.world.tree()?;
+        let refused = match tree.control(target) {
+            Ok(node) => return Ok(json!({"path": node.path})),
+            Err(words) => words,
+        };
+        let nodes = tree.nodes(target);
+        let holds_controls = refused.contains(" controls:");
+        if control_only || holds_controls {
+            return Err(refused);
+        }
+        let node = nodes
+            .iter()
+            .find(|node| target.id.as_deref().is_some_and(|id| node.ends_with(id)))
+            .or(nodes.first());
+        if let Some(node) = node {
+            return Ok(json!({"path": node.path}));
+        }
+        match tree.texts(target)[..] {
+            [] => Err(format!("{} is not on show", target.words())),
+            [text, ..] => Ok(json!({"text": text.text})),
+        }
+    }
+
+    fn wait(&mut self, with: &Value) -> Result<(), String> {
+        let limit = match with["limit"].as_u64() {
+            Some(ms) => Duration::from_millis(ms),
+            None => LIMIT,
+        };
+        let until = with["until"].as_str().ok_or("wait names what for")?;
+        if until == "idle" {
+            return self.world.idle(limit).map(drop);
+        }
+        let target = Target::parse(&with["target"])?;
+        let named = target.words();
+        let value = with["value"].as_str().map(str::to_string);
+        let met = move |tree: &Tree| match until {
+            "present" if tree.present(&target) => Ok(()),
+            "present" => Err(format!("{named} is not on show")),
+            "absent" if !tree.present(&target) => Ok(()),
+            "absent" => Err(format!("{named} is still on show")),
+            "focused" => {
+                let nodes = tree.nodes(&target);
+                let focused = nodes.iter().any(|node| node.is("focused") == Some(true));
+                focused.then_some(()).ok_or(format!("{named} has no focus"))
+            }
+            "value" => {
+                let node = tree.control(&target)?;
+                let met = node.value == value;
+                met.then_some(())
+                    .ok_or(format!("{named} says {:?}", node.value))
+            }
+            other => Err(format!("wait has no {other:?}")),
+        };
+        self.world.wait(limit, met)?;
+        if until == "present" {
+            // What comes in fades in.
+            self.world.pass(Duration::from_millis(300));
+        }
+        Ok(())
+    }
+
+    /// `stop`, `start`, or `{services: [...]}` as the engine says them.
+    fn engine(&mut self, with: &Value) -> Result<(), String> {
+        let engine = self
+            .world
+            .engine
+            .clone()
+            .ok_or("the fixture has no engine")?;
+        match with.as_str() {
+            Some("stop") => engine.connect(false)?,
+            Some("start") => engine.connect(true)?,
+            Some(other) => return Err(format!("the engine can't {other:?}")),
+            None => {
+                for (key, value) in with.as_object().into_iter().flatten() {
+                    engine.set(key, value.clone());
+                }
+                engine.connect(true)?;
+            }
+        }
+        self.world.settle();
+        Ok(())
+    }
+
+    /// What answers the call named `call`: the account service for
+    /// `account.*`, the engine for the rest.
+    fn script<T>(&self, call: &str, act: impl FnOnce(&Script) -> T) -> Result<T, String> {
+        if call.starts_with("account.") {
+            let account = self.world.account.as_ref();
+            Ok(act(&account
+                .ok_or("the fixture has no account service")?
+                .script))
+        } else {
+            let engine = self.world.engine.as_ref();
+            Ok(act(&engine.ok_or("the fixture has no engine")?.script))
+        }
+    }
+
+    fn fake(&mut self, with: &Value) -> Result<(), String> {
+        let extra = ["with", "once", "to"];
+        let map = with.as_object().ok_or("fake says what to do")?;
+        let (verb, what) = map
+            .iter()
+            .find(|(key, _)| !extra.contains(&key.as_str()))
+            .ok_or("fake says what to do")?;
+        match verb.as_str() {
+            "hold" => {
+                let call = words(what, "hold")?;
+                self.script(&call, |script| script.hold(&call))?;
+            }
+            "release" => {
+                let call = words(what, "release")?;
+                self.script(&call, |script| script.release(&call))??;
+            }
+            "release_newest" => {
+                let call = words(what, "release_newest")?;
+                self.script(&call, |script| script.release_newest(&call))??;
+            }
+            "fail" => {
+                let call = words(what, "fail")?;
+                let said = words(&with["with"], "fail's `with`")?;
+                let once = with["once"].as_bool().unwrap_or(false);
+                self.script(&call, |script| script.refuse(&call, &said, once))?;
+            }
+            "answer" => {
+                let call = words(what, "answer")?;
+                self.script(&call, |script| script.accept(&call))?;
+            }
+            "too_old" => {
+                for call in OPTIONAL {
+                    self.script(call, |script| script.refuse(call, TOO_OLD, false))?;
+                }
+            }
+            "download" => {
+                let model = words(what, "download")?;
+                let engine = self.world.engine.clone().ok_or("no engine")?;
+                engine.download_event(&model, with["to"].clone())?;
+            }
+            "connection" => {
+                let id = words(what, "connection")?;
+                let engine = self.world.engine.clone().ok_or("no engine")?;
+                engine.connection_event(&id, &with["to"])?;
+            }
+            other => return Err(format!("fake has no {other:?}")),
+        }
+        self.world.settle();
+        Ok(())
+    }
+
+    /// Answer the system's file picker: `cancel`, or a file's name in the
+    /// story's own folder (`{file}` to open, `{save}` to write).
+    fn pick(&mut self, with: &Value) -> Result<(), String> {
+        let folder = self.world.capsule.path().to_path_buf();
+        let place = |name: &Value| -> Result<PathBuf, String> {
+            Ok(folder.join(words(name, "a file's name")?))
+        };
+        let place = match with.as_str() {
+            Some("cancel") => None,
+            _ if with["save"].is_string() => Some(place(&with["save"])?),
+            _ => Some(place(&with["file"])?),
+        };
+        self.world.host.pick(place)?;
+        self.world.settle();
+        Ok(())
+    }
+
+    /// Scroll `target` down until nothing more comes into view.
+    fn scroll_through(&mut self, with: &Value) -> Result<(), String> {
+        let target = Target::parse(with)?;
+        let mut last = self.world.tree()?;
+        for _ in 0..40 {
+            let shown = last.nodes(&target);
+            let shown = shown.iter().find(|node| node.is("visible") == Some(true));
+            let path = &shown
+                .ok_or(format!("{} is not on show", target.words()))?
+                .path;
+            let at = json!({"path": path});
+            self.world.call(json!({
+                "call": "act", "action": "scroll", "target": at, "delta": [0, -500],
+            }))?;
+            let now = self.world.tree()?;
+            if now == last {
+                return Ok(());
+            }
+            last = now;
+        }
+        Err(format!("{} never ends", target.words()))
+    }
+}

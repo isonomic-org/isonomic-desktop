@@ -1,0 +1,49 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: compute
+stories:
+- id: compute.x.screen-reader-system
+  title: 'Compute: the system accessibility tree lists the same roles and names as the port (a screen reader says what the port says)'
+  covers: {settings.compute: [screen-reader-system]}
+  layer: l3
+  steps:
+  - open: settings/compute
+  - tree_equal: {port: settings.compute, system: ax_probe}
+- id: compute.x.restart-persistence
+  title: 'Compute: change every setting on the page that keeps a value, quit, relaunch: each keeps its value and Settings is where the app says it should be'
+  covers: {settings.compute: [restart-persistence]}
+  layer: l2
+  steps:
+  - open: settings/compute
+  - change_every: {within: settings.compute, kinds: [switch, choice, field]}
+  - snapshot_values: before
+  - restart: app
+  - open: settings/compute
+  - snapshot_values: after
+  - expect: {equal: [before, after]}
+  backend:
+  - store: {every_changed_field: kept}
+- id: compute.x.engine-returns
+  title: 'Compute: engine comes back while the page is open: banner goes, lists are read without leaving the page'
+  covers: {settings.compute: [engine-returns]}
+  layer: l2
+  steps:
+  - engine: stop
+  - open: settings/compute
+  - wait: {until: present, target: settings.compute.offline}
+  - engine: start
+  - wait: {until: absent, target: settings.compute.offline, limit: 30000}
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: compute.x.engine-killed-mid-visit
+  title: 'Compute: engine killed while the page is shown: page goes offline within one frame of the link noticing, no stale spinner, no crash'
+  covers: {settings.compute: [engine-killed-mid-visit]}
+  layer: l2
+  steps:
+  - open: settings/compute
+  - wait: {until: idle}
+  - engine: kill
+  - wait: {until: present, target: settings.compute.offline, limit: 15000}
+  - expect: {alive: true}
+  - shot: killed

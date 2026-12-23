@@ -1,0 +1,123 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: backups
+stories:
+- id: backups.x.light
+  title: 'Backups: whole page in light'
+  covers: {settings.backups: [light]}
+  tags: [visual]
+  steps:
+  - window: {theme: light}
+  - open: settings/backups
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.backups, theme: light, contrast: settings.backups}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: backups.x.dark
+  title: 'Backups: whole page in dark'
+  covers: {settings.backups: [dark]}
+  tags: [visual]
+  steps:
+  - window: {theme: dark}
+  - open: settings/backups
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.backups, theme: dark, contrast: settings.backups}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: backups.x.narrow
+  title: 'Backups: whole page in narrow'
+  covers: {settings.backups: [narrow]}
+  tags: [visual]
+  steps:
+  - window: {size: [900, 700]}
+  - open: settings/backups
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.backups}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: backups.x.wide
+  title: 'Backups: whole page in wide'
+  covers: {settings.backups: [wide]}
+  tags: [visual]
+  steps:
+  - window: {size: [1920, 1200]}
+  - open: settings/backups
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.backups}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: backups.x.large-text
+  title: 'Backups: whole page in large-text'
+  covers: {settings.backups: [large-text]}
+  tags: [visual]
+  steps:
+  - window: {text_size: 24}
+  - open: settings/backups
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.backups}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: backups.x.reduced-motion
+  title: 'Backups: whole page in reduced-motion'
+  covers: {settings.backups: [reduced-motion]}
+  tags: [visual]
+  steps:
+  - window: {reduce_motion: true}
+  - open: settings/backups
+  - wait: {until: idle}
+  - expect: {still: true}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: backups.x.keyboard-only
+  title: 'Backups: every control reached and worked with the keyboard alone, in reading order, focus always visible, no trap'
+  covers: {settings.backups: [keyboard-only]}
+  tags: [a11y]
+  steps:
+  - open: settings/backups
+  - tab_through: settings.window
+  - key: shift-tab
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: backups.x.screen-reader-names
+  title: 'Backups: every node with a role has a name; switches say on/off; disabled rows say why; alerts are announced'
+  covers: {settings.backups: [screen-reader-names]}
+  tags: [a11y]
+  steps:
+  - open: settings/backups
+  - expect: {all_named: settings.window, names_differ: settings.window, values_said: settings.window, off_rows_say_why: settings.window}
+- id: backups.x.no-sign-up-password-or-fee
+  title: 'Backups: text search of the whole tree finds no "Sign up", "Password", "Session" or fee wording'
+  covers: {settings.backups: [no-sign-up-password-or-fee]}
+  steps:
+  - open: settings/backups
+  - expect: {lacks_words: [Sign up, Password, Session, fee]}
+- id: backups.x.engine-offline
+  title: 'Backups: engine not running: banner with "The engine is not running." and Open Engine; rows that need the engine are off, rows that do not still work; nothing crashes'
+  covers: {settings.backups: [engine-offline]}
+  steps:
+  - engine: stop
+  - open: settings/backups
+  - wait: {until: present, target: settings.backups.offline}
+  - expect: {present: settings.backups.offline.alert}
+  - expect: {text: {target: settings.backups.offline, contains: The engine is not running.}}
+  - act: {click: settings.backups.offline.open-engine}
+  - wait: {until: idle}
+  - expect: {route: settings/engine}
+  backend:
+  - engine_calls: none
+- id: backups.x.engine-too-old
+  title: 'Backups: engine reachable but lacks a call: the row says "This needs an engine update." and nothing spins for ever'
+  covers: {settings.backups: [engine-too-old]}
+  steps:
+  - fake: {too_old: true}
+  - open: settings/backups
+  - wait: {until: idle}
+  - expect: {alive: true, no_spinner: true}
+  - expect: {present: {text: Not available yet}}

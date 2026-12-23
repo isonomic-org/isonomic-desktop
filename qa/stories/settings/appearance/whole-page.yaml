@@ -1,0 +1,100 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: appearance
+stories:
+- id: appearance.x.light
+  title: 'Appearance: whole page in light'
+  covers: {settings.appearance: [light]}
+  tags: [visual]
+  steps:
+  - window: {theme: light}
+  - open: settings/appearance
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.appearance, theme: light, contrast: settings.appearance}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: appearance.x.dark
+  title: 'Appearance: whole page in dark'
+  covers: {settings.appearance: [dark]}
+  tags: [visual]
+  steps:
+  - window: {theme: dark}
+  - open: settings/appearance
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.appearance, theme: dark, contrast: settings.appearance}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: appearance.x.narrow
+  title: 'Appearance: whole page in narrow'
+  covers: {settings.appearance: [narrow]}
+  tags: [visual]
+  steps:
+  - window: {size: [900, 700]}
+  - open: settings/appearance
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.appearance}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: appearance.x.wide
+  title: 'Appearance: whole page in wide'
+  covers: {settings.appearance: [wide]}
+  tags: [visual]
+  steps:
+  - window: {size: [1920, 1200]}
+  - open: settings/appearance
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.appearance}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: appearance.x.large-text
+  title: 'Appearance: whole page in large-text'
+  covers: {settings.appearance: [large-text]}
+  tags: [visual]
+  steps:
+  - window: {text_size: 24}
+  - open: settings/appearance
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.appearance}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: appearance.x.reduced-motion
+  title: 'Appearance: whole page in reduced-motion'
+  covers: {settings.appearance: [reduced-motion]}
+  tags: [visual]
+  steps:
+  - window: {reduce_motion: true}
+  - open: settings/appearance
+  - wait: {until: idle}
+  - expect: {still: true}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: appearance.x.keyboard-only
+  title: 'Appearance: every control reached and worked with the keyboard alone, in reading order, focus always visible, no trap'
+  covers: {settings.appearance: [keyboard-only]}
+  tags: [a11y]
+  steps:
+  - open: settings/appearance
+  - tab_through: settings.window
+  - key: shift-tab
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: appearance.x.screen-reader-names
+  title: 'Appearance: every node with a role has a name; switches say on/off; disabled rows say why; alerts are announced'
+  covers: {settings.appearance: [screen-reader-names]}
+  tags: [a11y]
+  steps:
+  - open: settings/appearance
+  - expect: {all_named: settings.window, names_differ: settings.window, values_said: settings.window, off_rows_say_why: settings.window}
+- id: appearance.x.no-sign-up-password-or-fee
+  title: 'Appearance: text search of the whole tree finds no "Sign up", "Password", "Session" or fee wording'
+  covers: {settings.appearance: [no-sign-up-password-or-fee]}
+  steps:
+  - open: settings/appearance
+  - expect: {lacks_words: [Sign up, Password, Session, fee]}

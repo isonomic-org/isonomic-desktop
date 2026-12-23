@@ -1,0 +1,38 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: notifications
+stories:
+- id: notifications.x.screen-reader-system
+  title: 'Notifications: the system accessibility tree lists the same roles and names as the port (a screen reader says what the port says)'
+  covers: {settings.notifications: [screen-reader-system]}
+  layer: l3
+  steps:
+  - open: settings/notifications
+  - tree_equal: {port: settings.notifications, system: ax_probe}
+- id: notifications.x.restart-persistence
+  title: 'Notifications: change every setting on the page that keeps a value, quit, relaunch: each keeps its value and Settings is where the app says it should be'
+  covers: {settings.notifications: [restart-persistence]}
+  layer: l2
+  steps:
+  - open: settings/notifications
+  - change_every: {within: settings.notifications, kinds: [switch, choice, field]}
+  - snapshot_values: before
+  - restart: app
+  - open: settings/notifications
+  - snapshot_values: after
+  - expect: {equal: [before, after]}
+  backend:
+  - store: {every_changed_field: kept}
+- id: notifications.flow.every-switch-kept
+  title: 'Turn every notification switch to the opposite of its default, relaunch: each is as left; the banner still says nothing is sent yet'
+  covers: {settings.notifications: ['flow:every-switch-kept']}
+  layer: l2
+  steps:
+  - open: settings/notifications
+  - change_every: {within: settings.notifications, kinds: [switch]}
+  - restart: app
+  - open: settings/notifications
+  - expect: {present: settings.notifications.not-sent-yet}
+  backend:
+  - store: {fields: [notify.approvals, notify.downloads, notify.engine, notify.updates, notify.backups, notify.account, notify.sound, notify.badge, notify.show_content], all: flipped}

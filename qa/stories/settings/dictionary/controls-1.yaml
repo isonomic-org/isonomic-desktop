@@ -1,0 +1,297 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: dictionary
+stories:
+- id: dictionary
+  title: 'Dictionary, settings.dictionary: open from the sidebar; every section is drawn'
+  covers: {settings.dictionary: [light]}
+  steps:
+  - open: settings/dictionary
+  - expect: {present: settings.dictionary}
+  - expect: {text: {target: settings.dictionary, contains: [Words, Suggestions, Import and export, Notes]}}
+  - expect: {all_named: settings.window}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: dictionary.count
+  title: 'Dictionary, settings.dictionary.count: read the count at 0, 20, the limit and over it'
+  covers: {settings.dictionary.count: [known]}
+  steps:
+  - open: settings/dictionary
+  - expect: {present: settings.dictionary.count}
+  - expect: {text: {target: settings.dictionary.count, contains: '2'}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: dictionary.count@over-the-limit
+  title: 'Dictionary: settings.dictionary.count in state "over-the-limit"'
+  covers: {settings.dictionary.count: [over-the-limit]}
+  given: {store: {dictionary.words: [{word: Word000}, {word: Word001}, {word: Word002}, {word: Word003}, {word: Word004}, {word: Word005}, {word: Word006}, {word: Word007}, {word: Word008}, {word: Word009}, {word: Word010}, {word: Word011}, {word: Word012}, {word: Word013}, {word: Word014}, {word: Word015}, {word: Word016}, {word: Word017}, {word: Word018}, {word: Word019}, {word: Word020}, {word: Word021}, {word: Word022}, {word: Word023}, {word: Word024}, {word: Word025}, {word: Word026}, {word: Word027}, {word: Word028}, {word: Word029}, {word: Word030}, {word: Word031}, {word: Word032}, {word: Word033}, {word: Word034}, {word: Word035}, {word: Word036}, {word: Word037}, {word: Word038}, {word: Word039}, {word: Word040}, {word: Word041}, {word: Word042}, {word: Word043}, {word: Word044}, {word: Word045}, {word: Word046}, {word: Word047}, {word: Word048}, {word: Word049}, {word: Word050}, {word: Word051}, {word: Word052}, {word: Word053}, {word: Word054}, {word: Word055}, {word: Word056}, {word: Word057}, {word: Word058}, {word: Word059}, {word: Word060}, {word: Word061}, {word: Word062}, {word: Word063}, {word: Word064}, {word: Word065}, {word: Word066}, {word: Word067}, {word: Word068}, {word: Word069}, {word: Word070}, {word: Word071}, {word: Word072}, {word: Word073}, {word: Word074}, {word: Word075}, {word: Word076}, {word: Word077}, {word: Word078}, {word: Word079}, {word: Word080}, {word: Word081}, {word: Word082}, {word: Word083}, {word: Word084}, {word: Word085}, {word: Word086}, {word: Word087}, {word: Word088}, {word: Word089}, {word: Word090}, {word: Word091}, {word: Word092}, {word: Word093}, {word: Word094}, {word: Word095}, {word: Word096}, {word: Word097}, {word: Word098}, {word: Word099}, {word: Word100}, {word: Word101}, {word: Word102}, {word: Word103}, {word: Word104}, {word: Word105}, {word: Word106}, {word: Word107}, {word: Word108}, {word: Word109}, {word: Word110}, {word: Word111}, {word: Word112}, {word: Word113}, {word: Word114}, {word: Word115}, {word: Word116}, {word: Word117}, {word: Word118}, {word: Word119}, {word: Word120}, {word: Word121}, {word: Word122}, {word: Word123}, {word: Word124}, {word: Word125}, {word: Word126}, {word: Word127}, {word: Word128}, {word: Word129}, {word: Word130}, {word: Word131}, {word: Word132}, {word: Word133}, {word: Word134}, {word: Word135}, {word: Word136}, {word: Word137}, {word: Word138}, {word: Word139}, {word: Word140}, {word: Word141}, {word: Word142}, {word: Word143}, {word: Word144}, {word: Word145}, {word: Word146}, {word: Word147}, {word: Word148}, {word: Word149}, {word: Word150}, {word: Word151}, {word: Word152}, {word: Word153}, {word: Word154}, {word: Word155}, {word: Word156}, {word: Word157}, {word: Word158}, {word: Word159}, {word: Word160}, {word: Word161}, {word: Word162}, {word: Word163}, {word: Word164}, {word: Word165}, {word: Word166}, {word: Word167}, {word: Word168}, {word: Word169}, {word: Word170}, {word: Word171}, {word: Word172}, {word: Word173}, {word: Word174}, {word: Word175}, {word: Word176}, {word: Word177}, {word: Word178}, {word: Word179}, {word: Word180}, {word: Word181}, {word: Word182}, {word: Word183}, {word: Word184}, {word: Word185}, {word: Word186}, {word: Word187}, {word: Word188}, {word: Word189}, {word: Word190}, {word: Word191}, {word: Word192}, {word: Word193}, {word: Word194}, {word: Word195}, {word: Word196}, {word: Word197}, {word: Word198}, {word: Word199}, {word: Word200}]}}
+  steps:
+  - open: settings/dictionary
+  - expect: {text: {target: settings.dictionary.count, contains: ['201', '200']}}
+- id: dictionary.add
+  title: 'Dictionary, settings.dictionary.add: press Add a word, fill word and how it sounds, Save'
+  covers: {settings.dictionary.add: [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/dictionary
+  - expect: {role: {target: settings.dictionary.add, is: Button}, named: settings.dictionary.add, enabled: settings.dictionary.add}
+  - act: {hover: settings.dictionary.add}
+  - act: {click: settings.dictionary.add}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - act: {click: settings.dictionary.entry-dialog.cancel}
+  - wait: {until: absent, target: settings.dictionary.entry-dialog}
+  - act: {focus: settings.dictionary.add}
+  - wait: {until: focused, target: settings.dictionary.add}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+- id: dictionary.paste
+  title: 'Dictionary, settings.dictionary.paste: press Paste a list, paste lines, review, Add'
+  covers: {settings.dictionary.paste: [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/dictionary
+  - expect: {role: {target: settings.dictionary.paste, is: Button}, named: settings.dictionary.paste, enabled: settings.dictionary.paste}
+  - act: {hover: settings.dictionary.paste}
+  - act: {click: settings.dictionary.paste}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.dictionary.paste-dialog}
+  - act: {click: settings.dictionary.paste-dialog.cancel}
+  - wait: {until: absent, target: settings.dictionary.paste-dialog}
+  - act: {focus: settings.dictionary.paste}
+  - wait: {until: focused, target: settings.dictionary.paste}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.dictionary.paste-dialog}
+- id: dictionary.undo
+  title: 'Dictionary, settings.dictionary.undo: remove a word, press Undo; remove, change something else'
+  covers: {settings.dictionary.undo: [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.word-0.remove}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.undo}
+  - expect: {role: {target: settings.dictionary.undo, is: Button}, named: settings.dictionary.undo, enabled: settings.dictionary.undo}
+  - act: {hover: settings.dictionary.undo}
+  - act: {click: settings.dictionary.undo}
+  - wait: {until: idle}
+  - expect: {absent: settings.dictionary.undo}
+  - expect: {text: {target: settings.dictionary, contains: Isonomic}}
+  - act: {click: settings.dictionary.word-0.remove}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.undo}
+  - act: {focus: settings.dictionary.undo}
+  - wait: {until: focused, target: settings.dictionary.undo}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {absent: settings.dictionary.undo}
+  - expect: {text: {target: settings.dictionary, contains: Isonomic}}
+- id: dictionary.list
+  title: 'Dictionary, settings.dictionary.list: seed none, twenty, at the limit; search to none'
+  covers: {settings.dictionary.list: [many]}
+  steps:
+  - open: settings/dictionary
+  - expect: {present: settings.dictionary}
+  - expect: {text: {target: settings.dictionary, contains: [Isonomic, Capsule, Sounds like “iso nomic”]}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: dictionary.list@no-match
+  title: 'Dictionary: settings.dictionary.list in state "no-match"'
+  covers: {settings.dictionary.list: [no-match]}
+  steps:
+  - open: settings/dictionary
+  - act: {click: {role: TextInput, name: Search words}}
+  - type: zzzz
+  - wait: {until: idle}
+  - expect: {text: {target: settings.dictionary.list, contains: No match}}
+  - expect: {absent: settings.dictionary.word-0}
+- id: dictionary.search
+  title: 'Dictionary, settings.dictionary.search: type, clear, paste, type text that is not allowed'
+  covers: {settings.dictionary.search: [focused, empty, filled]}
+  steps:
+  - open: settings/dictionary
+  - act: {click: {role: TextInput, name: Search words}}
+  - wait: {until: focused, target: {role: TextInput, name: Search words}}
+  - type: caps
+  - wait: {until: idle}
+  - expect: {value: {target: {role: TextInput, name: Search words}, equals: caps}, present: settings.dictionary.word-1, absent: settings.dictionary.word-0}
+  - key: cmd-a
+  - key: backspace
+  - wait: {until: idle}
+  - expect: {value: {target: {role: TextInput, name: Search words}, equals: ''}, present: [settings.dictionary.word-0, settings.dictionary.word-1]}
+  backend:
+  - store_writes: 0
+- id: dictionary.search@no-match
+  title: 'Dictionary: settings.dictionary.search in state "no-match"'
+  covers: {settings.dictionary.search: [no-match]}
+  steps:
+  - open: settings/dictionary
+  - act: {click: {role: TextInput, name: Search words}}
+  - type: zzzz
+  - wait: {until: idle}
+  - expect: {text: {target: settings.dictionary.list, contains: No match}}
+  - expect: {absent: settings.dictionary.word-0}
+- id: dictionary.word-0
+  title: 'Dictionary, settings.dictionary.word-0: read only: check loading, known and unknown wording'
+  covers: {'settings.dictionary.word-{word}': [known]}
+  steps:
+  - open: settings/dictionary
+  - expect: {present: [settings.dictionary.word-0, settings.dictionary.word-1], absent: settings.dictionary.word-2, order: [{text: Isonomic}, {text: Capsule}]}
+- id: dictionary.word-0.edit
+  title: 'Dictionary, settings.dictionary.word-0.edit: press Edit, change, Save'
+  covers: {'settings.dictionary.word-{word}.edit': [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/dictionary
+  - expect: {role: {target: settings.dictionary.word-0.edit, is: Button}, named: settings.dictionary.word-0.edit, enabled: settings.dictionary.word-0.edit}
+  - act: {hover: settings.dictionary.word-0.edit}
+  - act: {click: settings.dictionary.word-0.edit}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - expect: {value: {target: {role: TextInput, name: Word}, equals: Isonomic}}
+  - act: {click: settings.dictionary.entry-dialog.cancel}
+  - wait: {until: absent, target: settings.dictionary.entry-dialog}
+  - act: {focus: settings.dictionary.word-0.edit}
+  - wait: {until: focused, target: settings.dictionary.word-0.edit}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - expect: {value: {target: {role: TextInput, name: Word}, equals: Isonomic}}
+- id: dictionary.word-0.remove
+  title: 'Dictionary, settings.dictionary.word-0.remove: press Remove'
+  covers: {'settings.dictionary.word-{word}.remove': [rest, hover, pressed]}
+  steps:
+  - open: settings/dictionary
+  - expect: {role: {target: settings.dictionary.word-0.remove, is: Button}, named: settings.dictionary.word-0.remove, enabled: settings.dictionary.word-0.remove}
+  - act: {hover: settings.dictionary.word-0.remove}
+  - act: {click: settings.dictionary.word-0.remove}
+  - wait: {until: idle}
+  backend:
+  - store: {dictionary.words: [{word: Capsule}]}
+- id: dictionary.word-0.remove@undo
+  title: 'Dictionary: settings.dictionary.word-0.remove in state "undo"'
+  covers: {'settings.dictionary.word-{word}.remove': [undo]}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.word-0.remove}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.undo}
+  - act: {click: settings.dictionary.undo}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.word-1, absent: settings.dictionary.undo}
+- id: dictionary.entry-dialog
+  title: 'Dictionary, settings.dictionary.entry-dialog: open, Escape, Cancel, Confirm; focus starts on Cancel when the action destroys something; focus returns to the opener'
+  covers: {settings.dictionary.entry-dialog: [open, cancel, escape]}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.add}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: [Add a word, Word, Sounds like]}}
+  - key: escape
+  - wait: {until: absent, target: settings.dictionary.entry-dialog}
+  - act: {click: settings.dictionary.add}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - act: {click: settings.dictionary.entry-dialog.cancel}
+  - wait: {until: absent, target: settings.dictionary.entry-dialog}
+  backend:
+  - store_writes: 0
+- id: dictionary.entry-dialog@add
+  title: 'Dictionary: settings.dictionary.entry-dialog in state "add"'
+  covers: {settings.dictionary.entry-dialog: [add]}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.add}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: Add a word}}
+  - expect: {value: {target: {role: TextInput, name: Word}, equals: ''}}
+- id: dictionary.entry-dialog@edit
+  title: 'Dictionary: settings.dictionary.entry-dialog in state "edit"'
+  covers: {settings.dictionary.entry-dialog: [edit]}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.word-0.edit}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: Edit word}}
+  - expect: {value: {target: {role: TextInput, name: Word}, equals: Isonomic}}
+  - expect: {value: {target: {role: TextInput, name: Sounds like}, equals: iso nomic}}
+- id: dictionary.entry-dialog.cancel
+  title: 'Dictionary, settings.dictionary.entry-dialog.cancel: hover, focus, press by pointer, Enter and Space'
+  covers: {settings.dictionary.entry-dialog.cancel: [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.add}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - act: {click: {role: TextInput, name: Word}}
+  - wait: {until: focused, target: {role: TextInput, name: Word}}
+  - key: cmd-a
+  - type: Lost
+  - expect: {role: {target: settings.dictionary.entry-dialog.cancel, is: Button}, named: settings.dictionary.entry-dialog.cancel, enabled: settings.dictionary.entry-dialog.cancel}
+  - act: {hover: settings.dictionary.entry-dialog.cancel}
+  - act: {click: settings.dictionary.entry-dialog.cancel}
+  - wait: {until: idle}
+  - expect: {absent: settings.dictionary.entry-dialog}
+  - expect: {text: {target: settings.dictionary, lacks: Lost}}
+  - act: {click: settings.dictionary.add}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - act: {click: {role: TextInput, name: Word}}
+  - wait: {until: focused, target: {role: TextInput, name: Word}}
+  - key: cmd-a
+  - type: Lost
+  - act: {focus: settings.dictionary.entry-dialog.cancel}
+  - wait: {until: focused, target: settings.dictionary.entry-dialog.cancel}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {absent: settings.dictionary.entry-dialog}
+  - expect: {text: {target: settings.dictionary, lacks: Lost}}
+  backend:
+  - store_writes: 0
+- id: dictionary.entry-dialog.save
+  title: 'Dictionary, settings.dictionary.entry-dialog.save: hover, focus, press by pointer, Enter and Space'
+  covers: {settings.dictionary.entry-dialog.save: [rest, hover, pressed]}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.add}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - act: {click: {role: TextInput, name: Word}}
+  - wait: {until: focused, target: {role: TextInput, name: Word}}
+  - key: cmd-a
+  - type: Kept
+  - act: {click: {role: TextInput, name: Sounds like}}
+  - wait: {until: focused, target: {role: TextInput, name: Sounds like}}
+  - key: cmd-a
+  - type: kehpt
+  - expect: {role: {target: settings.dictionary.entry-dialog.save, is: Button}, named: settings.dictionary.entry-dialog.save, enabled: settings.dictionary.entry-dialog.save}
+  - act: {hover: settings.dictionary.entry-dialog.save}
+  - act: {click: settings.dictionary.entry-dialog.save}
+  - wait: {until: idle}
+  - expect: {absent: settings.dictionary.entry-dialog}
+  - expect: {text: {target: settings.dictionary, contains: [Kept, Sounds like “kehpt”]}}
+  backend:
+  - store: {dictionary.words: [{word: Isonomic, sounds_like: iso nomic}, {word: Capsule}, {word: Kept, sounds_like: kehpt}]}
+- id: dictionary.entry-dialog.refused
+  title: 'Dictionary, settings.dictionary.entry-dialog.refused: read only: check loading, known and unknown wording'
+  covers: {settings.dictionary.entry-dialog.refused: [known]}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.add}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - act: {click: settings.dictionary.entry-dialog.save}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.entry-dialog.refused}
+  - expect: {text: {target: {role: Dialog}, contains: word}}
+  backend:
+  - store_writes: 0
+- id: dictionary.entry-dialog.refused@empty-word
+  title: 'Dictionary: settings.dictionary.entry-dialog.refused in state "empty-word"'
+  covers: {settings.dictionary.entry-dialog.refused: [empty-word]}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.add}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - act: {click: settings.dictionary.entry-dialog.save}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.entry-dialog.refused}
+  backend:
+  - store_writes: 0

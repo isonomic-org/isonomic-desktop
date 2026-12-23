@@ -1,0 +1,341 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: account
+stories:
+- id: account.restore-dialog.cancel
+  title: 'Account: dialog part settings.account.restore-dialog.cancel is drawn in its step and named'
+  covers: {'settings.account.restore-dialog.{part}': [cancel]}
+  given: {system: true, files: {kit.json: '{"kit": "one"}'}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.recovery-kit.restore}
+  - wait: {until: present, target: settings.account.restore-dialog}
+  - act: {click: settings.account.restore-dialog.cancel}
+  - wait: {until: absent, target: settings.account.restore-dialog}
+- id: account.restore-dialog.closed
+  title: 'Account: dialog part settings.account.restore-dialog.closed is drawn in its step and named'
+  covers: {'settings.account.restore-dialog.{part}': [closed]}
+  given: {system: true, files: {kit.json: '{"kit": "one"}'}}
+  blocked: 'Not here: every way out of the dialog closes it before this line is drawn.'
+- id: account.restore-dialog.close
+  title: 'Account: dialog part settings.account.restore-dialog.close is drawn in its step and named'
+  covers: {'settings.account.restore-dialog.{part}': [close]}
+  given: {system: true, files: {kit.json: '{"kit": "one"}'}}
+  blocked: 'Not here: every way out of the dialog closes it before this button is drawn.'
+- id: account.sign-out-dialog
+  title: 'Account, settings.account.sign-out-dialog: open, Escape, Cancel, Confirm; focus starts on Cancel when the action destroys something; focus returns to the opener'
+  covers: {settings.account.sign-out-dialog: [open, cancel, confirm, escape]}
+  given: {account: {signed_in: email}, engine: {kit_status: {saved_at: 1796256000}}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-out}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: [Sign out on this computer, Your other computers stay]}}
+  - key: escape
+  - wait: {until: absent, target: settings.account.sign-out-dialog}
+  - act: {click: settings.account.sign-out}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - act: {click: settings.account.sign-out-dialog.cancel}
+  - wait: {until: absent, target: settings.account.sign-out-dialog}
+  - act: {click: settings.account.sign-out}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - act: {click: settings.account.sign-out-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.sign-out-dialog.result, contains: This computer is signed out.}}
+  - act: {click: settings.account.sign-out-dialog.close}
+  - wait: {until: absent, target: settings.account.sign-out-dialog}
+  - expect: {present: settings.account.sign-in}
+  backend:
+  - call: {name: account.sign_out, times: 1, with: {delete_data: false}}
+- id: account.sign-out-dialog@keep-data
+  title: 'Account: settings.account.sign-out-dialog in state "keep-data"'
+  covers: {settings.account.sign-out-dialog: [keep-data]}
+  given: {account: {signed_in: email}, engine: {kit_status: {saved_at: 1796256000}}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-out}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - expect: {'on': settings.account.sign-out-dialog.keep-data, 'off': settings.account.sign-out-dialog.delete-data}
+  - expect: {text: {target: {role: Dialog}, contains: stay and keep}}
+- id: account.sign-out-dialog@delete-data
+  title: 'Account: settings.account.sign-out-dialog in state "delete-data"'
+  covers: {settings.account.sign-out-dialog: [delete-data]}
+  given: {account: {signed_in: email}, engine: {kit_status: {saved_at: 1796256000}}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-out}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - act: {click: settings.account.sign-out-dialog.delete-data}
+  - wait: {until: idle}
+  - expect: {'on': settings.account.sign-out-dialog.delete-data, 'off': settings.account.sign-out-dialog.keep-data}
+  - expect: {text: {target: {role: Dialog}, contains: Everything Isonomic keeps on this computer is deleted.}}
+  - act: {click: settings.account.sign-out-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {present: settings.account.sign-out-dialog.result}
+  backend:
+  - call: {name: account.sign_out, times: 1, with: {delete_data: true}}
+- id: account.sign-out-dialog@kit-guard
+  title: 'Account: settings.account.sign-out-dialog in state "kit-guard"'
+  covers: {settings.account.sign-out-dialog: [kit-guard]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-out}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - expect: {text: {target: settings.account.sign-out-dialog.kit-guard, contains: Save your recovery kit first.}}
+  - expect: {absent: settings.account.sign-out-dialog.confirm}
+  backend:
+  - call: {name: account.sign_out, times: 0}
+- id: account.sign-out-dialog.-part-
+  title: 'Account, settings.account.sign-out-dialog.{part}: hover, focus, press by pointer, Enter and Space'
+  covers: {'settings.account.sign-out-dialog.{part}': [rest, pressed]}
+  given: {account: {signed_in: email}, engine: {kit_status: {saved_at: 1796256000}}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-out}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - act: {click: settings.account.sign-out-dialog.confirm}
+  - wait: {until: idle}
+  - act: {click: settings.account.sign-out-dialog.close}
+  - wait: {until: absent, target: settings.account.sign-out-dialog}
+- id: account.sign-out-dialog.keep-data
+  title: 'Account: dialog part settings.account.sign-out-dialog.keep-data is drawn in its step and named'
+  covers: {'settings.account.sign-out-dialog.{part}': [keep-data]}
+  given: {account: {signed_in: email}, engine: {kit_status: {saved_at: 1796256000}}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-out}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - act: {click: settings.account.sign-out-dialog.delete-data}
+  - wait: {until: idle}
+  - act: {click: settings.account.sign-out-dialog.keep-data}
+  - wait: {until: idle}
+  - expect: {'on': settings.account.sign-out-dialog.keep-data}
+  - act: {click: settings.account.sign-out-dialog.confirm}
+  - wait: {until: idle}
+  backend:
+  - call: {name: account.sign_out, times: 1, with: {delete_data: false}}
+- id: account.sign-out-dialog.delete-data
+  title: 'Account: dialog part settings.account.sign-out-dialog.delete-data is drawn in its step and named'
+  covers: {'settings.account.sign-out-dialog.{part}': [delete-data]}
+  given: {account: {signed_in: email}, engine: {kit_status: {saved_at: 1796256000}}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-out}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - act: {focus: settings.account.sign-out-dialog.delete-data}
+  - key: space
+  - wait: {until: idle}
+  - expect: {'on': settings.account.sign-out-dialog.delete-data}
+- id: account.sign-out-dialog.kit-guard
+  title: 'Account: dialog part settings.account.sign-out-dialog.kit-guard is drawn in its step and named'
+  covers: {'settings.account.sign-out-dialog.{part}': [kit-guard]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-out}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - expect: {present: settings.account.sign-out-dialog.kit-guard}
+- id: account.sign-out-dialog.save-kit
+  title: 'Account: dialog part settings.account.sign-out-dialog.save-kit is drawn in its step and named'
+  covers: {'settings.account.sign-out-dialog.{part}': [save-kit]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-out}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - act: {click: settings.account.sign-out-dialog.save-kit}
+  - wait: {until: present, target: settings.account.kit-dialog.words}
+  - expect: {absent: settings.account.sign-out-dialog}
+- id: account.sign-out-dialog.confirm
+  title: 'Account: dialog part settings.account.sign-out-dialog.confirm is drawn in its step and named'
+  covers: {'settings.account.sign-out-dialog.{part}': [confirm]}
+  given: {account: {signed_in: email}, engine: {kit_status: {saved_at: 1796256000}}}
+  steps:
+  - open: settings/account
+  - fake: {hold: account.sign_out}
+  - act: {click: settings.account.sign-out}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - act: {click: settings.account.sign-out-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.sign-out-dialog.result, contains: Signing out}}
+  - fake: {release: account.sign_out}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.sign-out-dialog.result, contains: This computer is signed out.}}
+  backend:
+  - call: {name: account.sign_out, times: 1, with: {delete_data: false}}
+- id: account.sign-out-dialog.cancel
+  title: 'Account: dialog part settings.account.sign-out-dialog.cancel is drawn in its step and named'
+  covers: {'settings.account.sign-out-dialog.{part}': [cancel]}
+  given: {account: {signed_in: email}, engine: {kit_status: {saved_at: 1796256000}}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-out}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - act: {click: settings.account.sign-out-dialog.cancel}
+  - wait: {until: absent, target: settings.account.sign-out-dialog}
+  - expect: {present: settings.account.address}
+  backend:
+  - call: {name: account.sign_out, times: 0}
+- id: account.sign-out-dialog.result
+  title: 'Account: dialog part settings.account.sign-out-dialog.result is drawn in its step and named'
+  covers: {'settings.account.sign-out-dialog.{part}': [result]}
+  given: {account: {signed_in: email}, engine: {kit_status: {saved_at: 1796256000}}}
+  steps:
+  - open: settings/account
+  - fake: {fail: account.sign_out, with: The chain could not be reached.}
+  - act: {click: settings.account.sign-out}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - act: {click: settings.account.sign-out-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.sign-out-dialog.result, contains: The chain could not be reached.}}
+  - act: {click: settings.account.sign-out-dialog.close}
+  - wait: {until: absent, target: settings.account.sign-out-dialog}
+  - expect: {present: settings.account.address}
+- id: account.sign-out-dialog.close
+  title: 'Account: dialog part settings.account.sign-out-dialog.close is drawn in its step and named'
+  covers: {'settings.account.sign-out-dialog.{part}': [close]}
+  given: {account: {signed_in: email}, engine: {kit_status: {saved_at: 1796256000}}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-out}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - act: {click: settings.account.sign-out-dialog.confirm}
+  - wait: {until: idle}
+  - act: {click: settings.account.sign-out-dialog.close}
+  - wait: {until: absent, target: settings.account.sign-out-dialog}
+- id: account.close-dialog
+  title: 'Account, settings.account.close-dialog: open, Cancel, type the wrong word (confirm stays off), type the right word (confirm turns on), Confirm'
+  covers: {settings.account.close-dialog: [open, cancel, word-wrong, word-right, confirm]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.close}
+  - wait: {until: present, target: settings.account.close-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: ['Close your account?', Every computer is signed out.]}}
+  - expect: {disabled: {role: Button, name: Close account}}
+  - act: {click: {role: TextInput, name: Type CLOSE}}
+  - wait: {until: focused, target: {role: TextInput, name: Type CLOSE}}
+  - key: cmd-a
+  - type: close it
+  - wait: {until: idle}
+  - expect: {disabled: {role: Button, name: Close account}}
+  - act: {click: {role: Button, name: Cancel}}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.close-dialog.cancelled, contains: Nothing was changed.}}
+  - act: {click: settings.account.close-dialog.close}
+  - wait: {until: absent, target: settings.account.close-dialog}
+  - act: {click: settings.account.close}
+  - wait: {until: present, target: settings.account.close-dialog}
+  - act: {click: {role: TextInput, name: Type CLOSE}}
+  - wait: {until: focused, target: {role: TextInput, name: Type CLOSE}}
+  - key: cmd-a
+  - type: CLOSE
+  - wait: {until: idle}
+  - expect: {enabled: {role: Button, name: Close account}}
+  - act: {click: {role: Button, name: Close account}}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.close-dialog.result, contains: Done.}}
+  - act: {click: settings.account.close-dialog.close}
+  - wait: {until: absent, target: settings.account.close-dialog}
+  - expect: {present: settings.account.sign-in}
+  backend:
+  - call: {name: account.close, times: 1, with: {delete_data: false}}
+- id: account.close-dialog.-part-
+  title: 'Account, settings.account.close-dialog.{part}: hover, focus, press by pointer, Enter and Space'
+  covers: {'settings.account.close-dialog.{part}': [rest, pressed]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.close}
+  - wait: {until: present, target: settings.account.close-dialog}
+  - act: {click: {role: Button, name: Cancel}}
+  - wait: {until: idle}
+  - act: {click: settings.account.close-dialog.close}
+  - wait: {until: absent, target: settings.account.close-dialog}
+- id: account.close-dialog.typed
+  title: 'Account: dialog part settings.account.close-dialog.typed is drawn in its step and named'
+  covers: {'settings.account.close-dialog.{part}': [typed]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.close}
+  - wait: {until: present, target: settings.account.close-dialog}
+  - act: {click: {role: TextInput, name: Type CLOSE}}
+  - wait: {until: focused, target: {role: TextInput, name: Type CLOSE}}
+  - key: cmd-a
+  - type: CLOS
+  - wait: {until: idle}
+  - expect: {disabled: {role: Button, name: Close account}}
+  - type: E
+  - wait: {until: idle}
+  - expect: {enabled: {role: Button, name: Close account}}
+- id: account.close-dialog.delete-data
+  title: 'Account: dialog part settings.account.close-dialog.delete-data is drawn in its step and named'
+  covers: {'settings.account.close-dialog.{part}': [delete-data]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.close}
+  - wait: {until: present, target: settings.account.close-dialog}
+  - expect: {'off': settings.account.close-dialog.delete-data}
+  - act: {click: settings.account.close-dialog.delete-data}
+  - wait: {until: idle}
+  - expect: {'on': settings.account.close-dialog.delete-data}
+  - act: {click: {role: TextInput, name: Type CLOSE}}
+  - wait: {until: focused, target: {role: TextInput, name: Type CLOSE}}
+  - key: cmd-a
+  - type: CLOSE
+  - wait: {until: idle}
+  - act: {click: {role: Button, name: Close account}}
+  - wait: {until: idle}
+  - expect: {present: settings.account.close-dialog.result}
+  backend:
+  - call: {name: account.close, times: 1, with: {delete_data: true}}
+- id: account.close-dialog.cancelled
+  title: 'Account: dialog part settings.account.close-dialog.cancelled is drawn in its step and named'
+  covers: {'settings.account.close-dialog.{part}': [cancelled]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.close}
+  - wait: {until: present, target: settings.account.close-dialog}
+  - act: {click: {role: Button, name: Cancel}}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.close-dialog.cancelled, contains: Nothing was changed.}}
+  backend:
+  - call: {name: account.close, times: 0}
+- id: account.close-dialog.result
+  title: 'Account: dialog part settings.account.close-dialog.result is drawn in its step and named'
+  covers: {'settings.account.close-dialog.{part}': [result]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - fake: {fail: account.close, with: The chain could not be reached.}
+  - act: {click: settings.account.close}
+  - wait: {until: present, target: settings.account.close-dialog}
+  - act: {click: {role: TextInput, name: Type CLOSE}}
+  - wait: {until: focused, target: {role: TextInput, name: Type CLOSE}}
+  - key: cmd-a
+  - type: CLOSE
+  - wait: {until: idle}
+  - act: {click: {role: Button, name: Close account}}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.close-dialog.result, contains: The chain could not be reached.}}
+- id: account.close-dialog.close
+  title: 'Account: dialog part settings.account.close-dialog.close is drawn in its step and named'
+  covers: {'settings.account.close-dialog.{part}': [close]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.close}
+  - wait: {until: present, target: settings.account.close-dialog}
+  - act: {click: {role: Button, name: Cancel}}
+  - wait: {until: idle}
+  - act: {click: settings.account.close-dialog.close}
+  - wait: {until: absent, target: settings.account.close-dialog}
+- id: account.erase-dialog
+  title: 'Account, settings.account.erase-dialog: open, Cancel, type the wrong word (confirm stays off), type the right word (confirm turns on), Confirm'
+  covers: {settings.account.erase-dialog: [open, cancel, word-wrong, word-right, confirm]}
+  blocked: 'Not built: the engine cannot erase an identity yet.'

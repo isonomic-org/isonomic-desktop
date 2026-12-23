@@ -1,0 +1,46 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: devices
+stories:
+- id: devices.kind.loading
+  title: The kind of this computer while the engine is asked
+  covers: {settings.devices.kind: [loading, unknown]}
+  steps:
+  - fake: {hold: system.profile}
+  - open: settings/devices
+  - expect: {text: {target: settings.devices.kind, contains: Checking with the engine}}
+  - fake: {release: system.profile}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.devices.kind, contains: A standard computer}}
+  - fake: {fail: system.profile, with: The engine could not answer.}
+  - open: settings/general
+  - restart: null
+  - open: settings/devices
+  - wait: {until: idle}
+  - expect: {text: {target: settings.devices.kind, contains: 'Could not check: The engine could not answer.'}}
+- id: devices.computers.many
+  title: Every computer of the account is listed with its kind, its day and its key
+  covers: {settings.devices.computers: [many]}
+  given: {account: {signed_in: email, computers: [{id: one, name: Study, this: true, added_at: 1796256000, fingerprint: AA-1}, {id: two, name: Travel, added_at: 1796256000, fingerprint: BB-2, waiting: true}]}}
+  steps:
+  - open: settings/devices
+  - expect: {text: {target: settings.devices, contains: [Study, Travel, 'Laptop, added Dec 3, 2026, key AA-1', 'Laptop, added Dec 3, 2026, key BB-2']}}
+  - expect: {absent: settings.devices.computers}
+- id: devices.remove-dialog.refused
+  title: Removing a computer fails in the words of the service, and the computer stays listed
+  covers: {settings.devices.remove-dialog: [confirm]}
+  given: {account: {signed_in: email, computers: [{id: one, name: Study, this: true, added_at: 1796256000, fingerprint: AA-1}, {id: two, name: Travel, added_at: 1796256000, fingerprint: BB-2, waiting: true}]}}
+  steps:
+  - fake: {fail: account.device_remove, with: The chain could not be reached.}
+  - open: settings/devices
+  - act: {click: settings.devices.computers.two.remove}
+  - wait: {until: present, target: settings.devices.remove-dialog}
+  - act: {click: {role: TextInput, name: Type REMOVE}}
+  - wait: {until: focused, target: {role: TextInput, name: Type REMOVE}}
+  - key: cmd-a
+  - type: REMOVE
+  - wait: {until: idle}
+  - act: {click: {role: Button, name: Remove}}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.devices.remove-dialog.result, contains: The chain could not be reached.}}

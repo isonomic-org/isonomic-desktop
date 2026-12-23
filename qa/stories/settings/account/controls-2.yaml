@@ -1,0 +1,355 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: account
+stories:
+- id: account.fork-found
+  title: 'Account, settings.account.fork-found: check when it is shown and hidden; alert banners are announced'
+  covers: {settings.account.fork-found: [drawn]}
+  given: {account: {signed_in: email, chain: fork-found}}
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.fork-found}
+  - expect: {text: {target: settings.account.fork-found, contains: Two different changes to your account were found on the chain.}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: account.kind
+  title: 'Account, settings.account.kind: read only: check loading, known and unknown wording'
+  covers: {settings.account.kind: [known]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.kind}
+  - expect: {text: {target: settings.account.kind, contains: 'Made on a computer, created Dec 3, 2026'}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: account.email.change
+  title: 'Account, settings.account.email.change: hover, focus, press by pointer, Enter and Space'
+  covers: {settings.account.email.change: [disabled]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.email.change, disabled: settings.account.email.change}
+  - expect: {text: {target: settings.account, contains: 'person@example.com. Changing it: Not available yet'}}
+  - act: {click: settings.account.email.change}
+  - wait: {until: idle}
+  - expect: {absent: settings.account.email-dialog}
+- id: account.email.remove
+  title: 'Account, settings.account.email.remove: hover, focus, press by pointer, Enter and Space'
+  covers: {settings.account.email.remove: [rest, hover, pressed, focused]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - expect: {role: {target: settings.account.email.remove, is: Button}, named: settings.account.email.remove, enabled: settings.account.email.remove}
+  - act: {hover: settings.account.email.remove}
+  - act: {click: settings.account.email.remove}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email.remove-dialog}
+  - act: {click: settings.account.email.remove-dialog.cancel}
+  - wait: {until: absent, target: settings.account.email.remove-dialog}
+  - act: {focus: settings.account.email.remove}
+  - wait: {until: focused, target: settings.account.email.remove}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email.remove-dialog}
+- id: account.email.remove-dialog
+  title: 'Account, settings.account.email.remove-dialog: open, Escape, Cancel, Confirm; focus starts on Cancel when the action destroys something; focus returns to the opener'
+  covers: {settings.account.email.remove-dialog: [open, cancel, confirm, escape]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.email.remove}
+  - wait: {until: present, target: settings.account.email.remove-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: ['Remove this email?', It will no longer find your account.]}}
+  - key: escape
+  - wait: {until: absent, target: settings.account.email.remove-dialog}
+  - act: {click: settings.account.email.remove}
+  - wait: {until: present, target: settings.account.email.remove-dialog}
+  - act: {click: settings.account.email.remove-dialog.cancel}
+  - wait: {until: absent, target: settings.account.email.remove-dialog}
+  - expect: {present: settings.account.email.remove}
+  - act: {click: settings.account.email.remove}
+  - wait: {until: present, target: settings.account.email.remove-dialog}
+  - act: {click: settings.account.email.remove-dialog.confirm}
+  - wait: {until: absent, target: settings.account.email.remove-dialog}
+  - wait: {until: idle}
+  - expect: {present: settings.account.email.add, absent: settings.account.email.remove}
+  backend:
+  - call: {name: account.email_remove, times: 1}
+- id: account.email.add
+  title: 'Account, settings.account.email.add: hover, focus, press by pointer, Enter and Space'
+  covers: {settings.account.email.add: [disabled]}
+  given: {account: {signed_in: wallet}}
+  steps:
+  - open: settings/account
+  - expect: {disabled: settings.account.email.add}
+  - expect: {text: {target: settings.account, contains: 'No email finds this account. Adding one: Not available yet'}}
+  - act: {click: settings.account.email.add}
+  - wait: {until: idle}
+  - expect: {absent: settings.account.email-dialog}
+- id: account.wallet.unlink
+  title: 'Account, settings.account.wallet.unlink: hover, focus, press by pointer, Enter and Space'
+  covers: {settings.account.wallet.unlink: [rest, hover, pressed, focused]}
+  given: {account: {signed_in: email, linked_wallet: test-wallet-0001}}
+  steps:
+  - open: settings/account
+  - expect: {role: {target: settings.account.wallet.unlink, is: Button}, named: settings.account.wallet.unlink, enabled: settings.account.wallet.unlink}
+  - act: {hover: settings.account.wallet.unlink}
+  - act: {click: settings.account.wallet.unlink}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.wallet.unlink-dialog}
+  - act: {click: settings.account.wallet.unlink-dialog.cancel}
+  - wait: {until: absent, target: settings.account.wallet.unlink-dialog}
+  - act: {focus: settings.account.wallet.unlink}
+  - wait: {until: focused, target: settings.account.wallet.unlink}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.wallet.unlink-dialog}
+- id: account.wallet.unlink@own-wallet-says-why
+  title: 'Account: settings.account.wallet.unlink in state "own-wallet-says-why"'
+  covers: {settings.account.wallet.unlink: [own-wallet-says-why]}
+  given: {account: {signed_in: wallet}}
+  steps:
+  - open: settings/account
+  - expect: {text: {target: settings.account.wallet.unlink, contains: 'This account lives at this wallet''s address, so it can''t be unlinked.'}}
+  - act: {click: settings.account.wallet.unlink}
+  - wait: {until: idle}
+  - expect: {absent: settings.account.wallet.unlink-dialog}
+- id: account.wallet.unlink-dialog
+  title: 'Account, settings.account.wallet.unlink-dialog: open, Escape, Cancel, Confirm; focus starts on Cancel when the action destroys something; focus returns to the opener'
+  covers: {settings.account.wallet.unlink-dialog: [open, cancel, confirm, escape]}
+  given: {account: {signed_in: email, linked_wallet: test-wallet-0001}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.wallet.unlink}
+  - wait: {until: present, target: settings.account.wallet.unlink-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: ['Unlink this wallet?', It will no longer sign in to your account.]}}
+  - key: escape
+  - wait: {until: absent, target: settings.account.wallet.unlink-dialog}
+  - act: {click: settings.account.wallet.unlink}
+  - wait: {until: present, target: settings.account.wallet.unlink-dialog}
+  - act: {click: settings.account.wallet.unlink-dialog.cancel}
+  - wait: {until: absent, target: settings.account.wallet.unlink-dialog}
+  - act: {click: settings.account.wallet.unlink}
+  - wait: {until: present, target: settings.account.wallet.unlink-dialog}
+  - act: {click: settings.account.wallet.unlink-dialog.confirm}
+  - wait: {until: absent, target: settings.account.wallet.unlink-dialog}
+  - wait: {until: idle}
+  - expect: {present: settings.account.wallet.link, absent: settings.account.wallet.unlink}
+  backend:
+  - call: {name: account.wallet_unlink, times: 1}
+- id: account.wallet.link
+  title: 'Account, settings.account.wallet.link: hover, focus, press by pointer, Enter and Space'
+  covers: {settings.account.wallet.link: [disabled]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - expect: {disabled: settings.account.wallet.link}
+  - expect: {text: {target: settings.account, contains: 'in public, on the chain'}}
+  - act: {click: settings.account.wallet.link}
+  - wait: {until: idle}
+  - expect: {absent: settings.account.wallet-dialog}
+- id: account.computers
+  title: 'Account, settings.account.computers: hover, focus, press by pointer, Enter and Space'
+  covers: {settings.account.computers: [rest, hover, pressed, focused]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - expect: {role: {target: settings.account.computers, is: Button}, named: settings.account.computers, enabled: settings.account.computers}
+  - act: {hover: settings.account.computers}
+  - act: {click: settings.account.computers}
+  - wait: {until: idle}
+  - expect: {route: settings/devices}
+  - open: settings/account
+  - act: {focus: settings.account.computers}
+  - wait: {until: focused, target: settings.account.computers}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {route: settings/devices}
+- id: account.computers@opens-devices
+  title: 'Account: settings.account.computers in state "opens-devices"'
+  covers: {settings.account.computers: [opens-devices]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - expect: {text: {target: settings.account, contains: 1 computer in this account}}
+  - act: {click: settings.account.computers}
+  - wait: {until: idle}
+  - expect: {route: settings/devices}
+- id: account.export
+  title: 'Account, settings.account.export: press Export'
+  covers: {settings.account.export: [rest, pressed]}
+  given: {account: {signed_in: email}, system: true}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.export}
+  - wait: {until: idle}
+  - pick: cancel
+  - wait: {until: idle}
+  - expect: {enabled: settings.account.export}
+  - act: {click: settings.account.export}
+  - wait: {until: idle}
+  - pick: {save: account.json}
+  - wait: {until: idle}
+  - expect: {enabled: settings.account.export}
+  backend:
+  - call: {name: account.export, times: 1}
+  - file: {name: account.json, contains: test-account-0001}
+- id: account.sign-out
+  title: 'Account, settings.account.sign-out: press, choose keep or delete data'
+  covers: {settings.account.sign-out: [rest, hover, pressed, focused]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - expect: {role: {target: settings.account.sign-out, is: Button}, named: settings.account.sign-out, enabled: settings.account.sign-out}
+  - act: {hover: settings.account.sign-out}
+  - act: {click: settings.account.sign-out}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - act: {click: settings.account.sign-out-dialog.cancel}
+  - wait: {until: absent, target: settings.account.sign-out-dialog}
+  - act: {focus: settings.account.sign-out}
+  - wait: {until: focused, target: settings.account.sign-out}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+- id: account.close
+  title: 'Account, settings.account.close: press, type the word'
+  covers: {settings.account.close: [rest, hover, pressed, focused]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - expect: {role: {target: settings.account.close, is: Button}, named: settings.account.close, enabled: settings.account.close}
+  - act: {hover: settings.account.close}
+  - act: {click: settings.account.close}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.close-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.account.close-dialog}
+  - act: {focus: settings.account.close}
+  - wait: {until: focused, target: settings.account.close}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.close-dialog}
+- id: account.settings.models.default-chat.why
+  title: 'Account, settings.account.settings.models.default-chat.why: read only: check loading, known and unknown wording'
+  covers: {'settings.account.{row}.why': [known]}
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.make-new-kit.why}
+  - act: {hover: settings.account.make-new-kit}
+  - pass: 1
+  - expect: {present: {text: Comes in a later version.}}
+- id: account.email-dialog
+  title: 'Account, settings.account.email-dialog: open, Escape, Cancel, Confirm; focus starts on Cancel when the action destroys something; focus returns to the opener'
+  covers: {settings.account.email-dialog: [open, cancel, escape]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: Sign in with email}}
+  - key: escape
+  - wait: {until: absent, target: settings.account.email-dialog}
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - act: {click: settings.account.email-dialog.cancel}
+  - wait: {until: absent, target: settings.account.email-dialog}
+  backend:
+  - engine_calls: reads
+- id: account.email-dialog@address-invalid
+  title: 'Account: settings.account.email-dialog in state "address-invalid"'
+  covers: {settings.account.email-dialog: [address-invalid]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - key: cmd-a
+  - type: robin
+  - wait: {until: idle}
+  - expect: {disabled: settings.account.email-dialog.continue}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - key: cmd-a
+  - type: robin@example
+  - wait: {until: idle}
+  - expect: {disabled: settings.account.email-dialog.continue}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - key: cmd-a
+  - type: '@example.com'
+  - wait: {until: idle}
+  - expect: {disabled: settings.account.email-dialog.continue}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - key: cmd-a
+  - type: robin@example.com
+  - wait: {until: idle}
+  - expect: {enabled: settings.account.email-dialog.continue}
+  backend:
+  - call: {name: account.email_begin, times: 0}
+- id: account.email-dialog@code-sent
+  title: 'Account: settings.account.email-dialog in state "code-sent"'
+  covers: {settings.account.email-dialog: [code-sent]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - key: cmd-a
+  - type: robin@example.com
+  - wait: {until: idle}
+  - act: {click: settings.account.email-dialog.continue}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog.code-sent}
+  - expect: {text: {target: settings.account.email-dialog.code-sent, contains: We sent a 6-digit code to robin@example.com}}
+  backend:
+  - call: {name: account.email_begin, times: 1, with: {email: robin@example.com}}
+- id: account.email-dialog@code-wrong
+  title: 'Account: settings.account.email-dialog in state "code-wrong"'
+  covers: {settings.account.email-dialog: [code-wrong]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - key: cmd-a
+  - type: robin@example.com
+  - wait: {until: idle}
+  - act: {click: settings.account.email-dialog.continue}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog.code-sent}
+  - act: {click: settings.account.email-dialog.code}
+  - type: '000000'
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.email-dialog.code-error, contains: That code is not right.}}
+  - expect: {present: settings.account.email-dialog.code}
+- id: account.email-dialog@code-expired
+  title: 'Account: settings.account.email-dialog in state "code-expired"'
+  covers: {settings.account.email-dialog: [code-expired]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - key: cmd-a
+  - type: robin@example.com
+  - wait: {until: idle}
+  - act: {click: settings.account.email-dialog.continue}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog.code-sent}
+  - act: {click: settings.account.email-dialog.code}
+  - type: '111111'
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.email-dialog.code-error, contains: That code has expired.}}

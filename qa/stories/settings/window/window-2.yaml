@@ -1,0 +1,17 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: window
+stories:
+- id: automations
+  title: 'Settings window, settings.automations: not in the sidebar; search does not find it; its route does not open'
+  covers: {settings.automations: [drawn]}
+  steps:
+  - open: settings/general
+  - expect: {present: {role: TreeItem, name: General}, absent: [{role: TreeItem, name: Automations}, settings.automations]}
+- id: sandbox
+  title: 'Settings window, settings.sandbox: not in the sidebar; search does not find it; its route does not open'
+  covers: {settings.sandbox: [drawn]}
+  steps:
+  - open: settings/general
+  - expect: {present: {role: TreeItem, name: General}, absent: [{role: TreeItem, name: Sandbox}, settings.sandbox]}

@@ -9,10 +9,16 @@ publish.workspace = true
 [features]
 # Headless windows and input simulation for UI tests.
 test-support = ["isonomic-app/test-support", "isonomic-editor/test-support"]
+# The library's automation port: lists the window's elements and drives them
+# for UI tests. Check builds and tests only: it refuses to compile without
+# debug assertions, so a release build with it on stops.
+automation = ["test-support", "isonomic-ui/automation"]
 
 [dependencies]
 # `extra`: Isonomic UI's extra components, such as the wordmark.
 isonomic-app = { workspace = true, features = ["extra"] }
+# The same copy the SDK re-exports, named here only for `automation`.
+isonomic-ui.workspace = true
 # The editor, drawn with the same component library and theme.
 isonomic-editor.workspace = true
 # Views, for previews of view documents.

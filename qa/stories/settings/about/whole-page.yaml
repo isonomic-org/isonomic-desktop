@@ -1,0 +1,101 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: about
+stories:
+- id: about.x.light
+  title: 'About: whole page in light'
+  covers: {settings.about: [light]}
+  tags: [visual]
+  known: Some words are fainter on the light theme than 4.5 to 1.
+  steps:
+  - window: {theme: light}
+  - open: settings/about
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.about, theme: light, contrast: settings.about}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: about.x.dark
+  title: 'About: whole page in dark'
+  covers: {settings.about: [dark]}
+  tags: [visual]
+  steps:
+  - window: {theme: dark}
+  - open: settings/about
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.about, theme: dark, contrast: settings.about}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: about.x.narrow
+  title: 'About: whole page in narrow'
+  covers: {settings.about: [narrow]}
+  tags: [visual]
+  steps:
+  - window: {size: [900, 700]}
+  - open: settings/about
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.about}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: about.x.wide
+  title: 'About: whole page in wide'
+  covers: {settings.about: [wide]}
+  tags: [visual]
+  steps:
+  - window: {size: [1920, 1200]}
+  - open: settings/about
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.about}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: about.x.large-text
+  title: 'About: whole page in large-text'
+  covers: {settings.about: [large-text]}
+  tags: [visual]
+  steps:
+  - window: {text_size: 24}
+  - open: settings/about
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.about}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: about.x.reduced-motion
+  title: 'About: whole page in reduced-motion'
+  covers: {settings.about: [reduced-motion]}
+  tags: [visual]
+  steps:
+  - window: {reduce_motion: true}
+  - open: settings/about
+  - wait: {until: idle}
+  - expect: {still: true}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: about.x.keyboard-only
+  title: 'About: every control reached and worked with the keyboard alone, in reading order, focus always visible, no trap'
+  covers: {settings.about: [keyboard-only]}
+  tags: [a11y]
+  steps:
+  - open: settings/about
+  - tab_through: settings.window
+  - key: shift-tab
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: about.x.screen-reader-names
+  title: 'About: every node with a role has a name; switches say on/off; disabled rows say why; alerts are announced'
+  covers: {settings.about: [screen-reader-names]}
+  tags: [a11y]
+  steps:
+  - open: settings/about
+  - expect: {all_named: settings.window, names_differ: settings.window, values_said: settings.window, off_rows_say_why: settings.window}
+- id: about.x.no-sign-up-password-or-fee
+  title: 'About: text search of the whole tree finds no "Sign up", "Password", "Session" or fee wording'
+  covers: {settings.about: [no-sign-up-password-or-fee]}
+  steps:
+  - open: settings/about
+  - expect: {lacks_words: [Sign up, Password, Session, fee]}

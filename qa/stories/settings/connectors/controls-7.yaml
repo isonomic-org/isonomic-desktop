@@ -1,0 +1,116 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: connectors
+stories:
+- id: connectors.flow.list-error-retry
+  title: 'connections.list fails: error banner with the engine''s words and Retry; Retry reads again and the list appears'
+  covers: {settings.connectors.connected.error.retry: ['flow:list-error-retry']}
+  steps:
+  - fake: {fail: connections.list, once: true, with: The engine could not answer.}
+  - open: settings/connectors/connected
+  - wait: {until: present, target: settings.connectors.connected.error}
+  - expect: {text: {target: settings.connectors.connected.error, contains: The engine could not answer.}}
+  - act: {click: settings.connectors.connected.error.retry}
+  - wait: {until: idle}
+  - expect: {present: settings.connectors.connected.tracker, absent: settings.connectors.connected.error}
+  backend:
+  - call: {name: connections.list, times: 2}
+- id: connectors.flow.empty-to-catalog
+  title: 'No connections: the empty panel offers Open Catalog, which opens the Catalog tab'
+  covers: {settings.connectors.connected.browse: ['flow:empty-to-catalog']}
+  given: {engine: {connections: []}}
+  steps:
+  - open: settings/connectors/connected
+  - wait: {until: present, target: settings.connectors.connected.empty}
+  - act: {click: settings.connectors.connected.browse}
+  - wait: {until: idle}
+  - expect: {present: settings.connectors.catalog, route: settings/connectors/catalog}
+- id: connectors.flow.offline-engine
+  title: 'Engine not running: banner with Open Engine; every Connect and the Custom buttons are off; Catalog is still listed and searchable; Coming soon reasons still show'
+  covers: {'settings.{page}.offline': ['flow:offline-engine']}
+  steps:
+  - engine: stop
+  - open: settings/connectors/catalog
+  - wait: {until: present, target: settings.connectors.offline}
+  - expect: {disabled: [settings.connectors.catalog.$token-1.connect, settings.connectors.catalog.$browser-1.connect], present: settings.connectors.catalog.$soon-1.why}
+  - act: {click: settings.connectors.catalog.$token-1.connect}
+  - wait: {until: idle}
+  - expect: {absent: settings.connectors.add-dialog}
+  - act: {click: {role: TextInput, name: Search the catalog}}
+  - type: $soon-1.name
+  - wait: {until: idle}
+  - expect: {present: settings.connectors.catalog.$soon-1, absent: settings.connectors.catalog.$token-1}
+  - open: settings/connectors/custom
+  - expect: {disabled: settings.connectors.custom.add-remote}
+  backend:
+  - engine_calls: none
+- id: connectors.flow.only-this-device-paused
+  title: '"Only this device" on: remote connections are shown as paused, local ones still work'
+  covers: {settings.connectors.connected: ['flow:only-this-device-paused']}
+  blocked: 'Not drawn: there is no switch that keeps this computer to itself, so nothing is paused by it.'
+- id: connectors.flow.search-and-filter
+  title: Catalog search by name ("git"), by category ("Money"), no match, cleared; the filter and the search combine
+  covers: {settings.connectors.catalog.search: ['flow:search-and-filter']}
+  steps:
+  - open: settings/connectors/catalog
+  - act: {click: {role: TextInput, name: Search the catalog}}
+  - type: $token-1.name
+  - wait: {until: idle}
+  - expect: {present: settings.connectors.catalog.$token-1, absent: settings.connectors.catalog.$soon-1}
+  - key: cmd-a
+  - type: zzzz
+  - wait: {until: idle}
+  - expect: {present: settings.connectors.catalog.empty}
+  - key: cmd-a
+  - key: backspace
+  - wait: {until: idle}
+  - expect: {present: [settings.connectors.catalog.$token-1, settings.connectors.catalog.$soon-1]}
+  - act: {click: {role: Button, name: 'Category: All integrations'}}
+  - wait: {until: present, target: {role: Menu}}
+  - act: {click: {role: MenuItem, name: Design}}
+  - wait: {until: idle}
+  - expect: {absent: settings.connectors.catalog.$token-1, present: settings.connectors.catalog.$open-1}
+  - act: {click: {role: TextInput, name: Search the catalog}}
+  - type: $token-1.name
+  - wait: {until: idle}
+  - expect: {present: settings.connectors.catalog.empty}
+  backend:
+  - engine_calls: reads
+- id: connectors.flow.secret-never-shown
+  title: A typed token is masked in its field, absent from the element tree's texts and values, from screenshots, from the port's call log and from every app and engine log
+  covers: {settings.connectors.add-dialog: ['flow:secret-never-shown']}
+  steps:
+  - open: settings/connectors/catalog
+  - act: {click: settings.connectors.catalog.$token-1.connect}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: {role: PasswordInput, name: Access token}}
+  - wait: {until: focused, target: {role: PasswordInput, name: Access token}}
+  - key: cmd-a
+  - type: secret-canary-7731
+  - wait: {until: idle}
+  - expect: {text: {target: settings.window, lacks: secret-canary}}
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  backend:
+  - secret_absent: secret-canary-7731
+- id: connectors.flow.token-field-first
+  title: The token dialog opens with the token field ready to type in
+  covers: {settings.connectors.add-dialog: [open]}
+  known: A dialog opens with the focus on itself, so the first field has to be clicked before typing.
+  steps:
+  - open: settings/connectors/catalog
+  - act: {click: settings.connectors.catalog.$token-1.connect}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - expect: {focused: {role: PasswordInput, name: Access token}}
+- id: connectors.flow.focus-returns
+  title: Escape closes the token dialog and the focus is back on Connect
+  covers: {settings.connectors.add-dialog: [escape]}
+  steps:
+  - open: settings/connectors/catalog
+  - act: {focus: settings.connectors.catalog.$token-1.connect}
+  - key: enter
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  - expect: {focused: settings.connectors.catalog.$token-1.connect}

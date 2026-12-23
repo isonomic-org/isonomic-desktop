@@ -1,0 +1,87 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: appearance
+stories:
+- id: appearance.flow.text-size-every-page
+  title: 'Each text size, then every one of the 19 pages: no clipped text, no overlapping rows'
+  covers: {settings.appearance.text-size: ['flow:text-size-every-page']}
+  steps:
+  - window: {text_size: 13}
+  - open: settings/general
+  - expect: {no_cut_text: settings.general, no_overlap: settings.window}
+  - open: settings/appearance
+  - expect: {no_cut_text: settings.appearance, no_overlap: settings.window}
+  - open: settings/keyboard-shortcuts
+  - expect: {no_cut_text: settings.keyboard-shortcuts, no_overlap: settings.window}
+  - open: settings/notifications
+  - expect: {no_cut_text: settings.notifications, no_overlap: settings.window}
+  - open: settings/account
+  - expect: {no_cut_text: settings.account, no_overlap: settings.window}
+  - open: settings/devices
+  - expect: {no_cut_text: settings.devices, no_overlap: settings.window}
+  - open: settings/models
+  - expect: {no_cut_text: settings.models, no_overlap: settings.window}
+  - open: settings/compute
+  - expect: {no_cut_text: settings.compute, no_overlap: settings.window}
+  - open: settings/connectors
+  - expect: {no_cut_text: settings.connectors, no_overlap: settings.window}
+  - open: settings/memory
+  - expect: {no_cut_text: settings.memory, no_overlap: settings.window}
+  - open: settings/skills
+  - expect: {no_cut_text: settings.skills, no_overlap: settings.window}
+  - open: settings/dictionary
+  - expect: {no_cut_text: settings.dictionary, no_overlap: settings.window}
+  - open: settings/apps
+  - expect: {no_cut_text: settings.apps, no_overlap: settings.window}
+  - open: settings/privacy
+  - expect: {no_cut_text: settings.privacy, no_overlap: settings.window}
+  - open: settings/storage
+  - expect: {no_cut_text: settings.storage, no_overlap: settings.window}
+  - open: settings/backups
+  - expect: {no_cut_text: settings.backups, no_overlap: settings.window}
+  - open: settings/engine
+  - expect: {no_cut_text: settings.engine, no_overlap: settings.window}
+  - open: settings/advanced
+  - expect: {no_cut_text: settings.advanced, no_overlap: settings.window}
+  - open: settings/about
+  - expect: {no_cut_text: settings.about, no_overlap: settings.window}
+  - window: {text_size: 24}
+  - open: settings/general
+  - expect: {no_cut_text: settings.general, no_overlap: settings.window}
+  - open: settings/appearance
+  - expect: {no_cut_text: settings.appearance, no_overlap: settings.window}
+  - open: settings/keyboard-shortcuts
+  - expect: {no_cut_text: settings.keyboard-shortcuts, no_overlap: settings.window}
+  - open: settings/notifications
+  - expect: {no_cut_text: settings.notifications, no_overlap: settings.window}
+  - open: settings/account
+  - expect: {no_cut_text: settings.account, no_overlap: settings.window}
+  - open: settings/devices
+  - expect: {no_cut_text: settings.devices, no_overlap: settings.window}
+  - open: settings/models
+  - expect: {no_cut_text: settings.models, no_overlap: settings.window}
+  - open: settings/compute
+  - expect: {no_cut_text: settings.compute, no_overlap: settings.window}
+  - open: settings/connectors
+  - expect: {no_cut_text: settings.connectors, no_overlap: settings.window}
+  - open: settings/memory
+  - expect: {no_cut_text: settings.memory, no_overlap: settings.window}
+  - open: settings/skills
+  - expect: {no_cut_text: settings.skills, no_overlap: settings.window}
+  - open: settings/dictionary
+  - expect: {no_cut_text: settings.dictionary, no_overlap: settings.window}
+  - open: settings/apps
+  - expect: {no_cut_text: settings.apps, no_overlap: settings.window}
+  - open: settings/privacy
+  - expect: {no_cut_text: settings.privacy, no_overlap: settings.window}
+  - open: settings/storage
+  - expect: {no_cut_text: settings.storage, no_overlap: settings.window}
+  - open: settings/backups
+  - expect: {no_cut_text: settings.backups, no_overlap: settings.window}
+  - open: settings/engine
+  - expect: {no_cut_text: settings.engine, no_overlap: settings.window}
+  - open: settings/advanced
+  - expect: {no_cut_text: settings.advanced, no_overlap: settings.window}
+  - open: settings/about
+  - expect: {no_cut_text: settings.about, no_overlap: settings.window}

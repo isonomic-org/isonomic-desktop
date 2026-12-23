@@ -1,0 +1,68 @@
+# Stories
+
+What a person does in the window, step by step, and what must hold after. `settings/` holds the stories of every Settings page, a folder a page, several stories a file. A story points at things by the ids listed in `qa/inventory/`, or by role and name; never by a place on the screen.
+
+## Run them
+
+```
+cargo test -p shell --test settings_stories
+STORIES=models,general.x cargo test -p shell --test settings_stories the_stories
+```
+
+`STORIES` runs only the stories whose id holds one of the words, or whose page is one. `SHOW=1` writes down what the window showed at the end of each. The results are in `target/settings-stories/`: `results.tsv` has a line for every story, `summary.md` a table by page (on GitHub it is the check's own summary), and `windows/` what a failed story showed.
+
+They run on every pull request, in the workspace's tests, on GitHub's Linux machines.
+
+## Layers
+
+| Layer | Runs | Over |
+| --- | --- | --- |
+| `l1` (when none is given) | here, headless | a scripted engine, account service and settings store |
+| `l2` | in the check build on a Mac | the real engine or a local stand-in for a service |
+| `l3` | in the check build on a Mac | the system's own pickers, keys and accessibility tree |
+
+Stories of `l2` and `l3` are listed as "Needs a Mac". Their steps are written, and the runner for them comes with the Mac. The check build (`cargo xtask bundle --check-build`) opens the port they need when `ISONOMIC_UI_AUTOMATION_SOCKET` names a socket.
+
+## A story
+
+```yaml
+- id: storage.flow.example
+  title: What it shows, in one sentence
+  covers: {settings.storage.models: [known]}
+  given: {engine: {models: []}}
+  steps:
+  - open: settings/storage
+  - act: {click: settings.storage.models}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.storage.models, contains: None}}
+  backend:
+  - engine_calls: reads
+```
+
+- `covers` names the inventory ids and the states a story shows. Every id in the inventory needs a story, and a test says which has none.
+- `fixture` names a file in `qa/fixtures/settings` (`defaults` when absent); `given` is laid over it.
+- `given: {system: true}` runs the story where the file picker and the browser are answered. No painted words are read there.
+- `backend` holds what must be true behind the window: calls made, settings kept, files written, a secret kept nowhere.
+- Tags `later` and `not-available` mark a story of a row that is off, so the table counts it apart.
+
+A target is an id, or a map of `role`, `name`, `text` and `within`. In any text, `$token-1`, `$browser-1`, `$open-1` and `$soon-1` stand for the first catalogue entry that takes a token, signs in through the browser, needs neither, or comes later; `.name` and `.about` after one give its words.
+
+| Verb | Does |
+| --- | --- |
+| `open` | shows a page by its route, `{route, of}` for a page about one thing |
+| `act` | `click`, `double`, `right`, `hover`, `press`, `release`, `scroll`, `focus` |
+| `key`, `type` | presses keys, types text where the focus is |
+| `wait` | `{until: idle, present, absent or focused, target}` |
+| `expect` | everything in `expect.rs`, `looks.rs` and `behind.rs` |
+| `window` | theme, size, text size, reduced motion |
+| `engine` | `stop`, `start`, or what it holds from now on |
+| `fake` | `hold`, `release`, `fail`, `answer` a call; a download's or a connection's next event |
+| `pick` | answers the file picker |
+| `pass` | lets seconds go by |
+| `restart` | closes the window and opens it on the same settings |
+| `tab_through`, `scroll_through` | goes through all of a page |
+
+## A story that does not hold
+
+- `known: <what is wrong>` marks a fault of the window. The story still runs, the table counts it, and the run fails once it holds, so the mark is taken away with the fault.
+- `blocked: <why>` marks a story that cannot run. It starts with "Not built" (the inventory does not list the control as built; a test fails once it does), "Not drawn" (the control is there, this state of it is not) or "Not here" (a headless run cannot show it).

@@ -1,0 +1,26 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: apps
+stories:
+- id: apps.x.screen-reader-system
+  title: 'Apps: the system accessibility tree lists the same roles and names as the port (a screen reader says what the port says)'
+  covers: {settings.apps: [screen-reader-system]}
+  layer: l3
+  steps:
+  - open: settings/apps
+  - tree_equal: {port: settings.apps, system: ax_probe}
+- id: apps.x.restart-persistence
+  title: 'Apps: change every setting on the page that keeps a value, quit, relaunch: each keeps its value and Settings is where the app says it should be'
+  covers: {settings.apps: [restart-persistence]}
+  layer: l2
+  steps:
+  - open: settings/apps
+  - change_every: {within: settings.apps, kinds: [switch, choice, field]}
+  - snapshot_values: before
+  - restart: app
+  - open: settings/apps
+  - snapshot_values: after
+  - expect: {equal: [before, after]}
+  backend:
+  - store: {every_changed_field: kept}

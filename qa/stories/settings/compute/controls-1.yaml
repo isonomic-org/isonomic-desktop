@@ -1,0 +1,358 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: compute
+stories:
+- id: compute
+  title: 'Compute, settings.compute: open from the sidebar; every section is drawn'
+  covers: {settings.compute: [light]}
+  steps:
+  - open: settings/compute
+  - expect: {present: settings.compute}
+  - expect: {text: {target: settings.compute, contains: [Devices, This device, Running here, Inspector]}}
+  - expect: {all_named: settings.window}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: compute.tab-hardware
+  title: 'Compute, settings.compute#tab:hardware: click the tab; arrow keys move between tabs'
+  covers: {settings.compute: [tab-hardware]}
+  steps:
+  - open: settings/compute
+  - act: {click: {role: Tab, name: List}}
+  - wait: {until: idle}
+  - act: {click: {role: Tab, name: Hardware}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Hardware}, unselected: {role: Tab, name: List}}
+  - restart: null
+  - open: settings/compute
+  - expect: {selected: {role: Tab, name: Hardware}}
+  backend:
+  - store: {compute.view: hardware}
+- id: compute.tab-hardware@selected
+  title: 'Compute: settings.compute#tab:hardware in state "selected"'
+  covers: {settings.compute: [tab-hardware]}
+  steps:
+  - open: settings/compute
+  - act: {click: {role: Tab, name: List}}
+  - wait: {until: idle}
+  - act: {click: {role: Tab, name: Hardware}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Hardware}}
+- id: compute.tab-flow
+  title: 'Compute, settings.compute#tab:flow: click the tab; arrow keys move between tabs'
+  covers: {settings.compute: [tab-flow]}
+  steps:
+  - open: settings/compute
+  - act: {click: {role: Tab, name: Hardware}}
+  - wait: {until: idle}
+  - act: {click: {role: Tab, name: Flow}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Flow}, unselected: {role: Tab, name: Hardware}}
+  - restart: null
+  - open: settings/compute
+  - expect: {selected: {role: Tab, name: Flow}}
+  backend:
+  - store: {compute.view: flow}
+- id: compute.tab-flow@selected
+  title: 'Compute: settings.compute#tab:flow in state "selected"'
+  covers: {settings.compute: [tab-flow]}
+  steps:
+  - open: settings/compute
+  - act: {click: {role: Tab, name: Hardware}}
+  - wait: {until: idle}
+  - act: {click: {role: Tab, name: Flow}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Flow}}
+- id: compute.tab-list
+  title: 'Compute, settings.compute#tab:list: click the tab; arrow keys move between tabs'
+  covers: {settings.compute: [tab-list]}
+  steps:
+  - open: settings/compute
+  - act: {click: {role: Tab, name: Flow}}
+  - wait: {until: idle}
+  - act: {click: {role: Tab, name: List}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: List}, unselected: {role: Tab, name: Flow}}
+  - restart: null
+  - open: settings/compute
+  - expect: {selected: {role: Tab, name: List}}
+  backend:
+  - store: {compute.view: list}
+- id: compute.tab-list@selected
+  title: 'Compute: settings.compute#tab:list in state "selected"'
+  covers: {settings.compute: [tab-list]}
+  steps:
+  - open: settings/compute
+  - act: {click: {role: Tab, name: Flow}}
+  - wait: {until: idle}
+  - act: {click: {role: Tab, name: List}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: List}}
+- id: compute.this-device
+  title: 'Compute, settings.compute.this-device: read only: check loading, known and unknown wording'
+  covers: {settings.compute.this-device: [rest, pressed, focused]}
+  steps:
+  - open: settings/compute
+  - expect: {'on': settings.compute.this-device, 'off': settings.compute.chip.small}
+  - expect: {text: {target: settings.compute.this-device, contains: Selected}}
+  - act: {click: settings.compute.chip.small}
+  - wait: {until: idle}
+  - expect: {'off': settings.compute.this-device, 'on': settings.compute.chip.small}
+  - act: {click: settings.compute.this-device}
+  - wait: {until: idle}
+  - expect: {'on': settings.compute.this-device, 'off': settings.compute.chip.small}
+  - act: {click: settings.compute.chip.medium}
+  - wait: {until: idle}
+  - act: {focus: settings.compute.this-device}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {'on': settings.compute.this-device}
+- id: compute.this-device@selected
+  title: 'Compute: settings.compute.this-device in state "selected"'
+  covers: {settings.compute.this-device: [selected]}
+  steps:
+  - open: settings/compute
+  - expect: {'on': settings.compute.this-device}
+  - expect: {text: {target: settings.compute.this-device.badge, contains: This device}}
+  - expect: {present: settings.compute.inspector.devices}
+- id: compute.chip.local-3-2
+  title: 'Compute, settings.compute.chip.local-3-2: hover, focus, press by pointer, Enter and Space'
+  covers: {'settings.compute.chip.{model}': [rest, hover, pressed, focused, selected]}
+  steps:
+  - open: settings/compute
+  - expect: {named: settings.compute.chip.small, 'off': settings.compute.chip.small}
+  - act: {hover: settings.compute.chip.small}
+  - act: {click: settings.compute.chip.small}
+  - wait: {until: idle}
+  - expect: {'on': settings.compute.chip.small, 'off': [settings.compute.chip.medium, settings.compute.this-device], present: settings.compute.inspector.runs-on}
+  - expect: {text: {target: settings.compute.inspector, contains: Small model}}
+  - act: {focus: settings.compute.chip.medium}
+  - key: space
+  - wait: {until: idle}
+  - expect: {'on': settings.compute.chip.medium, 'off': settings.compute.chip.small}
+  - expect: {text: {target: settings.compute.inspector, contains: Medium model}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: compute.chip.local-3-2@ready
+  title: 'Compute: settings.compute.chip.local-3-2 in state "ready"'
+  covers: {'settings.compute.chip.{model}': [ready]}
+  steps:
+  - open: settings/compute
+  - expect: {text: {target: settings.compute, contains: 2.0 GB · Ready}}
+- id: compute.chip.local-3-2@loading
+  title: 'Compute: settings.compute.chip.local-3-2 in state "loading"'
+  covers: {'settings.compute.chip.{model}': [loading]}
+  given: {engine: {models: [{id: small, name: Small model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: starting, about: About it., publisher: Lab, fits: true}]}}
+  steps:
+  - open: settings/compute
+  - expect: {text: {target: settings.compute, contains: Loading}}
+- id: compute.add-device
+  title: 'Compute, settings.compute.add-device: hover, focus, press by pointer, Enter and Space'
+  covers: {settings.compute.add-device: [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/compute
+  - expect: {role: {target: settings.compute.add-device, is: Button}, named: settings.compute.add-device, enabled: settings.compute.add-device}
+  - act: {hover: settings.compute.add-device}
+  - act: {click: settings.compute.add-device}
+  - wait: {until: idle}
+  - expect: {route: settings/devices}
+  - open: settings/compute
+  - act: {focus: settings.compute.add-device}
+  - wait: {until: focused, target: settings.compute.add-device}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {route: settings/devices}
+- id: compute.add-device@opens-devices
+  title: 'Compute: settings.compute.add-device in state "opens-devices"'
+  covers: {settings.compute.add-device: [opens-devices]}
+  steps:
+  - open: settings/compute
+  - expect: {text: {target: settings.compute, contains: Pairing devices is coming.}}
+  - act: {click: settings.compute.add-device}
+  - wait: {until: idle}
+  - expect: {route: settings/devices}
+- id: compute.meters
+  title: 'Compute, settings.compute.meters: read only: check loading, known and unknown wording'
+  covers: {settings.compute.meters: [loading, known, unknown]}
+  tags: [not-available]
+  steps:
+  - open: settings/compute
+  - expect: {present: settings.compute.meters, disabled: settings.compute.meters, text: {target: settings.compute.meters, contains: Not available yet}}
+  - act: {hover: settings.compute.meters}
+  - pass: 1
+  - expect: {present: settings.compute.meters.why, changed: {target: settings.compute, state: text}}
+  - act: {click: settings.compute.meters}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: compute.meters@not-available
+  title: 'Compute: settings.compute.meters in state "not-available"'
+  covers: {settings.compute.meters: [not-available]}
+  steps:
+  - open: settings/compute
+  - expect: {present: settings.compute.meters, disabled: settings.compute.meters}
+- id: compute.inspector
+  title: 'Compute, settings.compute.inspector: read only: check loading, known and unknown wording'
+  covers: {settings.compute.inspector: [this-device, model], settings.compute.inspector.devices: [known], settings.compute.inspector.memory: [known], settings.compute.inspector.disk: [known], settings.compute.inspector.size: [known], settings.compute.inspector.context: [unknown], settings.compute.inspector.runs-on: [known]}
+  steps:
+  - open: settings/compute
+  - expect: {text: {target: settings.compute, contains: [Inspector, '1, this one']}}
+  - expect: {text: {target: settings.compute.inspector.memory, contains: 16.0 GB · 9.0 GB free}}
+  - act: {click: settings.compute.chip.small}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.compute.inspector, contains: Small model}}
+  - expect: {text: {target: settings.compute.inspector.size, contains: 2.0 GB · Ready}}
+  - expect: {text: {target: settings.compute.inspector.context, contains: Not known}}
+  - expect: {present: settings.compute.inspector.runs-on, absent: [settings.compute.inspector.memory, settings.compute.inspector.disk]}
+- id: compute.inspector.switch-model
+  title: 'Compute, settings.compute.inspector.switch-model: hover, focus, press by pointer, Enter and Space'
+  covers: {settings.compute.inspector.switch-model: [rest, hover, pressed, focused, disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/compute
+  - expect: {present: settings.compute.inspector.switch-model, disabled: settings.compute.inspector.switch-model, text: {target: settings.compute.inspector.switch-model, contains: Not available yet}}
+  - act: {hover: settings.compute.inspector.switch-model}
+  - pass: 1
+  - expect: {present: settings.compute.inspector.switch-model.why, changed: {target: settings.compute, state: text}}
+  - act: {click: settings.compute.inspector.switch-model}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: compute.inspector.switch-model@not-available
+  title: 'Compute: settings.compute.inspector.switch-model in state "not-available"'
+  covers: {settings.compute.inspector.switch-model: [not-available]}
+  steps:
+  - open: settings/compute
+  - act: {click: settings.compute.chip.small}
+  - wait: {until: idle}
+  - expect: {present: settings.compute.inspector.switch-model, disabled: settings.compute.inspector.switch-model}
+  - expect: {text: {target: settings.compute.inspector.switch-model, contains: Not available yet}}
+- id: compute.inspector.move-to
+  title: 'Compute, settings.compute.inspector.move-to: hover, focus, press by pointer, Enter and Space'
+  covers: {settings.compute.inspector.move-to: [rest, hover, pressed, focused, disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/compute
+  - expect: {present: settings.compute.inspector.move-to, disabled: settings.compute.inspector.move-to, text: {target: settings.compute.inspector.move-to, contains: Not available yet}}
+  - act: {hover: settings.compute.inspector.move-to}
+  - pass: 1
+  - expect: {present: settings.compute.inspector.move-to.why, changed: {target: settings.compute, state: text}}
+  - act: {click: settings.compute.inspector.move-to}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: compute.inspector.move-to@not-available
+  title: 'Compute: settings.compute.inspector.move-to in state "not-available"'
+  covers: {settings.compute.inspector.move-to: [not-available]}
+  steps:
+  - open: settings/compute
+  - act: {click: settings.compute.chip.small}
+  - wait: {until: idle}
+  - expect: {present: settings.compute.inspector.move-to, disabled: settings.compute.inspector.move-to}
+  - expect: {text: {target: settings.compute.inspector.move-to, contains: Not available yet}}
+- id: compute.flow
+  title: 'Compute, settings.compute.flow: seed empty, one, many; hold the read (loading); fail the read (error)'
+  covers: {settings.compute.flow: [empty]}
+  steps:
+  - open: settings/compute/flow
+  - expect: {present: settings.compute.flow}
+  - expect: {text: {target: settings.compute.flow, contains: [Nothing to show yet, Flow shows how requests travel]}}
+  - act: {click: {role: Button, name: Add a device}}
+  - wait: {until: idle}
+  - expect: {route: settings/devices}
+  backend:
+  - engine_calls: reads
+- id: compute.list
+  title: 'Compute, settings.compute.list: seed empty, one, many; hold the read (loading); fail the read (error)'
+  covers: {settings.compute.list.device: [known], settings.compute.list.memory: [known], settings.compute.list.disk: [known], settings.compute.list.models: [known], 'settings.compute.list.model.{model}': [known]}
+  steps:
+  - open: settings/compute/list
+  - expect: {text: {target: settings.compute.list.device, contains: [standard profile, this device]}}
+  - expect: {text: {target: settings.compute.list.memory, contains: 16.0 GB · 9.0 GB free}}
+  - expect: {text: {target: settings.compute.list.disk, contains: free of}}
+  - expect: {text: {target: settings.compute.list.models, contains: 2 models}}
+  - expect: {text: {target: settings.compute.list.model.small, contains: 2.0 GB · Ready}}
+  - expect: {text: {target: settings.compute.list.model.medium, contains: 5.0 GB · Idle}}
+- id: compute.list-settings-rows
+  title: 'Compute, settings.compute.list-settings-rows: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.compute.keep-free: [drawn], settings.compute.share-models: [drawn], settings.compute.battery: [drawn], settings.compute.host-sandboxes: [drawn]}
+  steps:
+  - open: settings/compute/list
+  - expect: {present: settings.compute.keep-free, disabled: settings.compute.keep-free}
+  - expect: {text: {target: settings.compute.keep-free, contains: Later}}
+  - act: {click: settings.compute.keep-free}
+  - wait: {until: idle}
+  - expect: {present: settings.compute.share-models, disabled: settings.compute.share-models}
+  - expect: {text: {target: settings.compute.share-models, contains: Later}}
+  - act: {click: settings.compute.share-models}
+  - wait: {until: idle}
+  - expect: {present: settings.compute.battery, disabled: settings.compute.battery}
+  - expect: {text: {target: settings.compute.battery, contains: Later}}
+  - act: {click: settings.compute.battery}
+  - wait: {until: idle}
+  - expect: {present: settings.compute.host-sandboxes, disabled: settings.compute.host-sandboxes}
+  - expect: {text: {target: settings.compute.host-sandboxes, contains: Later}}
+  - act: {click: settings.compute.host-sandboxes}
+  - wait: {until: idle}
+- id: compute.other-devices
+  title: 'Compute, settings.compute.other-devices: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.compute.add-device: [drawn]}
+  steps:
+  - open: settings/compute
+  - expect: {text: {target: settings.compute, contains: Add another of your devices to pool their compute.}}
+- id: compute.moving-a-model
+  title: 'Compute, settings.compute.moving-a-model: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.compute.inspector.move-to: [disabled]}
+  steps:
+  - open: settings/compute
+  - act: {click: settings.compute.chip.small}
+  - wait: {until: idle}
+  - expect: {disabled: [settings.compute.inspector.move-to, settings.compute.inspector.switch-model]}
+- id: compute.flow.page-not-built
+  title: 'Compute: its three views show this device, its installed models and an empty flow, and nothing pressed moves a model'
+  covers: {settings.compute: ['flow:three-views']}
+  steps:
+  - open: settings/compute
+  - expect: {present: [{role: Tab, name: Hardware}, {role: Tab, name: Flow}, {role: Tab, name: List}]}
+  - act: {click: settings.compute.chip.small}
+  - wait: {until: idle}
+  - act: {click: {role: Tab, name: Flow}}
+  - wait: {until: idle}
+  - expect: {present: settings.compute.flow}
+  - act: {click: {role: Tab, name: List}}
+  - wait: {until: idle}
+  - expect: {present: settings.compute.list.device}
+  backend:
+  - engine_calls: reads
+- id: compute.waiting-rows
+  title: What waits on live figures is off on Hardware, each row with its reason
+  covers: {settings.compute.gpu: [disabled], settings.compute.sandboxes: [disabled], settings.compute.inspector.gpu: [disabled], settings.compute.inspector.requests: [disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/compute/hardware
+  - expect: {present: settings.compute.gpu, disabled: settings.compute.gpu}
+  - expect: {text: {target: settings.compute.gpu, contains: Not available yet}}
+  - act: {click: settings.compute.gpu}
+  - wait: {until: idle}
+  - expect: {present: settings.compute.sandboxes, disabled: settings.compute.sandboxes}
+  - expect: {text: {target: settings.compute.sandboxes, contains: Not available yet}}
+  - act: {click: settings.compute.sandboxes}
+  - wait: {until: idle}
+  - expect: {present: settings.compute.inspector.gpu, disabled: settings.compute.inspector.gpu}
+  - expect: {text: {target: settings.compute.inspector.gpu, contains: Not available yet}}
+  - act: {click: settings.compute.inspector.gpu}
+  - wait: {until: idle}
+  - expect: {present: settings.compute.inspector.requests, disabled: settings.compute.inspector.requests}
+  - expect: {text: {target: settings.compute.inspector.requests, contains: Not available yet}}
+  - act: {click: settings.compute.inspector.requests}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads

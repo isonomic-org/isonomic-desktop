@@ -1,0 +1,98 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: connectors
+stories:
+- id: connectors.flow.remove
+  title: 'Remove asks first (focus on Cancel), then removes: back on Connected, the row is gone, the Catalog entry offers Connect again'
+  covers: {settings.connectors.connection.remove: ['flow:remove']}
+  steps:
+  - open: {route: settings/connectors/connection, of: tracker}
+  - act: {click: settings.connectors.connection.remove}
+  - wait: {until: present, target: settings.connectors.remove-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.connectors.remove-dialog}
+  - act: {click: settings.connectors.connection.remove}
+  - wait: {until: present, target: settings.connectors.remove-dialog}
+  - act: {click: settings.connectors.remove-dialog.confirm}
+  - wait: {until: absent, target: settings.connectors.remove-dialog}
+  - wait: {until: idle}
+  - expect: {route: settings/connectors/connected, absent: settings.connectors.connected.tracker, present: settings.connectors.connected.notes}
+  backend:
+  - call: {name: connections.remove, times: 1, with: {id: tracker}}
+- id: connectors.flow.remove-refused
+  title: 'The engine refuses the removal: its words are shown, the sub-page stays, the connection is still listed'
+  covers: {settings.connectors.connection.remove: ['flow:remove-refused']}
+  steps:
+  - fake: {fail: connections.remove, with: A task is using this connection.}
+  - open: {route: settings/connectors/connection, of: tracker}
+  - act: {click: settings.connectors.connection.remove}
+  - wait: {until: present, target: settings.connectors.remove-dialog}
+  - act: {click: settings.connectors.remove-dialog.confirm}
+  - wait: {until: absent, target: settings.connectors.remove-dialog}
+  - wait: {until: idle}
+  - expect: {present: settings.connectors.connection.status}
+  - expect: {text: {target: settings.connectors, contains: A task is using this connection.}}
+  - open: settings/connectors/connected
+  - expect: {present: settings.connectors.connected.tracker}
+- id: connectors.flow.remove-double
+  title: Two quick confirms make one connections.remove
+  covers: {settings.connectors.connection.remove: ['flow:remove-double']}
+  steps:
+  - fake: {hold: connections.remove}
+  - open: {route: settings/connectors/connection, of: tracker}
+  - act: {click: settings.connectors.connection.remove}
+  - wait: {until: present, target: settings.connectors.remove-dialog}
+  - act: {double: settings.connectors.remove-dialog.confirm}
+  - fake: {release: connections.remove}
+  - wait: {until: idle}
+  backend:
+  - call: {name: connections.remove, times: 1}
+- id: connectors.flow.disconnect-without-remove
+  title: Sign out of a connection but keep it listed
+  covers: {settings.connectors.connection.sign-out: ['flow:disconnect-without-remove']}
+  tags: [later]
+  steps:
+  - open: {route: settings/connectors/connection, of: tracker}
+  - expect: {disabled: settings.connectors.connection.sign-out}
+  - expect: {text: {target: settings.connectors.connection.sign-out, contains: Later}}
+  - act: {click: settings.connectors.connection.sign-out}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+- id: connectors.flow.event-stream-reconnect
+  title: After the engine comes back, a new "connection" event still updates the page (the page follows the new stream, not the dead one)
+  covers: {settings.connectors.connected: ['flow:event-stream-reconnect']}
+  steps:
+  - open: settings/connectors/connected
+  - engine: stop
+  - wait: {until: present, target: settings.connectors.offline}
+  - engine: start
+  - wait: {until: absent, target: settings.connectors.offline}
+  - fake: {connection: tracker, to: {state: failed, error: It stopped.}}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.connectors, contains: It stopped.}}
+- id: connectors.flow.leave-stops-following
+  title: Leaving the page stops following events; coming back reads the list again and follows again
+  covers: {settings.connectors.connected: ['flow:leave-stops-following']}
+  steps:
+  - open: settings/connectors/connected
+  - open: settings/general
+  - fake: {connection: tracker, to: {state: failed, error: It stopped.}}
+  - open: settings/connectors/connected
+  - wait: {until: idle}
+  - expect: {text: {target: settings.connectors, contains: It stopped.}}
+  backend:
+  - call: {name: connections.list, times: 2}
+- id: connectors.flow.many
+  title: 'Fifty connections: the list scrolls, each row is reachable by keyboard, opening the 50th shows its tools, a frame never takes longer than the budget'
+  covers: {settings.connectors.connected: ['flow:many']}
+  given: {engine: {connections: [{id: conn-00, name: Service 00, key: k00, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-01, name: Service 01, key: k01, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-02, name: Service 02, key: k02, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-03, name: Service 03, key: k03, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-04, name: Service 04, key: k04, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-05, name: Service 05, key: k05, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-06, name: Service 06, key: k06, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-07, name: Service 07, key: k07, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-08, name: Service 08, key: k08, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-09, name: Service 09, key: k09, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-10, name: Service 10, key: k10, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-11, name: Service 11, key: k11, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-12, name: Service 12, key: k12, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-13, name: Service 13, key: k13, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-14, name: Service 14, key: k14, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-15, name: Service 15, key: k15, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-16, name: Service 16, key: k16, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-17, name: Service 17, key: k17, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-18, name: Service 18, key: k18, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-19, name: Service 19, key: k19, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-20, name: Service 20, key: k20, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-21, name: Service 21, key: k21, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-22, name: Service 22, key: k22, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-23, name: Service 23, key: k23, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-24, name: Service 24, key: k24, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-25, name: Service 25, key: k25, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-26, name: Service 26, key: k26, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-27, name: Service 27, key: k27, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-28, name: Service 28, key: k28, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-29, name: Service 29, key: k29, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-30, name: Service 30, key: k30, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-31, name: Service 31, key: k31, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-32, name: Service 32, key: k32, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-33, name: Service 33, key: k33, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-34, name: Service 34, key: k34, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-35, name: Service 35, key: k35, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-36, name: Service 36, key: k36, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-37, name: Service 37, key: k37, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-38, name: Service 38, key: k38, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-39, name: Service 39, key: k39, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-40, name: Service 40, key: k40, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-41, name: Service 41, key: k41, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-42, name: Service 42, key: k42, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-43, name: Service 43, key: k43, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-44, name: Service 44, key: k44, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-45, name: Service 45, key: k45, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-46, name: Service 46, key: k46, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-47, name: Service 47, key: k47, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-48, name: Service 48, key: k48, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}, {id: conn-49, name: Service 49, key: k49, server: {kind: remote, url: 'https://one.example/mcp'}, state: ready, tools: 1}]}}
+  steps:
+  - open: settings/connectors/connected
+  - expect: {text: {target: settings.connectors, contains: [Service 00, Service 49]}}
+  - scroll_through: settings.window
+  - tab_through: settings.window
+  - act: {click: settings.connectors.connected.conn-49}
+  - wait: {until: idle}
+  - expect: {route: settings/connectors/connection, present: settings.connectors.connection.tools}

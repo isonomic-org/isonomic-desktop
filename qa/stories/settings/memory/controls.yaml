@@ -1,0 +1,368 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: memory
+stories:
+- id: memory
+  title: 'Memory, settings.memory: open from the sidebar; every section is drawn'
+  covers: {settings.memory: [light]}
+  steps:
+  - open: settings/memory
+  - expect: {present: settings.memory}
+  - expect: {text: {target: settings.memory, contains: [Switches, What Isonomic knows, Per app, Data, Notes]}}
+  - expect: {all_named: settings.window}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: memory.tab-everywhere
+  title: 'Memory, settings.memory#tab:everywhere: click the tab; arrow keys move between tabs'
+  covers: {settings.memory: [drawn]}
+  blocked: 'Not drawn: the page has no tabs yet.'
+- id: memory.tab-everywhere@selected
+  title: 'Memory: settings.memory#tab:everywhere in state "selected"'
+  covers: {settings.memory: [selected]}
+  blocked: 'Not drawn: the page has no tabs yet.'
+- id: memory.use-memory
+  title: 'Memory, settings.memory.use-memory: read the row: off, says ''Not available yet'', reason on hover and focus'
+  covers: {settings.memory.use-memory: [rest, hover, pressed, focused, disabled, 'on', 'off']}
+  tags: [not-available]
+  steps:
+  - open: settings/memory
+  - expect: {present: settings.memory.use-memory, disabled: settings.memory.use-memory, text: {target: settings.memory.use-memory, contains: Not available yet}}
+  - act: {hover: settings.memory.use-memory}
+  - pass: 1
+  - expect: {present: settings.memory.use-memory.why, changed: {target: settings.memory, state: text}}
+  - act: {click: settings.memory.use-memory}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: memory.use-memory@not-available
+  title: 'Memory: settings.memory.use-memory in state "not-available"'
+  covers: {settings.memory.use-memory: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/memory
+  - expect: {present: settings.memory.use-memory, disabled: settings.memory.use-memory, text: {target: settings.memory.use-memory, contains: Not available yet}}
+  - act: {click: settings.memory.use-memory}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: memory.list
+  title: 'Memory, settings.memory.list: read the row: off, says ''Not available yet'', reason on hover and focus'
+  covers: {settings.memory.list: [empty, one, many, loading, error]}
+  tags: [not-available]
+  steps:
+  - open: settings/memory
+  - expect: {present: settings.memory.list, disabled: settings.memory.list, text: {target: settings.memory.list, contains: Not available yet}}
+  - act: {hover: settings.memory.list}
+  - pass: 1
+  - expect: {present: settings.memory.list.why, changed: {target: settings.memory, state: text}}
+  - act: {click: settings.memory.list}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: memory.list@not-available
+  title: 'Memory: settings.memory.list in state "not-available"'
+  covers: {settings.memory.list: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/memory
+  - expect: {present: settings.memory.list, disabled: settings.memory.list, text: {target: settings.memory.list, contains: Not available yet}}
+  - act: {click: settings.memory.list}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: memory.add
+  title: 'Memory, settings.memory.add: read the row: off, says ''Not available yet'', reason on hover and focus'
+  covers: {settings.memory.add: [rest, hover, pressed, focused, disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/memory
+  - expect: {present: settings.memory.add, disabled: settings.memory.add, text: {target: settings.memory.add, contains: Not available yet}}
+  - act: {hover: settings.memory.add}
+  - pass: 1
+  - expect: {present: settings.memory.add.why, changed: {target: settings.memory, state: text}}
+  - act: {click: settings.memory.add}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: memory.add@not-available
+  title: 'Memory: settings.memory.add in state "not-available"'
+  covers: {settings.memory.add: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/memory
+  - expect: {present: settings.memory.add, disabled: settings.memory.add, text: {target: settings.memory.add, contains: Not available yet}}
+  - act: {click: settings.memory.add}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: memory.never-stored
+  title: 'Memory, settings.memory.never-stored: check when it is shown and hidden; alert banners are announced'
+  covers: {settings.memory.never-stored: [drawn]}
+  steps:
+  - open: settings/memory
+  - expect: {present: settings.memory.never-stored}
+  - expect: {text: {target: settings.memory.never-stored, contains: 'Isonomic never stores passwords, card numbers or recovery words.'}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: memory.app.chat
+  title: 'Memory, settings.memory.app.chat: read the row: off, says ''Not available yet'', reason on hover and focus'
+  covers: {'settings.memory.app.{app}': [rest, hover, pressed, focused, disabled, 'on', 'off']}
+  tags: [not-available]
+  steps:
+  - open: settings/memory
+  - expect: {present: settings.memory.app.com-isonomic-chat, disabled: settings.memory.app.com-isonomic-chat, text: {target: settings.memory.app.com-isonomic-chat, contains: Not available yet}}
+  - act: {hover: settings.memory.app.com-isonomic-chat}
+  - pass: 1
+  - expect: {present: settings.memory.app.com-isonomic-chat.why, changed: {target: settings.memory, state: text}}
+  - act: {click: settings.memory.app.com-isonomic-chat}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: memory.app.chat@not-available
+  title: 'Memory: settings.memory.app.chat in state "not-available"'
+  covers: {'settings.memory.app.{app}': [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/memory
+  - expect: {present: settings.memory.app.com-isonomic-chat, disabled: settings.memory.app.com-isonomic-chat, text: {target: settings.memory.app.com-isonomic-chat, contains: Not available yet}}
+  - act: {click: settings.memory.app.com-isonomic-chat}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: memory.figures
+  title: 'Memory, settings.memory.figures: read the row: off, says ''Not available yet'', reason on hover and focus'
+  covers: {settings.memory.figures: [loading, known, unknown]}
+  tags: [not-available]
+  steps:
+  - open: settings/memory
+  - expect: {present: settings.memory.figures, disabled: settings.memory.figures, text: {target: settings.memory.figures, contains: Not available yet}}
+  - act: {hover: settings.memory.figures}
+  - pass: 1
+  - expect: {present: settings.memory.figures.why, changed: {target: settings.memory, state: text}}
+  - act: {click: settings.memory.figures}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: memory.figures@not-available
+  title: 'Memory: settings.memory.figures in state "not-available"'
+  covers: {settings.memory.figures: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/memory
+  - expect: {present: settings.memory.figures, disabled: settings.memory.figures, text: {target: settings.memory.figures, contains: Not available yet}}
+  - act: {click: settings.memory.figures}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: memory.reset
+  title: 'Memory, settings.memory.reset: read the row: off, says ''Not available yet'', reason on hover and focus'
+  covers: {settings.memory.reset: [rest, hover, pressed, focused, disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/memory
+  - expect: {present: settings.memory.reset, disabled: settings.memory.reset, text: {target: settings.memory.reset, contains: Not available yet}}
+  - act: {hover: settings.memory.reset}
+  - pass: 1
+  - expect: {present: settings.memory.reset.why, changed: {target: settings.memory, state: text}}
+  - act: {click: settings.memory.reset}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: memory.reset@not-available
+  title: 'Memory: settings.memory.reset in state "not-available"'
+  covers: {settings.memory.reset: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/memory
+  - expect: {present: settings.memory.reset, disabled: settings.memory.reset, text: {target: settings.memory.reset, contains: Not available yet}}
+  - act: {click: settings.memory.reset}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: memory.note
+  title: 'Memory, settings.memory.note: check when it is shown and hidden; alert banners are announced'
+  covers: {settings.memory.note: [drawn]}
+  steps:
+  - open: settings/memory
+  - expect: {present: settings.memory.note}
+  - expect: {text: {target: settings.memory.note, contains: Memory never leaves this device.}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: memory.search
+  title: 'Memory, settings.memory.search: type, clear, paste, type text that is not allowed'
+  covers: {settings.memory.search: [rest, focused, disabled, empty, filled, invalid]}
+  blocked: 'Not built: the engine has no memory calls yet, so nothing is listed.'
+- id: memory.m1.edit
+  title: 'Memory, settings.memory.m1.edit: hover, focus, press by pointer, Enter and Space'
+  covers: {'settings.memory.{memory}.edit': [rest, hover, pressed, focused, disabled]}
+  blocked: 'Not built: the engine has no memory calls yet, so nothing is listed.'
+- id: memory.m1.forget
+  title: 'Memory, settings.memory.m1.forget: hover, focus, press by pointer, Enter and Space'
+  covers: {'settings.memory.{memory}.forget': [rest, hover, pressed, focused, disabled]}
+  blocked: 'Not built: the engine has no memory calls yet, so nothing is listed.'
+- id: memory.m1.forget@undo
+  title: 'Memory: settings.memory.m1.forget in state "undo"'
+  covers: {'settings.memory.{memory}.forget': [undo]}
+  blocked: 'Not built: the engine has no memory calls yet, so nothing is listed.'
+- id: memory.m1.source
+  title: 'Memory, settings.memory.m1.source: hover, focus, press by pointer, Enter and Space'
+  covers: {'settings.memory.{memory}.source': [rest, hover, pressed, focused, disabled]}
+  blocked: 'Not built: the engine has no memory calls yet, so nothing is listed.'
+- id: memory.m1.source@source-deleted
+  title: 'Memory: settings.memory.m1.source in state "source-deleted"'
+  covers: {'settings.memory.{memory}.source': [source-deleted]}
+  blocked: 'Not built: the engine has no memory calls yet, so nothing is listed.'
+- id: memory.reset-dialog
+  title: 'Memory, settings.memory.reset-dialog: open, Cancel, type the wrong word (confirm stays off), type the right word (confirm turns on), Confirm'
+  covers: {settings.memory.reset-dialog: [open, cancel, word-wrong, word-right, confirm]}
+  blocked: 'Not built: the engine has no memory calls yet, so nothing is listed.'
+- id: memory.suggest
+  title: 'Memory, settings.memory.suggest: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.memory.suggest: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/memory
+  - expect: {present: settings.memory.suggest, disabled: settings.memory.suggest, text: {target: settings.memory.suggest, contains: Later}}
+  - act: {hover: settings.memory.suggest}
+  - pass: 1
+  - expect: {present: settings.memory.suggest.why, changed: {target: settings.memory, state: text}}
+  - act: {click: settings.memory.suggest}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: memory.behaviour
+  title: 'Memory, settings.memory.behaviour: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.memory.behaviour: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/memory
+  - expect: {present: settings.memory.behaviour, disabled: settings.memory.behaviour, text: {target: settings.memory.behaviour, contains: Later}}
+  - act: {hover: settings.memory.behaviour}
+  - pass: 1
+  - expect: {present: settings.memory.behaviour.why, changed: {target: settings.memory, state: text}}
+  - act: {click: settings.memory.behaviour}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: memory.other-people
+  title: 'Memory, settings.memory.other-people: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.memory.other-people: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/memory
+  - expect: {present: settings.memory.other-people, disabled: settings.memory.other-people, text: {target: settings.memory.other-people, contains: Later}}
+  - act: {hover: settings.memory.other-people}
+  - pass: 1
+  - expect: {present: settings.memory.other-people.why, changed: {target: settings.memory, state: text}}
+  - act: {click: settings.memory.other-people}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: memory.history
+  title: 'Memory, settings.memory.history: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.memory.history: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/memory
+  - expect: {present: settings.memory.history, disabled: settings.memory.history, text: {target: settings.memory.history, contains: Later}}
+  - act: {hover: settings.memory.history}
+  - pass: 1
+  - expect: {present: settings.memory.history.why, changed: {target: settings.memory, state: text}}
+  - act: {click: settings.memory.history}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: memory.unused
+  title: 'Memory, settings.memory.unused: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.memory.unused: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/memory
+  - expect: {present: settings.memory.unused, disabled: settings.memory.unused, text: {target: settings.memory.unused, contains: Later}}
+  - act: {hover: settings.memory.unused}
+  - pass: 1
+  - expect: {present: settings.memory.unused.why, changed: {target: settings.memory, state: text}}
+  - act: {click: settings.memory.unused}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: memory.per-project
+  title: 'Memory, settings.memory.per-project: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.memory.per-project: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/memory
+  - expect: {present: settings.memory.per-project, disabled: settings.memory.per-project, text: {target: settings.memory.per-project, contains: Later}}
+  - act: {hover: settings.memory.per-project}
+  - pass: 1
+  - expect: {present: settings.memory.per-project.why, changed: {target: settings.memory, state: text}}
+  - act: {click: settings.memory.per-project}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: memory.export
+  title: 'Memory, settings.memory.export: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.memory.export: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/memory
+  - expect: {present: settings.memory.export, disabled: settings.memory.export, text: {target: settings.memory.export, contains: Later}}
+  - act: {hover: settings.memory.export}
+  - pass: 1
+  - expect: {present: settings.memory.export.why, changed: {target: settings.memory, state: text}}
+  - act: {click: settings.memory.export}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: memory.import
+  title: 'Memory, settings.memory.import: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  covers: {settings.memory.import: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/memory
+  - expect: {present: settings.memory.import, disabled: settings.memory.import, text: {target: settings.memory.import, contains: Later}}
+  - act: {hover: settings.memory.import}
+  - pass: 1
+  - expect: {present: settings.memory.import.why, changed: {target: settings.memory, state: text}}
+  - act: {click: settings.memory.import}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0

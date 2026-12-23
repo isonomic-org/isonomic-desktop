@@ -1,0 +1,348 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: account
+stories:
+- id: account.kit-dialog.stay
+  title: 'Account: dialog part settings.account.kit-dialog.stay is drawn in its step and named'
+  covers: {'settings.account.kit-dialog.{part}': [stay]}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.recovery-kit.save}
+  - wait: {until: present, target: settings.account.kit-dialog.words}
+  - act: {click: settings.account.kit-dialog.cancel}
+  - wait: {until: idle}
+  - act: {click: settings.account.kit-dialog.stay}
+  - wait: {until: idle}
+  - expect: {present: settings.account.kit-dialog.words, absent: settings.account.kit-dialog.leaving}
+- id: account.kit-dialog.leave
+  title: 'Account: dialog part settings.account.kit-dialog.leave is drawn in its step and named'
+  covers: {'settings.account.kit-dialog.{part}': [leave]}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.recovery-kit.save}
+  - wait: {until: present, target: settings.account.kit-dialog.words}
+  - act: {click: settings.account.kit-dialog.cancel}
+  - wait: {until: present, target: settings.account.kit-dialog.leaving}
+  - act: {click: settings.account.kit-dialog.leave}
+  - wait: {until: absent, target: settings.account.kit-dialog}
+  backend:
+  - call: {name: identity.kit_saved, times: 0}
+- id: account.kit-dialog.making
+  title: 'Account: dialog part settings.account.kit-dialog.making is drawn in its step and named'
+  covers: {'settings.account.kit-dialog.{part}': [making]}
+  steps:
+  - open: settings/account
+  - fake: {hold: identity.kit_export}
+  - act: {click: settings.account.recovery-kit.save}
+  - wait: {until: present, target: settings.account.kit-dialog.making}
+  - fake: {release: identity.kit_export}
+  - wait: {until: present, target: settings.account.kit-dialog.words}
+- id: account.kit-dialog.refused
+  title: 'Account: dialog part settings.account.kit-dialog.refused is drawn in its step and named'
+  covers: {'settings.account.kit-dialog.{part}': [refused]}
+  steps:
+  - open: settings/account
+  - fake: {fail: identity.kit_saved, with: The key store is locked.}
+  - act: {click: settings.account.recovery-kit.save}
+  - wait: {until: present, target: settings.account.kit-dialog.words}
+  - act: {click: settings.account.kit-dialog.ticked}
+  - wait: {until: idle}
+  - act: {click: settings.account.kit-dialog.done}
+  - wait: {until: idle}
+  - expect: {text: {target: {role: Dialog}, contains: The key store is locked.}}
+  - expect: {present: settings.account.kit-dialog.words, enabled: settings.account.kit-dialog.done}
+- id: account.kit-dialog.saved
+  title: 'Account: dialog part settings.account.kit-dialog.saved is drawn in its step and named'
+  covers: {'settings.account.kit-dialog.{part}': [saved]}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.recovery-kit.save}
+  - wait: {until: present, target: settings.account.kit-dialog.words}
+  - act: {click: settings.account.kit-dialog.ticked}
+  - wait: {until: idle}
+  - act: {click: settings.account.kit-dialog.done}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.kit-dialog.saved, contains: Your recovery kit is saved.}}
+- id: account.kit-dialog.close
+  title: 'Account: dialog part settings.account.kit-dialog.close is drawn in its step and named'
+  covers: {'settings.account.kit-dialog.{part}': [close]}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.recovery-kit.save}
+  - wait: {until: present, target: settings.account.kit-dialog.words}
+  - act: {click: settings.account.kit-dialog.ticked}
+  - wait: {until: idle}
+  - act: {click: settings.account.kit-dialog.done}
+  - wait: {until: idle}
+  - act: {click: settings.account.kit-dialog.close}
+  - wait: {until: absent, target: settings.account.kit-dialog}
+- id: account.restore-dialog
+  title: 'Account, settings.account.restore-dialog: open, Escape, Cancel, Confirm; focus starts on Cancel when the action destroys something; focus returns to the opener'
+  covers: {settings.account.restore-dialog: [open, cancel, escape]}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.recovery-kit.restore}
+  - wait: {until: present, target: settings.account.restore-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: [Bring your account to this computer, Open kit file]}}
+  - key: escape
+  - wait: {until: absent, target: settings.account.restore-dialog}
+  - act: {click: settings.account.recovery-kit.restore}
+  - wait: {until: present, target: settings.account.restore-dialog}
+  - act: {click: settings.account.restore-dialog.cancel}
+  - wait: {until: absent, target: settings.account.restore-dialog}
+  backend:
+  - engine_calls: reads
+- id: account.restore-dialog@word-not-on-list
+  title: 'Account: settings.account.restore-dialog in state "word-not-on-list"'
+  covers: {settings.account.restore-dialog: [word-not-on-list]}
+  given: {system: true, files: {kit.json: '{"kit": "one"}'}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.recovery-kit.restore}
+  - wait: {until: present, target: settings.account.restore-dialog}
+  - act: {click: settings.account.restore-dialog.file}
+  - wait: {until: idle}
+  - pick: {file: kit.json}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.restore-dialog.file-name}
+  - act: {click: {role: MultilineTextInput}}
+  - key: cmd-a
+  - type: abandonn abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art
+  - act: {click: settings.account.restore-dialog.restore}
+  - wait: {until: idle}
+  - expect: {present: settings.account.restore-dialog.problem, absent: settings.account.restore-dialog.replace-unused}
+  backend:
+  - call: {name: identity.kit_restore, times: 0}
+- id: account.restore-dialog@checksum-wrong
+  title: 'Account: settings.account.restore-dialog in state "checksum-wrong"'
+  covers: {settings.account.restore-dialog: [checksum-wrong]}
+  given: {system: true, files: {kit.json: '{"kit": "one"}'}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.recovery-kit.restore}
+  - wait: {until: present, target: settings.account.restore-dialog}
+  - act: {click: settings.account.restore-dialog.file}
+  - wait: {until: idle}
+  - pick: {file: kit.json}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.restore-dialog.file-name}
+  - act: {click: {role: MultilineTextInput}}
+  - key: cmd-a
+  - type: abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon
+  - act: {click: settings.account.restore-dialog.restore}
+  - wait: {until: idle}
+  - expect: {present: settings.account.restore-dialog.problem, absent: settings.account.restore-dialog.replace-unused}
+  backend:
+  - call: {name: identity.kit_restore, times: 0}
+- id: account.restore-dialog@not-this-kit
+  title: 'Account: settings.account.restore-dialog in state "not-this-kit"'
+  covers: {settings.account.restore-dialog: [not-this-kit]}
+  given: {system: true, files: {kit.json: '{"kit": "one"}'}}
+  steps:
+  - open: settings/account
+  - fake: {fail: identity.kit_restore, with: These words are for another kit.}
+  - act: {click: settings.account.recovery-kit.restore}
+  - wait: {until: present, target: settings.account.restore-dialog}
+  - act: {click: settings.account.restore-dialog.file}
+  - wait: {until: idle}
+  - pick: {file: kit.json}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.restore-dialog.file-name}
+  - act: {click: {role: MultilineTextInput}}
+  - key: cmd-a
+  - type: abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art
+  - act: {click: settings.account.restore-dialog.restore}
+  - wait: {until: idle}
+  - expect: {present: settings.account.restore-dialog.replace-unused}
+  - act: {click: settings.account.restore-dialog.restore}
+  - wait: {until: idle}
+  - expect: {present: settings.account.restore-dialog.refused, enabled: settings.account.restore-dialog.restore}
+  backend:
+  - call: {name: identity.kit_restore, times: 1}
+- id: account.restore-dialog@replace-unused
+  title: 'Account: settings.account.restore-dialog in state "replace-unused"'
+  covers: {settings.account.restore-dialog: [replace-unused]}
+  given: {system: true, files: {kit.json: '{"kit": "one"}'}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.recovery-kit.restore}
+  - wait: {until: present, target: settings.account.restore-dialog}
+  - act: {click: settings.account.restore-dialog.file}
+  - wait: {until: idle}
+  - pick: {file: kit.json}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.restore-dialog.file-name}
+  - act: {click: {role: MultilineTextInput}}
+  - key: cmd-a
+  - type: abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art
+  - act: {click: settings.account.restore-dialog.restore}
+  - wait: {until: idle}
+  - expect: {present: settings.account.restore-dialog.replace-unused}
+  - act: {click: settings.account.restore-dialog.cancel}
+  - wait: {until: absent, target: settings.account.restore-dialog}
+  backend:
+  - call: {name: identity.kit_restore, times: 0}
+- id: account.restore-dialog@refused
+  title: 'Account: settings.account.restore-dialog in state "refused"'
+  covers: {settings.account.restore-dialog: [refused]}
+  given: {system: true, files: {kit.json: '{"kit": "one"}'}}
+  steps:
+  - open: settings/account
+  - fake: {fail: identity.kit_restore, with: This computer already has chats.}
+  - act: {click: settings.account.recovery-kit.restore}
+  - wait: {until: present, target: settings.account.restore-dialog}
+  - act: {click: settings.account.restore-dialog.file}
+  - wait: {until: idle}
+  - pick: {file: kit.json}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.restore-dialog.file-name}
+  - act: {click: {role: MultilineTextInput}}
+  - key: cmd-a
+  - type: abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art
+  - act: {click: settings.account.restore-dialog.restore}
+  - wait: {until: idle}
+  - expect: {present: settings.account.restore-dialog.replace-unused}
+  - act: {click: settings.account.restore-dialog.restore}
+  - wait: {until: idle}
+  - expect: {present: settings.account.restore-dialog.refused, absent: settings.account.restore-dialog.replace-unused}
+- id: account.restore-dialog.-part-
+  title: 'Account, settings.account.restore-dialog.{part}: hover, focus, press by pointer, Enter and Space'
+  covers: {'settings.account.restore-dialog.{part}': [rest, pressed]}
+  given: {system: true, files: {kit.json: '{"kit": "one"}'}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.recovery-kit.restore}
+  - wait: {until: present, target: settings.account.restore-dialog}
+  - act: {click: settings.account.restore-dialog.file}
+  - wait: {until: idle}
+  - pick: {file: kit.json}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.restore-dialog.file-name}
+  - act: {click: {role: MultilineTextInput}}
+  - key: cmd-a
+  - type: abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art
+  - act: {click: settings.account.restore-dialog.restore}
+  - wait: {until: idle}
+  - expect: {present: settings.account.restore-dialog.replace-unused}
+  - act: {click: settings.account.restore-dialog.restore}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.kit-dialog.words}
+- id: account.restore-dialog.file
+  title: 'Account: dialog part settings.account.restore-dialog.file is drawn in its step and named'
+  covers: {'settings.account.restore-dialog.{part}': [file]}
+  given: {system: true, files: {kit.json: '{"kit": "one"}'}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.recovery-kit.restore}
+  - wait: {until: present, target: settings.account.restore-dialog}
+  - act: {click: settings.account.restore-dialog.file}
+  - wait: {until: idle}
+  - pick: cancel
+  - wait: {until: idle}
+  - expect: {absent: settings.account.restore-dialog.file-name}
+  - act: {click: settings.account.restore-dialog.file}
+  - wait: {until: idle}
+  - pick: {file: kit.json}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.restore-dialog.file-name}
+- id: account.restore-dialog.file-name
+  title: 'Account: dialog part settings.account.restore-dialog.file-name is drawn in its step and named'
+  covers: {'settings.account.restore-dialog.{part}': [file-name]}
+  given: {system: true, files: {kit.json: '{"kit": "one"}'}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.recovery-kit.restore}
+  - wait: {until: present, target: settings.account.restore-dialog}
+  - act: {click: settings.account.restore-dialog.file}
+  - wait: {until: idle}
+  - pick: {file: kit.json}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.restore-dialog.file-name}
+  - expect: {present: settings.account.restore-dialog.file-name}
+- id: account.restore-dialog.problem
+  title: 'Account: dialog part settings.account.restore-dialog.problem is drawn in its step and named'
+  covers: {'settings.account.restore-dialog.{part}': [problem]}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.recovery-kit.restore}
+  - wait: {until: present, target: settings.account.restore-dialog}
+  - act: {click: {role: MultilineTextInput}}
+  - key: cmd-a
+  - type: abandon
+  - act: {click: settings.account.restore-dialog.restore}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.restore-dialog.problem, contains: Open the kit file first.}}
+- id: account.restore-dialog.replace-unused
+  title: 'Account: dialog part settings.account.restore-dialog.replace-unused is drawn in its step and named'
+  covers: {'settings.account.restore-dialog.{part}': [replace-unused]}
+  given: {system: true, files: {kit.json: '{"kit": "one"}'}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.recovery-kit.restore}
+  - wait: {until: present, target: settings.account.restore-dialog}
+  - act: {click: settings.account.restore-dialog.file}
+  - wait: {until: idle}
+  - pick: {file: kit.json}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.restore-dialog.file-name}
+  - act: {click: {role: MultilineTextInput}}
+  - key: cmd-a
+  - type: abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art
+  - act: {click: settings.account.restore-dialog.restore}
+  - wait: {until: idle}
+  - expect: {present: settings.account.restore-dialog.replace-unused}
+- id: account.restore-dialog.refused
+  title: 'Account: dialog part settings.account.restore-dialog.refused is drawn in its step and named'
+  covers: {'settings.account.restore-dialog.{part}': [refused]}
+  given: {system: true, files: {kit.json: '{"kit": "one"}'}}
+  steps:
+  - open: settings/account
+  - fake: {fail: identity.kit_restore, with: This computer already has chats.}
+  - act: {click: settings.account.recovery-kit.restore}
+  - wait: {until: present, target: settings.account.restore-dialog}
+  - act: {click: settings.account.restore-dialog.file}
+  - wait: {until: idle}
+  - pick: {file: kit.json}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.restore-dialog.file-name}
+  - act: {click: {role: MultilineTextInput}}
+  - key: cmd-a
+  - type: abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art
+  - act: {click: settings.account.restore-dialog.restore}
+  - wait: {until: idle}
+  - expect: {present: settings.account.restore-dialog.replace-unused}
+  - act: {click: settings.account.restore-dialog.restore}
+  - wait: {until: idle}
+  - expect: {present: settings.account.restore-dialog.refused}
+- id: account.restore-dialog.restore
+  title: 'Account: dialog part settings.account.restore-dialog.restore is drawn in its step and named'
+  covers: {'settings.account.restore-dialog.{part}': [restore]}
+  given: {system: true, files: {kit.json: '{"kit": "one"}'}}
+  steps:
+  - open: settings/account
+  - fake: {hold: identity.kit_restore}
+  - act: {click: settings.account.recovery-kit.restore}
+  - wait: {until: present, target: settings.account.restore-dialog}
+  - act: {click: settings.account.restore-dialog.file}
+  - wait: {until: idle}
+  - pick: {file: kit.json}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.restore-dialog.file-name}
+  - act: {click: {role: MultilineTextInput}}
+  - key: cmd-a
+  - type: abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art
+  - act: {click: settings.account.restore-dialog.restore}
+  - wait: {until: idle}
+  - expect: {present: settings.account.restore-dialog.replace-unused}
+  - act: {click: settings.account.restore-dialog.restore}
+  - wait: {until: idle}
+  - expect: {disabled: [settings.account.restore-dialog.restore, settings.account.restore-dialog.cancel]}
+  - key: escape
+  - wait: {until: idle}
+  - expect: {present: settings.account.restore-dialog}
+  - fake: {release: identity.kit_restore}
+  - wait: {until: idle}
+  - expect: {present: settings.account.kit-dialog.words}
+  backend:
+  - call: {name: identity.kit_restore, times: 1, with: {replace_unused: true}}

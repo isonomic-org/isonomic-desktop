@@ -35,12 +35,14 @@ objc2-app-kit.workspace = true
 objc2-foundation.workspace = true
 
 [dev-dependencies]
-ui = { workspace = true, features = ["test-support"] }
+ui = { workspace = true, features = ["automation"] }
 isonomic-testkit.workspace = true
 hello-app.workspace = true
 isonomic-app = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
 yaml-rust2.workspace = true
+# The stand-in engine of the Settings stories reads its answers from JSON.
+serde.workspace = true
 # The real engine, started the way the window does: the feature tests
 # and the full-stack suites.
 engine-link.workspace = true
@@ -64,3 +66,8 @@ harness = false
 [[test]]
 name = "full_stack"
 path = "tests/full_stack/main.rs"
+
+# The Settings stories in qa/stories/settings, run headless.
+[[test]]
+name = "settings_stories"
+path = "tests/settings_stories/main.rs"

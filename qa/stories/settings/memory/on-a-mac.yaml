@@ -1,0 +1,49 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: memory
+stories:
+- id: memory.x.screen-reader-system
+  title: 'Memory: the system accessibility tree lists the same roles and names as the port (a screen reader says what the port says)'
+  covers: {settings.memory: [screen-reader-system]}
+  layer: l3
+  steps:
+  - open: settings/memory
+  - tree_equal: {port: settings.memory, system: ax_probe}
+- id: memory.x.restart-persistence
+  title: 'Memory: change every setting on the page that keeps a value, quit, relaunch: each keeps its value and Settings is where the app says it should be'
+  covers: {settings.memory: [restart-persistence]}
+  layer: l2
+  steps:
+  - open: settings/memory
+  - change_every: {within: settings.memory, kinds: [switch, choice, field]}
+  - snapshot_values: before
+  - restart: app
+  - open: settings/memory
+  - snapshot_values: after
+  - expect: {equal: [before, after]}
+  backend:
+  - store: {every_changed_field: kept}
+- id: memory.x.engine-returns
+  title: 'Memory: engine comes back while the page is open: banner goes, lists are read without leaving the page'
+  covers: {settings.memory: [engine-returns]}
+  layer: l2
+  steps:
+  - engine: stop
+  - open: settings/memory
+  - wait: {until: present, target: settings.memory.offline}
+  - engine: start
+  - wait: {until: absent, target: settings.memory.offline, limit: 30000}
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: memory.x.engine-killed-mid-visit
+  title: 'Memory: engine killed while the page is shown: page goes offline within one frame of the link noticing, no stale spinner, no crash'
+  covers: {settings.memory: [engine-killed-mid-visit]}
+  layer: l2
+  steps:
+  - open: settings/memory
+  - wait: {until: idle}
+  - engine: kill
+  - wait: {until: present, target: settings.memory.offline, limit: 15000}
+  - expect: {alive: true}
+  - shot: killed

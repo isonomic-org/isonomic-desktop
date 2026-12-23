@@ -1,0 +1,366 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: account
+stories:
+- id: account.email-dialog@resend-wait
+  title: 'Account: settings.account.email-dialog in state "resend-wait"'
+  covers: {settings.account.email-dialog: [resend-wait]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - key: cmd-a
+  - type: robin@example.com
+  - wait: {until: idle}
+  - act: {click: settings.account.email-dialog.continue}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog.code-sent}
+  - act: {click: settings.account.email-dialog.different}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.email-dialog.wait, contains: You can send another code in}}
+  - expect: {disabled: settings.account.email-dialog.continue, value: {target: {role: TextInput, name: name@example.com}, equals: robin@example.com}}
+  backend:
+  - call: {name: account.email_begin, times: 1}
+- id: account.email-dialog@offline
+  title: 'Account: settings.account.email-dialog in state "offline"'
+  covers: {settings.account.email-dialog: [offline]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - key: cmd-a
+  - type: offline@example.com
+  - wait: {until: idle}
+  - act: {click: settings.account.email-dialog.continue}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.email-dialog.error, contains: The sign-in service can't be reached.}}
+  - expect: {text: {target: settings.account.email-dialog.continue, contains: Try again}}
+  - expect: {enabled: settings.account.email-dialog.continue}
+- id: account.email-dialog@closed-at-code
+  title: 'Account: settings.account.email-dialog in state "closed-at-code"'
+  covers: {settings.account.email-dialog: [closed-at-code]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - key: cmd-a
+  - type: robin@example.com
+  - wait: {until: idle}
+  - act: {click: settings.account.email-dialog.continue}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog.code-sent}
+  - act: {click: settings.account.email-dialog.cancel}
+  - wait: {until: absent, target: settings.account.email-dialog}
+  - expect: {present: settings.account.sign-in, absent: settings.account.address}
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - expect: {absent: [settings.account.email-dialog.code-sent, settings.account.email-dialog.code]}
+  backend:
+  - call: {name: account.email_verify, times: 0}
+- id: account.email-dialog@new-account
+  title: 'Account: settings.account.email-dialog in state "new-account"'
+  covers: {settings.account.email-dialog: [new-account]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - key: cmd-a
+  - type: robin@example.com
+  - wait: {until: idle}
+  - act: {click: settings.account.email-dialog.continue}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog.code-sent}
+  - act: {click: settings.account.email-dialog.code}
+  - type: '123456'
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.email-dialog.signed-in, contains: You’re signed in. Your account is not on the chain yet.}}
+  - expect: {present: settings.account.email-dialog.save-kit}
+  - act: {click: settings.account.email-dialog.close}
+  - wait: {until: absent, target: settings.account.email-dialog}
+  - expect: {text: {target: settings.account.address, contains: test-account-0001}}
+- id: account.email-dialog@joined
+  title: 'Account: settings.account.email-dialog in state "joined"'
+  covers: {settings.account.email-dialog: [joined]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - key: cmd-a
+  - type: joined@example.com
+  - wait: {until: idle}
+  - act: {click: settings.account.email-dialog.continue}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog.code-sent}
+  - act: {click: settings.account.email-dialog.code}
+  - type: '123456'
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.email-dialog.signed-in, contains: Your other computers were told.}}
+  - act: {click: settings.account.email-dialog.close}
+  - wait: {until: absent, target: settings.account.email-dialog}
+  - expect: {text: {target: settings.account, contains: 2 computers in this account}}
+- id: account.email-dialog.-part-
+  title: 'Account, settings.account.email-dialog.{part}: hover, focus, press by pointer, Enter and Space'
+  covers: {'settings.account.email-dialog.{part}': [rest, pressed]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - key: cmd-a
+  - type: robin@example.com
+  - wait: {until: idle}
+  - act: {click: settings.account.email-dialog.continue}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog.code-sent}
+  - act: {click: settings.account.email-dialog.code}
+  - type: '123456'
+  - wait: {until: idle}
+  - act: {click: settings.account.email-dialog.close}
+  - wait: {until: absent, target: settings.account.email-dialog}
+- id: account.email-dialog.continue
+  title: 'Account: dialog part settings.account.email-dialog.continue is drawn in its step and named'
+  covers: {'settings.account.email-dialog.{part}': [continue]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - expect: {named: settings.account.email-dialog.continue, disabled: settings.account.email-dialog.continue}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - key: cmd-a
+  - type: robin@example.com
+  - wait: {until: idle}
+  - act: {focus: settings.account.email-dialog.continue}
+  - key: space
+  - wait: {until: idle}
+  - expect: {present: settings.account.email-dialog.code-sent}
+- id: account.email-dialog.cancel
+  title: 'Account: dialog part settings.account.email-dialog.cancel is drawn in its step and named'
+  covers: {'settings.account.email-dialog.{part}': [cancel]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - act: {click: settings.account.email-dialog.cancel}
+  - wait: {until: absent, target: settings.account.email-dialog}
+- id: account.email-dialog.different
+  title: 'Account: dialog part settings.account.email-dialog.different is drawn in its step and named'
+  covers: {'settings.account.email-dialog.{part}': [different]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - key: cmd-a
+  - type: robin@example.com
+  - wait: {until: idle}
+  - act: {click: settings.account.email-dialog.continue}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog.code-sent}
+  - act: {click: settings.account.email-dialog.different}
+  - wait: {until: idle}
+  - expect: {absent: settings.account.email-dialog.code-sent, present: {role: TextInput, name: name@example.com}}
+- id: account.email-dialog.code
+  title: 'Account: dialog part settings.account.email-dialog.code is drawn in its step and named'
+  covers: {'settings.account.email-dialog.{part}': [code]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - key: cmd-a
+  - type: robin@example.com
+  - wait: {until: idle}
+  - act: {click: settings.account.email-dialog.continue}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog.code-sent}
+  - act: {click: settings.account.email-dialog.code}
+  - type: 12a3
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.email-dialog.code, contains: ['1', '2', '3']}}
+  - expect: {text: {target: settings.account.email-dialog.code, lacks: a}}
+- id: account.email-dialog.code-sent
+  title: 'Account: dialog part settings.account.email-dialog.code-sent is drawn in its step and named'
+  covers: {'settings.account.email-dialog.{part}': [code-sent]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - key: cmd-a
+  - type: robin@example.com
+  - wait: {until: idle}
+  - act: {click: settings.account.email-dialog.continue}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog.code-sent}
+  - expect: {text: {target: settings.account.email-dialog.code-sent, contains: robin@example.com}}
+- id: account.email-dialog.code-error
+  title: 'Account: dialog part settings.account.email-dialog.code-error is drawn in its step and named'
+  covers: {'settings.account.email-dialog.{part}': [code-error]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - key: cmd-a
+  - type: robin@example.com
+  - wait: {until: idle}
+  - act: {click: settings.account.email-dialog.continue}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog.code-sent}
+  - act: {click: settings.account.email-dialog.code}
+  - type: '000000'
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.email-dialog.code-error, contains: That code is not right.}}
+  - act: {click: settings.account.email-dialog.code}
+  - type: '123456'
+  - wait: {until: idle}
+  - expect: {present: settings.account.email-dialog.signed-in}
+- id: account.email-dialog.error
+  title: 'Account: dialog part settings.account.email-dialog.error is drawn in its step and named'
+  covers: {'settings.account.email-dialog.{part}': [error]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - key: cmd-a
+  - type: offline@example.com
+  - wait: {until: idle}
+  - act: {click: settings.account.email-dialog.continue}
+  - wait: {until: idle}
+  - expect: {present: settings.account.email-dialog.error}
+- id: account.email-dialog.signed-in
+  title: 'Account: dialog part settings.account.email-dialog.signed-in is drawn in its step and named'
+  covers: {'settings.account.email-dialog.{part}': [signed-in]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - key: cmd-a
+  - type: robin@example.com
+  - wait: {until: idle}
+  - act: {click: settings.account.email-dialog.continue}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog.code-sent}
+  - act: {click: settings.account.email-dialog.code}
+  - type: '123456'
+  - wait: {until: idle}
+  - expect: {present: settings.account.email-dialog.signed-in}
+- id: account.email-dialog.save-kit
+  title: 'Account: dialog part settings.account.email-dialog.save-kit is drawn in its step and named'
+  covers: {'settings.account.email-dialog.{part}': [save-kit]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - key: cmd-a
+  - type: robin@example.com
+  - wait: {until: idle}
+  - act: {click: settings.account.email-dialog.continue}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog.code-sent}
+  - act: {click: settings.account.email-dialog.code}
+  - type: '123456'
+  - wait: {until: idle}
+  - act: {click: settings.account.email-dialog.save-kit}
+  - wait: {until: present, target: settings.account.kit-dialog.words}
+  - expect: {absent: settings.account.email-dialog}
+- id: account.email-dialog.close
+  title: 'Account: dialog part settings.account.email-dialog.close is drawn in its step and named'
+  covers: {'settings.account.email-dialog.{part}': [close]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - key: cmd-a
+  - type: robin@example.com
+  - wait: {until: idle}
+  - act: {click: settings.account.email-dialog.continue}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog.code-sent}
+  - act: {click: settings.account.email-dialog.code}
+  - type: '123456'
+  - wait: {until: idle}
+  - act: {click: settings.account.email-dialog.close}
+  - wait: {until: absent, target: settings.account.email-dialog}
+- id: account.email-dialog.not-available
+  title: 'Account: dialog part settings.account.email-dialog.not-available is drawn in its step and named'
+  covers: {'settings.account.email-dialog.{part}': [not-available]}
+  given: {account: {signed_in: null}}
+  blocked: 'Not here: the button that opens the dialog is off wherever sign-in is not available.'
+- id: account.wallet-dialog
+  title: 'Account, settings.account.wallet-dialog: open, Escape, Cancel, Confirm; focus starts on Cancel when the action destroys something; focus returns to the opener'
+  covers: {settings.account.wallet-dialog: [open, cancel, escape]}
+  given: {account: {signed_in: null, wallet: [waiting, waiting, waiting, waiting, waiting, waiting, waiting, waiting, waiting]}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.wallet}
+  - wait: {until: present, target: settings.account.wallet-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: [Connect a wallet, Whoever controls the wallet controls the account.]}}
+  - key: escape
+  - wait: {until: absent, target: settings.account.wallet-dialog}
+  - act: {click: settings.account.sign-in.wallet}
+  - wait: {until: present, target: settings.account.wallet-dialog}
+  - act: {click: settings.account.wallet-dialog.cancel}
+  - wait: {until: absent, target: settings.account.wallet-dialog}
+  backend:
+  - engine_calls: reads
+- id: account.wallet-dialog@declined
+  title: 'Account: settings.account.wallet-dialog in state "declined"'
+  covers: {settings.account.wallet-dialog: [declined]}
+  given: {account: {signed_in: null, wallet: [declined]}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.wallet}
+  - wait: {until: present, target: settings.account.wallet-dialog}
+  - expect: {text: {target: settings.account.wallet-dialog.declined, contains: You declined in your wallet.}}
+  - expect: {present: settings.account.wallet-dialog.again}
+- id: account.wallet-dialog@no-answer
+  title: 'Account: settings.account.wallet-dialog in state "no-answer"'
+  covers: {settings.account.wallet-dialog: [no-answer]}
+  given: {account: {signed_in: null, wallet: [no-answer]}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.wallet}
+  - wait: {until: present, target: settings.account.wallet-dialog}
+  - expect: {text: {target: settings.account.wallet-dialog.no-answer, contains: No answer from the wallet.}}

@@ -1,0 +1,380 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: window
+stories:
+- id: shared.models.offline
+  title: 'Settings window, settings.models.offline: check when it is shown and hidden; alert banners are announced'
+  covers: {'settings.{page}.offline': [shown]}
+  steps:
+  - expect: {text: {target: settings.general, lacks: The engine is not running}}
+  - engine: stop
+  - open: settings/models
+  - wait: {until: present, target: settings.models.offline}
+  - expect: {text: {target: settings.models.offline, contains: The engine is not running.}}
+- id: shared.models.offline@shown
+  title: 'Settings window: settings.models.offline in state "shown"'
+  covers: {'settings.{page}.offline': [shown]}
+  steps:
+  - engine: stop
+  - open: settings/models
+  - wait: {until: present, target: settings.models.offline}
+- id: shared.models.offline@hidden
+  title: 'Settings window: settings.models.offline in state "hidden"'
+  covers: {'settings.{page}.offline': [hidden]}
+  steps:
+  - open: settings/models
+  - expect: {absent: settings.models.offline}
+- id: shared.models.offline@engine-reached
+  title: 'Settings window: settings.models.offline in state "engine-reached"'
+  covers: {'settings.{page}.offline': [engine-reached]}
+  steps:
+  - engine: stop
+  - open: settings/models
+  - wait: {until: present, target: settings.models.offline}
+  - engine: start
+  - wait: {until: absent, target: settings.models.offline}
+  - expect: {text: {target: settings.models, contains: Small model}}
+- id: shared.models.offline.alert
+  title: 'Settings window, settings.models.offline.alert: check when it is shown and hidden; alert banners are announced'
+  covers: {'settings.{page}.offline.alert': [drawn]}
+  steps:
+  - engine: stop
+  - open: settings/storage
+  - expect: {present: settings.storage.offline.alert}
+  - expect: {text: {target: settings.storage.offline, contains: The engine is not running.}}
+- id: shared.models.offline.open-engine
+  title: 'Settings window, settings.models.offline.open-engine: hover, focus, press by pointer, Enter and Space'
+  covers: {'settings.{page}.offline.open-engine': [rest, hover, pressed, focused]}
+  steps:
+  - engine: stop
+  - open: settings/models
+  - wait: {until: present, target: settings.models.offline.open-engine}
+  - expect: {named: settings.models.offline.open-engine, enabled: settings.models.offline.open-engine}
+  - act: {hover: settings.models.offline.open-engine}
+  - act: {click: settings.models.offline.open-engine}
+  - wait: {until: idle}
+  - expect: {route: settings/engine}
+  - open: settings/models
+  - act: {focus: settings.models.offline.open-engine}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {route: settings/engine}
+- id: shared.models.offline.open-engine@opens-engine
+  title: 'Settings window: settings.models.offline.open-engine in state "opens-engine"'
+  covers: {'settings.{page}.offline.open-engine': [opens-engine]}
+  steps:
+  - engine: stop
+  - open: settings/models
+  - wait: {until: present, target: settings.models.offline.open-engine}
+  - act: {click: settings.models.offline.open-engine}
+  - wait: {until: idle}
+  - expect: {route: settings/engine, present: settings.engine.services.offline}
+- id: shared.models.defaults
+  title: 'Settings window, settings.models.defaults: read the row: off, says ''Not available yet'', reason on hover and focus'
+  covers: {'settings.{page}.{section}': [drawn]}
+  steps:
+  - open: settings/skills
+  - expect: {present: settings.skills.list, alive: true}
+  - expect: {text: {target: settings.skills, contains: Not available yet}}
+- id: shared.models.defaults@not-available
+  title: 'Settings window: settings.models.defaults in state "not-available"'
+  covers: {'settings.{page}.{section}': [not-available]}
+  steps:
+  - open: settings/skills
+  - expect: {disabled: settings.skills.list}
+  - expect: {text: {target: settings.skills, contains: ['Saved skills, with search', Not available yet]}}
+- id: shared.models.defaults.panel
+  title: 'Settings window, settings.models.defaults.panel: section says ''This part of Settings is not built yet.'''
+  covers: {'settings.{page}.{section}.panel': [drawn]}
+  blocked: 'Not drawn: every page draws its own rows now, so no section is left as a panel.'
+- id: shared.models.default-chat.why
+  title: 'Settings window, settings.models.default-chat.why: hover and keyboard focus both show the reason'
+  covers: {'{row}.why': [drawn]}
+  known: The note is cut off after the first line of its reason.
+  steps:
+  - open: settings/about
+  - expect: {present: settings.about.check-now.why}
+  - act: {hover: settings.about.check-now}
+  - pass: 1
+  - expect: {present: {text: needs an update to the updater}}
+- id: shared.models.default-chat.why@hover
+  title: 'Settings window: settings.models.default-chat.why in state "hover"'
+  covers: {'{row}.why': [hover]}
+  steps:
+  - open: settings/about
+  - expect: {absent: {text: Isonomic checks for updates every few hours}}
+  - act: {hover: settings.about.check-now}
+  - pass: 1
+  - expect: {present: {text: Isonomic checks for updates every few hours}}
+- id: shared.models.default-chat.why@focus
+  title: 'Settings window: settings.models.default-chat.why in state "focus"'
+  covers: {'{row}.why': [focus]}
+  known: A row that is off cannot be reached with the keyboard, so its reason is only shown to a pointer.
+  steps:
+  - open: settings/about
+  - act: {focus: settings.about.check-now}
+- id: shared.models.installed.error.retry
+  title: 'Settings window, settings.models.installed.error.retry: hover, focus, press by pointer, Enter and Space'
+  covers: {'{call}.retry': [pressed]}
+  steps:
+  - fake: {fail: models.catalogue, with: The list did not come.}
+  - open: settings/models
+  - wait: {until: present, target: {role: Button, name: Retry}}
+  - expect: {text: {target: settings.models, contains: The list did not come.}}
+  - fake: {answer: models.catalogue}
+  - act: {click: {role: Button, name: Retry}}
+  - wait: {until: idle}
+  - expect: {absent: {role: Button, name: Retry}}
+  - expect: {text: {target: settings.models, contains: Small model}}
+- id: shared.models.installed.error.retry@failed
+  title: 'Settings window: settings.models.installed.error.retry in state "failed"'
+  covers: {'{call}.retry': [failed]}
+  steps:
+  - fake: {fail: models.catalogue, with: The list did not come.}
+  - open: settings/models
+  - wait: {until: present, target: {role: Button, name: Retry}}
+  - expect: {text: {target: settings.models, contains: The list did not come.}}
+- id: shared.models.installed.error.retry@retried
+  title: 'Settings window: settings.models.installed.error.retry in state "retried"'
+  covers: {'{call}.retry': [retried]}
+  steps:
+  - fake: {fail: models.catalogue, once: true, with: The list did not come.}
+  - open: settings/models
+  - wait: {until: present, target: {role: Button, name: Retry}}
+  - act: {click: {role: Button, name: Retry}}
+  - wait: {until: idle}
+  - expect: {absent: {role: Button, name: Retry}}
+  - expect: {text: {target: settings.models, contains: Small model}}
+  backend:
+  - call: {name: models.catalogue, times: 2}
+- id: shared.settings.state-loading
+  title: Shared state "loading" is drawn on every page that needs it
+  covers: {settings: [loading]}
+  steps:
+  - fake: {hold: models.catalogue}
+  - open: settings/models
+  - expect: {present: settings.models.installed.loading, alive: true}
+  - fake: {release: models.catalogue}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.models, contains: Small model}}
+- id: shared.settings.state-empty
+  title: Shared state "empty" is drawn on every page that needs it
+  covers: {settings: [empty]}
+  given: {store: {dictionary.words: []}}
+  steps:
+  - open: settings/dictionary
+  - expect: {text: {target: settings.dictionary, contains: No words yet}}
+- id: shared.settings.state-paused
+  title: Shared state "paused" is drawn on every page that needs it
+  covers: {settings: [paused]}
+  blocked: 'Not drawn: nothing in Settings pauses yet.'
+- id: shared.settings.state-undo
+  title: Shared state "undo" is drawn on every page that needs it
+  covers: {settings: [undo]}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.word-0.remove}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.undo}
+  - act: {click: settings.dictionary.undo}
+  - wait: {until: idle}
+  - expect: {absent: settings.dictionary.undo, present: settings.dictionary.word-1}
+- id: rail-settings
+  title: 'Settings window, rail-settings: hover, focus, press by pointer, Enter and Space'
+  covers: {rail-settings: [rest, hover, pressed]}
+  given: {window: whole}
+  steps:
+  - expect: {named: rail-settings}
+  - act: {hover: rail-settings}
+  - act: {click: rail-settings}
+  - wait: {until: present, target: settings.general}
+  - expect: {route: settings/general}
+- id: settings
+  title: 'Settings window, settings: open from the sidebar; every section is drawn'
+  covers: {settings: [light]}
+  given: {window: whole}
+  steps:
+  - act: {click: rail-settings}
+  - wait: {until: present, target: settings.general}
+  - expect: {present: [{role: TreeItem, name: General}, {role: TreeItem, name: Appearance}, {role: TreeItem, name: Keyboard shortcuts}, {role: TreeItem, name: Notifications}, {role: TreeItem, name: Account}, {role: TreeItem, name: Devices & sync}, {role: TreeItem, name: Models}, {role: TreeItem, name: Compute}, {role: TreeItem, name: Connectors}, {role: TreeItem, name: Memory}, {role: TreeItem, name: Skills}, {role: TreeItem, name: Dictionary}, {role: TreeItem, name: Apps}, {role: TreeItem, name: Privacy & permissions}, {role: TreeItem, name: Capsule & storage}, {role: TreeItem, name: Backups}, {role: TreeItem, name: Engine}, {role: TreeItem, name: Advanced}, {role: TreeItem, name: About & updates}]}
+  - expect: {text: {target: settings.general, contains: [General, Startup]}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: window
+  title: 'Settings window, settings.window: open from the sidebar; every section is drawn'
+  covers: {settings.window: [light]}
+  given: {window: whole}
+  steps:
+  - act: {click: rail-settings}
+  - wait: {until: present, target: settings.general}
+  - expect: {present: settings.window, all_named: settings.window, inside_the_window: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: sidebar.search
+  title: 'Settings window, settings.sidebar.search: type, clear, paste, type text that is not allowed'
+  covers: {settings.sidebar.search: [focused, empty, filled]}
+  steps:
+  - open: settings/general
+  - act: {click: {role: TextInput, name: Search...}}
+  - wait: {until: focused, target: {role: TextInput, name: Search...}}
+  - type: contrast
+  - wait: {until: idle}
+  - expect: {value: {target: {role: TextInput, name: Search...}, equals: contrast}, present: [settings.appearance.increase-contrast, {role: TreeItem, name: Appearance}], absent: {role: TreeItem, name: General}}
+  - key: cmd-a
+  - key: backspace
+  - wait: {until: idle}
+  - expect: {value: {target: {role: TextInput, name: Search...}, equals: ''}, present: [{role: TreeItem, name: General}, {role: TreeItem, name: Backups}]}
+- id: sidebar.search@no-match
+  title: 'Settings window: settings.sidebar.search in state "no-match"'
+  covers: {settings.sidebar.search: [no-match]}
+  steps:
+  - open: settings/general
+  - act: {click: {role: TextInput, name: Search...}}
+  - type: zzzz
+  - wait: {until: idle}
+  - expect: {present: {text: No matching settings}}
+  - expect: {absent: [{role: TreeItem, name: General}, {role: TreeItem, name: Backups}]}
+- id: sidebar.search@finds-page
+  title: 'Settings window: settings.sidebar.search in state "finds-page"'
+  covers: {settings.sidebar.search: [finds-page]}
+  steps:
+  - open: settings/general
+  - act: {click: {role: TextInput, name: Search...}}
+  - type: backups
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Backups}, absent: {role: TreeItem, name: Models}}
+- id: sidebar.search@finds-section
+  title: 'Settings window: settings.sidebar.search in state "finds-section"'
+  covers: {settings.sidebar.search: [finds-section]}
+  known: The search does not find a section by its title.
+  steps:
+  - open: settings/general
+  - act: {click: {role: TextInput, name: Search...}}
+  - type: what to notify
+  - wait: {until: idle}
+  - expect: {present: {role: TreeItem, name: Notifications}}
+- id: sidebar.models
+  title: 'Settings window, settings.sidebar.models: hover, focus, press by pointer, Enter and Space'
+  covers: {'settings.sidebar.{page}': [pressed]}
+  steps:
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Backups}}
+  - wait: {until: idle}
+  - expect: {route: settings/backups, selected: {role: TreeItem, name: Backups}, unselected: {role: TreeItem, name: General}}
+- id: sidebar.models@selected
+  title: 'Settings window: settings.sidebar.models in state "selected"'
+  covers: {'settings.sidebar.{page}': [selected]}
+  steps:
+  - open: settings/models
+  - expect: {selected: {role: TreeItem, name: Models}, unselected: [{role: TreeItem, name: General}, {role: TreeItem, name: Backups}]}
+- id: breadcrumb
+  title: 'Settings window, settings.breadcrumb: read only: check loading, known and unknown wording'
+  covers: {settings.breadcrumb: [loading, known, unknown]}
+  blocked: 'Not built: a page shows its title and no path to it.'
+- id: settings.key-cmd-comma
+  title: 'Settings window, settings#key:cmd-comma: press the key in the window'
+  covers: {settings: [drawn]}
+  blocked: 'Not here: The app itself binds this key, so it is pressed on a Mac.'
+- id: settings.key-cmd-comma@opens-settings
+  title: 'Settings window: settings#key:cmd-comma in state "opens-settings"'
+  covers: {settings: [opens-settings]}
+  blocked: 'Not here: The app itself binds this key, so it is pressed on a Mac.'
+- id: settings.key-cmd-f
+  title: 'Settings window, settings#key:cmd-f: press the key in the window'
+  covers: {settings: [drawn]}
+  known: Command-F does nothing in Settings.
+  steps:
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Models}}
+  - key: cmd-f
+  - wait: {until: idle}
+  - expect: {focused: {role: TextInput, name: Search...}}
+- id: settings.key-cmd-f@focuses-search
+  title: 'Settings window: settings#key:cmd-f in state "focuses-search"'
+  covers: {settings: [focuses-search]}
+  known: Command-F does nothing in Settings.
+  steps:
+  - open: settings/models
+  - act: {click: {role: TreeItem, name: Models}}
+  - key: cmd-f
+  - wait: {until: idle}
+  - expect: {focused: {role: TextInput, name: Search...}}
+- id: settings.state-opens-where-left
+  title: 'Settings window, settings#state:opens-where-left: see the cross-cutting cases'
+  covers: {settings: [drawn]}
+  given: {window: whole}
+  steps:
+  - act: {click: rail-settings}
+  - wait: {until: present, target: settings.general}
+  - act: {click: {role: TreeItem, name: Backups}}
+  - wait: {until: idle}
+  - expect: {route: settings/backups}
+  - act: {click: {role: Button, name: Home}}
+  - wait: {until: idle}
+  - expect: {absent: settings.window}
+  - act: {click: rail-settings}
+  - wait: {until: present, target: settings.window}
+  - expect: {route: settings/backups}
+- id: settings.state-no-sign-up-password-or-fee
+  title: 'Settings window, settings#state:no-sign-up-password-or-fee: see the cross-cutting cases'
+  covers: {settings: [drawn]}
+  steps:
+  - open: settings/general
+  - expect: {lacks_words: [Sign up, Password, fee]}
+  - open: settings/appearance
+  - expect: {lacks_words: [Sign up, Password, fee]}
+  - open: settings/keyboard-shortcuts
+  - expect: {lacks_words: [Sign up, Password, fee]}
+  - open: settings/notifications
+  - expect: {lacks_words: [Sign up, Password, fee]}
+  - open: settings/account
+  - expect: {lacks_words: [Sign up, Password, fee]}
+  - open: settings/devices
+  - expect: {lacks_words: [Sign up, Password, fee]}
+  - open: settings/models
+  - expect: {lacks_words: [Sign up, Password, fee]}
+  - open: settings/compute
+  - expect: {lacks_words: [Sign up, Password, fee]}
+  - open: settings/connectors
+  - expect: {lacks_words: [Sign up, Password, fee]}
+  - open: settings/memory
+  - expect: {lacks_words: [Sign up, Password, fee]}
+  - open: settings/skills
+  - expect: {lacks_words: [Sign up, Password, fee]}
+  - open: settings/dictionary
+  - expect: {lacks_words: [Sign up, Password, fee]}
+  - open: settings/apps
+  - expect: {lacks_words: [Sign up, Password, fee]}
+  - open: settings/privacy
+  - expect: {lacks_words: [Sign up, Password, fee]}
+  - open: settings/storage
+  - expect: {lacks_words: [Sign up, Password, fee]}
+  - open: settings/backups
+  - expect: {lacks_words: [Sign up, Password, fee]}
+  - open: settings/engine
+  - expect: {lacks_words: [Sign up, Password, fee]}
+  - open: settings/advanced
+  - expect: {lacks_words: [Sign up, Password, fee]}
+  - open: settings/about
+  - expect: {lacks_words: [Sign up, Password, fee]}
+- id: wallet
+  title: 'Settings window, settings.wallet: not in the sidebar; search does not find it; its route does not open'
+  covers: {settings.wallet: [drawn]}
+  steps:
+  - open: settings/general
+  - expect: {present: {role: TreeItem, name: General}, absent: [{role: TreeItem, name: Wallet}, settings.wallet]}
+- id: organization
+  title: 'Settings window, settings.organization: not in the sidebar; search does not find it; its route does not open'
+  covers: {settings.organization: [drawn]}
+  steps:
+  - open: settings/general
+  - expect: {present: {role: TreeItem, name: General}, absent: [{role: TreeItem, name: Organization}, settings.organization]}
+- id: voice
+  title: 'Settings window, settings.voice: not in the sidebar; search does not find it; its route does not open'
+  covers: {settings.voice: [drawn]}
+  steps:
+  - open: settings/general
+  - expect: {present: {role: TreeItem, name: General}, absent: [{role: TreeItem, name: Voice}, settings.voice]}

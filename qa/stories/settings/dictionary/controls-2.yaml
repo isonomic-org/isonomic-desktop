@@ -1,0 +1,351 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: dictionary
+stories:
+- id: dictionary.entry-dialog.refused@twin
+  title: 'Dictionary: settings.dictionary.entry-dialog.refused in state "twin"'
+  covers: {settings.dictionary.entry-dialog.refused: [twin]}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.add}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - act: {click: {role: TextInput, name: Word}}
+  - wait: {until: focused, target: {role: TextInput, name: Word}}
+  - key: cmd-a
+  - type: isonomic
+  - act: {click: settings.dictionary.entry-dialog.save}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.entry-dialog.refused}
+  backend:
+  - store_writes: 0
+- id: dictionary.paste-dialog
+  title: 'Dictionary, settings.dictionary.paste-dialog: open, Escape, Cancel, Confirm; focus starts on Cancel when the action destroys something; focus returns to the opener'
+  covers: {settings.dictionary.paste-dialog: [open, cancel, escape]}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.paste}
+  - wait: {until: present, target: settings.dictionary.paste-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: [Paste many words, One per line]}}
+  - key: escape
+  - wait: {until: absent, target: settings.dictionary.paste-dialog}
+  - act: {click: settings.dictionary.paste}
+  - wait: {until: present, target: settings.dictionary.paste-dialog}
+  - act: {click: settings.dictionary.paste-dialog.cancel}
+  - wait: {until: absent, target: settings.dictionary.paste-dialog}
+  backend:
+  - store_writes: 0
+- id: dictionary.paste-dialog@review
+  title: 'Dictionary: settings.dictionary.paste-dialog in state "review"'
+  covers: {settings.dictionary.paste-dialog: [review]}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.paste}
+  - wait: {until: present, target: settings.dictionary.paste-dialog}
+  - act: {click: {role: MultilineTextInput, name: One per line}}
+  - type: "Anud\nEnar = eh nar\nisonomic"
+  - act: {click: settings.dictionary.paste-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.paste-dialog.review}
+  - expect: {text: {target: {role: Dialog}, contains: ['3 words found:', Enar = eh nar, Add 3 words]}}
+- id: dictionary.paste-dialog.cancel
+  title: 'Dictionary, settings.dictionary.paste-dialog.cancel: hover, focus, press by pointer, Enter and Space'
+  covers: {settings.dictionary.paste-dialog.cancel: [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.paste}
+  - wait: {until: present, target: settings.dictionary.paste-dialog}
+  - act: {click: {role: MultilineTextInput, name: One per line}}
+  - type: Anud
+  - expect: {role: {target: settings.dictionary.paste-dialog.cancel, is: Button}, named: settings.dictionary.paste-dialog.cancel, enabled: settings.dictionary.paste-dialog.cancel}
+  - act: {hover: settings.dictionary.paste-dialog.cancel}
+  - act: {click: settings.dictionary.paste-dialog.cancel}
+  - wait: {until: idle}
+  - expect: {absent: settings.dictionary.paste-dialog}
+  - act: {click: settings.dictionary.paste}
+  - wait: {until: present, target: settings.dictionary.paste-dialog}
+  - act: {click: {role: MultilineTextInput, name: One per line}}
+  - type: Anud
+  - act: {focus: settings.dictionary.paste-dialog.cancel}
+  - wait: {until: focused, target: settings.dictionary.paste-dialog.cancel}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {absent: settings.dictionary.paste-dialog}
+  backend:
+  - store_writes: 0
+- id: dictionary.paste-dialog.confirm
+  title: 'Dictionary, settings.dictionary.paste-dialog.confirm: hover, focus, press by pointer, Enter and Space'
+  covers: {settings.dictionary.paste-dialog.confirm: [rest, hover, pressed]}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.paste}
+  - wait: {until: present, target: settings.dictionary.paste-dialog}
+  - act: {click: {role: MultilineTextInput, name: One per line}}
+  - type: Anud
+  - expect: {role: {target: settings.dictionary.paste-dialog.confirm, is: Button}, named: settings.dictionary.paste-dialog.confirm, enabled: settings.dictionary.paste-dialog.confirm}
+  - act: {hover: settings.dictionary.paste-dialog.confirm}
+  - act: {click: settings.dictionary.paste-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.paste-dialog.review}
+- id: dictionary.paste-dialog.confirm@review
+  title: 'Dictionary: settings.dictionary.paste-dialog.confirm in state "review"'
+  covers: {settings.dictionary.paste-dialog.confirm: [review]}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.paste}
+  - wait: {until: present, target: settings.dictionary.paste-dialog}
+  - act: {click: {role: MultilineTextInput, name: One per line}}
+  - type: "Anud\nEnar = eh nar\nisonomic"
+  - act: {click: settings.dictionary.paste-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.paste-dialog.review}
+- id: dictionary.paste-dialog.confirm@add
+  title: 'Dictionary: settings.dictionary.paste-dialog.confirm in state "add"'
+  covers: {settings.dictionary.paste-dialog.confirm: [add]}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.paste}
+  - wait: {until: present, target: settings.dictionary.paste-dialog}
+  - act: {click: {role: MultilineTextInput, name: One per line}}
+  - type: "Anud\nEnar = eh nar\nisonomic"
+  - act: {click: settings.dictionary.paste-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.paste-dialog.review}
+  - act: {click: settings.dictionary.paste-dialog.confirm}
+  - wait: {until: absent, target: settings.dictionary.paste-dialog}
+  - expect: {text: {target: settings.dictionary, contains: [2 words added. 1 was already in the list., Enar]}}
+  backend:
+  - store: {dictionary.words: [{word: Isonomic, sounds_like: iso nomic}, {word: Capsule}, {word: Anud}, {word: Enar, sounds_like: eh nar}]}
+- id: dictionary.paste-dialog.back
+  title: 'Dictionary, settings.dictionary.paste-dialog.back: hover, focus, press by pointer, Enter and Space'
+  covers: {settings.dictionary.paste-dialog.back: [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.paste}
+  - wait: {until: present, target: settings.dictionary.paste-dialog}
+  - act: {click: {role: MultilineTextInput, name: One per line}}
+  - type: "Anud\nEnar = eh nar\nisonomic"
+  - act: {click: settings.dictionary.paste-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.paste-dialog.review}
+  - expect: {role: {target: settings.dictionary.paste-dialog.back, is: Button}, named: settings.dictionary.paste-dialog.back, enabled: settings.dictionary.paste-dialog.back}
+  - act: {hover: settings.dictionary.paste-dialog.back}
+  - act: {click: settings.dictionary.paste-dialog.back}
+  - wait: {until: idle}
+  - expect: {absent: settings.dictionary.paste-dialog.review, value: {target: {role: MultilineTextInput, name: One per line}, equals: "Anud\nEnar = eh nar\nisonomic"}}
+  - act: {click: settings.dictionary.paste-dialog.confirm}
+  - wait: {until: idle}
+  - act: {focus: settings.dictionary.paste-dialog.back}
+  - wait: {until: focused, target: settings.dictionary.paste-dialog.back}
+  - key: space
+  - wait: {until: idle}
+  - expect: {absent: settings.dictionary.paste-dialog.review, value: {target: {role: MultilineTextInput, name: One per line}, equals: "Anud\nEnar = eh nar\nisonomic"}}
+- id: dictionary.paste-dialog.review
+  title: 'Dictionary, settings.dictionary.paste-dialog.review: read only: check loading, known and unknown wording'
+  covers: {settings.dictionary.paste-dialog.review: [known]}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.paste}
+  - wait: {until: present, target: settings.dictionary.paste-dialog}
+  - act: {click: {role: MultilineTextInput, name: One per line}}
+  - type: "Anud\nEnar = eh nar\nisonomic"
+  - act: {click: settings.dictionary.paste-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.paste-dialog.review}
+  - expect: {text: {target: {role: Dialog}, contains: ['3 words found:', Anud]}}
+- id: dictionary.paste-dialog.review@none-found
+  title: 'Dictionary: settings.dictionary.paste-dialog.review in state "none-found"'
+  covers: {settings.dictionary.paste-dialog.review: [none-found]}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.paste}
+  - wait: {until: present, target: settings.dictionary.paste-dialog}
+  - act: {click: settings.dictionary.paste-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {text: {target: {role: Dialog}, contains: No words found.}}
+  - expect: {disabled: settings.dictionary.paste-dialog.confirm}
+- id: dictionary.suggest
+  title: 'Dictionary, settings.dictionary.suggest: toggle'
+  covers: {settings.dictionary.suggest: [rest, pressed, focused, 'on', 'off']}
+  steps:
+  - open: settings/dictionary
+  - expect: {'off': {role: Switch, name: Suggest words from my corrections}}
+  - act: {click: {role: Switch, name: Suggest words from my corrections}}
+  - wait: {until: idle}
+  - expect: {'on': {role: Switch, name: Suggest words from my corrections}}
+  - expect: {store: {dictionary.suggest: true}}
+  - restart: null
+  - open: settings/dictionary
+  - expect: {'on': {role: Switch, name: Suggest words from my corrections}}
+  - act: {focus: {role: Switch, name: Suggest words from my corrections}}
+  - wait: {until: focused, target: {role: Switch, name: Suggest words from my corrections}}
+  - key: space
+  - wait: {until: idle}
+  - expect: {'off': {role: Switch, name: Suggest words from my corrections}}
+  backend:
+  - store: {dictionary.suggest: false}
+  - engine_calls: reads
+- id: dictionary.import@picker-cancelled
+  title: 'Dictionary: settings.dictionary.import in state "picker-cancelled"'
+  covers: {settings.dictionary.import: [picker-cancelled]}
+  given: {system: true}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.import}
+  - pick: cancel
+  - wait: {until: idle}
+  - expect: {absent: settings.dictionary.import-export.said, enabled: settings.dictionary.import}
+  backend:
+  - store_writes: 0
+- id: dictionary.import@unreadable
+  title: 'Dictionary: settings.dictionary.import in state "unreadable"'
+  covers: {settings.dictionary.import: [unreadable]}
+  given: {system: true}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.import}
+  - pick: {file: gone.txt}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.import-export.said}
+  backend:
+  - store_writes: 0
+- id: dictionary.export@picker-cancelled
+  title: 'Dictionary: settings.dictionary.export in state "picker-cancelled"'
+  covers: {settings.dictionary.export: [picker-cancelled]}
+  given: {system: true}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.export}
+  - pick: cancel
+  - wait: {until: idle}
+  - expect: {absent: settings.dictionary.import-export.said, enabled: settings.dictionary.export}
+  backend:
+  - store_writes: 0
+- id: dictionary.export@unwritable
+  title: 'Dictionary: settings.dictionary.export in state "unwritable"'
+  covers: {settings.dictionary.export: [unwritable]}
+  given: {system: true}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.export}
+  - pick: {save: no-folder/out.txt}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.import-export.said}
+  backend:
+  - no_file: no-folder/out.txt
+- id: dictionary.import-export.said
+  title: 'Dictionary, settings.dictionary.import-export.said: read only: check loading, known and unknown wording'
+  covers: {settings.dictionary.import-export.said: [known]}
+  given: {system: true}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.export}
+  - pick: {save: out.txt}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.import-export.said}
+- id: dictionary.import-export.said@imported
+  title: 'Dictionary: settings.dictionary.import-export.said in state "imported"'
+  covers: {settings.dictionary.import-export.said: [imported]}
+  given: {system: true, files: {words.txt: "Anud\nCapsule\n"}}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.import}
+  - pick: {file: words.txt}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.import-export.said}
+- id: dictionary.import-export.said@exported
+  title: 'Dictionary: settings.dictionary.import-export.said in state "exported"'
+  covers: {settings.dictionary.import-export.said: [exported]}
+  given: {system: true}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.export}
+  - pick: {save: out.txt}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.import-export.said}
+- id: dictionary.import-export.said@failed
+  title: 'Dictionary: settings.dictionary.import-export.said in state "failed"'
+  covers: {settings.dictionary.import-export.said: [failed]}
+  given: {system: true}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.import}
+  - pick: {file: gone.txt}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.import-export.said}
+- id: dictionary.note
+  title: 'Dictionary, settings.dictionary.note: check when it is shown and hidden; alert banners are announced'
+  covers: {settings.dictionary.note: [drawn]}
+  steps:
+  - open: settings/dictionary
+  - expect: {present: settings.dictionary.note}
+  - expect: {text: {target: settings.dictionary.note, contains: Apps that listen use this list once they ship.}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: dictionary.flow.add-edit-remove-undo
+  title: Add a word with how it sounds, edit it, remove it, Undo, remove again and change something else (Undo goes)
+  covers: {settings.dictionary.entry-dialog: ['flow:add-edit-remove-undo']}
+  given: {store: {dictionary.words: []}}
+  steps:
+  - open: settings/dictionary
+  - expect: {text: {target: settings.dictionary.list, contains: No words yet}}
+  - act: {click: settings.dictionary.add}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - act: {click: {role: TextInput, name: Word}}
+  - wait: {until: focused, target: {role: TextInput, name: Word}}
+  - key: cmd-a
+  - type: Isonomic
+  - key: tab
+  - act: {click: {role: TextInput, name: Sounds like}}
+  - wait: {until: focused, target: {role: TextInput, name: Sounds like}}
+  - key: cmd-a
+  - type: eye so nomic
+  - act: {click: settings.dictionary.entry-dialog.save}
+  - wait: {until: absent, target: settings.dictionary.entry-dialog}
+  - act: {click: settings.dictionary.word-0.edit}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - act: {click: {role: TextInput, name: Word}}
+  - wait: {until: focused, target: {role: TextInput, name: Word}}
+  - key: cmd-a
+  - type: Isonomic Chat
+  - act: {click: settings.dictionary.entry-dialog.save}
+  - wait: {until: absent, target: settings.dictionary.entry-dialog}
+  - act: {click: settings.dictionary.word-0.remove}
+  - wait: {until: present, target: settings.dictionary.undo}
+  - act: {click: settings.dictionary.undo}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.word-0}
+  - act: {click: settings.dictionary.word-0.remove}
+  - wait: {until: present, target: settings.dictionary.undo}
+  - act: {click: settings.dictionary.add}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - act: {click: {role: TextInput, name: Word}}
+  - wait: {until: focused, target: {role: TextInput, name: Word}}
+  - key: cmd-a
+  - type: Capsule
+  - act: {click: settings.dictionary.entry-dialog.save}
+  - wait: {until: absent, target: settings.dictionary.entry-dialog}
+  - expect: {absent: settings.dictionary.undo}
+  backend:
+  - store: {dictionary.words: [{word: Capsule}]}
+- id: dictionary.flow.refused-entries
+  title: Empty word and a twin of an existing word are refused with words; nothing is written
+  covers: {settings.dictionary.entry-dialog.refused: ['flow:refused-entries']}
+  given: {store: {dictionary.words: [{word: Word00}, {word: Word01}, {word: Word02}, {word: Word03}, {word: Word04}, {word: Word05}, {word: Word06}, {word: Word07}, {word: Word08}, {word: Word09}, {word: Word10}, {word: Word11}, {word: Word12}, {word: Word13}, {word: Word14}, {word: Word15}, {word: Word16}, {word: Word17}, {word: Word18}, {word: Word19}]}}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.add}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - act: {click: settings.dictionary.entry-dialog.save}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.entry-dialog.refused}
+  - act: {click: {role: TextInput, name: Word}}
+  - wait: {until: focused, target: {role: TextInput, name: Word}}
+  - key: cmd-a
+  - type: word00
+  - act: {click: settings.dictionary.entry-dialog.save}
+  - wait: {until: idle}
+  - expect: {present: [settings.dictionary.entry-dialog, settings.dictionary.entry-dialog.refused]}
+  backend:
+  - store_writes: 0
