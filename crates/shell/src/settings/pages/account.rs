@@ -138,7 +138,12 @@ impl Settings {
     }
 }
 
-/// Under the note about passwords.
+/// Under the note about passwords, without an account: only the kit
+/// carries this computer's ID.
+pub const NO_PASSWORD_LOCAL: &str =
+    "There is no password. Without an account, only your recovery kit brings this ID to another computer. If you lose this computer and the kit, the ID cannot be recovered.";
+
+/// The same, signed in.
 pub const NO_PASSWORD: &str =
     "There is no password. On a new computer, the email or the wallet you sign in with finds your account.";
 
@@ -361,10 +366,14 @@ fn recovery_kit(inputs: &PageInputs) -> Vec<SettingItem> {
         usable,
         Which::Restore,
     );
-    let note = SettingItem::render(|_, _, _| {
+    let says = match inputs.account.signed_in() {
+        Some(_) => NO_PASSWORD,
+        None => NO_PASSWORD_LOCAL,
+    };
+    let note = SettingItem::render(move |_, _, _| {
         states::findable(
             ids::control(PAGE, "no-password-note"),
-            Alert::info("alert", NO_PASSWORD),
+            Alert::info("alert", says),
         )
     })
     .keywords(["password", "Recovery kit", "Account"]);

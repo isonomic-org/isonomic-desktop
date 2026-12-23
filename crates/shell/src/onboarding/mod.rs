@@ -300,8 +300,8 @@ impl Onboarding {
     }
 
     /// A press on one of the two ways to start. A new account goes on to
-    /// the third screen, and so does one the person has: the email or the
-    /// wallet it is signed in to with finds it. Only where nothing can sign
+    /// the third screen, and so does one the person has: signing in with its
+    /// email or its wallet finds it. Only where nothing can sign
     /// in is it brought back from a saved kit ("Recover your account").
     pub fn choose(&mut self, choice: Chosen, cx: &mut Context<Self>) {
         match choice {

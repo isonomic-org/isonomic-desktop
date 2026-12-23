@@ -177,12 +177,16 @@ impl AccountPort for Account {
         self.call("account.wallet_begin", Value::Null, |a| a.wallet_begin())
     }
 
-    fn wallet_cancel(&self) -> Answer<()> {
-        self.call("account.wallet_cancel", Value::Null, |a| a.wallet_cancel())
+    fn wallet_cancel(&self, id: String) -> Answer<()> {
+        self.call("account.wallet_cancel", Value::Null, |a| {
+            a.wallet_cancel(id)
+        })
     }
 
-    fn wallet_status(&self) -> Answer<WalletStatus> {
-        self.call("account.wallet_status", Value::Null, |a| a.wallet_status())
+    fn wallet_status(&self, id: String) -> Answer<WalletStatus> {
+        self.call("account.wallet_status", Value::Null, |a| {
+            a.wallet_status(id)
+        })
     }
 
     fn wallet_unlink(&self) -> Answer<()> {

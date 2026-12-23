@@ -151,16 +151,16 @@ impl std::fmt::Debug for WebPage {
 }
 
 impl WebPage {
-    /// Only a secure web address is opened, or a page this computer serves
-    /// to itself, which never crosses a network: never a file, a script or
-    /// another app's link.
+    /// Only a secure web address is opened: never a file, a script or
+    /// another app's link. A build made with `test-sign-in` also opens a
+    /// page this computer serves to itself, as the test engine does.
     pub fn is_secure(&self) -> bool {
         let secure = |url: &str| {
             url.strip_prefix("https://")
                 .is_some_and(|rest| !rest.is_empty() && !rest.starts_with('/'))
         };
         let own = |url: &str| url.strip_prefix("http://127.0.0.1").is_some_and(own_page);
-        (secure(&self.url) || own(&self.url))
+        (secure(&self.url) || (cfg!(feature = "test-sign-in") && own(&self.url)))
             && !self
                 .url
                 .chars()
@@ -172,7 +172,7 @@ impl WebPage {
 fn own_page(rest: &str) -> bool {
     let (port, path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
     let port_is_one = match port.strip_prefix(':') {
-        Some(digits) => digits.parse::<u16>().is_ok(),
+        Some(digits) => digits.bytes().all(|b| b.is_ascii_digit()) && digits.parse::<u16>().is_ok(),
         None => port.is_empty(),
     };
     port_is_one && !path.is_empty()
@@ -264,15 +264,16 @@ pub trait AccountPort: Send + Sync {
         not_yet()
     }
 
-    /// Where it stands. It may wait for the person, and answers `Waiting`
-    /// when it is to be asked again.
-    fn wallet_status(&self) -> Answer<WalletStatus> {
+    /// Where attempt `id` stands. It may wait for the person, and answers
+    /// `Waiting` when it is to be asked again.
+    fn wallet_status(&self, id: String) -> Answer<WalletStatus> {
+        let _ = id;
         not_yet()
     }
 
-    /// Forget the wallet being connected: finishing it in the browser later
-    /// does nothing.
-    fn wallet_cancel(&self) -> Answer<()> {
+    /// Forget attempt `id`: finishing it in the browser later does nothing.
+    fn wallet_cancel(&self, id: String) -> Answer<()> {
+        let _ = id;
         not_yet()
     }
 
@@ -335,12 +336,10 @@ mod tests {
             url: url.into(),
             code: None,
         };
-        for ours in [
-            "https://sign-in.example/a-1",
-            "http://127.0.0.1:4100/a-1",
-            "http://127.0.0.1/a-1",
-        ] {
-            assert!(page(ours).is_secure(), "{ours}");
+        assert!(page("https://sign-in.example/a-1").is_secure());
+        for own in ["http://127.0.0.1:4100/a-1", "http://127.0.0.1/a-1"] {
+            let test_build = cfg!(feature = "test-sign-in");
+            assert_eq!(page(own).is_secure(), test_build, "{own}");
         }
         for other in [
             "",
@@ -351,6 +350,8 @@ mod tests {
             "http://127.0.0.1@sign-in.example/a-1",
             "http://127.0.0.1:80@sign-in.example/a-1",
             "http://127.0.0.1:4100",
+            "http://127.0.0.1:+80/a-1",
+            "http://127.0.0.1:/a-1",
             "file:///etc/hosts",
             "isonomic://chat",
             "https://sign-in.example/a b",

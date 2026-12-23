@@ -30,6 +30,7 @@ stories:
   - open: settings/account
   - expect: {present: [settings.account.address, settings.account.chain-status, settings.account.sign-out, settings.account.export], absent: settings.account.sign-in}
   - expect: {text: {target: settings.account, contains: [Sign-in methods, Computers, Your data]}}
+  - expect: {text: {target: settings.account.no-password-note, contains: the email or the wallet you sign in with finds your account}}
 - id: account@not-on-the-chain-yet
   title: 'Account: settings.account in state "not-on-the-chain-yet"'
   covers: {settings.account: [not-on-the-chain-yet]}
@@ -337,7 +338,7 @@ stories:
   steps:
   - open: settings/account
   - expect: {present: settings.account.no-password-note}
-  - expect: {text: {target: settings.account.no-password-note, contains: [There is no password., the email or the wallet you sign in with finds your account]}}
+  - expect: {text: {target: settings.account.no-password-note, contains: [There is no password., only your recovery kit brings this ID to another computer]}}
   backend:
   - engine_calls: reads
   - store_writes: 0

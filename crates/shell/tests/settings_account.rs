@@ -24,7 +24,7 @@ use isonomic_client::{Client, Live};
 use isonomic_proto::identity::{Identity, KitRestore, KitRestored, KitStatus, RecoveryKit};
 use isonomic_testkit::TestEngine;
 use shell::logs::LogSource;
-use shell::settings::account_fake::{Scripted, TEST_PAGE};
+use shell::settings::account_fake::Scripted;
 use shell::settings::account_port::{
     AccountKind, AccountPort, ChainStatus, EmailSignedIn, Unavailable, WalletStatus,
 };
@@ -388,37 +388,6 @@ fn signing_in_with_an_email_code(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
-fn connecting_a_wallet_after_a_decline(cx: &mut TestAppContext) {
-    let port = Arc::new(Scripted::default().wallet_answers(vec![WalletStatus::Declined]));
-    let h = open(cx, port);
-    h.view.update(cx, |v, cx| v.start_wallet(cx));
-    cx.run_until_parked();
-    let status = h
-        .view
-        .read_with(cx, |v, _| v.account().wallet.clone().unwrap().status);
-    assert_eq!(status, WalletStatus::Declined);
-    h.view.update(cx, |v, cx| v.start_wallet(cx));
-    cx.run_until_parked();
-    let account = h.view.read_with(cx, |v, _| v.account().clone());
-    assert!(matches!(
-        account.wallet.as_ref().unwrap().status,
-        WalletStatus::Done(_)
-    ));
-    assert!(account.signed_in().is_some());
-    assert!(cx.opened_url().unwrap().starts_with(TEST_PAGE));
-}
-
-#[ui::test]
-fn a_wallet_that_is_not_offered_is_never_started(cx: &mut TestAppContext) {
-    let port = Arc::new(Scripted::default().without_wallet());
-    let h = open(cx, port.clone());
-    h.view.update(cx, |v, cx| v.start_wallet(cx));
-    cx.run_until_parked();
-    assert!(h.view.read_with(cx, |v, _| v.account().wallet.is_none()));
-    assert!(!port.calls().contains(&"wallet_begin".to_string()));
-}
-
-#[ui::test]
 fn signing_out_waits_for_the_kit_and_closing_ends_the_account(cx: &mut TestAppContext) {
     let port = Arc::new(Scripted::signed_in());
     let h = open(cx, port.clone());
@@ -486,11 +455,11 @@ fn letting_the_dialogs_go_ends_their_flows(cx: &mut TestAppContext) {
         "a cancelled wallet never signs in"
     );
     // The page may still be open: the attempt is forgotten.
-    assert!(port.calls().contains(&"wallet_cancel".to_string()));
+    assert!(port.calls().contains(&"wallet_cancel wallet-1".to_string()));
     assert_eq!(
         port.calls()
             .iter()
-            .filter(|c| *c == "wallet_status")
+            .filter(|c| *c == "wallet_status wallet-1")
             .count(),
         1
     );

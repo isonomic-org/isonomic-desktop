@@ -114,7 +114,9 @@ pub struct Settings {
     account_port: Arc<dyn AccountPort>,
     /// Redrawing Resend's countdown, and following a wallet.
     email_tick: Option<Task<()>>,
-    wallet_poll: Option<Task<()>>,
+    /// How many times connecting a wallet was started or let go: what
+    /// belongs to an earlier attempt is dropped.
+    wallet_ask: u64,
     /// What Dictionary shows besides its list.
     dictionary: DictionaryState,
     /// What Capsule & storage shows from the system.
@@ -237,7 +239,7 @@ impl Settings {
             },
             account_port: std::sync::Arc::new(account_port::Unavailable),
             email_tick: None,
-            wallet_poll: None,
+            wallet_ask: 0,
             dictionary: DictionaryState::default(),
             storage: StorageData::default(),
             compute: compute_ops::ComputeState::default(),
