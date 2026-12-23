@@ -24,7 +24,7 @@ use ui::{AnyWindowHandle, AppContext as _, Entity, SharedString, TestAppContext,
 
 use crate::parts::{
     bind_keys, commands, on_shell_keys, CLOSE_TAB_KEY, FIND_KEY, NEXT_TAB_KEY, PREVIOUS_TAB_KEY,
-    SETTINGS_KEY,
+    QUIT_KEY, SETTINGS_KEY,
 };
 use crate::window_settings::{self, QuitWindow};
 use crate::Quit;
