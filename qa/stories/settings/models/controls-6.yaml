@@ -79,3 +79,12 @@ stories:
   - wait: {until: idle}
   - expect: {'on': settings.models.only-this-device}
   - expect: {text: {target: settings.models, contains: The disk is full.}}
+- id: models.only-this-device@unread
+  title: 'Models: settings.models.only-this-device in state "unread"'
+  covers: {settings.models.only-this-device: [unread]}
+  given: {engine: {remote: false}}
+  steps:
+  - fake: {fail: models.remote_state, with: The disk is full.}
+  - open: settings/models
+  - expect: {text: {target: settings.models.only-this-device, contains: be read}}
+  - expect: {text: {target: settings.models, contains: The disk is full.}}

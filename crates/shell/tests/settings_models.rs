@@ -373,6 +373,12 @@ fn a_provider_is_added_refused_in_the_engines_words_and_removed(cx: &mut TestApp
     cx.run_until_parked();
     let added = providers(cx);
     assert_eq!(added.len(), 1);
+    // The first provider turns "Only this device" off, and the page says so.
+    let only_here = |cx: &mut TestAppContext| {
+        let read = |v: &Settings, _: &_| v.models_data().only_here.ready().copied();
+        h.view.read_with(cx, read)
+    };
+    assert_eq!(only_here(cx), Some(false));
 
     h.view
         .update(cx, |v, cx| v.remove_provider(added[0].id.clone(), cx));

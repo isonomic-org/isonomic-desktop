@@ -136,6 +136,9 @@ pub struct EmailFlow {
     /// When a code was last sent to any address: Resend waits from it.
     pub last_sent: Option<Instant>,
     pub busy: bool,
+    /// A code is being checked. It can't be taken back, so the dialog stays
+    /// until it is answered.
+    pub checking: bool,
     /// The service's words about the address or the network.
     pub error: Option<String>,
     /// Why the code was not taken.

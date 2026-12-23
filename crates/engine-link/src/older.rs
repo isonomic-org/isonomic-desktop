@@ -14,8 +14,9 @@ use std::time::Duration;
 use isonomic_client::{Client, ClientError, Connector, Options};
 use isonomic_proto::ErrorCode;
 
-/// How long an older engine has to answer.
-const ANSWERS_WITHIN: Duration = Duration::from_secs(5);
+/// How long an older engine has to answer. The client gives a whole
+/// attempt to connect five seconds, this included.
+const ANSWERS_WITHIN: Duration = Duration::from_secs(3);
 
 /// Said when an older engine runs and doesn't do as it is asked.
 pub const STUCK: &str =

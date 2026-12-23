@@ -9,10 +9,11 @@ use std::time::Duration;
 
 use futures::StreamExt as _;
 use isonomic_proto::account::Anchor;
+use isonomic_proto::{ErrorCode, WireError};
 use isonomic_testkit::{FakeAccount, TestEngine, ACCOUNT_CODE};
-use shell::settings::account_engine::EngineAccounts;
+use shell::settings::account_engine::{EngineAccounts, ONLY_COMPUTER};
 use shell::settings::account_port::{
-    AccountKind, AccountPort as _, ChainStatus, EmailSignedIn, SignInWith, WalletStatus,
+    AccountKind, AccountPort as _, ChainStatus, EmailSignedIn, SignInWith, WalletStatus, NOT_YET,
 };
 use tokio::runtime::Runtime;
 
@@ -68,6 +69,21 @@ fn what_is_offered_is_known_once_the_account_is_read() {
     assert!(!rig.accounts.available() && !rig.accounts.offers_wallet());
     assert_eq!(rig.wait(rig.accounts.get()), Ok(None));
     assert!(rig.accounts.available() && rig.accounts.offers_wallet());
+}
+
+#[test]
+fn an_older_engine_offers_no_way_to_sign_in() {
+    let unknown = || WireError::new(ErrorCode::UnknownMethod, "no such method");
+    // One from before accounts.
+    let rig = Rig::new();
+    rig.engine.fail_next("account.get", unknown());
+    assert_eq!(rig.wait(rig.accounts.get()), Err(NOT_YET.to_owned()));
+    assert!(!rig.accounts.available() && !rig.accounts.offers_wallet());
+    // One from before signing in on our page.
+    let rig = Rig::new();
+    rig.engine.fail_next("account.passkey", unknown());
+    assert_eq!(rig.wait(rig.accounts.get()), Ok(None));
+    assert!(rig.accounts.available() && !rig.accounts.offers_wallet());
 }
 
 #[test]
@@ -208,6 +224,9 @@ fn a_change_made_elsewhere_is_told() {
     // The first call has the client connected, so it hears of this.
     rig.service().set_anchor(Anchor::Behind);
     assert_eq!(rig.wait(changes.next()), Some(()));
+    // "Only this device" pauses the account.
+    rig.engine.models().set_remote_enabled(false);
+    assert_eq!(rig.wait(changes.next()), Some(()));
 }
 
 #[test]
@@ -221,4 +240,27 @@ fn signing_out_keeps_or_deletes_as_chosen() {
     }
     // The engine is told what to keep, the window what to delete.
     assert_eq!(rig.service().sign_outs(), [true, false]);
+}
+
+#[test]
+fn an_only_computer_that_cannot_sign_out_says_so_and_stays_signed_in() {
+    let rig = Rig::new();
+    rig.wait(rig.accounts.email_begin(PERSON.into())).unwrap();
+    rig.wait(rig.accounts.email_verify(PERSON.into(), RIGHT.into()))
+        .unwrap();
+    let said = rig.wait(rig.accounts.sign_out(true));
+    assert_eq!(said, Err(ONLY_COMPUTER.to_owned()));
+    assert!(rig.wait(rig.accounts.get()).unwrap().is_some());
+    assert!(rig.service().sign_outs().is_empty());
+}
+
+#[test]
+fn a_wallet_that_is_refused_says_why() {
+    let rig = Rig::new();
+    let page = rig.wait(rig.accounts.wallet_begin()).unwrap();
+    let why = "This wallet's account is on another computer.";
+    let refused = WireError::new(ErrorCode::AccountRefused, why);
+    rig.engine.fail_next("account.sign_in_finish", refused);
+    let stands = rig.wait(rig.accounts.wallet_status(page.id));
+    assert_eq!(stands, Ok(WalletStatus::Refused(why.to_owned())));
 }

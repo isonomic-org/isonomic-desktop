@@ -39,6 +39,9 @@ impl Settings {
                     if view.account.asked {
                         view.load_account(cx);
                     }
+                    if view.models.asked {
+                        view.read_only_here(cx);
+                    }
                 });
                 if read.is_err() {
                     return;

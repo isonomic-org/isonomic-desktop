@@ -19,12 +19,16 @@ use ui::component::{Disableable as _, Sizable as _};
 use ui::extra::common::Tone;
 use ui::extra::explained_tooltip::ExplainedTooltip;
 use ui::extra::status_badge::StatusBadge;
-use ui::{div, IntoElement, ParentElement as _, SharedString, Styled as _};
+use ui::{
+    div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Styled as _,
+    TestSupportExt as _,
+};
 
 use super::super::data::{Loaded, ModelsData};
 use super::super::dialogs::confirm;
-use super::super::{ids, nav, states};
+use super::super::{engine::NEEDS_UPDATE, ids, nav, states};
 use super::{slug, PageInputs};
+use crate::workspace::engine::OLDER_ENGINE;
 
 pub const PAGE: &str = "models";
 pub const FIRST: &str = "installed";
@@ -314,17 +318,28 @@ fn defaults() -> Vec<SettingItem> {
     ]
 }
 
-/// The engine keeps it. One that can't say whether it is on has no such
+/// The engine keeps it. One that doesn't know the question has no such
 /// setting yet.
 fn only_this_device(inputs: &PageInputs) -> SettingItem {
     let id = ids::control(PAGE, "only-this-device");
     let title = "Only this device";
-    let Loaded::Ready(on) = inputs.models.only_here else {
-        return states::not_available(
-            id,
-            title,
-            "This needs an engine update. Downloads and update checks would still work; they carry no content.",
-        );
+    let unread = |word: &'static str, why: SharedString| {
+        let id = id.clone();
+        let field =
+            SettingField::render(move |_, _, _| div().id(id.clone()).test_support().child(word));
+        SettingItem::new(title, field).description(why)
+    };
+    let on = match &inputs.models.only_here {
+        Loaded::Ready(on) => *on,
+        Loaded::Waiting => return unread("Checking\u{2026}", "The engine keeps this.".into()),
+        Loaded::Failed(why) if why == NEEDS_UPDATE || why == OLDER_ENGINE => {
+            return states::not_available(
+                id,
+                title,
+                "This needs an engine update. Downloads and update checks would still work; they carry no content.",
+            );
+        }
+        Loaded::Failed(why) => return unread("Couldn\u{2019}t be read", why.clone().into()),
     };
     let view = inputs.view.clone();
     let field = SettingField::render(move |_, _, _| {

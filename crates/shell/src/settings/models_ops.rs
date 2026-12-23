@@ -38,7 +38,7 @@ impl Settings {
         .detach();
     }
 
-    fn read_only_here(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn read_only_here(&mut self, cx: &mut Context<Self>) {
         let Some(engine) = self.engine.clone() else {
             return;
         };
@@ -257,6 +257,8 @@ impl Settings {
                 if answer.is_ok() {
                     view.read_providers(cx);
                     view.read_catalogue(cx);
+                    // The first one turns "Only this device" off.
+                    view.read_only_here(cx);
                 }
             });
             answer

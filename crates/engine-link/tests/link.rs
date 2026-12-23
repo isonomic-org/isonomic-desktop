@@ -162,8 +162,9 @@ async fn an_older_engine_that_never_answers_is_said() {
     let problems = Problems::default();
     let (_link, launches) = link_beside(&engine, silent, &problems);
     let mut said = problems.watch();
+    // On the first attempt, which the client gives five seconds.
     tokio::time::timeout(
-        Duration::from_secs(20),
+        Duration::from_millis(4500),
         said.wait_for(|said| said.is_some()),
     )
     .await

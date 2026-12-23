@@ -133,8 +133,8 @@ pub enum WalletStatus {
     Declined,
     /// The wallet did not answer in time.
     NoAnswer,
-    /// The address is proved, and could not become the account.
-    Refused,
+    /// The address is proved, and could not become the account: why.
+    Refused(String),
     /// The account is the wallet's address.
     Done(String),
 }

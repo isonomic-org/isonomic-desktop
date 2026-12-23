@@ -48,7 +48,9 @@ fn wallet(name: &str) -> Result<WalletStatus, String> {
         "waiting" => WalletStatus::Waiting,
         "declined" => WalletStatus::Declined,
         "no-answer" => WalletStatus::NoAnswer,
-        "refused" => WalletStatus::Refused,
+        "refused" => {
+            WalletStatus::Refused("This wallet\u{2019}s account is on another computer.".into())
+        }
         "done" => WalletStatus::Done(TEST_WALLET.into()),
         other => return Err(format!("no wallet status {other:?}")),
     })

@@ -9,8 +9,8 @@
 //! (`engine`). The sidebar's map is `nav`, the shared states are
 //! `states`, and each page is built in `pages`.
 
-#[cfg(debug_assertions)]
 pub mod account_engine;
+#[cfg(debug_assertions)]
 pub mod account_fake;
 pub mod account_ops;
 pub mod account_port;

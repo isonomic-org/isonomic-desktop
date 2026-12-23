@@ -25,7 +25,7 @@ use ui::{
 use super::super::account_port::SignInWith;
 use super::super::data::Loaded;
 use super::super::data_account::AccountData;
-use super::super::only_here::Stands;
+use super::super::only_here::{OnlyHere, Stands};
 use super::super::{ids, Settings};
 use super::sign_in;
 
@@ -101,10 +101,11 @@ pub fn open(view: WeakEntity<Settings>, which: Which, window: &mut Window, cx: &
                 .is_some_and(|flow| flow.kit.ready().is_some()),
             Which::Restore => data.restore.as_ref().is_some_and(|flow| flow.busy),
             // What the person agreed to is on its way.
-            Which::Email | Which::Wallet => data
-                .only_here
-                .as_ref()
-                .is_some_and(|only| only.stands == Stands::TurningOff),
+            Which::Email | Which::Wallet => {
+                let turning_off = |only: &OnlyHere| only.stands == Stands::TurningOff;
+                data.only_here.as_ref().is_some_and(turning_off)
+                    || data.email.as_ref().is_some_and(|flow| flow.checking)
+            }
             _ => false,
         };
         let (title, body, footer) = match &showing {

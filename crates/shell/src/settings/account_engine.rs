@@ -31,6 +31,10 @@ use crate::workspace::engine::{connected, said};
 /// address than it was sent to.
 const NO_CODE: &str = "That code has expired. Send a new one.";
 
+/// Said when the engine won't sign out an account's only computer.
+pub const ONLY_COMPUTER: &str =
+    "Signing out isn\u{2019}t available yet on the only computer in an account. Nothing was changed.";
+
 /// A code that was sent: the address, and the challenge it answers.
 struct Sent {
     email: String,
@@ -194,10 +198,14 @@ impl AccountPort for EngineAccounts {
     }
 
     fn changes(&self) -> BoxStream<'static, ()> {
-        let changes = self.client.account().changes();
-        futures::stream::unfold(changes, |mut changes| async move {
-            changes.changed().await.ok()?;
-            Some(((), changes))
+        // "Only this device" turning pauses the account, or wakes it.
+        let seen = (self.client.account().changes(), self.client.remote_state());
+        futures::stream::unfold(seen, |(mut changes, mut remote)| async move {
+            tokio::select! {
+                changed = changes.changed() => changed.ok()?,
+                turned = remote.changed() => turned.ok()?,
+            }
+            Some(((), (changes, remote)))
         })
         .boxed()
     }
@@ -316,7 +324,7 @@ impl AccountPort for EngineAccounts {
                 Err(ClientError::Engine(wire)) => match wire.code {
                     ErrorCode::SignInDeclined => Ok(WalletStatus::Declined),
                     ErrorCode::CodeExpired => Ok(WalletStatus::NoAnswer),
-                    ErrorCode::AccountRefused => Ok(WalletStatus::Refused),
+                    ErrorCode::AccountRefused => Ok(WalletStatus::Refused(wire.message)),
                     _ => Err(ClientError::Engine(wire)),
                 },
                 Err(error) => Err(error),
@@ -329,7 +337,17 @@ impl AccountPort for EngineAccounts {
     }
 
     fn sign_out(&self, delete_data: bool) -> Answer<()> {
-        self.ask(move |_, calls| async move { calls.sign_out(!delete_data).await.map(drop) })
+        let done = self
+            .ask(move |_, calls| async move { Ok(calls.sign_out(!delete_data).await.map(drop)) });
+        Box::pin(async move {
+            match done.await? {
+                // It asks for a recovery kit, which this version leaves out.
+                Err(ClientError::Engine(wire)) if wire.code == ErrorCode::AccountRefused => {
+                    Err(ONLY_COMPUTER.to_owned())
+                }
+                other => other.map_err(said),
+            }
+        })
     }
 
     fn export(&self) -> Answer<String> {

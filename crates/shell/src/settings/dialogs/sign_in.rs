@@ -274,13 +274,16 @@ fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mu
         body = body.child(line(ids::part(&id, "code-error"), why.clone()));
     }
     let footer = DialogFooter::new()
-        .child(closing_button(view, &id))
-        .child(action(
-            &id,
-            "different",
-            "Use a different email",
-            on(view, |v, cx| v.email_back(cx)),
-        ));
+        .child(closing_button(view, &id).disabled(flow.checking))
+        .child(
+            action(
+                &id,
+                "different",
+                "Use a different email",
+                on(view, |v, cx| v.email_back(cx)),
+            )
+            .disabled(flow.checking),
+        );
     (title, body.into_any_element(), footer)
 }
 
@@ -348,13 +351,7 @@ fn wallet(view: &WeakEntity<Settings>, data: &AccountData) -> Shown {
         ),
         WalletStatus::Declined => ("declined", "You declined in your wallet.".into(), again()),
         WalletStatus::NoAnswer => ("no-answer", "No answer from the wallet.".into(), again()),
-        WalletStatus::Refused => (
-            "refused",
-            "Your wallet was proved, but could not become your account. Sign in with email, \
-             then link this wallet."
-                .into(),
-            closing(view, &id),
-        ),
+        WalletStatus::Refused(why) => ("refused", why.clone(), closing(view, &id)),
         WalletStatus::Done(address) => (
             "done",
             format!("You\u{2019}re signed in. Your account is {address}."),
