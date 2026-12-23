@@ -41,9 +41,9 @@ impl CapsuleSettings {
         self.0.wait_written(within)
     }
 
-    /// How many changes `app`'s settings have had since launch.
-    pub fn changes(&self, app: &str) -> u64 {
-        self.0.changes(app)
+    /// How many changes `app`'s setting `key` has had since launch.
+    pub fn changes(&self, app: &str, key: &str) -> u64 {
+        self.0.changes(app, key)
     }
 }
 

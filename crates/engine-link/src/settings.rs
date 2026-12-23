@@ -11,10 +11,12 @@
 //! crash or a power cut leaves the old settings or the new ones, never half
 //! of either.
 //!
-//! A write of the watched app's settings that fails, with no newer change
-//! made since, puts them back as they are on the disk and says so on
+//! A write that fails with an unsaved change to the one watched setting
+//! (the window's own), and no newer change to it made since, puts that
+//! setting back as it is on the disk and says so on
 //! [`FileSettings::failures`], so the window can show the reason and the
-//! old values. Other apps' failed writes are logged. [`FileSettings::wait_written`] waits, for a
+//! old values. Every other setting is left as it is, logged, and tried
+//! again with its app's next change. [`FileSettings::wait_written`] waits, for a
 //! bounded time, until every change so far has been tried: for quitting.
 
 use std::collections::HashMap;
@@ -33,14 +35,15 @@ pub const APPS_DIR: &str = "settings/apps";
 type Values = HashMap<String, Map<String, Value>>;
 
 /// What is kept in memory: each app's settings, and how many changes each
-/// has had since launch.
+/// setting/// has had since launch.
 #[derive(Default)]
 struct Kept {
     values: Values,
-    changes: HashMap<String, u64>,
-    /// The app whose failed writes are put back and said
-    /// ([`FileSettings::failures`]); any other's are only logged.
-    watched: Option<String>,
+    /// Changes to each (app, key) since launch.
+    changes: HashMap<(String, String), u64>,
+    /// The setting whose failed writes are put back and said
+    /// ([`FileSettings::failures`]).
+    watched: Option<(String, String)>,
 }
 
 /// A write that did not reach the disk. The app's settings in memory were
@@ -51,8 +54,8 @@ pub struct WriteFailed {
     /// Why, in the system's words.
     pub reason: String,
     pub restored: Map<String, Value>,
-    /// The app's change count ([`FileSettings::changes`]) when its
-    /// settings were put back: a later count means a newer change has
+    /// The watched setting's change count ([`FileSettings::changes`])
+    /// when it was put back: a later count means a newer change has
     /// been made since, which is saved or fails on its own.
     pub changes: u64,
 }
@@ -119,11 +122,17 @@ fn write(dir: &Path, app: &str, map: &Map<String, Value>) -> io::Result<()> {
     let target = dir.join(&name);
     let temporary = dir.join(format!(".{name}.tmp"));
     let text = serde_json::to_string_pretty(map).map_err(io::Error::other)?;
-    let mut file = std::fs::File::create(&temporary)?;
-    file.write_all(text.as_bytes())?;
-    file.sync_all()?;
-    drop(file);
-    std::fs::rename(&temporary, &target)?;
+    let written = (|| {
+        let mut file = std::fs::File::create(&temporary)?;
+        file.write_all(text.as_bytes())?;
+        file.sync_all()?;
+        drop(file);
+        std::fs::rename(&temporary, &target)
+    })();
+    if let Err(error) = written {
+        let _ = std::fs::remove_file(&temporary);
+        return Err(error);
+    }
     // The new file is in place: a folder that cannot be flushed is said,
     // not counted as a failed save.
     if let Err(error) = sync_dir(dir) {
@@ -158,7 +167,10 @@ fn writer(
     while let Ok(app) = asked.recv() {
         let taken = kept.lock().unwrap();
         let map = taken.values.get(&app).cloned().unwrap_or_default();
-        let changes = taken.changes.get(&app).copied().unwrap_or(0);
+        let watched = taken.watched.clone().filter(|(of, _)| *of == app);
+        let changes = watched
+            .as_ref()
+            .map(|it| taken.changes.get(it).copied().unwrap_or(0));
         drop(taken);
         match write(dir, &app, &map) {
             Ok(()) => {
@@ -166,26 +178,45 @@ fn writer(
             }
             Err(error) => {
                 eprintln!("[isonomic-desktop] app settings for {app} not saved: {error}");
-                let mut kept = kept.lock().unwrap();
-                let newer = kept.changes.get(&app).copied().unwrap_or(0) != changes;
-                if newer || kept.watched.as_deref() != Some(app.as_str()) {
-                    drop(kept);
-                    finished(pending);
-                    continue;
+                if let (Some(watched), Some(changes)) = (watched, changes) {
+                    let restored = on_disk.get(&app).cloned().unwrap_or_default();
+                    if put_back(kept, &watched, changes, &map, &restored) {
+                        let _ = failed.unbounded_send(WriteFailed {
+                            app,
+                            reason: error.to_string(),
+                            restored,
+                            changes,
+                        });
+                    }
                 }
-                let restored = on_disk.get(&app).cloned().unwrap_or_default();
-                kept.values.insert(app.clone(), restored.clone());
-                drop(kept);
-                let _ = failed.unbounded_send(WriteFailed {
-                    app,
-                    reason: error.to_string(),
-                    restored,
-                    changes,
-                });
             }
         }
         finished(pending);
     }
+}
+
+/// Put the setting `watched` back to what the disk holds (`restored`),
+/// when the failed write (`tried`) held an unsaved change to it and it has
+/// had no change since (`changes`). True when it was put back.
+fn put_back(
+    kept: &Mutex<Kept>,
+    watched: &(String, String),
+    changes: u64,
+    tried: &Map<String, Value>,
+    restored: &Map<String, Value>,
+) -> bool {
+    let (app, key) = watched;
+    let mut kept = kept.lock().unwrap();
+    let newer = kept.changes.get(watched).copied().unwrap_or(0) != changes;
+    if newer || tried.get(key) == restored.get(key) {
+        return false;
+    }
+    let values = kept.values.entry(app.clone()).or_default();
+    match restored.get(key) {
+        Some(value) => values.insert(key.clone(), value.clone()),
+        None => values.remove(key),
+    };
+    true
 }
 
 /// One change sent to the writer has been tried.
@@ -221,14 +252,14 @@ impl FileSettings {
         })
     }
 
-    /// The writes of `app`'s settings that failed, from now on, each
-    /// once its settings are put back to what the disk holds. Given once:
-    /// later calls get `None`. Other apps' failed writes are logged and
-    /// their settings left as they are, to be tried again on their next
-    /// change.
-    pub fn failures(&self, app: &str) -> Option<UnboundedReceiver<WriteFailed>> {
+    /// The failed writes of an unsaved change to `app`'s setting `key`,
+    /// from now on, each once that setting is put back to what the disk
+    /// holds. Given once: later calls get `None`. Other failed writes are
+    /// logged and their settings left as they are, to be tried again with
+    /// their app's next change.
+    pub fn failures(&self, app: &str, key: &str) -> Option<UnboundedReceiver<WriteFailed>> {
         let failures = self.failures.lock().unwrap().take()?;
-        self.kept.lock().unwrap().watched = Some(app.to_string());
+        self.kept.lock().unwrap().watched = Some((app.to_string(), key.to_string()));
         Some(failures)
     }
 
@@ -252,13 +283,14 @@ impl FileSettings {
         self.kept.lock().unwrap().values.get(app)?.get(key).cloned()
     }
 
-    /// How many changes `app`'s settings have had since launch.
-    pub fn changes(&self, app: &str) -> u64 {
+    /// How many changes `app`'s setting `key` has had since launch.
+    pub fn changes(&self, app: &str, key: &str) -> u64 {
+        let watched = (app.to_string(), key.to_string());
         self.kept
             .lock()
             .unwrap()
             .changes
-            .get(app)
+            .get(&watched)
             .copied()
             .unwrap_or(0)
     }
@@ -269,7 +301,10 @@ impl FileSettings {
             .entry(app.to_string())
             .or_default()
             .insert(key.to_string(), value);
-        *kept.changes.entry(app.to_string()).or_default() += 1;
+        *kept
+            .changes
+            .entry((app.to_string(), key.to_string()))
+            .or_default() += 1;
         drop(kept);
         self.save(app);
     }
@@ -281,7 +316,10 @@ impl FileSettings {
             None => false,
         };
         if removed {
-            *kept.changes.entry(app.to_string()).or_default() += 1;
+            *kept
+                .changes
+                .entry((app.to_string(), key.to_string()))
+                .or_default() += 1;
         }
         drop(kept);
         if removed {
@@ -350,40 +388,41 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_write_puts_back_what_the_disk_holds_and_says_why() {
+    fn a_failed_write_puts_back_the_watched_setting_and_says_why() {
         let capsule = tempfile::tempdir().unwrap();
         let settings = FileSettings::open(capsule.path()).unwrap();
         let mut failures = settings
-            .failures("com.isonomic.chat")
+            .failures("isonomic", "settings")
             .expect("the failures");
         assert!(
-            settings.failures("com.isonomic.chat").is_none(),
+            settings.failures("isonomic", "settings").is_none(),
             "given once"
         );
-        settings.set("com.isonomic.chat", "model", json!("kept"));
+        settings.set("isonomic", "settings", json!("kept"));
         assert!(settings.wait_written(Duration::from_secs(5)));
 
         // The settings folder becomes a file: the next write fails.
         let dir = capsule.path().join(APPS_DIR);
         std::fs::remove_dir_all(&dir).unwrap();
         std::fs::write(&dir, "in the way").unwrap();
-        settings.set("com.isonomic.chat", "model", json!("lost"));
+        settings.set("isonomic", "settings", json!("lost"));
         assert!(settings.wait_written(Duration::from_secs(5)));
         let failed = futures::executor::block_on(futures::StreamExt::next(&mut failures))
             .expect("a failure");
-        assert_eq!(failed.app, "com.isonomic.chat");
+        assert_eq!(failed.app, "isonomic");
         assert!(!failed.reason.is_empty());
-        assert_eq!(failed.restored.get("model"), Some(&json!("kept")));
-        assert_eq!(failed.changes, settings.changes("com.isonomic.chat"));
+        assert_eq!(failed.restored.get("settings"), Some(&json!("kept")));
+        assert_eq!(failed.changes, settings.changes("isonomic", "settings"));
         assert_eq!(failed.changes, 2);
-        assert_eq!(
-            settings.get("com.isonomic.chat", "model"),
-            Some(json!("kept"))
-        );
+        assert_eq!(settings.get("isonomic", "settings"), Some(json!("kept")));
 
-        // Another app's failed write is not put back nor said.
+        // Another setting of the same app, and another app's, are left as
+        // they are and not said, to be tried again.
+        settings.set("isonomic", "terms", json!("accepted"));
         settings.set("com.isonomic.notes", "font", json!("serif"));
         assert!(settings.wait_written(Duration::from_secs(5)));
+        assert_eq!(settings.get("isonomic", "terms"), Some(json!("accepted")));
+        assert_eq!(settings.get("isonomic", "settings"), Some(json!("kept")));
         assert_eq!(
             settings.get("com.isonomic.notes", "font"),
             Some(json!("serif"))

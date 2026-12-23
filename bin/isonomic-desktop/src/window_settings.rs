@@ -168,7 +168,7 @@ fn ours(
         future::ready((failed.app == APP).then(|| SaveFailed {
             restored: failed.restored.get(KEY).cloned(),
             reason: failed.reason,
-            still_current: Box::new(move || file.changes(APP) == failed.changes),
+            still_current: Box::new(move || file.changes(APP, KEY) == failed.changes),
         }))
     })
 }
@@ -263,7 +263,7 @@ mod tests {
     fn a_failed_save_of_the_window_s_settings_is_passed_on_while_current() {
         let capsule = tempfile::tempdir().unwrap();
         let file = Arc::new(CapsuleSettings(FileSettings::open(capsule.path()).unwrap()));
-        let failures = file.0.failures(APP).expect("the failures");
+        let failures = file.0.failures(APP, KEY).expect("the failures");
         file.set(APP, KEY, json!({ CONFIRM_QUIT: true }));
         assert!(file.wait_written(Duration::from_secs(5)));
         let dir = capsule.path().join(engine_link::settings::APPS_DIR);

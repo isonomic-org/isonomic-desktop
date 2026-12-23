@@ -88,7 +88,9 @@ fn main() {
         eprintln!("[isonomic-desktop] fatal: cannot read app settings: {error}");
         std::process::exit(1);
     });
-    let save_failures = settings.failures(shell::settings::APP);
+    let save_failures = window_settings::offered()
+        .then(|| settings.failures(shell::settings::APP, shell::settings::KEY))
+        .flatten();
     let file_settings = Arc::new(CapsuleSettings(settings));
     let settings: Arc<dyn SettingsStore> = file_settings.clone();
     // The window's own settings, once offered: Quit waits for them.
