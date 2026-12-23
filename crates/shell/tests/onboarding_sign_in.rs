@@ -12,7 +12,7 @@ extern crate ui as gpui;
 use std::sync::Arc;
 
 use shell::onboarding::backend::{Sample, SAMPLE_ID};
-use shell::onboarding::{self, Onboarding};
+use shell::onboarding::{self, Chosen, Onboarding};
 use shell::settings::account_fake::{Scripted, TEST_ADDRESS, TEST_PAGE, TEST_WALLET};
 use ui::test::TestWindowExt as _;
 use ui::{AnyWindowHandle, AppContext as _, Entity, TestAppContext};
@@ -211,7 +211,7 @@ fn a_build_that_cannot_sign_in_offers_staying_local(cx: &mut TestAppContext) {
     let accounts = Arc::new(Scripted::default());
     let run = Run::at_sign_in(Sample::default(), accounts, cx);
     assert!(run.shown(cx, "onboarding-no-sign-in"));
-    assert!(!run.shown(cx, "onboarding-wallet"));
+    run.click(cx, "onboarding-wallet");
     run.click(cx, "onboarding-email");
     assert!(!run.shown(cx, "onboarding-email-address"));
     assert_eq!(cx.opened_url(), None);
@@ -219,4 +219,24 @@ fn a_build_that_cannot_sign_in_offers_staying_local(cx: &mut TestAppContext) {
     run.click(cx, "onboarding-local");
     run.skip(cx);
     assert!(run.shown(cx, "onboarding-created"));
+}
+
+#[ui::test]
+fn a_person_with_an_account_gets_back_in_by_signing_in(cx: &mut TestAppContext) {
+    let accounts = Arc::new(Scripted::default());
+    let backend = Arc::new(Sample::default().with_accounts(accounts));
+    let (_, view) = cx.update(|cx| {
+        ui::init(cx);
+        let options = onboarding::window_options(cx);
+        ui::open_window(options, cx, |_, cx| {
+            cx.new(|cx| Onboarding::over(backend, cx))
+        })
+        .expect("open test window")
+    });
+    view.update(cx, |view, cx| view.skip(cx));
+    // The email or the wallet finds the account: no kit is asked for.
+    view.update(cx, |view, cx| view.choose(Chosen::Recover, cx));
+    cx.run_until_parked();
+    assert!(view.read_with(cx, |view, _| view.recovering().is_none()));
+    assert!(view.read_with(cx, |view, _| view.terms_now().is_some()));
 }

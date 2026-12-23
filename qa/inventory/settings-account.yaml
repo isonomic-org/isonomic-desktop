@@ -17,7 +17,7 @@ screens:
     controls:
       - {id: sign-in, kind: value, status: built, note: "the sign-in card, signed out only"}
       - {id: sign-in.email, kind: pressable, status: built, states: [not-available]}
-      - {id: sign-in.wallet, kind: pressable, status: built, states: [not-available]}
+      - {id: sign-in.wallet, kind: pressable, status: built, states: [not-available, not-yet]}
       - {id: sign-in.note, kind: value, status: built, note: "Sign-in is not available in this build yet"}
       - {id: display-name, kind: field, status: kit}
       - {id: picture.choose, kind: pressable, status: built}
@@ -50,9 +50,9 @@ screens:
       - {id: "{row}.why", kind: value, status: built, note: "why a later or not-available row cannot be used"}
     dialogs:
       - {id: email-dialog, kind: dialog, status: built, states: [address-invalid, code-sent, code-wrong, code-expired, resend-wait, offline, closed-at-code, new-account, joined]}
-      - {id: "email-dialog.{part}", kind: pressable, status: built, note: "continue, cancel, different, code, code-sent, code-error, error, signed-in, save-kit, close, not-available"}
+      - {id: "email-dialog.{part}", kind: pressable, status: built, note: "continue, cancel, different, code, code-sent, code-error, error, signed-in, close, not-available"}
       - {id: wallet-dialog, kind: dialog, status: built, states: [declined, no-answer, refused, done]}
-      - {id: "wallet-dialog.{part}", kind: pressable, status: built, note: "starting, waiting, declined, no-answer, refused, done, failed, again, cancel, save-kit, close"}
+      - {id: "wallet-dialog.{part}", kind: pressable, status: built, note: "starting, waiting, declined, no-answer, refused, done, failed, again, page-again, cancel, close"}
       - {id: kit-dialog, kind: dialog, status: built, states: [words-shown, file-saved, ticked, closed-early, refused, engine-too-old]}
       - {id: "kit-dialog.{part}", kind: pressable, status: built, note: "words, file, file-saved, ticked, done, cancel, leaving, stay, leave, making, refused, saved, no-engine, close"}
       - {id: restore-dialog, kind: dialog, status: built, states: [word-not-on-list, checksum-wrong, not-this-kit, replace-unused, refused]}

@@ -133,7 +133,11 @@ impl Run {
 #[ui::test]
 fn an_email_and_its_code_sign_in_without_leaving_the_window(cx: &mut TestAppContext) {
     let run = Run::over(Scripted::default(), cx);
-    assert!(!run.shown(cx, "onboarding-wallet"));
+    // A wallet can't be connected here, and pressing it does nothing.
+    assert!(run.shown(cx, "onboarding-wallet"));
+    run.click(cx, "onboarding-wallet");
+    assert_eq!(run.made("web_begin Wallet"), 0);
+    assert!(run.shown(cx, "onboarding-email"));
     assert!(run.shown(cx, "onboarding-sign-in-note"));
     run.click(cx, "onboarding-email");
     assert!(run.shown(cx, "onboarding-email-address"));

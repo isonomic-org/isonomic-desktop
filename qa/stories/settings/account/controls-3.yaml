@@ -128,7 +128,7 @@ stories:
   - type: '123456'
   - wait: {until: idle}
   - expect: {text: {target: settings.account.email-dialog.signed-in, contains: You’re signed in. Your account is not on the chain yet.}}
-  - expect: {present: settings.account.email-dialog.save-kit}
+  - expect: {absent: settings.account.email-dialog.save-kit}
   - act: {click: settings.account.email-dialog.close}
   - wait: {until: absent, target: settings.account.email-dialog}
   - expect: {text: {target: settings.account.address, contains: test-account-0001}}
@@ -323,29 +323,6 @@ stories:
   - type: '123456'
   - wait: {until: idle}
   - expect: {present: settings.account.email-dialog.signed-in}
-- id: account.email-dialog.save-kit
-  title: 'Account: dialog part settings.account.email-dialog.save-kit is drawn in its step and named'
-  covers: {'settings.account.email-dialog.{part}': [save-kit]}
-  given: {account: {signed_in: null}}
-  steps:
-  - open: settings/account
-  - act: {click: settings.account.sign-in.email}
-  - wait: {until: present, target: settings.account.email-dialog}
-  - act: {click: {role: TextInput, name: name@example.com}}
-  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
-  - key: cmd-a
-  - type: robin@example.com
-  - wait: {until: idle}
-  - act: {click: settings.account.email-dialog.continue}
-  - wait: {until: idle}
-  - wait: {until: present, target: settings.account.email-dialog.code-sent}
-  - act: {click: settings.account.email-dialog.code}
-  - type: '123456'
-  - wait: {until: idle}
-  - expect: {named: settings.account.email-dialog.save-kit}
-  - act: {click: settings.account.email-dialog.save-kit}
-  - wait: {until: present, target: settings.account.kit-dialog.words}
-  - expect: {absent: settings.account.email-dialog}
 - id: account.email-dialog.close
   title: 'Account: dialog part settings.account.email-dialog.close is drawn in its step and named'
   covers: {'settings.account.email-dialog.{part}': [close]}

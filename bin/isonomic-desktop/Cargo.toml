@@ -16,6 +16,8 @@ example-app = ["dep:hello-app"]
 # Never in a release: the port refuses to compile without debug assertions,
 # which only the `check-build` profile keeps on in an optimised build.
 check-build = ["ui/automation", "dep:image"]
+# The build that signs in against the test engine. Never in a release.
+test-sign-in = ["shell/test-sign-in"]
 
 [dependencies]
 hello-app = { workspace = true, optional = true }
