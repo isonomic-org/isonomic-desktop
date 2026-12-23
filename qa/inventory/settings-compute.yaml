@@ -1,0 +1,54 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Settings, version 1, continued: Compute. This device only, on the calls
+# the engine has (its hardware profile, the installed models, the disk from
+# the system). Live figures, other devices and moving a model wait on the
+# engine's compute calls. The rules are in settings.yaml; the checks read
+# every file as one.
+
+screens:
+  compute:
+    id: settings.compute
+    status: built
+    engine: true
+    rows: own
+    tabs: {hardware: kit, flow: kit, list: kit}
+    states: [view-kept, list-first-when-motion-is-reduced]
+    sections: [devices, this-device, running-here, flow, on-this-device, sharing, inspector]
+    controls:
+      - {id: add-device, kind: pressable, status: built, states: [opens-devices], note: "on Hardware; Flow's empty state has the same action"}
+      - {id: this-device, kind: pressable, status: built, states: [selected]}
+      - {id: this-device.badge, kind: value, status: built}
+      - {id: memory, kind: value, status: built, states: [no-engine, reading, failed]}
+      - {id: disk, kind: value, status: built, states: [reading, unknown]}
+      - {id: gpu, kind: value, status: built, states: [not-available]}
+      - {id: meters, kind: value, status: built, states: [not-available]}
+      - {id: running-here, kind: list, status: built, states: [no-engine, loading, failed], note: "the list's own row while the models are not known"}
+      - {id: running-here.loading, kind: value, status: built}
+      - {id: running-here.error, kind: banner, status: built}
+      - {id: running-here.error.retry, kind: pressable, status: built}
+      - {id: running-here.empty, kind: value, status: built}
+      - {id: "chip.{model}", kind: pressable, status: built, states: [selected], note: "one per installed model: name, size and state"}
+      - {id: sandboxes, kind: value, status: built, states: [not-available]}
+      - {id: flow, kind: list, status: built, states: [empty]}
+      - {id: list.device, kind: value, status: built}
+      - {id: list.memory, kind: value, status: built}
+      - {id: list.disk, kind: value, status: built}
+      - {id: list.gpu, kind: value, status: built, states: [not-available]}
+      - {id: list.meters, kind: value, status: built, states: [not-available]}
+      - {id: list.models, kind: value, status: built, states: [no-engine, reading, failed, none, count]}
+      - {id: "list.model.{model}", kind: value, status: built, note: "one per installed model: size, state and context length"}
+      - {id: list.sandboxes, kind: value, status: built, states: [not-available]}
+      - {id: inspector, kind: value, status: built, states: [this-device, model]}
+      - {id: inspector.devices, kind: value, status: built}
+      - {id: inspector.memory, kind: value, status: built}
+      - {id: inspector.disk, kind: value, status: built}
+      - {id: inspector.gpu, kind: value, status: built, states: [not-available]}
+      - {id: inspector.requests, kind: value, status: built, states: [not-available]}
+      - {id: inspector.size, kind: value, status: built, note: "a model picked"}
+      - {id: inspector.context, kind: value, status: built, note: "a model picked"}
+      - {id: inspector.runs-on, kind: value, status: built, note: "a model picked"}
+      - {id: inspector.switch-model, kind: value, status: built, states: [not-available]}
+      - {id: inspector.move-to, kind: value, status: built, states: [not-available]}
+    later: [keep-free, share-models, battery, host-sandboxes]

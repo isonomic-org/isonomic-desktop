@@ -54,7 +54,7 @@ screens:
       - {id: wallet-dialog, kind: dialog, status: built, states: [declined, no-answer, refused, done]}
       - {id: "wallet-dialog.{part}", kind: pressable, status: built, note: "starting, waiting, declined, no-answer, refused, done, failed, again, cancel, save-kit, close"}
       - {id: kit-dialog, kind: dialog, status: built, states: [words-shown, file-saved, ticked, closed-early, refused, engine-too-old]}
-      - {id: "kit-dialog.{part}", kind: pressable, status: built, note: "words, file, file-saved, ticked, done, cancel, leaving, stay, leave, making, refused, saved, close"}
+      - {id: "kit-dialog.{part}", kind: pressable, status: built, note: "words, file, file-saved, ticked, done, cancel, leaving, stay, leave, making, refused, saved, no-engine, close"}
       - {id: restore-dialog, kind: dialog, status: built, states: [word-not-on-list, checksum-wrong, not-this-kit, replace-unused, refused]}
       - {id: "restore-dialog.{part}", kind: pressable, status: built, note: "file, file-name, problem, replace-unused, refused, restore, cancel, closed, close"}
       - {id: sign-out-dialog, kind: dialog, status: built, states: [keep-data, delete-data, kit-guard]}

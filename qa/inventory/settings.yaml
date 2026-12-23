@@ -20,8 +20,9 @@
 # Keyboard shortcuts and Notifications are in settings-window.yaml, Account
 # and Devices & sync in settings-account.yaml, the screens from Privacy &
 # safety on in settings-system.yaml, and Memory, Skills, Dictionary,
-# Capsule & storage and Backups in settings-data.yaml.
-# crates/shell/tests/settings_inventory.rs reads the five and checks them.
+# Capsule & storage and Backups in settings-data.yaml, and Compute in
+# settings-compute.yaml.
+# crates/shell/tests/settings_inventory.rs reads the six and checks them.
 
 area: settings
 
@@ -154,24 +155,6 @@ screens:
       - {id: hardware, kind: value, status: built}
       - {id: folder, kind: value, status: built, states: [not-available]}
     later: [works-but-slow, import-model-file, inference-api, defaults-per-task, keep-loaded, disk-space]
-
-  compute:
-    id: settings.compute
-    status: built
-    engine: true
-    tabs: {hardware: kit, flow: kit, list: kit}
-    sections: [hardware, flow, list]
-    controls:
-      - {id: this-device, kind: value, states: [selected]}
-      - {id: "chip.{model}", kind: pressable, states: [ready, loading]}
-      - {id: add-device, kind: pressable, states: [opens-devices]}
-      - {id: meters, kind: value, states: [not-available]}
-      - {id: inspector, kind: value}
-      - {id: inspector.switch-model, kind: pressable, states: [not-available]}
-      - {id: inspector.move-to, kind: pressable, states: [not-available]}
-      - {id: flow, kind: list, states: [empty]}
-      - {id: list, kind: list}
-    later: [list-settings-rows, other-devices, moving-a-model]
 
   connectors:
     id: settings.connectors

@@ -242,12 +242,16 @@ impl Settings {
     /// account made on a device, with the kit not saved.
     pub fn kit_guard(&self) -> bool {
         use super::account_port::AccountKind;
-        use super::pages::account::KitRow;
         let Some(account) = self.account.signed_in() else {
             return false;
         };
-        let saved = matches!(&self.kit, Some(KitRow::Known(status)) if status.saved_at.is_some());
-        account.kind == AccountKind::Device && account.computers <= 1 && !saved
+        account.kind == AccountKind::Device && account.computers <= 1 && !self.recovery_kit_saved()
+    }
+
+    /// The engine said this identity's recovery kit is saved.
+    pub fn recovery_kit_saved(&self) -> bool {
+        use super::pages::account::KitRow;
+        matches!(&self.kit, Some(KitRow::Known(status)) if status.saved_at.is_some())
     }
 
     /// Sign out, keeping or deleting this computer's data as chosen. The
