@@ -22,7 +22,7 @@ use isonomic_proto::ErrorCode;
 
 use super::account_port::{
     AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn, SignInWith,
-    WebPage,
+    WalletStatus, WebPage, NOT_YET,
 };
 use super::engine::Answer;
 use crate::workspace::engine::{connected, said};
@@ -42,14 +42,30 @@ struct Sent {
     challenge: String,
 }
 
+#[derive(Default)]
+struct Offers {
+    accounts: AtomicBool,
+    pages: AtomicBool,
+}
+
+/// Whether an answer shows that the engine knows the call; `None` when it
+/// says nothing about that.
+fn knows<T>(answer: &Result<T, ClientError>) -> Option<bool> {
+    match answer {
+        Ok(_) => Some(true),
+        Err(ClientError::Engine(wire)) => Some(wire.code != ErrorCode::UnknownMethod),
+        Err(_) => None,
+    }
+}
+
 /// Accounts, as the engine behind `client` keeps them.
 #[derive(Clone)]
 pub struct EngineAccounts {
     client: Client,
     sent: Arc<Mutex<Option<Sent>>>,
-    /// The engine answered that it has no account calls: it is older than
-    /// this window.
-    missing: Arc<AtomicBool>,
+    /// What the engine answered it can do, once it was asked for the
+    /// account: account calls at all, and signing in on our page.
+    offers: Arc<Offers>,
 }
 
 impl EngineAccounts {
@@ -57,7 +73,7 @@ impl EngineAccounts {
         Self {
             client,
             sent: Arc::default(),
-            missing: Arc::default(),
+            offers: Arc::default(),
         }
     }
 
@@ -71,13 +87,7 @@ impl EngineAccounts {
         Box::pin(async move {
             connected(&this.client).await;
             let calls = this.client.account();
-            let missing = Arc::clone(&this.missing);
-            call(this, calls).await.map_err(|error| {
-                if matches!(&error, ClientError::Engine(e) if e.code == ErrorCode::UnknownMethod) {
-                    missing.store(true, Ordering::Relaxed);
-                }
-                said(error)
-            })
+            call(this, calls).await.map_err(said)
         })
     }
 }
@@ -135,11 +145,50 @@ fn computer(device: wire::Device) -> AccountComputer {
 
 impl AccountPort for EngineAccounts {
     fn available(&self) -> bool {
-        !self.missing.load(Ordering::Relaxed)
+        self.offers.accounts.load(Ordering::Relaxed)
     }
 
+    fn offers_wallet(&self) -> bool {
+        self.available() && self.offers.pages.load(Ordering::Relaxed)
+    }
+
+    fn only_this_device(&self) -> Answer<bool> {
+        let client = self.client.clone();
+        Box::pin(async move {
+            connected(&client).await;
+            client.models().remote().await.map(|on| !on).map_err(said)
+        })
+    }
+
+    fn leave_only_this_device(&self) -> Answer<()> {
+        let client = self.client.clone();
+        Box::pin(async move {
+            connected(&client).await;
+            client.models().set_remote(true).await.map_err(said)
+        })
+    }
+
+    /// Also finds out what this engine can do. An engine older than its
+    /// account calls is one that can't sign in, not a failure.
     fn get(&self) -> Answer<Option<AccountInfo>> {
-        self.ask(|_, calls| async move { read(&calls).await })
+        let this = self.clone();
+        Box::pin(async move {
+            connected(&this.client).await;
+            let calls = this.client.account();
+            let read = read(&calls).await;
+            if let Some(known) = knows(&read) {
+                this.offers.accounts.store(known, Ordering::Relaxed);
+                if !known {
+                    return Err(NOT_YET.to_owned());
+                }
+                // It reads the account and changes nothing, and came with
+                // signing in on our page.
+                if let Some(pages) = knows(&calls.passkey().await) {
+                    this.offers.pages.store(pages, Ordering::Relaxed);
+                }
+            }
+            read.map_err(said)
+        })
     }
 
     fn devices(&self) -> Answer<Vec<AccountComputer>> {
@@ -258,6 +307,30 @@ impl AccountPort for EngineAccounts {
 
     fn email_remove(&self) -> Answer<()> {
         self.ask(|_, calls| async move { calls.email_remove().await.map(drop) })
+    }
+
+    fn wallet_begin(&self) -> Answer<WebPage> {
+        self.web_sign_in_begin(SignInWith::Wallet)
+    }
+
+    /// Waits until the person is done on the page, so it is asked once.
+    fn wallet_status(&self, id: String) -> Answer<WalletStatus> {
+        self.ask(move |_, calls| async move {
+            match calls.sign_in_finish(&id).await {
+                Ok(done) => Ok(WalletStatus::Done(done.account.address)),
+                Err(ClientError::Engine(wire)) => match wire.code {
+                    ErrorCode::SignInDeclined => Ok(WalletStatus::Declined),
+                    ErrorCode::CodeExpired => Ok(WalletStatus::NoAnswer),
+                    ErrorCode::AccountRefused => Ok(WalletStatus::Refused),
+                    _ => Err(ClientError::Engine(wire)),
+                },
+                Err(error) => Err(error),
+            }
+        })
+    }
+
+    fn wallet_cancel(&self, id: String) -> Answer<()> {
+        self.web_cancel(id)
     }
 
     fn sign_out(&self, delete_data: bool) -> Answer<()> {

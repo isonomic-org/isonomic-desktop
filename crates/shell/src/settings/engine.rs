@@ -6,6 +6,8 @@
 //! engine. Only calls the client has are here; what it does not have yet
 //! is drawn "Not available yet" on its page, never guessed at.
 
+use std::sync::Arc;
+
 use futures::future::BoxFuture;
 use futures::stream::BoxStream;
 use isonomic_client::{Client, ConnectionStates, Live};
@@ -17,6 +19,8 @@ use isonomic_proto::providers::{AddProvider, ModelProvider};
 use isonomic_proto::HardwareProfile;
 use tokio::sync::watch;
 
+use super::account_engine::EngineAccounts;
+use super::account_port::{AccountPort, Unavailable};
 use crate::logs::LogSource;
 
 /// An answer that comes later, or the engine's words when it fails.
@@ -36,6 +40,11 @@ pub trait SettingsEngine: LogSource {
     /// services: a watch the client keeps, so a page follows it without
     /// asking.
     fn live(&self) -> watch::Receiver<Live>;
+
+    /// What answers for accounts.
+    fn accounts(&self) -> Arc<dyn AccountPort> {
+        Arc::new(Unavailable)
+    }
 
     /// Whether the recovery kit was saved, and when (`identity.kit_status`).
     fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>>;
@@ -204,6 +213,10 @@ where
 impl SettingsEngine for Client {
     fn live(&self) -> watch::Receiver<Live> {
         Client::live(self)
+    }
+
+    fn accounts(&self) -> Arc<dyn AccountPort> {
+        Arc::new(EngineAccounts::new(self.clone()))
     }
 
     fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {

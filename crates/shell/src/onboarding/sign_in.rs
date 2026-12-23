@@ -297,12 +297,15 @@ impl Onboarding {
     /// This Mac may be signed in already, from an onboarding that was
     /// closed before its end: then the fourth screen says so.
     fn find_account(&mut self, cx: &mut Context<Self>) {
-        if !self.accounts.available() || self.signed_in.is_some() {
+        if self.signed_in.is_some() {
             return;
         }
         let got = self.accounts.get();
         cx.spawn(async move |view, cx| {
-            if let Ok(Some(account)) = got.await {
+            let got = got.await;
+            // Which ways can be offered is known from here on.
+            let _ = view.update(cx, |_, cx| cx.notify());
+            if let Ok(Some(account)) = got {
                 let _ = view.update(cx, |view, cx| {
                     let busy = view.waiting.is_some() || view.staying;
                     if view.choosing() && !busy && view.signed_in.is_none() {

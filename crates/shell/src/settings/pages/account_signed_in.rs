@@ -69,7 +69,7 @@ fn account_rows(account: &AccountInfo) -> Vec<SettingItem> {
     let tone = match chain {
         ChainStatus::OnChain => Tone::Success,
         ChainStatus::ForkFound => Tone::Danger,
-        ChainStatus::NotOnChainYet | ChainStatus::Checking => Tone::Neutral,
+        ChainStatus::NotOnChainYet | ChainStatus::Checking | ChainStatus::Paused => Tone::Neutral,
     };
     let status = SettingItem::new(
         "Status",
