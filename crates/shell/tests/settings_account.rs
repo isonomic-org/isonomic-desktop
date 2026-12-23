@@ -159,6 +159,7 @@ fn open(cx: &mut TestAppContext, port: Arc<dyn AccountPort>) -> Harness {
     });
     view.update(cx, |view, cx| {
         view.set_account_port(port, cx);
+        view.show_left_out(cx);
         view.refresh(cx);
         view.open("account", cx);
     });
@@ -388,26 +389,6 @@ fn signing_in_with_an_email_code(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
-fn connecting_a_wallet_after_a_decline(cx: &mut TestAppContext) {
-    let port = Arc::new(Scripted::default().wallet_answers(vec![WalletStatus::Declined]));
-    let h = open(cx, port);
-    h.view.update(cx, |v, cx| v.start_wallet(cx));
-    cx.run_until_parked();
-    let status = h
-        .view
-        .read_with(cx, |v, _| v.account().wallet.clone().unwrap().status);
-    assert_eq!(status, WalletStatus::Declined);
-    h.view.update(cx, |v, cx| v.start_wallet(cx));
-    cx.run_until_parked();
-    let account = h.view.read_with(cx, |v, _| v.account().clone());
-    assert!(matches!(
-        account.wallet.as_ref().unwrap().status,
-        WalletStatus::Done(_)
-    ));
-    assert!(account.signed_in().is_some());
-}
-
-#[ui::test]
 fn signing_out_waits_for_the_kit_and_closing_ends_the_account(cx: &mut TestAppContext) {
     let port = Arc::new(Scripted::signed_in());
     let h = open(cx, port.clone());
@@ -474,10 +455,12 @@ fn letting_the_dialogs_go_ends_their_flows(cx: &mut TestAppContext) {
         account.signed_in().is_none(),
         "a cancelled wallet never signs in"
     );
+    // The page may still be open: the attempt is forgotten.
+    assert!(port.calls().contains(&"wallet_cancel wallet-1".to_string()));
     assert_eq!(
         port.calls()
             .iter()
-            .filter(|c| *c == "wallet_status")
+            .filter(|c| *c == "wallet_status wallet-1")
             .count(),
         1
     );

@@ -28,7 +28,7 @@ stories:
   title: Tab goes round the two ways to start, and Enter takes the first
   covers: {onboarding-new-account: [focused]}
   tags: [a11y]
-  known: {why: 'Recover existing account cannot be reached with the keyboard', fails: Tab stays on}
+  known: {why: 'Recover existing account cannot be reached with the keyboard', fails: Tab stays on window-backdrop/root/onboarding/onboarding-new-account}
   steps:
   - open: first-use
   - tab_through: {in: onboarding, from: onboarding-new-account}
@@ -76,7 +76,7 @@ stories:
   title: Tab stays on the terms' own buttons, and Enter accepts
   covers: {onboarding-accept: [focused], onboarding-decline: [focused]}
   tags: [a11y]
-  known: {why: 'Tab goes on to the buttons of the step underneath, which are out of sight', fails: Tab leaves it for}
+  known: {why: 'Tab goes on to the buttons of the step underneath, which are out of sight', fails: Tab leaves it for Button None at window-backdrop/root/onboarding/onboarding-new-account}
   steps:
   - open: first-use/terms
   - tab_through: {in: onboarding-terms, from: onboarding-decline}
@@ -89,15 +89,29 @@ stories:
   covers: {onboarding-disclosure: [end]}
   steps:
   - open: first-use/terms
-  - scroll_through: onboarding-disclosure
+  - scroll_through: {in: onboarding-disclosure, moves: true}
+- id: first-use.recover.signs-in
+  title: Where signing in is offered, recovering is signing in, by way of the terms
+  covers: {onboarding-recover-link: [pressed]}
+  steps:
+  - open: first-use
+  - act: {click: onboarding-recover-link}
+  - play_out: null
+  - expect: {present: onboarding-terms, absent: recover}
+  - act: {click: onboarding-accept}
+  - play_out: null
+  - expect: {present: [onboarding-sign-in, onboarding-wallet, onboarding-email]}
+  backend:
+  - call: {name: setup.restore_kit, times: 0}
 - id: first-use.recover
   title: Recovering opens its card, and Back closes it
-  covers: {recover: [open], recover-choose: [rest], recover-words: [empty], recover-count: ['0'], recover-restore: [disabled], recover-back: [pressed]}
+  covers: {recover: [open], recover-choose: [rest], recover-words: [empty], recover-count: ['0'], recover-spends: [known], recover-restore: [disabled], recover-back: [pressed]}
+  given: {account: null}
   steps:
   - open: first-use
   - act: {click: onboarding-recover-link}
   - expect:
-      present: [recover, {text: Recover your account}, {text: 0 of 24 words}]
+      present: [recover, recover-spends, {text: Recover your account}, {text: 0 of 24 words}]
       disabled: recover-restore
       all_named: recover
       no_overlap: recover
@@ -112,6 +126,7 @@ stories:
 - id: first-use.recover.words
   title: The card counts the words, and needs the kit file as well
   covers: {recover-words: [filled], recover-count: [some, '24']}
+  given: {account: null}
   steps:
   - open: first-use
   - act: {click: onboarding-recover-link}
@@ -121,9 +136,9 @@ stories:
   - type: ' delta ember frost grove haven inlet jetty knoll lemon maple north olive plum quartz river stone tulip umber violet willow yarrow'
   - expect: {present: {text: 24 of 24 words}, disabled: recover-restore}
 - id: first-use.recover.whole
-  title: A kit file and its 24 words bring the ID back, and sign-in comes next
-  covers: {recover-choose: [pressed], recover-kit: [chosen], recover-restore: [enabled, pressed]}
-  given: {system: true, files: {kit.json: '{"kit": "made for these stories"}'}}
+  title: A kit file and its 24 words bring the ID back, and the terms come next
+  covers: {recover-choose: [pressed], recover-kit: [chosen], recover-restore: [enabled, pressed], recover-note: [restored], recover-continue: [pressed]}
+  given: {account: null, system: true, files: {kit.json: '{"kit": "made for these stories"}'}}
   steps:
   - open: first-use
   - act: {click: onboarding-recover-link}
@@ -134,13 +149,16 @@ stories:
   - expect: {enabled: recover-restore}
   - act: {click: recover-restore}
   - wait: {until: idle}
-  - expect: {present: recover-note}
+  - expect: {present: recover-note, absent: onboarding-terms}
+  - act: {click: recover-continue}
+  - play_out: null
+  - expect: {present: [onboarding-terms, onboarding-accept], absent: recover}
   backend:
   - call: {name: setup.restore_kit, times: 1}
 - id: first-use.recover.refused
-  title: A kit the engine refuses is said in its words, and can be tried again
+  title: A kit the engine refuses brings up a note, and can be tried again
   covers: {recover-trouble: [refused]}
-  given: {system: true, files: {kit.json: '{"kit": "made for these stories"}'}}
+  given: {account: null, system: true, files: {kit.json: '{"kit": "made for these stories"}'}}
   steps:
   - open: first-use
   - fake: {fail: setup.restore_kit, with: These words are not this kit's.}
@@ -155,9 +173,9 @@ stories:
   backend:
   - call: {name: setup.restore_kit, times: 1}
 - id: first-use.recover.not-a-kit
-  title: A file that is no kit says so, and cancelling the picker changes nothing
+  title: A file that is no kit brings up a note, and cancelling the picker does not
   covers: {recover-kit: [none], recover-trouble: [bad-file]}
-  given: {system: true, files: {empty.json: ''}}
+  given: {account: null, system: true, files: {empty.json: ''}}
   steps:
   - open: first-use
   - act: {click: onboarding-recover-link}

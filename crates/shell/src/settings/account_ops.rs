@@ -23,8 +23,20 @@ impl Settings {
     /// Answer account questions through `port`: the scripted one in tests.
     pub fn set_account_port(&mut self, port: Arc<dyn AccountPort>, cx: &mut Context<Self>) {
         self.account.sign_in = port.available();
+        self.account.by_wallet = port.offers_wallet();
         self.account_port = port;
         self.load_account(cx);
+    }
+
+    /// Draw what this version leaves out: saving and restoring a recovery
+    /// kit, with its hold on signing out, and removing another computer.
+    /// People get back into an account with their email or their wallet.
+    /// The parts are kept working for a later version, and only their
+    /// tests ask for them, the check build through
+    /// `ISONOMIC_SETTINGS_LEFT_OUT`.
+    pub fn show_left_out(&mut self, cx: &mut Context<Self>) {
+        self.left_out = true;
+        cx.notify();
     }
 
     /// What Account and Devices & sync show.
@@ -232,10 +244,9 @@ impl Settings {
             account.restore = None;
         }
         account.email = None;
-        account.wallet = None;
         account.sign_out = None;
         self.email_tick = None;
-        self.wallet_poll = None;
+        self.forget_wallet(cx);
         cx.notify();
     }
 

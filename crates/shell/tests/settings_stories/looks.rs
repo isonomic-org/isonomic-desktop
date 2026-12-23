@@ -127,6 +127,20 @@ pub fn check(run: &mut steps::Run, tree: &Tree, check: &str, with: &Value) -> Re
                     .collect(),
             )
         }
+        // The thing itself and every control in it, top and bottom too: for
+        // what does not scroll, such as a dialog.
+        "whole_in_window" => {
+            let (width, height) = size(run)?;
+            let out = |b: &[f64; 4]| {
+                let beside = b[0] < -0.5 || b[0] + b[2] > width + 0.5;
+                beside || b[1] < -0.5 || b[1] + b[3] > height + 0.5
+            };
+            let within = within?;
+            controls(tree, &within)?;
+            let nodes = tree.nodes(&within).into_iter();
+            let nodes = nodes.filter(|node| node.is("visible") != Some(true) || out(&node.bounds));
+            listed(nodes.map(Node::words).collect())
+        }
         // Text cut off at the side of what it is drawn in. A line that ends
         // in an ellipsis is cut on purpose.
         "no_cut_text" => {

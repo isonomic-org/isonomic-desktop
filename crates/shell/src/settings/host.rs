@@ -6,8 +6,8 @@
 //! tabs until a tab is chosen again. Settings keeps its page while the
 //! window runs, so it opens where it was left.
 //!
-//! The window offers Settings only when it is told to (`offer_settings`):
-//! it stays behind its switch until the engine keeps settings itself.
+//! The window offers Settings once it is told what it is kept in
+//! (`offer_settings`), as the app does at every start.
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -57,6 +57,13 @@ pub struct Slot {
     capsule: Option<std::path::PathBuf>,
     /// Whether the pages stand in the tabs' place.
     pub(crate) shown: bool,
+}
+
+impl Slot {
+    /// Whether the window offers Settings at all.
+    pub(crate) fn offered(&self) -> bool {
+        self.store.is_some()
+    }
 }
 
 impl Shell {
@@ -224,7 +231,7 @@ impl Shell {
     /// been offered.
     pub(crate) fn rail_foot(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let mut foot: Vec<AnyElement> = self.update_button(cx).into_iter().collect();
-        if self.settings.store.is_some() {
+        if self.settings.offered() {
             let gear = Button::new("rail-button-settings")
                 .ghost()
                 .small()

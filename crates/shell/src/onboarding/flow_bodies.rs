@@ -211,41 +211,23 @@ impl Onboarding {
     }
 
     fn finish(&self, cx: &mut Context<Self>) -> AnyElement {
-        let rows: Vec<_> = steps::RESIDENCY
-            .iter()
-            .enumerate()
-            .map(|(index, (name, about, _))| {
-                let row = div()
-                    .w_full()
-                    .py_4()
-                    .flex()
-                    .items_start()
-                    .gap_3()
-                    .border_color(page::hairline())
-                    .child(named(*name, *about).max_w(px(design::SETTING_WIDE)))
-                    .child(div().flex_1())
-                    .child(self.switch(
-                        steps::FINISH,
-                        index,
-                        (
-                            self.residency[index],
-                            index == 0 && self.backend.starts_at_login().is_none(),
-                        ),
-                        cx,
-                    ));
-                if index == 0 {
-                    row
-                } else {
-                    row.border_t_1()
-                }
-            })
-            .collect();
+        let (name, about) = steps::AT_LOGIN;
+        let off = self.backend.starts_at_login().is_none();
+        let row = div()
+            .w_full()
+            .py_4()
+            .flex()
+            .items_start()
+            .gap_3()
+            .child(named(name, about).max_w(px(design::SETTING_WIDE)))
+            .child(div().flex_1())
+            .child(self.switch(steps::FINISH, 0, (self.at_login, off), cx));
         div()
             .w_full()
             .flex()
             .flex_col()
             .gap_5()
-            .child(card().py_1p5().children(rows))
+            .child(card().py_1p5().child(row))
             .child(note("onboarding-finish-note", steps::AFTER))
             .into_any_element()
     }

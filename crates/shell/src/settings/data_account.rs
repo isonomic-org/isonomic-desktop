@@ -11,7 +11,7 @@ use std::time::Instant;
 use isonomic_proto::identity::{Identity, RecoveryKit};
 use isonomic_proto::HardwareProfile;
 
-use super::account_port::{AccountComputer, AccountInfo, EmailSignedIn, WalletStatus};
+use super::account_port::{AccountComputer, AccountInfo, EmailSignedIn, WalletStatus, WebPage};
 use super::data::Loaded;
 
 /// How long before a code can be sent again.
@@ -35,6 +35,8 @@ pub struct AccountData {
     pub computers: Loaded<Vec<AccountComputer>>,
     /// Whether this build can sign in at all.
     pub sign_in: bool,
+    /// Whether it can sign in with a wallet too.
+    pub by_wallet: bool,
     /// An account action under way, by name.
     pub busy: Option<&'static str>,
     /// The last account action that failed, in its own words.
@@ -147,8 +149,8 @@ impl EmailFlow {
 /// Connecting a wallet.
 #[derive(Debug, Clone)]
 pub struct WalletFlow {
-    /// What the wallet scans or opens.
-    pub pairing: Loaded<String>,
+    /// The page in the browser, where the wallet is connected.
+    pub page: Loaded<WebPage>,
     pub status: WalletStatus,
 }
 

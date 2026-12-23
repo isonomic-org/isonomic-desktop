@@ -80,12 +80,13 @@ A target is an id, or a map of `role`, `name`, `text` and `within`. `text` is wh
 | `engine` | `stop`, `start`, or what it holds from now on |
 | `fake` | `hold`, `release`, `fail`, `answer` a call; a download's or a connection's next event. `fail: settings.save` refuses saving the window's own settings, as a full disk would |
 | `pick` | answers the file picker |
+| `forget_url` | puts an empty page in the place of the last one opened, so that opening the same page again is seen |
 | `play_out` | lets first use's motion end, which runs on the system's clock; `resend-wait` ends the wait for another code |
 | `updates` | the state of updates: `{stage, version, problem, click_failed}` |
 | `resize_through` | `{from, to, by, expect}`: resizes the window a little at a time and back, with the checks made at every size |
 | `pass` | lets seconds go by |
 | `restart` | closes the window and opens it on the same settings |
-| `tab_through`, `scroll_through` | goes through all of a page. `tab_through: {in, from}` starts from a control, and Tab may not leave `in` |
+| `tab_through`, `scroll_through` | goes through all of a page. `scroll_through: {in, moves: true}` fails when there is nothing to scroll. `tab_through: {in, from}` starts from a control, and Tab may not leave `in` |
 | `scroll_through: {in, expect}` | the same, with the checks made at every stop; every control has to come into view |
 
 ## A story that does not hold

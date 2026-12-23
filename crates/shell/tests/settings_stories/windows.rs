@@ -89,6 +89,7 @@ impl World {
                     cx.new(|cx| {
                         let mut view = Settings::new(store, engine, cx);
                         view.set_account_port(account, cx);
+                        view.show_left_out(cx);
                         if let Some(login) = login {
                             view.use_login(login, cx);
                         }
@@ -116,7 +117,7 @@ impl World {
         let shortcuts = self.shortcuts();
         let failures = self.store.failures();
         let capsule = self.capsule.path().to_path_buf();
-        let updates = status(&self.fixture["updates"]);
+        let updates = status(&self.fixture["updates"])?;
         let relaunched = Arc::clone(&self.relaunched);
         let cx = self.here()?;
         let tabs = self.tabs.as_ref();
@@ -201,7 +202,7 @@ impl World {
         let View::Window(shell) = &self.opened()?.view else {
             return Err("only the whole window shows updates".into());
         };
-        let (shell, mut next) = (shell.clone(), status(with));
+        let (shell, mut next) = (shell.clone(), status(with)?);
         shell.update(&mut self.here()?, |shell, cx| {
             let now = shell.update_status();
             let failed = with["click_failed"] == true;

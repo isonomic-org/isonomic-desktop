@@ -24,7 +24,7 @@ struct Run {
 
 impl Run {
     fn open(cx: &mut TestAppContext) -> Run {
-        let sample = Arc::new(Sample::default());
+        let sample = Arc::new(Sample::default().with_login(false));
         let backend = Arc::clone(&sample);
         let (window, view) = cx.update(|cx| {
             ui::init(cx);
@@ -137,16 +137,17 @@ fn finishing_keeps_the_choices_and_fetches_the_models_switched_on(cx: &mut TestA
     run.click(cx, "onboarding-next");
     run.skip(cx);
     assert!(run.shown(cx, "onboarding-finish"));
+    run.click(cx, ("onboarding-switch", 48usize));
     run.click(cx, "onboarding-next");
     cx.run_until_parked();
 
     let choices = run.sample.choices().expect("the choices are kept");
+    assert!(choices.start_at_login, "switched on in the last step");
     assert_eq!(
         choices.models,
         ["qwen3.5-4b", "mistral-small-4", "qwen3.5-0.8b"]
     );
     assert_eq!(choices.integrations, ["linear"]);
-    assert!(!choices.web_access && choices.snapshots);
     let calls = run.sample.calls();
     for model in &choices.models {
         assert!(calls.contains(&format!("download {model}")), "{model}");

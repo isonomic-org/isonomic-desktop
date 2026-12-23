@@ -15,7 +15,7 @@ screens:
       - {id: onboarding, kind: screen, status: built, states: [settled, whole-flow]}
       - {id: onboarding-title, kind: value, status: built, states: [known]}
       - {id: onboarding-new-account, kind: pressable, status: built, states: [rest, named, focused]}
-      - {id: onboarding-recover-link, kind: pressable, status: built, states: [rest, named]}
+      - {id: onboarding-recover-link, kind: pressable, status: built, states: [rest, named, pressed]}
       - {id: onboarding-laptop, kind: value, status: built, states: [settled]}
       - {id: onboarding-terms, kind: screen, status: built, states: [open]}
       - {id: onboarding-stepper, kind: value, status: built, states: [step-1, step-2]}
@@ -27,6 +27,9 @@ screens:
       - {id: recover-words, kind: field, status: built, states: [empty, filled]}
       - {id: recover-count, kind: value, status: built, states: ['0', some, '24']}
       - {id: recover-restore, kind: pressable, status: built, states: [disabled, enabled, pressed]}
+      - {id: recover-note, kind: value, status: built, states: [restored]}
+      - {id: recover-spends, kind: value, status: built, states: [known]}
+      - {id: recover-continue, kind: pressable, status: built, states: [pressed]}
       - {id: recover-back, kind: pressable, status: built, states: [pressed]}
       - {id: recover-kit, kind: value, status: built, states: [chosen, none]}
       - {id: recover-trouble, kind: banner, status: built, states: [refused, bad-file]}
@@ -34,7 +37,7 @@ screens:
     controls:
       - {id: onboarding-sign-in, kind: screen, status: built, states: [open]}
       - {id: onboarding-ways, kind: value, status: built, states: [wallet-and-email, email-only, local-only, refused, unread]}
-      - {id: onboarding-wallet, kind: pressable, status: built, states: [rest, focused, absent, pressed]}
+      - {id: onboarding-wallet, kind: pressable, status: built, states: [rest, focused, disabled, pressed]}
       - {id: onboarding-email, kind: pressable, status: built, states: [rest, focused, pressed]}
       - {id: onboarding-local, kind: pressable, status: built, states: [rest, focused, after-trouble, disabled, pressed, refused]}
       - {id: onboarding-sign-in-note, kind: banner, status: built, states: [known]}
@@ -70,9 +73,7 @@ screens:
       - {id: onboarding-tabs-1, kind: choice, status: built, states: [first]}
       - {id: onboarding-list-2, kind: list, status: built, states: [many]}
       - {id: onboarding-finish, kind: screen, status: built, states: [open]}
-      - {id: onboarding-switch-48, kind: switch, status: built, states: ['off', 'on', named]}
-      - {id: onboarding-switch-49, kind: switch, status: built, states: ['off', 'on', named]}
-      - {id: onboarding-switch-50, kind: switch, status: built, states: ['on', 'off', named]}
+      - {id: onboarding-switch-48, kind: switch, status: built, states: ['off', 'on', named, not-available]}
       - {id: onboarding-setting-up, kind: screen, status: built, states: [downloading, failed, choices-refused]}
       - {id: onboarding-leave-downloading, kind: pressable, status: built, states: [rest, pressed]}
       - {id: home, kind: screen, status: built, states: [first-seen, healthy, light, dark, resized]}

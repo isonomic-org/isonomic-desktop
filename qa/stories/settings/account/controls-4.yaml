@@ -97,7 +97,7 @@ stories:
   - open: settings/account
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog}
-  - expect: {text: {target: settings.account.wallet-dialog.waiting, contains: test-wallet-pairing}}
+  - expect: {text: {target: settings.account.wallet-dialog.waiting, contains: Connect your wallet in your browser.}}
 - id: account.wallet-dialog.declined
   title: 'Account: dialog part settings.account.wallet-dialog.declined is drawn in its step'
   covers: {'settings.account.wallet-dialog.{part}': [declined]}
@@ -174,17 +174,7 @@ stories:
   - pass: 5
   backend:
   - call: {name: account.wallet_status, times: 1}
-- id: account.wallet-dialog.save-kit
-  title: 'Account: dialog part settings.account.wallet-dialog.save-kit is drawn in its step and named'
-  covers: {'settings.account.wallet-dialog.{part}': [save-kit]}
-  given: {account: {signed_in: null}}
-  steps:
-  - open: settings/account
-  - act: {click: settings.account.sign-in.wallet}
-  - wait: {until: present, target: settings.account.wallet-dialog}
-  - expect: {named: settings.account.wallet-dialog.save-kit}
-  - act: {click: settings.account.wallet-dialog.save-kit}
-  - wait: {until: present, target: settings.account.kit-dialog.words}
+  - call: {name: account.wallet_cancel, times: 1}
 - id: account.wallet-dialog.close
   title: 'Account: dialog part settings.account.wallet-dialog.close is drawn in its step and named'
   covers: {'settings.account.wallet-dialog.{part}': [close]}
@@ -341,3 +331,26 @@ stories:
   - pick: {save: again.json}
   - wait: {until: idle}
   - expect: {present: settings.account.kit-dialog.file-saved}
+- id: account.wallet-dialog.page-again
+  title: 'Account: dialog part settings.account.wallet-dialog.page-again is drawn in its step and named'
+  covers: {'settings.account.wallet-dialog.{part}': [page-again]}
+  given: {account: {signed_in: null, wallet: [waiting, waiting, waiting, waiting, waiting, waiting, waiting, waiting, waiting]}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.wallet}
+  - wait: {until: present, target: settings.account.wallet-dialog.waiting}
+  - expect: {text: {target: settings.account.wallet-dialog.waiting, contains: Check that the page shows TEST-CODE.}}
+  - expect: {named: settings.account.wallet-dialog.page-again}
+  - act: {click: settings.account.wallet-dialog.page-again}
+  - expect: {present: settings.account.wallet-dialog.waiting}
+- id: account.sign-in.wallet@not-yet
+  title: 'Account: settings.account.sign-in.wallet in state "not-yet"'
+  covers: {settings.account.sign-in.wallet: [not-yet]}
+  given: {account: {signed_in: null, wallet: none}}
+  steps:
+  - open: settings/account
+  - expect: {enabled: settings.account.sign-in.email, disabled: settings.account.sign-in.wallet}
+  - expect: {text: {target: settings.account.sign-in.note, contains: Connecting a wallet is not available yet. Use your email for now.}}
+  - act: {click: settings.account.sign-in.wallet}
+  - wait: {until: idle}
+  - expect: {absent: settings.account.wallet-dialog}

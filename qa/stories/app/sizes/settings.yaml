@@ -170,7 +170,7 @@ stories:
   title: 'privacy: the whole page fits and reads at every size'
   sizes: all
   covers: {settings.privacy: [every-size]}
-  known_at: {w2: {why: 'At 900 by 700 the choice for problem reports runs out of the window at the right', fails: 'stop 1: inside_the_window: '}}
+  known_at: {w2: {why: 'At 900 by 700 the choice for problem reports runs out of the window at the right', fails: 'stop 1: inside_the_window: 2: Tab Some("Send automatically")'}}
   tags: [visual]
   steps:
   - open: settings/privacy
@@ -209,7 +209,7 @@ stories:
       from: [1440, 900]
       to: [720, 600]
       by: 20
-      expect: {present: settings.dictionary.entry-dialog.save, inside_the_window: settings.dictionary.entry-dialog, no_overlap: settings.dictionary.entry-dialog, no_cut_text: settings.dictionary.entry-dialog}
+      expect: {present: settings.dictionary.entry-dialog.save, whole_in_window: settings.dictionary.entry-dialog, no_overlap: settings.dictionary.entry-dialog, no_cut_text: settings.dictionary.entry-dialog}
 - id: sizes.sweep.home
   title: Resized from wide to the smallest and back, Home stays whole
   covers: {home: [resized]}

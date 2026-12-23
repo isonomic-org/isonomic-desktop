@@ -76,6 +76,8 @@ pub struct PageInputs {
     /// The recovery kit's row, once the engine is asked; `None` when
     /// Settings has no engine to ask.
     pub kit: Option<KitRow>,
+    /// Draw what this version leaves out (`Settings::show_left_out`).
+    pub left_out: bool,
     /// Actions on the engine under way, and how the last ones went.
     pub ops: EngineOps,
     /// Starting at login; `None` when this copy has no login item.

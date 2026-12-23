@@ -17,13 +17,16 @@ stories:
   - act: {click: onboarding-copy}
   - expect: {clipboard: {contains: 'isonomic:'}, present: {text: Copied}}
 - id: steps.id.back
-  title: Previous step from the ID goes back to the three ways, and on again without a second ID
+  title: Previous step from the ID goes back to the three ways, and staying local shows the same ID again
   covers: {onboarding-back: [pressed]}
   steps:
   - open: first-use/id
   - act: {click: onboarding-back}
   - play_out: null
   - expect: {present: onboarding-sign-in, absent: onboarding-created}
+  - act: {click: onboarding-local}
+  - play_out: null
+  - expect: {present: [onboarding-created, {text: 'isonomic:7Q4K-M2XD-9PLV'}]}
 - id: steps.models
   title: The models that suit this computer are on, and the choice is the person's
   covers: {onboarding-models: [listed], onboarding-switch-16: ['on'], onboarding-switch-17: ['off'], onboarding-learn-64: [rest], onboarding-tabs-0: [first], onboarding-list-1: [many]}
@@ -45,7 +48,7 @@ stories:
   title: Each model's switch says which model it is for
   covers: {onboarding-switch-16: [named], onboarding-learn-64: [named]}
   tags: [a11y]
-  known: {why: 'The switches and links in the list of models have no name for a screen reader', fails: 'all_named: '}
+  known: {why: 'The switches and links in the list of models have no name for a screen reader', fails: 'all_named: 16: Switch None'}
   steps:
   - open: first-use/models
   - expect: {all_named: onboarding-models}
@@ -56,7 +59,7 @@ stories:
   - open: first-use/models
   - act: {click: {role: TextInput, name: Search}}
   - type: zzzz
-  - expect: {absent: [onboarding-switch-16, onboarding-switch-17]}
+  - expect: {absent: [onboarding-switch-16, onboarding-switch-17], present: {text: Nothing matches “zzzz”.}}
   - key: [backspace, backspace, backspace, backspace]
   - expect: {present: onboarding-switch-16}
 - id: steps.models.tabs
@@ -101,7 +104,7 @@ stories:
   title: Tab stays on the models' step
   covers: {onboarding-switch-16: [focused]}
   tags: [a11y]
-  known: {why: 'Tab goes on to the buttons of the steps underneath, which are out of sight', fails: Tab leaves it for}
+  known: {why: 'Tab goes on to the buttons of the steps underneath, which are out of sight', fails: Tab leaves it for Button None at window-backdrop/root/onboarding/onboarding-new-account}
   steps:
   - open: first-use/models
   - tab_through: {in: onboarding-models, from: {role: TextInput, name: Search}}
@@ -115,12 +118,15 @@ stories:
       inside_the_window: onboarding-links
       no_cut_text: onboarding-links
       contrast: onboarding-links
-  - scroll_through: onboarding-list-2
+  - scroll_through: {in: onboarding-list-2, moves: true}
+  backend:
+  - call: {name: setup.connect, times: 0}
+  - call: {name: setup.sign_in, times: 0}
 - id: steps.integrations.names
   title: Each Connect says what it connects
   covers: {onboarding-connect-0: [named]}
   tags: [a11y]
-  known: {why: 'Every button in the list of integrations is called Connect, and the links have no name', fails: 'all_named: '}
+  known: {why: 'Every button in the list of integrations is called Connect, and the links have no name', fails: 'all_named: 36: Link None'}
   steps:
   - open: first-use/integrations
   - expect: {all_named: onboarding-links}
@@ -131,31 +137,40 @@ stories:
   - open: first-use/integrations
   - act: {click: {role: TextInput, name: Search}}
   - type: zzzz
-  - expect: {absent: onboarding-connect-0}
+  - expect: {absent: onboarding-connect-0, present: {text: Nothing matches “zzzz”.}}
 - id: steps.finish
-  title: The last step's three switches, and what they are handed over as
-  covers: {onboarding-finish: [open], onboarding-switch-48: ['off', 'on'], onboarding-switch-49: ['off', 'on'], onboarding-switch-50: ['on', 'off']}
+  title: The last step's one switch, and what it is handed over as
+  covers: {onboarding-finish: [open], onboarding-switch-48: ['off', 'on']}
   steps:
   - open: first-use/finish
   - expect:
-      'off': [onboarding-switch-48, onboarding-switch-49]
-      'on': onboarding-switch-50
+      'off': onboarding-switch-48
       no_overlap: onboarding-finish
       no_cut_text: onboarding-finish
       contrast: onboarding-finish
   - act: {click: onboarding-switch-48}
-  - act: {click: onboarding-switch-49}
-  - act: {click: onboarding-switch-50}
-  - expect: {'on': [onboarding-switch-48, onboarding-switch-49], 'off': onboarding-switch-50}
+  - expect: {'on': onboarding-switch-48}
   - act: {click: onboarding-next}
   - expect: {present: onboarding-setting-up}
   backend:
-  - call: {name: setup.finish, with: {start_at_login: true, web_access: true, snapshots: false}, times: 1}
+  - call: {name: setup.finish, with: {start_at_login: true}, times: 1}
+- id: steps.finish.not-available
+  title: Where starting at login can't be set the switch is off and stays off
+  covers: {onboarding-switch-48: [not-available]}
+  given: {first_use: {login: none}}
+  steps:
+  - open: first-use/finish
+  - expect: {disabled: onboarding-switch-48, 'off': onboarding-switch-48}
+  - act: {click: onboarding-switch-48}
+  - expect: {'off': onboarding-switch-48}
+  - act: {click: onboarding-next}
+  backend:
+  - call: {name: setup.finish, with: {start_at_login: false}, times: 1}
 - id: steps.finish.names
-  title: Each switch says what it turns on
-  covers: {onboarding-switch-48: [named], onboarding-switch-49: [named], onboarding-switch-50: [named]}
+  title: The switch says what it turns on
+  covers: {onboarding-switch-48: [named]}
   tags: [a11y]
-  known: {why: 'The three switches of the last step have no name for a screen reader', fails: 'all_named: 3: Switch None'}
+  known: {why: 'The switch of the last step has no name for a screen reader', fails: 'all_named: 1: Switch None'}
   steps:
   - open: first-use/finish
   - expect: {all_named: onboarding-finish}
@@ -167,7 +182,7 @@ stories:
   - fake: {hold: setup.download}
   - act: {click: onboarding-next}
   - wait: {until: idle}
-  - expect: {present: [onboarding-setting-up, onboarding-leave-downloading], no_cut_text: onboarding-setting-up}
+  - expect: {present: [onboarding-setting-up, onboarding-leave-downloading, {text: 1.0 GB of 2.0 GB}], no_cut_text: onboarding-setting-up}
   - act: {click: onboarding-leave-downloading}
   - play_out: null
   - open: home
@@ -181,6 +196,8 @@ stories:
   - open: first-use/finish
   - fake: {fail: setup.download, with: There is no room on the disk.}
   - act: {click: onboarding-next}
+  - wait: {until: idle}
+  - expect: {present: {text: 'wasn’t downloaded: There is no room on the disk.'}, call: {name: setup.download, least: 1}}
   - pass: 6
   - play_out: null
   - open: home
@@ -194,6 +211,7 @@ stories:
   - fake: {fail: setup.finish, with: The engine did not answer.}
   - act: {click: onboarding-next}
   - pass: 6
+  - expect: {call: {name: setup.finish, times: 1}}
   - play_out: null
   - open: home
   - expect: {present: [rail, home]}

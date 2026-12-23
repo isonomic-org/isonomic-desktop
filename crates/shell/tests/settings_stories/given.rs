@@ -26,18 +26,19 @@ pub fn text(value: &Value) -> String {
 }
 
 /// The state of updates as a fixture or a step writes it.
-pub fn status(has: &Value) -> UpdateStatus {
-    UpdateStatus {
+pub fn status(has: &Value) -> Result<UpdateStatus, String> {
+    Ok(UpdateStatus {
         stage: match has["stage"].as_str() {
             Some("available") => UpdateStage::Available,
             Some("ready") => UpdateStage::Ready,
             Some("relaunching") => UpdateStage::Relaunching,
-            _ => UpdateStage::None,
+            None | Some("none") => UpdateStage::None,
+            Some(odd) => return Err(format!("an update has no stage {odd:?}")),
         },
         version: text(&has["version"]),
         problem: has["problem"].as_str().map(str::to_string),
         ..UpdateStatus::default()
-    }
+    })
 }
 
 impl World {
@@ -66,7 +67,7 @@ impl World {
         let (pressed, relaunched) = (Arc::clone(&self.pressed), Arc::clone(&self.relaunched));
         AboutInputs {
             updates_on: has.is_object(),
-            status: status(has),
+            status: status(has).expect("a stage an update can be at"),
             relaunch: Some(Rc::new(move |_, _| {
                 relaunched.fetch_add(1, Ordering::Relaxed);
             })),

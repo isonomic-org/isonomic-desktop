@@ -32,14 +32,21 @@ const SHORT: Memory = Memory::Short {
 pub struct FirstUse {
     pub script: Script,
     samples: Arc<Sample>,
+    login: Option<bool>,
     accounts: Arc<dyn AccountPort>,
 }
 
 impl FirstUse {
     /// As a fixture's `first_use` writes it: `memory` is `enough` or
-    /// `short`, a computer with too little for any model.
+    /// `short`, a computer with too little for any model; `login` is
+    /// `none` where starting at login can't be set.
     pub fn new(has: &Value, accounts: Option<Arc<Account>>) -> Result<Arc<Self>, String> {
-        only(has, "first_use", &["memory"])?;
+        only(has, "first_use", &["memory", "login"])?;
+        let login = match has["login"].as_str() {
+            None if has["login"].is_null() => Some(false),
+            Some("none") => None,
+            _ => return Err(format!("no login {}", has["login"])),
+        };
         let samples = Arc::new(Sample::default());
         match has["memory"].as_str() {
             None | Some("enough") => {}
@@ -49,6 +56,7 @@ impl FirstUse {
         Ok(Arc::new(Self {
             script: Script::default(),
             samples,
+            login,
             accounts: match accounts {
                 Some(accounts) => accounts,
                 None => Arc::new(Unavailable),
@@ -89,7 +97,7 @@ impl Backend for FirstUse {
     }
 
     fn starts_at_login(&self) -> Option<bool> {
-        Some(false)
+        self.login
     }
 
     fn finish(&self, choices: Choices) -> Answer<()> {

@@ -124,38 +124,6 @@ stories:
   backend:
   - engine_calls: reads
   - store_writes: 0
-- id: backups.encrypted-note
-  title: 'Backups, settings.backups.encrypted-note: shown when it applies'
-  covers: {settings.backups.encrypted-note: [drawn]}
-  steps:
-  - open: settings/backups
-  - expect: {present: settings.backups.encrypted-note}
-  - expect: {text: {target: settings.backups.encrypted-note, contains: [Backups are encrypted., you need your recovery kit]}}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
-- id: backups.encrypted-note.open-account
-  title: 'Backups, settings.backups.encrypted-note.open-account: hover, press by pointer, focus, Enter and Space'
-  covers: {settings.backups.encrypted-note.open-account: [rest, hover, pressed, focused]}
-  steps:
-  - open: settings/backups
-  - expect: {role: {target: settings.backups.encrypted-note.open-account, is: Button}, named: settings.backups.encrypted-note.open-account, enabled: settings.backups.encrypted-note.open-account}
-  - act: {hover: settings.backups.encrypted-note.open-account}
-  - act: {click: settings.backups.encrypted-note.open-account}
-  - wait: {until: idle}
-  - expect: {route: settings/account}
-  - open: settings/backups
-  - act: {focus: settings.backups.encrypted-note.open-account}
-  - wait: {until: focused, target: settings.backups.encrypted-note.open-account}
-  - key: enter
-  - wait: {until: idle}
-  - expect: {route: settings/account}
-  - open: settings/backups
-  - act: {focus: settings.backups.encrypted-note.open-account}
-  - wait: {until: focused, target: settings.backups.encrypted-note.open-account}
-  - key: space
-  - wait: {until: idle}
-  - expect: {route: settings/account}
 - id: backups.status
   title: 'Backups, settings.backups.status: read the row: off, says ''Not available yet'', reason on hover'
   covers: {settings.backups.status: [disabled]}

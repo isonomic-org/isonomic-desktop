@@ -1,8 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What the window does with its own settings, while Settings is behind
-//! its switch (`ISONOMIC_SETTINGS`): Settings offered on the rail with the
+//! What the window does with its own settings: Settings offered on the rail with the
 //! engine, the login item and the acknowledgements; the look applied and
 //! following the system; closing the window and quitting as General says;
 //! the menu bar icon as General says, from the next start.
@@ -34,21 +33,12 @@ use shell::settings::pages::general::{
 };
 use shell::settings::{APP, KEY};
 use shell::Shell;
-use ui::{AnyWindowHandle, App, Context, Entity, Task, Window};
+use ui::{Action, AnyWindowHandle, App, Context, Entity, Task, Window};
 
 use crate::parts::{AtLogin, CapsuleSettings};
 
-/// Whether Settings is offered in this run.
-pub fn offered() -> bool {
-    std::env::var_os("ISONOMIC_SETTINGS").is_some()
-}
-
-/// The switch `field` as kept, or `default`. Always `default` while
-/// Settings is not offered: nothing could have changed it.
+/// The switch `field` as kept, or `default`.
 pub fn flag(store: &dyn SettingsStore, field: &str, default: bool) -> bool {
-    if !offered() {
-        return default;
-    }
     store
         .get(APP, KEY)
         .and_then(|kept| kept.get(field).and_then(serde_json::Value::as_bool))
@@ -85,7 +75,7 @@ pub fn offer(
     if let Some(agent) = agent {
         shell.offer_settings_login(Arc::new(AtLogin(agent)) as Arc<dyn LoginToggle>);
     }
-    shell.offer_acknowledgements(|_, cx| cx.dispatch_action(&crate::Acknowledgements));
+    shell.offer_acknowledgements(|_, cx| dispatch(&crate::Acknowledgements, cx));
     // "Match system" follows the system's mode for the life of the window.
     ui::appearance::follow_system(window).detach();
 }
@@ -106,18 +96,26 @@ pub fn quit(
         quit(cx);
         return;
     };
+    ask_to_quit(target, quit, cx);
+}
+
+/// Show the window and ask in it, and `quit` on yes.
+pub fn ask_to_quit(target: AnyWindowHandle, quit: impl Fn(&mut App) + 'static, cx: &mut App) {
     shell::lifecycle::show(cx);
     let quit = Rc::new(quit);
-    let _ = target.update(cx, |_, window, cx| {
-        confirm::open(
-            "quit-confirm".into(),
-            "Quit Isonomic?",
-            "Apps and tasks stop until you open Isonomic again.",
-            "Quit",
-            Rc::new(move |_, cx| quit(cx)),
-            window,
-            cx,
-        )
+    // A key or a command still holds the window while it is served.
+    cx.defer(move |cx| {
+        let _ = target.update(cx, |_, window, cx| {
+            confirm::open(
+                "quit-confirm".into(),
+                "Quit Isonomic?",
+                "Apps and tasks stop until you open Isonomic again.",
+                "Quit",
+                Rc::new(move |_, cx| quit(cx)),
+                window,
+                cx,
+            )
+        });
     });
 }
 
@@ -125,13 +123,25 @@ pub fn quit(
 /// quits otherwise.
 pub fn on_close(store: Arc<dyn SettingsStore>, window: &mut Window, cx: &mut App) {
     window.on_window_should_close(cx, move |_, cx| {
-        if flag(store.as_ref(), KEEP_RUNNING, KEEP_RUNNING_DEFAULT) {
-            cx.hide();
-        } else {
-            cx.dispatch_action(&crate::Quit);
-        }
+        closed(flag(store.as_ref(), KEEP_RUNNING, KEEP_RUNNING_DEFAULT), cx);
         false
     });
+}
+
+/// The window's close button was pressed.
+pub fn closed(keep_running: bool, cx: &mut App) {
+    if keep_running {
+        cx.hide();
+    } else {
+        dispatch(&crate::Quit, cx);
+    }
+}
+
+/// Dispatch `action` once this update is over: an action goes through the
+/// window, which a click or a close in it still holds.
+fn dispatch(action: &dyn Action, cx: &mut App) {
+    let action = action.boxed_clone();
+    cx.defer(move |cx| cx.dispatch_action(action.as_ref()));
 }
 
 /// The window's own settings once Settings is offered: every quit waits
