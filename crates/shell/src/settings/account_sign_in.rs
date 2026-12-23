@@ -10,7 +10,7 @@
 
 use std::time::Instant;
 
-use ui::{Context, PathPromptOptions};
+use ui::{AppContext as _, Context, PathPromptOptions};
 
 use super::account_port::WalletStatus;
 use super::data::Loaded;
@@ -162,27 +162,35 @@ impl Settings {
         .detach();
     }
 
-    /// "Connect a wallet": what the wallet opens, then its answers.
+    /// "Connect a wallet": our page in the browser, then its answers.
     pub fn start_wallet(&mut self, cx: &mut Context<Self>) {
-        if !self.account.sign_in {
+        if !self.account.sign_in || !self.account.by_wallet {
             return;
         }
+        self.forget_wallet(cx);
         self.account.wallet = Some(WalletFlow {
-            pairing: Loaded::Waiting,
+            page: Loaded::Waiting,
             status: WalletStatus::Waiting,
         });
         cx.notify();
         let begun = self.account_port.wallet_begin();
         self.wallet_poll = Some(cx.spawn(async move |view, cx| {
-            let begun = begun.await;
-            let ok = begun.is_ok();
-            let _ = view.update(cx, |view, cx| {
-                if let Some(flow) = &mut view.account.wallet {
-                    flow.pairing = Loaded::from(begun);
-                    cx.notify();
-                }
+            let begun = begun.await.and_then(|page| match page.is_secure() {
+                true => Ok(page),
+                false => Err(super::account_port::BAD_PAGE.to_owned()),
             });
-            if !ok {
+            let open = view.update(cx, |view, cx| {
+                let Some(flow) = &mut view.account.wallet else {
+                    return false;
+                };
+                if let Ok(page) = &begun {
+                    cx.open_url(&page.url);
+                }
+                flow.page = Loaded::from(begun);
+                cx.notify();
+                flow.page.ready().is_some()
+            });
+            if !matches!(open, Ok(true)) {
                 return;
             }
             loop {
@@ -196,10 +204,10 @@ impl Settings {
                     };
                     match status {
                         Ok(status) => flow.status = status,
-                        Err(why) => flow.pairing = Loaded::Failed(why),
+                        Err(why) => flow.page = Loaded::Failed(why),
                     }
                     let waiting =
-                        flow.status == WalletStatus::Waiting && flow.pairing.ready().is_some();
+                        flow.status == WalletStatus::Waiting && flow.page.ready().is_some();
                     if matches!(flow.status, WalletStatus::Done(_)) {
                         view.load_account(cx);
                     }
@@ -215,9 +223,34 @@ impl Settings {
     }
 
     pub fn close_wallet(&mut self, cx: &mut Context<Self>) {
-        self.account.wallet = None;
-        self.wallet_poll = None;
+        self.forget_wallet(cx);
         cx.notify();
+    }
+
+    /// "Open the page again": the browser's tab was closed, say.
+    pub fn open_wallet_page(&mut self, cx: &mut Context<Self>) {
+        let flow = self.account.wallet.as_ref();
+        if let Some(page) = flow.and_then(|flow| flow.page.ready()) {
+            cx.open_url(&page.url);
+        }
+    }
+
+    /// Stop waiting for a wallet. One still being connected is cancelled,
+    /// so finishing it later in the browser signs nothing in.
+    pub(super) fn forget_wallet(&mut self, cx: &mut Context<Self>) {
+        self.wallet_poll = None;
+        let Some(flow) = self.account.wallet.take() else {
+            return;
+        };
+        if flow.status == WalletStatus::Waiting {
+            let cancelled = self.account_port.wallet_cancel();
+            cx.background_spawn(async move {
+                if let Err(why) = cancelled.await {
+                    reports::log::line(&format!("settings: wallet not cancelled: {why}"));
+                }
+            })
+            .detach();
+        }
     }
 
     /// "Sign out on this computer".

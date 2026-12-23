@@ -13,7 +13,7 @@ use shell::menubar::LoginToggle;
 use shell::settings::account_fake::{Scripted, TEST_WALLET};
 use shell::settings::account_port::{
     AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn,
-    WalletStatus,
+    WalletStatus, WebPage,
 };
 use shell::settings::engine::Answer;
 
@@ -53,7 +53,7 @@ fn wallet(name: &str) -> Result<WalletStatus, String> {
 impl Account {
     /// The service as a fixture's `account` writes it: `signed_in` is
     /// `email`, `wallet` or absent, with `chain`, `wallet` (the answers a
-    /// wallet gives), `computers`, and `linked_wallet` for an email account
+    /// wallet gives, or `none` where no wallet is offered), `computers`, and `linked_wallet` for an email account
     /// that a wallet also signs in to.
     pub fn new(has: &Value) -> Result<Arc<Self>, String> {
         let known = ["signed_in", "chain", "wallet", "computers", "linked_wallet"];
@@ -87,7 +87,10 @@ impl Account {
         });
         Ok(Arc::new(Self {
             script: Script::default(),
-            inner: Arc::new(inner.wallet_answers(answers)),
+            inner: Arc::new(match has["wallet"].as_str() {
+                Some("none") => inner.without_wallet(),
+                _ => inner.wallet_answers(answers),
+            }),
             computers: Mutex::new(computers),
             linked: Mutex::new(has["linked_wallet"].as_str().map(str::to_string)),
         }))
@@ -111,6 +114,10 @@ impl Account {
 impl AccountPort for Account {
     fn available(&self) -> bool {
         true
+    }
+
+    fn offers_wallet(&self) -> bool {
+        self.inner.offers_wallet()
     }
 
     fn get(&self) -> Answer<Option<AccountInfo>> {
@@ -163,8 +170,12 @@ impl AccountPort for Account {
         self.call("account.email_remove", Value::Null, |a| a.email_remove())
     }
 
-    fn wallet_begin(&self) -> Answer<String> {
+    fn wallet_begin(&self) -> Answer<WebPage> {
         self.call("account.wallet_begin", Value::Null, |a| a.wallet_begin())
+    }
+
+    fn wallet_cancel(&self) -> Answer<()> {
+        self.call("account.wallet_cancel", Value::Null, |a| a.wallet_cancel())
     }
 
     fn wallet_status(&self) -> Answer<WalletStatus> {

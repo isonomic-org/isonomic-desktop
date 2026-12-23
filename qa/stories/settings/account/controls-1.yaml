@@ -337,7 +337,7 @@ stories:
   steps:
   - open: settings/account
   - expect: {present: settings.account.no-password-note}
-  - expect: {text: {target: settings.account.no-password-note, contains: [There is no password., the account cannot be recovered]}}
+  - expect: {text: {target: settings.account.no-password-note, contains: [There is no password., the email or the wallet you sign in with finds your account]}}
   backend:
   - engine_calls: reads
   - store_writes: 0

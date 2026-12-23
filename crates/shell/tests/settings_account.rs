@@ -24,7 +24,7 @@ use isonomic_client::{Client, Live};
 use isonomic_proto::identity::{Identity, KitRestore, KitRestored, KitStatus, RecoveryKit};
 use isonomic_testkit::TestEngine;
 use shell::logs::LogSource;
-use shell::settings::account_fake::Scripted;
+use shell::settings::account_fake::{Scripted, TEST_PAGE};
 use shell::settings::account_port::{
     AccountKind, AccountPort, ChainStatus, EmailSignedIn, Unavailable, WalletStatus,
 };
@@ -405,6 +405,17 @@ fn connecting_a_wallet_after_a_decline(cx: &mut TestAppContext) {
         WalletStatus::Done(_)
     ));
     assert!(account.signed_in().is_some());
+    assert!(cx.opened_url().unwrap().starts_with(TEST_PAGE));
+}
+
+#[ui::test]
+fn a_wallet_that_is_not_offered_is_never_started(cx: &mut TestAppContext) {
+    let port = Arc::new(Scripted::default().without_wallet());
+    let h = open(cx, port.clone());
+    h.view.update(cx, |v, cx| v.start_wallet(cx));
+    cx.run_until_parked();
+    assert!(h.view.read_with(cx, |v, _| v.account().wallet.is_none()));
+    assert!(!port.calls().contains(&"wallet_begin".to_string()));
 }
 
 #[ui::test]
@@ -474,6 +485,8 @@ fn letting_the_dialogs_go_ends_their_flows(cx: &mut TestAppContext) {
         account.signed_in().is_none(),
         "a cancelled wallet never signs in"
     );
+    // The page may still be open: the attempt is forgotten.
+    assert!(port.calls().contains(&"wallet_cancel".to_string()));
     assert_eq!(
         port.calls()
             .iter()

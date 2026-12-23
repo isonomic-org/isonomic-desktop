@@ -269,6 +269,7 @@ impl Settings {
     fn with_build_port(mut self) -> Self {
         self.account_port = account_port::for_this_build();
         self.account.sign_in = self.account_port.available();
+        self.account.by_wallet = self.account_port.offers_wallet();
         self
     }
 

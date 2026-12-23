@@ -26,6 +26,8 @@ use super::engine::Answer;
 /// The test account's address and wallet: made up, never a real one.
 pub const TEST_ADDRESS: &str = "test-account-0001";
 pub const TEST_WALLET: &str = "test-wallet-0001";
+/// The code every page shows.
+pub const TEST_CODE: &str = "TEST-CODE";
 /// The page signing in opens, followed by the attempt's id.
 pub const TEST_PAGE: &str = "https://sign-in.invalid/";
 
@@ -259,7 +261,11 @@ impl AccountPort for Scripted {
                 Some(url) => url.clone(),
                 None => format!("{TEST_PAGE}{id}"),
             };
-            Ok(WebPage { id, url })
+            Ok(WebPage {
+                id,
+                url,
+                code: Some(TEST_CODE.into()),
+            })
         })
     }
 
@@ -331,8 +337,18 @@ impl AccountPort for Scripted {
         })
     }
 
-    fn wallet_begin(&self) -> Answer<String> {
-        self.answer("wallet_begin", |_| Ok("test-wallet-pairing".into()))
+    fn wallet_begin(&self) -> Answer<WebPage> {
+        self.answer("wallet_begin", |_| {
+            Ok(WebPage {
+                id: "wallet".into(),
+                url: format!("{TEST_PAGE}wallet"),
+                code: Some(TEST_CODE.into()),
+            })
+        })
+    }
+
+    fn wallet_cancel(&self) -> Answer<()> {
+        self.answer("wallet_cancel", |_| Ok(()))
     }
 
     fn wallet_status(&self) -> Answer<WalletStatus> {

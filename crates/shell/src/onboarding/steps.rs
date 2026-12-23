@@ -137,14 +137,17 @@ pub mod sign_in {
     pub const STAY_FOR_NOW: &str =
         "Stay local for now: everything on this Mac works without an account.";
     pub const OPENING: (&str, &str) = ("Opening your browser", "This takes a moment.");
-    pub const WALLET_WAITS: (&str, &str) = (
-        "Connect your wallet in your browser",
-        "This window carries on by itself when you are done there.",
-    );
-    pub const EMAIL_WAITS: (&str, &str) = (
-        "Sign in with your email in your browser",
-        "This window carries on by itself when you are done there.",
-    );
+    pub const WALLET_WAITS: &str = "Connect your wallet in your browser";
+    pub const EMAIL_WAITS: &str = "Sign in with your email in your browser";
+
+    /// What to do while the browser has the page, which shows `code`.
+    pub fn waits_for(code: Option<&str>) -> String {
+        let carries_on = "This window carries on by itself when you are done there.";
+        match code {
+            Some(code) => format!("Check that the page shows {code}. {carries_on}"),
+            None => carries_on.to_owned(),
+        }
+    }
     pub const WITH_EMAIL: &str = "Sign in with email";
     /// A code was checked, and then the account could not be read.
     pub const NOT_READ: &str = "Isonomic can\u{2019}t tell yet whether you\u{2019}re signed in. Choose Continue with email to look again.";
@@ -192,7 +195,7 @@ pub const LOCAL: Created = Created {
     heading: "Your Isonomic ID",
     lead: "You\u{2019}re staying local: this ID is yours in every Isonomic app on this Mac. You can sign in later in Settings.",
     caption: "ISONOMIC ID \u{b7} MADE ON THIS MAC",
-    note: "Its keys are in this Mac\u{2019}s key store, and nowhere else until you save a recovery kit.",
+    note: "Its keys are in this Mac\u{2019}s key store, and nowhere else.",
 };
 pub const RESTORED: Created = Created {
     heading: "Your Isonomic ID is back.",
