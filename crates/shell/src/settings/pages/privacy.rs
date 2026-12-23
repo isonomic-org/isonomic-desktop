@@ -6,9 +6,9 @@
 //! reports and usage analytics. What an app holds is the engine's
 //! (`permissions.*`); problem reports are the window's own.
 //!
-//! "Only this device" cannot be read yet (G6), so the summary links to
-//! where it will be. No analytics sender exists (G9): the switch is saved,
-//! off by default, and nothing is sent. Activity is not built (G15).
+//! "Only this device" is on Models, so the summary links there. No
+//! analytics sender exists (G9): the switch is saved, off by default, and
+//! nothing is sent. Activity is not built (G15).
 
 use std::rc::Rc;
 

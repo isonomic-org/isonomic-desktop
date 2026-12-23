@@ -15,7 +15,7 @@ screens:
     status: built
     engine: true
     rows: own
-    states: [signed-out, signed-in, not-on-the-chain-yet, on-the-chain, checking, fork-found]
+    states: [signed-out, signed-in, not-on-the-chain-yet, on-the-chain, checking, paused, fork-found]
     sections: [sign-in, account, sign-in-methods, computers, your-data, profile, this-computer-s-identity, recovery-kit, danger-zone]
     controls:
       - {id: sign-in, kind: value, status: built, note: "the sign-in card, signed out only"}
