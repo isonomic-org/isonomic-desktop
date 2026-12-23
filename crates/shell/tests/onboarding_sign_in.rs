@@ -109,10 +109,12 @@ fn each_way_opens_our_page_and_goes_on_when_the_person_is_done(cx: &mut TestAppC
         ("onboarding-wallet", "web_begin Wallet", TEST_WALLET),
         ("onboarding-email", "web_begin Email", TEST_ADDRESS),
     ] {
-        let run = Run::over(Scripted::default().web_waits(), cx);
+        // A page of its own, so that one opened before isn't taken for it.
+        let page = format!("{TEST_PAGE}{button}");
+        let run = Run::over(Scripted::default().web_waits().web_opens(&page), cx);
         run.click(cx, button);
         assert!(run.called(begins), "{button}");
-        assert_eq!(cx.opened_url(), Some(format!("{TEST_PAGE}attempt-1")));
+        assert_eq!(cx.opened_url(), Some(page));
         // It waits, however long: nothing is made and no step comes on.
         assert!(run.shown(cx, "onboarding-waiting"));
         assert!(!run.shown(cx, "onboarding-created"));
@@ -146,6 +148,8 @@ fn a_refusal_is_said_and_can_be_tried_again(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(run.trouble(cx).as_deref(), Some("Your wallet said no."));
     assert!(!run.shown(cx, "onboarding-waiting") && run.shown(cx, "onboarding-sign-in"));
+    // Its page may still be open: finishing it there must sign nothing in.
+    assert!(run.called("web_cancel attempt-1"));
 
     run.click(cx, "onboarding-wallet");
     assert_eq!(run.trouble(cx), None);
@@ -169,6 +173,17 @@ fn cancel_forgets_the_attempt_and_the_other_ways_are_offered(cx: &mut TestAppCon
     run.skip(cx);
     assert!(run.shown(cx, "onboarding-created"));
     assert_eq!(run.id(cx).as_deref(), Some(SAMPLE_ID));
+}
+
+#[ui::test]
+fn a_mac_signed_in_already_is_not_asked_again(cx: &mut TestAppContext) {
+    let run = Run::over(Scripted::signed_in(), cx);
+    assert!(run.shown(cx, "onboarding-signed-in"));
+    run.click(cx, "onboarding-carry-on");
+    run.skip(cx);
+    assert!(run.shown(cx, "onboarding-created"));
+    assert_eq!(run.id(cx).as_deref(), Some(TEST_ADDRESS));
+    assert_eq!(run.began(), 0);
 }
 
 #[ui::test]

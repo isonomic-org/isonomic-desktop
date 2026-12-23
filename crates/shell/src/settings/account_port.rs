@@ -143,7 +143,7 @@ impl std::fmt::Debug for WebPage {
 impl WebPage {
     /// Only a secure web address is opened: never a file, a script or
     /// another app's link.
-    pub fn is_ours_to_open(&self) -> bool {
+    pub fn is_secure(&self) -> bool {
         self.url
             .strip_prefix("https://")
             .is_some_and(|rest| !rest.is_empty() && !rest.starts_with('/'))
@@ -297,7 +297,7 @@ mod tests {
             id: "a-1".into(),
             url: url.into(),
         };
-        assert!(page("https://sign-in.example/a-1").is_ours_to_open());
+        assert!(page("https://sign-in.example/a-1").is_secure());
         for other in [
             "",
             "https://",
@@ -307,7 +307,7 @@ mod tests {
             "isonomic://chat",
             "https://sign-in.example/a b",
         ] {
-            assert!(!page(other).is_ours_to_open(), "{other}");
+            assert!(!page(other).is_secure(), "{other}");
         }
         assert!(!format!("{:?}", page("https://sign-in.example/a-1")).contains("a-1"));
     }

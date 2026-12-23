@@ -139,9 +139,10 @@ impl Onboarding {
         let wait = Box::pin(cx.background_executor().timer(WAIT));
         cx.spawn(async move |view, cx| {
             let page = match select(begun, wait).await {
-                Either::Left((Ok(page), _)) if page.is_ours_to_open() => Ok(page),
+                Either::Left((Ok(page), _)) if page.is_secure() => Ok(page),
                 Either::Left((Ok(page), _)) => {
-                    let _ = accounts.web_cancel(page.id).await;
+                    // Said at once, however long the engine takes to forget.
+                    cx.background_spawn(accounts.web_cancel(page.id)).detach();
                     Err(BAD_PAGE.to_owned())
                 }
                 Either::Left((Err(said), _)) => Err(said),
@@ -180,7 +181,12 @@ impl Onboarding {
                 let _ = accounts.web_cancel(page.id).await;
                 return;
             }
-            let done = accounts.web_sign_in_finish(page.id).await;
+            let done = accounts.web_sign_in_finish(page.id.clone()).await;
+            if done.is_err() {
+                // The page may still be open: finishing it there after all
+                // must not sign this Mac in behind the person's back.
+                cx.background_spawn(accounts.web_cancel(page.id)).detach();
+            }
             let _ = view.update(cx, |view, cx| match done {
                 Ok(account) => view.sign_in_done(ask, account, cx),
                 Err(said) => view.sign_in_failed(ask, said, cx),
@@ -269,6 +275,28 @@ impl Onboarding {
         }
     }
 
+    /// This Mac may be signed in already, from an onboarding that was
+    /// closed before its end: then the fourth screen says so.
+    fn find_account(&mut self, cx: &mut Context<Self>) {
+        if !self.accounts.available() || self.signed_in.is_some() {
+            return;
+        }
+        let got = self.accounts.get();
+        cx.spawn(async move |view, cx| {
+            if let Ok(Some(account)) = got.await {
+                let _ = view.update(cx, |view, cx| {
+                    let busy = view.waiting.is_some() || view.staying;
+                    if view.choosing() && !busy && view.signed_in.is_none() {
+                        view.signed_in = Some(account);
+                        view.trouble = None;
+                        cx.notify();
+                    }
+                });
+            }
+        })
+        .detach();
+    }
+
     /// Bring the first of the later steps on.
     fn begin_steps(&mut self, cx: &mut Context<Self>) {
         if !self.choosing() {
@@ -286,6 +314,7 @@ impl Onboarding {
             return;
         };
         self.sign_in_on = Some(started);
+        self.find_account(cx);
         cx.notify();
         cx.spawn(async move |view, cx| {
             let mut last = f32::MIN;

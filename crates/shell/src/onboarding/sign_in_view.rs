@@ -193,6 +193,12 @@ impl Onboarding {
         } else {
             ("onboarding-no-sign-in", (NO_SIGN_IN, words::STAY_FOR_NOW))
         };
+        let lead = match (self.accounts.available(), self.restored) {
+            (true, false) => words::LEAD,
+            (true, true) => words::RESTORED_LEAD,
+            (false, false) => words::LOCAL_LEAD,
+            (false, true) => words::RESTORED_LOCAL_LEAD,
+        };
         let under = div().id(id).test_support().child(note("note", says));
         div()
             .id("onboarding-sign-in")
@@ -233,11 +239,7 @@ impl Onboarding {
                                 div()
                                     .text_pair(sub, sub_line)
                                     .text_color(shared::quiet())
-                                    .child(if self.restored {
-                                        words::RESTORED_LEAD
-                                    } else {
-                                        words::LEAD
-                                    }),
+                                    .child(lead),
                             ),
                     )
                     .child(self.sign_in_card(cx))

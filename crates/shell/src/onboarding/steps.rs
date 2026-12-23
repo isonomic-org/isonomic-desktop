@@ -108,6 +108,9 @@ pub mod sign_in {
 
     pub const TITLE: &str = "Sign in to Isonomic";
     pub const LEAD: &str = "Use your wallet or your email, or stay local. Isonomic works on this Mac either way, and you can sign in later in Settings.";
+    pub const LOCAL_LEAD: &str =
+        "This build can\u{2019}t sign in yet. Isonomic works on this Mac without an account.";
+    pub const RESTORED_LOCAL_LEAD: &str = "Your recovery kit brought your Isonomic ID back to this Mac. This build can\u{2019}t sign in yet, so carry on without an account.";
     pub const RESTORED_LEAD: &str = "Your recovery kit brought your Isonomic ID back to this Mac. Sign in with your wallet or your email, or carry on without.";
     pub const WALLET: (&str, &str, &str) = (
         "Wallet",
@@ -165,6 +168,16 @@ pub const SIGNED_IN: Created = Created {
     lead: "This is your account\u{2019}s address. It is the same on every computer you sign in on.",
     caption: "ACCOUNT ADDRESS",
     note: "You can see your account, and sign out, in Settings under Account.",
+};
+/// Signed in after bringing an ID back from its kit.
+pub const SIGNED_IN_RESTORED: Created = Created {
+    note: "The kit you used no longer works. Save a new one in Settings under Account.",
+    ..SIGNED_IN
+};
+/// Staying local where signing in is not offered at all.
+pub const LOCAL_ONLY: Created = Created {
+    lead: "This ID is yours in every Isonomic app on this Mac.",
+    ..LOCAL
 };
 pub const LOCAL: Created = Created {
     heading: "Your Isonomic ID",
