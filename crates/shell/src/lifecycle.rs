@@ -31,8 +31,8 @@ pub const ASK_AGAIN: Duration = Duration::from_secs(1);
 pub const TITLE: &str = "Isonomic";
 
 /// The size to open at: the one last kept, else the design's
-/// ([`tokens::window_size`], 1440 × 900), never smaller than
-/// [`tokens::window_minimum`] and never larger than `screen`.
+/// ([`tokens::window_size`], 1440 × 900), no smaller than
+/// [`smallest_size`] and never larger than `screen`.
 pub fn opening_size(
     remembered: Option<Size<Pixels>>,
     screen: Option<Size<Pixels>>,
@@ -40,10 +40,17 @@ pub fn opening_size(
     let wanted = remembered
         .unwrap_or_else(tokens::window_size)
         .max(&tokens::window_minimum());
-    match screen {
-        Some(fit) => size(wanted.width.min(fit.width), wanted.height.min(fit.height)),
-        None => wanted,
-    }
+    fitted(wanted, screen)
+}
+
+/// The smallest the window can be made: [`tokens::window_minimum`], or all
+/// of a `screen` that is smaller, so the window never has to leave it.
+pub fn smallest_size(screen: Option<Size<Pixels>>) -> Size<Pixels> {
+    fitted(tokens::window_minimum(), screen)
+}
+
+fn fitted(wanted: Size<Pixels>, screen: Option<Size<Pixels>>) -> Size<Pixels> {
+    screen.map_or(wanted, |screen| wanted.min(&screen))
 }
 
 /// How the main window opens: centred, titled, at [`opening_size`] for the
@@ -56,7 +63,7 @@ pub fn window_options(cx: &App, remembered: Option<Size<Pixels>>) -> WindowOptio
             opening_size(remembered, screen),
             cx,
         ))),
-        window_min_size: Some(tokens::window_minimum()),
+        window_min_size: Some(smallest_size(screen)),
         titlebar: Some(TitlebarOptions {
             title: Some(TITLE.into()),
             ..Default::default()
@@ -187,5 +194,7 @@ mod tests {
         assert_eq!(opening_size(small, mac13), size(px(720.), px(875.)));
         let screen = Some(size(px(640.), px(480.)));
         assert_eq!(opening_size(None, screen), size(px(640.), px(480.)));
+        assert_eq!(smallest_size(screen), size(px(640.), px(480.)));
+        assert_eq!(smallest_size(mac13), size(px(720.), px(600.)));
     }
 }

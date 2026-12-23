@@ -51,8 +51,7 @@ pub mod tokens {
     }
 
     /// The smallest the main window can be made: half of a 1440-wide
-    /// screen, so it stands beside another app, and tall enough that a
-    /// dialog fits.
+    /// screen, so it stands beside another app.
     pub fn window_minimum() -> Size<Pixels> {
         size(px(720.), px(600.))
     }

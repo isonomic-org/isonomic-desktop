@@ -7,7 +7,7 @@ Where the window stands: a summary, newest state only.
 | Area | What works | Where |
 | --- | --- | --- |
 | Engine link | Starts the engine when nothing listens, connects, supervises it, shows its status, live view and logs, stops it in order on Quit | `crates/engine-link` |
-| Window | Opens at 1440 by 900, or as it was last left, never larger than the screen, and can be made no smaller than 720 by 600: half of a 1440-wide screen | `crates/shell/src/lifecycle.rs` |
+| Window | Opens at 1440 by 900, or as it was last left, never larger than the screen, and can be made no smaller than 720 by 600 (half of a 1440-wide screen), or than the screen where that is smaller | `crates/shell/src/lifecycle.rs` |
 | Onboarding | Terms, Isonomic ID, recovery kit export, recovering an account from a saved kit and its words, the Mac it runs on shown in 3D, model choice and first download, first Chat answer | `crates/shell/src/first_run/`, `crates/shell/src/onboarding/`, `crates/device3d` |
 | Models | The catalogue with fit labels, downloads with progress and cancel (the engine checks each checksum), removal | `crates/shell/src/workspace/engine.rs`, `crates/shell/src/downloads.rs` |
 | Apps | The rail of app icons; Chat runs as an app with its own grant and context; an app gets the person's token for an approval only while the person acts in it | `crates/shell/src/apps/` |
