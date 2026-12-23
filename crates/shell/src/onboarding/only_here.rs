@@ -18,7 +18,7 @@ use super::flow_bodies::{card, held, named, outlined};
 use super::sign_in_view::{mark, row};
 use super::Onboarding;
 use crate::settings::account_port::SignInWith;
-use crate::settings::only_here::{OnlyHere, Stands, ABOUT, KEEP_ON, TITLE, TURN_OFF};
+use crate::settings::only_here::{turn_off, OnlyHere, Stands, ABOUT, KEEP_ON, TITLE, TURN_OFF};
 
 impl Onboarding {
     /// "Connect wallet" and "Continue with email": start that way, once
@@ -69,7 +69,7 @@ impl Onboarding {
         self.trouble = None;
         cx.notify();
         let ask = self.only_here_ask;
-        let left = in_time(self.accounts.leave_only_this_device(), cx);
+        let left = turn_off(&self.accounts, cx);
         cx.spawn_in(window, async move |view, cx| {
             let left = left.await;
             let _ = view.update_in(cx, |view, window, cx| {
@@ -86,6 +86,13 @@ impl Onboarding {
             });
         })
         .detach();
+    }
+
+    /// Is the setting being turned off? That was agreed to, so the screen
+    /// stays until it is known.
+    pub(super) fn turning_off(&self) -> bool {
+        let only = self.only_here.as_ref();
+        only.is_some_and(|only| only.stands == Stands::TurningOff)
     }
 
     /// "Keep it on", and leaving the screen: the way chosen isn't started.

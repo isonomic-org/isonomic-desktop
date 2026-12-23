@@ -16,7 +16,7 @@ use isonomic_app::MemorySettings;
 use shell::onboarding::backend::Sample;
 use shell::onboarding::{self, Onboarding};
 use shell::settings::account_fake::Scripted;
-use shell::settings::account_port::SignInWith;
+use shell::settings::account_port::{SignInWith, WalletStatus};
 use shell::settings::dialogs::account::{self, Which};
 use shell::settings::only_here::Stands;
 use shell::settings::Settings;
@@ -232,4 +232,67 @@ fn settings_drop_an_answer_to_a_dialog_let_go(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     assert!(view.read_with(cx, |v, _| v.account().email.is_none()));
+}
+
+#[ui::test]
+fn a_wallet_tried_again_asks_again(cx: &mut TestAppContext) {
+    let port = Arc::new(Scripted::default().wallet_answers(vec![WalletStatus::Declined]));
+    let (window, view) = settings(cx, &port);
+    let shown = view.downgrade();
+    cx.update_window(window, |_, window, cx| {
+        account::open(shown, Which::Wallet, window, cx)
+    })
+    .unwrap();
+    cx.run_until_parked();
+    port.now_only_here();
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        window.click("settings.account.wallet-dialog.again", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    assert_eq!(stands(cx, &view), Some(Stands::Asking(None)));
+    let begun = port.calls().iter().filter(|c| *c == "wallet_begin").count();
+    assert_eq!(begun, 1);
+}
+
+#[ui::test]
+fn a_lost_answer_is_looked_up(cx: &mut TestAppContext) {
+    let run = Setup::over(Scripted::default().only_here().only_here_lost(), cx);
+    run.click(cx, "onboarding-email");
+    run.click(cx, "onboarding-only-here-off");
+    // What was agreed to is waited for: the screen stays.
+    run.click(cx, "onboarding-previous");
+    assert!(run.shown(cx, "onboarding-only-here"));
+    cx.executor().advance_clock(Duration::from_secs(31));
+    cx.run_until_parked();
+    assert!(run.shown(cx, "onboarding-email-address"));
+    assert_eq!(run.trouble(cx), None);
+}
+
+#[ui::test]
+fn leaving_the_screen_leaves_the_question(cx: &mut TestAppContext) {
+    let run = Setup::over(Scripted::default().only_here(), cx);
+    run.click(cx, "onboarding-email");
+    run.click(cx, "onboarding-previous");
+    run.view.update(cx, |view, cx| view.skip_rewind(cx));
+    run.click(cx, "onboarding-accept");
+    run.view.update(cx, |view, cx| view.skip_signing(cx));
+    run.view.update(cx, |view, cx| view.skip_sign_in(cx));
+    cx.run_until_parked();
+    assert!(run.shown(cx, "onboarding-email") && !run.shown(cx, "onboarding-only-here"));
+    assert!(run.accounts.is_only_here());
+}
+
+#[ui::test]
+fn settings_say_when_the_setting_cannot_be_read(cx: &mut TestAppContext) {
+    let port = Arc::new(Scripted::default().only_here_silent());
+    let (_, view) = settings(cx, &port);
+    view.update(cx, |v, cx| v.ask_to_sign_in(SignInWith::Email, cx));
+    cx.run_until_parked();
+    assert_eq!(stands(cx, &view), Some(Stands::Reading));
+    cx.executor().advance_clock(Duration::from_secs(31));
+    cx.run_until_parked();
+    assert!(matches!(stands(cx, &view), Some(Stands::Unread(_))));
+    assert!(sent(&port).is_empty());
 }

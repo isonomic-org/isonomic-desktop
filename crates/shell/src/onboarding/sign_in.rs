@@ -397,8 +397,8 @@ impl Onboarding {
     /// terms are as they were before they were accepted. A sign-in still
     /// open in the browser is cancelled.
     pub fn previous_step(&mut self, cx: &mut Context<Self>) {
-        if self.staying || self.checking_code() || self.flow.is_some() || self.rewinding().is_some()
-        {
+        let held = self.staying || self.checking_code() || self.turning_off();
+        if held || self.flow.is_some() || self.rewinding().is_some() {
             return;
         }
         let (Some(started), Some(signed), Some(t)) =

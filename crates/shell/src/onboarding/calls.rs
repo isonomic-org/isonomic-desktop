@@ -46,6 +46,8 @@ pub(crate) fn write_kit_file(path: &Path, document: &str) -> std::io::Result<()>
 
 /// How long a call waits on the engine.
 pub(super) const WAIT: Duration = Duration::from_secs(30);
+/// How long to look again, after a call that failed, at what it changed.
+pub(crate) const LOOK_AGAIN: Duration = Duration::from_secs(5);
 pub(super) const NO_ANSWER: &str =
     "Isonomic\u{2019}s engine hasn\u{2019}t answered. It may still be starting: try again in a moment.";
 /// What the kit's document is saved as, unless the person renames it.

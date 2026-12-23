@@ -47,6 +47,8 @@ struct State {
     only_here_stays: bool,
     /// Reading it is never answered.
     only_here_silent: bool,
+    /// Turning it off is done and never answered.
+    only_here_lost: bool,
     /// Only an email signs in.
     no_wallet: bool,
     /// The account can't be read.
@@ -99,13 +101,24 @@ impl Scripted {
 
     /// "Only this device" is on: nothing is sent out until it is off.
     pub fn only_here(self) -> Self {
-        self.state.lock().unwrap().only_here = true;
+        self.now_only_here();
         self
+    }
+
+    /// The same from now on.
+    pub fn now_only_here(&self) {
+        self.state.lock().unwrap().only_here = true;
     }
 
     /// Reading "Only this device" is never answered.
     pub fn only_here_silent(self) -> Self {
         self.state.lock().unwrap().only_here_silent = true;
+        self
+    }
+
+    /// Turning it off is done, and its answer is lost.
+    pub fn only_here_lost(self) -> Self {
+        self.state.lock().unwrap().only_here_lost = true;
         self
     }
 
@@ -251,13 +264,17 @@ impl AccountPort for Scripted {
     }
 
     fn leave_only_this_device(&self) -> Answer<()> {
-        self.answer("leave_only_this_device", |state| {
+        let done = self.answer("leave_only_this_device", |state| {
             if state.only_here_stays {
                 return Err("The setting could not be changed.".into());
             }
             state.only_here = false;
             Ok(())
-        })
+        });
+        match self.state.lock().unwrap().only_here_lost {
+            true => Box::pin(std::future::pending()),
+            false => done,
+        }
     }
 
     fn get(&self) -> Answer<Option<AccountInfo>> {

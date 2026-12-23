@@ -11,25 +11,29 @@
 //! asks too, and Account's side of it: the question is drawn in the dialog
 //! of the way chosen.
 
+use std::future::Future;
+use std::sync::Arc;
+
+use futures::future::{select, Either};
 use ui::base::v_flex;
 use ui::component::alert::Alert;
 use ui::component::button::ButtonVariants as _;
 use ui::component::dialog::DialogFooter;
 use ui::component::Disableable as _;
 use ui::{
-    div, Context, InteractiveElement as _, IntoElement as _, ParentElement as _, SharedString,
+    div, App, Context, InteractiveElement as _, IntoElement as _, ParentElement as _, SharedString,
     Styled as _, TestSupportExt as _, WeakEntity,
 };
 
-use super::account_port::SignInWith;
+use super::account_port::{AccountPort, SignInWith};
 use super::dialogs::account::{action, closing, leave, line, on, Shown, Which};
 use super::{ids, Settings};
-use crate::onboarding::calls::in_time;
+use crate::onboarding::calls::{in_time, LOOK_AGAIN};
 
 pub const TITLE: &str = "\u{201c}Only this device\u{201d} is on";
 /// What signing in needs, and what turning the setting off changes.
 pub const ABOUT: &str =
-    "Signing in uses the internet, so this setting has to be off first. Turning it \
+    "Your account works over the internet, so this setting has to be off first. Turning it \
      off also lets online models you have connected be used. Nothing has been sent yet.";
 pub const TURN_OFF: &str = "Turn it off";
 pub const KEEP_ON: &str = "Keep it on";
@@ -65,6 +69,27 @@ impl OnlyHere {
     /// Is the person being asked, or did they just agree?
     pub fn asks(&self) -> bool {
         matches!(self.stands, Stands::Asking(_) | Stands::TurningOff)
+    }
+}
+
+/// Turn the setting off. When that fails it is read once more: an answer
+/// can be lost on its way, and the person must not be told that it is on
+/// when it no longer is.
+pub(crate) fn turn_off(
+    port: &Arc<dyn AccountPort>,
+    cx: &App,
+) -> impl Future<Output = Result<(), String>> {
+    let left = in_time(port.leave_only_this_device(), cx);
+    let (port, executor) = (Arc::clone(port), cx.background_executor().clone());
+    async move {
+        let Err(why) = left.await else {
+            return Ok(());
+        };
+        let wait = Box::pin(executor.timer(LOOK_AGAIN));
+        match select(port.only_this_device(), wait).await {
+            Either::Left((Ok(false), _)) => Ok(()),
+            _ => Err(why),
+        }
     }
 }
 
@@ -110,7 +135,7 @@ impl Settings {
         };
         self.only_here_stands(Stands::TurningOff, cx);
         let ask = self.account.flow_ask;
-        let left = in_time(self.account_port.leave_only_this_device(), cx);
+        let left = turn_off(&self.account_port, cx);
         cx.spawn(async move |view, cx| {
             let left = left.await;
             let _ = view.update(cx, |view, cx| {

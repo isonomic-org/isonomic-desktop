@@ -24,7 +24,7 @@ use ui::{
     ParentElement as _, SharedString, Styled as _, TestSupportExt as _, WeakEntity, Window,
 };
 
-use super::super::account_port::{EmailSignedIn, WalletStatus, NO_SIGN_IN};
+use super::super::account_port::{EmailSignedIn, SignInWith, WalletStatus, NO_SIGN_IN};
 use super::super::data::Loaded;
 use super::super::data_account::{well_formed, AccountData, ONE_AT_A_TIME};
 use super::super::{ids, only_here, Settings};
@@ -308,7 +308,7 @@ fn wallet(view: &WeakEntity<Settings>, data: &AccountData) -> Shown {
                 &id,
                 "again",
                 "Try again",
-                on(view, |v, cx| v.start_wallet(cx)),
+                on(view, |v, cx| v.ask_to_sign_in(SignInWith::Wallet, cx)),
             )
             .primary(),
         )
