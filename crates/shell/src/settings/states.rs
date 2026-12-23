@@ -162,6 +162,17 @@ pub fn offline(key: &str, open_engine: Action) -> impl IntoElement {
         )
 }
 
+/// Said over every page when a change could not be saved.
+pub const SAVE_FAILED: &str = "Your last change couldn't be saved, so the settings \
+     you saved before are back";
+
+/// The banner over every page when a change could not be saved: what
+/// happened, the system's `reason`, and that the saved values are back.
+pub fn save_failed(reason: &str) -> impl IntoElement {
+    let message: SharedString = format!("{SAVE_FAILED} ({reason}).").into();
+    findable(ids::SAVE_FAILED, Alert::error("alert", message))
+}
+
 /// A section that holds nothing yet, found in tests by `id`.
 pub fn not_built(id: SharedString) -> impl IntoElement {
     let panel_id = ids::part(&id, "panel");

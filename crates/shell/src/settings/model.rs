@@ -30,12 +30,20 @@ pub const KEY: &str = "settings";
 
 /// Fields that hold the person's own data, not a preference: Reset all
 /// settings leaves them as they are.
-pub const KEPT_THROUGH_RESET: &[&str] = &["dictionary.words"];
+pub const KEPT_THROUGH_RESET: &[&str] = &[
+    "dictionary.words",
+    super::account_sign_in::DISPLAY_NAME,
+    super::account_sign_in::PICTURE,
+];
 
-/// Said once the kept settings have been read.
+/// What the model says to those who follow it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ModelEvent {
+    /// The kept settings have been read.
     Loaded,
+    /// A change could not be saved: every field is back to what was last
+    /// saved.
+    Restored,
 }
 
 pub struct SettingsModel {
@@ -55,6 +63,8 @@ pub struct SettingsModel {
     /// change is the one kept; waiting for it (`flushed`) leaves it in
     /// the chain.
     writing: Option<Shared<Task<()>>>,
+    /// Why the last change could not be saved, until the next change.
+    save_failed: Option<String>,
 }
 
 impl EventEmitter<ModelEvent> for SettingsModel {}
@@ -86,6 +96,7 @@ impl SettingsModel {
             cleared: BTreeSet::new(),
             cleared_all: false,
             writing: None,
+            save_failed: None,
         }
     }
 
@@ -155,6 +166,7 @@ impl SettingsModel {
             return;
         }
         self.cleared.remove(field);
+        self.save_failed = None;
         self.values.insert(field.to_string(), value);
         self.write(cx);
     }
@@ -165,6 +177,7 @@ impl SettingsModel {
     /// what was kept for those fields does not come back.
     pub fn reset(&mut self, fields: &[&str], cx: &mut Context<Self>) {
         let before = self.values.len();
+        self.save_failed = None;
         self.values
             .retain(|field, _| !fields.contains(&field.as_str()));
         if !self.loaded {
@@ -187,6 +200,7 @@ impl SettingsModel {
         self.values
             .retain(|field, _| KEPT_THROUGH_RESET.contains(&field.as_str()));
         self.cleared.clear();
+        self.save_failed = None;
         if !self.loaded {
             self.cleared_all = true;
         }
@@ -223,6 +237,35 @@ impl SettingsModel {
                 last.await;
             }
         }
+    }
+}
+
+impl SettingsModel {
+    /// A change did not reach the disk: show what was last saved,
+    /// `restored` (the store's value, `None` when nothing was), and why,
+    /// in the system's words. Nothing is written: the store already
+    /// holds `restored`. The reason shows until the next change.
+    pub fn write_failed(
+        &mut self,
+        restored: Option<Value>,
+        reason: String,
+        cx: &mut Context<Self>,
+    ) {
+        self.values = match restored {
+            Some(Value::Object(kept)) => kept
+                .into_iter()
+                .filter(|(field, _)| !is_sample(field))
+                .collect(),
+            _ => Map::new(),
+        };
+        self.save_failed = Some(reason);
+        cx.emit(ModelEvent::Restored);
+        cx.notify();
+    }
+
+    /// Why the last change could not be saved, if it could not.
+    pub fn save_failed(&self) -> Option<&str> {
+        self.save_failed.as_deref()
     }
 }
 

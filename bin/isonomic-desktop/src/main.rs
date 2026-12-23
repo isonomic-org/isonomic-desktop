@@ -88,7 +88,11 @@ fn main() {
         eprintln!("[isonomic-desktop] fatal: cannot read app settings: {error}");
         std::process::exit(1);
     });
-    let settings: Arc<dyn SettingsStore> = Arc::new(CapsuleSettings(settings));
+    let save_failures = settings.failures();
+    let file_settings = Arc::new(CapsuleSettings(settings));
+    let settings: Arc<dyn SettingsStore> = file_settings.clone();
+    // The window's own settings, once offered: Quit waits for them.
+    let saves = window_settings::Saves::default();
     // A self-check clicks through the window; no notice may cover it.
     let notices_root = config.root.clone();
     let size_root = config.root.clone();
@@ -131,15 +135,24 @@ fn main() {
         let quit_settings = Arc::clone(&settings);
         let quit_window = window_settings::QuitWindow::default();
         let asks_in = quit_window.clone();
+        let quit_saves = saves.clone();
         cx.on_action(move |_: &Quit, cx| {
             let (client, guard) = (quit_client.clone(), Arc::clone(&quit_guard));
+            let (saves, file) = (quit_saves.clone(), Arc::clone(&file_settings));
             window_settings::quit(
                 quit_settings.as_ref(),
                 &quit_window,
                 move |cx| {
                     // A clean quit is a good launch.
                     guard.survived();
-                    lifecycle::quit(client.clone(), cx)
+                    let client = client.clone();
+                    // Changes to settings are saved first, briefly.
+                    window_settings::after_saves(
+                        &saves,
+                        Arc::clone(&file),
+                        move |cx| lifecycle::quit(client, cx),
+                        cx,
+                    )
                 },
                 cx,
             )
@@ -199,6 +212,7 @@ fn main() {
                         );
                         // Capsule & storage shows and measures it.
                         shell.offer_settings_capsule(size_root.clone());
+                        window_settings::watch_saves(&mut shell, save_failures, &saves, cx);
                         window_settings::on_close(Arc::clone(&settings), window, cx);
                     }
                     shell.serve_requests(queued, Arc::new(request_client), cx);

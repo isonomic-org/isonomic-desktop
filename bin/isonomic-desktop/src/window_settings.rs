@@ -13,12 +13,19 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Instant;
 
 use engine_link::agent::LoginAgent;
+use engine_link::settings::WriteFailed;
+use futures::channel::mpsc::UnboundedReceiver;
+use futures::future::{self, select, Either};
+use futures::StreamExt as _;
 use isonomic_app::SettingsStore;
 use isonomic_client::Client;
+use shell::lifecycle::SAVE_WAIT;
 use shell::menubar::LoginToggle;
 use shell::settings::dialogs::confirm;
+use shell::settings::model::SettingsModel;
 use shell::settings::pages::connectors::DEVELOPER_TABS;
 use shell::settings::pages::general::{
     CONFIRM_QUIT, CONFIRM_QUIT_DEFAULT, KEEP_RUNNING, KEEP_RUNNING_DEFAULT, MENU_BAR,
@@ -26,9 +33,9 @@ use shell::settings::pages::general::{
 };
 use shell::settings::{APP, KEY};
 use shell::Shell;
-use ui::{AnyWindowHandle, App, Context, Window};
+use ui::{AnyWindowHandle, App, Context, Entity, Window};
 
-use crate::parts::AtLogin;
+use crate::parts::{AtLogin, CapsuleSettings};
 
 /// Whether Settings is offered in this run.
 pub fn offered() -> bool {
@@ -124,4 +131,96 @@ pub fn on_close(store: Arc<dyn SettingsStore>, window: &mut Window, cx: &mut App
         }
         false
     });
+}
+
+/// The window's own settings once Settings is offered: Quit waits for
+/// them to be saved.
+pub type Saves = Rc<RefCell<Option<Entity<SettingsModel>>>>;
+
+/// Let Quit wait for `shell`'s settings, and show in Settings the saves
+/// of them that `failures` says did not reach the disk.
+pub fn watch_saves(
+    shell: &mut Shell,
+    failures: Option<UnboundedReceiver<WriteFailed>>,
+    saves: &Saves,
+    cx: &mut Context<Shell>,
+) {
+    saves
+        .borrow_mut()
+        .clone_from(&shell.settings_model().cloned());
+    let Some(failures) = failures else {
+        return;
+    };
+    let ours = failures.filter_map(|failed| {
+        future::ready(
+            (failed.app == APP).then(|| (failed.restored.get(KEY).cloned(), failed.reason)),
+        )
+    });
+    shell.follow_save_failures(ours, cx);
+}
+
+/// Run `then` once the settings changed so far are saved, or once
+/// [`SAVE_WAIT`] has passed, whichever comes first. The waiting is off the
+/// foreground thread.
+pub fn after_saves(
+    saves: &Saves,
+    file: Arc<CapsuleSettings>,
+    then: impl FnOnce(&mut App) + 'static,
+    cx: &mut App,
+) {
+    let flushed = saves
+        .borrow()
+        .as_ref()
+        .map(|model| model.read(cx).flushed());
+    let timer = cx.background_executor().timer(SAVE_WAIT);
+    let background = cx.background_executor().clone();
+    let started = Instant::now();
+    cx.spawn(async move |cx| {
+        let saved = Box::pin(async move {
+            if let Some(flushed) = flushed {
+                flushed.await;
+            }
+            let left = SAVE_WAIT.saturating_sub(started.elapsed());
+            background
+                .spawn(async move { file.wait_written(left) })
+                .await
+        });
+        if !matches!(select(saved, timer).await, Either::Left((true, _))) {
+            reports::log::line("quit before every settings change was saved");
+        }
+        cx.update(then);
+    })
+    .detach();
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use engine_link::settings::FileSettings;
+    use serde_json::json;
+    use ui::TestAppContext;
+
+    use super::*;
+
+    #[ui::test]
+    fn quit_goes_on_once_the_changes_are_saved(cx: &mut TestAppContext) {
+        let capsule = tempfile::tempdir().unwrap();
+        let file = Arc::new(CapsuleSettings(FileSettings::open(capsule.path()).unwrap()));
+        file.set("com.isonomic.chat", "model", json!("kept"));
+        let quit = Arc::new(AtomicBool::new(false));
+        let quits = Arc::clone(&quit);
+        cx.update(|cx| {
+            after_saves(
+                &Saves::default(),
+                Arc::clone(&file),
+                move |_| quits.store(true, Ordering::SeqCst),
+                cx,
+            )
+        });
+        cx.run_until_parked();
+        assert!(quit.load(Ordering::SeqCst));
+        let again = FileSettings::open(capsule.path()).unwrap();
+        assert_eq!(again.get("com.isonomic.chat", "model"), Some(json!("kept")));
+    }
 }

@@ -7,15 +7,23 @@
 //! read once at launch, before the event loop. After that, reads come from
 //! memory and each change is written by a background thread, so an app
 //! changing a setting never waits on the disk. A write goes to a temporary
-//! file that is then renamed over the old one, so a crash leaves the old
-//! settings or the new ones, never half of either.
+//! file that is flushed to the disk and then renamed over the old one, so a
+//! crash or a power cut leaves the old settings or the new ones, never half
+//! of either.
+//!
+//! A write that fails puts the app's settings back as they are on the disk
+//! and says so on [`FileSettings::failures`], so the window can show the
+//! reason and the old values. [`FileSettings::wait_written`] waits, for a
+//! bounded time, until every change so far has been tried: for quitting.
 
 use std::collections::HashMap;
-use std::io;
+use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
 
+use futures::channel::mpsc::{unbounded, UnboundedReceiver, UnboundedSender};
 use serde_json::{Map, Value};
 
 /// Where app settings live, inside the Capsule.
@@ -23,10 +31,29 @@ pub const APPS_DIR: &str = "settings/apps";
 
 type Values = HashMap<String, Map<String, Value>>;
 
+/// A write that did not reach the disk. The app's settings in memory were
+/// put back to what the disk holds, which is `restored`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WriteFailed {
+    pub app: String,
+    /// Why, in the system's words.
+    pub reason: String,
+    pub restored: Map<String, Value>,
+}
+
+/// Changes sent to the writer and not yet tried.
+#[derive(Default)]
+struct Pending {
+    count: Mutex<usize>,
+    done: Condvar,
+}
+
 /// Settings for every app, persisted in the Capsule.
 pub struct FileSettings {
     values: Arc<Mutex<Values>>,
     writes: Mutex<mpsc::Sender<String>>,
+    pending: Arc<Pending>,
+    failures: Mutex<Option<UnboundedReceiver<WriteFailed>>>,
 }
 
 /// An app id that is safe as a file name: lowercase letters, digits, dots
@@ -76,8 +103,57 @@ fn write(dir: &Path, app: &str, map: &Map<String, Value>) -> io::Result<()> {
     let target = dir.join(&name);
     let temporary = dir.join(format!(".{name}.tmp"));
     let text = serde_json::to_string_pretty(map).map_err(io::Error::other)?;
-    std::fs::write(&temporary, text)?;
-    std::fs::rename(&temporary, &target)
+    let mut file = std::fs::File::create(&temporary)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()?;
+    drop(file);
+    std::fs::rename(&temporary, &target)?;
+    sync_dir(dir)
+}
+
+/// Make a rename in `dir` survive a power cut.
+#[cfg(unix)]
+fn sync_dir(dir: &Path) -> io::Result<()> {
+    std::fs::File::open(dir)?.sync_all()
+}
+
+#[cfg(not(unix))]
+fn sync_dir(_dir: &Path) -> io::Result<()> {
+    Ok(())
+}
+
+/// The writer's loop: write each app's settings as asked; on a failure,
+/// put the app's settings back to what the disk holds and say so.
+fn writer(
+    dir: &Path,
+    values: &Mutex<Values>,
+    asked: &mpsc::Receiver<String>,
+    pending: &Pending,
+    failed: &UnboundedSender<WriteFailed>,
+) {
+    let mut on_disk: Values = values.lock().unwrap().clone();
+    while let Ok(app) = asked.recv() {
+        let map = values.lock().unwrap().get(&app).cloned();
+        let map = map.unwrap_or_default();
+        match write(dir, &app, &map) {
+            Ok(()) => {
+                on_disk.insert(app, map);
+            }
+            Err(error) => {
+                eprintln!("[isonomic-desktop] app settings for {app} not saved: {error}");
+                let restored = on_disk.get(&app).cloned().unwrap_or_default();
+                values.lock().unwrap().insert(app.clone(), restored.clone());
+                let _ = failed.unbounded_send(WriteFailed {
+                    app,
+                    reason: error.to_string(),
+                    restored,
+                });
+            }
+        }
+        let mut count = pending.count.lock().unwrap();
+        *count = count.saturating_sub(1);
+        pending.done.notify_all();
+    }
 }
 
 impl FileSettings {
@@ -86,23 +162,41 @@ impl FileSettings {
     pub fn open(root: &Path) -> io::Result<Self> {
         let dir: PathBuf = root.join(APPS_DIR);
         let values = Arc::new(Mutex::new(load(&dir)?));
-        let (writes, pending) = mpsc::channel::<String>();
-        let shared = Arc::clone(&values);
+        let (writes, asked) = mpsc::channel::<String>();
+        let (failed, failures) = unbounded();
+        let pending = Arc::new(Pending::default());
+        let (shared, counted) = (Arc::clone(&values), Arc::clone(&pending));
         std::thread::Builder::new()
             .name("app-settings".into())
-            .spawn(move || {
-                while let Ok(app) = pending.recv() {
-                    let map = shared.lock().unwrap().get(&app).cloned();
-                    let map = map.unwrap_or_default();
-                    if let Err(error) = write(&dir, &app, &map) {
-                        eprintln!("[isonomic-desktop] app settings for {app} not saved: {error}");
-                    }
-                }
-            })?;
+            .spawn(move || writer(&dir, &shared, &asked, &counted, &failed))?;
         Ok(Self {
             values,
             writes: Mutex::new(writes),
+            pending,
+            failures: Mutex::new(Some(failures)),
         })
+    }
+
+    /// The writes that failed, from now on. Given once: later calls get
+    /// `None`.
+    pub fn failures(&self) -> Option<UnboundedReceiver<WriteFailed>> {
+        self.failures.lock().unwrap().take()
+    }
+
+    /// Wait until every change so far has been tried, for at most
+    /// `within`. True when none is left. Blocks: call it off the
+    /// foreground thread.
+    pub fn wait_written(&self, within: Duration) -> bool {
+        let until = Instant::now() + within;
+        let mut count = self.pending.count.lock().unwrap();
+        while *count > 0 {
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return false;
+            }
+            count = self.pending.done.wait_timeout(count, left).unwrap().0;
+        }
+        true
     }
 
     pub fn get(&self, app: &str, key: &str) -> Option<Value> {
@@ -130,7 +224,12 @@ impl FileSettings {
     }
 
     fn save(&self, app: &str) {
-        let _ = self.writes.lock().unwrap().send(app.to_string());
+        let writes = self.writes.lock().unwrap();
+        *self.pending.count.lock().unwrap() += 1;
+        if writes.send(app.to_string()).is_err() {
+            // The writer is gone: nothing will be tried.
+            *self.pending.count.lock().unwrap() -= 1;
+        }
     }
 }
 
@@ -182,6 +281,52 @@ mod tests {
             after.get("com.isonomic.notes", "model"),
             Some(json!("other"))
         );
+    }
+
+    #[test]
+    fn a_failed_write_puts_back_what_the_disk_holds_and_says_why() {
+        let capsule = tempfile::tempdir().unwrap();
+        let settings = FileSettings::open(capsule.path()).unwrap();
+        let mut failures = settings.failures().expect("the failures");
+        assert!(settings.failures().is_none(), "given once");
+        settings.set("com.isonomic.chat", "model", json!("kept"));
+        assert!(settings.wait_written(Duration::from_secs(5)));
+
+        // The settings folder becomes a file: the next write fails.
+        let dir = capsule.path().join(APPS_DIR);
+        std::fs::remove_dir_all(&dir).unwrap();
+        std::fs::write(&dir, "in the way").unwrap();
+        settings.set("com.isonomic.chat", "model", json!("lost"));
+        assert!(settings.wait_written(Duration::from_secs(5)));
+        let failed = futures::executor::block_on(futures::StreamExt::next(&mut failures))
+            .expect("a failure");
+        assert_eq!(failed.app, "com.isonomic.chat");
+        assert!(!failed.reason.is_empty());
+        assert_eq!(failed.restored.get("model"), Some(&json!("kept")));
+        assert_eq!(
+            settings.get("com.isonomic.chat", "model"),
+            Some(json!("kept"))
+        );
+    }
+
+    #[test]
+    fn waiting_for_writes_returns_once_they_are_tried() {
+        let capsule = tempfile::tempdir().unwrap();
+        let settings = FileSettings::open(capsule.path()).unwrap();
+        assert!(settings.wait_written(Duration::ZERO), "nothing to wait for");
+        for n in 0..20 {
+            settings.set("com.isonomic.chat", "n", json!(n));
+        }
+        assert!(settings.wait_written(Duration::from_secs(5)));
+        let again = FileSettings::open(capsule.path()).unwrap();
+        assert_eq!(again.get("com.isonomic.chat", "n"), Some(json!(19)));
+        assert!(!dir_has_temporary(&capsule.path().join(APPS_DIR)));
+    }
+
+    fn dir_has_temporary(dir: &Path) -> bool {
+        std::fs::read_dir(dir)
+            .unwrap()
+            .any(|e| e.unwrap().file_name().to_string_lossy().ends_with(".tmp"))
     }
 
     #[test]

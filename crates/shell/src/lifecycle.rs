@@ -22,6 +22,9 @@ use ui::{
 /// exits anyway. The engine keeps stopping in order on its own after that.
 pub const QUIT_WAIT: Duration = Duration::from_secs(20);
 
+/// How long Quit waits for the last changes to settings to be saved.
+pub const SAVE_WAIT: Duration = Duration::from_millis(500);
+
 /// How long the window waits before asking a service that is still
 /// working again, and between the ticks of a countdown it shows.
 pub const ASK_AGAIN: Duration = Duration::from_secs(1);
