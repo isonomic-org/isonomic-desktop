@@ -50,6 +50,12 @@ pub mod tokens {
         size(px(1440.), px(900.))
     }
 
+    /// The smallest the main window can be made: half of a 1440-wide
+    /// screen, so it stands beside another app.
+    pub fn window_minimum() -> Size<Pixels> {
+        size(px(720.), px(600.))
+    }
+
     /// The widest a page of text and controls grows, so lines stay
     /// readable on a wide window.
     pub fn content_width() -> Pixels {
