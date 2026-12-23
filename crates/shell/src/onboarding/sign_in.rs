@@ -5,10 +5,10 @@
 //! signing: its panel slides over the last from the right, and the ID card
 //! turns over as it comes out from under it into the sidebar.
 //!
-//! There are three ways on: connect a wallet, continue with an email, or
-//! stay local. The first two open our web page in the browser and wait for
-//! the engine to say that the person is done there; the window comes
-//! forward by itself. Staying local makes no account: this Mac's own
+//! The ways on: continue with an email, in this window (`email`); connect a
+//! wallet, where that is offered; or stay local. A wallet is connected on
+//! our web page, in the browser, and the window comes forward by itself once
+//! the engine says that the person is done there. Staying local makes no account: this Mac's own
 //! Isonomic ID is all there is, and signing in is offered again in
 //! Settings.
 //!
@@ -122,11 +122,16 @@ impl Onboarding {
         self.sign_in_on.is_some() && self.flow.is_none() && self.rewinding().is_none()
     }
 
-    /// "Connect wallet" and "Continue with email": open our page in the
-    /// browser, and go on once the engine says the person is done there.
-    pub fn sign_in(&mut self, with: SignInWith, cx: &mut Context<Self>) {
+    /// Can a way to sign in be started now?
+    pub(super) fn may_sign_in(&self) -> bool {
         let busy = self.waiting.is_some() || self.staying || self.signed_in.is_some();
-        if !self.choosing() || busy || !self.accounts.available() {
+        self.choosing() && !busy && self.accounts.available()
+    }
+
+    /// Sign in on our web page ("Connect wallet"): open it in the browser,
+    /// and go on once the engine says the person is done there.
+    pub fn sign_in(&mut self, with: SignInWith, cx: &mut Context<Self>) {
+        if !self.may_sign_in() || self.email.is_some() {
             return;
         }
         self.waiting = Some(Waiting { with, page: None });
@@ -198,9 +203,21 @@ impl Onboarding {
     /// The engine says this Mac is signed in. That stands even when the
     /// person pressed Cancel a moment too late: the screen then says so.
     fn sign_in_done(&mut self, ask: u64, account: AccountInfo, cx: &mut Context<Self>) {
+        self.signed_in_as(account, self.sign_in_ask == ask, cx);
+    }
+
+    /// This Mac is signed in to `account`: go on, if that is still what the
+    /// person waits for.
+    pub(super) fn signed_in_as(
+        &mut self,
+        account: AccountInfo,
+        wanted: bool,
+        cx: &mut Context<Self>,
+    ) {
         self.signed_in = Some(account);
         self.copied = false;
-        if self.sign_in_ask == ask {
+        self.close_email(cx);
+        if wanted {
             self.waiting = None;
             self.trouble = None;
             cx.activate(true);
@@ -248,7 +265,8 @@ impl Onboarding {
 
     /// "Stay local": this Mac's own Isonomic ID, and no account.
     pub fn stay_local(&mut self, cx: &mut Context<Self>) {
-        if !self.choosing() || self.waiting.is_some() || self.signed_in.is_some() {
+        let busy = self.waiting.is_some() || self.email.is_some() || self.signed_in.is_some();
+        if !self.choosing() || busy || self.unread {
             return;
         }
         if std::mem::replace(&mut self.staying, true) {
@@ -288,6 +306,7 @@ impl Onboarding {
                     let busy = view.waiting.is_some() || view.staying;
                     if view.choosing() && !busy && view.signed_in.is_none() {
                         view.signed_in = Some(account);
+                        view.close_email(cx);
                         view.trouble = None;
                         cx.notify();
                     }
@@ -377,7 +396,8 @@ impl Onboarding {
     /// terms are as they were before they were accepted. A sign-in still
     /// open in the browser is cancelled.
     pub fn previous_step(&mut self, cx: &mut Context<Self>) {
-        if self.staying || self.flow.is_some() || self.rewinding().is_some() {
+        if self.staying || self.checking_code() || self.flow.is_some() || self.rewinding().is_some()
+        {
             return;
         }
         let (Some(started), Some(signed), Some(t)) =
@@ -385,6 +405,7 @@ impl Onboarding {
         else {
             return;
         };
+        self.close_email(cx);
         self.cancel_sign_in(cx);
         self.trouble = None;
         let from = t.min(started + at::END);
