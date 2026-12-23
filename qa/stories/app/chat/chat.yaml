@@ -108,10 +108,11 @@ stories:
   - wait: {until: present, target: composer}
   - type: Where should I go
   - key: enter
-  - wait: {until: present, target: {role: Button, name: Stop}}
-  - act: {click: {role: Button, name: Stop}}
+  - wait: {until: present, target: stop}
+  - expect: {enabled: stop, absent: send}
+  - act: {click: stop}
   - wait: {until: present, target: {text: You stopped this response}}
-  - expect: {absent: {role: Button, name: Stop}, present: {role: Button, name: Copy prompt, within: turn-0}}
+  - expect: {absent: stop, present: {role: Button, name: Copy prompt, within: turn-0}}
   - model: {says: Pack light and leave early.}
   - model: {says: One day in Lisbon}
   - act: {click: {role: MultilineTextInput, name: Message}}
@@ -120,6 +121,20 @@ stories:
   - wait: {until: present, target: {text: Pack light and leave early., within: turn-1}}
   - wait: {until: present, target: {role: TreeItem, name: One day in Lisbon}}
   - expect: {absent: {role: Button, name: Resume}, present: [{text: Where should I go}, {text: You stopped this response}, {text: What should I pack}]}
+- id: chat.stop.bar
+  title: The Stop above the composer ends a reply as the one inside it does
+  covers: {conversation-status: [working]}
+  steps:
+  - open: home
+  - model: {hangs: true}
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: composer}
+  - type: Where should I go
+  - key: enter
+  - wait: {until: present, target: {role: Button, name: Stop, within: conversation-status}}
+  - act: {click: {role: Button, name: Stop, within: conversation-status}}
+  - wait: {until: present, target: {text: You stopped this response}}
+  - expect: {absent: stop}
 - id: chat.again
   title: Closing the window and opening it again keeps the chat, with its question and its answer
   covers: {app-com.isonomic.chat: [reopened]}
@@ -194,8 +209,8 @@ stories:
   - act: {click: sidebar-toggle}
   - wait: {until: present, target: {role: TreeItem, name: New chat}}
 - id: chat.settings
-  title: The gear beside the chats opens Settings
-  covers: {rail-settings: [pressed]}
+  title: The gear beside the chats opens Chat's own settings
+  covers: {chat_rail: [settings]}
   steps:
   - open: home
   - act: {click: rail-com.isonomic.chat}
@@ -250,7 +265,7 @@ stories:
   - act: {click: install-model}
   - wait: {until: present, target: install-ready}
   - act: {click: install-not-now}
-  - expect: {absent: [model-install, composer], present: {text: Install a model to start}}
+  - expect: {absent: [model-install, composer], present: {text: Install a model to start}, disabled: install-model}
   - pass: 70
   - expect: {enabled: install-model}
 - id: chat.no-model.at-once
@@ -291,13 +306,13 @@ stories:
   sizes: all
   steps:
   - open: home
-  - model: {says: 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW'}
+  - model: {says: 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW שלום العالم 🧳🧳🧳'}
   - model: {says: 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW'}
   - act: {click: rail-com.isonomic.chat}
   - wait: {until: present, target: composer}
   - type: 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW שלום العالم 🧳🧳🧳'
   - key: enter
-  - wait: {until: present, target: chat-title-menu}
+  - wait: {until: present, target: {text: 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW שלום العالم 🧳🧳🧳', within: turn-0}}
   - wait: {until: absent, target: stop}
   - expect: {present: {role: Button, name: Copy prompt, within: turn-0}}
   - expect:

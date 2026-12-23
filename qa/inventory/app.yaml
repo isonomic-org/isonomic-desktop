@@ -124,8 +124,9 @@ screens:
       - {id: turn-0, kind: value, status: built, states: [answered, stopped, worst-text]}
       - {id: chat-title-menu, kind: pressable, status: built, states: [named]}
       - {id: stop, kind: pressable, status: built, states: [shown, pressed]}
-      - {id: conversation-status, kind: banner, status: built, states: [stopped]}
+      - {id: conversation-status, kind: banner, status: built, states: [stopped, working]}
       - {id: tab-close-button-com.isonomic.chat, kind: pressable, status: built, states: [pressed]}
+      - {id: chat_rail, kind: value, status: built, states: [settings]}
       - {id: home-install, kind: banner, status: built, states: [known]}
       - {id: install-model, kind: pressable, status: built, states: [rest, pressed, asked-again]}
       - {id: model-install, kind: screen, status: built, states: [open]}
