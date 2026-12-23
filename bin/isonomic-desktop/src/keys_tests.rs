@@ -26,7 +26,7 @@ use crate::parts::{
     bind_keys, commands, on_shell_keys, CLOSE_TAB_KEY, FIND_KEY, NEXT_TAB_KEY, PREVIOUS_TAB_KEY,
     QUIT_KEY, SETTINGS_KEY,
 };
-use crate::window_settings::ask_to_quit;
+use crate::window_settings::{ask_to_quit, closed};
 use crate::Quit;
 
 struct Idle;
@@ -241,4 +241,28 @@ fn the_question_before_quitting_shows_when_a_key_asks_it(cx: &mut TestAppContext
     let asked = cx.update_window(keys.window, |_, window, cx| window.has_active_dialog(cx));
     assert!(asked.unwrap(), "no question was asked");
     assert_eq!(quits.load(Ordering::SeqCst), 0);
+}
+
+#[ui::test]
+fn closing_the_window_quits_when_it_is_not_kept_running(cx: &mut TestAppContext) {
+    let keys = Keys::new(cx);
+    let quits = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&quits);
+    cx.update(|cx| {
+        cx.on_action(move |_: &Quit, _| {
+            count.fetch_add(1, Ordering::SeqCst);
+        });
+    });
+    cx.update_window(keys.window, |_, window, cx| {
+        window.activate_window();
+        window.on_window_should_close(cx, |_, cx| {
+            closed(false, cx);
+            false
+        });
+    })
+    .unwrap();
+    cx.run_until_parked();
+    ui::VisualTestContext::from_window(keys.window, cx).simulate_close();
+    cx.run_until_parked();
+    assert_eq!(quits.load(Ordering::SeqCst), 1);
 }
