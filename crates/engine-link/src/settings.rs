@@ -11,9 +11,10 @@
 //! crash or a power cut leaves the old settings or the new ones, never half
 //! of either.
 //!
-//! A write that fails puts the app's settings back as they are on the disk
-//! and says so on [`FileSettings::failures`], so the window can show the
-//! reason and the old values. [`FileSettings::wait_written`] waits, for a
+//! A write of the watched app's settings that fails, with no newer change
+//! made since, puts them back as they are on the disk and says so on
+//! [`FileSettings::failures`], so the window can show the reason and the
+//! old values. Other apps' failed writes are logged. [`FileSettings::wait_written`] waits, for a
 //! bounded time, until every change so far has been tried: for quitting.
 
 use std::collections::HashMap;
@@ -37,6 +38,9 @@ type Values = HashMap<String, Map<String, Value>>;
 struct Kept {
     values: Values,
     changes: HashMap<String, u64>,
+    /// The app whose failed writes are put back and said
+    /// ([`FileSettings::failures`]); any other's are only logged.
+    watched: Option<String>,
 }
 
 /// A write that did not reach the disk. The app's settings in memory were
@@ -139,8 +143,10 @@ fn sync_dir(_dir: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// The writer's loop: write each app's settings as asked; on a failure,
-/// put the app's settings back to what the disk holds and say so.
+/// The writer's loop: write each app's settings as asked. On a failure of
+/// the watched app's settings, with no newer change made since they were
+/// taken, put them back to what the disk holds and say so; a newer change
+/// is written whole after this one and is saved or fails on its own.
 fn writer(
     dir: &Path,
     mut on_disk: Values,
@@ -150,18 +156,25 @@ fn writer(
     failed: &UnboundedSender<WriteFailed>,
 ) {
     while let Ok(app) = asked.recv() {
-        let map = kept.lock().unwrap().values.get(&app).cloned();
-        let map = map.unwrap_or_default();
+        let taken = kept.lock().unwrap();
+        let map = taken.values.get(&app).cloned().unwrap_or_default();
+        let changes = taken.changes.get(&app).copied().unwrap_or(0);
+        drop(taken);
         match write(dir, &app, &map) {
             Ok(()) => {
                 on_disk.insert(app, map);
             }
             Err(error) => {
                 eprintln!("[isonomic-desktop] app settings for {app} not saved: {error}");
-                let restored = on_disk.get(&app).cloned().unwrap_or_default();
                 let mut kept = kept.lock().unwrap();
+                let newer = kept.changes.get(&app).copied().unwrap_or(0) != changes;
+                if newer || kept.watched.as_deref() != Some(app.as_str()) {
+                    drop(kept);
+                    finished(pending);
+                    continue;
+                }
+                let restored = on_disk.get(&app).cloned().unwrap_or_default();
                 kept.values.insert(app.clone(), restored.clone());
-                let changes = kept.changes.get(&app).copied().unwrap_or(0);
                 drop(kept);
                 let _ = failed.unbounded_send(WriteFailed {
                     app,
@@ -171,10 +184,15 @@ fn writer(
                 });
             }
         }
-        let mut count = pending.count.lock().unwrap();
-        *count = count.saturating_sub(1);
-        pending.done.notify_all();
+        finished(pending);
     }
+}
+
+/// One change sent to the writer has been tried.
+fn finished(pending: &Pending) {
+    let mut count = pending.count.lock().unwrap();
+    *count = count.saturating_sub(1);
+    pending.done.notify_all();
 }
 
 impl FileSettings {
@@ -186,6 +204,7 @@ impl FileSettings {
         let kept = Arc::new(Mutex::new(Kept {
             values: on_disk.clone(),
             changes: HashMap::new(),
+            watched: None,
         }));
         let (writes, asked) = mpsc::channel::<String>();
         let (failed, failures) = unbounded();
@@ -202,10 +221,15 @@ impl FileSettings {
         })
     }
 
-    /// The writes that failed, from now on. Given once: later calls get
-    /// `None`.
-    pub fn failures(&self) -> Option<UnboundedReceiver<WriteFailed>> {
-        self.failures.lock().unwrap().take()
+    /// The writes of `app`'s settings that failed, from now on, each
+    /// once its settings are put back to what the disk holds. Given once:
+    /// later calls get `None`. Other apps' failed writes are logged and
+    /// their settings left as they are, to be tried again on their next
+    /// change.
+    pub fn failures(&self, app: &str) -> Option<UnboundedReceiver<WriteFailed>> {
+        let failures = self.failures.lock().unwrap().take()?;
+        self.kept.lock().unwrap().watched = Some(app.to_string());
+        Some(failures)
     }
 
     /// Wait until every change so far has been tried, for at most
@@ -329,8 +353,13 @@ mod tests {
     fn a_failed_write_puts_back_what_the_disk_holds_and_says_why() {
         let capsule = tempfile::tempdir().unwrap();
         let settings = FileSettings::open(capsule.path()).unwrap();
-        let mut failures = settings.failures().expect("the failures");
-        assert!(settings.failures().is_none(), "given once");
+        let mut failures = settings
+            .failures("com.isonomic.chat")
+            .expect("the failures");
+        assert!(
+            settings.failures("com.isonomic.chat").is_none(),
+            "given once"
+        );
         settings.set("com.isonomic.chat", "model", json!("kept"));
         assert!(settings.wait_written(Duration::from_secs(5)));
 
@@ -351,6 +380,15 @@ mod tests {
             settings.get("com.isonomic.chat", "model"),
             Some(json!("kept"))
         );
+
+        // Another app's failed write is not put back nor said.
+        settings.set("com.isonomic.notes", "font", json!("serif"));
+        assert!(settings.wait_written(Duration::from_secs(5)));
+        assert_eq!(
+            settings.get("com.isonomic.notes", "font"),
+            Some(json!("serif"))
+        );
+        assert!(failures.try_recv().is_err(), "nothing more said");
     }
 
     #[test]

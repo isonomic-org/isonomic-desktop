@@ -154,15 +154,23 @@ pub fn watch_saves(
     let Some(failures) = failures else {
         return;
     };
-    let ours = failures.filter_map(move |failed| {
+    shell.follow_save_failures(ours(failures, file), cx);
+}
+
+/// The failed saves of the window's own settings among `failures`, each
+/// current while `file` has had no newer change.
+fn ours(
+    failures: UnboundedReceiver<WriteFailed>,
+    file: Arc<CapsuleSettings>,
+) -> impl futures::Stream<Item = SaveFailed> {
+    failures.filter_map(move |failed| {
         let file = Arc::clone(&file);
         future::ready((failed.app == APP).then(|| SaveFailed {
             restored: failed.restored.get(KEY).cloned(),
             reason: failed.reason,
             still_current: Box::new(move || file.changes(APP) == failed.changes),
         }))
-    });
-    shell.follow_save_failures(ours, cx);
+    })
 }
 
 /// Done once the window's own changes so far are `flushed` to the store
@@ -249,6 +257,28 @@ mod tests {
         assert_eq!(store.get(APP, KEY), Some(json!({ CONFIRM_QUIT: true })));
         let again = FileSettings::open(capsule.path()).unwrap();
         assert_eq!(again.get("com.isonomic.chat", "model"), Some(json!("kept")));
+    }
+
+    #[test]
+    fn a_failed_save_of_the_window_s_settings_is_passed_on_while_current() {
+        let capsule = tempfile::tempdir().unwrap();
+        let file = Arc::new(CapsuleSettings(FileSettings::open(capsule.path()).unwrap()));
+        let failures = file.0.failures(APP).expect("the failures");
+        file.set(APP, KEY, json!({ CONFIRM_QUIT: true }));
+        assert!(file.wait_written(Duration::from_secs(5)));
+        let dir = capsule.path().join(engine_link::settings::APPS_DIR);
+        std::fs::remove_dir_all(&dir).unwrap();
+        std::fs::write(&dir, "in the way").unwrap();
+        file.set(APP, KEY, json!({ CONFIRM_QUIT: false }));
+        assert!(file.wait_written(Duration::from_secs(5)));
+
+        let mut ours = Box::pin(ours(failures, Arc::clone(&file)));
+        let failed = futures::executor::block_on(ours.next()).expect("a failure");
+        assert_eq!(failed.restored, Some(json!({ CONFIRM_QUIT: true })));
+        assert!((failed.still_current)());
+        // A newer change overtakes it.
+        file.set(APP, KEY, json!({ CONFIRM_QUIT: false }));
+        assert!(!(failed.still_current)());
     }
 
     #[ui::test]
