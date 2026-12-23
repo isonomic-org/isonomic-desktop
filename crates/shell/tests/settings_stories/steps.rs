@@ -438,13 +438,13 @@ impl Run {
         for stop in 0..100 {
             let nodes = last.nodes(&target).into_iter();
             let shown: Vec<_> = nodes.filter(|n| n.is("visible") == Some(true)).collect();
-            // The wheel turns over the middle of it, which has to be on show.
-            let middle =
-                |node: &&&Node| (0. ..height).contains(&(node.bounds[1] + node.bounds[3] / 2.));
+            // The wheel turns over the middle of a thing, which can lie under
+            // what covers the edges of the window: take the most central one.
+            let off_centre =
+                |node: &Node| (node.bounds[1] + node.bounds[3] / 2. - height / 2.).abs();
             let first = shown
                 .iter()
-                .find(middle)
-                .or(shown.first())
+                .min_by(|a, b| off_centre(a).total_cmp(&off_centre(b)))
                 .ok_or(format!("{} is not on show", target.words()))?;
             let at = json!({"path": first.path});
             seen.extend(shown.iter().map(|node| node.path.clone()));
