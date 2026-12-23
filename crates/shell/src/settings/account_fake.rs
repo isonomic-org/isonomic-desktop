@@ -42,6 +42,11 @@ struct State {
     wallet: VecDeque<WalletStatus>,
     wallet_attempts: usize,
     calls: Vec<String>,
+    /// "Only this device" is on; and whether turning it off is refused.
+    only_here: bool,
+    only_here_stays: bool,
+    /// Reading it is never answered.
+    only_here_silent: bool,
     /// Only an email signs in.
     no_wallet: bool,
     /// The account can't be read.
@@ -90,6 +95,28 @@ impl Scripted {
     pub fn without_wallet(self) -> Self {
         self.state.lock().unwrap().no_wallet = true;
         self
+    }
+
+    /// "Only this device" is on: nothing is sent out until it is off.
+    pub fn only_here(self) -> Self {
+        self.state.lock().unwrap().only_here = true;
+        self
+    }
+
+    /// Reading "Only this device" is never answered.
+    pub fn only_here_silent(self) -> Self {
+        self.state.lock().unwrap().only_here_silent = true;
+        self
+    }
+
+    /// Whether turning "Only this device" off is refused.
+    pub fn only_here_stays(&self, stays: bool) {
+        self.state.lock().unwrap().only_here_stays = stays;
+    }
+
+    /// Whether "Only this device" is on now.
+    pub fn is_only_here(&self) -> bool {
+        self.state.lock().unwrap().only_here
     }
 
     /// Reading the account fails, or works again.
@@ -212,6 +239,25 @@ impl AccountPort for Scripted {
 
     fn offers_wallet(&self) -> bool {
         !self.state.lock().unwrap().no_wallet
+    }
+
+    fn only_this_device(&self) -> Answer<bool> {
+        let state = self.state.lock().unwrap();
+        if state.only_here_silent {
+            return Box::pin(std::future::pending());
+        }
+        let on = state.only_here;
+        Box::pin(async move { Ok(on) })
+    }
+
+    fn leave_only_this_device(&self) -> Answer<()> {
+        self.answer("leave_only_this_device", |state| {
+            if state.only_here_stays {
+                return Err("The setting could not be changed.".into());
+            }
+            state.only_here = false;
+            Ok(())
+        })
     }
 
     fn get(&self) -> Answer<Option<AccountInfo>> {

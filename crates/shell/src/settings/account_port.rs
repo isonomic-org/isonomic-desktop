@@ -191,6 +191,17 @@ pub trait AccountPort: Send + Sync {
         false
     }
 
+    /// Whether "Only this device" is on: the engine then sends nothing out,
+    /// and signing in would be refused.
+    fn only_this_device(&self) -> Answer<bool> {
+        Box::pin(async { Ok(false) })
+    }
+
+    /// Turn "Only this device" off. Asked only once the person agreed.
+    fn leave_only_this_device(&self) -> Answer<()> {
+        not_yet()
+    }
+
     /// The account this computer is in; `None` when it is in none.
     fn get(&self) -> Answer<Option<AccountInfo>> {
         not_yet()

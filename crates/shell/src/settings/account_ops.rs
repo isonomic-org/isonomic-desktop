@@ -243,6 +243,7 @@ impl Settings {
         if !account.restore.as_ref().is_some_and(|flow| flow.busy) {
             account.restore = None;
         }
+        account.only_here = None;
         account.email = None;
         account.sign_out = None;
         self.email_tick = None;

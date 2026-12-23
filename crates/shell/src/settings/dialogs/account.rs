@@ -22,6 +22,7 @@ use ui::{
     ParentElement as _, SharedString, Styled as _, TestSupportExt as _, WeakEntity, Window,
 };
 
+use super::super::account_port::SignInWith;
 use super::super::data::Loaded;
 use super::super::data_account::AccountData;
 use super::super::{ids, Settings};
@@ -63,8 +64,8 @@ pub fn open(view: WeakEntity<Settings>, which: Which, window: &mut Window, cx: &
     settings.update(cx, |settings, cx| match &which {
         Which::Kit => settings.save_kit(cx),
         Which::Restore => settings.start_restore(cx),
-        Which::Email => settings.start_email(cx),
-        Which::Wallet => settings.start_wallet(cx),
+        Which::Email => settings.ask_to_sign_in(SignInWith::Email, cx),
+        Which::Wallet => settings.ask_to_sign_in(SignInWith::Wallet, cx),
         Which::SignOut => settings.start_sign_out(cx),
         Which::Close | Which::Remove(_) => {}
     });

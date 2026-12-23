@@ -101,6 +101,7 @@ impl Onboarding {
 
     /// Leave the email: the ways on are offered again.
     pub(super) fn close_email(&mut self, cx: &mut Context<Self>) {
+        self.forget_only_here(cx);
         self.email_ask += 1;
         if self.email.take().is_some() {
             cx.notify();

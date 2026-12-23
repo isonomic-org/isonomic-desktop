@@ -1,0 +1,230 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Signing in while "Only this device" is on, in onboarding and in
+//! Settings, over the scripted account port: the person is asked before
+//! anything is sent, declining changes nothing, and agreeing goes on to
+//! the way they chose.
+
+extern crate ui as gpui;
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use isonomic_app::MemorySettings;
+
+use shell::onboarding::backend::Sample;
+use shell::onboarding::{self, Onboarding};
+use shell::settings::account_fake::Scripted;
+use shell::settings::account_port::SignInWith;
+use shell::settings::dialogs::account::{self, Which};
+use shell::settings::only_here::Stands;
+use shell::settings::Settings;
+use ui::test::TestWindowExt as _;
+use ui::{AnyWindowHandle, AppContext as _, Entity, TestAppContext, WindowOptions};
+
+struct Setup {
+    window: AnyWindowHandle,
+    view: Entity<Onboarding>,
+    accounts: Arc<Scripted>,
+}
+
+impl Setup {
+    /// Onboarding at "Sign in to Isonomic".
+    fn over(accounts: Scripted, cx: &mut TestAppContext) -> Setup {
+        let accounts = Arc::new(accounts);
+        let backend = Arc::new(Sample::default().with_accounts(accounts.clone()));
+        let (window, view) = cx.update(|cx| {
+            ui::init(cx);
+            let options = onboarding::window_options(cx);
+            ui::open_window(options, cx, |_, cx| {
+                cx.new(|cx| Onboarding::over(backend, cx))
+            })
+            .expect("open test window")
+        });
+        let run = Setup {
+            window,
+            view,
+            accounts,
+        };
+        run.view.update(cx, |view, cx| view.skip(cx));
+        run.click(cx, "onboarding-new-account");
+        run.view.update(cx, |view, cx| view.skip_terms(cx));
+        run.click(cx, "onboarding-accept");
+        run.view.update(cx, |view, cx| view.skip_signing(cx));
+        run.view.update(cx, |view, cx| view.skip_sign_in(cx));
+        cx.run_until_parked();
+        run
+    }
+
+    fn click(&self, cx: &mut TestAppContext, id: &'static str) {
+        cx.update_window(self.window, |_, window, cx| {
+            window.render_frame(cx);
+            window.click(id, cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+    }
+
+    fn shown(&self, cx: &mut TestAppContext, id: &'static str) -> bool {
+        cx.update_window(self.window, |_, window, cx| {
+            window.render_frame(cx);
+            window.try_find(id).is_some_and(|element| element.visible())
+        })
+        .unwrap()
+    }
+
+    fn trouble(&self, cx: &mut TestAppContext) -> Option<String> {
+        self.view.read_with(cx, |view, _| view.trouble())
+    }
+}
+
+/// The calls that send something out or change the setting.
+fn sent(accounts: &Scripted) -> Vec<String> {
+    let calls = accounts.calls().into_iter();
+    calls.filter(|c| c != "get" && c != "devices").collect()
+}
+
+#[ui::test]
+fn setup_asks_first_and_declining_changes_nothing(cx: &mut TestAppContext) {
+    let run = Setup::over(Scripted::default().only_here(), cx);
+    for way in ["onboarding-email", "onboarding-wallet"] {
+        run.click(cx, way);
+        assert!(run.shown(cx, "onboarding-only-here"), "{way}");
+        assert!(!run.shown(cx, "onboarding-local"), "{way}");
+        run.click(cx, "onboarding-only-here-keep");
+        assert!(run.shown(cx, way) && !run.shown(cx, "onboarding-only-here"));
+    }
+    assert!(sent(&run.accounts).is_empty());
+    assert!(run.accounts.is_only_here());
+    assert_eq!(cx.opened_url(), None);
+    run.click(cx, "onboarding-local");
+    assert!(run.accounts.is_only_here());
+}
+
+#[ui::test]
+fn setup_goes_on_to_the_way_chosen(cx: &mut TestAppContext) {
+    let run = Setup::over(Scripted::default().only_here(), cx);
+    run.click(cx, "onboarding-email");
+    run.click(cx, "onboarding-only-here-off");
+    assert!(run.shown(cx, "onboarding-email-address"));
+    assert_eq!(sent(&run.accounts), ["leave_only_this_device"]);
+    // The address has the focus, as it has with nothing asked.
+    cx.simulate_input(run.window, "person@example.com");
+    run.click(cx, "onboarding-email-continue");
+    assert!(run.shown(cx, "onboarding-email-code"));
+
+    let run = Setup::over(Scripted::default().only_here().web_waits(), cx);
+    run.click(cx, "onboarding-wallet");
+    run.click(cx, "onboarding-only-here-off");
+    assert!(run.shown(cx, "onboarding-waiting"));
+    assert_eq!(sent(&run.accounts)[..2], ["leave_only_this_device", "web_begin Wallet"]);
+}
+
+#[ui::test]
+fn setup_says_when_the_setting_cannot_be_turned_off(cx: &mut TestAppContext) {
+    let run = Setup::over(Scripted::default().only_here(), cx);
+    run.accounts.only_here_stays(true);
+    run.click(cx, "onboarding-email");
+    run.click(cx, "onboarding-only-here-off");
+    assert!(run.shown(cx, "onboarding-only-here"));
+    assert!(run.trouble(cx).is_some_and(|why| why.contains("could not be changed")));
+    assert_eq!(sent(&run.accounts), ["leave_only_this_device"]);
+    run.accounts.only_here_stays(false);
+    run.click(cx, "onboarding-only-here-off");
+    assert!(run.shown(cx, "onboarding-email-address"));
+    assert_eq!(run.trouble(cx), None);
+}
+
+#[ui::test]
+fn setup_never_waits_on_the_setting(cx: &mut TestAppContext) {
+    // No answer: said after a while, and nothing was started.
+    let run = Setup::over(Scripted::default().only_here_silent(), cx);
+    run.click(cx, "onboarding-email");
+    assert!(run.shown(cx, "onboarding-email"));
+    cx.executor().advance_clock(Duration::from_secs(31));
+    cx.run_until_parked();
+    assert!(run.trouble(cx).is_some());
+    assert!(!run.shown(cx, "onboarding-email-address"));
+    // Staying local doesn't wait for it.
+    run.click(cx, "onboarding-email");
+    run.click(cx, "onboarding-local");
+    assert!(!run.shown(cx, "onboarding-ways"));
+    cx.executor().advance_clock(Duration::from_secs(31));
+    cx.run_until_parked();
+    assert_eq!(run.trouble(cx), None);
+    assert!(sent(&run.accounts).is_empty());
+}
+
+fn settings(cx: &mut TestAppContext, port: &Arc<Scripted>) -> (AnyWindowHandle, Entity<Settings>) {
+    let (window, view) = cx.update(|cx| {
+        ui::init(cx);
+        ui::open_window(WindowOptions::default(), cx, |_, cx| {
+            cx.new(|cx| Settings::new(Arc::new(MemorySettings::default()), None, cx))
+        })
+        .expect("open test window")
+    });
+    view.update(cx, |view, cx| view.set_account_port(port.clone(), cx));
+    cx.run_until_parked();
+    (window, view)
+}
+
+fn stands(cx: &mut TestAppContext, view: &Entity<Settings>) -> Option<Stands> {
+    view.read_with(cx, |v, _| v.account().only_here.clone().map(|o| o.stands))
+}
+
+#[ui::test]
+fn settings_ask_first_whichever_way_is_opened(cx: &mut TestAppContext) {
+    let port = Arc::new(Scripted::default().only_here());
+    let (window, view) = settings(cx, &port);
+    for which in [Which::Email, Which::Wallet] {
+        let settings = view.downgrade();
+        cx.update_window(window, |_, window, cx| {
+            account::open(settings, which.clone(), window, cx)
+        })
+        .unwrap();
+        cx.run_until_parked();
+        assert_eq!(stands(cx, &view), Some(Stands::Asking(None)), "{which:?}");
+        view.update(cx, |v, cx| v.release_account_dialogs(cx));
+        assert_eq!(stands(cx, &view), None);
+    }
+    assert!(sent(&port).is_empty() && port.is_only_here());
+    assert_eq!(cx.opened_url(), None);
+}
+
+#[ui::test]
+fn settings_go_on_once_it_is_off(cx: &mut TestAppContext) {
+    let port = Arc::new(Scripted::default().only_here());
+    let (_, view) = settings(cx, &port);
+    port.only_here_stays(true);
+    view.update(cx, |v, cx| v.ask_to_sign_in(SignInWith::Email, cx));
+    cx.run_until_parked();
+    view.update(cx, |v, cx| v.leave_only_here(cx));
+    cx.run_until_parked();
+    assert!(matches!(stands(cx, &view), Some(Stands::Asking(Some(_)))));
+    assert!(view.read_with(cx, |v, _| v.account().email.is_none()));
+    port.only_here_stays(false);
+    view.update(cx, |v, cx| v.leave_only_here(cx));
+    cx.run_until_parked();
+    assert_eq!(stands(cx, &view), None);
+    assert!(view.read_with(cx, |v, _| v.account().email.is_some()));
+    view.update(cx, |v, cx| v.release_account_dialogs(cx));
+    // It is off now: a wallet is connected with nothing asked.
+    view.update(cx, |v, cx| v.ask_to_sign_in(SignInWith::Wallet, cx));
+    cx.run_until_parked();
+    assert!(port.calls().contains(&"wallet_begin".to_string()));
+}
+
+#[ui::test]
+fn settings_drop_an_answer_to_a_dialog_let_go(cx: &mut TestAppContext) {
+    let port = Arc::new(Scripted::default().only_here());
+    let (_, view) = settings(cx, &port);
+    view.update(cx, |v, cx| v.ask_to_sign_in(SignInWith::Email, cx));
+    cx.run_until_parked();
+    view.update(cx, |v, cx| {
+        v.leave_only_here(cx);
+        v.release_account_dialogs(cx);
+    });
+    cx.run_until_parked();
+    assert!(view.read_with(cx, |v, _| v.account().email.is_none()));
+}

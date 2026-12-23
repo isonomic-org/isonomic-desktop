@@ -27,7 +27,7 @@ use ui::{
 use super::super::account_port::{EmailSignedIn, WalletStatus, NO_SIGN_IN};
 use super::super::data::Loaded;
 use super::super::data_account::{well_formed, AccountData, ONE_AT_A_TIME};
-use super::super::{ids, Settings};
+use super::super::{ids, only_here, Settings};
 use super::account::{action, closing, leave, line, on, open, Shown, Which};
 
 /// What these dialogs keep between frames.
@@ -147,6 +147,9 @@ fn typed_dialog(
     })
 }
 
+const EMAIL_TITLE: &str = "Sign in with email";
+const WALLET_TITLE: &str = "Connect a wallet";
+
 /// The body of the dialog `which`.
 pub fn body(
     which: &Which,
@@ -155,6 +158,13 @@ pub fn body(
     parts: &Parts,
     cx: &mut App,
 ) -> Shown {
+    if let Some(only) = &data.only_here {
+        match which {
+            Which::Email => return only_here::body(which, EMAIL_TITLE.into(), view, only),
+            Which::Wallet => return only_here::body(which, WALLET_TITLE.into(), view, only),
+            _ => {}
+        }
+    }
     match which {
         Which::Email => email(view, data, parts, cx),
         Which::Wallet => wallet(view, data),
@@ -165,7 +175,7 @@ pub fn body(
 
 fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mut App) -> Shown {
     let id = Which::Email.id();
-    let title: SharedString = "Sign in with email".into();
+    let title: SharedString = EMAIL_TITLE.into();
     let Some(flow) = &data.email else {
         return (
             title,
@@ -284,7 +294,7 @@ fn closing_button(
 
 fn wallet(view: &WeakEntity<Settings>, data: &AccountData) -> Shown {
     let id = Which::Wallet.id();
-    let title: SharedString = "Connect a wallet".into();
+    let title: SharedString = WALLET_TITLE.into();
     let Some(flow) = &data.wallet else {
         return (
             title,
