@@ -22,7 +22,7 @@
 # What it builds
 # - macos: `cargo xtask release`. The universal app (Intel and Apple
 #   Silicon) with the engine and its services, in a disk image, with its
-#   SHA-256, a manifest and the first-open note.
+#   SHA-256, a manifest and, unless it is notarized, the first-open note.
 # - linux-x64, linux-arm64, on a nightly and a tag, and by hand when the run
 #   ticks "linux": packaging/ci/package.sh. The window, the engine
 #   and the services the engine pins for that machine, as a .tar.gz with its
@@ -103,6 +103,8 @@ env:
   GIT_CONFIG_VALUE_1: ssh://git@github.com:22/isonomic-org/
   # The update feed every build checks, and the public key its signature
   # must verify with, compiled in. Unset: the build never updates itself.
+  # The address is https://<download address>/updates/<channel>.json: a
+  # build is published only on the channel it reads.
   ISONOMIC_UPDATE_URL: ${{ vars.ISONOMIC_UPDATE_URL }}
   ISONOMIC_UPDATE_KEY: ${{ vars.ISONOMIC_UPDATE_KEY }}
   # Where the build goes: see the top of this file.

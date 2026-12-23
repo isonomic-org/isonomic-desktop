@@ -67,6 +67,9 @@ fn update_settings_the_app_would_not_take_stop_the_release() {
     assert_eq!(read("", ""), Ok(None));
     let set = read(url, &key).unwrap().unwrap();
     assert_eq!((set.url.as_str(), set.key.as_str()), (url, key.as_str()));
+    // Written down as publishing compares it.
+    let spelled = format!("{}\n", key.to_uppercase());
+    assert_eq!(read(url, &spelled).unwrap().unwrap().key, key);
     for (url, key) in [
         (url, ""),
         ("", &*key),

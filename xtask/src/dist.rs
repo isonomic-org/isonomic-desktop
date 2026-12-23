@@ -128,7 +128,11 @@ impl Updates {
             }
         };
         match updates::Config::new(url.clone(), &key) {
-            Some(_) => Ok(Some(Self { url, key })),
+            // The key as publishing compares it; the app reads either form.
+            Some(_) => Ok(Some(Self {
+                url,
+                key: key.trim().to_ascii_lowercase(),
+            })),
             None => Err(format!(
                 "the app would not take these update settings: {ENV_URL} is an https address that names a file, {ENV_KEY} is 64 hex digits"
             )),

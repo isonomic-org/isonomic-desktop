@@ -175,7 +175,7 @@ cat > "$out/$stem.json" << JSON
   "services": [$list],
   "signed": "$signed",
   "update_url": "${ISONOMIC_UPDATE_URL:-}",
-  "update_key": "${ISONOMIC_UPDATE_KEY:-}"
+  "update_key": "$(printf '%s' "${ISONOMIC_UPDATE_KEY:-}" | tr -d '[:space:]' | tr A-F a-f)"
 }
 JSON
 
