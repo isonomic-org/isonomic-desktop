@@ -24,7 +24,7 @@ use ui::{
     ParentElement as _, SharedString, Styled as _, TestSupportExt as _, WeakEntity, Window,
 };
 
-use super::super::account_port::{EmailSignedIn, SignInWith, WalletStatus, NO_SIGN_IN};
+use super::super::account_port::{leaving, EmailSignedIn, SignInWith, WalletStatus, NO_SIGN_IN};
 use super::super::data::Loaded;
 use super::super::data_account::{well_formed, AccountData, ONE_AT_A_TIME};
 use super::super::{ids, only_here, Settings};
@@ -393,7 +393,7 @@ fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, cx: &mut App) -> Sh
     let mut body = v_flex()
         .gap_3()
         .w_full()
-        .child("This computer leaves your account. Your other computers stay signed in.")
+        .child(leaving(data.signed_in().map_or(1, |a| a.computers)))
         .child(choice("keep-data", "Keep my data on this computer", false))
         .child(choice(
             "delete-data",

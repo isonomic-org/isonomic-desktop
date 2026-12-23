@@ -38,6 +38,8 @@ pub struct AccountData {
     pub sign_in: bool,
     /// Whether it can sign in with a wallet too.
     pub by_wallet: bool,
+    /// Whether an account can be closed from here.
+    pub closes: bool,
     /// An account action under way, by name.
     pub busy: Option<&'static str>,
     /// The last account action that failed, in its own words.

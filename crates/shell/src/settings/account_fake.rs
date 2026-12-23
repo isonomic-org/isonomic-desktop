@@ -448,6 +448,10 @@ impl AccountPort for Scripted {
         })
     }
 
+    fn closes(&self) -> bool {
+        true
+    }
+
     fn close(&self, delete_data: bool) -> Answer<()> {
         self.answer(&format!("close delete={delete_data}"), |state| {
             state.account = None;

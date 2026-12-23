@@ -68,6 +68,18 @@ impl ChainStatus {
     }
 }
 
+/// What signing out does, for an account on `computers` of them.
+pub fn leaving(computers: usize) -> &'static str {
+    match computers {
+        0 | 1 => "This computer leaves your account. Sign in again to come back to it.",
+        _ => "This computer leaves your account. Your other computers stay signed in.",
+    }
+}
+
+/// Under the sign-in buttons where they can be used.
+pub const TEST_ACCOUNTS: &str =
+    "This build is for test accounts only. Sign in with a test address, not your own.";
+
 /// How the account was made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AccountKind {
@@ -308,6 +320,11 @@ pub trait AccountPort: Send + Sync {
     fn sign_out(&self, delete_data: bool) -> Answer<()> {
         let _ = delete_data;
         not_yet()
+    }
+
+    /// Whether an account can be closed from here.
+    fn closes(&self) -> bool {
+        false
     }
 
     /// Close the account for good.

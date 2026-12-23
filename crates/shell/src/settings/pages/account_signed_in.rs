@@ -17,7 +17,7 @@ use ui::extra::explained_tooltip::ExplainedTooltip;
 use ui::extra::status_badge::StatusBadge;
 use ui::{ParentElement as _, SharedString, Styled as _};
 
-use super::super::account_port::{AccountInfo, AccountKind, ChainStatus, NOT_YET};
+use super::super::account_port::{leaving, AccountInfo, AccountKind, ChainStatus, NOT_YET};
 use super::super::dialogs::{account::Which, confirm};
 use super::super::{ids, states};
 use super::account::{button, day, opens, PAGE};
@@ -265,24 +265,34 @@ fn your_data(inputs: &PageInputs) -> Vec<SettingItem> {
 
 /// Sign out and Close account, when signed in.
 pub fn danger_zone(inputs: &PageInputs) -> Vec<SettingItem> {
-    if inputs.account.signed_in().is_none() {
+    let Some(account) = inputs.account.signed_in() else {
         return Vec::new();
-    }
+    };
+    let closes = inputs.account.closes;
     let idle = inputs.account.busy.is_none();
     let sign_out = opens(inputs, "sign-out", "Sign out\u{2026}", idle, Which::SignOut);
-    let close = opens(inputs, "close", "Close account\u{2026}", idle, Which::Close);
+    let close = opens(
+        inputs,
+        "close",
+        "Close account\u{2026}",
+        idle && closes,
+        Which::Close,
+    );
     vec![
         SettingItem::new(
             "Sign out on this computer",
             SettingField::render(move |_, _, _| sign_out()),
         )
-        .description("This computer leaves your account. Your other computers stay signed in.")
+        .description(leaving(account.computers))
         .keywords(["Sign out", "Danger zone", "Account"]),
         SettingItem::new(
             "Close account",
             SettingField::render(move |_, _, _| close()),
         )
-        .description("Ends the account on every computer.")
+        .description(match closes {
+            true => "Ends the account on every computer.".to_owned(),
+            false => format!("Ends the account on every computer. {NOT_YET}"),
+        })
         .keywords(["Close account", "Danger zone", "Account"]),
     ]
 }

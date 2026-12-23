@@ -45,7 +45,7 @@ pub const NO_ACCOUNT: &str = "You are not signed in. Everything you keep stays o
 /// What is kept where, once signed in.
 pub const KEPT_WHERE: [&str; 3] = [
     "On this computer only: display name and picture, the names of your computers, chats, \
-     files, memory, provider and connector keys. The recovery kit\u{2019}s words are never stored.",
+     files, memory, provider and connector keys.",
     "On the Isonomic chain, in public: the account address, that its keys changed and when, \
      the public keys, and a linked wallet\u{2019}s address. No name, email, device model or content.",
     "With Isonomic\u{2019}s sign-in service: the email address and the account address it \

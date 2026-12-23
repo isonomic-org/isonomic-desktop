@@ -222,6 +222,10 @@ impl AccountPort for Account {
         self.call("account.sign_out", with, move |a| a.sign_out(delete_data))
     }
 
+    fn closes(&self) -> bool {
+        self.inner.closes()
+    }
+
     fn close(&self, delete_data: bool) -> Answer<()> {
         let with = json!({"delete_data": delete_data});
         self.call("account.close", with, move |a| a.close(delete_data))
