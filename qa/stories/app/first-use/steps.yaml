@@ -45,7 +45,7 @@ stories:
   title: Each model's switch says which model it is for
   covers: {onboarding-switch-16: [named], onboarding-learn-64: [named]}
   tags: [a11y]
-  known: {why: 'The switches and links in the list of models have no name for a screen reader', fails: 'all_named: '}
+  known: {why: 'The switches and links in the list of models have no name for a screen reader', fails: 'all_named: 16: Switch None'}
   steps:
   - open: first-use/models
   - expect: {all_named: onboarding-models}
@@ -56,7 +56,7 @@ stories:
   - open: first-use/models
   - act: {click: {role: TextInput, name: Search}}
   - type: zzzz
-  - expect: {absent: [onboarding-switch-16, onboarding-switch-17]}
+  - expect: {absent: [onboarding-switch-16, onboarding-switch-17], present: {text: Nothing matches “zzzz”.}}
   - key: [backspace, backspace, backspace, backspace]
   - expect: {present: onboarding-switch-16}
 - id: steps.models.tabs
@@ -120,7 +120,7 @@ stories:
   title: Each Connect says what it connects
   covers: {onboarding-connect-0: [named]}
   tags: [a11y]
-  known: {why: 'Every button in the list of integrations is called Connect, and the links have no name', fails: 'all_named: '}
+  known: {why: 'Every button in the list of integrations is called Connect, and the links have no name', fails: 'all_named: 36: Link None'}
   steps:
   - open: first-use/integrations
   - expect: {all_named: onboarding-links}
@@ -131,7 +131,7 @@ stories:
   - open: first-use/integrations
   - act: {click: {role: TextInput, name: Search}}
   - type: zzzz
-  - expect: {absent: onboarding-connect-0}
+  - expect: {absent: onboarding-connect-0, present: {text: Nothing matches “zzzz”.}}
 - id: steps.finish
   title: The last step's three switches, and what they are handed over as
   covers: {onboarding-finish: [open], onboarding-switch-48: ['off', 'on'], onboarding-switch-49: ['off', 'on'], onboarding-switch-50: ['on', 'off']}
@@ -167,7 +167,7 @@ stories:
   - fake: {hold: setup.download}
   - act: {click: onboarding-next}
   - wait: {until: idle}
-  - expect: {present: [onboarding-setting-up, onboarding-leave-downloading], no_cut_text: onboarding-setting-up}
+  - expect: {present: [onboarding-setting-up, onboarding-leave-downloading, {text: 1.0 GB of 2.0 GB}], no_cut_text: onboarding-setting-up}
   - act: {click: onboarding-leave-downloading}
   - play_out: null
   - open: home
@@ -182,6 +182,7 @@ stories:
   - fake: {fail: setup.download, with: There is no room on the disk.}
   - act: {click: onboarding-next}
   - pass: 6
+  - expect: {call: {name: setup.download, least: 1}}
   - play_out: null
   - open: home
   - expect: {present: [rail, home]}
@@ -194,6 +195,7 @@ stories:
   - fake: {fail: setup.finish, with: The engine did not answer.}
   - act: {click: onboarding-next}
   - pass: 6
+  - expect: {call: {name: setup.finish, times: 1}}
   - play_out: null
   - open: home
   - expect: {present: [rail, home]}

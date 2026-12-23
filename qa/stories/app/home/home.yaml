@@ -20,7 +20,7 @@ stories:
   title: Every word on Home stands out in the light theme
   covers: {home: [light]}
   tags: [a11y]
-  known: {why: 'In the light theme the words Healthy and Starting stand out less than 4.5 to 1', fails: 'contrast: '}
+  known: {why: 'In the light theme the word Healthy stands out less than 4.5 to 1', fails: 'contrast: 2: "Healthy" at 4.3; "Healthy" at 4.3'}
   steps:
   - window: {theme: light}
   - open: home

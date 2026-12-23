@@ -52,7 +52,7 @@ stories:
   - updates: {stage: none, version: ''}
   - expect: {absent: home-notice}
 - id: updates.click-failed
-  title: A press that could not relaunch is said over the window, each time
+  title: A press that could not relaunch is said over the window
   covers: {rail-button-update: [refused]}
   tags: [break-it]
   steps:
@@ -72,7 +72,7 @@ stories:
   title: What went wrong with an update stands out in the light theme
   covers: {home-notice: [light]}
   tags: [a11y]
-  known: {why: 'In the light theme the words of a warning stand out less than 4.5 to 1', fails: 'contrast: '}
+  known: {why: 'In the light theme the words of a warning stand out less than 4.5 to 1', fails: 'contrast: 2: "Update not installed" at 4.4; '}
   steps:
   - window: {theme: light}
   - open: home

@@ -245,6 +245,8 @@ stories:
   - type: person@example.com
   - key: enter
   - play_out: resend-wait
+  # It is painted, so what fails is finding it and not its being there.
+  - expect: {present: {text: Resend code}}
   - act: {click: {text: Resend code}}
   - expect: {call: {name: account.email_begin, times: 2}, present: onboarding-email-code}
 - id: sign-in.email.offline

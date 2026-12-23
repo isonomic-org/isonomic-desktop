@@ -121,8 +121,8 @@ stories:
   - type: ' delta ember frost grove haven inlet jetty knoll lemon maple north olive plum quartz river stone tulip umber violet willow yarrow'
   - expect: {present: {text: 24 of 24 words}, disabled: recover-restore}
 - id: first-use.recover.whole
-  title: A kit file and its 24 words bring the ID back, and sign-in comes next
-  covers: {recover-choose: [pressed], recover-kit: [chosen], recover-restore: [enabled, pressed]}
+  title: A kit file and its 24 words bring the ID back, and the terms come next
+  covers: {recover-choose: [pressed], recover-kit: [chosen], recover-restore: [enabled, pressed], recover-note: [restored], recover-no-kit-yet: [known], recover-continue: [pressed]}
   given: {system: true, files: {kit.json: '{"kit": "made for these stories"}'}}
   steps:
   - open: first-use
@@ -134,7 +134,10 @@ stories:
   - expect: {enabled: recover-restore}
   - act: {click: recover-restore}
   - wait: {until: idle}
-  - expect: {present: recover-note}
+  - expect: {present: [recover-note, recover-no-kit-yet], absent: onboarding-terms}
+  - act: {click: recover-continue}
+  - play_out: null
+  - expect: {present: [onboarding-terms, onboarding-accept], absent: recover}
   backend:
   - call: {name: setup.restore_kit, times: 1}
 - id: first-use.recover.refused

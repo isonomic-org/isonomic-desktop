@@ -415,6 +415,7 @@ impl Run {
             let part = stop as f64 / stops as f64;
             let size = [0, 1].map(|n| (from[n] + (to[n] - from[n]) * part).round());
             self.world.call(json!({"call": "window", "size": size}))?;
+            self.sized(&json!(size))?;
             expect::all(self, &with["expect"]).map_err(|e| format!("at {size:?}: {e}"))?;
         }
         Ok(())

@@ -27,6 +27,9 @@ screens:
       - {id: recover-words, kind: field, status: built, states: [empty, filled]}
       - {id: recover-count, kind: value, status: built, states: ['0', some, '24']}
       - {id: recover-restore, kind: pressable, status: built, states: [disabled, enabled, pressed]}
+      - {id: recover-note, kind: value, status: built, states: [restored]}
+      - {id: recover-no-kit-yet, kind: value, status: built, states: [known]}
+      - {id: recover-continue, kind: pressable, status: built, states: [pressed]}
       - {id: recover-back, kind: pressable, status: built, states: [pressed]}
       - {id: recover-kit, kind: value, status: built, states: [chosen, none]}
       - {id: recover-trouble, kind: banner, status: built, states: [refused, bad-file]}
