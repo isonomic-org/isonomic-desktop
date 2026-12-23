@@ -48,7 +48,7 @@ impl Real {
     pub fn new(store: &Value) -> Result<Self, String> {
         let program = std::env::var_os(PROGRAM).ok_or(format!("{PROGRAM} names no program"))?;
         let home = Home::new().map_err(|e| e.to_string())?;
-        let home = home.with("ISONOMIC_SETTINGS", "1");
+        let home = home.with("ISONOMIC_SETTINGS_LEFT_OUT", "1");
         if !store.is_null() {
             let file = file(&home);
             let kept = json!({KEY: store}).to_string();

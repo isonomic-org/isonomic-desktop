@@ -273,6 +273,12 @@ impl Settings {
         self.account_port = account_port::for_this_build();
         self.account.sign_in = self.account_port.available();
         self.account.by_wallet = self.account_port.offers_wallet();
+        // The check build plays the stories of what is left out too. A
+        // release build can't be asked to.
+        #[cfg(debug_assertions)]
+        if std::env::var_os("ISONOMIC_SETTINGS_LEFT_OUT").is_some() {
+            self.left_out = true;
+        }
         self
     }
 
