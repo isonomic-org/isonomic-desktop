@@ -129,6 +129,47 @@ impl Real {
         Err(format!("{path} never came into view"))
     }
 
+    /// Scroll what is in the middle of the window until `target` is on show:
+    /// a long list draws only the part of it that is in view. Leaves it at
+    /// its end when the target is nowhere in it.
+    pub fn seek(&mut self, target: &Target) -> Result<(), String> {
+        let mut tree = self.tree()?;
+        if tree.present(target) {
+            return Ok(());
+        }
+        let (width, height) = self.size()?;
+        let middle = |tree: &Tree| {
+            let away = |node: &Node| {
+                let [x, y, w, h] = node.bounds;
+                (x + w / 2. - width / 2.).hypot(y + h / 2. - height / 2.)
+            };
+            let shown = tree.nodes.iter();
+            let shown = shown.filter(|node| node.is("visible") == Some(true));
+            let nearest = shown.min_by(|a, b| away(a).total_cmp(&away(b)));
+            nearest.map(|node| node.path.clone())
+        };
+        let mut turn = f64::from(u16::MAX);
+        for _ in 0..TURNS {
+            // What was scrolled may have left the window.
+            let at = middle(&tree).ok_or("nothing is in view")?;
+            let request = json!({
+                "call": "act", "action": "scroll",
+                "target": {"path": at}, "delta": [0, turn],
+            });
+            let app = self.app()?;
+            app.call(&request)?;
+            app.call(&json!({"call": "wait", "until": "idle"}))?;
+            let next = self.tree()?;
+            let still = turn < 0. && next.nodes == tree.nodes;
+            tree = next;
+            if tree.present(target) || still {
+                break;
+            }
+            turn = -height / 2.;
+        }
+        Ok(())
+    }
+
     fn size(&mut self) -> Result<(f64, f64), String> {
         let window = self.app()?.call(&json!({"call": "window"}))?;
         let side = |key: &str| window["content"][key].as_f64().unwrap_or_default();

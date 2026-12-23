@@ -31,7 +31,7 @@ use crate::given::text;
 use crate::host::Host;
 use crate::in_app::Real;
 use crate::stand_ins::{Account, Login, Store};
-use crate::tree::Tree;
+use crate::tree::{Target, Tree};
 
 /// Tall enough that a whole page is drawn without scrolling, unless a
 /// story sets a size of its own.
@@ -444,6 +444,15 @@ impl World {
         let answer = self.call(json!({"call": "tree", "texts": true}))?;
         let window = self.opened()?.window;
         Ok(Tree::new(&answer, self.host.painted(window)?))
+    }
+
+    /// What the window shows once `target` is brought into view, where the
+    /// window is not tall enough to draw all of a page.
+    pub fn tree_with(&mut self, target: &Target) -> Result<Tree, String> {
+        if let Some(real) = &mut self.real {
+            real.seek(target)?;
+        }
+        self.tree()
     }
 
     /// All that the window draws now, in words.
