@@ -35,7 +35,8 @@ pub const CHECKS: &[&str] = &[
 fn calls(run: &Run) -> Vec<Call> {
     let engine = run.world.engine.iter().flat_map(|e| e.script.calls());
     let account = run.world.account.iter().flat_map(|a| a.script.calls());
-    engine.chain(account).collect()
+    let first_use = run.world.first_use.iter().flat_map(|f| f.script.calls());
+    engine.chain(account).chain(first_use).collect()
 }
 
 fn named(calls: &[Call]) -> String {

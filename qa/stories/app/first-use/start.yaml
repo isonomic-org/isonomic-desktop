@@ -1,0 +1,169 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: first-use
+fixture: first-use
+stories:
+- id: first-use.start
+  title: The two ways to start, once the motion has ended
+  covers: {onboarding: [settled], onboarding-title: [known], onboarding-new-account: [rest], onboarding-recover-link: [rest], onboarding-laptop: [settled]}
+  steps:
+  - open: first-use
+  - expect:
+      present: [onboarding-title, onboarding-new-account, onboarding-recover-link, {text: Welcome to Isonomic}, {text: Start new account}, {text: Recover existing account}]
+      absent: [onboarding-terms, onboarding-sign-in, recover]
+      no_overlap: {within: onboarding}
+      inside_the_window: onboarding
+      no_cut_text: onboarding
+      contrast: onboarding
+- id: first-use.start.names
+  title: The two ways to start say what they do to a screen reader
+  covers: {onboarding-new-account: [named], onboarding-recover-link: [named]}
+  tags: [a11y]
+  known: {why: 'Neither of the two ways to start has a name for a screen reader', fails: 'all_named: 2: Button None'}
+  steps:
+  - open: first-use
+  - expect: {all_named: onboarding}
+- id: first-use.start.keyboard
+  title: Tab goes round the two ways to start, and Enter takes the first
+  covers: {onboarding-new-account: [focused]}
+  tags: [a11y]
+  known: {why: 'Recover existing account cannot be reached with the keyboard', fails: Tab stays on}
+  steps:
+  - open: first-use
+  - tab_through: {in: onboarding, from: onboarding-new-account}
+  - act: {focus: onboarding-new-account}
+  - key: enter
+  - play_out: null
+  - expect: {present: onboarding-terms}
+- id: first-use.terms
+  title: The terms, before anything is kept
+  covers: {onboarding-terms: [open], onboarding-stepper: [step-1], onboarding-accept: [rest], onboarding-decline: [rest], onboarding-disclosure: [top]}
+  steps:
+  - open: first-use/terms
+  - expect:
+      present: [onboarding-stepper, onboarding-accept, onboarding-decline, {text: Before you continue}, {text: STEP 1}]
+      no_overlap: onboarding-terms
+      no_cut_text: onboarding-terms
+      contrast: onboarding-terms
+      call: {name: setup.accept_terms, times: 0}
+- id: first-use.terms.decline
+  title: Decline goes back to the two ways to start and keeps nothing
+  covers: {onboarding-decline: [pressed]}
+  steps:
+  - open: first-use/terms
+  - act: {click: onboarding-decline}
+  - play_out: null
+  - expect:
+      absent: onboarding-terms
+      present: {text: Start new account}
+  - act: {click: onboarding-new-account}
+  - play_out: null
+  - expect: {present: onboarding-terms}
+  backend:
+  - call: {name: setup.accept_terms, times: 0}
+- id: first-use.terms.accept
+  title: Accepting keeps that the terms were accepted, once, however often it is pressed
+  covers: {onboarding-accept: [pressed]}
+  steps:
+  - open: first-use/terms
+  - act: {double: onboarding-accept}
+  - play_out: null
+  - expect: {present: onboarding-sign-in}
+  backend:
+  - call: {name: setup.accept_terms, times: 1}
+- id: first-use.terms.keyboard
+  title: Tab stays on the terms' own buttons, and Enter accepts
+  covers: {onboarding-accept: [focused], onboarding-decline: [focused]}
+  tags: [a11y]
+  known: {why: 'Tab goes on to the buttons of the step underneath, which are out of sight', fails: Tab leaves it for}
+  steps:
+  - open: first-use/terms
+  - tab_through: {in: onboarding-terms, from: onboarding-decline}
+  - act: {focus: onboarding-accept}
+  - key: enter
+  - play_out: null
+  - expect: {present: onboarding-sign-in}
+- id: first-use.terms.to-the-end
+  title: The disclosure scrolls to its end
+  covers: {onboarding-disclosure: [end]}
+  steps:
+  - open: first-use/terms
+  - scroll_through: onboarding-disclosure
+- id: first-use.recover
+  title: Recovering opens its card, and Back closes it
+  covers: {recover: [open], recover-choose: [rest], recover-words: [empty], recover-count: ['0'], recover-restore: [disabled], recover-back: [pressed]}
+  steps:
+  - open: first-use
+  - act: {click: onboarding-recover-link}
+  - expect:
+      present: [recover, {text: Recover your account}, {text: 0 of 24 words}]
+      disabled: recover-restore
+      all_named: recover
+      no_overlap: recover
+      no_cut_text: recover
+      contrast: recover
+  - act: {click: recover-back}
+  - expect:
+      absent: recover
+      present: {text: Start new account}
+  backend:
+  - call: {name: setup.restore_kit, times: 0}
+- id: first-use.recover.words
+  title: The card counts the words, and needs the kit file as well
+  covers: {recover-words: [filled], recover-count: [some, '24']}
+  steps:
+  - open: first-use
+  - act: {click: onboarding-recover-link}
+  - act: {click: recover-words}
+  - type: amber birch cedar
+  - expect: {present: {text: 3 of 24 words}, disabled: recover-restore}
+  - type: ' delta ember frost grove haven inlet jetty knoll lemon maple north olive plum quartz river stone tulip umber violet willow yarrow'
+  - expect: {present: {text: 24 of 24 words}, disabled: recover-restore}
+- id: first-use.recover.whole
+  title: A kit file and its 24 words bring the ID back, and sign-in comes next
+  covers: {recover-choose: [pressed], recover-kit: [chosen], recover-restore: [enabled, pressed]}
+  given: {system: true, files: {kit.json: '{"kit": "made for these stories"}'}}
+  steps:
+  - open: first-use
+  - act: {click: onboarding-recover-link}
+  - act: {click: recover-choose}
+  - pick: {file: kit.json}
+  - act: {click: recover-words}
+  - type: amber birch cedar delta ember frost grove haven inlet jetty knoll lemon maple north olive plum quartz river stone tulip umber violet willow yarrow
+  - expect: {enabled: recover-restore}
+  - act: {click: recover-restore}
+  - wait: {until: idle}
+  - expect: {present: recover-note}
+  backend:
+  - call: {name: setup.restore_kit, times: 1}
+- id: first-use.recover.refused
+  title: A kit the engine refuses is said in its words, and can be tried again
+  covers: {recover-trouble: [refused]}
+  given: {system: true, files: {kit.json: '{"kit": "made for these stories"}'}}
+  steps:
+  - open: first-use
+  - fake: {fail: setup.restore_kit, with: These words are not this kit's.}
+  - act: {click: onboarding-recover-link}
+  - act: {click: recover-choose}
+  - pick: {file: kit.json}
+  - act: {click: recover-words}
+  - type: amber birch cedar delta ember frost grove haven inlet jetty knoll lemon maple north olive plum quartz river stone tulip umber violet willow yarrow
+  - act: {click: recover-restore}
+  - wait: {until: idle}
+  - expect: {present: recover-trouble, enabled: recover-restore}
+  backend:
+  - call: {name: setup.restore_kit, times: 1}
+- id: first-use.recover.not-a-kit
+  title: A file that is no kit says so, and cancelling the picker changes nothing
+  covers: {recover-kit: [none], recover-trouble: [bad-file]}
+  given: {system: true, files: {empty.json: ''}}
+  steps:
+  - open: first-use
+  - act: {click: onboarding-recover-link}
+  - act: {click: recover-choose}
+  - pick: cancel
+  - expect: {absent: recover-trouble}
+  - act: {click: recover-choose}
+  - pick: {file: empty.json}
+  - expect: {present: recover-trouble, disabled: recover-restore}

@@ -1,0 +1,9 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# A computer Isonomic has not been set up on: the first-use window, over
+# the design's samples and an account service nobody is signed in to.
+from: defaults
+window: first-use
+first_use: {memory: enough}
+account: {}

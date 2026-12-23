@@ -45,9 +45,12 @@ pub const VERBS: &[&str] = &[
     "fake",
     "pick",
     "pass",
+    "play_out",
+    "resize_through",
     "restart",
     "tab_through",
     "scroll_through",
+    "updates",
 ];
 
 /// The verbs only a story for a Mac may use: they need the real app, the
@@ -155,6 +158,9 @@ impl Run {
                 self.world.pass(Duration::from_secs_f64(seconds));
                 Ok(())
             }
+            "play_out" => self.world.play_out(with),
+            "updates" => self.world.update_status(with),
+            "resize_through" => self.resize_through(with),
             "restart" => self.world.restart(),
             "tab_through" => looks::tab_through(self, with),
             "scroll_through" => self.scroll_through(with),
@@ -298,6 +304,11 @@ impl Run {
             Ok(act(&account
                 .ok_or("the fixture has no account service")?
                 .script))
+        } else if call.starts_with("setup.") {
+            let first_use = self.world.first_use.as_ref();
+            Ok(act(&first_use
+                .ok_or("the fixture has no `first_use`")?
+                .script))
         } else {
             let engine = self.world.engine.as_ref();
             Ok(act(&engine.ok_or("the fixture has no engine")?.script))
@@ -384,6 +395,31 @@ impl Run {
             .ok_or_else(|| format!("the window is {has}, not {wanted}"))
     }
 
+    /// Resize the window from `from` to `to`, `by` so many points at a time,
+    /// and back at once, with the checks made at every size on the way.
+    fn resize_through(&mut self, with: &Value) -> Result<(), String> {
+        only(with, "resize_through", &["from", "to", "by", "expect"])?;
+        let side = |of: &str, n: usize| {
+            let side = with[of][n].as_f64();
+            side.ok_or(format!("resize_through has `{of}`: [width, height]"))
+        };
+        let (from, to) = (
+            [side("from", 0)?, side("from", 1)?],
+            [side("to", 0)?, side("to", 1)?],
+        );
+        let by = with["by"].as_f64().filter(|by| *by >= 1.);
+        let by = by.ok_or("resize_through goes `by` so many points")?;
+        let far = (to[0] - from[0]).abs().max((to[1] - from[1]).abs());
+        let stops = (far / by).ceil().max(1.) as usize;
+        for stop in (0..=stops).chain([0]) {
+            let part = stop as f64 / stops as f64;
+            let size = [0, 1].map(|n| (from[n] + (to[n] - from[n]) * part).round());
+            self.world.call(json!({"call": "window", "size": size}))?;
+            expect::all(self, &with["expect"]).map_err(|e| format!("at {size:?}: {e}"))?;
+        }
+        Ok(())
+    }
+
     /// Scroll `with` from its top to its end. As `{in, expect}`, the checks
     /// are made at every stop, and every control has to come into view.
     fn scroll_through(&mut self, with: &Value) -> Result<(), String> {
@@ -402,8 +438,13 @@ impl Run {
         for stop in 0..100 {
             let nodes = last.nodes(&target).into_iter();
             let shown: Vec<_> = nodes.filter(|n| n.is("visible") == Some(true)).collect();
+            // The wheel turns over the middle of it, which has to be on show.
+            let middle =
+                |node: &&&Node| (0. ..height).contains(&(node.bounds[1] + node.bounds[3] / 2.));
             let first = shown
-                .first()
+                .iter()
+                .find(middle)
+                .or(shown.first())
                 .ok_or(format!("{} is not on show", target.words()))?;
             let at = json!({"path": first.path});
             seen.extend(shown.iter().map(|node| node.path.clone()));

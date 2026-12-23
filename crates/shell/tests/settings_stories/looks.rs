@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 
 use crate::paint::Run;
 use crate::steps;
+use crate::story::only;
 use crate::tree::{Node, Target, Tree, CONTROLS};
 
 /// What needs a real picture, which this layer does not have.
@@ -305,17 +306,28 @@ pub fn size(run: &mut steps::Run) -> Result<(f64, f64), String> {
     ))
 }
 
-/// Press Tab from the search field, the first stop in Settings, until the
-/// focus comes round again:
+/// Press Tab from the search field, the first stop in Settings, or from
+/// `from`, until the focus comes round again:
 /// every control inside `with` that can be worked is reached once, from
 /// top to bottom, and the focus is never stuck.
 pub fn tab_through(run: &mut steps::Run, with: &Value) -> Result<(), String> {
-    let within = Target::parse(with)?;
+    let from = &with["from"];
+    let within = match from {
+        Value::Null => Target::parse(with)?,
+        _ => {
+            only(with, "tab_through", &["in", "from"])?;
+            Target::parse(&with["in"])?
+        }
+    };
     let mut reached: Vec<Node> = Vec::new();
-    let first = Target::parse(&json!({"role": "TextInput", "name": "Search..."}))?;
+    let (first, take) = match from {
+        Value::Null => (json!({"role": "TextInput", "name": "Search..."}), "click"),
+        from => (from.clone(), "focus"),
+    };
+    let first = Target::parse(&first)?;
     let first = run.world.tree()?.control(&first)?.path.clone();
     run.world
-        .call(json!({"call": "act", "action": "click", "target": {"path": first.clone()}}))?;
+        .call(json!({"call": "act", "action": take, "target": {"path": first.clone()}}))?;
     let mut last: Option<String> = None;
     let mut round = false;
     for _ in 0..400 {
@@ -333,6 +345,11 @@ pub fn tab_through(run: &mut steps::Run, with: &Value) -> Result<(), String> {
             if reached.iter().any(|seen| seen.path == node.path) {
                 round = true;
                 break;
+            }
+            // Of a window whose steps lie over one another, only the one on
+            // top is worked.
+            if !from.is_null() && !tree.nodes(&within).iter().any(|own| own.path == node.path) {
+                return Err(format!("Tab leaves it for {}", node.words()));
             }
             reached.push(node.clone());
         }
