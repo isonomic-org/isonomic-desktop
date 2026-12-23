@@ -130,6 +130,9 @@ impl World {
     pub fn opened(&mut self) -> Result<&mut Open, String> {
         if self.open.is_none() {
             let (window, view) = match self.fixture["window"].as_str() {
+                None if !self.fixture["window"].is_null() => {
+                    return Err("`window` is a word".into());
+                }
                 Some("whole") => self.whole_window()?,
                 Some("first-use") => self.first_use_window()?,
                 None => self.settings_window()?,
