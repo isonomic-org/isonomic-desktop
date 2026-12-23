@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use futures::future::BoxFuture;
 use futures::stream::BoxStream;
-use isonomic_app::{MemorySettings, SettingsStore as _};
+use isonomic_app::MemorySettings;
 use isonomic_client::Live;
 use isonomic_testkit::TestEngine;
 use shell::apps::{lineup, AppHost, LINEUP};
@@ -26,7 +26,7 @@ use crate::parts::{
     bind_keys, commands, on_shell_keys, CLOSE_TAB_KEY, FIND_KEY, NEXT_TAB_KEY, PREVIOUS_TAB_KEY,
     QUIT_KEY, SETTINGS_KEY,
 };
-use crate::window_settings::{self, QuitWindow};
+use crate::window_settings::ask_to_quit;
 use crate::Quit;
 
 struct Idle;
@@ -223,13 +223,9 @@ fn every_command_has_an_icon(_: &mut TestAppContext) {
 }
 
 #[ui::test]
-fn quit_asks_first_when_general_says_so(cx: &mut TestAppContext) {
+fn the_question_before_quitting_shows_when_a_key_asks_it(cx: &mut TestAppContext) {
     let keys = Keys::new(cx);
-    let store = MemorySettings::default();
-    let asks = serde_json::json!({ "general.confirm_quit": true });
-    store.set(shell::settings::APP, shell::settings::KEY, asks);
-    let window = QuitWindow::default();
-    *window.borrow_mut() = Some(keys.window);
+    let window = keys.window;
     let quits = Arc::new(AtomicUsize::new(0));
     let count = Arc::clone(&quits);
     cx.update(|cx| {
@@ -238,7 +234,7 @@ fn quit_asks_first_when_general_says_so(cx: &mut TestAppContext) {
             let quit = move |_: &mut ui::App| {
                 count.fetch_add(1, Ordering::SeqCst);
             };
-            window_settings::quit(&store, &window, quit, cx)
+            ask_to_quit(window, quit, cx)
         });
     });
     keys.press(cx, QUIT_KEY);

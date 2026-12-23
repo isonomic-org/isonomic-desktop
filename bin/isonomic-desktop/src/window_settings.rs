@@ -106,6 +106,11 @@ pub fn quit(
         quit(cx);
         return;
     };
+    ask_to_quit(target, quit, cx);
+}
+
+/// Show the window and ask in it, and `quit` on yes.
+pub fn ask_to_quit(target: AnyWindowHandle, quit: impl Fn(&mut App) + 'static, cx: &mut App) {
     shell::lifecycle::show(cx);
     let quit = Rc::new(quit);
     // A key or a command still holds the window while it is served.
