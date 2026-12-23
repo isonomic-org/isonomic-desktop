@@ -63,11 +63,12 @@ fn main() {
     let guard = Arc::new(problems.guard);
     // Opened from the disk image or Downloads without being moved: macOS
     // runs it from a path that changes every launch, so no login agent may
-    // point at it, and the person is asked to move it.
+    // point at it, and the person is asked to move it. Nor may one point at
+    // an app a test drives, or be taken away by it.
     let translocated = std::env::current_exe()
         .map(|exe| engine_link::translocated(&exe))
         .unwrap_or(false);
-    let agent = if check.is_some() || translocated {
+    let agent = if check.is_some() || translocated || automation::asked() {
         None
     } else {
         config.login_agent().map(Arc::new)

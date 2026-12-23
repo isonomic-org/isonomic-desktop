@@ -3,7 +3,7 @@
 
 //! Works a running app from a test: starts its check build in a scratch
 //! Capsule of its own, connects to its automation port, makes calls on it,
-//! and ends it with everything it started. It knows the port's lines and
+//! and ends it by the keys a person quits with. It knows the port's lines and
 //! nothing of any one app, so every app's stories can use it.
 
 use std::io::{self, BufRead, BufReader, Write};

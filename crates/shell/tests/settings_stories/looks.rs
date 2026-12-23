@@ -256,6 +256,10 @@ pub fn check(run: &mut steps::Run, tree: &Tree, check: &str, with: &Value) -> Re
         "lacks_words" => {
             let mut wrong = Vec::new();
             let words = with.as_array().filter(|words| !words.is_empty());
+            if run.world.real.is_some() {
+                // The port tells only the words some components say they draw.
+                run.unchecked.push(check.to_string());
+            }
             for word in words.ok_or("lacks_words lists words")? {
                 let word = word.as_str().ok_or("lacks_words lists words")?;
                 let sought = word.to_lowercase();

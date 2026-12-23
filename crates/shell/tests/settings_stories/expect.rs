@@ -51,6 +51,10 @@ fn one(run: &mut Run, check: &str, with: &Value) -> Result<(), String> {
         "alive" => Ok(()),
         "present" | "absent" => each(with).iter().try_for_each(|target| {
             let target = Target::parse(target)?;
+            if check == "absent" && target.text.is_some() && run.world.real.is_some() {
+                run.unchecked
+                    .push(format!("that {} is nowhere", target.words()));
+            }
             match (tree.present(&target), check) {
                 (true, "present") | (false, "absent") => Ok(()),
                 (true, _) => Err(format!("{} is on show", target.words())),
@@ -191,6 +195,10 @@ fn text(run: &mut Run, tree: &Tree, with: &Value) -> Result<(), String> {
     }
     for barred in words(with, "lacks")? {
         checked = true;
+        if run.world.real.is_some() {
+            run.unchecked
+                .push(format!("that {barred:?} is said nowhere"));
+        }
         if said.contains(barred) {
             return Err(format!("{} says {barred:?}: {said:?}", target.words()));
         }
