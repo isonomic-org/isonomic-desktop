@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The fourth screen's drawing: the ID card in the sidebar, and over it
-//! the panel that slid in, with the three ways on, or what is being waited
+//! the panel that slid in, with the ways on, or what is being waited
 //! for in the browser, or the account signed in to.
 
 use ui::assets::IconName;
@@ -27,7 +27,7 @@ use crate::settings::account_port::{SignInWith, NO_SIGN_IN};
 
 /// A row of the card: something in its tile, a name with a line about it,
 /// and what can be pressed.
-fn row(first: bool, tile: impl IntoElement, name: Div, buttons: Vec<Div>) -> Div {
+pub(super) fn row(first: bool, tile: impl IntoElement, name: Div, buttons: Vec<Div>) -> Div {
     let row = div()
         .w_full()
         .flex()
@@ -55,7 +55,7 @@ fn row(first: bool, tile: impl IntoElement, name: Div, buttons: Vec<Div>) -> Div
     .children(buttons)
 }
 
-fn mark(icon: IconName) -> Icon {
+pub(super) fn mark(icon: IconName) -> Icon {
     Icon::from(icon).size(px(design::ROW_ICON))
 }
 
@@ -96,29 +96,32 @@ impl Onboarding {
         div().absolute().size_full().children(card)
     }
 
-    /// The three ways on.
+    /// The ways on. Connecting a wallet is one only where it is offered.
     fn ways(&self, cx: &mut Context<Self>) -> AnyElement {
         let offered = self.accounts.available() && !self.staying;
+        let by_wallet = self.accounts.available() && self.accounts.offers_wallet();
         let wallet = outlined("onboarding-wallet", words::WALLET.2, None)
             .disabled(!offered)
             .on_click(cx.listener(|view, _, _, cx| view.sign_in(SignInWith::Wallet, cx)));
         let email = outlined("onboarding-email", words::EMAIL.2, None)
-            .disabled(!offered)
-            .on_click(cx.listener(|view, _, _, cx| view.sign_in(SignInWith::Email, cx)));
+            .disabled(!offered || self.reading)
+            .on_click(cx.listener(|view, _, window, cx| view.start_email(window, cx)));
         let local = outlined("onboarding-local", words::LOCAL.2, None)
-            .disabled(self.staying)
+            .disabled(self.staying || self.unread)
             .on_click(cx.listener(|view, _, _, cx| view.stay_local(cx)));
         card()
             .id("onboarding-ways")
             .child(caption("CHOOSE HOW TO START"))
+            .children(by_wallet.then(|| {
+                row(
+                    true,
+                    mark(IconName::Wallet),
+                    named(words::WALLET.0, words::WALLET.1),
+                    vec![held(wallet)],
+                )
+            }))
             .child(row(
-                true,
-                mark(IconName::Wallet),
-                named(words::WALLET.0, words::WALLET.1),
-                vec![held(wallet)],
-            ))
-            .child(row(
-                false,
+                !by_wallet,
                 mark(IconName::Email),
                 named(words::EMAIL.0, words::EMAIL.1),
                 vec![held(email)],
@@ -132,8 +135,8 @@ impl Onboarding {
             .into_any_element()
     }
 
-    /// The card, as things stand: waiting for the browser, signed in, or
-    /// the three ways.
+    /// The card, as things stand: waiting for the browser, signed in, an
+    /// email being typed, or the ways on.
     fn sign_in_card(&self, cx: &mut Context<Self>) -> AnyElement {
         if let Some(waiting) = &self.waiting {
             let (name, about) = match (&waiting.page, waiting.with) {
@@ -178,6 +181,9 @@ impl Onboarding {
                 ))
                 .into_any_element();
         }
+        if let Some(entry) = &self.email {
+            return self.email_card(entry, cx);
+        }
         self.ways(cx)
     }
 
@@ -194,8 +200,10 @@ impl Onboarding {
             ("onboarding-no-sign-in", (NO_SIGN_IN, words::STAY_FOR_NOW))
         };
         let lead = match (self.accounts.available(), self.restored) {
-            (true, false) => words::LEAD,
-            (true, true) => words::RESTORED_LEAD,
+            (true, false) if self.accounts.offers_wallet() => words::LEAD,
+            (true, false) => words::EMAIL_LEAD,
+            (true, true) if self.accounts.offers_wallet() => words::RESTORED_LEAD,
+            (true, true) => words::RESTORED_EMAIL_LEAD,
             (false, false) => words::LOCAL_LEAD,
             (false, true) => words::RESTORED_LOCAL_LEAD,
         };

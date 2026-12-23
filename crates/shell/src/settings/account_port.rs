@@ -162,6 +162,11 @@ pub trait AccountPort: Send + Sync {
         false
     }
 
+    /// Whether connecting a wallet can be offered too.
+    fn offers_wallet(&self) -> bool {
+        false
+    }
+
     /// The account this computer is in; `None` when it is in none.
     fn get(&self) -> Answer<Option<AccountInfo>> {
         not_yet()
