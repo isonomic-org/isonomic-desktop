@@ -11,11 +11,12 @@ use std::sync::Arc;
 use engine_link::agent::LoginAgent;
 use engine_link::settings::FileSettings;
 use isonomic_app::{Registration, SettingsStore};
+use shell::finder::Command;
 use shell::menubar::LoginToggle;
 use shell::settings::data_privacy::Shortcut;
-use ui::{AppContext as _, KeyBinding, Menu, MenuItem};
+use ui::{Action, AppContext as _, KeyBinding, Menu, MenuItem};
 
-use crate::{Acknowledgements, CloseTab, Hide, NextTab, OpenSettings, PreviousTab, Quit};
+use crate::{Acknowledgements, CloseTab, Find, Hide, NextTab, OpenSettings, PreviousTab, Quit};
 
 /// App settings in the Capsule, through the engine link.
 pub struct CapsuleSettings(pub FileSettings);
@@ -116,7 +117,7 @@ pub fn report_sender() -> Option<reports::send::HttpSender> {
 }
 
 /// The window's keys: Quit, Hide, Settings (Cmd-, on the Mac, Ctrl-,
-/// elsewhere) and the open tabs'.
+/// elsewhere), the open tabs' and the search box's.
 pub fn bind_keys(cx: &mut ui::App) {
     cx.bind_keys([
         KeyBinding::new(QUIT_KEY, Quit, None),
@@ -125,11 +126,13 @@ pub fn bind_keys(cx: &mut ui::App) {
         KeyBinding::new(NEXT_TAB_KEY, NextTab, None),
         KeyBinding::new(PREVIOUS_TAB_KEY, PreviousTab, None),
         KeyBinding::new(CLOSE_TAB_KEY, CloseTab, None),
+        KeyBinding::new(FIND_KEY, Find, None),
     ]);
 }
 
-/// Serve the open tabs' keys on `shell`, in `window`.
-pub fn on_tab_keys(
+/// Serve the keys of the open tabs, the search box and Settings on `shell`,
+/// in `window`.
+pub fn on_shell_keys(
     window: ui::AnyWindowHandle,
     shell: &ui::Entity<shell::Shell>,
     cx: &mut ui::App,
@@ -155,24 +158,73 @@ pub fn on_tab_keys(
     serve::<NextTab>(window, shell, |s, w, cx| s.step_tab(false, w, cx), cx);
     serve::<PreviousTab>(window, shell, |s, w, cx| s.step_tab(true, w, cx), cx);
     serve::<CloseTab>(window, shell, |s, w, cx| s.close_shown_tab(w, cx), cx);
+    serve::<OpenSettings>(window, shell, |s, w, cx| s.show_settings(w, cx), cx);
+    serve::<Find>(window, shell, |s, w, cx| s.open_finder(w, cx), cx);
 }
 
 /// The keys `bind_keys` binds, as Keyboard shortcuts lists them.
 pub fn shortcuts() -> Vec<Shortcut> {
-    [
-        ("Open Settings", SETTINGS_KEY),
-        ("Next tab", NEXT_TAB_KEY),
-        ("Previous tab", PREVIOUS_TAB_KEY),
-        ("Close the tab", CLOSE_TAB_KEY),
-        ("Hide the window", HIDE_KEY),
-        ("Quit Isonomic", QUIT_KEY),
-    ]
-    .into_iter()
-    .map(|(name, keys)| Shortcut {
-        name: name.into(),
-        keys: keys.into(),
-    })
-    .collect()
+    let find = ("Search apps, settings and commands", FIND_KEY);
+    let commands = commands();
+    let keyed = commands.iter().filter_map(|c| Some((c.name, c.keys?)));
+    std::iter::once(find)
+        .chain(keyed)
+        .map(|(name, keys)| Shortcut {
+            name: name.into(),
+            keys: keys.into(),
+        })
+        .collect()
+}
+
+/// What the window can do from anywhere, as the search box lists it.
+pub fn commands() -> Vec<Command> {
+    let command = |name, icon, keys, action| Command {
+        name,
+        icon,
+        keys,
+        action,
+    };
+    let mut commands = vec![
+        command(
+            "Next tab",
+            "arrow-right",
+            Some(NEXT_TAB_KEY),
+            Box::new(NextTab) as Box<dyn Action>,
+        ),
+        command(
+            "Previous tab",
+            "arrow-left",
+            Some(PREVIOUS_TAB_KEY),
+            Box::new(PreviousTab),
+        ),
+        command(
+            "Close the tab",
+            "close",
+            Some(CLOSE_TAB_KEY),
+            Box::new(CloseTab),
+        ),
+        command(
+            "Acknowledgements",
+            "document",
+            None,
+            Box::new(Acknowledgements),
+        ),
+        command(
+            "Hide the window",
+            "view-off",
+            Some(HIDE_KEY),
+            Box::new(Hide),
+        ),
+        command("Quit Isonomic", "power", Some(QUIT_KEY), Box::new(Quit)),
+    ];
+    if crate::window_settings::offered() {
+        let settings = Box::new(OpenSettings);
+        commands.insert(
+            0,
+            command("Open Settings", "settings", Some(SETTINGS_KEY), settings),
+        );
+    }
+    commands
 }
 
 /// The key that quits.
@@ -188,6 +240,12 @@ pub const PREVIOUS_TAB_KEY: &str = "ctrl-shift-tab";
 pub const CLOSE_TAB_KEY: &str = "cmd-shift-w";
 #[cfg(not(target_os = "macos"))]
 pub const CLOSE_TAB_KEY: &str = "ctrl-shift-w";
+
+/// The key that opens the search box. Not Cmd-K, which is Chat's.
+#[cfg(target_os = "macos")]
+pub const FIND_KEY: &str = "cmd-shift-k";
+#[cfg(not(target_os = "macos"))]
+pub const FIND_KEY: &str = "ctrl-shift-k";
 
 /// The key that opens Settings.
 #[cfg(target_os = "macos")]
