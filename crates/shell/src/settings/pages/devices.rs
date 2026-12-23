@@ -193,6 +193,7 @@ fn computer_row(computer: AccountComputer, only: bool, inputs: &PageInputs) -> S
     } else {
         None
     };
+    let left_out = inputs.left_out;
     let field = SettingField::render(move |_, _, _| {
         let mut row = h_flex().gap_2();
         if this {
@@ -203,6 +204,9 @@ fn computer_row(computer: AccountComputer, only: bool, inputs: &PageInputs) -> S
                 StatusBadge::new("waiting", "A change is waiting to reach the chain")
                     .tone(Tone::Warning),
             );
+        }
+        if !left_out {
+            return states::findable(id.clone(), row);
         }
         let mut column = v_flex().gap_1().child(remove());
         if let Some(why) = why {

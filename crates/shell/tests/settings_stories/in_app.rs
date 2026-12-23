@@ -48,7 +48,7 @@ impl Real {
     pub fn new(store: &Value) -> Result<Self, String> {
         let program = std::env::var_os(PROGRAM).ok_or(format!("{PROGRAM} names no program"))?;
         let home = Home::new().map_err(|e| e.to_string())?;
-        let home = home.with("ISONOMIC_SETTINGS", "1");
+        let home = home.with("ISONOMIC_SETTINGS_LEFT_OUT", "1");
         if !store.is_null() {
             let file = file(&home);
             let kept = json!({KEY: store}).to_string();
@@ -141,7 +141,9 @@ impl Real {
     /// a long list draws only the part of it that is in view. Leaves it at
     /// its end when the target is nowhere in it.
     pub fn seek(&mut self, target: &Target) -> Result<(), String> {
-        self.seek_in(target, |_| true)
+        // A page's own row is in the sidebar, which scrolls by itself.
+        let aside = target.role.as_deref() == Some("TreeItem");
+        self.seek_in(target, |node| !aside || node.role == "TreeItem")
     }
 
     /// [`Self::seek`], with the wheel over one of the things `over` names.
@@ -226,7 +228,7 @@ impl Real {
         }
         // On a small screen the sidebar draws only the pages in view.
         let item = Target::parse(&json!({"role": "TreeItem", "name": page.title}))?;
-        self.seek_in(&item, |node| node.role == "TreeItem")?;
+        self.seek(&item)?;
         self.press_named("TreeItem", page.title)?;
         if let Some(wanted) = tab {
             let tab = page.tabs.iter().find(|tab| pages::slug(tab) == wanted);

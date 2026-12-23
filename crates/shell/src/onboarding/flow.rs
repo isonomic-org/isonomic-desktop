@@ -359,7 +359,7 @@ impl Onboarding {
     /// Flip switch `index` of the list on step `step`.
     pub(super) fn flip(&mut self, step: usize, index: usize, cx: &mut Context<Self>) {
         // "Start Isonomic at login" stays as it is where this build can't.
-        if step == steps::FINISH && index == 0 && self.backend.starts_at_login().is_none() {
+        if step == steps::FINISH && self.backend.starts_at_login().is_none() {
             return;
         }
         // A model this Mac can't run, or already has, stays as it is.
@@ -377,12 +377,12 @@ impl Onboarding {
         if step == steps::LINKS && !self.may_connect(index, cx) {
             return;
         }
-        let switches: &mut [bool] = match step {
-            steps::MODELS => &mut self.models,
-            steps::LINKS => &mut self.links,
-            _ => &mut self.residency,
+        let switch = match step {
+            steps::MODELS => self.models.get_mut(index),
+            steps::LINKS => self.links.get_mut(index),
+            _ => Some(&mut self.at_login),
         };
-        if let Some(on) = switches.get_mut(index) {
+        if let Some(on) = switch {
             *on = !*on;
         }
         cx.notify();

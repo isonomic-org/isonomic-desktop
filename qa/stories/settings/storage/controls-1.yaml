@@ -286,7 +286,7 @@ stories:
   - open: settings/storage
   - act: {click: settings.storage.delete-all}
   - wait: {until: present, target: settings.storage.delete-all-dialog}
-  - expect: {text: {target: {role: Dialog}, contains: [Delete all data on this computer, Without your recovery kit]}}
+  - expect: {text: {target: {role: Dialog}, contains: [Delete all data on this computer, identity is deleted too]}}
   - expect: {disabled: {role: Button, name: Delete all data}}
   - act: {click: {role: TextInput, name: Type DELETE}}
   - type: delete me

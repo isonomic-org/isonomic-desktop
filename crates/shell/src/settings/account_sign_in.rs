@@ -327,10 +327,11 @@ impl Settings {
     }
 
     /// Whether signing out must wait for the kit: the only computer of an
-    /// account made on a device, with the kit not saved.
+    /// account made on a device, with the kit not saved. Never while the
+    /// kit is left out: there would be no way on.
     pub fn kit_guard(&self) -> bool {
         use super::account_port::AccountKind;
-        let Some(account) = self.account.signed_in() else {
+        let Some(account) = self.account.signed_in().filter(|_| self.left_out) else {
             return false;
         };
         account.kind == AccountKind::Device && account.computers <= 1 && !self.recovery_kit_saved()

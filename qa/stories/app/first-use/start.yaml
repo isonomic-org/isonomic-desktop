@@ -105,13 +105,13 @@ stories:
   - call: {name: setup.restore_kit, times: 0}
 - id: first-use.recover
   title: Recovering opens its card, and Back closes it
-  covers: {recover: [open], recover-choose: [rest], recover-words: [empty], recover-count: ['0'], recover-restore: [disabled], recover-back: [pressed]}
+  covers: {recover: [open], recover-choose: [rest], recover-words: [empty], recover-count: ['0'], recover-spends: [known], recover-restore: [disabled], recover-back: [pressed]}
   given: {account: null}
   steps:
   - open: first-use
   - act: {click: onboarding-recover-link}
   - expect:
-      present: [recover, {text: Recover your account}, {text: 0 of 24 words}]
+      present: [recover, recover-spends, {text: Recover your account}, {text: 0 of 24 words}]
       disabled: recover-restore
       all_named: recover
       no_overlap: recover
@@ -137,7 +137,7 @@ stories:
   - expect: {present: {text: 24 of 24 words}, disabled: recover-restore}
 - id: first-use.recover.whole
   title: A kit file and its 24 words bring the ID back, and the terms come next
-  covers: {recover-choose: [pressed], recover-kit: [chosen], recover-restore: [enabled, pressed], recover-note: [restored], recover-no-kit-yet: [known], recover-continue: [pressed]}
+  covers: {recover-choose: [pressed], recover-kit: [chosen], recover-restore: [enabled, pressed], recover-note: [restored], recover-continue: [pressed]}
   given: {account: null, system: true, files: {kit.json: '{"kit": "made for these stories"}'}}
   steps:
   - open: first-use
@@ -149,7 +149,7 @@ stories:
   - expect: {enabled: recover-restore}
   - act: {click: recover-restore}
   - wait: {until: idle}
-  - expect: {present: [recover-note, recover-no-kit-yet], absent: onboarding-terms}
+  - expect: {present: recover-note, absent: onboarding-terms}
   - act: {click: recover-continue}
   - play_out: null
   - expect: {present: [onboarding-terms, onboarding-accept], absent: recover}

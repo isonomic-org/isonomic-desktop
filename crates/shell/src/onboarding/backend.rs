@@ -32,7 +32,8 @@ pub struct Account {
 
 /// A kit taken back: the person's ID, and the engine's own words about
 /// what the restore did (that the old kit no longer works, and anything
-/// set aside), to show as written.
+/// set aside). Setup says the same in its own words, since the note also
+/// asks for a new kit to be saved.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Restored {
     pub id: String,
@@ -40,14 +41,13 @@ pub struct Restored {
 }
 
 /// What the person chose on the way: the models switched on, the
-/// connectors switched on (by key), and the last step's three switches.
+/// connectors switched on (by key), and whether Isonomic starts at
+/// login.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Choices {
     pub models: Vec<String>,
     pub integrations: Vec<String>,
     pub start_at_login: bool,
-    pub web_access: bool,
-    pub snapshots: bool,
 }
 
 /// `work` on a thread of its own, for what blocks on a file or the system:
@@ -101,9 +101,17 @@ pub struct Sample {
     finished: Mutex<Option<Choices>>,
     connected: Mutex<Vec<Connection>>,
     accounts: Option<Arc<dyn AccountPort>>,
+    login: Option<bool>,
 }
 
 impl Sample {
+    /// Starting at login can be set, and is `on` now; without this it
+    /// can't be set.
+    pub fn with_login(mut self, on: bool) -> Self {
+        self.login = Some(on);
+        self
+    }
+
     /// Signing in answered by `accounts`; without this it is not offered.
     pub fn with_accounts(mut self, accounts: Arc<dyn AccountPort>) -> Self {
         self.accounts = Some(accounts);
@@ -151,8 +159,6 @@ pub fn kept(choices: &Choices) -> serde_json::Value {
         "models": choices.models,
         "integrations": choices.integrations,
         "start_at_login": choices.start_at_login,
-        "web_access": choices.web_access,
-        "snapshots": choices.snapshots,
     })
 }
 
@@ -182,7 +188,7 @@ impl Backend for Sample {
     }
 
     fn starts_at_login(&self) -> Option<bool> {
-        None
+        self.login
     }
 
     fn finish(&self, choices: Choices) -> Answer<()> {

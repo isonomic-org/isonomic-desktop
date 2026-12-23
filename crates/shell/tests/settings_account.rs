@@ -159,6 +159,7 @@ fn open(cx: &mut TestAppContext, port: Arc<dyn AccountPort>) -> Harness {
     });
     view.update(cx, |view, cx| {
         view.set_account_port(port, cx);
+        view.show_left_out(cx);
         view.refresh(cx);
         view.open("account", cx);
     });

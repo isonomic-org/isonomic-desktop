@@ -44,7 +44,7 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
                 inputs,
                 PAGE,
                 "Start Isonomic at login",
-                "Opens when you sign in to this computer.",
+                "Isonomic\u{2019}s services start when you sign in to this computer, with no window open.",
             ),
             switch(
                 model,

@@ -122,8 +122,6 @@ screens:
       - {id: how-often, kind: choice, status: built, states: [not-available]}
       - {id: destination, kind: pressable, status: built, states: [not-available]}
       - {id: keep, kind: value, status: built}
-      - {id: encrypted-note, kind: banner, status: built}
-      - {id: encrypted-note.open-account, kind: pressable, status: built}
       - {id: status, kind: value, status: built, states: [overdue, not-available]}
       - {id: now, kind: pressable, status: built, states: [not-available]}
       - {id: snapshots, kind: list, status: built, states: [not-available]}

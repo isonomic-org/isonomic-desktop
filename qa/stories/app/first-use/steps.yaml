@@ -139,29 +139,38 @@ stories:
   - type: zzzz
   - expect: {absent: onboarding-connect-0, present: {text: Nothing matches “zzzz”.}}
 - id: steps.finish
-  title: The last step's three switches, and what they are handed over as
-  covers: {onboarding-finish: [open], onboarding-switch-48: ['off', 'on'], onboarding-switch-49: ['off', 'on'], onboarding-switch-50: ['on', 'off']}
+  title: The last step's one switch, and what it is handed over as
+  covers: {onboarding-finish: [open], onboarding-switch-48: ['off', 'on']}
   steps:
   - open: first-use/finish
   - expect:
-      'off': [onboarding-switch-48, onboarding-switch-49]
-      'on': onboarding-switch-50
+      'off': onboarding-switch-48
       no_overlap: onboarding-finish
       no_cut_text: onboarding-finish
       contrast: onboarding-finish
   - act: {click: onboarding-switch-48}
-  - act: {click: onboarding-switch-49}
-  - act: {click: onboarding-switch-50}
-  - expect: {'on': [onboarding-switch-48, onboarding-switch-49], 'off': onboarding-switch-50}
+  - expect: {'on': onboarding-switch-48}
   - act: {click: onboarding-next}
   - expect: {present: onboarding-setting-up}
   backend:
-  - call: {name: setup.finish, with: {start_at_login: true, web_access: true, snapshots: false}, times: 1}
+  - call: {name: setup.finish, with: {start_at_login: true}, times: 1}
+- id: steps.finish.not-available
+  title: Where starting at login can't be set the switch is off and stays off
+  covers: {onboarding-switch-48: [not-available]}
+  given: {first_use: {login: none}}
+  steps:
+  - open: first-use/finish
+  - expect: {disabled: onboarding-switch-48, 'off': onboarding-switch-48}
+  - act: {click: onboarding-switch-48}
+  - expect: {'off': onboarding-switch-48}
+  - act: {click: onboarding-next}
+  backend:
+  - call: {name: setup.finish, with: {start_at_login: false}, times: 1}
 - id: steps.finish.names
-  title: Each switch says what it turns on
-  covers: {onboarding-switch-48: [named], onboarding-switch-49: [named], onboarding-switch-50: [named]}
+  title: The switch says what it turns on
+  covers: {onboarding-switch-48: [named]}
   tags: [a11y]
-  known: {why: 'The three switches of the last step have no name for a screen reader', fails: 'all_named: 3: Switch None'}
+  known: {why: 'The switch of the last step has no name for a screen reader', fails: 'all_named: 1: Switch None'}
   steps:
   - open: first-use/finish
   - expect: {all_named: onboarding-finish}
