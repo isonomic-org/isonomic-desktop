@@ -228,8 +228,8 @@ pub const RESIDENCY: [(&str, &str, bool); 3] = [
         false,
     ),
     (
-        "Nightly encrypted snapshots",
-        "pg_dump of each app database into the system-backups bucket, encrypted with your workspace key.",
+        "Nightly snapshots",
+        "pg_dump of each app database into the system-backups bucket.",
         true,
     ),
 ];
@@ -247,5 +247,15 @@ mod tests {
         let long = "did:iso:c6eeabb1d5d2823a365417297615ace4cf5dc74d1ea9f6cfa261b63b77b75353";
         assert_eq!(short(long), "did:iso:c6eeabb1\u{2026}b75353");
         assert_eq!(short("isonomic:7Q4K-M2XD-9PLV"), "isonomic:7Q4K-M2XD-9PLV");
+    }
+
+    /// The engine does not encrypt its snapshots, so the last step does not
+    /// say that it does.
+    #[test]
+    fn the_last_step_promises_no_encryption() {
+        for (title, about, _) in RESIDENCY {
+            let said = format!("{title} {about}").to_lowercase();
+            assert!(!said.contains("encrypt"), "{said}");
+        }
     }
 }
