@@ -55,6 +55,9 @@ screens:
       - {id: onboarding-email-error, kind: banner, status: built, states: [offline, no-answer]}
       - {id: onboarding-email-different, kind: pressable, status: built, states: [pressed]}
       - {id: onboarding-email-cancel, kind: pressable, status: built, states: [pressed]}
+      - {id: onboarding-only-here, kind: banner, status: built, states: [open, refused]}
+      - {id: onboarding-only-here-keep, kind: pressable, status: built, states: [rest, pressed]}
+      - {id: onboarding-only-here-off, kind: pressable, status: built, states: [rest, pressed]}
   first-use-steps: # the ID, the models, the integrations, the last switches and setting up
     controls:
       - {id: onboarding-copy, kind: pressable, status: built, states: [rest, pressed]}

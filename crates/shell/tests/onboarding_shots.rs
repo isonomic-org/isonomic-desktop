@@ -50,7 +50,7 @@ impl Shots {
         .ok()?;
         cx.update(ui::init);
         // Signing in is offered as a build that can does, or not at all.
-        let accounts = Arc::new(Scripted::default().without_wallet());
+        let accounts = Arc::new(Scripted::default().without_wallet().only_here());
         let sample = Arc::new(if std::env::var_os("ONBOARDING_SHOTS_OFF").is_some() {
             Sample::default()
         } else {
@@ -245,6 +245,8 @@ fn main() {
     shots.act(|view, cx| view.skip_sign_in(cx));
     shots.shot("sign-in");
     shots.press("onboarding-email");
+    shots.shot("sign-in-only-this-device");
+    shots.press("onboarding-only-here-off");
     shots.shot("sign-in-email");
     shots.keys("offline@example.com");
     shots.press("onboarding-email-continue");
