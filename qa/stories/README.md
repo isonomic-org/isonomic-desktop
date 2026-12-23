@@ -15,7 +15,7 @@ They run on every pull request, in the workspace's tests, on GitHub's Linux mach
 
 ## Run them in the app
 
-The stories tagged `smoke` also run in the running app: the check build, in its real window, over its real engine, started for each story in a Capsule of its own.
+The stories tagged `smoke` also run in the running app: the check build, in its real window, over its real engine, started for each story in a Capsule of its own. A story begins once the engine answers, and the engine is gone when it ends. On Linux run them as an ordinary user, since the engine's database refuses root, and under `xvfb-run` where there is no screen.
 
 ```
 packaging/ci/prepare.sh --engine      # once: the pinned checkouts, beside this one
@@ -25,9 +25,9 @@ cargo test -p shell --all-features --test settings_stories the_smoke_stories_hol
 
 `STORIES` chooses others. The same steps are played, over the same port. Three things differ:
 
-- The story's `store` is on the disk before the app starts, and `backend: store` reads the app's own file. The rest of the fixture belongs to a stand-in, so a story that needs it does not suit the app.
+- The story's `store` is on the disk before the app starts, and `backend: store` reads the app's own file. The rest of the fixture belongs to a stand-in: a story that gives one something, or tells one what to do, is refused.
 - A page is reached as a person reaches it: the gear, the sidebar, the tab. What a step or a check names is scrolled to first, since the window is no taller than its screen.
-- A check only a stand-in or the headless renderer can answer (engine calls, painted colours, words no component reports, the text in a field) is passed over and listed as unchecked.
+- A check only a stand-in or the headless renderer can answer (engine calls, painted colours, words no component reports, the text in a field) is passed over and listed as unchecked, and so is that a word is nowhere.
 
 Typing into a field that a page keeps as it is typed, such as Display name, does not work over the port yet, so no story tagged `smoke` does it.
 

@@ -39,7 +39,13 @@ impl Home {
     pub fn new() -> io::Result<Self> {
         // A socket's path is at most 99 bytes, and a Mac's own temporary
         // folder uses up most of them.
-        let folder = tempfile::Builder::new().prefix("app-").tempdir_in("/tmp")?;
+        let mut folder = tempfile::Builder::new();
+        folder.prefix("app-");
+        // The port opens only where nobody else can write, whatever the
+        // person's own mask for new files lets through.
+        #[cfg(unix)]
+        folder.permissions(std::os::unix::fs::PermissionsExt::from_mode(0o700));
+        let folder = folder.tempdir_in("/tmp")?;
         let home = Self {
             folder,
             more: Vec::new(),
