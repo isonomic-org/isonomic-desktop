@@ -1,8 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! How the shell draws: the rail of tabs down the left, and the selected
-//! tab, first run, a model install or Settings beside it.
+//! How the shell draws: the rail of apps down the left, the strip of
+//! open tabs, and the selected tab, first run, a model install or Settings beside it.
 
 use isonomic_app::Attention;
 use ui::base::{h_flex, v_flex};
@@ -127,15 +127,24 @@ impl Render for Shell {
                     .children(self.rail_foot(cx)),
             )
             .child(
-                div()
-                    .id("tab-host")
+                v_flex()
                     .flex_1()
+                    .min_w_0()
                     .h_full()
-                    .overflow_hidden()
-                    .child(match &self.install {
-                        Some(install) => install.clone().into_any_element(),
-                        None => self.shown(),
-                    }),
+                    .child(self.strip(cx))
+                    .child(
+                        div()
+                            .id("tab-host")
+                            .test_support()
+                            .flex_1()
+                            .min_h_0()
+                            .w_full()
+                            .overflow_hidden()
+                            .child(match &self.install {
+                                Some(install) => install.clone().into_any_element(),
+                                None => self.shown(),
+                            }),
+                    ),
             )
     }
 }
