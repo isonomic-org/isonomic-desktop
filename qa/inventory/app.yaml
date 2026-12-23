@@ -14,12 +14,12 @@ screens:
     controls:
       - {id: onboarding, kind: screen, status: built, states: [settled, whole-flow]}
       - {id: onboarding-title, kind: value, status: built, states: [known]}
-      - {id: onboarding-new-account, kind: pressable, status: built, states: [rest, named, focused]}
+      - {id: onboarding-new-account, kind: pressable, status: built, states: [rest, named, focused, entered]}
       - {id: onboarding-recover-link, kind: pressable, status: built, states: [rest, named, pressed]}
       - {id: onboarding-laptop, kind: value, status: built, states: [settled]}
       - {id: onboarding-terms, kind: screen, status: built, states: [open]}
       - {id: onboarding-stepper, kind: value, status: built, states: [step-1, step-2]}
-      - {id: onboarding-accept, kind: pressable, status: built, states: [rest, pressed, focused]}
+      - {id: onboarding-accept, kind: pressable, status: built, states: [rest, pressed, focused, entered]}
       - {id: onboarding-decline, kind: pressable, status: built, states: [rest, pressed, focused]}
       - {id: onboarding-disclosure, kind: pressable, status: built, states: [top, end]}
       - {id: recover, kind: dialog, status: built, states: [open]}
@@ -68,7 +68,7 @@ screens:
       - {id: onboarding-list-1, kind: list, status: built, states: [many]}
       - {id: onboarding-memory-note, kind: banner, status: built, states: [short]}
       - {id: onboarding-models-again, kind: pressable, status: built, states: [pressed]}
-      - {id: onboarding-links, kind: screen, status: built, states: [listed, searched]}
+      - {id: onboarding-links, kind: screen, status: built, states: [listed, searched, named]}
       - {id: onboarding-connect-0, kind: pressable, status: built, states: [rest, named]}
       - {id: onboarding-tabs-1, kind: choice, status: built, states: [first]}
       - {id: onboarding-list-2, kind: list, status: built, states: [many]}

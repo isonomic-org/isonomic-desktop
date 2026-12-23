@@ -96,16 +96,25 @@ stories:
   - expect: {all_named: shell}
   - scroll_through: {in: settings.devices, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.devices}}
 - id: sizes.dictionary
-  title: 'dictionary: the whole page fits and reads at every size'
+  title: 'dictionary: the whole page fits at every size'
   sizes: all
   covers: {settings.dictionary: [every-size]}
-  known_at: {w2: {why: 'At 900 by 700 the line that counts the words is cut off at its side', fails: 'stop 0: no_cut_text: 1:'}}
   tags: [visual]
   steps:
   - open: settings/dictionary
   - wait: {until: idle}
   - expect: {all_named: shell}
-  - scroll_through: {in: settings.dictionary, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.dictionary}}
+  - scroll_through: {in: settings.dictionary, expect: {no_overlap: shell, inside_the_window: shell}}
+- id: sizes.dictionary.words
+  title: 'dictionary: no words are cut off at any size'
+  sizes: all
+  covers: {settings.dictionary: [every-size]}
+  known_at: {w2: {why: 'At 900 by 700 the line that counts the words is cut off at its side', fails: 'stop 0: no_cut_text: 1: "2 of 200 words. Apps that listen'}}
+  tags: [visual]
+  steps:
+  - open: settings/dictionary
+  - wait: {until: idle}
+  - scroll_through: {in: settings.dictionary, expect: {no_cut_text: settings.dictionary}}
 - id: sizes.engine
   title: 'engine: the whole page fits and reads at every size'
   sizes: all
@@ -167,7 +176,17 @@ stories:
   - expect: {all_named: shell}
   - scroll_through: {in: settings.notifications, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.notifications}}
 - id: sizes.privacy
-  title: 'privacy: the whole page fits and reads at every size'
+  title: 'privacy: nothing on the page is laid over anything else at any size'
+  sizes: all
+  covers: {settings.privacy: [every-size]}
+  tags: [visual]
+  steps:
+  - open: settings/privacy
+  - wait: {until: idle}
+  - expect: {all_named: shell}
+  - scroll_through: {in: settings.privacy, expect: {no_overlap: shell}}
+- id: sizes.privacy.width
+  title: 'privacy: nothing runs past the side or is cut off at any size'
   sizes: all
   covers: {settings.privacy: [every-size]}
   known_at: {w2: {why: 'At 900 by 700 the choice for problem reports runs out of the window at the right', fails: 'stop 1: inside_the_window: 2: Tab Some("Send automatically")'}}
@@ -175,8 +194,7 @@ stories:
   steps:
   - open: settings/privacy
   - wait: {until: idle}
-  - expect: {all_named: shell}
-  - scroll_through: {in: settings.privacy, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.privacy}}
+  - scroll_through: {in: settings.privacy, expect: {inside_the_window: shell, no_cut_text: settings.privacy}}
 - id: sizes.skills
   title: 'skills: the whole page fits and reads at every size'
   sizes: all

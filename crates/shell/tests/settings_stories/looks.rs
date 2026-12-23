@@ -103,6 +103,19 @@ pub fn check(run: &mut steps::Run, tree: &Tree, check: &str, with: &Value) -> Re
             let twice = seen.into_iter().filter(|(_, n)| *n > 1);
             listed(twice.map(|(key, n)| format!("{n} of {key:?}")).collect())
         }
+        // Nor can two of one name anywhere in a list of things to choose.
+        // What has no name at all is for `all_named`.
+        "names_unique" => {
+            let mut seen: BTreeMap<(&str, &str), usize> = BTreeMap::new();
+            for node in controls(tree, &within?)? {
+                if let Some(name) = node.name.as_deref().filter(|name| !name.is_empty()) {
+                    *seen.entry((&node.role, name)).or_default() += 1;
+                }
+            }
+            let twice = seen.into_iter().filter(|(_, n)| *n > 1);
+            let twice = twice.map(|((role, name), n)| format!("{n} of {role} {name:?}"));
+            listed(twice.collect())
+        }
         "values_said" => {
             let silent = |node: &&Node| match node.role.as_str() {
                 "Switch" | "CheckBox" | "RadioButton" => node.is("checked").is_none(),

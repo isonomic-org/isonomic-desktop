@@ -10,12 +10,13 @@ stories:
   steps:
   - open: first-use/id
   - expect:
+      present: {text: 'isonomic:7Q4K-M2XD-9PLV'}
       all_named: onboarding-created
       no_overlap: onboarding-created
       no_cut_text: onboarding-created
       contrast: onboarding-created
   - act: {click: onboarding-copy}
-  - expect: {clipboard: {contains: 'isonomic:'}, present: {text: Copied}}
+  - expect: {clipboard: {contains: 'isonomic:7Q4K-M2XD-9PLV'}, present: {text: Copied}}
 - id: steps.id.back
   title: Previous step from the ID goes back to the three ways, and staying local shows the same ID again
   covers: {onboarding-back: [pressed]}
@@ -51,7 +52,7 @@ stories:
   known: {why: 'The switches and links in the list of models have no name for a screen reader', fails: 'all_named: 16: Switch None'}
   steps:
   - open: first-use/models
-  - expect: {all_named: onboarding-models}
+  - expect: {all_named: onboarding-models, names_unique: onboarding-list-1}
 - id: steps.models.search
   title: Searching narrows the list, and no match says so
   covers: {onboarding-models: [searched, no-match]}
@@ -60,8 +61,11 @@ stories:
   - act: {click: {role: TextInput, name: Search}}
   - type: zzzz
   - expect: {absent: [onboarding-switch-16, onboarding-switch-17], present: {text: Nothing matches “zzzz”.}}
-  - key: [backspace, backspace, backspace, backspace]
-  - expect: {present: onboarding-switch-16}
+  - key: cmd-a
+  - type: smollm
+  - expect: {present: {text: SmolLM3 3B}, absent: [onboarding-switch-16, onboarding-switch-17]}
+  - key: [backspace, backspace, backspace, backspace, backspace, backspace]
+  - expect: {present: [onboarding-switch-16, onboarding-switch-17]}
 - id: steps.models.tabs
   title: A tab shows only its kind of model
   covers: {onboarding-tabs-0: [other]}
@@ -123,13 +127,21 @@ stories:
   - call: {name: setup.connect, times: 0}
   - call: {name: setup.sign_in, times: 0}
 - id: steps.integrations.names
-  title: Each Connect says what it connects
-  covers: {onboarding-connect-0: [named]}
+  title: Every link beside an integration has a name
+  covers: {onboarding-links: [named]}
   tags: [a11y]
-  known: {why: 'Every button in the list of integrations is called Connect, and the links have no name', fails: 'all_named: 36: Link None'}
+  known: {why: 'The links in the list of integrations have no name for a screen reader', fails: 'all_named: 36: Link None'}
   steps:
   - open: first-use/integrations
   - expect: {all_named: onboarding-links}
+- id: steps.integrations.connect-names
+  title: Each Connect says what it connects
+  covers: {onboarding-connect-0: [named]}
+  tags: [a11y]
+  known: {why: 'Every button in the list of integrations is called Connect', fails: 'names_unique: 1: 19 of Button "Connect"'}
+  steps:
+  - open: first-use/integrations
+  - expect: {names_unique: onboarding-list-2}
 - id: steps.integrations.search
   title: Searching narrows the integrations
   covers: {onboarding-links: [searched]}
@@ -138,6 +150,9 @@ stories:
   - act: {click: {role: TextInput, name: Search}}
   - type: zzzz
   - expect: {absent: onboarding-connect-0, present: {text: Nothing matches “zzzz”.}}
+  - key: cmd-a
+  - type: onedrive
+  - expect: {present: {text: OneDrive}, absent: {text: Microsoft Teams}}
 - id: steps.finish
   title: The last step's one switch, and what it is handed over as
   covers: {onboarding-finish: [open], onboarding-switch-48: ['off', 'on']}

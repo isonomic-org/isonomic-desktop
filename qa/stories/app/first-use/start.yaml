@@ -23,15 +23,21 @@ stories:
   known: {why: 'Neither of the two ways to start has a name for a screen reader', fails: 'all_named: 2: Button None'}
   steps:
   - open: first-use
-  - expect: {all_named: onboarding}
+  - expect: {all_named: onboarding, names_unique: onboarding}
 - id: first-use.start.keyboard
-  title: Tab goes round the two ways to start, and Enter takes the first
+  title: Tab goes round the two ways to start
   covers: {onboarding-new-account: [focused]}
   tags: [a11y]
   known: {why: 'Recover existing account cannot be reached with the keyboard', fails: Tab stays on window-backdrop/root/onboarding/onboarding-new-account}
   steps:
   - open: first-use
   - tab_through: {in: onboarding, from: onboarding-new-account}
+- id: first-use.start.enter
+  title: Enter takes the first way to start
+  covers: {onboarding-new-account: [entered]}
+  tags: [a11y]
+  steps:
+  - open: first-use
   - act: {focus: onboarding-new-account}
   - key: enter
   - play_out: null
@@ -73,13 +79,19 @@ stories:
   backend:
   - call: {name: setup.accept_terms, times: 1}
 - id: first-use.terms.keyboard
-  title: Tab stays on the terms' own buttons, and Enter accepts
+  title: Tab stays on the terms' own buttons
   covers: {onboarding-accept: [focused], onboarding-decline: [focused]}
   tags: [a11y]
   known: {why: 'Tab goes on to the buttons of the step underneath, which are out of sight', fails: Tab leaves it for Button None at window-backdrop/root/onboarding/onboarding-new-account}
   steps:
   - open: first-use/terms
   - tab_through: {in: onboarding-terms, from: onboarding-decline}
+- id: first-use.terms.enter
+  title: Enter accepts the terms
+  covers: {onboarding-accept: [entered]}
+  tags: [a11y]
+  steps:
+  - open: first-use/terms
   - act: {focus: onboarding-accept}
   - key: enter
   - play_out: null
