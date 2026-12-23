@@ -88,6 +88,14 @@ impl SettingsEngine for Relayed {
         Box::pin(async { Ok(()) })
     }
 
+    fn remote(&self) -> Answer<bool> {
+        self.call(|c| async move { c.models().remote().await })
+    }
+
+    fn set_remote(&self, on: bool) -> Answer<()> {
+        self.call(|c| async move { c.models().set_remote(on).await })
+    }
+
     fn catalogue(&self) -> Answer<Vec<CatalogueEntry>> {
         self.call(|c| async move { c.models().catalogue().await })
     }
@@ -314,6 +322,28 @@ fn a_model_downloads_cancels_and_is_removed(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(!h.engine.models().installed("chat-small"));
     assert!(h.installed(cx).is_empty());
+}
+
+#[ui::test]
+fn only_this_device_is_the_engines_and_can_be_turned_back_on(cx: &mut TestAppContext) {
+    let h = open(cx, models::PAGE);
+    let on = |cx: &mut TestAppContext| {
+        let read = h
+            .view
+            .read_with(cx, |v, _| v.models_data().only_here.clone());
+        read.ready().copied().expect("it is read")
+    };
+    let online = || h.runtime.block_on(h.client.models().remote()).unwrap();
+    assert!(
+        on(cx) && !online(),
+        "it is on until the person turns it off"
+    );
+    h.view.update(cx, |v, cx| v.set_only_here(false, cx));
+    cx.run_until_parked();
+    assert!(!on(cx) && online());
+    h.view.update(cx, |v, cx| v.set_only_here(true, cx));
+    cx.run_until_parked();
+    assert!(on(cx) && !online());
 }
 
 #[ui::test]

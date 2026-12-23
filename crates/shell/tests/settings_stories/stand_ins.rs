@@ -38,6 +38,7 @@ fn chain(name: &str) -> Result<ChainStatus, String> {
         "on-the-chain" => ChainStatus::OnChain,
         "checking" => ChainStatus::Checking,
         "fork-found" => ChainStatus::ForkFound,
+        "paused" => ChainStatus::Paused,
         other => return Err(format!("no chain status {other:?}")),
     })
 }

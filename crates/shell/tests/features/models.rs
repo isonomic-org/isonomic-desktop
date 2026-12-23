@@ -353,6 +353,9 @@ fn chat_turn(
         title: None,
         location_opt_in: false,
         model: Some(id.to_owned()),
+        project: None,
+        components: None,
+        batch: false,
     };
     let session = match rig.block_on(within(CALL, "sessions.create", agents.create_with(request))) {
         Ok(session) => session,

@@ -70,6 +70,11 @@ pub struct ModelsData {
     pub catalogue: Loaded<Vec<CatalogueEntry>>,
     pub providers: Loaded<Vec<ModelProvider>>,
     pub profile: Loaded<HardwareProfile>,
+    /// Whether "Only this device" is on; how many times it was read or
+    /// changed; and why the last change failed.
+    pub only_here: Loaded<bool>,
+    pub only_here_ask: u64,
+    pub only_here_failed: Option<String>,
     /// Downloads this window follows, by model id.
     pub downloads: BTreeMap<String, Progress>,
     /// Downloads that failed, with the engine's reason, by model id.

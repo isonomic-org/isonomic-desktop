@@ -151,7 +151,7 @@ screens:
       - {id: remove-provider-dialog, kind: dialog}
       - {id: providers.keys-note, kind: banner, status: built}
       - {id: default-chat, kind: choice, status: built, states: [not-available]}
-      - {id: only-this-device, kind: switch, status: built, states: [not-available]}
+      - {id: only-this-device, kind: switch, status: built, states: [not-available, "on", "off"]}
       - {id: unload-idle, kind: choice, status: built, states: [not-available]}
       - {id: hardware, kind: value, status: built}
       - {id: folder, kind: value, status: built, states: [not-available]}

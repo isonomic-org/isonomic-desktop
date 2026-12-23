@@ -25,12 +25,57 @@ impl Settings {
         self.models.asked = true;
         self.read_catalogue(cx);
         self.read_providers(cx);
+        self.models.only_here_failed = None;
+        self.read_only_here(cx);
         let profile = engine.profile();
         cx.spawn(async move |view, cx| {
             let answer = profile.await;
             let _ = view.update(cx, |view, cx| {
                 view.models.profile = Loaded::from(answer);
                 cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn read_only_here(&mut self, cx: &mut Context<Self>) {
+        let Some(engine) = self.engine.clone() else {
+            return;
+        };
+        self.models.only_here_ask += 1;
+        let ask = self.models.only_here_ask;
+        let online = engine.remote();
+        cx.spawn(async move |view, cx| {
+            let answer = online.await.map(|online| !online);
+            let _ = view.update(cx, |view, cx| {
+                if view.models.only_here_ask == ask {
+                    view.models.only_here = Loaded::from(answer);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Turn "Only this device" on or off. It shows as asked at once, then
+    /// as the engine has it.
+    pub fn set_only_here(&mut self, on: bool, cx: &mut Context<Self>) {
+        let Some(engine) = self.engine.clone() else {
+            return;
+        };
+        self.models.only_here = Loaded::Ready(on);
+        self.models.only_here_failed = None;
+        self.models.only_here_ask += 1;
+        let ask = self.models.only_here_ask;
+        cx.notify();
+        let set = engine.set_remote(!on);
+        cx.spawn(async move |view, cx| {
+            let set = set.await;
+            let _ = view.update(cx, |view, cx| {
+                if view.models.only_here_ask == ask {
+                    view.models.only_here_failed = set.err();
+                    view.read_only_here(cx);
+                }
             });
         })
         .detach();

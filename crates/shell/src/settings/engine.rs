@@ -80,6 +80,17 @@ pub trait SettingsEngine: LogSource {
     /// starts it again when it finds nothing listening.
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>>;
 
+    /// Whether online models may be used (`models.remote_state`): "Only
+    /// this device" is on while they may not.
+    fn remote(&self) -> Answer<bool> {
+        unanswered()
+    }
+
+    fn set_remote(&self, on: bool) -> Answer<()> {
+        let _ = on;
+        unanswered()
+    }
+
     /// Every model the engine offers, installed or not (`models.catalogue`).
     fn catalogue(&self) -> Answer<Vec<CatalogueEntry>> {
         unanswered()
@@ -239,6 +250,17 @@ impl SettingsEngine for Client {
                 .await
                 .map_err(crate::workspace::engine::said)
         })
+    }
+
+    fn remote(&self) -> Answer<bool> {
+        ask(self, |c| async move { c.models().remote().await })
+    }
+
+    fn set_remote(&self, on: bool) -> Answer<()> {
+        ask(
+            self,
+            move |c| async move { c.models().set_remote(on).await },
+        )
     }
 
     fn identity(&self) -> Answer<Identity> {

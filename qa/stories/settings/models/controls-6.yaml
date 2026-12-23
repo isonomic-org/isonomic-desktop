@@ -52,3 +52,30 @@ stories:
   - key: escape
   - wait: {until: absent, target: settings.models.remove-provider-dialog}
   - expect: {focused: settings.models.providers.lab.remove}
+- id: models.only-this-device.switch
+  title: 'Models, settings.models.only-this-device: shows what the engine keeps, and turns it off and on again'
+  covers: {settings.models.only-this-device: ["on", "off"]}
+  given: {engine: {remote: false}}
+  steps:
+  - open: settings/models
+  - expect: {'on': settings.models.only-this-device}
+  - act: {click: settings.models.only-this-device}
+  - wait: {until: idle}
+  - expect: {'off': settings.models.only-this-device}
+  - act: {click: settings.models.only-this-device}
+  - wait: {until: idle}
+  - expect: {'on': settings.models.only-this-device}
+  backend:
+  - call: {name: models.remote, times: 1, with: {'on': true}}
+  - call: {name: models.remote, times: 1, with: {'on': false}}
+- id: models.only-this-device.refused
+  title: 'Models, settings.models.only-this-device: a change the engine refuses is said, and it shows as it still is'
+  covers: {settings.models.only-this-device: ["on"]}
+  given: {engine: {remote: false}}
+  steps:
+  - open: settings/models
+  - fake: {fail: models.remote, with: The disk is full.}
+  - act: {click: settings.models.only-this-device}
+  - wait: {until: idle}
+  - expect: {'on': settings.models.only-this-device}
+  - expect: {text: {target: settings.models, contains: The disk is full.}}
