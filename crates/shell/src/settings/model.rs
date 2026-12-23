@@ -79,7 +79,7 @@ pub struct SaveFailed {
     pub reason: String,
     /// Whether no newer change has reached the store since the failure.
     /// Asked once every change so far has been handed to the store.
-    pub still_current: Box<dyn Fn() -> bool>,
+    pub still_current: Box<dyn Fn() -> bool + Send>,
 }
 
 impl EventEmitter<ModelEvent> for SettingsModel {}
