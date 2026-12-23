@@ -169,3 +169,5 @@ stories:
   - call: {name: setup.accept_terms, times: 1}
   - call: {name: setup.finish, times: 1}
   - call: {name: setup.create_id, times: 1}
+  - call: {name: account.web_sign_in_begin, times: 0}
+  - call: {name: account.email_begin, times: 0}

@@ -112,6 +112,7 @@ stories:
   - expect: {enabled: stop, absent: send}
   - act: {click: stop}
   - wait: {until: present, target: {text: You stopped this response}}
+  - expect: {present: {role: Button, name: Resume, within: conversation-status}}
   - expect: {absent: stop, present: {role: Button, name: Copy prompt, within: turn-0}}
   - model: {says: Pack light and leave early.}
   - model: {says: One day in Lisbon}
@@ -216,7 +217,7 @@ stories:
   - act: {click: rail-com.isonomic.chat}
   - wait: {until: present, target: composer}
   - act: {click: {role: Button, name: Settings, within: app-com.isonomic.chat}}
-  - wait: {until: present, target: {role: TreeItem, name: General}}
+  - wait: {until: present, target: {role: TreeItem, name: General, within: app-com.isonomic.chat}}
   - expect: {absent: composer}
 - id: chat.no-model
   title: With no model installed Chat says so and offers one, and there is nothing to type into
@@ -255,7 +256,7 @@ stories:
   - type: Where should I go
   - expect: {enabled: send}
 - id: chat.no-model.not-now
-  title: Not now goes back to Chat, which offers the model again after a minute
+  title: Not now goes back to Chat, and the model can still be installed from there later
   covers: {install-not-now: [pressed]}
   steps:
   - open: home
@@ -265,9 +266,11 @@ stories:
   - act: {click: install-model}
   - wait: {until: present, target: install-ready}
   - act: {click: install-not-now}
-  - expect: {absent: [model-install, composer], present: {text: Install a model to start}, disabled: install-model}
+  - expect: {absent: [model-install, composer], present: {text: Install a model to start}}
+  # Long enough for chat.no-model.at-once not to matter here.
   - pass: 70
-  - expect: {enabled: install-model}
+  - act: {click: install-model}
+  - wait: {until: present, target: install-ready}
 - id: chat.no-model.at-once
   title: After Not now the model can be asked for again at once
   covers: {install-model: [asked-again]}
