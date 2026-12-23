@@ -6,9 +6,8 @@
 //! turns over as it comes out from under it into the sidebar.
 //!
 //! There are three ways on: connect a wallet, continue with an email, or
-//! stay local. The first two open our web page in the browser and wait for
-//! the engine to say that the person is done there; the window comes
-//! forward by itself. Staying local makes no account: this Mac's own
+//! stay local. The first two are done on our web page (`web`); the window
+//! comes forward by itself. Staying local makes no account: this Mac's own
 //! Isonomic ID is all there is, and signing in is offered again in
 //! Settings.
 //!
@@ -20,22 +19,17 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use device3d::{Camera, Framing, Model, ModelError, Transform};
-use futures::future::{select, Either};
 use ui::onboarding::sign_in::{self as design, at};
 use ui::onboarding::terms;
 use ui::{motion, AppContext as _, Context, RenderImage};
 
-use super::calls::{NO_ANSWER, WAIT};
 use super::rewind::Land;
 use super::stage::{self, Display, Drawn};
+use super::web::For;
 use super::{Onboarding, FRAME};
-use crate::settings::account_port::{AccountInfo, SignInWith, WebPage};
+use crate::settings::account_port::{AccountInfo, SignInWith};
 
 static CARD: &[u8] = include_bytes!("../../../../assets/onboarding/id-card-black.glb");
-
-/// What is said when the page to open is not one of ours to open.
-const BAD_PAGE: &str =
-    "The sign-in page has an address Isonomic won\u{2019}t open. Try again later.";
 
 pub struct IdCard {
     model: Model,
@@ -92,24 +86,11 @@ pub fn flight(p: f32) -> (f32, f32) {
     (arrived, (1. - arrived) * 360. * design::TURNS)
 }
 
-/// A sign-in under way on the web page: how the person chose to sign in,
-/// and the page, once the engine gave it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Waiting {
-    pub with: SignInWith,
-    pub page: Option<WebPage>,
-}
-
 impl Onboarding {
     /// Seconds since the fourth screen started, at `t` on the third
     /// screen's clock.
     pub fn sign_in_at(&self, t: f32) -> Option<f32> {
         self.sign_in_on.map(|started| t - started)
-    }
-
-    /// The sign-in under way in the browser, if one is.
-    pub fn waiting(&self) -> Option<&Waiting> {
-        self.waiting.as_ref()
     }
 
     /// The account signed in to, once there is one.
@@ -129,70 +110,13 @@ impl Onboarding {
         if !self.choosing() || busy || !self.accounts.available() {
             return;
         }
-        self.waiting = Some(Waiting { with, page: None });
-        self.sign_in_ask += 1;
-        self.trouble = None;
-        cx.notify();
-        let ask = self.sign_in_ask;
-        let accounts = Arc::clone(&self.accounts);
-        let begun = accounts.web_sign_in_begin(with);
-        let wait = Box::pin(cx.background_executor().timer(WAIT));
-        cx.spawn(async move |view, cx| {
-            let page = match select(begun, wait).await {
-                Either::Left((Ok(page), _)) if page.is_secure() => Ok(page),
-                Either::Left((Ok(page), _)) => {
-                    // Said at once, however long the engine takes to forget.
-                    cx.background_spawn(accounts.web_cancel(page.id)).detach();
-                    Err(BAD_PAGE.to_owned())
-                }
-                Either::Left((Err(said), _)) => Err(said),
-                Either::Right((_, begun)) => {
-                    // Should it still begin, nobody is waiting for it.
-                    cx.spawn(async move |_| {
-                        if let Ok(page) = begun.await {
-                            let _ = accounts.web_cancel(page.id).await;
-                        }
-                    })
-                    .detach();
-                    let _ = view.update(cx, |view, cx| {
-                        view.sign_in_failed(ask, NO_ANSWER.to_owned(), cx)
-                    });
-                    return;
-                }
-            };
-            let page = match page {
-                Ok(page) => page,
-                Err(said) => {
-                    let _ = view.update(cx, |view, cx| view.sign_in_failed(ask, said, cx));
-                    return;
-                }
-            };
-            let wanted = view.update(cx, |view, cx| {
-                let wanted = view.sign_in_ask == ask;
-                if let (true, Some(waiting)) = (wanted, &mut view.waiting) {
-                    cx.open_url(&page.url);
-                    waiting.page = Some(page.clone());
-                    cx.notify();
-                }
-                wanted
-            });
-            if !matches!(wanted, Ok(true)) {
-                // Cancelled before the page was here.
-                let _ = accounts.web_cancel(page.id).await;
-                return;
-            }
-            let done = accounts.web_sign_in_finish(page.id.clone()).await;
-            if done.is_err() {
-                // The page may still be open: finishing it there after all
-                // must not sign this Mac in behind the person's back.
-                cx.background_spawn(accounts.web_cancel(page.id)).detach();
-            }
-            let _ = view.update(cx, |view, cx| match done {
-                Ok(account) => view.sign_in_done(ask, account, cx),
-                Err(said) => view.sign_in_failed(ask, said, cx),
-            });
-        })
-        .detach();
+        let begun = self.accounts.web_sign_in_begin(with);
+        self.open_page(
+            (For::SignIn(with), begun),
+            |accounts, id| accounts.web_sign_in_finish(id),
+            Self::sign_in_done,
+            cx,
+        );
     }
 
     /// The engine says this Mac is signed in. That stands even when the
@@ -200,50 +124,12 @@ impl Onboarding {
     fn sign_in_done(&mut self, ask: u64, account: AccountInfo, cx: &mut Context<Self>) {
         self.signed_in = Some(account);
         self.copied = false;
-        if self.sign_in_ask == ask {
-            self.waiting = None;
-            self.trouble = None;
-            cx.activate(true);
+        if self.page_ask == ask {
             self.begin_steps(cx);
         } else {
             // Nor is another way still being waited for.
-            self.cancel_sign_in(cx);
+            self.cancel_page(cx);
         }
-        cx.notify();
-    }
-
-    fn sign_in_failed(&mut self, ask: u64, said: String, cx: &mut Context<Self>) {
-        if self.sign_in_ask == ask && self.waiting.take().is_some() {
-            self.troubled(said);
-            cx.activate(true);
-            cx.notify();
-        }
-    }
-
-    /// "Open the page again": the browser's tab was closed, say.
-    pub fn open_page_again(&mut self, cx: &mut Context<Self>) {
-        if let Some(page) = self.waiting.as_ref().and_then(|w| w.page.as_ref()) {
-            cx.open_url(&page.url);
-        }
-    }
-
-    /// "Cancel" while the page is open: the engine forgets the attempt, so
-    /// that finishing it later in the browser signs nothing in.
-    pub fn cancel_sign_in(&mut self, cx: &mut Context<Self>) {
-        let Some(waiting) = self.waiting.take() else {
-            return;
-        };
-        self.sign_in_ask += 1;
-        if let Some(page) = waiting.page {
-            let cancelled = self.accounts.web_cancel(page.id);
-            cx.spawn(async move |_, _| {
-                if let Err(said) = cancelled.await {
-                    reports::log::line(&format!("onboarding: sign-in not cancelled: {said}"));
-                }
-            })
-            .detach();
-        }
-        cx.notify();
     }
 
     /// "Stay local": this Mac's own Isonomic ID, and no account.
@@ -385,7 +271,7 @@ impl Onboarding {
         else {
             return;
         };
-        self.cancel_sign_in(cx);
+        self.cancel_page(cx);
         self.trouble = None;
         let from = t.min(started + at::END);
         let returned = signed + terms::signs::CLIPBOARD_LEAVES;

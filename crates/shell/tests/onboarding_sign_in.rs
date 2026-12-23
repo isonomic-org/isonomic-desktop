@@ -4,7 +4,8 @@
 //! "Sign in to Isonomic" over scripted accounts: each way opens our page in
 //! the browser and goes on once the engine says the person is done; a
 //! refusal is said and can be tried again; Cancel forgets the attempt; and a
-//! build that can't sign in offers only staying local.
+//! build that can't sign in offers only staying local. Then "Add a passkey",
+//! which only a person who signed in is offered, and can skip.
 
 extern crate ui as gpui;
 
@@ -220,4 +221,74 @@ fn a_build_that_cannot_sign_in_offers_staying_local(cx: &mut TestAppContext) {
     run.click(cx, "onboarding-local");
     run.skip(cx);
     assert!(run.shown(cx, "onboarding-created"));
+}
+
+/// Signed in with an email and at "Add a passkey".
+fn at_passkey(cx: &mut TestAppContext) -> Run {
+    let run = Run::over(Scripted::default().web_waits(), cx);
+    run.click(cx, "onboarding-email");
+    assert!(run.accounts.web_answers(None));
+    cx.run_until_parked();
+    run.skip(cx);
+    run.click(cx, "onboarding-next");
+    run.skip(cx);
+    assert!(run.shown(cx, "onboarding-passkey-offer"));
+    run
+}
+
+#[ui::test]
+fn a_passkey_is_added_on_our_page_to_the_account_there_is(cx: &mut TestAppContext) {
+    let run = at_passkey(cx);
+    // Nothing is asked for until the person presses.
+    assert!(!run.called("passkey_begin"));
+    run.click(cx, "onboarding-passkey-add");
+    assert_eq!(cx.opened_url(), Some(format!("{TEST_PAGE}attempt-2")));
+    assert!(run.shown(cx, "onboarding-passkey-waiting"));
+
+    // A refusal is said, and it can be tried again.
+    assert!(run.accounts.passkey_answers(Some("No passkey was made.")));
+    cx.run_until_parked();
+    assert_eq!(run.trouble(cx).as_deref(), Some("No passkey was made."));
+    run.click(cx, "onboarding-passkey-add");
+    assert_eq!(run.trouble(cx), None);
+    assert!(run.accounts.passkey_answers(None));
+    cx.run_until_parked();
+    assert!(run.shown(cx, "onboarding-passkey-added"));
+
+    // The account is the one signed in to; no other was made.
+    assert_eq!(run.id(cx).as_deref(), Some(TEST_ADDRESS));
+    assert_eq!(run.began(), 1);
+    run.click(cx, "onboarding-next");
+    run.skip(cx);
+    assert!(run.shown(cx, "onboarding-models"));
+}
+
+#[ui::test]
+fn the_passkey_can_be_skipped_even_with_its_page_open(cx: &mut TestAppContext) {
+    let run = at_passkey(cx);
+    run.click(cx, "onboarding-passkey-add");
+    run.click(cx, "onboarding-next");
+    assert!(run.called("web_cancel attempt-2"));
+    assert!(!run.accounts.passkey_answers(None));
+    run.skip(cx);
+    assert!(run.shown(cx, "onboarding-models"));
+    assert_eq!(run.trouble(cx), None);
+    // It is still there to come back to.
+    run.click(cx, "onboarding-back");
+    run.skip(cx);
+    assert!(run.shown(cx, "onboarding-passkey-offer"));
+}
+
+#[ui::test]
+fn staying_local_is_offered_no_passkey(cx: &mut TestAppContext) {
+    let run = Run::over(Scripted::default(), cx);
+    run.click(cx, "onboarding-local");
+    run.skip(cx);
+    run.click(cx, "onboarding-next");
+    run.skip(cx);
+    assert!(run.shown(cx, "onboarding-models") && !run.shown(cx, "onboarding-passkey"));
+    run.click(cx, "onboarding-back");
+    run.skip(cx);
+    assert!(run.shown(cx, "onboarding-created"));
+    assert!(!run.called("passkey_begin"));
 }

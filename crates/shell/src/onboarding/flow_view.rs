@@ -71,8 +71,8 @@ impl Onboarding {
             (label, name, about, bars, (1. - 2. * change).abs())
         };
         match (self.flow_at(t), self.sign_in_at(t)) {
-            (Some((Flow { step, forward, .. }, f)), _) => {
-                let from = step.checked_sub(1).map_or(account, of);
+            (Some((flow @ Flow { step, forward, .. }, f)), _) => {
+                let from = flow.earlier().map_or(account, of);
                 let change = if forward {
                     motion::progress(f, 0., at::WORDS_CHANGE)
                 } else {
@@ -252,23 +252,17 @@ impl Onboarding {
                         cx,
                     ))
                     .children(self.trouble_line())
-                    .child(self.action(
-                        "onboarding-next",
-                        step.forward,
-                        true,
-                        Onboarding::next_step,
-                        cx,
-                    )),
+                    .child(self.forward(index, cx)),
             )
     }
 
     /// Everything of the later steps, over the fourth screen.
     pub(super) fn flow_layer(&self, t: f32, cx: &mut Context<Self>) -> impl IntoElement {
         let mut layer = div().absolute().size_full();
-        if let Some((Flow { step, forward, .. }, f)) = self.flow_at(t) {
+        if let Some((flow @ Flow { step, forward, .. }, f)) = self.flow_at(t) {
             let moving = forward && f < at::END;
             // The step before, while this one comes on over it.
-            if let (true, Some(before)) = (moving, step.checked_sub(1)) {
+            if let (true, Some(before)) = (moving, flow.earlier()) {
                 if f < at::LEAVE {
                     // The card slips into the wallet before they go.
                     layer = layer.child(self.art(before, true, f, self.slipped(t)));

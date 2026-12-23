@@ -22,12 +22,13 @@ use super::flow_bodies::{caption, card, held, named, note, outlined};
 use super::flow_view::TUCKED;
 use super::stage::Drawn;
 use super::steps::sign_in as words;
+use super::web::For;
 use super::{flow, sign_in, Onboarding};
 use crate::settings::account_port::{SignInWith, NO_SIGN_IN};
 
 /// A row of the card: something in its tile, a name with a line about it,
 /// and what can be pressed.
-fn row(first: bool, tile: impl IntoElement, name: Div, buttons: Vec<Div>) -> Div {
+pub(super) fn row(first: bool, tile: impl IntoElement, name: Div, buttons: Vec<Div>) -> Div {
     let row = div()
         .w_full()
         .flex()
@@ -55,11 +56,11 @@ fn row(first: bool, tile: impl IntoElement, name: Div, buttons: Vec<Div>) -> Div
     .children(buttons)
 }
 
-fn mark(icon: IconName) -> Icon {
+pub(super) fn mark(icon: IconName) -> Icon {
     Icon::from(icon).size(px(design::ROW_ICON))
 }
 
-fn turning() -> Spinner {
+pub(super) fn turning() -> Spinner {
     Spinner::new().with_size(Size::Size(px(design::ROW_ICON)))
 }
 
@@ -132,25 +133,31 @@ impl Onboarding {
             .into_any_element()
     }
 
+    /// What can be pressed while a page is waited for.
+    pub(super) fn page_buttons(&self, cx: &mut Context<Self>) -> Vec<Div> {
+        let open = self.waiting.as_ref().is_some_and(|w| w.page.is_some());
+        let again = open.then(|| {
+            held(
+                outlined("onboarding-page-again", "Open the page again", None)
+                    .on_click(cx.listener(|view, _, _, cx| view.open_page_again(cx))),
+            )
+        });
+        let cancel = held(
+            outlined("onboarding-cancel", "Cancel", None)
+                .on_click(cx.listener(|view, _, _, cx| view.cancel_page(cx))),
+        );
+        again.into_iter().chain([cancel]).collect()
+    }
+
     /// The card, as things stand: waiting for the browser, signed in, or
     /// the three ways.
     fn sign_in_card(&self, cx: &mut Context<Self>) -> AnyElement {
         if let Some(waiting) = &self.waiting {
-            let (name, about) = match (&waiting.page, waiting.with) {
+            let (name, about) = match (&waiting.page, waiting.what) {
                 (None, _) => words::OPENING,
-                (Some(_), SignInWith::Wallet) => words::WALLET_WAITS,
-                (Some(_), SignInWith::Email) => words::EMAIL_WAITS,
+                (Some(_), For::SignIn(SignInWith::Wallet)) => words::WALLET_WAITS,
+                (Some(_), _) => words::EMAIL_WAITS,
             };
-            let again = waiting.page.is_some().then(|| {
-                held(
-                    outlined("onboarding-page-again", "Open the page again", None)
-                        .on_click(cx.listener(|view, _, _, cx| view.open_page_again(cx))),
-                )
-            });
-            let cancel = held(
-                outlined("onboarding-cancel", "Cancel", None)
-                    .on_click(cx.listener(|view, _, _, cx| view.cancel_sign_in(cx))),
-            );
             return card()
                 .id("onboarding-waiting")
                 .test_support()
@@ -158,7 +165,7 @@ impl Onboarding {
                     true,
                     turning(),
                     named(name, about),
-                    again.into_iter().chain([cancel]).collect(),
+                    self.page_buttons(cx),
                 ))
                 .into_any_element();
         }

@@ -178,6 +178,25 @@ fn wallet_and_card() -> Vec<Sprite> {
     .collect()
 }
 
+/// The seal with a fingerprint on it. Its own face and lettering are left
+/// out: they say that a face is being asked for, and none is. Its rings of
+/// light are see-through, which isn't drawn.
+fn seal() -> Vec<Sprite> {
+    let blank = |part: &str| !part.starts_with("glow") && !part.starts_with("mark");
+    let seal = pieces(asset!("face-id-seal.glb"), design::SEAL, blank);
+    let fingerprint = Image::from_bytes(ImageFormat::Svg, asset!("fingerprint.svg").to_vec());
+    let mark = Picture::Flat(Arc::new(fingerprint));
+    seal.map(|seal| (seal, design::SEAL))
+        .into_iter()
+        .chain([(mark, design::SEAL_MARK)])
+        .map(|(picture, place)| Sprite {
+            picture,
+            place,
+            slips: false,
+        })
+        .collect()
+}
+
 impl Art {
     /// Read and draw everything. Slow: keep it off the foreground thread.
     pub fn load() -> Art {
@@ -185,6 +204,7 @@ impl Art {
             steps: Default::default(),
         };
         art.steps[steps::CREATED] = wallet_and_card();
+        art.steps[steps::PASSKEY] = seal();
         // A flat picture, on a clear ground, at three pixels to a point:
         art.steps[steps::FINISH] = flat(asset!("menu-bar.png"), (60., 460., 304., 56.));
         // The drives, the middle one nearest; and the pills likewise.

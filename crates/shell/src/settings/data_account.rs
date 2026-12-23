@@ -11,7 +11,9 @@ use std::time::Instant;
 use isonomic_proto::identity::{Identity, RecoveryKit};
 use isonomic_proto::HardwareProfile;
 
-use super::account_port::{AccountComputer, AccountInfo, EmailSignedIn, WalletStatus};
+use super::account_port::{
+    AccountComputer, AccountInfo, EmailSignedIn, Passkey, WalletStatus, WebPage,
+};
 use super::data::Loaded;
 
 /// How long before a code can be sent again.
@@ -33,6 +35,13 @@ pub struct AccountData {
     /// The account this computer is in, `None` when it is in none.
     pub account: Loaded<Option<AccountInfo>>,
     pub computers: Loaded<Vec<AccountComputer>>,
+    pub passkeys: Loaded<Vec<Passkey>>,
+    /// The page a passkey is being added on, once it is open; how many
+    /// times one was asked for, so that a late answer is known; and why the
+    /// last one was not added or removed.
+    pub passkey_page: Option<WebPage>,
+    pub passkey_ask: u64,
+    pub passkey_said: Option<String>,
     /// Whether this build can sign in at all.
     pub sign_in: bool,
     /// An account action under way, by name.

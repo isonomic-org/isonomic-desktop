@@ -29,6 +29,8 @@ use super::{Onboarding, FRAME};
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Flow {
     pub step: usize,
+    /// Is "Add a passkey" among the steps? Only for a person who signed in.
+    pub passkey: bool,
     /// When this step came on.
     pub started: f32,
     /// Did it come on from the step before?
@@ -36,6 +38,24 @@ pub struct Flow {
     /// Is it being left by "Previous step"? Then its coming on plays
     /// backward, and the step before is there when that ends.
     pub back: bool,
+}
+
+impl Flow {
+    /// The step before this one; none before the first.
+    pub fn earlier(self) -> Option<usize> {
+        match self.step.checked_sub(1) {
+            Some(steps::PASSKEY) if !self.passkey => Some(steps::CREATED),
+            earlier => earlier,
+        }
+    }
+
+    /// The step after this one; none after the last.
+    pub fn later(self) -> Option<usize> {
+        match self.step + 1 {
+            steps::PASSKEY if !self.passkey => Some(steps::MODELS),
+            later => (later < STEPS.len()).then_some(later),
+        }
+    }
 }
 
 /// Where the ID card is on its way into the wallet: how far from where
@@ -140,11 +160,12 @@ impl Onboarding {
 
     /// The step before `flow`'s, at rest since `t`; none before the first.
     fn before(flow: Flow, t: f32) -> Option<Flow> {
-        flow.step.checked_sub(1).map(|step| Flow {
+        flow.earlier().map(|step| Flow {
             step,
             started: t,
             forward: false,
             back: false,
+            ..flow
         })
     }
 
@@ -173,7 +194,7 @@ impl Onboarding {
     /// How long a step waits before it comes on: the step after "Your
     /// Isonomic ID" waits for the card to slip into the wallet.
     fn waits(flow: Flow) -> f32 {
-        if flow.forward && flow.step == steps::CREATED + 1 {
+        if flow.forward && flow.earlier() == Some(steps::CREATED) {
             at::SLIP
         } else {
             0.
@@ -197,7 +218,7 @@ impl Onboarding {
         }
     }
 
-    fn settled_flow(&self) -> bool {
+    pub(super) fn settled_flow(&self) -> bool {
         match (self.flow, self.terms_now()) {
             (Some(flow), Some(t)) => {
                 !flow.back
@@ -212,6 +233,7 @@ impl Onboarding {
     pub(super) fn start_flow(&mut self, t: f32, cx: &mut Context<Self>) {
         self.flow = Some(Flow {
             step: steps::CREATED,
+            passkey: self.signed_in.is_some(),
             started: t,
             forward: true,
             back: false,
@@ -230,7 +252,9 @@ impl Onboarding {
         if !self.settled_flow() {
             return;
         }
-        if flow.step + 1 < STEPS.len() {
+        // "Skip" while the passkey's page is still open.
+        self.cancel_page(cx);
+        if flow.later().is_some() {
             self.advance(t, cx);
             return;
         }
@@ -299,17 +323,18 @@ impl Onboarding {
 
     /// Bring the next step on at `t`.
     pub(super) fn advance(&mut self, t: f32, cx: &mut Context<Self>) {
-        let Some(flow) = self.flow.filter(|flow| flow.step + 1 < STEPS.len()) else {
+        let Some((flow, step)) = self.flow.and_then(|flow| Some((flow, flow.later()?))) else {
             return;
         };
         self.flow = Some(Flow {
-            step: flow.step + 1,
+            step,
             started: t,
             forward: true,
             back: false,
+            ..flow
         });
         self.trouble = None;
-        if flow.step + 1 == steps::MODELS {
+        if step == steps::MODELS {
             self.load_models(cx);
         }
         cx.notify();
@@ -324,6 +349,7 @@ impl Onboarding {
         if !self.settled_flow() {
             return;
         }
+        self.cancel_page(cx);
         self.flow = Some(Flow {
             started: t,
             forward: false,
@@ -424,6 +450,23 @@ mod tests {
         let rests = slip(at::SLIP);
         assert!((design::CARD.1 + rests.down - design::CARD_IN.1).abs() < 0.5);
         assert!((rests.flat - 1.).abs() < 1e-3);
+    }
+
+    #[test]
+    fn the_passkey_step_is_only_there_after_signing_in() {
+        let at = |step, passkey| Flow {
+            step,
+            passkey,
+            started: 0.,
+            forward: true,
+            back: false,
+        };
+        assert_eq!(at(steps::CREATED, true).later(), Some(steps::PASSKEY));
+        assert_eq!(at(steps::MODELS, true).earlier(), Some(steps::PASSKEY));
+        assert_eq!(at(steps::CREATED, false).later(), Some(steps::MODELS));
+        assert_eq!(at(steps::MODELS, false).earlier(), Some(steps::CREATED));
+        assert_eq!(at(steps::CREATED, true).earlier(), None);
+        assert_eq!(at(steps::FINISH, true).later(), None);
     }
 
     #[test]

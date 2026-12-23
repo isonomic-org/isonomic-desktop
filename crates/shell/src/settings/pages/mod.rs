@@ -12,6 +12,7 @@
 
 pub mod about;
 pub mod account;
+pub mod account_passkeys;
 pub mod account_signed_in;
 pub mod advanced;
 pub mod appearance;

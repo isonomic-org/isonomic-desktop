@@ -6,7 +6,8 @@
 - `isonomic-logo-sound.wav`: the mark's sound from the brand folder, unchanged: two channels, 48 kHz, 16-bit, 4.2 s. The window plays it with the mark's intro and fades it out before the mark moves.
 - `clipboard-white.glb`: the white clipboard, `assets/onboarding/clipboard_white/model.glb`. The third screen turns it on the way in and rests on it.
 - `anud-pen.glb`: the Anud pen, `assets/onboarding/anud_pen/model.glb`. Likewise.
-- `face-id-seal.glb`: the Face ID tile, `assets/onboarding/tile_faceid/model.glb`. Not drawn now: it is kept for the passkey step after signing in.
+- `face-id-seal.glb`: the Face ID tile, `assets/onboarding/tile_faceid/model.glb`. "Add a passkey" draws it once, from above, without its rings of light, its face and its lettering: no face is asked for.
+- `fingerprint.svg`: the library's fingerprint icon in white, drawn in the middle of that seal.
 - `drive-*.glb` (gemma, hugging-face, microsoft, mistral, qwen): the drives with their engraved marks, `assets/drives/drive_<name>/model.glb`. "Local AI models" draws them once, tilted as the design has them.
 - `pill-*.glb` (one per connector shown): the pills with their embossed marks, `assets/pills/pill_<name>/model.glb`. "Add integrations" draws them once, from above.
 - `wallet-cream.glb` and `id-card-black.glb`: the card wallet and the ID card, `assets/onboarding/wallet_cream/model.glb` and `idcard_black/model.glb`. The fourth screen, "Sign in to Isonomic", turns the card on the way in and rests on it; "Your Isonomic ID" draws both once, from above.

@@ -39,13 +39,14 @@ impl Settings {
         self.account.ask += 1;
         let ask = self.account.ask;
         let port = Arc::clone(&self.account_port);
-        let (got, devices) = (port.get(), port.devices());
+        let (got, devices, passkeys) = (port.get(), port.devices(), port.passkeys());
         cx.spawn(async move |view, cx| {
-            let (got, devices) = (got.await, devices.await);
+            let (got, devices, passkeys) = (got.await, devices.await, passkeys.await);
             let _ = view.update(cx, |view, cx| {
                 if view.account.ask == ask {
                     view.account.account = Loaded::from(got);
                     view.account.computers = Loaded::from(devices);
+                    view.account.passkeys = Loaded::from(passkeys);
                     cx.notify();
                 }
             });

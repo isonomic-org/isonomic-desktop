@@ -296,10 +296,11 @@ pub fn signed_in() -> Vec<std::sync::Arc<dyn shell::settings::account_port::Acco
     use shell::settings::account_fake::Scripted;
     use shell::settings::account_port::{AccountKind, ChainStatus};
     vec![
-        std::sync::Arc::new(Scripted::signed_in_with(
-            AccountKind::Device,
-            ChainStatus::ForkFound,
-        )),
+        std::sync::Arc::new(
+            Scripted::signed_in_with(AccountKind::Device, ChainStatus::ForkFound)
+                .with_passkey()
+                .web_waits(),
+        ),
         std::sync::Arc::new(Scripted::signed_in_with(
             AccountKind::Wallet,
             ChainStatus::OnChain,
@@ -337,5 +338,18 @@ pub fn account_dialogs(
             .unwrap();
         cx.run_until_parked();
     }
+    // A passkey being added in the browser, for a port that waits there.
+    view.update(cx, |view, cx| {
+        view.open("account", cx);
+        // The tab its sign-in methods are on.
+        let ix = shell::settings::nav::index("account").expect("account");
+        view.selection()
+            .update(cx, |selection, cx| selection.select_tab(ix, 0, cx));
+        view.add_passkey(cx);
+    });
+    cx.run_until_parked();
+    found.extend(drawn_now(cx, window));
+    view.update(cx, |view, cx| view.cancel_passkey(cx));
+    cx.run_until_parked();
     found
 }

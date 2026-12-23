@@ -154,6 +154,19 @@ impl WebPage {
     }
 }
 
+/// What is said when the page to open is not one of ours to open.
+pub const BAD_PAGE: &str = "That page has an address Isonomic won\u{2019}t open. Try again later.";
+
+/// A passkey of the account. It is one more way in to an account that is
+/// already there, and never makes one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Passkey {
+    pub id: String,
+    /// What it is called: the computer or the password manager it is on.
+    pub name: String,
+    pub added_at: u64,
+}
+
 /// What Account's dialogs ask for. Every method answers "not available
 /// yet" unless an implementation says otherwise.
 pub trait AccountPort: Send + Sync {
@@ -203,7 +216,31 @@ pub trait AccountPort: Send + Sync {
         not_yet()
     }
 
-    /// Forget attempt `id`: finishing it in the browser later does nothing.
+    /// The passkeys of the account this computer is in.
+    fn passkeys(&self) -> Answer<Vec<Passkey>> {
+        not_yet()
+    }
+
+    /// Start adding a passkey on our web page: the page to open. Refused
+    /// while this computer is in no account.
+    fn passkey_begin(&self) -> Answer<WebPage> {
+        not_yet()
+    }
+
+    /// Wait until the person is done on the page of attempt `id`, however
+    /// long that takes: the passkey, or why there is none.
+    fn passkey_finish(&self, id: String) -> Answer<Passkey> {
+        let _ = id;
+        not_yet()
+    }
+
+    fn passkey_remove(&self, id: String) -> Answer<()> {
+        let _ = id;
+        not_yet()
+    }
+
+    /// Forget attempt `id`, of signing in or of adding a passkey:
+    /// finishing it in the browser later does nothing.
     fn web_cancel(&self, id: String) -> Answer<()> {
         let _ = id;
         not_yet()
