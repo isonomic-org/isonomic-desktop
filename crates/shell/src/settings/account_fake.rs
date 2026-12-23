@@ -10,7 +10,8 @@
 //! `111111` (expired); an address with `offline` in it cannot reach the
 //! service, and one that starts with `joined` already has an account. A
 //! wallet answers with the statuses it was given, then is done. The web page
-//! signs in at once, unless it was told to wait for `web_answers`.
+//! signs in, or adds a passkey, at once, unless it was told to wait for
+//! `web_answers` or `passkey_answers`.
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -18,8 +19,8 @@ use std::sync::Mutex;
 use futures::channel::oneshot;
 
 use super::account_port::{
-    AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn, SignInWith,
-    WalletStatus, WebPage,
+    AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn, Passkey,
+    SignInWith, WalletStatus, WebPage,
 };
 use super::engine::Answer;
 
@@ -46,7 +47,14 @@ struct State {
     web_waits: bool,
     web_page: Option<String>,
     web_open: Vec<WebAttempt>,
+    passkeys: Vec<Passkey>,
+    /// The passkey pages still open, and who waits for each one's end.
+    passkey_open: Vec<(String, Option<PasskeyEnd>)>,
+    /// Whether `web_cancel` comes too late to stop anything.
+    cancels_late: bool,
 }
+
+type PasskeyEnd = oneshot::Sender<Result<Passkey, String>>;
 
 struct WebAttempt {
     id: String,
@@ -67,6 +75,12 @@ impl Scripted {
         account.chain = chain;
         scripted.state.lock().unwrap().account = Some(account);
         scripted
+    }
+
+    /// The account has a passkey already.
+    pub fn with_passkey(self) -> Self {
+        self.state.lock().unwrap().add_passkey();
+        self
     }
 
     /// The wallet answers with `statuses`, one a call, then is done.
@@ -103,6 +117,29 @@ impl Scripted {
             .is_some_and(|done| done.send(answer).is_ok())
     }
 
+    /// Giving up a page comes too late: what was done there still counts.
+    pub fn cancels_late(self) -> Self {
+        self.state.lock().unwrap().cancels_late = true;
+        self
+    }
+
+    /// The person is done on the first passkey page still open: added, or
+    /// not and why. Whether it was being waited for.
+    pub fn passkey_answers(&self, refused: Option<&str>) -> bool {
+        let mut state = self.state.lock().unwrap();
+        if state.passkey_open.is_empty() {
+            return false;
+        }
+        let (_, Some(done)) = state.passkey_open.remove(0) else {
+            return false;
+        };
+        let answer = match refused {
+            Some(said) => Err(said.to_string()),
+            None => Ok(state.add_passkey()),
+        };
+        done.send(answer).is_ok()
+    }
+
     /// The calls made so far, by name.
     pub fn calls(&self) -> Vec<String> {
         self.state.lock().unwrap().calls.clone()
@@ -121,6 +158,27 @@ impl Scripted {
 }
 
 impl State {
+    fn add_passkey(&mut self) -> Passkey {
+        let n = self.passkeys.len() + 1;
+        let passkey = Passkey {
+            id: format!("test-passkey-{n}"),
+            name: format!("Test passkey {n}"),
+            added_at: 1_796_256_000,
+        };
+        self.passkeys.push(passkey.clone());
+        passkey
+    }
+
+    fn open_page(&mut self) -> WebPage {
+        self.web_attempts += 1;
+        let id = format!("attempt-{}", self.web_attempts);
+        let url = match &self.web_page {
+            Some(url) => url.clone(),
+            None => format!("{TEST_PAGE}{id}"),
+        };
+        WebPage { id, url }
+    }
+
     fn sign_in(&mut self, with: SignInWith) -> AccountInfo {
         let account = account(match with {
             SignInWith::Wallet => AccountKind::Wallet,
@@ -185,18 +243,54 @@ impl AccountPort for Scripted {
 
     fn web_sign_in_begin(&self, with: SignInWith) -> Answer<WebPage> {
         self.answer(&format!("web_begin {with:?}"), |state| {
-            state.web_attempts += 1;
-            let id = format!("attempt-{}", state.web_attempts);
+            let page = state.open_page();
             state.web_open.push(WebAttempt {
-                id: id.clone(),
+                id: page.id.clone(),
                 with,
                 done: None,
             });
-            let url = match &state.web_page {
-                Some(url) => url.clone(),
-                None => format!("{TEST_PAGE}{id}"),
-            };
-            Ok(WebPage { id, url })
+            Ok(page)
+        })
+    }
+
+    fn passkeys(&self) -> Answer<Vec<Passkey>> {
+        self.answer("passkeys", |state| Ok(state.passkeys.clone()))
+    }
+
+    fn passkey_begin(&self) -> Answer<WebPage> {
+        self.answer("passkey_begin", |state| {
+            if state.account.is_none() {
+                return Err("Sign in before adding a passkey.".into());
+            }
+            let page = state.open_page();
+            state.passkey_open.push((page.id.clone(), None));
+            Ok(page)
+        })
+    }
+
+    fn passkey_finish(&self, id: String) -> Answer<Passkey> {
+        let mut state = self.state.lock().unwrap();
+        state.calls.push(format!("passkey_finish {id}"));
+        let Some(at) = state.passkey_open.iter().position(|open| open.0 == id) else {
+            return Box::pin(async { Err("That page is no longer open.".into()) });
+        };
+        if !state.web_waits {
+            state.passkey_open.remove(at);
+            let passkey = state.add_passkey();
+            return Box::pin(async move { Ok(passkey) });
+        }
+        let (done, wait) = oneshot::channel();
+        state.passkey_open[at].1 = Some(done);
+        Box::pin(async move {
+            wait.await
+                .unwrap_or_else(|_| Err("Adding a passkey was cancelled.".into()))
+        })
+    }
+
+    fn passkey_remove(&self, id: String) -> Answer<()> {
+        self.answer(&format!("passkey_remove {id}"), |state| {
+            state.passkeys.retain(|passkey| passkey.id != id);
+            Ok(())
         })
     }
 
@@ -221,7 +315,10 @@ impl AccountPort for Scripted {
 
     fn web_cancel(&self, id: String) -> Answer<()> {
         self.answer(&format!("web_cancel {id}"), |state| {
-            state.web_open.retain(|open| open.id != id);
+            if !state.cancels_late {
+                state.web_open.retain(|open| open.id != id);
+                state.passkey_open.retain(|open| open.0 != id);
+            }
             Ok(())
         })
     }
@@ -295,6 +392,7 @@ impl AccountPort for Scripted {
     fn sign_out(&self, delete_data: bool) -> Answer<()> {
         self.answer(&format!("sign_out delete={delete_data}"), |state| {
             state.account = None;
+            state.passkeys.clear();
             Ok(())
         })
     }
@@ -302,6 +400,7 @@ impl AccountPort for Scripted {
     fn close(&self, delete_data: bool) -> Answer<()> {
         self.answer(&format!("close delete={delete_data}"), |state| {
             state.account = None;
+            state.passkeys.clear();
             Ok(())
         })
     }

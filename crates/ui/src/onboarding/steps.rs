@@ -25,6 +25,11 @@ pub const CARD_OVER: (f32, f32) = (146.875, 398.);
 pub const CARD_IN: (f32, f32) = (146.875, 470.);
 pub const CARD_DIP: f32 = 5.;
 
+/// "Add a passkey": the seal, in the frame its model is drawn in.
+pub const SEAL: (f32, f32, f32, f32) = (120., 444., 160., 160.);
+/// The fingerprint in its middle.
+pub const SEAL_MARK: (f32, f32, f32, f32) = (176., 500., 48., 48.);
+
 /// "Turn on local AI models": the drives are drawn as the design draws
 /// them, the way an icon of a drive is: from in front and this many
 /// degrees up, so the top shows with the front edge and its light under

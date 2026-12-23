@@ -322,7 +322,7 @@ impl Settings {
 
     /// Run an account action, then read the account again. Whether it
     /// started: one account change at a time.
-    fn account_action(
+    pub(super) fn account_action(
         &mut self,
         name: &'static str,
         call: Answer<()>,
@@ -333,12 +333,18 @@ impl Settings {
         }
         self.account.busy = Some(name);
         self.account.failed = None;
+        self.account.passkey_said = None;
         cx.notify();
         cx.spawn(async move |view, cx| {
             let done = call.await;
             let _ = view.update(cx, |view, cx| {
                 view.account.busy = None;
-                view.account.failed = done.err();
+                // A passkey's row says its own.
+                if name == super::account_passkey::REMOVE {
+                    view.account.passkey_said = done.err();
+                } else {
+                    view.account.failed = done.err();
+                }
                 view.load_account(cx);
                 cx.notify();
             });

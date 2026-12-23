@@ -40,6 +40,18 @@ impl Settings {
         let ask = self.account.ask;
         let port = Arc::clone(&self.account_port);
         let (got, devices) = (port.get(), port.devices());
+        // On its own: the account shows however long this takes.
+        let passkeys = port.passkeys();
+        cx.spawn(async move |view, cx| {
+            let passkeys = passkeys.await;
+            let _ = view.update(cx, |view, cx| {
+                if view.account.ask == ask {
+                    view.account.passkeys = Loaded::from(passkeys);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
         cx.spawn(async move |view, cx| {
             let (got, devices) = (got.await, devices.await);
             let _ = view.update(cx, |view, cx| {

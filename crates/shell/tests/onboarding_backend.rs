@@ -128,7 +128,7 @@ fn finishing_keeps_the_choices_and_fetches_the_models_switched_on(cx: &mut TestA
     run.to_models(cx);
     // The design's sample has its first and sixth models on: the second
     // is switched on too.
-    run.click(cx, ("onboarding-switch", 16 + 1usize));
+    run.click(cx, ("onboarding-switch", 32 + 1usize));
     run.click(cx, "onboarding-next");
     run.skip(cx);
     // Nothing is connected until asked for: the second connector signs
@@ -203,7 +203,7 @@ fn a_mac_short_of_memory_fetches_no_model(cx: &mut TestAppContext) {
     run.to_models(cx);
     assert!(run.shown(cx, "onboarding-models"));
     // No switch is on, and none can be put on.
-    run.click(cx, ("onboarding-switch", 16usize));
+    run.click(cx, ("onboarding-switch", 32usize));
     assert!(run
         .view
         .read_with(cx, |view, _| view.choices().models.is_empty()));

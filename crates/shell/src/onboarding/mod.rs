@@ -32,6 +32,7 @@ mod laptop;
 mod links;
 pub mod machine;
 mod machines;
+mod passkey;
 mod props;
 pub mod recover;
 mod rewind;
@@ -47,6 +48,7 @@ mod steps;
 mod terms;
 mod terms_view;
 mod view;
+mod web;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -57,15 +59,16 @@ use ui::{
     WindowBounds, WindowOptions,
 };
 
-use crate::settings::account_port::{AccountInfo, AccountPort};
+use crate::settings::account_port::{AccountInfo, AccountPort, Passkey};
 use backend::Backend;
 pub use laptop::still;
 use laptop::Scene;
 use props::Props;
-use sign_in::{IdCard, Waiting};
+use sign_in::IdCard;
 use sound::Sound;
 use stage::Drawn;
 use ui::component::input::InputState;
+use web::Waiting;
 
 /// The shortest time between asking for two frames. A little under the
 /// screen's sixtieth of a second: handing a frame to the window takes the
@@ -114,15 +117,16 @@ pub struct Onboarding {
     card_frame: Option<Drawn>,
     /// When the fourth screen started, on the third screen's clock.
     sign_in_on: Option<f32>,
-    /// What answers for accounts; the sign-in under way in the browser,
-    /// and which it is, so that a late answer to an earlier one is known;
+    /// What answers for accounts; what is under way in the browser, and
+    /// which it is, so that a late answer to an earlier one is known;
     /// whether "Stay local" is being answered; and the account signed in
-    /// to, if the person did.
+    /// to and the passkey added to it, if the person did.
     accounts: Arc<dyn AccountPort>,
     waiting: Option<Waiting>,
-    sign_in_ask: u64,
+    page_ask: u64,
     staying: bool,
     signed_in: Option<AccountInfo>,
+    passkey: Option<Passkey>,
     /// The later steps: their art, once read; where they are; when
     /// "Setting up your workspace" began; and their lists' switches. All
     /// times are on the third screen's clock.
@@ -222,9 +226,10 @@ impl Onboarding {
             sign_in_on: None,
             accounts: backend.accounts(),
             waiting: None,
-            sign_in_ask: 0,
+            page_ask: 0,
             staying: false,
             signed_in: None,
+            passkey: None,
             art: None,
             flow: None,
             finishing: None,

@@ -254,6 +254,7 @@ impl Onboarding {
     pub(super) fn body(&self, index: usize, cx: &mut Context<Self>) -> AnyElement {
         match index {
             steps::CREATED => self.created(cx),
+            steps::PASSKEY => self.passkey_body(cx),
             steps::MODELS => self.models_list(cx),
             steps::LINKS => self.links_list(cx),
             _ => self.finish(cx),

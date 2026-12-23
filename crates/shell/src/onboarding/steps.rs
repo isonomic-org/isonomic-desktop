@@ -25,9 +25,11 @@ pub struct Step {
 }
 
 pub const CREATED: usize = 0;
-pub const MODELS: usize = 1;
-pub const LINKS: usize = 2;
-pub const FINISH: usize = 3;
+/// There only for a person who signed in.
+pub const PASSKEY: usize = 1;
+pub const MODELS: usize = 2;
+pub const LINKS: usize = 3;
+pub const FINISH: usize = 4;
 
 const ACCOUNT: (&str, &str, &str, usize) = (
     "STEP 2",
@@ -57,9 +59,22 @@ const fn step(
     }
 }
 
-pub const STEPS: [Step; 4] = [
+pub const STEPS: [Step; 5] = [
     // Its heading and its lead are `created`'s: they say what was chosen.
     step("onboarding-created", ACCOUNT, "", "", false, "Continue"),
+    step(
+        "onboarding-passkey",
+        (
+            "STEP 2 \u{b7} OPTIONAL",
+            "Add a passkey",
+            "Sign in with Touch ID next time. You can skip this.",
+            2,
+        ),
+        "Add a passkey",
+        "Next time, sign in to your account with Touch ID instead of a code or your wallet.",
+        false,
+        "Continue",
+    ),
     step(
         "onboarding-models",
         (
@@ -152,6 +167,28 @@ pub mod sign_in {
             (None, None) => short(&account.address),
         }
     }
+}
+
+/// The words of "Add a passkey".
+pub mod passkey {
+    pub const OFFER: (&str, &str) = (
+        "Passkey",
+        "Your browser opens and your Mac asks for Touch ID or your password. Isonomic never sees either.",
+    );
+    pub const ADD: &str = "Add passkey";
+    pub const SKIP: &str = "Skip";
+    pub const WAITS: (&str, &str) = (
+        "Add your passkey in your browser",
+        "This window comes back by itself when you are done there.",
+    );
+    pub const ADDED: (&str, &str) = (
+        "Passkey added",
+        "You can sign in to your account with it from now on.",
+    );
+    pub const NOTE: (&str, &str) = (
+        "A passkey is optional",
+        "It is one more way in to the account you already have, and never makes a new one. You can add or remove it later in Settings under Account.",
+    );
 }
 
 /// What the step after "Sign in to Isonomic" says: its heading, its lead,

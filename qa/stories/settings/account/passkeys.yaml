@@ -1,0 +1,172 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: account
+stories:
+- id: account.passkey.add
+  title: 'Account, settings.account.passkey.add: hover, press by pointer, focus, Enter and Space'
+  covers: {settings.account.passkey.add: [rest, hover, pressed, focused]}
+  given: {system: true, account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - fake: {hold: account.passkey_finish}
+  - expect: {role: {target: settings.account.passkey.add, is: Button}, named: settings.account.passkey.add, enabled: settings.account.passkey.add}
+  - act: {hover: settings.account.passkey.add}
+  - act: {click: settings.account.passkey.add}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.passkey.waiting}
+  - act: {click: settings.account.passkey.cancel}
+  - wait: {until: absent, target: settings.account.passkey.waiting}
+  - act: {focus: settings.account.passkey.add}
+  - wait: {until: focused, target: settings.account.passkey.add}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.passkey.waiting}
+  - act: {click: settings.account.passkey.cancel}
+  - wait: {until: absent, target: settings.account.passkey.waiting}
+  - act: {focus: settings.account.passkey.add}
+  - wait: {until: focused, target: settings.account.passkey.add}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.passkey.waiting}
+  backend:
+  - call: {name: account.passkey_begin, times: 3}
+  - opened_url: https://sign-in.invalid/attempt-3
+- id: account.passkey.waiting
+  title: 'A passkey added in the browser is listed when the person is done there'
+  covers: {settings.account.passkey.waiting: [known]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - expect: {absent: settings.account.passkey.waiting}
+  - fake: {hold: account.passkey_finish}
+  - act: {click: settings.account.passkey.add}
+  - wait: {until: present, target: settings.account.passkey.waiting}
+  - expect: {text: {target: settings.account, contains: 'Add your passkey in your browser.'}}
+  - expect: {disabled: settings.account.email.remove}
+  - fake: {release: account.passkey_finish}
+  - wait: {until: absent, target: settings.account.passkey.waiting}
+  - wait: {until: idle}
+  - expect: {present: [settings.account.passkeys.test-passkey-1.remove, settings.account.passkey.add]}
+  - expect: {text: {target: settings.account, contains: Test passkey 1}}
+  backend:
+  - call: {name: account.passkey_finish, times: 1}
+  - call: {name: account.web_cancel, times: 0}
+- id: account.passkey.add.refused
+  title: 'A passkey that could not be added says why, and can be tried again'
+  covers: {settings.account.passkey.add: [rest]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - fake: {fail: account.passkey_finish, with: No passkey was made.}
+  - act: {click: settings.account.passkey.add}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account, contains: No passkey was made.}}
+  - expect: {enabled: settings.account.passkey.add, absent: settings.account.passkeys.test-passkey-1.remove}
+- id: account.passkey.again
+  title: 'Account, settings.account.passkey.again: hover, press by pointer, focus, Enter and Space'
+  covers: {settings.account.passkey.again: [rest, hover, pressed, focused]}
+  given: {system: true, account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - fake: {hold: account.passkey_finish}
+  - act: {click: settings.account.passkey.add}
+  - wait: {until: present, target: settings.account.passkey.waiting}
+  - expect: {role: {target: settings.account.passkey.again, is: Button}, named: settings.account.passkey.again, enabled: settings.account.passkey.again}
+  - act: {hover: settings.account.passkey.again}
+  - act: {click: settings.account.passkey.again}
+  - wait: {until: idle}
+  - expect: {present: settings.account.passkey.waiting}
+  - act: {focus: settings.account.passkey.again}
+  - wait: {until: focused, target: settings.account.passkey.again}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {present: settings.account.passkey.waiting}
+  - act: {focus: settings.account.passkey.again}
+  - wait: {until: focused, target: settings.account.passkey.again}
+  - key: space
+  - wait: {until: idle}
+  - expect: {present: settings.account.passkey.waiting}
+  backend:
+  - call: {name: account.passkey_begin, times: 1}
+  - opened_url: https://sign-in.invalid/attempt-1
+- id: account.passkey.cancel
+  title: 'Account, settings.account.passkey.cancel: hover, press by pointer, focus, Enter and Space'
+  covers: {settings.account.passkey.cancel: [rest, hover, pressed, focused]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - fake: {hold: account.passkey_finish}
+  - act: {click: settings.account.passkey.add}
+  - wait: {until: present, target: settings.account.passkey.waiting}
+  - expect: {role: {target: settings.account.passkey.cancel, is: Button}, named: settings.account.passkey.cancel, enabled: settings.account.passkey.cancel}
+  - act: {hover: settings.account.passkey.cancel}
+  - act: {click: settings.account.passkey.cancel}
+  - wait: {until: idle}
+  - wait: {until: absent, target: settings.account.passkey.waiting}
+  - act: {click: settings.account.passkey.add}
+  - wait: {until: present, target: settings.account.passkey.waiting}
+  - act: {focus: settings.account.passkey.cancel}
+  - wait: {until: focused, target: settings.account.passkey.cancel}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: absent, target: settings.account.passkey.waiting}
+  - act: {click: settings.account.passkey.add}
+  - wait: {until: present, target: settings.account.passkey.waiting}
+  - act: {focus: settings.account.passkey.cancel}
+  - wait: {until: focused, target: settings.account.passkey.cancel}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: absent, target: settings.account.passkey.waiting}
+  - expect: {enabled: settings.account.passkey.add, absent: settings.account.passkeys.test-passkey-1.remove}
+  backend:
+  - call: {name: account.web_cancel, times: 3}
+- id: account.passkeys.remove
+  title: 'Account, settings.account.passkeys.{passkey}.remove: hover, press by pointer, focus, Enter and Space'
+  covers: {'settings.account.passkeys.{passkey}.remove': [rest, hover, pressed, focused]}
+  given: {account: {signed_in: email, passkey: true}}
+  steps:
+  - open: settings/account
+  - expect: {role: {target: settings.account.passkeys.test-passkey-1.remove, is: Button}, named: settings.account.passkeys.test-passkey-1.remove, enabled: settings.account.passkeys.test-passkey-1.remove}
+  - act: {hover: settings.account.passkeys.test-passkey-1.remove}
+  - act: {click: settings.account.passkeys.test-passkey-1.remove}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.passkey.remove-dialog}
+  - act: {click: settings.account.passkey.remove-dialog.cancel}
+  - wait: {until: absent, target: settings.account.passkey.remove-dialog}
+  - act: {focus: settings.account.passkeys.test-passkey-1.remove}
+  - wait: {until: focused, target: settings.account.passkeys.test-passkey-1.remove}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.passkey.remove-dialog}
+  - act: {click: settings.account.passkey.remove-dialog.cancel}
+  - wait: {until: absent, target: settings.account.passkey.remove-dialog}
+  - act: {focus: settings.account.passkeys.test-passkey-1.remove}
+  - wait: {until: focused, target: settings.account.passkeys.test-passkey-1.remove}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.passkey.remove-dialog}
+- id: account.passkey.remove-dialog
+  title: 'Account, settings.account.passkey.remove-dialog: open, Escape, Cancel, Remove'
+  covers: {settings.account.passkey.remove-dialog: [open, cancel, confirm, escape]}
+  given: {account: {signed_in: email, passkey: true}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.passkeys.test-passkey-1.remove}
+  - wait: {until: present, target: settings.account.passkey.remove-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: ['Remove this passkey?', It will no longer sign in to your account.]}}
+  - key: escape
+  - wait: {until: absent, target: settings.account.passkey.remove-dialog}
+  - act: {click: settings.account.passkeys.test-passkey-1.remove}
+  - wait: {until: present, target: settings.account.passkey.remove-dialog}
+  - act: {click: settings.account.passkey.remove-dialog.cancel}
+  - wait: {until: absent, target: settings.account.passkey.remove-dialog}
+  - expect: {present: settings.account.passkeys.test-passkey-1.remove}
+  - act: {click: settings.account.passkeys.test-passkey-1.remove}
+  - wait: {until: present, target: settings.account.passkey.remove-dialog}
+  - act: {click: settings.account.passkey.remove-dialog.confirm}
+  - wait: {until: absent, target: settings.account.passkey.remove-dialog}
+  - wait: {until: idle}
+  - expect: {absent: settings.account.passkeys.test-passkey-1.remove, present: settings.account.passkey.add}
+  backend:
+  - call: {name: account.passkey_remove, times: 1}

@@ -12,8 +12,8 @@ use serde_json::{json, Value};
 use shell::menubar::LoginToggle;
 use shell::settings::account_fake::{Scripted, TEST_WALLET};
 use shell::settings::account_port::{
-    AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn,
-    WalletStatus,
+    AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn, Passkey,
+    WalletStatus, WebPage,
 };
 use shell::settings::engine::Answer;
 
@@ -53,10 +53,18 @@ fn wallet(name: &str) -> Result<WalletStatus, String> {
 impl Account {
     /// The service as a fixture's `account` writes it: `signed_in` is
     /// `email`, `wallet` or absent, with `chain`, `wallet` (the answers a
-    /// wallet gives), `computers`, and `linked_wallet` for an email account
-    /// that a wallet also signs in to.
+    /// wallet gives), `computers`, `linked_wallet` for an email account
+    /// that a wallet also signs in to, and `passkey` for an account that
+    /// has one already.
     pub fn new(has: &Value) -> Result<Arc<Self>, String> {
-        let known = ["signed_in", "chain", "wallet", "computers", "linked_wallet"];
+        let known = [
+            "signed_in",
+            "chain",
+            "wallet",
+            "computers",
+            "linked_wallet",
+            "passkey",
+        ];
         only(has, "account", &known)?;
         let stands = chain(has["chain"].as_str().unwrap_or("not-on-the-chain-yet"))?;
         let inner = match has["signed_in"].as_str() {
@@ -64,6 +72,10 @@ impl Account {
             Some("wallet") => Scripted::signed_in_with(AccountKind::Wallet, stands),
             None => Scripted::default(),
             Some(other) => return Err(format!("no account {other:?}")),
+        };
+        let inner = match has["passkey"].as_bool() {
+            Some(true) => inner.with_passkey(),
+            _ => inner,
         };
         let answers: Vec<WalletStatus> = has["wallet"]
             .as_array()
@@ -174,6 +186,32 @@ impl AccountPort for Account {
     fn wallet_unlink(&self) -> Answer<()> {
         *self.linked.lock().unwrap() = None;
         self.call("account.wallet_unlink", Value::Null, |a| a.wallet_unlink())
+    }
+
+    fn passkeys(&self) -> Answer<Vec<Passkey>> {
+        self.call("account.passkeys", Value::Null, |a| a.passkeys())
+    }
+
+    fn passkey_begin(&self) -> Answer<WebPage> {
+        self.call("account.passkey_begin", Value::Null, |a| a.passkey_begin())
+    }
+
+    fn passkey_finish(&self, id: String) -> Answer<Passkey> {
+        self.call("account.passkey_finish", json!({"id": id}), |a| {
+            a.passkey_finish(id)
+        })
+    }
+
+    fn passkey_remove(&self, id: String) -> Answer<()> {
+        self.call("account.passkey_remove", json!({"id": id}), |a| {
+            a.passkey_remove(id)
+        })
+    }
+
+    fn web_cancel(&self, id: String) -> Answer<()> {
+        self.call("account.web_cancel", json!({"id": id}), |a| {
+            a.web_cancel(id)
+        })
     }
 
     fn sign_out(&self, delete_data: bool) -> Answer<()> {

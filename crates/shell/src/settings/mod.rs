@@ -15,6 +15,7 @@
 #[cfg(debug_assertions)]
 pub mod account_fake;
 pub mod account_ops;
+pub mod account_passkey;
 pub mod account_port;
 pub mod account_sign_in;
 pub mod actions;

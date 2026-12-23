@@ -21,7 +21,7 @@ use super::super::account_port::{AccountInfo, AccountKind, ChainStatus, NOT_YET}
 use super::super::dialogs::{account::Which, confirm};
 use super::super::{ids, states};
 use super::account::{button, day, opens, PAGE};
-use super::PageInputs;
+use super::{account_passkeys, PageInputs};
 
 /// Why a wallet account has no Unlink.
 pub const OWN_WALLET: &str =
@@ -119,7 +119,7 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
             let remove = button(
                 ids::control(PAGE, "email.remove"),
                 "Remove",
-                true,
+                inputs.account.busy.is_none(),
                 move |window, cx| {
                     let view = view.clone();
                     confirm::open(
@@ -170,7 +170,7 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
             let unlink = button(
                 ids::control(PAGE, "wallet.unlink"),
                 "Unlink",
-                true,
+                inputs.account.busy.is_none(),
                 move |window, cx| {
                     let view = view.clone();
                     confirm::open(
@@ -199,10 +199,12 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
             )
         }
     };
-    vec![
+    let mut rows = vec![
         email.keywords(["Email", "Sign-in methods", "Account"]),
         wallet.keywords(["Wallet", "Sign-in methods", "Account"]),
-    ]
+    ];
+    rows.extend(account_passkeys::items(inputs));
+    rows
 }
 
 fn computers(account: &AccountInfo, inputs: &PageInputs) -> SettingItem {

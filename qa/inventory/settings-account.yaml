@@ -43,6 +43,12 @@ screens:
       - {id: wallet.unlink, kind: pressable, status: built, states: [own-wallet-says-why]}
       - {id: wallet.unlink-dialog, kind: dialog}
       - {id: wallet.link, kind: pressable, status: built}
+      - {id: passkey.add, kind: pressable, status: built}
+      - {id: passkey.waiting, kind: value, status: built, note: "while the web page is open in the browser"}
+      - {id: passkey.again, kind: pressable, status: built}
+      - {id: passkey.cancel, kind: pressable, status: built}
+      - {id: "passkeys.{passkey}.remove", kind: pressable, status: built}
+      - {id: passkey.remove-dialog, kind: dialog}
       - {id: computers, kind: pressable, status: built, states: [opens-devices]}
       - {id: export, kind: pressable, status: built}
       - {id: sign-out, kind: pressable, status: built}

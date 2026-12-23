@@ -222,7 +222,7 @@ fn main() {
     shots.shot("sign-in");
     shots.act(|view, cx| view.sign_in(SignInWith::Email, cx));
     shots.shot("sign-in-waiting");
-    shots.act(|view, cx| view.cancel_sign_in(cx));
+    shots.act(|view, cx| view.cancel_page(cx));
     if std::env::var_os("ONBOARDING_SHOTS_LOCAL").is_some() {
         shots.act(|view, cx| view.stay_local(cx));
     } else {
@@ -233,6 +233,16 @@ fn main() {
     shots.act(|view, cx| view.skip_flow(cx));
     shots.shot("created");
     shots.act(|view, cx| view.next_step(cx));
+    if std::env::var_os("ONBOARDING_SHOTS_LOCAL").is_none() {
+        shots.act(|view, cx| view.skip_flow(cx));
+        shots.shot("passkey");
+        shots.act(|view, cx| view.add_passkey(cx));
+        shots.shot("passkey-waiting");
+        shots.accounts.passkey_answers(None);
+        shots.cx.run_until_parked();
+        shots.shot("passkey-added");
+        shots.act(|view, cx| view.next_step(cx));
+    }
     for step in ["models", "links", "finish"] {
         shots.act(|view, cx| view.skip_flow(cx));
         shots.shot(step);
