@@ -91,7 +91,7 @@ pub const STEPS: [Step; 4] = [
         (
             "STEP 5",
             "Finish",
-            "Set autostart and menu bar options, then launch.",
+            "Choose whether Isonomic starts at login, then launch.",
             5,
         ),
         "Isonomic lives in your menu bar",
