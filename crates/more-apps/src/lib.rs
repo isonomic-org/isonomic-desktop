@@ -9,6 +9,9 @@
 //! else, and an app named in the shell's `LINEUP` takes its place there.
 //!
 //! ```ignore
+//! use isonomic_app::{App as _, Registration};
+//! use reports::panic::AppCrate;
+//!
 //! pub fn apps() -> Vec<Registration> {
 //!     vec![isonomic_app::register::<notes::Notes>()]
 //! }
