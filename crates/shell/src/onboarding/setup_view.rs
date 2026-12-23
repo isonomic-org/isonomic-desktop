@@ -158,7 +158,7 @@ impl Onboarding {
                     .opacity(pill_risen)
                     .text_pair(design::SMALL.0, design::SMALL.1)
                     .text_color(if *failed {
-                        ui::onboarding::kit::wrong()
+                        ui::onboarding::sign_in::wrong()
                     } else {
                         shared::quiet()
                     })

@@ -144,19 +144,6 @@ pub fn onboarding(config: &Config, stack: &Stack, backend: Arc<dyn Backend>) -> 
             begun,
         );
         let begun = Instant::now();
-        let kit = backend.recovery_kit().await;
-        record(
-            "recovery kit",
-            kit.map(|k| format!("a {} byte document for {}", k.document.len(), k.id)),
-            begun,
-        );
-        let begun = Instant::now();
-        record(
-            "kit saved",
-            backend.kit_saved().await.map(|()| "kept".into()),
-            begun,
-        );
-        let begun = Instant::now();
         let catalog = backend.catalogue().await;
         let first = catalog
             .as_ref()

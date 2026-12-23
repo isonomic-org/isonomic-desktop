@@ -5,7 +5,7 @@
 //! clipboard's pages lift by their corner and curl back off the last page,
 //! the pen goes to that corner and signs "hello", the pages are let go, the
 //! clipboard turns over and leaves by the left edge, the pen follows, and
-//! the fourth screen comes on (`passkey`).
+//! the fourth screen comes on (`sign_in`).
 //!
 //! Its times are seconds since the press, which is itself a time on the
 //! third screen's clock, so every drawn frame is still placed by one clock.
@@ -105,10 +105,10 @@ impl Onboarding {
         self.signed = Some(t);
         self.keep_terms(cx);
         cx.notify();
-        // While it signs, the seal's flight is drawn ahead.
-        if let Some(seal) = self.seal.clone() {
+        // While it signs, the ID card's flight is drawn ahead.
+        if let Some(card) = self.card.clone() {
             let scale = self.scale;
-            cx.background_spawn(async move { stage::ahead(|| seal.warm(scale)) })
+            cx.background_spawn(async move { stage::ahead(|| card.warm(scale)) })
                 .detach();
         }
         cx.spawn(async move |view, cx| {
@@ -155,7 +155,7 @@ impl Onboarding {
                     cx.background_executor().timer(spare).await;
                 }
             }
-            let _ = view.update(cx, |view, cx| view.begin_passkey(cx));
+            let _ = view.update(cx, |view, cx| view.begin_sign_in(cx));
         })
         .detach();
     }
@@ -164,7 +164,7 @@ impl Onboarding {
     /// test wants it.
     pub fn skip_signing(&mut self, cx: &mut Context<Self>) {
         if self.signed.is_some() {
-            self.begin_passkey(cx);
+            self.begin_sign_in(cx);
         }
     }
 

@@ -2,26 +2,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The later steps' drawing: each step's art in the sidebar, its panel,
-//! the Face ID sheet, and "Setting up your workspace". The panels' bodies
+//! and "Setting up your workspace". The panels' bodies
 //! are in `flow_bodies`.
 
-use ui::assets::IconName;
-use ui::component::spinner::Spinner;
-use ui::component::{Icon, Sizable as _, Size};
-use ui::onboarding::passkey::{self as fourth};
+use ui::onboarding::sign_in::{self as fourth};
 use ui::onboarding::steps::{self as design, at};
 use ui::onboarding::terms::{self as shared};
 use ui::onboarding::OnboardingText as _;
 use ui::onboarding::{self as page};
 use ui::{
-    div, img, motion, px, Context, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
+    div, img, motion, px, Context, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, Styled as _, TestSupportExt as _,
 };
 
 use super::art::Sprite;
 use super::flow::{self, Flow, Slip};
-use super::flow_bodies::{held, outlined};
-use super::steps::{self, recovered, STEPS};
+use super::steps::{self, STEPS};
 use super::Onboarding;
 
 /// How far out from under its panel a piece is before it is drawn.
@@ -64,15 +60,9 @@ impl Onboarding {
             "Isonomic runs on your Mac and you hold your own keys.",
             1,
         );
-        let restored = self.restored;
         let of = |index: usize| {
             let step = &STEPS[index];
-            match (restored, index) {
-                (true, steps::CREATED) => {
-                    (step.label, recovered::NAME, recovered::ABOUT, step.bars)
-                }
-                _ => (step.label, step.name, step.about, step.bars),
-            }
+            (step.label, step.name, step.about, step.bars)
         };
         let account = of(0);
         // Out, then in.
@@ -80,7 +70,7 @@ impl Onboarding {
             let (label, name, about, bars) = if change < 0.5 { from } else { to };
             (label, name, about, bars, (1. - 2. * change).abs())
         };
-        match (self.flow_at(t), self.passkey_at(t)) {
+        match (self.flow_at(t), self.sign_in_at(t)) {
             (Some((Flow { step, forward, .. }, f)), _) => {
                 let from = step.checked_sub(1).map_or(account, of);
                 let change = if forward {
@@ -99,14 +89,6 @@ impl Onboarding {
     /// with the old and comes back with the new.
     pub(super) fn dots_through_flow(&self, t: f32) -> f32 {
         match self.flow_at(t) {
-            // The holder stays through "Confirm your recovery kit".
-            Some((
-                Flow {
-                    step: steps::CONFIRM,
-                    ..
-                },
-                _,
-            )) => 1.,
             Some((Flow { forward: true, .. }, f)) => {
                 1. - motion::progress(f, 0., at::DOTS_FADE)
                     + motion::progress(f, at::ART_ARRIVES + at::FLIGHT - 0.1, at::DOTS_FADE)
@@ -159,9 +141,11 @@ impl Onboarding {
     /// A step's panel, `slid` of the way in from the right.
     fn step_panel(&self, index: usize, slid: f32, cx: &mut Context<Self>) -> impl IntoElement {
         let step = &STEPS[index];
-        let (step_heading, step_lead) = match (self.restored, index) {
-            (true, steps::CREATED) => (recovered::HEADING, recovered::LEAD),
-            _ => (step.heading, step.lead),
+        let (step_heading, step_lead) = if index == steps::CREATED {
+            let says = self.created_says();
+            (says.heading, says.lead)
+        } else {
+            (step.heading, step.lead)
         };
         let (heading, heading_line) = shared::HEADING;
         let (sub, sub_line) = shared::SUBHEADING;
@@ -278,78 +262,11 @@ impl Onboarding {
             )
     }
 
-    /// The Face ID sheet, as the system's would come up, `solid` of the
-    /// way in.
-    fn sheet(&self, solid: f32, cx: &mut Context<Self>) -> impl IntoElement {
-        let (wide, tall) = design::SHEET;
-        div()
-            .id("onboarding-face-id-sheet")
-            .test_support()
-            .absolute()
-            .size_full()
-            .rounded(page::corner())
-            .bg(design::dim().opacity(design::SHEET_DIM * solid))
-            // Nothing under the sheet can be pressed.
-            .occlude()
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(
-                div()
-                    .absolute()
-                    .left(px((page::WIDTH - wide) / 2.))
-                    .top(px((page::HEIGHT - tall) / 2.))
-                    .w(px(wide))
-                    .rounded(px(design::SHEET_CORNER))
-                    .bg(page::page())
-                    .opacity(solid)
-                    .h(px(tall))
-                    .px(px(design::SHEET_PAD.0))
-                    .pt(px(design::SHEET_PAD.0))
-                    .pb(px(design::SHEET_PAD.1))
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .gap(px(design::SHEET_GAP))
-                    .child(
-                        Icon::from(IconName::FingerprintRecognition)
-                            .size(px(design::SHEET_ICON))
-                            .text_color(page::ink()),
-                    )
-                    .child(
-                        div()
-                            .text_pair(design::SHEET_TITLE.0, design::SHEET_TITLE.1)
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(page::ink())
-                            .child("Isonomic"),
-                    )
-                    .child(
-                        div()
-                            .text_pair(design::SHEET_TEXT.0, design::SHEET_TEXT.1)
-                            .text_color(shared::body())
-                            .child("Create a passkey for \u{201c}isonomic.com\u{201d}"),
-                    )
-                    .child(Spinner::new().with_size(Size::Size(px(design::SHEET_SPINNER))))
-                    .child(
-                        div()
-                            .font_family(shared::SERIF)
-                            .text_pair(design::SHEET_STATUS.0, design::SHEET_STATUS.1)
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(page::ink())
-                            .child("Looking for your face\u{2026}"),
-                    )
-                    .child(held(
-                        outlined("onboarding-cancel", "Cancel", None)
-                            .on_click(cx.listener(|view, _, _, cx| view.cancel_face_id(cx))),
-                    )),
-            )
-    }
-
     /// Everything of the later steps, over the fourth screen.
     pub(super) fn flow_layer(&self, t: f32, cx: &mut Context<Self>) -> impl IntoElement {
         let mut layer = div().absolute().size_full();
         if let Some((Flow { step, forward, .. }, f)) = self.flow_at(t) {
             let moving = forward && f < at::END;
-            // The recovery kit's holder, under every panel.
-            layer = layer.children(self.kit_layer(t));
             // The step before, while this one comes on over it.
             if let (true, Some(before)) = (moving, step.checked_sub(1)) {
                 if f < at::LEAVE {
@@ -371,15 +288,6 @@ impl Onboarding {
                 layer = layer.child(self.art(step, false, f, Slip::RESTING));
             }
             layer = layer.child(self.step_panel(step, slid, cx));
-        }
-        let asked = self
-            .asking
-            .map(|asked| motion::progress(t - asked, 0., at::SHEET_FADE));
-        let answered = self
-            .answered
-            .map(|answered| 1. - motion::progress(t - answered, 0., at::SHEET_FADE));
-        if let Some(solid) = asked.or(answered).filter(|solid| *solid > 0.) {
-            layer = layer.child(self.sheet(solid, cx));
         }
         if let Some(finishing) = self.finishing {
             layer = layer.child(self.setting_up(t - finishing, cx));

@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Onboarding over the real engine, through the window's own backend
-//! (`shell::onboarding::engine::EngineBackend`): the terms, the Isonomic ID,
-//! the recovery kit and "I saved it", the choices kept at Finish, all of it
-//! surviving a restart; and the kit restoring the ID on another computer.
+//! (`shell::onboarding::engine::EngineBackend`): the terms, the Isonomic ID
+//! and the choices kept at Finish; the recovery kit and "I saved it", as
+//! Settings asks for them; all of it surviving a restart; and the kit
+//! restoring the ID on another computer.
 
 use std::sync::Arc;
 
@@ -71,8 +72,9 @@ fn onboarding_id_and_recovery_kit() {
         "",
     );
 
+    let client = rig.client();
     let kit = rig
-        .block_on(within(CALL, "recovery kit", backend.recovery_kit()))
+        .block_on(within(CALL, "recovery kit", client.kit_export(true)))
         .unwrap();
     let words = kit.words.reveal().to_vec();
     t.check(
@@ -83,10 +85,9 @@ fn onboarding_id_and_recovery_kit() {
     t.check("the kit is for this ID", kit.id == account.id, "");
     t.check(
         "the kit document holds the ID and not the words",
-        kit.document.contains(&account.id) && !holds_words(&kit.document, &words),
-        format!("{} bytes", kit.document.len()),
+        kit.kit.contains(&account.id) && !holds_words(&kit.kit, &words),
+        format!("{} bytes", kit.kit.len()),
     );
-    let client = rig.client();
     let refused = rig.block_on(within(CALL, "kit without asking", client.kit_export(false)));
     t.check(
         "the kit is refused unless the person asked for it",
@@ -96,7 +97,7 @@ fn onboarding_id_and_recovery_kit() {
     let before = rig
         .block_on(within(CALL, "kit status", client.kit_status()))
         .unwrap();
-    let saved = rig.block_on(within(CALL, "kit saved", backend.kit_saved()));
+    let saved = rig.block_on(within(CALL, "kit saved", client.kit_saved()));
     let after = rig
         .block_on(within(CALL, "kit status", client.kit_status()))
         .unwrap();
@@ -167,7 +168,7 @@ fn onboarding_id_and_recovery_kit() {
         CALL,
         "restore with the words out of order",
         client.kit_restore(KitRestore {
-            kit: kit.document.clone(),
+            kit: kit.kit.clone(),
             words: RecoveryWords::new(wrong),
             replace_unused: true,
         }),
@@ -181,7 +182,7 @@ fn onboarding_id_and_recovery_kit() {
         CALL,
         "restore with 23 words",
         client.kit_restore(KitRestore {
-            kit: kit.document.clone(),
+            kit: kit.kit.clone(),
             words: RecoveryWords::new(words[..23].to_vec()),
             replace_unused: true,
         }),
@@ -191,7 +192,7 @@ fn onboarding_id_and_recovery_kit() {
         START,
         "restore",
         client.kit_restore(KitRestore {
-            kit: kit.document.clone(),
+            kit: kit.kit.clone(),
             words: RecoveryWords::new(words.clone()),
             replace_unused: true,
         }),

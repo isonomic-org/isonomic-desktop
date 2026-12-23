@@ -28,19 +28,16 @@ mod flow;
 mod flow_bodies;
 mod flow_lists;
 mod flow_view;
-mod kit;
-mod kit_run;
-mod kit_view;
 mod laptop;
 mod links;
 pub mod machine;
 mod machines;
-mod passkey;
-mod passkey_view;
 mod props;
 pub mod recover;
 mod rewind;
 mod setup_view;
+mod sign_in;
+mod sign_in_view;
 mod signature;
 mod signing;
 mod signing_view;
@@ -60,11 +57,12 @@ use ui::{
     WindowBounds, WindowOptions,
 };
 
+use crate::settings::account_port::{AccountInfo, AccountPort};
 use backend::Backend;
 pub use laptop::still;
 use laptop::Scene;
-use passkey::Seal;
 use props::Props;
+use sign_in::{IdCard, Waiting};
 use sound::Sound;
 use stage::Drawn;
 use ui::component::input::InputState;
@@ -111,18 +109,24 @@ pub struct Onboarding {
     /// clock, and whether onboarding has handed over since.
     signed: Option<f32>,
     handed_over: bool,
-    /// The Face ID seal's model, once read, and its latest frame.
-    seal: Option<Arc<Seal>>,
-    seal_frame: Option<Drawn>,
+    /// The ID card's model, once read, and its latest frame.
+    card: Option<Arc<IdCard>>,
+    card_frame: Option<Drawn>,
     /// When the fourth screen started, on the third screen's clock.
-    passkey: Option<f32>,
-    /// The later steps: their art, once read; when the Face ID sheet came
-    /// up and when it was answered; where they are; when "Setting up your
-    /// workspace" began; and their lists' switches. All times are on the
-    /// third screen's clock.
+    sign_in_on: Option<f32>,
+    /// What answers for accounts; the sign-in under way in the browser,
+    /// and which it is, so that a late answer to an earlier one is known;
+    /// whether "Stay local" is being answered; and the account signed in
+    /// to, if the person did.
+    accounts: Arc<dyn AccountPort>,
+    waiting: Option<Waiting>,
+    sign_in_ask: u64,
+    staying: bool,
+    signed_in: Option<AccountInfo>,
+    /// The later steps: their art, once read; where they are; when
+    /// "Setting up your workspace" began; and their lists' switches. All
+    /// times are on the third screen's clock.
     art: Option<Arc<art::Art>>,
-    asking: Option<f32>,
-    answered: Option<f32>,
     flow: Option<flow::Flow>,
     finishing: Option<f32>,
     models: Vec<bool>,
@@ -134,34 +138,9 @@ pub struct Onboarding {
     asking_for: Option<usize>,
     residency: [bool; 3],
     /// The two lists' chosen tabs and their search boxes, which are made
-    /// at the first draw; and whether the kit is ticked as stored.
+    /// at the first draw.
     tabs: [usize; 2],
     search: Option<[Entity<InputState>; 2]>,
-    stored: bool,
-    /// The recovery kit: its models, once read; the holder's and the
-    /// padlock's latest frames, each with how it lies in it; the thread
-    /// that draws them; the three words typed back, which of them is being
-    /// typed, and which the last press found wrong; when a wrong word
-    /// shook the holder and when the right words were confirmed, on the
-    /// third screen's clock; and the three inputs the words are typed in,
-    /// made at the first draw, with whether the one being typed is still
-    /// to take the keyboard and whether they are behind what is typed.
-    kit: Option<Arc<kit::Kit>>,
-    kit_frame: Option<(Drawn, kit::Pose)>,
-    lock_frame: Option<(Drawn, f32)>,
-    easel: Option<kit_run::Easel>,
-    typed: [String; 3],
-    typing: usize,
-    wrong: [bool; 3],
-    shaken: Option<f32>,
-    confirmed: Option<f32>,
-    /// Is the kit locked, its words confirmed and the step left forward?
-    /// And is it being unlocked, on the way back out of that step?
-    locked: bool,
-    unlocking: bool,
-    words: Option<[Entity<InputState>; 3]>,
-    wants_words: bool,
-    words_stale: bool,
     /// What this Mac is called, for "Setting up your workspace".
     device: ui::SharedString,
     /// What answers for the engine and this Mac, and what the last call
@@ -171,14 +150,6 @@ pub struct Onboarding {
     /// The person's ID, once made, and whether it was copied.
     account: Option<backend::Account>,
     copied: bool,
-    /// The recovery kit, once the engine gave it; whether it is being
-    /// asked for; where its file was saved; and whether the engine has
-    /// been told the words were typed back, or is being told.
-    recovery: Option<backend::Kit>,
-    kit_asked: bool,
-    kit_file: Option<std::path::PathBuf>,
-    kit_kept: bool,
-    kit_keeping: bool,
     /// The models this Mac may run, once listed; whether they are being
     /// asked for; and what went wrong if they couldn't be.
     catalog: Option<backend::Catalog>,
@@ -226,11 +197,9 @@ impl Onboarding {
             let _ = view.update(cx, |view, _| view.scene = scene.ok().map(Arc::new));
             let props = cx.background_spawn(async { Props::load() }).await;
             let _ = view.update(cx, |view, _| view.props = props.ok().map(Arc::new));
-            let seal = cx.background_spawn(async { Seal::load() }).await;
-            let _ = view.update(cx, |view, _| view.seal = seal.ok().map(Arc::new));
+            let card = cx.background_spawn(async { IdCard::load() }).await;
+            let _ = view.update(cx, |view, _| view.card = card.ok().map(Arc::new));
             let _ = view.update(cx, |_, cx| Onboarding::load_art(cx));
-            let kit = cx.background_spawn(async { kit::Kit::load() }).await;
-            let _ = view.update(cx, |view, _| view.kit = kit.ok().map(Arc::new));
         })
         .detach();
         Self {
@@ -248,12 +217,15 @@ impl Onboarding {
             wants_terms: false,
             signed: None,
             handed_over: false,
-            seal: None,
-            seal_frame: None,
-            passkey: None,
+            card: None,
+            card_frame: None,
+            sign_in_on: None,
+            accounts: backend.accounts(),
+            waiting: None,
+            sign_in_ask: 0,
+            staying: false,
+            signed_in: None,
             art: None,
-            asking: None,
-            answered: None,
             flow: None,
             finishing: None,
             models: Vec::new(),
@@ -267,31 +239,11 @@ impl Onboarding {
             ],
             tabs: [0; 2],
             search: None,
-            stored: false,
-            kit: None,
-            kit_frame: None,
-            lock_frame: None,
-            easel: None,
-            typed: Default::default(),
-            typing: 0,
-            wrong: [false; 3],
-            shaken: None,
-            confirmed: None,
-            locked: false,
-            unlocking: false,
-            words: None,
-            words_stale: false,
-            wants_words: false,
             device: device::THIS_MAC.into(),
             backend,
             trouble: None,
             account: None,
             copied: false,
-            recovery: None,
-            kit_asked: false,
-            kit_file: None,
-            kit_kept: false,
-            kit_keeping: false,
             catalog: None,
             catalog_asked: false,
             catalog_trouble: None,
