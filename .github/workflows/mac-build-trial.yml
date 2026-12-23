@@ -1,0 +1,92 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# A trial of the Mac release build on a hosted Mac, on this branch only. It
+# holds no secret, signs with a throwaway certificate made in the run, and
+# keeps nothing: no artifact, no upload.
+name: mac-build-trial
+
+on:
+  push:
+    branches: [ci/mac-build-trial]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-build-trial
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+  GIT_CONFIG_COUNT: "2"
+  GIT_CONFIG_KEY_0: url.https://github.com/isonomic-org/.insteadOf
+  GIT_CONFIG_VALUE_0: ssh://git@github.com/isonomic-org/
+  GIT_CONFIG_KEY_1: url.https://github.com/isonomic-org/.insteadOf
+  GIT_CONFIG_VALUE_1: ssh://git@github.com:22/isonomic-org/
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 300
+    defaults:
+      run:
+        shell: bash
+        working-directory: isonomic-desktop
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          path: isonomic-desktop
+          fetch-depth: 0
+      - name: The machine
+        run: |
+          echo "CARGO_TARGET_DIR=$GITHUB_WORKSPACE/release-target" >> "$GITHUB_ENV"
+          sw_vers; sysctl hw.ncpu hw.memsize; df -h /; xcodebuild -version; command -v aws cmake ninja meson pkg-config || true
+          sudo rm -rf /Library/Developer/CoreSimulator ~/Library/Android /usr/local/share/dotnet || true
+          df -h /
+      - run: packaging/ci/prepare.sh --engine
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 15 Nov 2026
+        with:
+          toolchain: "1.98"
+          targets: x86_64-apple-darwin, aarch64-apple-darwin
+      - name: A throwaway certificate, through the release keychain step
+        id: sign
+        run: |
+          set -euo pipefail
+          t=$RUNNER_TEMP
+          cat > "$t/c.cnf" << C
+          [req]
+          distinguished_name=d
+          x509_extensions=e
+          prompt=no
+          [d]
+          CN=Developer ID Application: Trial (TRIAL00000)
+          OU=TRIAL00000
+          [e]
+          basicConstraints=critical,CA:false
+          keyUsage=critical,digitalSignature
+          extendedKeyUsage=critical,codeSigning
+          C
+          /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 2 -config "$t/c.cnf" -keyout "$t/k.pem" -out "$t/c.pem"
+          pw=$(/usr/bin/openssl rand -hex 12)
+          PW=$pw /usr/bin/openssl pkcs12 -export -inkey "$t/k.pem" -in "$t/c.pem" -out "$t/c.p12" -passout env:PW
+          sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$t/c.pem"
+          ISONOMIC_SIGN_P12=$(base64 < "$t/c.p12" | tr -d '\n') ISONOMIC_SIGN_P12_PASSWORD=$pw packaging/ci/mac-keychain.sh add
+          rm -f "$t/k.pem" "$t/c.p12"
+      - name: The release folder
+        env:
+          ISONOMIC_SIGN_FLAG: ${{ steps.sign.outputs.flag }}
+        run: cargo xtask release $ISONOMIC_SIGN_FLAG
+      - name: Remove the signing keychain
+        if: always() && steps.sign.outcome != 'skipped'
+        run: packaging/ci/mac-keychain.sh remove
+      - name: What was built
+        if: always()
+        run: |
+          df -h /; du -sh "$CARGO_TARGET_DIR" || true
+          ls -l dist/release; cat dist/release/*.json
+          codesign -dvv --entitlements - dist/Isonomic.app 2>&1 | head -40
+          find dist/Isonomic.app/Contents -type f -perm +111 | head -60
