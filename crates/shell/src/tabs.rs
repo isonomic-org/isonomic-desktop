@@ -206,9 +206,12 @@ impl Shell {
     }
 
     /// Whether the keys reach the tabs: first run and a model install stand
-    /// in for them, and a dialog is answered first.
+    /// in for them, and a dialog or a drawer is answered first.
     fn tabs_on_show(&self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        self.first_run.is_none() && self.install.is_none() && !window.has_active_dialog(cx)
+        self.first_run.is_none()
+            && self.install.is_none()
+            && !window.has_active_dialog(cx)
+            && !window.has_active_drawer(cx)
     }
 
     /// Bring the tab at `index` into view on a strip too long for the window.

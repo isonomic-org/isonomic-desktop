@@ -363,6 +363,30 @@ fn settings_stays_while_a_tab_behind_it_closes(cx: &mut TestAppContext) {
     assert!(h.shell.read_with(cx, |shell, _| shell.settings().is_none()));
 }
 
+/// A link to the tab behind Settings puts Settings away, or following it
+/// would seem to do nothing.
+#[ui::test]
+fn a_link_to_the_tab_behind_settings_shows_it(cx: &mut TestAppContext) {
+    let kept = settings();
+    let h = open(cx, vec![register::<Extra>()], &kept);
+    h.shell
+        .update(cx, |shell, cx| shell.offer_settings(Arc::clone(&kept), cx));
+    for (id, link) in [
+        (DOCS, "isonomic://docs/1"),
+        (EXTRA, "isonomic://test-extra/1"),
+    ] {
+        h.rail(cx, id);
+        h.click(cx, "rail-settings".into());
+        let opened = cx.update_window(h.window, |_, window, cx| {
+            h.shell
+                .update(cx, |shell, cx| shell.open_link(link, window, cx))
+        });
+        assert!(opened.unwrap());
+        assert!(h.shell.read_with(cx, |shell, _| shell.settings().is_none()));
+        assert_eq!(h.selected(cx), id);
+    }
+}
+
 /// An app's link to another app opens that app's tab at the link, whether
 /// or not the tab was open; one to an app not in this build opens its
 /// placeholder.
@@ -474,8 +498,11 @@ fn closing_a_tab_leaves_the_other_apps_loaded(cx: &mut TestAppContext) {
 #[ui::test]
 fn the_chosen_tab_is_in_view_on_a_long_strip(cx: &mut TestAppContext) {
     let h = open(cx, vec![], &settings());
-    let window = ui::VisualTestContext::from_window(h.window, cx);
-    window.simulate_window_resize(h.window, size(px(600.), px(600.)));
+    let resize = |cx: &mut TestAppContext, width: f32| {
+        ui::VisualTestContext::from_window(h.window, cx)
+            .simulate_window_resize(h.window, size(px(width), px(600.)));
+    };
+    resize(cx, 600.);
     let within = |cx: &mut TestAppContext, id: &str| {
         cx.update_window(h.window, |_, window, cx| {
             window.render_frame(cx);
@@ -495,4 +522,10 @@ fn the_chosen_tab_is_in_view_on_a_long_strip(cx: &mut TestAppContext) {
     // Round the end, back to Home.
     assert_eq!(h.step(cx, false), "home");
     assert!(within(cx, "home"));
+    // A window made narrow under the chosen tab: the rail brings it back.
+    resize(cx, 1100.);
+    h.rail(cx, "com.isonomic.studio");
+    resize(cx, 600.);
+    h.rail(cx, "com.isonomic.studio");
+    assert!(within(cx, "com.isonomic.studio"));
 }

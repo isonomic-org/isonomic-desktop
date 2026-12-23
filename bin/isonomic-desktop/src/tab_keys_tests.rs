@@ -153,6 +153,20 @@ fn a_dialog_keeps_the_keys_from_the_tabs(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
+fn a_drawer_keeps_the_keys_from_the_tabs(cx: &mut TestAppContext) {
+    let keys = Keys::new(cx);
+    cx.update_window(keys.window, |_, window, cx| {
+        window.open_drawer(cx, |drawer, _, _| drawer.title("Folders"));
+        window.render_frame(cx);
+    })
+    .unwrap();
+    keys.nothing_moves(cx);
+    cx.update_window(keys.window, |_, window, cx| window.close_drawer(cx))
+        .unwrap();
+    assert_eq!(keys.press(cx, CLOSE_TAB_KEY), ("agent".into(), 2));
+}
+
+#[ui::test]
 fn a_model_install_keeps_the_keys_from_the_tabs(cx: &mut TestAppContext) {
     let keys = Keys::new(cx);
     let _answer = keys.shell.update(cx, |shell, cx| {

@@ -390,13 +390,13 @@ impl Shell {
             app.update(cx, |app, cx| app.open_link(url, cx));
         }
         if index == self.selected {
-            // Already on screen; make sure it is built.
+            // Already the tab in front; make sure it is built.
             if let Some(app) = &self.tabs[index].app {
                 app.update(cx, |app, cx| app.activate(window, cx));
             }
-        } else {
-            self.select(index, window, cx);
         }
+        // Also when it is: Settings may be standing in for it.
+        self.select(index, window, cx);
         true
     }
 
@@ -414,9 +414,8 @@ impl Shell {
             if let Some(app) = &self.tabs[index].app {
                 app.update(cx, |app, cx| app.activate(window, cx));
             }
-        } else {
-            self.select(index, window, cx);
         }
+        self.select(index, window, cx);
         true
     }
 
@@ -452,11 +451,14 @@ impl Shell {
 
     /// Make the tab at `index` the selected one, opening it if it is not.
     fn bring(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        if index >= self.tabs.len() || index == self.selected {
+        if index >= self.tabs.len() {
             return;
         }
         self.note_open(index);
         self.reveal(index);
+        if index == self.selected {
+            return;
+        }
         self.selected = index;
         if let Some(tell) = &self.on_tab {
             tell(&self.tabs[index].id);
