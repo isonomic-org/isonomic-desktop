@@ -18,6 +18,7 @@ mod behind;
 mod engine;
 mod expect;
 mod host;
+mod in_app;
 #[path = "../support/inventory.rs"]
 mod inventory;
 mod looks;
@@ -57,14 +58,14 @@ impl From<String> for Broke {
     }
 }
 
-/// Run `story` in a window of its own.
-fn run(story: &Story) -> Result<Vec<String>, Broke> {
+/// Run `story` in a window of its own, or in the running app.
+fn run(story: &Story, in_the_app: bool) -> Result<Vec<String>, Broke> {
     let mut fixture = story::fixture(&story.fixture)?;
     if !story.given.is_null() {
         story::over(&mut fixture, &story.given);
     }
     let mut run = Run {
-        world: World::new(fixture)?,
+        world: World::new(fixture, in_the_app)?,
         before: None,
         unchecked: Vec::new(),
     };
@@ -89,6 +90,9 @@ fn run(story: &Story) -> Result<Vec<String>, Broke> {
         if let Ok(tree) = run.world.tree() {
             let calls = run.world.calls();
             keep(&story.id, &tree, &calls);
+        }
+        if let Some(real) = &mut run.world.real {
+            real.keep(&report::folder().join("app").join(&story.id));
         }
     }
     ran?;
@@ -126,11 +130,11 @@ fn keep(id: &str, tree: &Tree, calls: &str) {
     }
 }
 
-fn outcome(story: &Story) -> Outcome {
+fn outcome(story: &Story, in_the_app: bool) -> Outcome {
     if let Some(unrun) = Outcome::unrun(story) {
         return unrun;
     }
-    let ran = catch_unwind(AssertUnwindSafe(|| run(story))).unwrap_or_else(|panic| {
+    let ran = catch_unwind(AssertUnwindSafe(|| run(story, in_the_app))).unwrap_or_else(|panic| {
         let words = panic.downcast_ref::<String>().cloned();
         let words = words.or_else(|| panic.downcast_ref::<&str>().map(|s| s.to_string()));
         let why = format!("it panicked: {}", words.unwrap_or_default());
@@ -153,19 +157,25 @@ fn stories() -> Vec<Story> {
     story::all().unwrap_or_else(|e| panic!("{e}"))
 }
 
+/// The stories `STORIES` names, if it names any.
+fn chosen(stories: &[Story]) -> Option<Vec<Story>> {
+    let only = std::env::var("STORIES").ok()?;
+    let words: Vec<&str> = only.split(',').collect();
+    let named = |story: &Story, word: &str| story.id.contains(word) || story.page == word;
+    for word in &words {
+        let held = stories.iter().any(|story| named(story, word));
+        assert!(held && !word.is_empty(), "no story is called {word:?}");
+    }
+    let chosen = stories
+        .iter()
+        .filter(|story| words.iter().any(|word| named(story, word)));
+    Some(chosen.cloned().collect())
+}
+
 #[test]
 fn the_stories_hold() {
-    let mut stories = stories();
-    if let Ok(only) = std::env::var("STORIES") {
-        let words: Vec<&str> = only.split(',').collect();
-        for word in &words {
-            let held = stories
-                .iter()
-                .any(|s| s.id.contains(word) || s.page == *word);
-            assert!(held && !word.is_empty(), "no story is called {word:?}");
-        }
-        stories.retain(|s| words.iter().any(|w| s.id.contains(w) || s.page == *w));
-    }
+    let stories = stories();
+    let stories = chosen(&stories).unwrap_or(stories);
     let next = AtomicUsize::new(0);
     let results = Mutex::new(BTreeMap::new());
     let at_once = std::thread::available_parallelism().map_or(2, |n| n.get());
@@ -174,13 +184,40 @@ fn the_stories_hold() {
             scope.spawn(|| loop {
                 let n = next.fetch_add(1, Ordering::Relaxed);
                 let Some(story) = stories.get(n) else { break };
-                let outcome = outcome(story);
+                let outcome = outcome(story, false);
                 results.lock().unwrap().insert(n, (story.clone(), outcome));
             });
         }
     });
     let results: Vec<_> = results.into_inner().unwrap().into_values().collect();
-    report::write(&results).unwrap();
+    report::write("Settings stories", &results).unwrap();
+    none_failed(&results);
+}
+
+/// One after another, each in an app and a Capsule of its own: the app has
+/// the keyboard and the screen to itself.
+#[test]
+#[ignore = "runs the check build that ISONOMIC_APP names"]
+fn the_smoke_stories_hold_in_the_app() {
+    let stories = stories();
+    let smoke = |story: &&Story| story.tags.iter().any(|tag| tag == "smoke");
+    let stories =
+        chosen(&stories).unwrap_or_else(|| stories.iter().filter(smoke).cloned().collect());
+    assert!(!stories.is_empty(), "no story is tagged smoke");
+    let results: Vec<_> = stories
+        .into_iter()
+        .map(|story| {
+            let outcome = outcome(&story, true);
+            eprintln!("{}: {outcome:?}", story.id);
+            (story, outcome)
+        })
+        .collect();
+    let title = format!("Settings stories in the app, {}", std::env::consts::OS);
+    report::write(&title, &results).unwrap();
+    none_failed(&results);
+}
+
+fn none_failed(results: &[(Story, Outcome)]) {
     let failed: Vec<String> = results
         .iter()
         .filter_map(|(story, outcome)| match outcome {

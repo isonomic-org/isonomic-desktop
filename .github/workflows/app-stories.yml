@@ -1,0 +1,113 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Stories in the running app: builds the check build with its engine, opens
+# its real window and plays the stories tagged `smoke` in it, over the
+# automation port (qa/stories/README.md).
+#
+# When it runs
+# - nightly at 04:00 UTC;
+# - by hand (Actions > App stories > Run workflow), on any branch, with the
+#   stories you name or the smoke ones.
+#
+# Where it runs
+# - On GitHub's own macOS and Linux machines, fresh ones that are thrown
+#   away after the run. The check build holds no secret and signs with no
+#   certificate. A release is never built here.
+#
+# A failed story's picture of the window, port log and app logs are in the
+# run's artifact, kept for 7 days.
+name: App stories
+
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+    inputs:
+      stories:
+        description: "Words from story ids, or pages, separated by commas; empty for the smoke stories"
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-stories-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  # Every sibling repository is public and is fetched over HTTPS.
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+  GIT_CONFIG_COUNT: "2"
+  GIT_CONFIG_KEY_0: url.https://github.com/isonomic-org/.insteadOf
+  GIT_CONFIG_VALUE_0: ssh://git@github.com/isonomic-org/
+  GIT_CONFIG_KEY_1: url.https://github.com/isonomic-org/.insteadOf
+  GIT_CONFIG_VALUE_1: ssh://git@github.com:22/isonomic-org/
+
+jobs:
+  app:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, ubuntu-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: isonomic-desktop
+    steps:
+      - name: Free disk space
+        if: runner.os == 'Linux'
+        working-directory: ${{ github.workspace }}
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          path: isonomic-desktop
+          # The build number is the commit count.
+          fetch-depth: 0
+      - name: Pinned sibling checkouts
+        run: |
+          echo "CARGO_TARGET_DIR=$PWD/target" >> "$GITHUB_ENV"
+          packaging/ci/prepare.sh --engine
+      - name: Linux system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mesa-vulkan-drivers libvulkan-dev libxkbcommon-dev \
+            libxkbcommon-x11-dev libwayland-dev libxcb1-dev libx11-xcb-dev libasound2-dev \
+            libfontconfig-dev libfreetype-dev libssl-dev xvfb
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 15 Nov 2026
+        with:
+          toolchain: "1.98"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: isonomic-desktop
+          key: app-stories
+          cache-on-failure: true
+      - name: The check build
+        run: |
+          app=$(qa/app/build.sh | tail -1)
+          echo "ISONOMIC_APP=$app" >> "$GITHUB_ENV"
+      - name: The stories, built
+        run: cargo test -p shell --all-features --test settings_stories --no-run
+      - name: The stories, in the app
+        env:
+          ISONOMIC_STORIES: ${{ inputs.stories }}
+        run: |
+          if [ -n "$ISONOMIC_STORIES" ]; then export STORIES=$ISONOMIC_STORIES; fi
+          run=(cargo test -p shell --all-features --test settings_stories the_smoke_stories_hold_in_the_app -- --ignored --nocapture)
+          # Linux has no screen here: a virtual one, drawn in software.
+          if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run -a -s "-screen 0 1920x1200x24" "${run[@]}"); fi
+          "${run[@]}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: app-stories-${{ matrix.os }}
+          path: isonomic-desktop/target/settings-stories
+          retention-days: 7
+          if-no-files-found: ignore

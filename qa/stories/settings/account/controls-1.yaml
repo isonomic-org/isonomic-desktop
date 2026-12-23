@@ -154,6 +154,7 @@ stories:
 - id: account.display-name
   title: 'Account, settings.account.display-name: what it does on press and type; kept when the window opens again'
   covers: {settings.account.display-name: [rest, focused, empty, filled]}
+  tags: [smoke]
   steps:
   - open: settings/account
   - expect: {value: {target: {role: TextInput, name: Display name}, equals: ''}}
