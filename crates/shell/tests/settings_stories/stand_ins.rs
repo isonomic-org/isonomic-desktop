@@ -15,8 +15,8 @@ use serde_json::{json, Value};
 use shell::menubar::LoginToggle;
 use shell::settings::account_fake::{Scripted, TEST_WALLET};
 use shell::settings::account_port::{
-    AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn,
-    WalletStatus,
+    AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn, SignInWith,
+    WalletStatus, WebPage,
 };
 use shell::settings::engine::Answer;
 
@@ -56,10 +56,18 @@ fn wallet(name: &str) -> Result<WalletStatus, String> {
 impl Account {
     /// The service as a fixture's `account` writes it: `signed_in` is
     /// `email`, `wallet` or absent, with `chain`, `wallet` (the answers a
-    /// wallet gives), `computers`, and `linked_wallet` for an email account
-    /// that a wallet also signs in to.
+    /// wallet gives), `computers`, `linked_wallet` for an email account
+    /// that a wallet also signs in to, and `offers_wallet: false` where
+    /// only an email signs in.
     pub fn new(has: &Value) -> Result<Arc<Self>, String> {
-        let known = ["signed_in", "chain", "wallet", "computers", "linked_wallet"];
+        let known = [
+            "signed_in",
+            "chain",
+            "wallet",
+            "computers",
+            "linked_wallet",
+            "offers_wallet",
+        ];
         only(has, "account", &known)?;
         let stands = chain(has["chain"].as_str().unwrap_or("not-on-the-chain-yet"))?;
         let inner = match has["signed_in"].as_str() {
@@ -75,6 +83,10 @@ impl Account {
             .filter_map(Value::as_str)
             .map(wallet)
             .collect::<Result<_, _>>()?;
+        let inner = match has["offers_wallet"].as_bool() {
+            Some(false) => inner.without_wallet(),
+            _ => inner,
+        };
         let computers = has["computers"].as_array().map(|list| {
             list.iter()
                 .map(|one| AccountComputer {
@@ -116,6 +128,10 @@ impl AccountPort for Account {
         true
     }
 
+    fn offers_wallet(&self) -> bool {
+        self.inner.offers_wallet()
+    }
+
     fn get(&self) -> Answer<Option<AccountInfo>> {
         let count = self.computers.lock().unwrap().as_ref().map(Vec::len);
         let linked = self.linked.lock().unwrap().clone();
@@ -146,6 +162,25 @@ impl AccountPort for Account {
         }
         self.call("account.device_remove", json!({"id": id}), |a| {
             a.remove_device(id)
+        })
+    }
+
+    fn web_sign_in_begin(&self, with: SignInWith) -> Answer<WebPage> {
+        let how = json!({"with": format!("{with:?}").to_lowercase()});
+        self.call("account.web_sign_in_begin", how, move |a| {
+            a.web_sign_in_begin(with)
+        })
+    }
+
+    fn web_sign_in_finish(&self, id: String) -> Answer<AccountInfo> {
+        self.call("account.web_sign_in_finish", json!({"id": id}), |a| {
+            a.web_sign_in_finish(id)
+        })
+    }
+
+    fn web_cancel(&self, id: String) -> Answer<()> {
+        self.call("account.web_cancel", json!({"id": id}), |a| {
+            a.web_cancel(id)
         })
     }
 

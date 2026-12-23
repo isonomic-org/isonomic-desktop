@@ -69,7 +69,7 @@ harness = false
 name = "full_stack"
 path = "tests/full_stack/main.rs"
 
-# The Settings stories in qa/stories/settings, run headless.
+# The stories in qa/stories, run headless.
 [[test]]
 name = "settings_stories"
 path = "tests/settings_stories/main.rs"

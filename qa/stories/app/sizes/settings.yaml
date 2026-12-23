@@ -1,0 +1,223 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Every Settings page in the main window, at each size a window is used at.
+page: sizes
+fixture: main-window
+stories:
+- id: sizes.about
+  title: 'about: the whole page fits and reads at every size'
+  sizes: all
+  covers: {settings.about: [every-size]}
+  tags: [visual]
+  steps:
+  - open: settings/about
+  - wait: {until: idle}
+  - expect: {all_named: shell}
+  - scroll_through: {in: settings.about, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.about}}
+- id: sizes.account
+  title: 'account: the whole page fits and reads at every size'
+  sizes: all
+  covers: {settings.account: [every-size]}
+  tags: [visual]
+  steps:
+  - open: settings/account
+  - wait: {until: idle}
+  - expect: {all_named: shell}
+  - scroll_through: {in: settings.account, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.account}}
+- id: sizes.advanced
+  title: 'advanced: the whole page fits and reads at every size'
+  sizes: all
+  covers: {settings.advanced: [every-size]}
+  tags: [visual]
+  steps:
+  - open: settings/advanced
+  - wait: {until: idle}
+  - expect: {all_named: shell}
+  - scroll_through: {in: settings.advanced, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.advanced}}
+- id: sizes.appearance
+  title: 'appearance: the whole page fits and reads at every size'
+  sizes: all
+  covers: {settings.appearance: [every-size]}
+  tags: [visual]
+  steps:
+  - open: settings/appearance
+  - wait: {until: idle}
+  - expect: {all_named: shell}
+  - scroll_through: {in: settings.appearance, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.appearance}}
+- id: sizes.apps
+  title: 'apps: the whole page fits and reads at every size'
+  sizes: all
+  covers: {settings.apps: [every-size]}
+  tags: [visual]
+  steps:
+  - open: settings/apps
+  - wait: {until: idle}
+  - expect: {all_named: shell}
+  - scroll_through: {in: settings.apps, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.apps}}
+- id: sizes.backups
+  title: 'backups: the whole page fits and reads at every size'
+  sizes: all
+  covers: {settings.backups: [every-size]}
+  tags: [visual]
+  steps:
+  - open: settings/backups
+  - wait: {until: idle}
+  - expect: {all_named: shell}
+  - scroll_through: {in: settings.backups, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.backups}}
+- id: sizes.compute
+  title: 'compute: the whole page fits and reads at every size'
+  sizes: all
+  covers: {settings.compute: [every-size]}
+  tags: [visual]
+  steps:
+  - open: settings/compute
+  - wait: {until: idle}
+  - expect: {all_named: shell}
+  - scroll_through: {in: settings.compute, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.compute}}
+- id: sizes.connectors
+  title: 'connectors: the whole page fits and reads at every size'
+  sizes: all
+  covers: {settings.connectors: [every-size]}
+  tags: [visual]
+  steps:
+  - open: settings/connectors
+  - wait: {until: idle}
+  - expect: {all_named: shell}
+  - scroll_through: {in: settings.connectors, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.connectors}}
+- id: sizes.devices
+  title: 'devices: the whole page fits and reads at every size'
+  sizes: all
+  covers: {settings.devices: [every-size]}
+  tags: [visual]
+  steps:
+  - open: settings/devices
+  - wait: {until: idle}
+  - expect: {all_named: shell}
+  - scroll_through: {in: settings.devices, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.devices}}
+- id: sizes.dictionary
+  title: 'dictionary: the whole page fits and reads at every size'
+  sizes: all
+  covers: {settings.dictionary: [every-size]}
+  known_at: {w2: {why: 'At 900 by 700 the line that counts the words is cut off at its side', fails: 'stop 0: no_cut_text: 1:'}}
+  tags: [visual]
+  steps:
+  - open: settings/dictionary
+  - wait: {until: idle}
+  - expect: {all_named: shell}
+  - scroll_through: {in: settings.dictionary, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.dictionary}}
+- id: sizes.engine
+  title: 'engine: the whole page fits and reads at every size'
+  sizes: all
+  covers: {settings.engine: [every-size]}
+  tags: [visual]
+  steps:
+  - open: settings/engine
+  - wait: {until: idle}
+  - expect: {all_named: shell}
+  - scroll_through: {in: settings.engine, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.engine}}
+- id: sizes.general
+  title: 'general: the whole page fits and reads at every size'
+  sizes: all
+  covers: {settings.general: [every-size]}
+  tags: [visual]
+  steps:
+  - open: settings/general
+  - wait: {until: idle}
+  - expect: {all_named: shell}
+  - scroll_through: {in: settings.general, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.general}}
+- id: sizes.keyboard-shortcuts
+  title: 'keyboard-shortcuts: the whole page fits and reads at every size'
+  sizes: all
+  covers: {settings.keyboard-shortcuts: [every-size]}
+  tags: [visual]
+  steps:
+  - open: settings/keyboard-shortcuts
+  - wait: {until: idle}
+  - expect: {all_named: shell}
+  - scroll_through: {in: settings.keyboard-shortcuts, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.keyboard-shortcuts}}
+- id: sizes.memory
+  title: 'memory: the whole page fits and reads at every size'
+  sizes: all
+  covers: {settings.memory: [every-size]}
+  tags: [visual]
+  steps:
+  - open: settings/memory
+  - wait: {until: idle}
+  - expect: {all_named: shell}
+  - scroll_through: {in: settings.memory, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.memory}}
+- id: sizes.models
+  title: 'models: the whole page fits and reads at every size'
+  sizes: all
+  covers: {settings.models: [every-size]}
+  tags: [visual]
+  steps:
+  - open: settings/models
+  - wait: {until: idle}
+  - expect: {all_named: shell}
+  - scroll_through: {in: settings.models, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.models}}
+- id: sizes.notifications
+  title: 'notifications: the whole page fits and reads at every size'
+  sizes: all
+  covers: {settings.notifications: [every-size]}
+  tags: [visual]
+  steps:
+  - open: settings/notifications
+  - wait: {until: idle}
+  - expect: {all_named: shell}
+  - scroll_through: {in: settings.notifications, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.notifications}}
+- id: sizes.privacy
+  title: 'privacy: the whole page fits and reads at every size'
+  sizes: all
+  covers: {settings.privacy: [every-size]}
+  known_at: {w2: {why: 'At 900 by 700 the choice for problem reports runs out of the window at the right', fails: 'stop 1: inside_the_window: '}}
+  tags: [visual]
+  steps:
+  - open: settings/privacy
+  - wait: {until: idle}
+  - expect: {all_named: shell}
+  - scroll_through: {in: settings.privacy, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.privacy}}
+- id: sizes.skills
+  title: 'skills: the whole page fits and reads at every size'
+  sizes: all
+  covers: {settings.skills: [every-size]}
+  tags: [visual]
+  steps:
+  - open: settings/skills
+  - wait: {until: idle}
+  - expect: {all_named: shell}
+  - scroll_through: {in: settings.skills, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.skills}}
+- id: sizes.storage
+  title: 'storage: the whole page fits and reads at every size'
+  sizes: all
+  covers: {settings.storage: [every-size]}
+  tags: [visual]
+  steps:
+  - open: settings/storage
+  - wait: {until: idle}
+  - expect: {all_named: shell}
+  - scroll_through: {in: settings.storage, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.storage}}
+- id: sizes.sweep.dialog
+  title: Resized from wide to the smallest and back, an open dialog stays whole and inside
+  covers: {settings.window: [resized-with-a-dialog]}
+  tags: [visual, break-it]
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.add}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - resize_through:
+      from: [1440, 900]
+      to: [720, 600]
+      by: 20
+      expect: {present: settings.dictionary.entry-dialog.save, inside_the_window: settings.dictionary.entry-dialog, no_overlap: settings.dictionary.entry-dialog, no_cut_text: settings.dictionary.entry-dialog}
+- id: sizes.sweep.home
+  title: Resized from wide to the smallest and back, Home stays whole
+  covers: {home: [resized]}
+  tags: [visual, break-it]
+  steps:
+  - open: home
+  - resize_through:
+      from: [1440, 900]
+      to: [720, 600]
+      by: 20
+      expect: {present: [rail, home-search, services], inside_the_window: shell, no_overlap: shell, no_cut_text: shell}
