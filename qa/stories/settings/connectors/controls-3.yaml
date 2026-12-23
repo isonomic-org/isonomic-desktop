@@ -3,6 +3,30 @@
 
 page: connectors
 stories:
+- id: connectors.connection.remove
+  title: 'Connectors, settings.connectors.connection.remove: what it does on hover, press, Enter and Space'
+  covers: {settings.connectors.connection.remove: [rest, hover, pressed, focused]}
+  steps:
+  - open: {route: settings/connectors/connection, of: tracker}
+  - expect: {role: {target: settings.connectors.connection.remove, is: Button}, named: settings.connectors.connection.remove, enabled: settings.connectors.connection.remove}
+  - act: {hover: settings.connectors.connection.remove}
+  - act: {click: settings.connectors.connection.remove}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.connectors.remove-dialog}
+  - act: {click: settings.connectors.remove-dialog.cancel}
+  - wait: {until: absent, target: settings.connectors.remove-dialog}
+  - act: {focus: settings.connectors.connection.remove}
+  - wait: {until: focused, target: settings.connectors.connection.remove}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.connectors.remove-dialog}
+  - act: {click: settings.connectors.remove-dialog.cancel}
+  - wait: {until: absent, target: settings.connectors.remove-dialog}
+  - act: {focus: settings.connectors.connection.remove}
+  - wait: {until: focused, target: settings.connectors.connection.remove}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.connectors.remove-dialog}
 - id: connectors.connection.back
   title: 'Connectors, settings.connectors.connection.back: hover, press by pointer, focus, Enter and Space'
   covers: {settings.connectors.connection.back: [rest, hover, pressed, focused]}
@@ -42,7 +66,7 @@ stories:
   backend:
   - engine_calls: reads
 - id: connectors.connection.sign-out
-  title: 'Connectors, settings.connectors.connection.sign-out: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Connectors, settings.connectors.connection.sign-out: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.connectors.connection.sign-out: [drawn]}
   tags: [later]
   steps:
@@ -58,7 +82,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: connectors.connection.recent-calls
-  title: 'Connectors, settings.connectors.connection.recent-calls: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Connectors, settings.connectors.connection.recent-calls: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.connectors.connection.recent-calls: [drawn]}
   tags: [later]
   steps:
@@ -74,7 +98,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: connectors.connection.server-log
-  title: 'Connectors, settings.connectors.connection.server-log: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Connectors, settings.connectors.connection.server-log: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.connectors.connection.server-log: [drawn]}
   tags: [later]
   steps:
@@ -90,7 +114,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: connectors.open-bundle-file
-  title: 'Connectors, settings.connectors.open-bundle-file: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Connectors, settings.connectors.open-bundle-file: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.connectors.open-bundle-file: [drawn]}
   tags: [later]
   steps:
@@ -106,7 +130,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: connectors.flow.catalog-row-kinds
-  title: 'The catalog lists every entry: 4 take a token, 13 sign in through the browser, 1 needs nothing, and 17 say Coming soon'
+  title: The catalog offers Connect on the 18 entries that can be connected, and says why on the 17 that come later
   covers: {settings.connectors.catalog: ['flow:catalog-row-kinds']}
   steps:
   - open: settings/connectors/catalog
@@ -153,7 +177,7 @@ stories:
   backend:
   - call: {name: connections.add, times: 0}
 - id: connectors.flow.token-wrong
-  title: 'Token entry: the engine refuses a wrong token; the dialog stays open with the engine''s words, the typed token is still in its field, a second try with a good token works'
+  title: 'The engine refuses a wrong token: the dialog stays open with the engine''s words, and a second try with a good token works'
   covers: {settings.connectors.add-dialog.refused: ['flow:token-wrong']}
   given: {engine: {connections: []}}
   steps:
@@ -180,7 +204,7 @@ stories:
   backend:
   - call: {name: connections.add, times: 2}
 - id: connectors.flow.token-whitespace
-  title: Token with spaces and a newline around it is trimmed before it is sent
+  title: Spaces around a token are taken off before it is sent
   covers: {settings.connectors.add-dialog: ['flow:token-whitespace']}
   steps:
   - open: settings/connectors/catalog
@@ -261,7 +285,7 @@ stories:
   backend:
   - call: {name: connections.list, times: 1}
 - id: connectors.flow.sign-in-start-fails
-  title: 'connections.sign_in is refused: the engine''s words are on the row, the browser is not opened, Sign in can be pressed again'
+  title: 'Sign-in cannot start: the engine''s words are on the page and Sign in can be pressed again'
   covers: {'settings.connectors.connected.{connection}.sign-in': ['flow:sign-in-start-fails']}
   steps:
   - fake: {fail: connections.sign_in, with: The service is not answering.}
@@ -270,25 +294,3 @@ stories:
   - wait: {until: idle}
   - expect: {text: {target: settings.connectors, contains: The service is not answering.}}
   - expect: {enabled: settings.connectors.connected.notes.sign-in}
-- id: connectors.flow.sign-in-denied-in-browser
-  title: 'The person refuses in the browser: the row stays needs-sign-in (or shows the engine''s error state) and says so'
-  covers: {'settings.connectors.connected.{connection}': ['flow:sign-in-denied-in-browser']}
-  steps:
-  - open: settings/connectors/connected
-  - act: {click: settings.connectors.connected.notes.sign-in}
-  - wait: {until: idle}
-  - fake: {connection: notes, to: {state: failed, error: Sign-in was refused.}}
-  - wait: {until: idle}
-  - expect: {text: {target: settings.connectors, contains: [Failed, Sign-in was refused.]}}
-- id: connectors.flow.sign-in-abandoned
-  title: 'The person closes the browser tab and does nothing: the row keeps Sign in, nothing spins for ever, pressing again opens a new page'
-  covers: {'settings.connectors.connected.{connection}.sign-in': ['flow:sign-in-abandoned']}
-  steps:
-  - open: settings/connectors/connected
-  - act: {click: settings.connectors.connected.notes.sign-in}
-  - wait: {until: idle}
-  - expect: {enabled: settings.connectors.connected.notes.sign-in, no_spinner: true}
-  - act: {click: settings.connectors.connected.notes.sign-in}
-  - wait: {until: idle}
-  backend:
-  - call: {name: connections.sign_in, times: 2}

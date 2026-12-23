@@ -3,8 +3,30 @@
 
 page: connectors
 stories:
+- id: connectors.flow.sign-in-denied-in-browser
+  title: 'The person refuses in the browser: the row says that it failed, and why'
+  covers: {'settings.connectors.connected.{connection}': ['flow:sign-in-denied-in-browser']}
+  steps:
+  - open: settings/connectors/connected
+  - act: {click: settings.connectors.connected.notes.sign-in}
+  - wait: {until: idle}
+  - fake: {connection: notes, to: {state: failed, error: Sign-in was refused.}}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.connectors, contains: [Failed, Sign-in was refused.]}}
+- id: connectors.flow.sign-in-abandoned
+  title: 'The person does nothing in the browser: the row keeps Sign in, nothing spins, and pressing it again asks again'
+  covers: {'settings.connectors.connected.{connection}.sign-in': ['flow:sign-in-abandoned']}
+  steps:
+  - open: settings/connectors/connected
+  - act: {click: settings.connectors.connected.notes.sign-in}
+  - wait: {until: idle}
+  - expect: {enabled: settings.connectors.connected.notes.sign-in, no_spinner: true}
+  - act: {click: settings.connectors.connected.notes.sign-in}
+  - wait: {until: idle}
+  backend:
+  - call: {name: connections.sign_in, times: 2}
 - id: connectors.flow.sign-in-double-press
-  title: Two quick presses on Sign in open one page
+  title: Two quick presses on Sign in ask for one sign-in
   covers: {'settings.connectors.connected.{connection}.sign-in': ['flow:sign-in-double-press']}
   steps:
   - fake: {hold: connections.sign_in}
@@ -16,7 +38,7 @@ stories:
   backend:
   - call: {name: connections.sign_in, times: 1}
 - id: connectors.flow.reconnect-after-expiry
-  title: 'A ready connection whose sign-in expires: the event turns it to needs-sign-in, the row offers Sign in, signing in again makes it ready with the same id (no second connection)'
+  title: 'A sign-in that expires: the row offers Sign in, signing in makes it ready again, and no second connection is made'
   covers: {'settings.connectors.connected.{connection}': ['flow:reconnect-after-expiry']}
   steps:
   - open: settings/connectors/connected
@@ -31,7 +53,7 @@ stories:
   backend:
   - call: {name: connections.add, times: 0}
 - id: connectors.flow.token-expired
-  title: A token connection the service starts refusing shows the error state with the engine's words; today the only way back is Remove and Connect again with a new token
+  title: A connection whose token is refused says Failed, with the engine's words
   covers: {settings.connectors.connection.status: ['flow:token-expired']}
   steps:
   - open: settings/connectors/connected
@@ -191,7 +213,7 @@ stories:
   - open: settings/connectors/custom
   - expect: {absent: settings.connectors.custom.add-local, present: settings.connectors.custom.add-remote}
 - id: connectors.flow.custom-local-add
-  title: 'With developer tabs on: the local form shows the warning about running outside any sandbox before Confirm; a command with arguments is split into command and args; the name is the command''s last path part'
+  title: 'With developer tabs on: the local form warns that it runs outside any sandbox, and a command with arguments is split into the two'
   covers: {settings.connectors.custom.add-local: ['flow:custom-local-add']}
   given: {store: {advanced.developer_tabs: true}}
   steps:
@@ -242,7 +264,7 @@ stories:
   - expect: {text: {target: settings.connectors.catalog.$token-1, contains: Connected}}
   - expect: {absent: settings.connectors.catalog.$token-1.connect}
 - id: connectors.flow.open-connection
-  title: Pressing a connection opens its sub-page with status and tools (read only); Back returns to Connected with focus on the row
+  title: Pressing a connection opens its page with its status and its tools, which can only be read; Back returns to Connected
   covers: {'settings.connectors.connected.{connection}': ['flow:open-connection']}
   steps:
   - open: settings/connectors/connected

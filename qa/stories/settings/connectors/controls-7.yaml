@@ -4,7 +4,7 @@
 page: connectors
 stories:
 - id: connectors.flow.list-error-retry
-  title: 'connections.list fails: error banner with the engine''s words and Retry; Retry reads again and the list appears'
+  title: 'The connections cannot be read: the engine''s words are shown, and Retry reads them again'
   covers: {settings.connectors.connected.error.retry: ['flow:list-error-retry']}
   steps:
   - fake: {fail: connections.list, once: true, with: The engine could not answer.}
@@ -27,7 +27,7 @@ stories:
   - wait: {until: idle}
   - expect: {present: settings.connectors.catalog, route: settings/connectors/catalog}
 - id: connectors.flow.offline-engine
-  title: 'Engine not running: banner with Open Engine; every Connect and the Custom buttons are off; Catalog is still listed and searchable; Coming soon reasons still show'
+  title: 'Engine not running: Connect and Add by address are off and open nothing; the catalog is still listed and searched'
   covers: {'settings.{page}.offline': ['flow:offline-engine']}
   steps:
   - engine: stop
@@ -50,7 +50,7 @@ stories:
   covers: {settings.connectors.connected: ['flow:only-this-device-paused']}
   blocked: 'Not drawn: there is no switch that keeps this computer to itself, so nothing is paused by it.'
 - id: connectors.flow.search-and-filter
-  title: Catalog search by name ("git"), by category ("Money"), no match, cleared; the filter and the search combine
+  title: Search the catalog by name, with no match, and cleared; pick a category; search inside it
   covers: {settings.connectors.catalog.search: ['flow:search-and-filter']}
   steps:
   - open: settings/connectors/catalog
@@ -78,7 +78,7 @@ stories:
   backend:
   - engine_calls: reads
 - id: connectors.flow.secret-never-shown
-  title: A typed token is masked in its field, absent from the element tree's texts and values, from screenshots, from the port's call log and from every app and engine log
+  title: A typed token is not on show, and is in no setting, no file and not in the port’s own log
   covers: {settings.connectors.add-dialog: ['flow:secret-never-shown']}
   steps:
   - open: settings/connectors/catalog

@@ -268,7 +268,7 @@ stories:
   - act: {click: settings.account.sign-out-dialog.close}
   - wait: {until: absent, target: settings.account.sign-out-dialog}
 - id: account.close-dialog
-  title: 'Account, settings.account.close-dialog: open, Cancel, type the wrong word (confirm stays off), type the right word (confirm turns on), Confirm'
+  title: 'Account, settings.account.close-dialog: what it does on press and type'
   covers: {settings.account.close-dialog: [open, cancel, word-wrong, word-right, confirm]}
   given: {account: {signed_in: email}}
   steps:

@@ -27,7 +27,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: apps.chat
-  title: 'Apps, settings.apps.chat: press the app''s row'
+  title: 'Apps, settings.apps.chat: what it does on hover, press, Enter and Space'
   covers: {'settings.apps.{app}': [rest, hover, pressed, focused]}
   steps:
   - open: settings/apps
@@ -89,7 +89,7 @@ stories:
   - store_writes: 0
 - id: apps.app.open-settings
   title: 'Apps, settings.apps.app.open-settings: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.apps.app.open-settings: [rest, hover, pressed, disabled]}
+  covers: {settings.apps.app.open-settings: [hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: {route: settings/apps/app, of: com.isonomic.chat}
@@ -116,7 +116,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: apps.app.permissions
-  title: 'Apps, settings.apps.app.permissions: press'
+  title: 'Apps, settings.apps.app.permissions: what it does on hover, press, Enter and Space'
   covers: {settings.apps.app.permissions: [rest, hover, pressed, focused]}
   steps:
   - open: {route: settings/apps/app, of: com.isonomic.chat}
@@ -147,7 +147,7 @@ stories:
   - expect: {route: settings/privacy/app}
 - id: apps.app.storage
   title: 'Apps, settings.apps.app.storage: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.apps.app.storage: [loading, known, unknown]}
+  covers: {settings.apps.app.storage: [unknown]}
   tags: [not-available]
   steps:
   - open: {route: settings/apps/app, of: com.isonomic.chat}
@@ -174,7 +174,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: apps.update-automatically
-  title: 'Apps, settings.apps.update-automatically: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Apps, settings.apps.update-automatically: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.apps.update-automatically: [drawn]}
   tags: [later]
   steps:
@@ -190,7 +190,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: apps.updates-available
-  title: 'Apps, settings.apps.updates-available: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Apps, settings.apps.updates-available: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.apps.updates-available: [drawn]}
   tags: [later]
   steps:
@@ -206,7 +206,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: apps.open-files-with
-  title: 'Apps, settings.apps.open-files-with: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Apps, settings.apps.open-files-with: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.apps.open-files-with: [drawn]}
   tags: [later]
   steps:
@@ -222,7 +222,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: apps.app-catalog
-  title: 'Apps, settings.apps.app-catalog: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Apps, settings.apps.app-catalog: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.apps.app-catalog: [drawn]}
   tags: [later]
   steps:
@@ -238,7 +238,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: apps.remove-app
-  title: 'Apps, settings.apps.remove-app: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Apps, settings.apps.remove-app: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.apps.remove-app: [drawn]}
   tags: [later]
   steps:

@@ -84,7 +84,7 @@ stories:
   - open: settings/compute
   - expect: {still: true}
 - id: compute.x.keyboard-only
-  title: 'Compute: every control reached and worked with the keyboard alone, in reading order, no trap'
+  title: 'Compute: every control reached with Tab, in reading order, no trap'
   covers: {settings.compute: [keyboard-only]}
   tags: [a11y]
   steps:

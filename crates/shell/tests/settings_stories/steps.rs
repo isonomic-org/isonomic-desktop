@@ -13,6 +13,7 @@ use serde_json::{json, Value};
 
 use crate::engine::OPTIONAL;
 use crate::script::{Script, TOO_OLD};
+use crate::story::only;
 use crate::tree::{Target, Tree};
 use crate::world::World;
 use crate::{expect, looks};
@@ -109,6 +110,8 @@ impl Run {
                 self.world.write(&text)
             }
             "window" => {
+                let known = ["size", "theme", "text_size", "reduce_motion"];
+                only(with, "window", &known)?;
                 let mut call = with.clone();
                 call["call"] = json!("window");
                 self.world.call(call).map(drop)
@@ -196,6 +199,7 @@ impl Run {
     }
 
     fn wait(&mut self, with: &Value) -> Result<(), String> {
+        only(with, "wait", &["until", "target", "value", "limit"])?;
         let limit = match with["limit"].as_u64() {
             Some(ms) => Duration::from_millis(ms),
             None => LIMIT,

@@ -233,7 +233,7 @@ stories:
   - wait: {until: idle}
   - expect: {route: settings/devices}
 - id: account.export
-  title: 'Account, settings.account.export: press Export'
+  title: 'Account, settings.account.export: what it does on press and the file picker'
   covers: {settings.account.export: [rest, pressed]}
   given: {account: {signed_in: email}, system: true}
   steps:
@@ -252,7 +252,7 @@ stories:
   - call: {name: account.export, times: 1}
   - file: {name: account.json, contains: test-account-0001}
 - id: account.sign-out
-  title: 'Account, settings.account.sign-out: press, choose keep or delete data'
+  title: 'Account, settings.account.sign-out: what it does on hover, press, Enter and Space'
   covers: {settings.account.sign-out: [rest, hover, pressed, focused]}
   given: {account: {signed_in: email}}
   steps:
@@ -277,7 +277,7 @@ stories:
   - wait: {until: idle}
   - wait: {until: present, target: settings.account.sign-out-dialog}
 - id: account.close
-  title: 'Account, settings.account.close: press, type the word'
+  title: 'Account, settings.account.close: what it does on hover, press, Enter, Space and Escape'
   covers: {settings.account.close: [rest, hover, pressed, focused]}
   given: {account: {signed_in: email}}
   steps:

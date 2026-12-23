@@ -81,7 +81,7 @@ stories:
   - act: {click: settings.appearance.reset.button}
   - expect: {still: true}
 - id: appearance.x.keyboard-only
-  title: 'Appearance: every control reached and worked with the keyboard alone, in reading order, no trap'
+  title: 'Appearance: every control reached with Tab, in reading order, no trap'
   covers: {settings.appearance: [keyboard-only]}
   tags: [a11y]
   steps:

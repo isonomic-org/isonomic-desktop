@@ -81,7 +81,7 @@ stories:
   - act: {click: {role: Tab, name: Window}}
   - expect: {still: true}
 - id: keyboard-shortcuts.x.keyboard-only
-  title: 'Keyboard shortcuts: every control reached and worked with the keyboard alone, in reading order, no trap'
+  title: 'Keyboard shortcuts: every control reached with Tab, in reading order, no trap'
   covers: {settings.keyboard-shortcuts: [keyboard-only]}
   tags: [a11y]
   steps:

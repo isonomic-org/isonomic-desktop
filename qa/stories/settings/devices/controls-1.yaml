@@ -35,7 +35,7 @@ stories:
   - store_writes: 0
 - id: devices.fingerprint
   title: 'Devices & sync, settings.devices.fingerprint: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.devices.fingerprint: [loading, known, unknown]}
+  covers: {settings.devices.fingerprint: [unknown]}
   tags: [not-available]
   steps:
   - open: settings/devices
@@ -63,7 +63,7 @@ stories:
   - store_writes: 0
 - id: devices.key-store
   title: 'Devices & sync, settings.devices.key-store: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.devices.key-store: [loading, known, unknown]}
+  covers: {settings.devices.key-store: [unknown]}
   tags: [not-available]
   steps:
   - open: settings/devices
@@ -91,7 +91,7 @@ stories:
   - store_writes: 0
 - id: devices.computers
   title: 'Devices & sync, settings.devices.computers: what it shows'
-  covers: {settings.devices.computers: [one]}
+  covers: {settings.devices.computers: [rest]}
   steps:
   - open: settings/devices
   - expect: {present: settings.devices.computers}
@@ -126,7 +126,7 @@ stories:
   - expect: {text: {target: settings.devices.computers.two, contains: A change is waiting to reach the chain}}
   - expect: {text: {target: settings.devices.computers.one, lacks: A change is waiting}}
 - id: devices.computers.this-mac.remove
-  title: 'Devices & sync, settings.devices.computers.this-mac.remove: press Remove, type the word'
+  title: 'Devices & sync, settings.devices.computers.this-mac.remove: what it does on hover, press, Enter, Space and Escape'
   covers: {'settings.devices.computers.{computer}.remove': [rest, hover, pressed, focused]}
   given: {account: {signed_in: email, computers: [{id: one, name: Study, this: true, added_at: 1796256000, fingerprint: AA-1}, {id: two, name: Travel, added_at: 1796256000, fingerprint: BB-2, waiting: true}]}}
   steps:
@@ -153,6 +153,7 @@ stories:
 - id: devices.computers.this-mac.remove@not-available
   title: 'Devices & sync: settings.devices.computers.this-mac.remove in state "not-available"'
   covers: {'settings.devices.computers.{computer}.remove': [not-available]}
+  tags: [not-available]
   steps:
   - open: settings/devices
   - expect: {disabled: settings.devices.computers.this.remove}
@@ -171,7 +172,7 @@ stories:
   backend:
   - call: {name: account.device_remove, times: 0}
 - id: devices.remove-dialog
-  title: 'Devices & sync, settings.devices.remove-dialog: open, Cancel, type the wrong word (confirm stays off), type the right word (confirm turns on), Confirm'
+  title: 'Devices & sync, settings.devices.remove-dialog: what it does on press and type'
   covers: {settings.devices.remove-dialog: [open, cancel, word-wrong, word-right, confirm]}
   given: {account: {signed_in: email, computers: [{id: one, name: Study, this: true, added_at: 1796256000, fingerprint: AA-1}, {id: two, name: Travel, added_at: 1796256000, fingerprint: BB-2, waiting: true}]}}
   steps:
@@ -249,7 +250,7 @@ stories:
   - pass: 1
   - expect: {present: {text: Comes with device pairing.}}
 - id: devices.allow-connections
-  title: 'Devices & sync, settings.devices.allow-connections: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Devices & sync, settings.devices.allow-connections: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.devices.allow-connections: [drawn]}
   tags: [later]
   steps:
@@ -265,7 +266,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: devices.add-device
-  title: 'Devices & sync, settings.devices.add-device: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Devices & sync, settings.devices.add-device: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.devices.add-device: [drawn]}
   tags: [later]
   steps:
@@ -281,7 +282,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: devices.join-another-computer
-  title: 'Devices & sync, settings.devices.join-another-computer: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Devices & sync, settings.devices.join-another-computer: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.devices.join-another-computer: [drawn]}
   tags: [later]
   steps:
@@ -297,7 +298,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: devices.device-page
-  title: 'Devices & sync, settings.devices.device-page: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Devices & sync, settings.devices.device-page: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.devices.device-page: [drawn]}
   tags: [later]
   steps:
@@ -313,7 +314,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: devices.sync
-  title: 'Devices & sync, settings.devices.sync: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Devices & sync, settings.devices.sync: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.devices.sync: [drawn]}
   tags: [later]
   steps:
@@ -329,7 +330,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: devices.network
-  title: 'Devices & sync, settings.devices.network: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Devices & sync, settings.devices.network: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.devices.network: [drawn]}
   tags: [later]
   steps:
@@ -345,7 +346,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: devices.history
-  title: 'Devices & sync, settings.devices.history: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Devices & sync, settings.devices.history: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.devices.history: [drawn]}
   tags: [later]
   steps:

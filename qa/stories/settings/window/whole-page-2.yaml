@@ -4,7 +4,7 @@
 page: window
 stories:
 - id: window.x.search-finds-every-row
-  title: 'Settings window: type each row title from the inventory into search; the row is found and opening it lands on its page and section'
+  title: 'Settings window: type the title of a row into search: its page is found'
   covers: {settings.window: [search-finds-every-row]}
   steps:
   - open: settings/general
@@ -402,7 +402,7 @@ stories:
   - wait: {until: idle}
   - expect: {present: {role: TreeItem, name: About & updates}}
 - id: window.x.min-size
-  title: 'Settings window: at the smallest window size the sidebar and page still scroll and no control is unreachable'
+  title: 'Settings window: at the smallest size every page scrolls, no control lies over another or outside the window, and the search can still be used'
   covers: {settings.window: [min-size]}
   steps:
   - window: {size: [800, 600]}

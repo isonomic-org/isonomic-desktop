@@ -4,7 +4,7 @@
 page: dictionary
 stories:
 - id: dictionary.flow.add-edit-remove-undo
-  title: Add a word with how it sounds, edit it, remove it, Undo, remove again and change something else (Undo goes)
+  title: Add a word, edit it, remove it and undo; remove it again and add another, and Undo is gone
   covers: {settings.dictionary.entry-dialog: ['flow:add-edit-remove-undo']}
   given: {store: {dictionary.words: []}}
   steps:
@@ -70,7 +70,7 @@ stories:
   backend:
   - store_writes: 0
 - id: dictionary.flow.paste-list
-  title: 'Paste a list: review step shows what was found, twins are skipped, Back returns to the text, Add writes them'
+  title: 'Paste a list: Back from the review returns to the text; Add writes the new words, and says how many were already there'
   covers: {settings.dictionary.paste-dialog: ['flow:paste-list']}
   given: {store: {dictionary.words: [{word: Word00}, {word: Word01}, {word: Word02}, {word: Word03}, {word: Word04}, {word: Word05}, {word: Word06}, {word: Word07}, {word: Word08}, {word: Word09}, {word: Word10}, {word: Word11}, {word: Word12}, {word: Word13}, {word: Word14}, {word: Word15}, {word: Word16}, {word: Word17}, {word: Word18}, {word: Word19}]}}
   steps:
@@ -91,7 +91,7 @@ stories:
   - expect: {text: {target: settings.dictionary.count, contains: '22'}}
   - expect: {text: {target: settings.dictionary, contains: 2 words added. 1 was already in the list.}}
 - id: dictionary.flow.import-export-failures
-  title: Picker cancelled (nothing changes, nothing said); unreadable file and unwritable folder are said in words
+  title: The picker cancelled says nothing; a file that cannot be read and a folder that cannot be written are said in words
   covers: {settings.dictionary.import-export.said: ['flow:import-export-failures']}
   given: {store: {dictionary.words: [{word: Word00}, {word: Word01}, {word: Word02}, {word: Word03}, {word: Word04}, {word: Word05}, {word: Word06}, {word: Word07}, {word: Word08}, {word: Word09}, {word: Word10}, {word: Word11}, {word: Word12}, {word: Word13}, {word: Word14}, {word: Word15}, {word: Word16}, {word: Word17}, {word: Word18}, {word: Word19}]}, system: true}
   steps:

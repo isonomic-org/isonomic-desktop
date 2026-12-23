@@ -4,7 +4,7 @@
 page: models
 stories:
 - id: models.flow.state-badges
-  title: 'Each engine state has its word: Ready, Idle, Loading, Downloading, Degraded, Not installed, and "Unknown" for a state this build does not know'
+  title: 'Each state of an installed model has its word: Ready, Idle, Loading, Degraded, and Unknown for one this build does not know'
   covers: {'settings.models.installed.{model}': ['flow:state-badges']}
   given: {engine: {models: [{id: warm, name: Warm model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: ready, about: About it., publisher: Lab, fits: true}, {id: cold, name: Cold model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: stopped, about: About it., publisher: Lab, fits: true}, {id: coming, name: Coming model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: starting, about: About it., publisher: Lab, fits: true}, {id: ill, name: Ill model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: degraded, about: About it., publisher: Lab, fits: true}, {id: new, name: New model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: hibernating, about: About it., publisher: Lab, fits: true}]}}
   steps:
@@ -17,7 +17,7 @@ stories:
   - open: settings/models/available
   - expect: {absent: [settings.models.available.warm, settings.models.available.new]}
 - id: models.flow.recommended-labels
-  title: Recommended / Not recommended follows whether the model fits this computer's memory; the reason is on hover and focus
+  title: Recommended and Not recommended follow what the engine says of the model, and the reason shows on hover
   covers: {'settings.models.available.{model}': ['flow:recommended-labels']}
   steps:
   - open: settings/models/available
@@ -42,7 +42,7 @@ stories:
   - expect: {text: {target: settings.models.available.middle.fit, contains: Recommended}}
   - expect: {text: {target: settings.models.available.middle.fit, lacks: Not recommended}}
 - id: models.flow.download
-  title: 'Download: progress moves, the row shows bytes and percent, at the end the model is in Installed and gone from Available'
+  title: 'Download: the row shows the bytes received; at the end the model is in Installed and gone from Available'
   covers: {'settings.models.available.{model}.download': ['flow:download']}
   steps:
   - open: settings/models/available
@@ -62,7 +62,7 @@ stories:
   - call: {name: models.download, times: 1, with: {model: spare}}
   - call: {name: models.catalogue, least: 2}
 - id: models.flow.download-progress-unknown-total
-  title: 'Total size unknown: bytes are shown without a percent, nothing divides by zero'
+  title: 'Total size unknown: the bytes are shown without a percent'
   covers: {'settings.models.available.{model}.progress': ['flow:download-progress-unknown-total']}
   steps:
   - open: settings/models/available
@@ -108,7 +108,7 @@ stories:
   backend:
   - call: {name: models.download, times: 2}
 - id: models.flow.download-leave-page
-  title: 'Leave Models during a download and come back: progress is still shown and has moved; leave Settings altogether: the download goes on'
+  title: 'Leave Models during a download and come back: the progress has moved on, and no second download is asked for'
   covers: {'settings.models.available.{model}.download': ['flow:download-leave-page']}
   steps:
   - open: settings/models/available
@@ -142,7 +142,7 @@ stories:
   - call: {name: models.download_cancel, times: 1, with: {model: spare}}
   - call: {name: models.catalogue, least: 2}
 - id: models.flow.cancel-refused
-  title: 'The engine refuses the cancel: its words are on the row and the download goes on'
+  title: 'The engine refuses the cancel: its words are on the page and the download goes on'
   covers: {'settings.models.available.{model}.cancel': ['flow:cancel-refused']}
   steps:
   - fake: {fail: models.download_cancel, with: The download is being checked.}
@@ -155,7 +155,7 @@ stories:
   - expect: {present: settings.models.available.spare.cancel}
   - expect: {text: {target: settings.models, contains: The download is being checked.}}
 - id: models.flow.network-drop
-  title: 'Network cut in the middle of a download (stream error): the row shows the engine''s reason and offers Download again; pressing it works once the network is back'
+  title: 'The connection is lost during a download: the engine''s reason is shown and Download is offered again, which works'
   covers: {'settings.models.available.{model}.download': ['flow:network-drop']}
   steps:
   - open: settings/models/available
@@ -175,7 +175,7 @@ stories:
   backend:
   - call: {name: models.download, times: 2}
 - id: models.flow.checksum-fail
-  title: 'The downloaded file does not match its checksum (outcome Failed with the engine''s message): the row says so, the model is not installed, no broken file is left listed'
+  title: 'The downloaded file fails its check: the engine''s words are shown and the model is not installed'
   covers: {'settings.models.available.{model}.download': ['flow:checksum-fail']}
   steps:
   - open: settings/models/available
@@ -203,7 +203,7 @@ stories:
   - expect: {present: settings.models.available.spare.download}
   - expect: {text: {target: settings.models, contains: The download failed.}}
 - id: models.flow.out-of-disk
-  title: 'Not enough free disk: the download fails with the engine''s words about space; nothing is installed; Capsule & storage still reads the disk correctly'
+  title: 'Not enough free disk: the download fails with the engine''s words, nothing is installed, and Capsule & storage still shows the disk'
   covers: {'settings.models.available.{model}.download': ['flow:out-of-disk']}
   steps:
   - open: settings/models/available
@@ -218,7 +218,7 @@ stories:
   - open: settings/storage
   - expect: {text: {target: settings.storage.disk, contains: GB free of}}
 - id: models.flow.not-enough-ram
-  title: A model that does not fit this computer's memory is labelled Not recommended with the reason, can still be downloaded, and after install its row does not pretend to be ready if the engine reports Degraded
+  title: A model that does not fit is labelled Not recommended and can still be downloaded; once installed it says Degraded when the engine does, not Ready
   covers: {'settings.models.available.{model}': ['flow:not-enough-ram']}
   steps:
   - open: settings/models/available
@@ -236,7 +236,7 @@ stories:
   - expect: {text: {target: settings.models.installed.large, contains: Degraded}}
   - expect: {text: {target: settings.models.installed.large, lacks: Ready}}
 - id: models.flow.unload-idle
-  title: Unload idle models after N minutes
+  title: 'Unload idle models: the row is off and says Not available yet'
   covers: {settings.models.unload-idle: ['flow:unload-idle']}
   tags: [not-available]
   steps:
@@ -249,7 +249,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: models.flow.switch-default
-  title: Choose which installed model Chat uses by default
+  title: 'Choose the default model for Chat: off on the model, which says why on hover, and off on Defaults'
   covers: {settings.models.default-chat: ['flow:switch-default']}
   tags: [not-available]
   steps:
@@ -264,7 +264,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: models.flow.remove
-  title: Remove asks first (says the file is deleted and can be downloaded again; focus on Cancel); Escape keeps the model; Confirm removes it and it is back under Available
+  title: Remove asks first and says that the model can be downloaded again; Escape keeps it; Confirm removes it, and it is back under Available
   covers: {'settings.models.installed.{model}.remove': ['flow:remove']}
   steps:
   - open: settings/models/installed
@@ -286,7 +286,7 @@ stories:
   - call: {name: models.remove, times: 1, with: {id: small}}
   - call: {name: models.catalogue, least: 2}
 - id: models.flow.delete-while-in-use-refused
-  title: 'Scripted: the engine refuses ("A chat is using this model."): the reason is on the row and the model stays'
+  title: 'The engine refuses to remove a model in use: its words are on the page and the model stays'
   covers: {'settings.models.installed.{model}.remove': ['flow:delete-while-in-use-refused']}
   steps:
   - fake: {fail: models.remove, with: A chat is using this model.}

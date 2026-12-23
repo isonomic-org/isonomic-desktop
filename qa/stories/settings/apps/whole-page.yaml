@@ -74,7 +74,7 @@ stories:
   - open: settings/apps
   - expect: {still: true}
 - id: apps.x.keyboard-only
-  title: 'Apps: every control reached and worked with the keyboard alone, in reading order, no trap'
+  title: 'Apps: every control reached with Tab, in reading order, no trap'
   covers: {settings.apps: [keyboard-only]}
   tags: [a11y]
   steps:
@@ -152,7 +152,7 @@ stories:
   - open: {route: settings/apps/app, of: com.isonomic.chat}
   - expect: {still: true}
 - id: apps.x.sub-app.keyboard-only
-  title: 'Apps: sub-page apps/app by keyboard; Back goes to its page'
+  title: 'Apps: sub-page apps/app: Tab reaches every control; Back goes to its page'
   covers: {settings.apps: [sub-app.keyboard-only]}
   tags: [a11y]
   steps:

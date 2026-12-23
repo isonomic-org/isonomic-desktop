@@ -4,7 +4,7 @@
 page: appearance
 stories:
 - id: appearance.flow.reset
-  title: 'Reset appearance: the dialog names what is reset; Confirm puts mode, accent, text size and motion back and leaves every other page''s settings alone'
+  title: 'Reset appearance: Confirm puts the mode back and leaves another page''s setting alone'
   covers: {settings.appearance.reset-dialog: ['flow:reset']}
   steps:
   - open: settings/appearance
@@ -24,7 +24,7 @@ stories:
   - store_lacks: [appearance.mode]
   - store: {notify.downloads: false}
 - id: appearance.flow.text-size-every-page
-  title: 'Each text size, then every one of the 19 pages: no clipped text, no overlapping rows'
+  title: 'The smallest and the largest text size on each of the 19 pages: no text is cut off and no control lies over another'
   covers: {settings.appearance.text-size: ['flow:text-size-every-page']}
   steps:
   - window: {text_size: 13}

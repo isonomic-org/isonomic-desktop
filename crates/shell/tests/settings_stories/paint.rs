@@ -351,15 +351,20 @@ fn stops_short(
 ) -> bool {
     let [x, y, w, h] = run.bounds.map(|side| side as f32 * SCALE);
     let em = run.size as f32 * SCALE;
-    // The next line of a wrapped text may be scrolled out of sight.
-    if right - (x + w) > em || bottom - (y + h) < em * 2. {
+    if right - (x + w) > em {
         return false;
     }
+    // Text wraps between words, and its next line may be out of sight.
+    let may_wrap = bottom - (y + h) < em * 2.;
     let own = run.text.trim();
     let mut found = false;
     for line in lines {
         for (at, _) in line.match_indices(own) {
-            let rest = line[at + own.len()..].trim_start();
+            let rest = &line[at + own.len()..];
+            if may_wrap && rest.starts_with(char::is_whitespace) {
+                return false;
+            }
+            let rest = rest.trim_start();
             let shown = |(run, _): &(Run, _)| rest.starts_with(run.text.trim());
             if rest.is_empty() || runs.iter().any(shown) {
                 return false;

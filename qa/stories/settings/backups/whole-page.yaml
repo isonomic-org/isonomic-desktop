@@ -74,7 +74,7 @@ stories:
   - open: settings/backups
   - expect: {still: true}
 - id: backups.x.keyboard-only
-  title: 'Backups: every control reached and worked with the keyboard alone, in reading order, no trap'
+  title: 'Backups: every control reached with Tab, in reading order, no trap'
   covers: {settings.backups: [keyboard-only]}
   tags: [a11y]
   steps:

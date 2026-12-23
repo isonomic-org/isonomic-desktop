@@ -13,6 +13,8 @@ use yaml_rust2::{Yaml, YamlLoader};
 /// The layer that runs here: headless, over stand-ins. The others run in
 /// the real app on a Mac.
 pub const HERE: &str = "l1";
+/// What a story can be tagged with.
+const TAGS: &[&str] = &["later", "not-available", "visual", "a11y"];
 const LAYERS: &[&str] = &["l1", "l2", "l3"];
 
 #[derive(Debug, Clone)]
@@ -45,6 +47,19 @@ pub struct Known {
     /// What the story's failure says while it is. Any other failure is a
     /// new one.
     pub fails: String,
+}
+
+/// `value` is a map of nothing but `known`: a word misspelt here would
+/// otherwise be left out in silence.
+pub fn only(value: &Value, what: &str, known: &[&str]) -> Result<(), String> {
+    let map = value.as_object().into_iter().flatten();
+    match map
+        .map(|(key, _)| key)
+        .find(|k| !known.contains(&k.as_str()))
+    {
+        Some(odd) => Err(format!("{what} has no {odd:?}; it has {known:?}")),
+        None => Ok(()),
+    }
 }
 
 pub fn root() -> PathBuf {
@@ -118,6 +133,21 @@ fn texts(value: &Value) -> Vec<String> {
         .collect()
 }
 
+/// What a fixture holds.
+const GIVEN: &[&str] = &[
+    "engine",
+    "account",
+    "apps",
+    "files",
+    "login",
+    "reports",
+    "shortcuts",
+    "store",
+    "system",
+    "updates",
+    "window",
+];
+
 const FIELDS: &[&str] = &[
     "id", "title", "covers", "layer", "fixture", "given", "tags", "blocked", "known", "steps",
     "backend",
@@ -141,6 +171,11 @@ fn story(value: &Value, page: &str, fixture: &str) -> Result<Story, String> {
     if steps.is_empty() && blocked.is_none() {
         return Err(format!("{id} has no steps and does not say why"));
     }
+    only(&value["given"], &format!("{id}: `given`"), GIVEN)?;
+    let tags = texts(&value["tags"]);
+    if let Some(odd) = tags.iter().find(|tag| !TAGS.contains(&tag.as_str())) {
+        return Err(format!("{id}: no tag {odd:?}"));
+    }
     let known = match &value["known"] {
         Value::Null => None,
         known => {
@@ -162,7 +197,7 @@ fn story(value: &Value, page: &str, fixture: &str) -> Result<Story, String> {
         layer,
         fixture: text(value, "fixture").unwrap_or(fixture.to_string()),
         given: value["given"].clone(),
-        tags: texts(&value["tags"]),
+        tags,
         blocked,
         known,
         steps,
@@ -209,6 +244,13 @@ fn entries() -> Vec<(String, &'static str)> {
         found.push((format!("{place}.about"), entry.about));
         found.push((place, entry.key));
     }
+    // The key a shortcut is held with, as the keyboard has it.
+    let command = if cfg!(target_os = "macos") {
+        "⌘"
+    } else {
+        "Ctrl"
+    };
+    found.push(("$command".into(), command));
     // `$soon-12` before `$soon-1`.
     found.sort_by_key(|(place, _)| std::cmp::Reverse(place.len()));
     found

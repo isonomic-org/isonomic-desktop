@@ -37,8 +37,8 @@ stories:
   - expect: {text: {target: settings.general.start-at-login, contains: Not available yet}}
   - expect: {disabled: settings.general.start-at-login}
 - id: general.open-on
-  title: 'General, settings.general.open-on: read the row'
-  covers: {settings.general.open-on: [rest, hover, disabled, open, each-value]}
+  title: 'General, settings.general.open-on: off, says "Not available yet"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.general.open-on: [hover, disabled]}
   tags: [not-available]
   steps:
   - open: settings/general
@@ -65,7 +65,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: general.language
-  title: 'General, settings.general.language: read the row (read only: English)'
+  title: 'General, settings.general.language: off'
   covers: {settings.general.language: [rest, disabled]}
   steps:
   - open: settings/general
@@ -80,8 +80,8 @@ stories:
   - wait: {until: idle}
   - expect: {absent: {role: Menu}, store_writes: 0}
 - id: general.files-folder
-  title: 'General, settings.general.files-folder: read the folder shown'
-  covers: {settings.general.files-folder: [loading, known, unknown]}
+  title: 'General, settings.general.files-folder: off, says "Not available yet"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.general.files-folder: [unknown]}
   tags: [not-available]
   steps:
   - open: settings/general
@@ -112,7 +112,7 @@ stories:
   covers: {settings.general.files-folder.change: [rest, hover, pressed, focused, disabled]}
   blocked: 'Not built: a folder for the files that apps save waits for the engine to keep it.'
 - id: general.apps-kept-loaded
-  title: 'General, settings.general.apps-kept-loaded: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'General, settings.general.apps-kept-loaded: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.general.apps-kept-loaded: [drawn]}
   tags: [later]
   steps:
@@ -128,7 +128,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: general.time-format
-  title: 'General, settings.general.time-format: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'General, settings.general.time-format: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.general.time-format: [drawn]}
   tags: [later]
   steps:
@@ -144,7 +144,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: general.first-day-of-week
-  title: 'General, settings.general.first-day-of-week: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'General, settings.general.first-day-of-week: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.general.first-day-of-week: [drawn]}
   tags: [later]
   steps:
@@ -160,7 +160,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: general.keep-awake
-  title: 'General, settings.general.keep-awake: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'General, settings.general.keep-awake: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.general.keep-awake: [drawn]}
   tags: [later]
   steps:
@@ -176,7 +176,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: general.flow.start-at-login-refused
-  title: 'The system refuses the login item: the switch goes back to off and the row says why'
+  title: 'The system refuses the login item: the switch goes back to off and the page says why'
   covers: {settings.general.start-at-login: ['flow:start-at-login-refused']}
   given: {login: {'on': false, refuses: The system did not allow it.}}
   steps:

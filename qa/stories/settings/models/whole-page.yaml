@@ -84,7 +84,7 @@ stories:
   - open: settings/models
   - expect: {still: true}
 - id: models.x.keyboard-only
-  title: 'Models: every control reached and worked with the keyboard alone, in reading order, no trap'
+  title: 'Models: every control reached with Tab, in reading order, no trap'
   covers: {settings.models: [keyboard-only]}
   tags: [a11y]
   steps:

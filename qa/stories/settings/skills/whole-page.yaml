@@ -74,7 +74,7 @@ stories:
   - open: settings/skills
   - expect: {still: true}
 - id: skills.x.keyboard-only
-  title: 'Skills: every control reached and worked with the keyboard alone, in reading order, no trap'
+  title: 'Skills: every control reached with Tab, in reading order, no trap'
   covers: {settings.skills: [keyboard-only]}
   tags: [a11y]
   steps:

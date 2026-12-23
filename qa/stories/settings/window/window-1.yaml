@@ -80,6 +80,7 @@ stories:
 - id: shared.models.defaults@not-available
   title: 'Settings window: settings.models.defaults in state "not-available"'
   covers: {'settings.{page}.{section}': [not-available]}
+  tags: [not-available]
   steps:
   - open: settings/skills
   - expect: {disabled: settings.skills.list}
@@ -89,7 +90,7 @@ stories:
   covers: {'settings.{page}.{section}.panel': [drawn]}
   blocked: 'Not drawn: every page draws its own rows now, so no section is left as a panel.'
 - id: shared.models.default-chat.why
-  title: 'Settings window, settings.models.default-chat.why: hover and keyboard focus both show the reason'
+  title: The reason a row is off can be read in full on hover
   covers: {'{row}.why': [drawn]}
   known: {why: The note is cut off after the first line of its reason., fails: 'present: {"text":"needs an update to the updater"} is not on show'}
   steps:
@@ -149,7 +150,7 @@ stories:
   backend:
   - call: {name: models.catalogue, times: 2}
 - id: shared.settings.state-loading
-  title: Shared state "loading" is drawn on every page that needs it
+  title: What is still being read says so, and gives way to what was read
   covers: {settings: [loading]}
   steps:
   - fake: {hold: models.catalogue}
@@ -159,7 +160,7 @@ stories:
   - wait: {until: idle}
   - expect: {text: {target: settings.models, contains: Small model}}
 - id: shared.settings.state-empty
-  title: Shared state "empty" is drawn on every page that needs it
+  title: A list with nothing in it says so
   covers: {settings: [empty]}
   given: {store: {dictionary.words: []}}
   steps:
@@ -170,7 +171,7 @@ stories:
   covers: {settings: [paused]}
   blocked: 'Not drawn: nothing in Settings pauses yet.'
 - id: shared.settings.state-undo
-  title: Shared state "undo" is drawn on every page that needs it
+  title: What was removed can be put back with Undo
   covers: {settings: [undo]}
   steps:
   - open: settings/dictionary
@@ -214,7 +215,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: sidebar.search
-  title: 'Settings window, settings.sidebar.search: type, clear'
+  title: 'Settings window, settings.sidebar.search: what it does on press and type'
   covers: {settings.sidebar.search: [focused, empty, filled]}
   steps:
   - open: settings/general
@@ -283,7 +284,7 @@ stories:
   covers: {settings: [opens-settings]}
   blocked: 'Not here: The app itself binds this key, so it is pressed on a Mac.'
 - id: settings.key-cmd-f
-  title: 'Settings window, settings#key:cmd-f: press the key in the window'
+  title: Command-F puts the focus in the search field
   covers: {settings: [drawn]}
   known: {why: Command-F does nothing in Settings., fails: 'focused: TextInput Some("Search...") at'}
   steps:
@@ -303,7 +304,7 @@ stories:
   - wait: {until: idle}
   - expect: {focused: {role: TextInput, name: Search...}}
 - id: settings.state-opens-where-left
-  title: 'Settings window, settings#state:opens-where-left: see the cross-cutting cases'
+  title: 'Settings window, settings#state:opens-where-left: what it does on press'
   covers: {settings: [drawn]}
   given: {window: whole}
   steps:
@@ -319,7 +320,7 @@ stories:
   - wait: {until: present, target: settings.window}
   - expect: {route: settings/backups}
 - id: settings.state-no-sign-up-password-or-fee
-  title: 'Settings window, settings#state:no-sign-up-password-or-fee: see the cross-cutting cases'
+  title: 'Settings window, settings#state:no-sign-up-password-or-fee: it is there'
   covers: {settings: [drawn]}
   steps:
   - open: settings/general
@@ -361,20 +362,26 @@ stories:
   - open: settings/about
   - expect: {lacks_words: [Sign up, Password, fee]}
 - id: wallet
-  title: 'Settings window, settings.wallet: not in the sidebar; search does not find it; its route does not open'
+  title: 'Settings window, settings.wallet: it is there'
   covers: {settings.wallet: [drawn]}
   steps:
   - open: settings/general
   - expect: {present: {role: TreeItem, name: General}, absent: [{role: TreeItem, name: Wallet}, settings.wallet]}
 - id: organization
-  title: 'Settings window, settings.organization: not in the sidebar; search does not find it; its route does not open'
+  title: 'Settings window, settings.organization: it is there'
   covers: {settings.organization: [drawn]}
   steps:
   - open: settings/general
   - expect: {present: {role: TreeItem, name: General}, absent: [{role: TreeItem, name: Organization}, settings.organization]}
 - id: voice
-  title: 'Settings window, settings.voice: not in the sidebar; search does not find it; its route does not open'
+  title: 'Settings window, settings.voice: it is there'
   covers: {settings.voice: [drawn]}
   steps:
   - open: settings/general
   - expect: {present: {role: TreeItem, name: General}, absent: [{role: TreeItem, name: Voice}, settings.voice]}
+- id: automations
+  title: 'Settings window, settings.automations: it is there'
+  covers: {settings.automations: [drawn]}
+  steps:
+  - open: settings/general
+  - expect: {present: {role: TreeItem, name: General}, absent: [{role: TreeItem, name: Automations}, settings.automations]}

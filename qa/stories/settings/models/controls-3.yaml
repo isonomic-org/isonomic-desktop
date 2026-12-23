@@ -44,7 +44,7 @@ stories:
   backend:
   - call: {name: models.provider_add, times: 0}
 - id: models.add-provider-dialog.confirm
-  title: 'Models, settings.models.add-provider-dialog.confirm: press Test and add; press twice quickly'
+  title: 'Models, settings.models.add-provider-dialog.confirm: what it does on hover, press and type'
   covers: {settings.models.add-provider-dialog.confirm: [rest, hover, pressed]}
   steps:
   - open: settings/models/providers
@@ -124,8 +124,8 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: models.default-chat
-  title: 'Models, settings.models.default-chat: read the row'
-  covers: {settings.models.default-chat: [rest, hover, disabled, open, each-value]}
+  title: 'Models, settings.models.default-chat: off, says "Not available yet"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.models.default-chat: [hover, disabled]}
   tags: [not-available]
   steps:
   - open: settings/models
@@ -152,8 +152,8 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: models.only-this-device
-  title: 'Models, settings.models.only-this-device: read the row'
-  covers: {settings.models.only-this-device: [rest, hover, pressed, disabled, 'on', 'off']}
+  title: 'Models, settings.models.only-this-device: off, says "Not available yet"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.models.only-this-device: [hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/models
@@ -180,8 +180,8 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: models.unload-idle
-  title: 'Models, settings.models.unload-idle: read the row'
-  covers: {settings.models.unload-idle: [rest, hover, disabled, open, each-value]}
+  title: 'Models, settings.models.unload-idle: off, says "Not available yet"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.models.unload-idle: [hover, disabled]}
   tags: [not-available]
   steps:
   - open: settings/models
@@ -208,7 +208,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: models.hardware
-  title: 'Models, settings.models.hardware: read chip, memory, graphics'
+  title: 'Models, settings.models.hardware: what it says'
   covers: {settings.models.hardware: [known]}
   steps:
   - open: settings/models
@@ -218,8 +218,8 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: models.folder
-  title: 'Models, settings.models.folder: read the row'
-  covers: {settings.models.folder: [loading, known, unknown]}
+  title: 'Models, settings.models.folder: off, says "Not available yet"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.models.folder: [unknown]}
   tags: [not-available]
   steps:
   - open: settings/models
@@ -246,7 +246,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: models.works-but-slow
-  title: 'Models, settings.models.works-but-slow: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Models, settings.models.works-but-slow: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.models.works-but-slow: [drawn]}
   tags: [later]
   steps:
@@ -262,7 +262,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: models.import-model-file
-  title: 'Models, settings.models.import-model-file: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Models, settings.models.import-model-file: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.models.import-model-file: [drawn]}
   tags: [later]
   steps:
@@ -278,7 +278,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: models.inference-api
-  title: 'Models, settings.models.inference-api: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Models, settings.models.inference-api: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.models.inference-api: [drawn]}
   tags: [later]
   steps:
@@ -294,7 +294,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: models.defaults-per-task
-  title: 'Models, settings.models.defaults-per-task: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Models, settings.models.defaults-per-task: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.models.defaults-per-task: [drawn]}
   tags: [later]
   steps:
@@ -310,7 +310,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: models.keep-loaded
-  title: 'Models, settings.models.keep-loaded: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Models, settings.models.keep-loaded: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.models.keep-loaded: [drawn]}
   tags: [later]
   steps:
@@ -326,7 +326,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: models.disk-space
-  title: 'Models, settings.models.disk-space: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Models, settings.models.disk-space: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.models.disk-space: [drawn]}
   tags: [later]
   steps:

@@ -70,7 +70,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: account.sign-in.email
-  title: 'Account, settings.account.sign-in.email: read the button (off in this build); with the scripted port: press'
+  title: 'Account, settings.account.sign-in.email: what it does on hover, press, Enter, Space and Escape'
   covers: {settings.account.sign-in.email: [rest, hover, pressed, focused]}
   given: {account: {signed_in: null}}
   steps:
@@ -97,6 +97,7 @@ stories:
 - id: account.sign-in.email@not-available
   title: 'Account: settings.account.sign-in.email in state "not-available"'
   covers: {settings.account.sign-in.email: [not-available]}
+  tags: [not-available]
   steps:
   - open: settings/account
   - expect: {present: settings.account.sign-in.email, disabled: settings.account.sign-in.email, text: {target: settings.account.sign-in.email, contains: Continue with email}}
@@ -105,7 +106,7 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.account.email-dialog}
 - id: account.sign-in.wallet
-  title: 'Account, settings.account.sign-in.wallet: same as email'
+  title: 'Account, settings.account.sign-in.wallet: what it does on hover, press, Enter, Space and Escape'
   covers: {settings.account.sign-in.wallet: [rest, hover, pressed, focused]}
   given: {account: {signed_in: null, wallet: [waiting, waiting, waiting, waiting, waiting, waiting, waiting, waiting, waiting]}}
   steps:
@@ -132,6 +133,7 @@ stories:
 - id: account.sign-in.wallet@not-available
   title: 'Account: settings.account.sign-in.wallet in state "not-available"'
   covers: {settings.account.sign-in.wallet: [not-available]}
+  tags: [not-available]
   steps:
   - open: settings/account
   - expect: {present: settings.account.sign-in.wallet, disabled: settings.account.sign-in.wallet, text: {target: settings.account.sign-in.wallet, contains: Connect a wallet}}
@@ -150,7 +152,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: account.display-name
-  title: 'Account, settings.account.display-name: type a name, clear it, type 200 characters'
+  title: 'Account, settings.account.display-name: what it does on press and type; kept when the window opens again'
   covers: {settings.account.display-name: [rest, focused, empty, filled]}
   steps:
   - open: settings/account
@@ -173,7 +175,7 @@ stories:
   - store: {account.display_name: ''}
   - engine_calls: reads
 - id: account.local-id
-  title: 'Account, settings.account.local-id: read for no engine, loading, known, failed'
+  title: 'Account, settings.account.local-id: what it says'
   covers: {settings.account.local-id: [known]}
   steps:
   - open: settings/account
@@ -235,7 +237,7 @@ stories:
   - expect: {disabled: settings.account.recovery-kit}
   - expect: {text: {target: settings.account.recovery-kit, contains: Not available yet}}
 - id: account.recovery-kit.status
-  title: 'Account, settings.account.recovery-kit.status: read each status'
+  title: 'Account, settings.account.recovery-kit.status: what it says'
   covers: {settings.account.recovery-kit.status: [known]}
   steps:
   - open: settings/account
@@ -278,7 +280,7 @@ stories:
   - expect: {text: {target: settings.account.recovery-kit.status, contains: Not saved}}
   - expect: {text: {target: settings.account, contains: 'Shown Dec 3, 2026; not yet confirmed as saved'}}
 - id: account.recovery-kit.save
-  title: 'Account, settings.account.recovery-kit.save: press, read the words, save the file, tick, Done'
+  title: 'Account, settings.account.recovery-kit.save: what it does on hover, press, Enter and Space'
   covers: {settings.account.recovery-kit.save: [rest, hover, pressed, focused]}
   steps:
   - open: settings/account
@@ -306,7 +308,7 @@ stories:
   - wait: {until: idle}
   - wait: {until: present, target: settings.account.kit-dialog.words}
 - id: account.recovery-kit.restore
-  title: 'Account, settings.account.recovery-kit.restore: press, choose the kit file, type the words'
+  title: 'Account, settings.account.recovery-kit.restore: what it does on hover, press, Enter, Space and Escape'
   covers: {settings.account.recovery-kit.restore: [rest, hover, pressed, focused]}
   steps:
   - open: settings/account
@@ -340,8 +342,8 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: account.erase-identity
-  title: 'Account, settings.account.erase-identity: read the row and its reason'
-  covers: {settings.account.erase-identity: [rest, hover, pressed, disabled]}
+  title: 'Account, settings.account.erase-identity: off, says "Not available yet"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.account.erase-identity: [hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/account

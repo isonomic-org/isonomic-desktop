@@ -27,7 +27,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: advanced.local-tool-server
-  title: 'Advanced, settings.advanced.local-tool-server: press'
+  title: 'Advanced, settings.advanced.local-tool-server: what it does on hover, press, Enter and Space'
   covers: {settings.advanced.local-tool-server: [rest, hover, pressed, focused]}
   steps:
   - open: settings/advanced
@@ -73,7 +73,7 @@ stories:
   - open: settings/advanced
   - expect: {text: {target: settings.advanced.network, contains: [No network yet, Never]}}
 - id: advanced.reset
-  title: 'Advanced, settings.advanced.reset: press Reset all settings'
+  title: 'Advanced, settings.advanced.reset: what it does on hover, press, Enter and Space'
   covers: {settings.advanced.reset: [rest, hover, pressed, focused]}
   steps:
   - open: settings/advanced
@@ -153,7 +153,7 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.advanced.reset-dialog, store_lacks: [appearance.mode, notify.sound, general.confirm_quit, privacy.analytics]}
 - id: advanced.local-api
-  title: 'Advanced, settings.advanced.local-api: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Advanced, settings.advanced.local-api: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.advanced.local-api: [drawn]}
   tags: [later]
   steps:
@@ -169,7 +169,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: advanced.catalog-updates
-  title: 'Advanced, settings.advanced.catalog-updates: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Advanced, settings.advanced.catalog-updates: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.advanced.catalog-updates: [drawn]}
   tags: [later]
   steps:
@@ -185,7 +185,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: advanced.own-chain-endpoints
-  title: 'Advanced, settings.advanced.own-chain-endpoints: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Advanced, settings.advanced.own-chain-endpoints: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.advanced.own-chain-endpoints: [drawn]}
   tags: [later]
   steps:
@@ -201,7 +201,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: advanced.proxy
-  title: 'Advanced, settings.advanced.proxy: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Advanced, settings.advanced.proxy: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.advanced.proxy: [drawn]}
   tags: [later]
   steps:
@@ -217,7 +217,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: advanced.model-tuning
-  title: 'Advanced, settings.advanced.model-tuning: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Advanced, settings.advanced.model-tuning: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.advanced.model-tuning: [drawn]}
   tags: [later]
   steps:
@@ -233,7 +233,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: advanced.flow.reset-all
-  title: 'Reset all settings: Confirm puts every window setting back to its default (appearance, notifications, general, privacy choices); models, connections, the account and the Capsule are untouched'
+  title: 'Reset all settings: Confirm puts appearance, notifications, general and privacy choices back to their defaults, keeps the words of the dictionary and asks the engine for nothing'
   covers: {settings.advanced.reset-dialog: ['flow:reset-all']}
   given: {store: {appearance.mode: dark, notify.sound: false, general.confirm_quit: true, privacy.analytics: true}}
   steps:

@@ -17,7 +17,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: dictionary.count
-  title: 'Dictionary, settings.dictionary.count: read the count at 0, 20, the limit and over it'
+  title: 'Dictionary, settings.dictionary.count: what it says'
   covers: {settings.dictionary.count: [known]}
   steps:
   - open: settings/dictionary
@@ -34,7 +34,7 @@ stories:
   - open: settings/dictionary
   - expect: {text: {target: settings.dictionary.count, contains: ['201', '200']}}
 - id: dictionary.add
-  title: 'Dictionary, settings.dictionary.add: press Add a word, fill word and how it sounds, Save'
+  title: 'Dictionary, settings.dictionary.add: what it does on hover, press, Enter and Space'
   covers: {settings.dictionary.add: [rest, hover, pressed, focused]}
   steps:
   - open: settings/dictionary
@@ -58,7 +58,7 @@ stories:
   - wait: {until: idle}
   - wait: {until: present, target: settings.dictionary.entry-dialog}
 - id: dictionary.paste
-  title: 'Dictionary, settings.dictionary.paste: press Paste a list, paste lines, review, Add'
+  title: 'Dictionary, settings.dictionary.paste: what it does on hover, press, Enter and Space'
   covers: {settings.dictionary.paste: [rest, hover, pressed, focused]}
   steps:
   - open: settings/dictionary
@@ -82,7 +82,7 @@ stories:
   - wait: {until: idle}
   - wait: {until: present, target: settings.dictionary.paste-dialog}
 - id: dictionary.undo
-  title: 'Dictionary, settings.dictionary.undo: remove a word, press Undo; remove, change something else'
+  title: 'Dictionary, settings.dictionary.undo: what it does on hover, press, Enter and Space'
   covers: {settings.dictionary.undo: [rest, hover, pressed, focused]}
   steps:
   - open: settings/dictionary
@@ -114,7 +114,7 @@ stories:
   - expect: {absent: settings.dictionary.undo}
   - expect: {text: {target: settings.dictionary, contains: Isonomic}}
 - id: dictionary.list
-  title: 'Dictionary, settings.dictionary.list: seed none, twenty, at the limit; search to none'
+  title: 'Dictionary, settings.dictionary.list: what it says'
   covers: {settings.dictionary.list: [many]}
   steps:
   - open: settings/dictionary
@@ -134,7 +134,7 @@ stories:
   - expect: {text: {target: settings.dictionary.list, contains: No match}}
   - expect: {absent: settings.dictionary.word-0}
 - id: dictionary.search
-  title: 'Dictionary, settings.dictionary.search: type, clear'
+  title: 'Dictionary, settings.dictionary.search: what it does on press and type'
   covers: {settings.dictionary.search: [focused, empty, filled]}
   steps:
   - open: settings/dictionary
@@ -166,7 +166,7 @@ stories:
   - open: settings/dictionary
   - expect: {present: [settings.dictionary.word-0, settings.dictionary.word-1], absent: settings.dictionary.word-2, order: [{text: Isonomic}, {text: Capsule}]}
 - id: dictionary.word-0.edit
-  title: 'Dictionary, settings.dictionary.word-0.edit: press Edit, change, Save'
+  title: 'Dictionary, settings.dictionary.word-0.edit: what it does on hover, press, Enter and Space'
   covers: {'settings.dictionary.word-{word}.edit': [rest, hover, pressed, focused]}
   steps:
   - open: settings/dictionary
@@ -193,7 +193,7 @@ stories:
   - wait: {until: present, target: settings.dictionary.entry-dialog}
   - expect: {value: {target: {role: TextInput, name: Word}, equals: Isonomic}}
 - id: dictionary.word-0.remove
-  title: 'Dictionary, settings.dictionary.word-0.remove: press Remove'
+  title: 'Dictionary, settings.dictionary.word-0.remove: what it does on hover and press'
   covers: {'settings.dictionary.word-{word}.remove': [rest, hover, pressed]}
   steps:
   - open: settings/dictionary

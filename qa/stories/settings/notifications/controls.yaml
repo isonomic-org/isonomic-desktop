@@ -33,7 +33,7 @@ stories:
   covers: {settings.notifications.system-off.open: [rest, hover, pressed, focused, disabled]}
   blocked: 'Not built: Isonomic sends no notifications yet, so there is no system setting to compare with.'
 - id: notifications.not-sent-yet
-  title: 'Notifications, settings.notifications.not-sent-yet: read the banner'
+  title: 'Notifications, settings.notifications.not-sent-yet: what it says'
   covers: {settings.notifications.not-sent-yet: [drawn]}
   steps:
   - open: settings/notifications
@@ -179,7 +179,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: notifications.app.chat
-  title: 'Notifications, settings.notifications.app.chat: toggle per app on the rail'
+  title: 'Notifications, settings.notifications.app.chat: what it does on press and Space; kept when the window opens again'
   covers: {'settings.notifications.app.{app}': [rest, pressed, focused, 'on', 'off']}
   steps:
   - open: settings/notifications
@@ -263,7 +263,7 @@ stories:
   - store: {notify.show_content: false}
   - engine_calls: reads
 - id: notifications.automation-results
-  title: 'Notifications, settings.notifications.automation-results: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Notifications, settings.notifications.automation-results: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.notifications.automation-results: [drawn]}
   tags: [later]
   steps:
@@ -279,7 +279,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: notifications.device-paired
-  title: 'Notifications, settings.notifications.device-paired: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Notifications, settings.notifications.device-paired: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.notifications.device-paired: [drawn]}
   tags: [later]
   steps:

@@ -57,7 +57,7 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.storage.unused-models.small}
 - id: storage.old-chats
-  title: 'Capsule & storage, settings.storage.old-chats: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Capsule & storage, settings.storage.old-chats: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.storage.old-chats: [drawn]}
   tags: [later]
   steps:
@@ -73,7 +73,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: storage.old-logs
-  title: 'Capsule & storage, settings.storage.old-logs: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Capsule & storage, settings.storage.old-logs: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.storage.old-logs: [drawn]}
   tags: [later]
   steps:
@@ -89,7 +89,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: storage.keep-logs-for
-  title: 'Capsule & storage, settings.storage.keep-logs-for: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Capsule & storage, settings.storage.keep-logs-for: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.storage.keep-logs-for: [drawn]}
   tags: [later]
   steps:
@@ -105,7 +105,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: storage.export-everything
-  title: 'Capsule & storage, settings.storage.export-everything: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Capsule & storage, settings.storage.export-everything: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.storage.export-everything: [drawn]}
   tags: [later]
   steps:
@@ -121,7 +121,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: storage.flow.delete-all
-  title: 'Delete all data (scripted engine that says it can): the dialog needs the word DELETE; a wrong word keeps Confirm off; Confirm deletes and the done banner shows'
+  title: 'Delete all data, on an engine that can: a wrong word keeps the button off, DELETE turns it on, and the page says when it is done'
   covers: {settings.storage.delete-all-dialog: ['flow:delete-all']}
   given: {engine: {can_delete_all_data: true}}
   steps:
@@ -141,7 +141,7 @@ stories:
   backend:
   - call: {name: system.delete_all_data, times: 1}
 - id: storage.flow.delete-all-today
-  title: 'Today no engine can delete everything: the row is off and says why; nothing is deleted'
+  title: 'Delete all data, on an engine that cannot: the row is off and opens nothing'
   covers: {settings.storage.delete-all: ['flow:delete-all-today']}
   tags: [not-available]
   steps:

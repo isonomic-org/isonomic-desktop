@@ -83,7 +83,7 @@ stories:
   - act: {click: settings.devices.computers.two.remove}
   - expect: {still: true}
 - id: devices.x.keyboard-only
-  title: 'Devices & sync: every control reached and worked with the keyboard alone, in reading order, no trap'
+  title: 'Devices & sync: every control reached with Tab, in reading order, no trap'
   covers: {settings.devices: [keyboard-only]}
   tags: [a11y]
   steps:

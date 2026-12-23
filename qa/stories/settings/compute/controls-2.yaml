@@ -3,6 +3,30 @@
 
 page: compute
 stories:
+- id: compute.waiting-rows
+  title: What waits on live figures is off on Hardware, each row with its reason
+  covers: {settings.compute.gpu: [disabled], settings.compute.sandboxes: [disabled], settings.compute.inspector.gpu: [disabled], settings.compute.inspector.requests: [disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/compute/hardware
+  - expect: {present: settings.compute.gpu, disabled: settings.compute.gpu}
+  - expect: {text: {target: settings.compute.gpu, contains: Not available yet}}
+  - act: {click: settings.compute.gpu}
+  - wait: {until: idle}
+  - expect: {present: settings.compute.sandboxes, disabled: settings.compute.sandboxes}
+  - expect: {text: {target: settings.compute.sandboxes, contains: Not available yet}}
+  - act: {click: settings.compute.sandboxes}
+  - wait: {until: idle}
+  - expect: {present: settings.compute.inspector.gpu, disabled: settings.compute.inspector.gpu}
+  - expect: {text: {target: settings.compute.inspector.gpu, contains: Not available yet}}
+  - act: {click: settings.compute.inspector.gpu}
+  - wait: {until: idle}
+  - expect: {present: settings.compute.inspector.requests, disabled: settings.compute.inspector.requests}
+  - expect: {text: {target: settings.compute.inspector.requests, contains: Not available yet}}
+  - act: {click: settings.compute.inspector.requests}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
 - id: compute.list.waiting-rows
   title: What waits on live figures is off on List, each row with its reason
   covers: {settings.compute.list.gpu: [disabled], settings.compute.list.meters: [disabled], settings.compute.list.sandboxes: [disabled]}

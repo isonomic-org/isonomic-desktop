@@ -74,7 +74,7 @@ stories:
   - open: settings/storage
   - expect: {still: true}
 - id: storage.x.keyboard-only
-  title: 'Capsule & storage: every control reached and worked with the keyboard alone, in reading order, no trap'
+  title: 'Capsule & storage: every control reached with Tab, in reading order, no trap'
   covers: {settings.storage: [keyboard-only]}
   tags: [a11y]
   steps:
@@ -182,7 +182,7 @@ stories:
   - act: {click: settings.storage.unused-models.small.remove}
   - expect: {still: true}
 - id: storage.x.sub-unused-models.keyboard-only
-  title: 'Capsule & storage: sub-page storage/unused-models by keyboard; Back goes to its page'
+  title: 'Capsule & storage: sub-page storage/unused-models: Tab reaches every control; Back goes to its page'
   covers: {settings.storage: [sub-unused-models.keyboard-only]}
   tags: [a11y]
   steps:

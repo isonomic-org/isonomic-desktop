@@ -28,7 +28,7 @@ stories:
   - store_writes: 0
 - id: backups.automatic
   title: 'Backups, settings.backups.automatic: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.backups.automatic: [rest, hover, pressed, disabled, 'on', 'off']}
+  covers: {settings.backups.automatic: [hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/backups
@@ -60,7 +60,7 @@ stories:
   - store_writes: 0
 - id: backups.how-often
   title: 'Backups, settings.backups.how-often: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.backups.how-often: [rest, hover, disabled, open, each-value]}
+  covers: {settings.backups.how-often: [hover, disabled]}
   tags: [not-available]
   steps:
   - open: settings/backups
@@ -88,7 +88,7 @@ stories:
   - store_writes: 0
 - id: backups.destination
   title: 'Backups, settings.backups.destination: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.backups.destination: [rest, hover, pressed, disabled]}
+  covers: {settings.backups.destination: [hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/backups
@@ -158,7 +158,7 @@ stories:
   - expect: {route: settings/account}
 - id: backups.status
   title: 'Backups, settings.backups.status: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.backups.status: [loading, known, unknown]}
+  covers: {settings.backups.status: [unknown]}
   tags: [not-available]
   steps:
   - open: settings/backups
@@ -190,7 +190,7 @@ stories:
   - store_writes: 0
 - id: backups.now
   title: 'Backups, settings.backups.now: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.backups.now: [rest, hover, pressed, disabled]}
+  covers: {settings.backups.now: [hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/backups
@@ -218,7 +218,7 @@ stories:
   - store_writes: 0
 - id: backups.snapshots
   title: 'Backups, settings.backups.snapshots: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.backups.snapshots: [empty, one, many, loading, error]}
+  covers: {settings.backups.snapshots: [disabled]}
   tags: [not-available]
   steps:
   - open: settings/backups
@@ -246,7 +246,7 @@ stories:
   - store_writes: 0
 - id: backups.restore
   title: 'Backups, settings.backups.restore: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.backups.restore: [rest, hover, pressed, disabled]}
+  covers: {settings.backups.restore: [hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/backups
@@ -293,7 +293,7 @@ stories:
   covers: {settings.backups.restore-dialog: [last-step-names-what-is-replaced]}
   blocked: 'Not built: the engine has no backup calls yet.'
 - id: backups.move-to-another-computer
-  title: 'Backups, settings.backups.move-to-another-computer: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Backups, settings.backups.move-to-another-computer: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.backups.move-to-another-computer: [drawn]}
   tags: [later]
   steps:
@@ -309,7 +309,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: backups.vault
-  title: 'Backups, settings.backups.vault: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Backups, settings.backups.vault: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.backups.vault: [drawn]}
   tags: [later]
   steps:

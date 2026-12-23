@@ -74,7 +74,7 @@ stories:
   covers: {settings.account.erase-dialog: [open, cancel, word-wrong, word-right, confirm]}
   blocked: 'Not built: the engine cannot erase an identity yet.'
 - id: account.make-new-kit
-  title: 'Account, settings.account.make-new-kit: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Account, settings.account.make-new-kit: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.account.make-new-kit: [drawn]}
   tags: [later]
   steps:
@@ -90,7 +90,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: account.sign-in-with-isonomic
-  title: 'Account, settings.account.sign-in-with-isonomic: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Account, settings.account.sign-in-with-isonomic: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.account.sign-in-with-isonomic: [drawn]}
   given: {account: {signed_in: email}}
   tags: [later]
@@ -107,7 +107,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: account.guardians
-  title: 'Account, settings.account.guardians: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Account, settings.account.guardians: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.account.guardians: [drawn]}
   given: {account: {signed_in: email}}
   tags: [later]
@@ -124,7 +124,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: account.verified-status
-  title: 'Account, settings.account.verified-status: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Account, settings.account.verified-status: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.account.verified-status: [drawn]}
   given: {account: {signed_in: email}}
   tags: [later]
@@ -209,7 +209,7 @@ stories:
   backend:
   - call: {name: identity.kit_restore, times: 1}
 - id: account.flow.email-sign-in-scripted
-  title: 'Scripted account port: email address (invalid refused), code sent, wrong code, expired code, resend wait, right code: signed in; rows show address, kind, chain status "Not on the chain yet"'
+  title: 'Sign in with an email address: an invalid address is refused, then a wrong code and an expired one; the right code signs in, and the page shows the address, the kind and "Not on the chain yet"'
   covers: {settings.account.email-dialog: ['flow:email-sign-in-scripted']}
   given: {account: {signed_in: null}}
   steps:
@@ -251,7 +251,7 @@ stories:
   - call: {name: account.email_begin, times: 1}
   - call: {name: account.email_verify, times: 3}
 - id: account.flow.wallet-sign-in-scripted
-  title: 'Scripted account port: wallet connect waiting, declined, no answer, refused, done'
+  title: 'Sign in with a wallet: waiting, declined, no answer, and connected on the third try'
   covers: {settings.account.wallet-dialog: ['flow:wallet-sign-in-scripted']}
   given: {account: {signed_in: null, wallet: [waiting, declined, no-answer]}}
   steps:
@@ -270,7 +270,7 @@ stories:
   backend:
   - call: {name: account.wallet_begin, times: 3}
 - id: account.flow.sign-out-scripted
-  title: 'Sign out: keep data or delete data; with no saved kit the guard stops it and offers Save recovery kit'
+  title: Sign out with no saved kit is stopped and offers Save recovery kit; once the kit is saved, signing out with the data deleted goes through
   covers: {settings.account.sign-out-dialog: ['flow:sign-out-scripted']}
   given: {account: {signed_in: email}}
   steps:
@@ -322,7 +322,7 @@ stories:
   title: Everything that closing the account does can be read in full before it is confirmed
   covers: {settings.account.close-dialog: [open]}
   given: {account: {signed_in: email}}
-  known: {why: What closing the account does is cut off at the end of its first line., fails: 'no_cut_text: 4: '}
+  known: {why: What closing the account does is cut off at the end of its first line., fails: 'no_cut_text: 4: "The email address is deleted from the sign-in service and no "; "The address and the dates its keys changed stay on the chai"; "Data on this computer is not touched unless you choose to d"; "For a wallet account: the wallet keeps its address. Closing e"'}
   steps:
   - open: settings/account
   - act: {click: settings.account.close}

@@ -15,7 +15,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: privacy.reports-kept.r1.show
-  title: 'Privacy & permissions, settings.privacy.reports-kept.r1.show: press Show'
+  title: 'Privacy & permissions, settings.privacy.reports-kept.r1.show: what it does on hover, press, Enter and Space'
   covers: {'settings.privacy.reports-kept.{report}.show': [rest, hover, pressed, focused]}
   steps:
   - open: settings/privacy/reports
@@ -39,7 +39,7 @@ stories:
   - wait: {until: idle}
   - wait: {until: present, target: settings.privacy.reports-kept.report}
 - id: privacy.reports-kept.r1.delete
-  title: 'Privacy & permissions, settings.privacy.reports-kept.r1.delete: press Delete'
+  title: 'Privacy & permissions, settings.privacy.reports-kept.r1.delete: what it does on hover and press'
   covers: {'settings.privacy.reports-kept.{report}.delete': [rest, hover, pressed]}
   steps:
   - open: settings/privacy/reports
@@ -49,8 +49,8 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.privacy.reports-kept.0001796000000000-panic.show, present: settings.privacy.reports-kept.list.empty}
 - id: privacy.reports-kept.report
-  title: 'Privacy & permissions, settings.privacy.reports-kept.report: open, Escape, Cancel'
-  covers: {settings.privacy.reports-kept.report: [open, cancel, escape]}
+  title: 'Privacy & permissions, settings.privacy.reports-kept.report: open, Escape, close'
+  covers: {settings.privacy.reports-kept.report: [open, escape]}
   steps:
   - open: settings/privacy/reports
   - act: {click: settings.privacy.reports-kept.0001796000000000-panic.show}
@@ -110,7 +110,7 @@ stories:
   - open: settings/privacy/analytics-sent
   - expect: {text: {target: settings.privacy.analytics-sent.list.empty, contains: [Nothing is sent, Isonomic sends no usage data.]}}
 - id: privacy.screen-and-sound
-  title: 'Privacy & permissions, settings.privacy.screen-and-sound: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Privacy & permissions, settings.privacy.screen-and-sound: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.privacy.screen-and-sound: [drawn]}
   tags: [later]
   steps:
@@ -126,7 +126,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: privacy.apps-never-read
-  title: 'Privacy & permissions, settings.privacy.apps-never-read: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Privacy & permissions, settings.privacy.apps-never-read: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.privacy.apps-never-read: [drawn]}
   tags: [later]
   steps:
@@ -169,7 +169,7 @@ stories:
   - call: {name: permissions.revoke, times: 1, with: {app: com.isonomic.chat, permission: {approval: a1}}}
   - call: {name: permissions.revoke, times: 1, with: {app: com.isonomic.chat, permission: {kit: web}}}
 - id: privacy.flow.clear-approvals
-  title: Clear all remembered approvals asks first, then revokes each; a failure names the app it failed for
+  title: Clear all remembered approvals asks first, then takes each of the three back
   covers: {settings.privacy.clear-approvals-dialog: ['flow:clear-approvals']}
   given: {apps: [{id: com.isonomic.chat, name: Chat, version: 1.0.0, kits: [files, web]}, {id: com.isonomic.notes, name: Pages, version: 1.0.0, kits: [files]}], engine: {permissions: {com.isonomic.notes: {approvals: [{id: b1, remember: always, effect: executes_code}, {id: b2, remember: always, effect: acts_outward}]}}}}
   steps:
@@ -184,7 +184,7 @@ stories:
   backend:
   - call: {name: permissions.revoke, times: 3}
 - id: privacy.flow.analytics-off-by-default
-  title: 'New Capsule: usage analytics is off; turning it on is kept; nothing is sent to any address in either position'
+  title: Usage analytics is off at first; turning it on is kept, and the page of what was sent says that nothing is
   covers: {settings.privacy.analytics: ['flow:analytics-off-by-default']}
   steps:
   - open: settings/privacy

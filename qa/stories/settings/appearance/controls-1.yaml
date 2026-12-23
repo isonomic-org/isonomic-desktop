@@ -17,7 +17,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: appearance.mode
-  title: 'Appearance, settings.appearance.mode: pick Light, Dark, Match system'
+  title: 'Appearance, settings.appearance.mode: what it does on press and arrow keys; kept when the window opens again'
   covers: {settings.appearance.mode: [rest, focused, each-value]}
   steps:
   - open: settings/appearance
@@ -62,7 +62,7 @@ stories:
   - wait: {until: idle}
   - expect: {selected: {role: Tab, name: Match system}, store: {appearance.mode: system}}
 - id: appearance.mode.segments
-  title: 'Appearance, settings.appearance.mode.segments: arrow keys move between the three segments; Space picks'
+  title: 'Appearance, settings.appearance.mode.segments: what it does on press and arrow keys; kept when the window opens again'
   covers: {settings.appearance.mode.segments: [rest, focused, each-value]}
   steps:
   - open: settings/appearance
@@ -77,8 +77,8 @@ stories:
   - wait: {until: idle}
   - expect: {selected: {role: Tab, name: Light}, theme: light}
 - id: appearance.accent
-  title: 'Appearance, settings.appearance.accent: read the row'
-  covers: {settings.appearance.accent: [rest, hover, disabled, open, each-value]}
+  title: 'Appearance, settings.appearance.accent: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.appearance.accent: [hover, disabled]}
   tags: [later]
   steps:
   - open: settings/appearance
@@ -95,6 +95,7 @@ stories:
 - id: appearance.accent@not-available
   title: 'Appearance: settings.appearance.accent in state "not-available"'
   covers: {settings.appearance.accent: [not-available]}
+  tags: [later]
   steps:
   - open: settings/appearance
   - expect: {disabled: settings.appearance.accent}
@@ -105,7 +106,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: appearance.text-size
-  title: 'Appearance, settings.appearance.text-size: pick each size'
+  title: 'Appearance, settings.appearance.text-size: what it does on press, arrow keys and Enter; kept when the window opens again'
   covers: {settings.appearance.text-size: [rest, focused, open, each-value]}
   steps:
   - open: settings/appearance
@@ -127,7 +128,7 @@ stories:
   - wait: {until: idle}
   - expect: {present: {role: Button, name: 'Interface text size: Default'}}
 - id: appearance.reduce-motion
-  title: 'Appearance, settings.appearance.reduce-motion: leave untouched (follows the system), turn on, turn off'
+  title: 'Appearance, settings.appearance.reduce-motion: what it does on press and Space; kept when the window opens again'
   covers: {settings.appearance.reduce-motion: [rest, pressed, focused, 'on', 'off']}
   steps:
   - open: settings/appearance
@@ -155,8 +156,8 @@ stories:
   - expect: {'off': {role: Switch, name: Reduce motion}, store_lacks: [appearance.reduce_motion]}
   - expect: {text: {target: settings.appearance, contains: follows the computer’s setting}}
 - id: appearance.increase-contrast
-  title: 'Appearance, settings.appearance.increase-contrast: read the row'
-  covers: {settings.appearance.increase-contrast: [rest, hover, pressed, disabled, 'on', 'off']}
+  title: 'Appearance, settings.appearance.increase-contrast: off, says "Not available yet"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.appearance.increase-contrast: [hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/appearance
@@ -183,7 +184,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: appearance.reset
-  title: 'Appearance, settings.appearance.reset: press Reset appearance'
+  title: 'Appearance, settings.appearance.reset: what it does on hover, press, Enter and Space'
   covers: {settings.appearance.reset: [rest, hover, pressed, focused]}
   steps:
   - open: settings/appearance
@@ -300,7 +301,7 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.appearance.reset-dialog, selected: {role: Tab, name: Match system}, store_lacks: [appearance.mode]}
 - id: appearance.code-font
-  title: 'Appearance, settings.appearance.code-font: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Appearance, settings.appearance.code-font: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.appearance.code-font: [drawn]}
   tags: [later]
   steps:
@@ -316,7 +317,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: appearance.code-text-size
-  title: 'Appearance, settings.appearance.code-text-size: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Appearance, settings.appearance.code-text-size: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.appearance.code-text-size: [drawn]}
   tags: [later]
   steps:
@@ -332,7 +333,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: appearance.flow.mode-applies-everywhere
-  title: 'Pick Dark: Settings, the rail, Chat and every open dialog are dark in the same frame; pick Light: all light'
+  title: 'Pick Dark: the page, its dialog and the next page are dark, and the dialog can be read; pick Light: both pages are light'
   covers: {settings.appearance.mode: ['flow:mode-applies-everywhere']}
   steps:
   - open: settings/appearance

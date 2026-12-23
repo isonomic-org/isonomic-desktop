@@ -158,8 +158,13 @@ fn the_stories_hold() {
     let mut stories = stories();
     if let Ok(only) = std::env::var("STORIES") {
         let words: Vec<&str> = only.split(',').collect();
+        for word in &words {
+            let held = stories
+                .iter()
+                .any(|s| s.id.contains(word) || s.page == *word);
+            assert!(held && !word.is_empty(), "no story is called {word:?}");
+        }
         stories.retain(|s| words.iter().any(|w| s.id.contains(w) || s.page == *w));
-        assert!(!stories.is_empty(), "no story is called {only:?}");
     }
     let next = AtomicUsize::new(0);
     let results = Mutex::new(BTreeMap::new());
@@ -259,6 +264,13 @@ fn stories_are_written_as_the_runner_reads_them() {
             if !kinds.iter().any(|kind| why.starts_with(kind)) {
                 wrong.push(format!("{}: blocked by {why:?}", story.id));
             }
+        }
+        // A row counted as off is checked to be off.
+        let off = ["later", "not-available"];
+        let says_off = story.tags.iter().any(|tag| off.contains(&tag.as_str()));
+        let mut checks = story.steps.iter().map(|step| &step["expect"]);
+        if says_off && !checks.any(|check| !check["disabled"].is_null()) {
+            wrong.push(format!("{}: nothing checks that it is off", story.id));
         }
         let on_a_mac = story.layer != story::HERE;
         let known = |verb: &str| VERBS.contains(&verb) || on_a_mac && MAC_VERBS.contains(&verb);

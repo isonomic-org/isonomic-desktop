@@ -81,7 +81,7 @@ stories:
   - act: {click: settings.privacy.clear-approvals}
   - expect: {still: true}
 - id: privacy.x.keyboard-only
-  title: 'Privacy & permissions: every control reached and worked with the keyboard alone, in reading order, no trap'
+  title: 'Privacy & permissions: every control reached with Tab, in reading order, no trap'
   covers: {settings.privacy: [keyboard-only]}
   tags: [a11y]
   steps:
@@ -182,7 +182,7 @@ stories:
   - open: {route: settings/privacy/app, of: com.isonomic.chat}
   - expect: {still: true}
 - id: privacy.x.sub-app.keyboard-only
-  title: 'Privacy & permissions: sub-page privacy/app by keyboard; Back goes to its page'
+  title: 'Privacy & permissions: sub-page privacy/app: Tab reaches every control; Back goes to its page'
   covers: {settings.privacy: [sub-app.keyboard-only]}
   tags: [a11y]
   steps:
@@ -247,7 +247,7 @@ stories:
   - open: settings/privacy/reports
   - expect: {still: true}
 - id: privacy.x.sub-reports.keyboard-only
-  title: 'Privacy & permissions: sub-page privacy/reports by keyboard; Back goes to its page'
+  title: 'Privacy & permissions: sub-page privacy/reports: Tab reaches every control; Back goes to its page'
   covers: {settings.privacy: [sub-reports.keyboard-only]}
   tags: [a11y]
   steps:
@@ -312,7 +312,7 @@ stories:
   - open: settings/privacy/analytics-sent
   - expect: {still: true}
 - id: privacy.x.sub-analytics-sent.keyboard-only
-  title: 'Privacy & permissions: sub-page privacy/analytics-sent by keyboard; Back goes to its page'
+  title: 'Privacy & permissions: sub-page privacy/analytics-sent: Tab reaches every control; Back goes to its page'
   covers: {settings.privacy: [sub-analytics-sent.keyboard-only]}
   tags: [a11y]
   steps:

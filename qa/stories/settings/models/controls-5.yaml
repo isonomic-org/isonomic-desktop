@@ -4,7 +4,7 @@
 page: models
 stories:
 - id: models.flow.delete-last-model
-  title: 'Remove the last installed model: Installed shows "No models installed" with Open Available; Chat says there is no model and offers the way to get one; nothing crashes'
+  title: 'Remove the last installed model: Installed says that there is none and opens Available, which offers it again'
   covers: {settings.models.installed.empty: ['flow:delete-last-model']}
   given: {engine: {models: [{id: small, name: Small model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: ready, about: About it., publisher: Lab, fits: true}]}}
   steps:
@@ -33,7 +33,7 @@ stories:
   backend:
   - call: {name: models.remove, times: 1}
 - id: models.flow.remove-from-storage
-  title: Remove from Capsule & storage > Unused models asks first and removes the same way; the Models page agrees afterwards
+  title: Remove from Capsule & storage, Unused models, asks first and removes; the Models page agrees afterwards
   covers: {'settings.storage.unused-models.{model}.remove': ['flow:remove-from-storage']}
   steps:
   - open: settings/storage/unused-models
@@ -93,7 +93,7 @@ stories:
   backend:
   - call: {name: models.catalogue, least: 2}
 - id: models.flow.offline-engine
-  title: 'Engine not running: Installed, Available and Providers each say so; Download, Remove and Add a provider are off; hardware is not invented'
+  title: 'Engine not running: Models says so, no download is offered and Add a provider is off'
   covers: {'settings.{page}.offline': ['flow:offline-engine']}
   steps:
   - engine: stop
@@ -106,7 +106,7 @@ stories:
   backend:
   - engine_calls: none
 - id: models.flow.provider-add
-  title: 'Add a provider: name, https address, API key and format; "Test and add" checks the key; the provider is listed and its models appear in the catalogue'
+  title: 'Add a provider with a name, an https address and a key: it is listed, the catalogue is read again, and the key is kept nowhere'
   covers: {settings.models.providers.add: ['flow:provider-add']}
   given: {engine: {providers: []}}
   steps:
@@ -178,7 +178,7 @@ stories:
   backend:
   - call: {name: models.provider_add, times: 0}
 - id: models.flow.provider-wrong-key
-  title: 'The engine refuses the key: the dialog stays open with its words, the fields keep what was typed, a second try with a good key works'
+  title: 'The engine refuses the key: the dialog stays open with its words and keeps the name; a second try with a good key works'
   covers: {settings.models.add-provider-dialog.refused: ['flow:provider-wrong-key']}
   steps:
   - fake: {fail: models.provider_add, once: true, with: The provider did not accept this key.}
@@ -210,7 +210,7 @@ stories:
   backend:
   - call: {name: models.provider_add, times: 2}
 - id: models.flow.provider-format
-  title: 'Format: Chat completions and Messages are a radio group; arrows move, the pick is sent'
+  title: 'Format: the arrow keys move from Chat completions to Messages, and the pick is sent'
   covers: {settings.models.add-provider-dialog.format: ['flow:provider-format']}
   steps:
   - open: settings/models/providers
@@ -238,7 +238,7 @@ stories:
   backend:
   - call: {name: models.provider_add, times: 1, with: {format: messages}}
 - id: models.flow.provider-remove
-  title: Remove a provider asks first (its models stop working, its key is deleted), then removes it
+  title: Remove a provider asks first and says that its key is deleted; Escape keeps it, Confirm removes it
   covers: {'settings.models.providers.{provider}.remove': ['flow:provider-remove']}
   steps:
   - open: settings/models/providers
@@ -257,7 +257,7 @@ stories:
   backend:
   - call: {name: models.provider_remove, times: 1, with: {id: lab}}
 - id: models.flow.search-filter
-  title: 'Available: search by name and by tag, no match, cleared; filter by tag'
+  title: Search the available models by name, with no match, and cleared
   covers: {settings.models.available.search: ['flow:search-filter']}
   steps:
   - open: settings/models/available

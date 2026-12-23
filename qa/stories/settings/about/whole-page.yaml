@@ -75,7 +75,7 @@ stories:
   - open: settings/about
   - expect: {still: true}
 - id: about.x.keyboard-only
-  title: 'About: every control reached and worked with the keyboard alone, in reading order, no trap'
+  title: 'About: every control reached with Tab, in reading order, no trap'
   covers: {settings.about: [keyboard-only]}
   tags: [a11y]
   steps:

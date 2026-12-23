@@ -9,7 +9,7 @@ cargo test -p shell --test settings_stories
 STORIES=models,general.x cargo test -p shell --test settings_stories the_stories
 ```
 
-`STORIES` runs only the stories whose id holds one of the words, or whose page is one. `SHOW=1` writes down what the window showed at the end of each. The results are in `target/settings-stories/`: `results.tsv` has a line for every story, `summary.md` a table by page (on GitHub it is the check's own summary), and `windows/` what a failed story showed.
+`STORIES` runs only the stories whose id holds one of the words, or whose page is one; a word that finds none is an error. `SHOW=1` writes down what the window showed at the end of each. The results are in `target/settings-stories/`: `results.tsv` has a line for every story, `summary.md` a table by page (on GitHub it is the check's own summary), and `windows/` what a failed story showed.
 
 They run on every pull request, in the workspace's tests, on GitHub's Linux machines.
 
@@ -43,9 +43,9 @@ Stories of `l2` and `l3` are listed as "Needs a Mac". Their steps are written, a
 - `fixture` names a file in `qa/fixtures/settings` (`defaults` when absent); `given` is laid over it.
 - `given: {system: true}` runs the story where the file picker and the browser are answered. No painted words are read there.
 - `backend` holds what must be true behind the window: calls made, settings kept, files written, a secret kept nowhere.
-- Tags `later` and `not-available` mark a story of a row that is off, so the table counts it apart.
+- Tags `later` and `not-available` mark a story of a row that is off, so the table counts it apart; such a story has to check that it is `disabled`.
 
-A target is an id, or a map of `role`, `name`, `text` and `within`. `text` is whole words, on one line as it is painted. In any text, `$token-1`, `$browser-1`, `$open-1` and `$soon-1` stand for the first catalogue entry that takes a token, signs in through the browser, needs neither, or comes later; `.name` and `.about` after one give its words.
+A target is an id, or a map of `role`, `name`, `text` and `within`. `text` is whole words, on one line as it is painted. In any text, `$token-1`, `$browser-1`, `$open-1` and `$soon-1` stand for the first catalogue entry that takes a token, signs in through the browser, needs neither, or comes later; `.name` and `.about` after one give its words. `$command` is the key shortcuts are held with, ⌘ on a Mac.
 
 | Verb | Does |
 | --- | --- |

@@ -39,7 +39,7 @@ stories:
   - expect: {text: {target: settings.engine, contains: Healthy}}
 - id: engine.services.loading
   title: 'Engine, settings.engine.services.loading: read only: what it says'
-  covers: {settings.engine.services.loading: [loading]}
+  covers: {settings.engine.services.loading: [rest]}
   given: {engine: {services: null}}
   steps:
   - open: settings/engine
@@ -138,8 +138,8 @@ stories:
   - wait: {until: present, target: {role: Dialog}}
   - expect: {text: {target: {role: Dialog}, contains: [Model server log, It is ready.]}}
 - id: engine.log-dialog
-  title: 'Engine, settings.engine.log-dialog: open, Escape, Cancel'
-  covers: {settings.engine.log-dialog: [open, cancel, escape]}
+  title: 'Engine, settings.engine.log-dialog: open, Escape, close'
+  covers: {settings.engine.log-dialog: [open, escape]}
   steps:
   - open: settings/engine
   - act: {click: settings.engine.service.models.log}
@@ -321,7 +321,7 @@ stories:
   backend:
   - call: {name: system.shutdown, times: 1}
 - id: engine.resource-profile
-  title: 'Engine, settings.engine.resource-profile: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Engine, settings.engine.resource-profile: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.engine.resource-profile: [drawn]}
   tags: [later]
   steps:
@@ -337,7 +337,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: engine.flow.service-states
-  title: 'Each service state has its word and tone: healthy, starting, degraded, stopped; a degraded service offers Retry and its last lines'
+  title: 'Each service says its state: Healthy, Starting, Degraded, Stopped; a degraded one offers Retry and its last lines'
   covers: {'settings.engine.service.{service}': ['flow:service-states']}
   given: {engine: {services: [{name: models, tier: 1, state: healthy, restart_count: 0, last_healthy_unix: 1796255000}, {name: tools, tier: 1, state: starting, restart_count: 0, last_healthy_unix: 1796255000}, {name: memory, tier: 1, state: degraded, restart_count: 2, last_healthy_unix: 1796255000}, {name: index, tier: 1, state: stopped, restart_count: 0, last_healthy_unix: 1796255000}]}}
   steps:

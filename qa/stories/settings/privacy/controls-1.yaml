@@ -27,7 +27,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: privacy.summary.only-this-device
-  title: 'Privacy & permissions, settings.privacy.summary.only-this-device: press'
+  title: 'Privacy & permissions, settings.privacy.summary.only-this-device: what it does on hover, press, Enter and Space'
   covers: {settings.privacy.summary.only-this-device: [rest, hover, pressed, focused]}
   steps:
   - open: settings/privacy
@@ -67,7 +67,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: privacy.app.chat
-  title: 'Privacy & permissions, settings.privacy.app.com-isonomic-chat: press Open'
+  title: 'Privacy & permissions, settings.privacy.app.com-isonomic-chat: what it does on hover, press, Enter and Space'
   covers: {'settings.privacy.app.{app}': [rest, hover, pressed, focused]}
   steps:
   - open: settings/privacy
@@ -124,7 +124,7 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.privacy.app.com-isonomic-chat.retry, present: settings.privacy.app.com-isonomic-chat}
 - id: privacy.clear-approvals
-  title: 'Privacy & permissions, settings.privacy.clear-approvals: press Clear, confirm'
+  title: 'Privacy & permissions, settings.privacy.clear-approvals: what it does on hover, press, Enter and Space'
   covers: {settings.privacy.clear-approvals: [rest, hover, pressed, focused]}
   steps:
   - open: settings/privacy
@@ -281,7 +281,7 @@ stories:
   - wait: {until: idle}
   - expect: {route: settings/account}
 - id: privacy.reports
-  title: 'Privacy & permissions, settings.privacy.reports: pick Ask, Automatic, Never'
+  title: 'Privacy & permissions, settings.privacy.reports: what it does on press'
   covers: {settings.privacy.reports: [rest, each-value]}
   steps:
   - open: settings/privacy
@@ -338,7 +338,7 @@ stories:
   covers: {settings.privacy.reports: [not-kept]}
   blocked: 'Not here: this window always has somewhere to keep reports.'
 - id: privacy.reports.segments
-  title: 'Privacy & permissions, settings.privacy.reports.segments: open, pick each value by pointer and by arrows + Enter'
+  title: 'Privacy & permissions, settings.privacy.reports.segments: what it does on arrow keys'
   covers: {settings.privacy.reports.segments: [focused, each-value]}
   steps:
   - open: settings/privacy

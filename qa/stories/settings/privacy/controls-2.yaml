@@ -4,7 +4,7 @@
 page: privacy
 stories:
 - id: privacy.reports-kept
-  title: 'Privacy & permissions, settings.privacy.reports-kept: press the row'
+  title: 'Privacy & permissions, settings.privacy.reports-kept: what it does on hover, press, Enter and Space'
   covers: {settings.privacy.reports-kept: [rest, hover, pressed, focused]}
   steps:
   - open: settings/privacy
@@ -35,7 +35,7 @@ stories:
   - wait: {until: idle}
   - expect: {route: settings/privacy/reports, present: settings.privacy.reports-kept.list}
 - id: privacy.analytics
-  title: 'Privacy & permissions, settings.privacy.analytics: toggle (off by default)'
+  title: 'Privacy & permissions, settings.privacy.analytics: what it does on press and Space; kept when the window opens again'
   covers: {settings.privacy.analytics: [rest, pressed, focused, 'on', 'off']}
   steps:
   - open: settings/privacy
@@ -64,7 +64,7 @@ stories:
   covers: {settings.privacy.analytics.learn-more: [rest, hover, pressed, focused, disabled]}
   blocked: 'Not built: the page has no Learn more link.'
 - id: privacy.analytics-sent
-  title: 'Privacy & permissions, settings.privacy.analytics-sent: press the row'
+  title: 'Privacy & permissions, settings.privacy.analytics-sent: what it does on hover, press, Enter and Space'
   covers: {settings.privacy.analytics-sent: [rest, hover, pressed, focused]}
   steps:
   - open: settings/privacy
@@ -95,7 +95,7 @@ stories:
   - expect: {route: settings/privacy/analytics-sent, present: settings.privacy.analytics-sent.list}
 - id: privacy.open-activity
   title: 'Privacy & permissions, settings.privacy.open-activity: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.privacy.open-activity: [rest, hover, pressed, disabled]}
+  covers: {settings.privacy.open-activity: [hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/privacy
@@ -231,7 +231,7 @@ stories:
   - expect: {disabled: settings.privacy.app.link-folder}
   - expect: {text: {target: settings.privacy, contains: This app doesn’t work with folders.}}
 - id: privacy.app.folders.notes.unlink
-  title: 'Privacy & permissions, settings.privacy.app.folders.notes.unlink: press Unlink'
+  title: 'Privacy & permissions, settings.privacy.app.folders.notes.unlink: what it does on hover and press'
   covers: {'settings.privacy.app.folders.{folder}.unlink': [rest, hover, pressed]}
   steps:
   - open: {route: settings/privacy/app, of: com.isonomic.chat}
@@ -277,7 +277,7 @@ stories:
   - expect: {absent: {role: Switch, name: Web access}}
 - id: privacy.app.approvals
   title: 'Privacy & permissions, settings.privacy.app.approvals: what it shows'
-  covers: {settings.privacy.app.approvals: [one]}
+  covers: {settings.privacy.app.approvals: [rest]}
   steps:
   - open: {route: settings/privacy/app, of: com.isonomic.chat}
   - expect: {present: settings.privacy.app.approvals}
@@ -286,7 +286,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: privacy.app.approvals.a1.revoke
-  title: 'Privacy & permissions, settings.privacy.app.approvals.a1.revoke: press Revoke'
+  title: 'Privacy & permissions, settings.privacy.app.approvals.a1.revoke: what it does on hover and press'
   covers: {'settings.privacy.app.approvals.{approval}.revoke': [rest, hover, pressed]}
   steps:
   - open: {route: settings/privacy/app, of: com.isonomic.chat}
@@ -309,7 +309,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: privacy.app.other-tool-kits
-  title: 'Privacy & permissions, settings.privacy.app.other-tool-kits: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  title: 'Privacy & permissions, settings.privacy.app.other-tool-kits: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.privacy.app.other-tool-kits: [drawn]}
   tags: [later]
   steps:
@@ -333,7 +333,7 @@ stories:
   - expect: {text: {target: settings.privacy, contains: Reports kept on this computer}}
 - id: privacy.reports-kept.list
   title: 'Privacy & permissions, settings.privacy.reports-kept.list: what it shows'
-  covers: {settings.privacy.reports-kept.list: [one]}
+  covers: {settings.privacy.reports-kept.list: [rest]}
   steps:
   - open: settings/privacy/reports
   - expect: {present: settings.privacy.reports-kept.list}

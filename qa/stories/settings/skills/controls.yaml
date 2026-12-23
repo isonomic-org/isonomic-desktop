@@ -18,7 +18,7 @@ stories:
   - store_writes: 0
 - id: skills.list
   title: 'Skills, settings.skills.list: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.skills.list: [empty, one, many, loading, error]}
+  covers: {settings.skills.list: [disabled]}
   tags: [not-available]
   steps:
   - open: settings/skills
@@ -56,7 +56,7 @@ stories:
   - store_writes: 0
 - id: skills.add
   title: 'Skills, settings.skills.add: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.skills.add: [rest, hover, pressed, disabled]}
+  covers: {settings.skills.add: [hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/skills
@@ -84,7 +84,7 @@ stories:
   - store_writes: 0
 - id: skills.import
   title: 'Skills, settings.skills.import: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.skills.import: [rest, hover, pressed, disabled]}
+  covers: {settings.skills.import: [hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/skills

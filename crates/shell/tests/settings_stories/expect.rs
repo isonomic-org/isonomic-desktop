@@ -24,6 +24,8 @@ pub fn all(run: &mut Run, with: &Value) -> Result<(), String> {
 
 fn each(with: &Value) -> Vec<Value> {
     match with {
+        // A check of nothing holds of anything: it is not a target either.
+        Value::Array(list) if list.is_empty() => vec![Value::Null],
         Value::Array(list) => list.clone(),
         one => vec![one.clone()],
     }
@@ -88,7 +90,8 @@ fn one(run: &mut Run, check: &str, with: &Value) -> Result<(), String> {
         "changed" => changed(run, &tree, with),
         "count" => {
             let [exact, least] = ["is", "least"].map(|key| with[key].as_u64());
-            let wanted = exact.or(least).ok_or("count says `is` or `least`")? as usize;
+            let wanted = exact.or(least.filter(|least| *least > 0));
+            let wanted = wanted.ok_or("count says `is`, or `least` one")? as usize;
             let mut target = with.clone();
             if let Some(target) = target.as_object_mut() {
                 target.remove("is");

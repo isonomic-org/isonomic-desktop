@@ -84,7 +84,7 @@ stories:
   - open: settings/connectors
   - expect: {still: true}
 - id: connectors.x.keyboard-only
-  title: 'Connectors: every control reached and worked with the keyboard alone, in reading order, no trap'
+  title: 'Connectors: every control reached with Tab, in reading order, no trap'
   covers: {settings.connectors: [keyboard-only]}
   tags: [a11y]
   steps:
@@ -186,7 +186,7 @@ stories:
   - open: {route: settings/connectors/connection, of: tracker}
   - expect: {still: true}
 - id: connectors.x.sub-connection.keyboard-only
-  title: 'Connectors: sub-page connectors/connection by keyboard; Back goes to its page'
+  title: 'Connectors: sub-page connectors/connection: Tab reaches every control; Back goes to its page'
   covers: {settings.connectors: [sub-connection.keyboard-only]}
   tags: [a11y]
   steps:

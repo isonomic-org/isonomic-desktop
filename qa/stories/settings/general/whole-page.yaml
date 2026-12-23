@@ -83,7 +83,7 @@ stories:
   - act: {click: {role: Switch, name: Confirm before quitting}}
   - expect: {still: true}
 - id: general.x.keyboard-only
-  title: 'General: every control reached and worked with the keyboard alone, in reading order, no trap'
+  title: 'General: every control reached with Tab, in reading order, no trap'
   covers: {settings.general: [keyboard-only]}
   tags: [a11y]
   steps:

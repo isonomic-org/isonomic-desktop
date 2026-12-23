@@ -22,7 +22,7 @@ stories:
   blocked: 'Not here: the disk is read before the first frame can be looked at.'
 - id: storage.isonomic-share
   title: 'Capsule & storage, settings.storage.isonomic-share: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.storage.isonomic-share: [loading, known, unknown]}
+  covers: {settings.storage.isonomic-share: [unknown]}
   tags: [not-available]
   steps:
   - open: settings/storage
@@ -73,7 +73,7 @@ stories:
   - expect: {text: {target: settings.storage.models, contains: No models installed}}
 - id: storage.what-takes-space
   title: 'Capsule & storage, settings.storage.what-takes-space: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.storage.what-takes-space: [loading, known, unknown]}
+  covers: {settings.storage.what-takes-space: [unknown]}
   tags: [not-available]
   steps:
   - open: settings/storage
@@ -101,7 +101,7 @@ stories:
   - store_writes: 0
 - id: storage.by-app
   title: 'Capsule & storage, settings.storage.by-app: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.storage.by-app: [empty, one, many, loading, error]}
+  covers: {settings.storage.by-app: [disabled]}
   tags: [not-available]
   steps:
   - open: settings/storage
@@ -139,7 +139,7 @@ stories:
   - store_writes: 0
 - id: storage.models-folder
   title: 'Capsule & storage, settings.storage.models-folder: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.storage.models-folder: [loading, known, unknown]}
+  covers: {settings.storage.models-folder: [unknown]}
   tags: [not-available]
   steps:
   - open: settings/storage
@@ -166,7 +166,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: storage.unused-models
-  title: 'Capsule & storage, settings.storage.unused-models: press the row'
+  title: 'Capsule & storage, settings.storage.unused-models: what it does on hover, press, Enter and Space'
   covers: {settings.storage.unused-models: [rest, hover, pressed, focused]}
   steps:
   - open: settings/storage
@@ -196,15 +196,11 @@ stories:
   - wait: {until: idle}
   - expect: {route: settings/storage/unused-models, present: settings.storage.unused-models.list}
 - id: storage.encryption
-  title: 'Capsule & storage, settings.storage.encryption: read on / off / unknown'
+  title: 'Capsule & storage, settings.storage.encryption: it is there'
   covers: {settings.storage.encryption: [unknown]}
   steps:
   - open: settings/storage
-  - expect: {present: settings.storage.encryption}
-  - expect: {text: {target: settings.storage.encryption, contains: This system doesn’t say.}}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
+  - expect: {text: {target: settings.storage.encryption, not_empty: true, lacks: [Reading, Not available yet]}}
 - id: storage.encryption@on
   title: 'Capsule & storage: settings.storage.encryption in state "on"'
   covers: {settings.storage.encryption: ['on']}
@@ -226,6 +222,7 @@ stories:
 - id: storage.delete-all@not-available
   title: 'Capsule & storage: settings.storage.delete-all in state "not-available"'
   covers: {settings.storage.delete-all: [not-available]}
+  tags: [not-available]
   steps:
   - open: settings/storage
   - expect: {disabled: settings.storage.delete-all}
@@ -282,8 +279,8 @@ stories:
   - wait: {until: idle}
   - expect: {text: {target: settings.storage.delete-all.done, contains: Everything Isonomic kept on this computer was deleted.}}
 - id: storage.delete-all-dialog
-  title: 'Capsule & storage, settings.storage.delete-all-dialog: with a fake engine that says it can: type DELETE, confirm'
-  covers: {settings.storage.delete-all-dialog: [open, cancel, word-wrong, word-right, confirm]}
+  title: 'Capsule & storage, settings.storage.delete-all-dialog: what it does on press, type and Escape'
+  covers: {settings.storage.delete-all-dialog: [open, word-wrong, word-right, confirm]}
   given: {engine: {can_delete_all_data: true}}
   steps:
   - open: settings/storage

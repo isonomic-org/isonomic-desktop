@@ -81,7 +81,7 @@ stories:
   - act: {click: {role: Switch, name: Play a sound}}
   - expect: {still: true}
 - id: notifications.x.keyboard-only
-  title: 'Notifications: every control reached and worked with the keyboard alone, in reading order, no trap'
+  title: 'Notifications: every control reached with Tab, in reading order, no trap'
   covers: {settings.notifications: [keyboard-only]}
   tags: [a11y]
   steps:

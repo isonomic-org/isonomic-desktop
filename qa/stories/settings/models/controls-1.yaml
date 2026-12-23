@@ -17,7 +17,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: models.tab-installed
-  title: 'Models, settings.models#tab:installed: click the tab; arrow keys move between tabs'
+  title: 'Models, settings.models#tab:installed: what it does on press, arrow keys, Enter and Space'
   covers: {settings.models: [tab-installed]}
   steps:
   - open: settings/models
@@ -29,9 +29,16 @@ stories:
   - act: {focus: {role: Tab, name: Installed}}
   - key: right
   - wait: {until: idle}
+  - expect: {focused: {role: Tab, name: Available}, selected: {role: Tab, name: Installed}}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Available}, unselected: {role: Tab, name: Installed}}
   - key: left
   - wait: {until: idle}
-  - expect: {selected: {role: Tab, name: Installed}}
+  - expect: {focused: {role: Tab, name: Installed}}
+  - key: space
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Installed}, unselected: {role: Tab, name: Available}}
 - id: models.tab-installed@selected
   title: 'Models: settings.models#tab:installed in state "selected"'
   covers: {settings.models: [tab-installed]}
@@ -41,7 +48,7 @@ stories:
   - wait: {until: idle}
   - expect: {selected: {role: Tab, name: Installed}}
 - id: models.tab-available
-  title: 'Models, settings.models#tab:available: click the tab; arrow keys move between tabs'
+  title: 'Models, settings.models#tab:available: what it does on press, arrow keys, Enter and Space'
   covers: {settings.models: [tab-available]}
   steps:
   - open: settings/models
@@ -51,11 +58,18 @@ stories:
   - wait: {until: idle}
   - expect: {selected: {role: Tab, name: Available}, unselected: {role: Tab, name: Installed}, route: settings/models/available}
   - act: {focus: {role: Tab, name: Available}}
-  - key: left
-  - wait: {until: idle}
   - key: right
   - wait: {until: idle}
-  - expect: {selected: {role: Tab, name: Available}}
+  - expect: {focused: {role: Tab, name: Providers}, selected: {role: Tab, name: Available}}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Providers}, unselected: {role: Tab, name: Available}}
+  - key: left
+  - wait: {until: idle}
+  - expect: {focused: {role: Tab, name: Available}}
+  - key: space
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Available}, unselected: {role: Tab, name: Providers}}
 - id: models.tab-available@selected
   title: 'Models: settings.models#tab:available in state "selected"'
   covers: {settings.models: [tab-available]}
@@ -65,7 +79,7 @@ stories:
   - wait: {until: idle}
   - expect: {selected: {role: Tab, name: Available}}
 - id: models.tab-providers
-  title: 'Models, settings.models#tab:providers: click the tab; arrow keys move between tabs'
+  title: 'Models, settings.models#tab:providers: what it does on press, arrow keys, Enter and Space'
   covers: {settings.models: [tab-providers]}
   steps:
   - open: settings/models
@@ -77,9 +91,16 @@ stories:
   - act: {focus: {role: Tab, name: Providers}}
   - key: left
   - wait: {until: idle}
+  - expect: {focused: {role: Tab, name: Available}, selected: {role: Tab, name: Providers}}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Available}, unselected: {role: Tab, name: Providers}}
   - key: right
   - wait: {until: idle}
-  - expect: {selected: {role: Tab, name: Providers}}
+  - expect: {focused: {role: Tab, name: Providers}}
+  - key: space
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Providers}, unselected: {role: Tab, name: Available}}
 - id: models.tab-providers@selected
   title: 'Models: settings.models#tab:providers in state "selected"'
   covers: {settings.models: [tab-providers]}
@@ -89,7 +110,7 @@ stories:
   - wait: {until: idle}
   - expect: {selected: {role: Tab, name: Providers}}
 - id: models.installed
-  title: 'Models, settings.models.installed: seed none, one, many; one of each state (ready, idle, downloading, loading, error)'
+  title: 'Models, settings.models.installed: what it says'
   covers: {settings.models.installed: [many]}
   steps:
   - open: settings/models/installed
@@ -139,7 +160,7 @@ stories:
   - open: settings/models/installed
   - expect: {text: {target: settings.models.installed.error, contains: The list did not come.}}
 - id: models.installed.error.retry
-  title: 'Models, settings.models.installed.error.retry: press Retry after a failed read'
+  title: 'Models, settings.models.installed.error.retry: what it does on press and Enter, when the engine refuses'
   covers: {settings.models.installed.error.retry: [rest, pressed, focused]}
   steps:
   - open: settings/general
@@ -166,7 +187,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: models.installed.local-3-2
-  title: 'Models, settings.models.installed.local-3-2: read name, size and state badge'
+  title: 'Models, settings.models.installed.local-3-2: what it says'
   covers: {'settings.models.installed.{model}': [known]}
   steps:
   - open: settings/models/installed
@@ -193,7 +214,7 @@ stories:
   backend:
   - engine_calls: reads
 - id: models.installed.local-3-2.default-for
-  title: 'Models, settings.models.installed.local-3-2.default-for: read ''Set as default'' (off)'
+  title: 'Models, settings.models.installed.local-3-2.default-for: off; pressing it does nothing'
   covers: {'settings.models.installed.{model}.default-for': [disabled]}
   steps:
   - open: settings/models/installed
@@ -203,6 +224,7 @@ stories:
 - id: models.installed.local-3-2.default-for@not-available
   title: 'Models: settings.models.installed.local-3-2.default-for in state "not-available"'
   covers: {'settings.models.installed.{model}.default-for': [not-available]}
+  tags: [not-available]
   steps:
   - open: settings/models/installed
   - expect: {disabled: settings.models.installed.small.default-for}
@@ -215,7 +237,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: models.installed.local-3-2.default-for-why
-  title: 'Models, settings.models.installed.local-3-2.default-for-why: hover and focus'
+  title: 'Models, settings.models.installed.local-3-2.default-for-why: what it does on hover'
   covers: {'settings.models.installed.{model}.default-for-why': [drawn]}
   steps:
   - open: settings/models/installed
@@ -223,7 +245,7 @@ stories:
   - pass: 1
   - expect: {present: {text: This needs an engine update}}
 - id: models.installed.pick-one
-  title: 'Models, settings.models.installed.pick-one: press Open Available on the empty panel'
+  title: 'Models, settings.models.installed.pick-one: what it does on hover, press, Enter and Space'
   covers: {settings.models.installed.pick-one: [rest, hover, pressed, focused]}
   given: {engine: {models: []}}
   steps:
@@ -255,7 +277,7 @@ stories:
   - wait: {until: idle}
   - expect: {route: settings/models/available, selected: {role: Tab, name: Available}}
 - id: models.available
-  title: 'Models, settings.models.available: seed loading, error, empty, many'
+  title: 'Models, settings.models.available: what it says'
   covers: {settings.models.available: [many]}
   steps:
   - open: settings/models/available
@@ -311,7 +333,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: models.available.search
-  title: 'Models, settings.models.available.search: type a name, a tag, nothing that matches; clear'
+  title: 'Models, settings.models.available.search: what it does on press and type'
   covers: {settings.models.available.search: [focused, empty, filled]}
   steps:
   - open: settings/models/available
@@ -328,7 +350,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: models.available.filter
-  title: 'Models, settings.models.available.filter: pick each tag'
+  title: 'Models, settings.models.available.filter: what it does on press, Enter and Escape'
   covers: {settings.models.available.filter: [rest, focused, open, each-value]}
   given: {engine: {models: [{id: eyes, name: Eyes model, capabilities: [vision], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: Sees., publisher: Lab, fits: true}, {id: talk, name: Talk model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: Talks., publisher: Lab, fits: true}]}}
   steps:
@@ -355,7 +377,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: models.available.local-3-2
-  title: 'Models, settings.models.available.local-3-2: read name, size, Recommended / Not recommended'
+  title: 'Models, settings.models.available.local-3-2: what it says'
   covers: {'settings.models.available.{model}': [known]}
   steps:
   - open: settings/models/available
@@ -371,18 +393,3 @@ stories:
   - open: settings/models/available
   - expect: {text: {target: settings.models.available.spare, contains: Recommended}}
   - expect: {text: {target: settings.models.available.spare, lacks: Not recommended}}
-- id: models.available.local-3-2@not-recommended
-  title: 'Models: settings.models.available.local-3-2 in state "not-recommended"'
-  covers: {'settings.models.available.{model}': [not-recommended]}
-  steps:
-  - open: settings/models/available
-  - expect: {text: {target: settings.models.available.large, contains: Not recommended}}
-- id: models.available.local-3-2.fit
-  title: 'Models, settings.models.available.local-3-2.fit: hover and focus the label'
-  covers: {'settings.models.available.{model}.fit': [drawn]}
-  steps:
-  - open: settings/models/available
-  - expect: {text: {target: settings.models.available.large.fit, contains: Not recommended}}
-  - act: {hover: settings.models.available.large.fit}
-  - pass: 1
-  - expect: {present: {text: Needs more memory}}

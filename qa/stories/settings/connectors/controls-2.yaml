@@ -3,6 +3,38 @@
 
 page: connectors
 stories:
+- id: connectors.catalog.tracker.connect
+  title: 'Connectors, settings.connectors.catalog.tracker.connect: what it does on hover, press, Enter, Space and Escape'
+  covers: {'settings.connectors.catalog.{connector}.connect': [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/connectors/catalog
+  - expect: {role: {target: settings.connectors.catalog.$token-1.connect, is: Button}, named: settings.connectors.catalog.$token-1.connect, enabled: settings.connectors.catalog.$token-1.connect}
+  - act: {hover: settings.connectors.catalog.$token-1.connect}
+  - act: {click: settings.connectors.catalog.$token-1.connect}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  - act: {focus: settings.connectors.catalog.$token-1.connect}
+  - wait: {until: focused, target: settings.connectors.catalog.$token-1.connect}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  - act: {focus: settings.connectors.catalog.$token-1.connect}
+  - wait: {until: focused, target: settings.connectors.catalog.$token-1.connect}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+- id: connectors.catalog.tracker.connect@asks-token
+  title: 'Connectors: settings.connectors.catalog.tracker.connect in state "asks-token"'
+  covers: {'settings.connectors.catalog.{connector}.connect': [asks-token]}
+  steps:
+  - open: settings/connectors/catalog
+  - act: {click: settings.connectors.catalog.$token-1.connect}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: [Connect $token-1.name, Access token]}}
 - id: connectors.catalog.tracker.connect@adds
   title: 'Connectors: settings.connectors.catalog.tracker.connect in state "adds"'
   covers: {'settings.connectors.catalog.{connector}.connect': [adds]}
@@ -21,7 +53,7 @@ stories:
   backend:
   - call: {name: connections.add, times: 1}
 - id: connectors.catalog.tracker.why
-  title: 'Connectors, settings.connectors.catalog.tracker.why: hover and focus the Coming soon badge'
+  title: 'Connectors, settings.connectors.catalog.tracker.why: what it does on hover'
   covers: {'settings.connectors.catalog.{connector}.why': [drawn]}
   steps:
   - open: settings/connectors/catalog
@@ -29,7 +61,7 @@ stories:
   - pass: 1
   - expect: {present: {text: Isonomic is registering}}
 - id: connectors.custom.add-remote
-  title: 'Connectors, settings.connectors.custom.add-remote: press, type an https address and an optional token'
+  title: 'Connectors, settings.connectors.custom.add-remote: what it does on hover, press, Enter, Space and Escape'
   covers: {settings.connectors.custom.add-remote: [rest, hover, pressed, focused]}
   steps:
   - open: settings/connectors/custom
@@ -53,7 +85,7 @@ stories:
   - wait: {until: idle}
   - wait: {until: present, target: settings.connectors.add-dialog}
 - id: connectors.custom.add-local
-  title: 'Connectors, settings.connectors.custom.add-local: turn on developer tabs, press, type a command'
+  title: 'Connectors, settings.connectors.custom.add-local: what it does on hover, press, Enter, Space and Escape'
   covers: {settings.connectors.custom.add-local: [rest, hover, pressed, focused]}
   given: {store: {advanced.developer_tabs: true}}
   steps:
@@ -84,7 +116,7 @@ stories:
   - open: settings/connectors/custom
   - expect: {absent: settings.connectors.custom.add-local, present: settings.connectors.custom.add-remote}
 - id: connectors.add-dialog
-  title: 'Connectors, settings.connectors.add-dialog: open as token, address and local; Escape, Cancel, Confirm'
+  title: 'Connectors, settings.connectors.add-dialog: what it does on press and Escape'
   covers: {settings.connectors.add-dialog: [open, cancel, escape]}
   steps:
   - open: settings/connectors/custom
@@ -139,7 +171,7 @@ stories:
   - wait: {until: present, target: settings.connectors.add-dialog}
   - expect: {text: {target: settings.connectors.add-dialog.unsandboxed, contains: outside any sandbox}}
 - id: connectors.add-dialog.unsandboxed
-  title: 'Connectors, settings.connectors.add-dialog.unsandboxed: open the local form'
+  title: 'Connectors, settings.connectors.add-dialog.unsandboxed: what it does on press'
   covers: {settings.connectors.add-dialog.unsandboxed: [drawn]}
   given: {store: {advanced.developer_tabs: true}}
   steps:
@@ -192,7 +224,7 @@ stories:
   backend:
   - call: {name: connections.add, times: 0}
 - id: connectors.add-dialog.confirm
-  title: 'Connectors, settings.connectors.add-dialog.confirm: press; press twice quickly'
+  title: 'Connectors, settings.connectors.add-dialog.confirm: what it does on hover, press and type'
   covers: {settings.connectors.add-dialog.confirm: [rest, hover, pressed]}
   steps:
   - open: settings/connectors/custom
@@ -243,7 +275,7 @@ stories:
   covers: {settings.connectors.connection.loading: [loading, known, unknown]}
   blocked: 'Not here: a connection is opened from the list, so its page always has it.'
 - id: connectors.connection.status
-  title: 'Connectors, settings.connectors.connection.status: read the state for ready, needs sign-in, error'
+  title: 'Connectors, settings.connectors.connection.status: what it says'
   covers: {settings.connectors.connection.status: [known]}
   steps:
   - open: {route: settings/connectors/connection, of: tracker}
@@ -254,13 +286,13 @@ stories:
   - store_writes: 0
 - id: connectors.connection.status@error
   title: 'Connectors: settings.connectors.connection.status in state "error"'
-  covers: {settings.connectors.connection.status: [error]}
+  covers: {settings.connectors.connection.status: [rest]}
   steps:
   - open: {route: settings/connectors/connection, of: files}
   - expect: {text: {target: settings.connectors.connection.status, contains: Failed}}
   - expect: {text: {target: settings.connectors, contains: The server stopped.}}
 - id: connectors.connection.tools
-  title: 'Connectors, settings.connectors.connection.tools: seed none, a few, a hundred; hold; fail'
+  title: 'Connectors, settings.connectors.connection.tools: what it says'
   covers: {settings.connectors.connection.tools: [many]}
   steps:
   - open: {route: settings/connectors/connection, of: tracker}
@@ -301,27 +333,3 @@ stories:
   backend:
   - engine_calls: reads
   - store_writes: 0
-- id: connectors.connection.remove
-  title: 'Connectors, settings.connectors.connection.remove: press Remove, confirm'
-  covers: {settings.connectors.connection.remove: [rest, hover, pressed, focused]}
-  steps:
-  - open: {route: settings/connectors/connection, of: tracker}
-  - expect: {role: {target: settings.connectors.connection.remove, is: Button}, named: settings.connectors.connection.remove, enabled: settings.connectors.connection.remove}
-  - act: {hover: settings.connectors.connection.remove}
-  - act: {click: settings.connectors.connection.remove}
-  - wait: {until: idle}
-  - wait: {until: present, target: settings.connectors.remove-dialog}
-  - act: {click: settings.connectors.remove-dialog.cancel}
-  - wait: {until: absent, target: settings.connectors.remove-dialog}
-  - act: {focus: settings.connectors.connection.remove}
-  - wait: {until: focused, target: settings.connectors.connection.remove}
-  - key: enter
-  - wait: {until: idle}
-  - wait: {until: present, target: settings.connectors.remove-dialog}
-  - act: {click: settings.connectors.remove-dialog.cancel}
-  - wait: {until: absent, target: settings.connectors.remove-dialog}
-  - act: {focus: settings.connectors.connection.remove}
-  - wait: {until: focused, target: settings.connectors.connection.remove}
-  - key: space
-  - wait: {until: idle}
-  - wait: {until: present, target: settings.connectors.remove-dialog}

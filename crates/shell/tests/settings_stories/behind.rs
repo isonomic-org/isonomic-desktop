@@ -13,6 +13,7 @@ use serde_json::Value;
 use crate::engine::READS;
 use crate::script::Call;
 use crate::steps::Run;
+use crate::story::only;
 
 pub const CHECKS: &[&str] = &[
     "engine_calls",
@@ -86,6 +87,7 @@ pub fn check(run: &mut Run, check: &str, with: &Value) -> Result<(), String> {
         }
         // `{name, with, times | least}`.
         "call" => {
+            only(with, "call", &["name", "with", "times", "least"])?;
             let name = with["name"].as_str().ok_or("call has a `name`")?;
             let made = calls(run);
             let found: Vec<&Call> = made
@@ -142,6 +144,7 @@ pub fn check(run: &mut Run, check: &str, with: &Value) -> Result<(), String> {
             contains(&held, &with["contains"]).map_err(|e| format!("it {e}"))
         }
         "file" => {
+            only(with, "file", &["name", "contains"])?;
             let name = with["name"].as_str().ok_or("file has a `name`")?;
             let text = std::fs::read_to_string(run.world.capsule.path().join(name))
                 .map_err(|e| format!("{name}: {e}"))?;

@@ -250,12 +250,9 @@ pub fn check(run: &mut steps::Run, tree: &Tree, check: &str, with: &Value) -> Re
         }
         "lacks_words" => {
             let mut wrong = Vec::new();
-            for word in with
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_str)
-            {
+            let words = with.as_array().filter(|words| !words.is_empty());
+            for word in words.ok_or("lacks_words lists words")? {
+                let word = word.as_str().ok_or("lacks_words lists words")?;
                 let sought = word.to_lowercase();
                 let holds = |text: &str| {
                     let text = text.to_lowercase();

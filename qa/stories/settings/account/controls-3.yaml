@@ -289,7 +289,7 @@ stories:
   - expect: {present: settings.account.email-dialog.signed-in}
 - id: account.email-dialog.error
   title: 'Account: dialog part settings.account.email-dialog.error is drawn in its step'
-  covers: {'settings.account.email-dialog.{part}': [error]}
+  covers: {'settings.account.email-dialog.{part}': [rest]}
   given: {account: {signed_in: null}}
   steps:
   - open: settings/account

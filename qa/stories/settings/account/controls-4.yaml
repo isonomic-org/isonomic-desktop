@@ -198,7 +198,7 @@ stories:
   - wait: {until: absent, target: settings.account.wallet-dialog}
 - id: account.kit-dialog
   title: 'Account, settings.account.kit-dialog: open, Escape, Cancel'
-  covers: {settings.account.kit-dialog: [open, cancel, confirm, escape]}
+  covers: {settings.account.kit-dialog: [open, cancel, escape]}
   steps:
   - open: settings/account
   - act: {click: settings.account.recovery-kit.save}

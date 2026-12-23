@@ -4,7 +4,7 @@
 page: window
 stories:
 - id: window.x.opens-where-left
-  title: 'Settings window: open Models, leave Settings, open again: Models is shown'
+  title: 'Settings window: leave Settings on Backups and open it again: Backups is shown'
   covers: {settings.window: [opens-where-left]}
   given: {window: whole}
   steps:
@@ -28,7 +28,7 @@ stories:
   - wait: {until: present, target: settings.general}
   - expect: {route: settings/general, selected: {role: TreeItem, name: General}}
 - id: window.x.sidebar-every-page
-  title: 'Settings window: press each of the 19 sidebar rows; each page id appears; breadcrumb names it; later pages (wallet, organization, voice, automations, sandbox) are not listed'
+  title: 'Settings window: each of the 19 sidebar rows opens its page, which says its name'
   covers: {settings.window: [sidebar-every-page]}
   given: {window: whole}
   steps:
