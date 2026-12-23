@@ -57,9 +57,17 @@ impl Account {
     /// The service as a fixture's `account` writes it: `signed_in` is
     /// `email`, `wallet` or absent, with `chain`, `wallet` (the answers a
     /// wallet gives, or `none` where no wallet is offered), `computers`, and `linked_wallet` for an email account
-    /// that a wallet also signs in to.
+    /// that a wallet also signs in to, and `only_this_device` where that
+    /// setting is on.
     pub fn new(has: &Value) -> Result<Arc<Self>, String> {
-        let known = ["signed_in", "chain", "wallet", "computers", "linked_wallet"];
+        let known = [
+            "signed_in",
+            "chain",
+            "wallet",
+            "computers",
+            "linked_wallet",
+            "only_this_device",
+        ];
         only(has, "account", &known)?;
         let stands = chain(has["chain"].as_str().unwrap_or("not-on-the-chain-yet"))?;
         let inner = match has["signed_in"].as_str() {
@@ -67,6 +75,10 @@ impl Account {
             Some("wallet") => Scripted::signed_in_with(AccountKind::Wallet, stands),
             None => Scripted::default(),
             Some(other) => return Err(format!("no account {other:?}")),
+        };
+        let inner = match has["only_this_device"].as_bool() {
+            Some(true) => inner.only_here(),
+            _ => inner,
         };
         let answers: Vec<WalletStatus> = has["wallet"]
             .as_array()
@@ -121,6 +133,16 @@ impl AccountPort for Account {
 
     fn offers_wallet(&self) -> bool {
         self.inner.offers_wallet()
+    }
+
+    fn only_this_device(&self) -> Answer<bool> {
+        self.inner.only_this_device()
+    }
+
+    fn leave_only_this_device(&self) -> Answer<()> {
+        self.call("account.leave_only_this_device", Value::Null, |a| {
+            a.leave_only_this_device()
+        })
     }
 
     fn get(&self) -> Answer<Option<AccountInfo>> {

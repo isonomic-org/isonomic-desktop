@@ -107,10 +107,14 @@ impl Onboarding {
         };
         let wallet = outlined("onboarding-wallet", words::WALLET.2, None)
             .disabled(!offered || !by_wallet)
-            .on_click(cx.listener(|view, _, _, cx| view.sign_in(SignInWith::Wallet, cx)));
+            .on_click(cx.listener(|view, _, window, cx| {
+                view.ask_to_sign_in(SignInWith::Wallet, window, cx)
+            }));
         let email = outlined("onboarding-email", words::EMAIL.2, None)
             .disabled(!offered)
-            .on_click(cx.listener(|view, _, window, cx| view.start_email(window, cx)));
+            .on_click(cx.listener(|view, _, window, cx| {
+                view.ask_to_sign_in(SignInWith::Email, window, cx)
+            }));
         let local = outlined("onboarding-local", words::LOCAL.2, None)
             .disabled(self.staying || self.unread)
             .on_click(cx.listener(|view, _, _, cx| view.stay_local(cx)));
@@ -191,6 +195,9 @@ impl Onboarding {
         }
         if let Some(entry) = &self.email {
             return self.email_card(entry, cx);
+        }
+        if let Some(asks) = self.only_here_card(cx) {
+            return asks;
         }
         self.ways(cx)
     }

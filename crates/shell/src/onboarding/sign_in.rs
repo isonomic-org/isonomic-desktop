@@ -120,7 +120,10 @@ impl Onboarding {
 
     /// Can a way to sign in be started now?
     pub(super) fn may_sign_in(&self) -> bool {
-        let busy = self.waiting.is_some() || self.staying || self.signed_in.is_some();
+        let busy = self.waiting.is_some()
+            || self.only_here.is_some()
+            || self.staying
+            || self.signed_in.is_some();
         self.choosing() && !busy && !self.reading && self.accounts.available()
     }
 
@@ -269,6 +272,7 @@ impl Onboarding {
         if std::mem::replace(&mut self.staying, true) {
             return;
         }
+        self.forget_only_here(cx);
         self.trouble = None;
         cx.notify();
         self.ask(self.backend.create_account(), cx, |view, made, cx| {
@@ -393,8 +397,8 @@ impl Onboarding {
     /// terms are as they were before they were accepted. A sign-in still
     /// open in the browser is cancelled.
     pub fn previous_step(&mut self, cx: &mut Context<Self>) {
-        if self.staying || self.checking_code() || self.flow.is_some() || self.rewinding().is_some()
-        {
+        let held = self.staying || self.checking_code() || self.turning_off();
+        if held || self.flow.is_some() || self.rewinding().is_some() {
             return;
         }
         let (Some(started), Some(signed), Some(t)) =
