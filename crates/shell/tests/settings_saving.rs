@@ -3,8 +3,8 @@
 
 //! Saving the window's own settings: a change that does not reach the disk
 //! puts back what was last saved, shows why over every page until the next
-//! change, and brings back the saved look; Reset all settings keeps the
-//! person's own data.
+//! change, and brings back the saved look, unless a newer change has
+//! overtaken the failure; Reset all settings keeps the person's own data.
 
 extern crate ui as gpui;
 
@@ -13,6 +13,7 @@ use std::sync::Arc;
 use isonomic_app::{MemorySettings, SettingsStore};
 use serde_json::{json, Value};
 use shell::settings::account_sign_in::{DISPLAY_NAME, PICTURE};
+use shell::settings::model::{self, SaveFailed};
 use shell::settings::pages::{appearance, general};
 use shell::settings::{ids, Settings, APP, KEY};
 use ui::component::theme::{ActiveTheme as _, ThemeMode};
@@ -139,4 +140,38 @@ fn reset_all_keeps_the_display_name_and_picture(cx: &mut TestAppContext) {
         store.get(APP, KEY),
         Some(json!({ DISPLAY_NAME: "Sam", PICTURE: "/pictures/sam.png" }))
     );
+}
+
+fn failure(restored: Value, current: bool) -> SaveFailed {
+    SaveFailed {
+        restored: Some(restored),
+        reason: "Read-only file system".into(),
+        still_current: Box::new(move || current),
+    }
+}
+
+#[ui::test]
+fn a_failure_shows_unless_a_newer_change_overtook_it(cx: &mut TestAppContext) {
+    let store = Arc::new(MemorySettings::default());
+    let h = open(cx, Arc::clone(&store));
+    let model = h.view.read_with(cx, |view, _| view.model().clone());
+    let (tell, failures) = futures::channel::mpsc::unbounded();
+    cx.update(|cx| model::follow_failures(model.clone(), failures, cx));
+    model.update(cx, |m, cx| {
+        m.set(general::CONFIRM_QUIT, Value::Bool(true), cx)
+    });
+    cx.run_until_parked();
+
+    // A newer change has reached the store since: the failure is old.
+    let old = json!({ general::CONFIRM_QUIT: false });
+    tell.unbounded_send(failure(old.clone(), false)).unwrap();
+    cx.run_until_parked();
+    assert!(model.read_with(cx, |m, _| m.save_failed().is_none()));
+    assert!(model.read_with(cx, |m, _| m.flag(general::CONFIRM_QUIT, false)));
+
+    // Nothing newer: the saved values come back and the reason shows.
+    tell.unbounded_send(failure(old, true)).unwrap();
+    cx.run_until_parked();
+    assert!(!model.read_with(cx, |m, _| m.flag(general::CONFIRM_QUIT, true)));
+    assert!(shows(cx, &h, ids::SAVE_FAILED));
 }

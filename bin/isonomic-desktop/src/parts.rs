@@ -40,6 +40,11 @@ impl CapsuleSettings {
     pub fn wait_written(&self, within: std::time::Duration) -> bool {
         self.0.wait_written(within)
     }
+
+    /// How many changes `app`'s settings have had since launch.
+    pub fn changes(&self, app: &str) -> u64 {
+        self.0.changes(app)
+    }
 }
 
 /// The app crates compiled into the window, so a crash can be blamed on

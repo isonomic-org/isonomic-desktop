@@ -20,9 +20,10 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use futures::future::{FutureExt as _, Shared};
+use futures::{Stream, StreamExt as _};
 use isonomic_app::SettingsStore;
 use serde_json::{Map, Value};
-use ui::{AppContext as _, Context, EventEmitter, Task};
+use ui::{App, AppContext as _, Context, Entity, EventEmitter, Task};
 
 /// Where the settings are kept.
 pub const APP: &str = "isonomic";
@@ -65,6 +66,20 @@ pub struct SettingsModel {
     writing: Option<Shared<Task<()>>>,
     /// Why the last change could not be saved, until the next change.
     save_failed: Option<String>,
+    /// How many writes have been asked for: a failure older than the
+    /// latest is overtaken by it.
+    issued: u64,
+}
+
+/// A save that did not reach the disk, as the store says it.
+pub struct SaveFailed {
+    /// What the store holds again; `None` when nothing was saved.
+    pub restored: Option<Value>,
+    /// Why, in the system's words.
+    pub reason: String,
+    /// Whether no newer change has reached the store since the failure.
+    /// Asked once every change so far has been handed to the store.
+    pub still_current: Box<dyn Fn() -> bool>,
 }
 
 impl EventEmitter<ModelEvent> for SettingsModel {}
@@ -97,6 +112,7 @@ impl SettingsModel {
             cleared_all: false,
             writing: None,
             save_failed: None,
+            issued: 0,
         }
     }
 
@@ -212,6 +228,7 @@ impl SettingsModel {
     /// read, once they are.
     fn write(&mut self, cx: &mut Context<Self>) {
         cx.notify();
+        self.issued += 1;
         if !self.loaded {
             self.pending = true;
             return;
@@ -267,6 +284,31 @@ impl SettingsModel {
     pub fn save_failed(&self) -> Option<&str> {
         self.save_failed.as_deref()
     }
+}
+
+/// Show on `model` each of `failures` that no newer change has overtaken:
+/// one is shown only once every change made before it was seen has
+/// reached the store, and only if none has been made or reached the store
+/// since. A newer change is written whole, and is saved or fails on its
+/// own.
+pub fn follow_failures(
+    model: Entity<SettingsModel>,
+    failures: impl Stream<Item = SaveFailed> + 'static,
+    cx: &mut App,
+) {
+    cx.spawn(async move |cx| {
+        let mut failures = std::pin::pin!(failures);
+        while let Some(failed) = failures.next().await {
+            let (flushed, issued) = model.read_with(cx, |model, _| (model.flushed(), model.issued));
+            flushed.await;
+            model.update(cx, |model, cx| {
+                if model.issued == issued && (failed.still_current)() {
+                    model.write_failed(failed.restored, failed.reason, cx);
+                }
+            });
+        }
+    })
+    .detach();
 }
 
 /// A key the earlier sample pages kept: `page|row`, `page|row|index`.

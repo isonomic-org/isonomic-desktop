@@ -12,9 +12,8 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
-use futures::{Stream, StreamExt as _};
+use futures::Stream;
 use isonomic_app::SettingsStore;
-use serde_json::Value;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::{Selectable as _, Sizable as _};
 use ui::{
@@ -26,7 +25,7 @@ use reports::kept::Kept;
 
 use super::data_privacy::{InstalledApp, Shortcut};
 use super::engine::SettingsEngine;
-use super::model::{ModelEvent, SettingsModel};
+use super::model::{self, ModelEvent, SaveFailed, SettingsModel};
 use super::pages::about::AboutInputs;
 use super::pages::appearance;
 use super::states::Action;
@@ -77,24 +76,17 @@ impl Shell {
         cx.notify();
     }
 
-    /// Saves of the window's own settings that did not reach the disk,
-    /// each with what the store holds again (`None` when nothing) and
-    /// why: Settings shows the reason and the values last saved.
+    /// Saves of the window's own settings that did not reach the disk:
+    /// Settings shows the reason and the values last saved, unless a
+    /// newer change has overtaken the failure.
     pub fn follow_save_failures(
         &mut self,
-        failures: impl Stream<Item = (Option<Value>, String)> + 'static,
+        failures: impl Stream<Item = SaveFailed> + 'static,
         cx: &mut Context<Self>,
     ) {
-        let Some(model) = self.settings.model.clone() else {
-            return;
-        };
-        cx.spawn(async move |_, cx| {
-            let mut failures = std::pin::pin!(failures);
-            while let Some((restored, reason)) = failures.next().await {
-                model.update(cx, |model, cx| model.write_failed(restored, reason, cx));
-            }
-        })
-        .detach();
+        if let Some(model) = self.settings.model.clone() {
+            model::follow_failures(model, failures, cx);
+        }
     }
 
     /// The window's own settings, once Settings is offered.

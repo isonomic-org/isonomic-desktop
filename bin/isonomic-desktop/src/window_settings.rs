@@ -11,9 +11,10 @@
 //! reading a field here never touches a file.
 
 use std::cell::RefCell;
+use std::future::Future;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use engine_link::agent::LoginAgent;
 use engine_link::settings::WriteFailed;
@@ -25,7 +26,7 @@ use isonomic_client::Client;
 use shell::lifecycle::SAVE_WAIT;
 use shell::menubar::LoginToggle;
 use shell::settings::dialogs::confirm;
-use shell::settings::model::SettingsModel;
+use shell::settings::model::{SaveFailed, SettingsModel};
 use shell::settings::pages::connectors::DEVELOPER_TABS;
 use shell::settings::pages::general::{
     CONFIRM_QUIT, CONFIRM_QUIT_DEFAULT, KEEP_RUNNING, KEEP_RUNNING_DEFAULT, MENU_BAR,
@@ -33,7 +34,7 @@ use shell::settings::pages::general::{
 };
 use shell::settings::{APP, KEY};
 use shell::Shell;
-use ui::{AnyWindowHandle, App, Context, Entity, Window};
+use ui::{AnyWindowHandle, App, Context, Entity, Task, Window};
 
 use crate::parts::{AtLogin, CapsuleSettings};
 
@@ -133,15 +134,17 @@ pub fn on_close(store: Arc<dyn SettingsStore>, window: &mut Window, cx: &mut App
     });
 }
 
-/// The window's own settings once Settings is offered: Quit waits for
-/// them to be saved.
+/// The window's own settings once Settings is offered: every quit waits
+/// for them to be saved.
 pub type Saves = Rc<RefCell<Option<Entity<SettingsModel>>>>;
 
-/// Let Quit wait for `shell`'s settings, and show in Settings the saves
-/// of them that `failures` says did not reach the disk.
+/// Let every quit wait for `shell`'s settings, and show in Settings the
+/// saves of them that `failures` says did not reach the disk, unless a
+/// newer change in `file` has overtaken the failure.
 pub fn watch_saves(
     shell: &mut Shell,
     failures: Option<UnboundedReceiver<WriteFailed>>,
+    file: Arc<CapsuleSettings>,
     saves: &Saves,
     cx: &mut Context<Shell>,
 ) {
@@ -151,46 +154,55 @@ pub fn watch_saves(
     let Some(failures) = failures else {
         return;
     };
-    let ours = failures.filter_map(|failed| {
-        future::ready(
-            (failed.app == APP).then(|| (failed.restored.get(KEY).cloned(), failed.reason)),
-        )
+    let ours = failures.filter_map(move |failed| {
+        let file = Arc::clone(&file);
+        future::ready((failed.app == APP).then(|| SaveFailed {
+            restored: failed.restored.get(KEY).cloned(),
+            reason: failed.reason,
+            still_current: Box::new(move || file.changes(APP) == failed.changes),
+        }))
     });
     shell.follow_save_failures(ours, cx);
 }
 
-/// Run `then` once the settings changed so far are saved, or once
-/// [`SAVE_WAIT`] has passed, whichever comes first. The waiting is off the
-/// foreground thread.
-pub fn after_saves(
-    saves: &Saves,
-    file: Arc<CapsuleSettings>,
-    then: impl FnOnce(&mut App) + 'static,
+/// Done once the window's own changes so far are `flushed` to the store
+/// and the store has `written` them, or once [`SAVE_WAIT`] has passed,
+/// whichever comes first. `written` waits at most the time left; it runs
+/// off the foreground thread, and goes on there until then even when the
+/// wait is over first.
+pub fn saved(
+    flushed: Option<impl Future<Output = ()> + 'static>,
+    written: impl FnOnce(Duration) -> bool + Send + 'static,
     cx: &mut App,
-) {
-    let flushed = saves
-        .borrow()
-        .as_ref()
-        .map(|model| model.read(cx).flushed());
+) -> Task<()> {
     let timer = cx.background_executor().timer(SAVE_WAIT);
     let background = cx.background_executor().clone();
     let started = Instant::now();
-    cx.spawn(async move |cx| {
-        let saved = Box::pin(async move {
+    cx.spawn(async move |_| {
+        let saving = Box::pin(async {
             if let Some(flushed) = flushed {
                 flushed.await;
             }
             let left = SAVE_WAIT.saturating_sub(started.elapsed());
-            background
-                .spawn(async move { file.wait_written(left) })
-                .await
+            background.spawn(async move { written(left) }).await
         });
-        if !matches!(select(saved, timer).await, Either::Left((true, _))) {
-            reports::log::line("quit before every settings change was saved");
+        if !matches!(select(saving, timer).await, Either::Left((true, _))) {
+            background
+                .spawn(async { reports::log::line("quit before every settings change was saved") })
+                .await;
         }
-        cx.update(then);
     })
-    .detach();
+}
+
+/// [`saved`] for the window's own settings in `saves` and the Capsule's
+/// app settings in `file`.
+pub fn saved_in(saves: &Saves, file: &Arc<CapsuleSettings>, cx: &mut App) -> Task<()> {
+    let flushed = saves
+        .borrow()
+        .as_ref()
+        .map(|model| model.read(cx).flushed());
+    let file = Arc::clone(file);
+    saved(flushed, move |left| file.wait_written(left), cx)
 }
 
 #[cfg(test)]
@@ -198,29 +210,56 @@ mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};
 
     use engine_link::settings::FileSettings;
+    use isonomic_app::MemorySettings;
     use serde_json::json;
-    use ui::TestAppContext;
+    use ui::{AppContext as _, TestAppContext};
 
     use super::*;
 
+    fn done(cx: &mut TestAppContext, task: Task<()>) -> Arc<AtomicBool> {
+        let finished = Arc::new(AtomicBool::new(false));
+        let marks = Arc::clone(&finished);
+        cx.update(|cx| {
+            cx.spawn(async move |_| {
+                task.await;
+                marks.store(true, Ordering::SeqCst);
+            })
+            .detach()
+        });
+        finished
+    }
+
     #[ui::test]
-    fn quit_goes_on_once_the_changes_are_saved(cx: &mut TestAppContext) {
+    fn quitting_waits_for_the_window_and_the_capsule_settings(cx: &mut TestAppContext) {
         let capsule = tempfile::tempdir().unwrap();
         let file = Arc::new(CapsuleSettings(FileSettings::open(capsule.path()).unwrap()));
         file.set("com.isonomic.chat", "model", json!("kept"));
-        let quit = Arc::new(AtomicBool::new(false));
-        let quits = Arc::clone(&quit);
-        cx.update(|cx| {
-            after_saves(
-                &Saves::default(),
-                Arc::clone(&file),
-                move |_| quits.store(true, Ordering::SeqCst),
-                cx,
-            )
+        let store = Arc::new(MemorySettings::default());
+        let model = cx.update(|cx| {
+            let store: Arc<dyn SettingsStore> = store.clone();
+            cx.new(|cx| SettingsModel::new(store, cx))
         });
         cx.run_until_parked();
-        assert!(quit.load(Ordering::SeqCst));
+        model.update(cx, |model, cx| model.set(CONFIRM_QUIT, json!(true), cx));
+        let saves = Saves::new(RefCell::new(Some(model)));
+        let task = cx.update(|cx| saved_in(&saves, &file, cx));
+        let finished = done(cx, task);
+        cx.run_until_parked();
+        assert!(finished.load(Ordering::SeqCst));
+        assert_eq!(store.get(APP, KEY), Some(json!({ CONFIRM_QUIT: true })));
         let again = FileSettings::open(capsule.path()).unwrap();
         assert_eq!(again.get("com.isonomic.chat", "model"), Some(json!("kept")));
+    }
+
+    #[ui::test]
+    fn quitting_goes_on_when_saving_takes_too_long(cx: &mut TestAppContext) {
+        let never = Some(future::pending::<()>());
+        let task = cx.update(|cx| saved(never, |_| true, cx));
+        let finished = done(cx, task);
+        cx.run_until_parked();
+        assert!(!finished.load(Ordering::SeqCst));
+        cx.executor().advance_clock(SAVE_WAIT);
+        cx.run_until_parked();
+        assert!(finished.load(Ordering::SeqCst));
     }
 }

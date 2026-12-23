@@ -7,15 +7,17 @@
 //!   bar icon; the engine keeps running.
 //! - Reopening (Dock icon, menu bar Open) shows it again.
 //! - Quit asks the engine to stop every service in order, waits until it
-//!   has, then ends the window process.
+//!   has and until the last changes to settings are saved
+//!   ([`before_quit`]), then ends the window process.
 
+use std::rc::Rc;
 use std::time::Duration;
 
-use futures::future::{select, Either};
+use futures::future::{join, select, Either};
 use isonomic_client::Client;
 use ui::{
-    size, tokens, App, AsyncApp, Bounds, Pixels, Size, TitlebarOptions, Window, WindowBounds,
-    WindowOptions,
+    size, tokens, App, AsyncApp, Bounds, Global, Pixels, Size, Task, TitlebarOptions, Window,
+    WindowBounds, WindowOptions,
 };
 
 /// How long Quit waits for the engine to finish stopping before the window
@@ -80,11 +82,37 @@ pub fn show(cx: &mut App) {
     }
 }
 
+/// Starts what a quit waits for besides the engine.
+type Wait = Rc<dyn Fn(&mut App) -> Task<()>>;
+
+/// What every quit waits for besides the engine.
+struct BeforeQuit(Wait);
+
+impl Global for BeforeQuit {}
+
+/// Make every quit (the Quit command, the menu bar icon's Quit, a
+/// relaunch to update) also wait for `wait`: the last changes to settings
+/// being saved. `wait` bounds itself by [`SAVE_WAIT`] and never blocks the
+/// foreground thread.
+pub fn before_quit(wait: impl Fn(&mut App) -> Task<()> + 'static, cx: &mut App) {
+    cx.set_global(BeforeQuit(Rc::new(wait)));
+}
+
+/// What this quit waits for besides the engine, started now.
+fn before_quitting(cx: &mut App) -> Task<()> {
+    let wait = cx.try_global::<BeforeQuit>().map(|it| Rc::clone(&it.0));
+    match wait {
+        Some(wait) => wait(cx),
+        None => Task::ready(()),
+    }
+}
+
 /// Stop the engine in order, then quit. Returns at once; the work runs on
 /// GPUI's foreground executor and never blocks it.
 pub fn quit(client: Client, cx: &mut App) {
+    let saved = before_quitting(cx);
     cx.spawn(async move |cx: &mut AsyncApp| {
-        stop_engine(&client, cx).await;
+        join(stop_engine(&client, cx), saved).await;
         cx.update(|cx| cx.quit());
     })
     .detach();
@@ -103,44 +131,49 @@ pub fn quit(client: Client, cx: &mut App) {
 ///   wait that passes is a line in the log, so a stop that never ends is
 ///   seen there.
 pub fn quit_once_stopped(client: Client, cx: &mut App) {
+    let saved = before_quitting(cx);
     cx.spawn(async move |cx: &mut AsyncApp| {
-        let mut live = client.live();
-        if !live.borrow().connected {
-            let timer = cx.background_executor().timer(QUIT_WAIT);
-            let came = Box::pin(live.wait_for(|view| view.connected));
-            if let Either::Right(_) | Either::Left((Err(_), _)) = select(came, timer).await {
-                cx.update(|cx| cx.quit());
-                return;
-            }
-        }
-        while live.borrow().connected {
-            // One wait covers the request and the stop: an engine that
-            // never answers is asked again like one that never stops.
-            let timer = cx.background_executor().timer(QUIT_WAIT);
-            let refused = std::cell::RefCell::new(None);
-            let stopped = Box::pin(async {
-                if let Err(error) = client.shutdown().await {
-                    *refused.borrow_mut() = Some(error.to_string());
-                }
-                // An error here is the link gone, and the engine with it.
-                let _ = live.wait_for(|view| !view.connected).await;
-            });
-            if matches!(select(stopped, timer).await, Either::Left(_)) {
-                break;
-            }
-            let said = match refused.take() {
-                Some(error) => format!("the engine was asked to stop ({error})"),
-                None => "the engine is still stopping".to_string(),
-            };
-            logged(
-                format!("relaunch: {said} after {QUIT_WAIT:?}; asking again"),
-                cx,
-            )
-            .await;
-        }
+        join(stop_for_relaunch(&client, cx), saved).await;
         cx.update(|cx| cx.quit());
     })
     .detach();
+}
+
+/// The engine stopped as [`quit_once_stopped`] says.
+async fn stop_for_relaunch(client: &Client, cx: &mut AsyncApp) {
+    let mut live = client.live();
+    if !live.borrow().connected {
+        let timer = cx.background_executor().timer(QUIT_WAIT);
+        let came = Box::pin(live.wait_for(|view| view.connected));
+        if let Either::Right(_) | Either::Left((Err(_), _)) = select(came, timer).await {
+            return;
+        }
+    }
+    while live.borrow().connected {
+        // One wait covers the request and the stop: an engine that
+        // never answers is asked again like one that never stops.
+        let timer = cx.background_executor().timer(QUIT_WAIT);
+        let refused = std::cell::RefCell::new(None);
+        let stopped = Box::pin(async {
+            if let Err(error) = client.shutdown().await {
+                *refused.borrow_mut() = Some(error.to_string());
+            }
+            // An error here is the link gone, and the engine with it.
+            let _ = live.wait_for(|view| !view.connected).await;
+        });
+        if matches!(select(stopped, timer).await, Either::Left(_)) {
+            break;
+        }
+        let said = match refused.take() {
+            Some(error) => format!("the engine was asked to stop ({error})"),
+            None => "the engine is still stopping".to_string(),
+        };
+        logged(
+            format!("relaunch: {said} after {QUIT_WAIT:?}; asking again"),
+            cx,
+        )
+        .await;
+    }
 }
 
 /// A line in the window's log, written off the foreground thread.

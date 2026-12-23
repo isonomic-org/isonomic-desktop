@@ -31,6 +31,14 @@ pub const APPS_DIR: &str = "settings/apps";
 
 type Values = HashMap<String, Map<String, Value>>;
 
+/// What is kept in memory: each app's settings, and how many changes each
+/// has had since launch.
+#[derive(Default)]
+struct Kept {
+    values: Values,
+    changes: HashMap<String, u64>,
+}
+
 /// A write that did not reach the disk. The app's settings in memory were
 /// put back to what the disk holds, which is `restored`.
 #[derive(Debug, Clone, PartialEq)]
@@ -39,6 +47,10 @@ pub struct WriteFailed {
     /// Why, in the system's words.
     pub reason: String,
     pub restored: Map<String, Value>,
+    /// The app's change count ([`FileSettings::changes`]) when its
+    /// settings were put back: a later count means a newer change has
+    /// been made since, which is saved or fails on its own.
+    pub changes: u64,
 }
 
 /// Changes sent to the writer and not yet tried.
@@ -50,7 +62,7 @@ struct Pending {
 
 /// Settings for every app, persisted in the Capsule.
 pub struct FileSettings {
-    values: Arc<Mutex<Values>>,
+    kept: Arc<Mutex<Kept>>,
     writes: Mutex<mpsc::Sender<String>>,
     pending: Arc<Pending>,
     failures: Mutex<Option<UnboundedReceiver<WriteFailed>>>,
@@ -108,7 +120,12 @@ fn write(dir: &Path, app: &str, map: &Map<String, Value>) -> io::Result<()> {
     file.sync_all()?;
     drop(file);
     std::fs::rename(&temporary, &target)?;
-    sync_dir(dir)
+    // The new file is in place: a folder that cannot be flushed is said,
+    // not counted as a failed save.
+    if let Err(error) = sync_dir(dir) {
+        eprintln!("[isonomic-desktop] settings folder not flushed: {error}");
+    }
+    Ok(())
 }
 
 /// Make a rename in `dir` survive a power cut.
@@ -126,14 +143,14 @@ fn sync_dir(_dir: &Path) -> io::Result<()> {
 /// put the app's settings back to what the disk holds and say so.
 fn writer(
     dir: &Path,
-    values: &Mutex<Values>,
+    mut on_disk: Values,
+    kept: &Mutex<Kept>,
     asked: &mpsc::Receiver<String>,
     pending: &Pending,
     failed: &UnboundedSender<WriteFailed>,
 ) {
-    let mut on_disk: Values = values.lock().unwrap().clone();
     while let Ok(app) = asked.recv() {
-        let map = values.lock().unwrap().get(&app).cloned();
+        let map = kept.lock().unwrap().values.get(&app).cloned();
         let map = map.unwrap_or_default();
         match write(dir, &app, &map) {
             Ok(()) => {
@@ -142,11 +159,15 @@ fn writer(
             Err(error) => {
                 eprintln!("[isonomic-desktop] app settings for {app} not saved: {error}");
                 let restored = on_disk.get(&app).cloned().unwrap_or_default();
-                values.lock().unwrap().insert(app.clone(), restored.clone());
+                let mut kept = kept.lock().unwrap();
+                kept.values.insert(app.clone(), restored.clone());
+                let changes = kept.changes.get(&app).copied().unwrap_or(0);
+                drop(kept);
                 let _ = failed.unbounded_send(WriteFailed {
                     app,
                     reason: error.to_string(),
                     restored,
+                    changes,
                 });
             }
         }
@@ -161,16 +182,20 @@ impl FileSettings {
     /// writer. Blocks on the disk: call it before the event loop.
     pub fn open(root: &Path) -> io::Result<Self> {
         let dir: PathBuf = root.join(APPS_DIR);
-        let values = Arc::new(Mutex::new(load(&dir)?));
+        let on_disk = load(&dir)?;
+        let kept = Arc::new(Mutex::new(Kept {
+            values: on_disk.clone(),
+            changes: HashMap::new(),
+        }));
         let (writes, asked) = mpsc::channel::<String>();
         let (failed, failures) = unbounded();
         let pending = Arc::new(Pending::default());
-        let (shared, counted) = (Arc::clone(&values), Arc::clone(&pending));
+        let (shared, counted) = (Arc::clone(&kept), Arc::clone(&pending));
         std::thread::Builder::new()
             .name("app-settings".into())
-            .spawn(move || writer(&dir, &shared, &asked, &counted, &failed))?;
+            .spawn(move || writer(&dir, on_disk, &shared, &asked, &counted, &failed))?;
         Ok(Self {
-            values,
+            kept,
             writes: Mutex::new(writes),
             pending,
             failures: Mutex::new(Some(failures)),
@@ -200,24 +225,41 @@ impl FileSettings {
     }
 
     pub fn get(&self, app: &str, key: &str) -> Option<Value> {
-        self.values.lock().unwrap().get(app)?.get(key).cloned()
+        self.kept.lock().unwrap().values.get(app)?.get(key).cloned()
+    }
+
+    /// How many changes `app`'s settings have had since launch.
+    pub fn changes(&self, app: &str) -> u64 {
+        self.kept
+            .lock()
+            .unwrap()
+            .changes
+            .get(app)
+            .copied()
+            .unwrap_or(0)
     }
 
     pub fn set(&self, app: &str, key: &str, value: Value) {
-        let mut values = self.values.lock().unwrap();
-        values
+        let mut kept = self.kept.lock().unwrap();
+        kept.values
             .entry(app.to_string())
             .or_default()
             .insert(key.to_string(), value);
-        drop(values);
+        *kept.changes.entry(app.to_string()).or_default() += 1;
+        drop(kept);
         self.save(app);
     }
 
     pub fn remove(&self, app: &str, key: &str) {
-        let removed = match self.values.lock().unwrap().get_mut(app) {
+        let mut kept = self.kept.lock().unwrap();
+        let removed = match kept.values.get_mut(app) {
             Some(map) => map.remove(key).is_some(),
             None => false,
         };
+        if removed {
+            *kept.changes.entry(app.to_string()).or_default() += 1;
+        }
+        drop(kept);
         if removed {
             self.save(app);
         }
@@ -303,6 +345,8 @@ mod tests {
         assert_eq!(failed.app, "com.isonomic.chat");
         assert!(!failed.reason.is_empty());
         assert_eq!(failed.restored.get("model"), Some(&json!("kept")));
+        assert_eq!(failed.changes, settings.changes("com.isonomic.chat"));
+        assert_eq!(failed.changes, 2);
         assert_eq!(
             settings.get("com.isonomic.chat", "model"),
             Some(json!("kept"))

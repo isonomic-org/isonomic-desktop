@@ -135,24 +135,21 @@ fn main() {
         let quit_settings = Arc::clone(&settings);
         let quit_window = window_settings::QuitWindow::default();
         let asks_in = quit_window.clone();
-        let quit_saves = saves.clone();
+        // Every quit waits briefly for the last changes to settings.
+        let (quit_saves, quit_file) = (saves.clone(), Arc::clone(&file_settings));
+        lifecycle::before_quit(
+            move |cx| window_settings::saved_in(&quit_saves, &quit_file, cx),
+            cx,
+        );
         cx.on_action(move |_: &Quit, cx| {
             let (client, guard) = (quit_client.clone(), Arc::clone(&quit_guard));
-            let (saves, file) = (quit_saves.clone(), Arc::clone(&file_settings));
             window_settings::quit(
                 quit_settings.as_ref(),
                 &quit_window,
                 move |cx| {
                     // A clean quit is a good launch.
                     guard.survived();
-                    let client = client.clone();
-                    // Changes to settings are saved first, briefly.
-                    window_settings::after_saves(
-                        &saves,
-                        Arc::clone(&file),
-                        move |cx| lifecycle::quit(client, cx),
-                        cx,
-                    )
+                    lifecycle::quit(client.clone(), cx)
                 },
                 cx,
             )
@@ -212,7 +209,8 @@ fn main() {
                         );
                         // Capsule & storage shows and measures it.
                         shell.offer_settings_capsule(size_root.clone());
-                        window_settings::watch_saves(&mut shell, save_failures, &saves, cx);
+                        let file = Arc::clone(&file_settings);
+                        window_settings::watch_saves(&mut shell, save_failures, file, &saves, cx);
                         window_settings::on_close(Arc::clone(&settings), window, cx);
                     }
                     shell.serve_requests(queued, Arc::new(request_client), cx);
