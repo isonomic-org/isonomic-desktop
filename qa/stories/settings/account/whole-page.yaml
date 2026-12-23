@@ -7,15 +7,16 @@ stories:
   title: 'Account: whole page in light'
   covers: {settings.account: [light]}
   tags: [visual]
-  known: Some words are fainter on the light theme than 4.5 to 1.
+  known: {why: Some words are fainter on the light theme than 4.5 to 1., fails: 'contrast: 1: "Not saved" at 3.8'}
   steps:
   - window: {theme: light}
   - open: settings/account
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.account, theme: light, contrast: settings.account}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.account, theme: light}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.account}
 - id: account.x.dark
   title: 'Account: whole page in dark'
   covers: {settings.account: [dark]}
@@ -24,10 +25,11 @@ stories:
   - window: {theme: dark}
   - open: settings/account
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.account, theme: dark, contrast: settings.account}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.account, theme: dark}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.account}
 - id: account.x.narrow
   title: 'Account: whole page in narrow'
   covers: {settings.account: [narrow]}
@@ -65,19 +67,23 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: account.x.reduced-motion
-  title: 'Account: whole page in reduced-motion'
+  title: 'Account: what moves otherwise keeps still in reduced motion'
   covers: {settings.account: [reduced-motion]}
+  given: {account: {signed_in: email}}
   tags: [visual]
   steps:
+  - open: settings/account
+  - wait: {until: idle}
+  - act: {click: settings.account.close}
+  - expect: {moves: true}
+  - restart: null
   - window: {reduce_motion: true}
   - open: settings/account
   - wait: {until: idle}
+  - act: {click: settings.account.close}
   - expect: {still: true}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
 - id: account.x.keyboard-only
-  title: 'Account: every control reached and worked with the keyboard alone, in reading order, focus always visible, no trap'
+  title: 'Account: every control reached and worked with the keyboard alone, in reading order, no trap'
   covers: {settings.account: [keyboard-only]}
   tags: [a11y]
   steps:
@@ -87,7 +93,7 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: account.x.screen-reader-names
-  title: 'Account: every node with a role has a name; switches say on/off; disabled rows say why; alerts are announced'
+  title: 'Account: every node with a role has a name; switches say on/off; disabled rows say why'
   covers: {settings.account: [screen-reader-names]}
   tags: [a11y]
   steps:
@@ -100,7 +106,7 @@ stories:
   - open: settings/account
   - expect: {lacks_words: [Sign up, Password, Session, fee]}
 - id: account.x.engine-offline
-  title: 'Account: engine not running: banner with "The engine is not running." and Open Engine; rows that need the engine are off, rows that do not still work; nothing crashes'
+  title: 'Account: engine not running: banner with "The engine is not running." and Open Engine; the page asks the engine nothing'
   covers: {settings.account: [engine-offline]}
   steps:
   - engine: stop

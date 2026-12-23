@@ -174,8 +174,9 @@ fn text(tree: &Tree, with: &Value) -> Result<(), String> {
         .ok_or("text says what it looks for".into())
 }
 
-/// Off means that nothing in `target` can be worked; on, that something
-/// can.
+/// Off means that nothing in `target` can be worked, and that it is
+/// something that could be: a control that is off, or a row that says why
+/// it is. On means that something can.
 fn able(tree: &Tree, target: &Target, wanted: bool) -> Result<(), String> {
     if !tree.present(target) {
         return Err(format!("{} is not on show", target.words()));
@@ -186,7 +187,17 @@ fn able(tree: &Tree, target: &Target, wanted: bool) -> Result<(), String> {
         .filter(|node| CONTROLS.contains(&node.role.as_str()));
     let on = controls.find(|node| node.is("disabled") != Some(true));
     match (on, wanted) {
-        (Some(_), true) | (None, false) => Ok(()),
+        (Some(_), true) => Ok(()),
+        (None, false) => {
+            let off = nodes.iter().any(|node| node.is("disabled") == Some(true));
+            let says_why = target.id.as_deref().is_some_and(|id| {
+                let why = Target::id(&format!("{id}.why"));
+                id.ends_with(".why") || tree.present(&why)
+            });
+            (off || says_why)
+                .then_some(())
+                .ok_or_else(|| format!("{} is no control and no row that is off", target.words()))
+        }
         (Some(node), false) => Err(format!("{} can be worked", node.words())),
         (None, true) => Err(format!("nothing in {} can be worked", target.words())),
     }

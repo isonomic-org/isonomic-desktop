@@ -3,6 +3,26 @@
 
 page: appearance
 stories:
+- id: appearance.flow.reset
+  title: 'Reset appearance: the dialog names what is reset; Confirm puts mode, accent, text size and motion back and leaves every other page''s settings alone'
+  covers: {settings.appearance.reset-dialog: ['flow:reset']}
+  steps:
+  - open: settings/appearance
+  - act: {click: {role: Tab, name: Dark}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Dark}, store: {appearance.mode: dark}}
+  - open: settings/notifications
+  - act: {click: {role: Switch, name: Downloads finished or failed}}
+  - wait: {until: idle}
+  - open: settings/appearance
+  - act: {click: settings.appearance.reset.button}
+  - wait: {until: present, target: settings.appearance.reset-dialog}
+  - act: {click: settings.appearance.reset-dialog.confirm}
+  - wait: {until: absent, target: settings.appearance.reset-dialog}
+  - expect: {selected: {role: Tab, name: Match system}}
+  backend:
+  - store_lacks: [appearance.mode]
+  - store: {notify.downloads: false}
 - id: appearance.flow.text-size-every-page
   title: 'Each text size, then every one of the 19 pages: no clipped text, no overlapping rows'
   covers: {settings.appearance.text-size: ['flow:text-size-every-page']}
@@ -85,3 +105,23 @@ stories:
   - expect: {no_cut_text: settings.advanced, no_overlap: settings.window}
   - open: settings/about
   - expect: {no_cut_text: settings.about, no_overlap: settings.window}
+- id: appearance.reset-dialog.starts-on-cancel
+  title: 'Appearance, settings.appearance.reset-dialog: opens with the focus on Cancel, as what it does cannot be undone'
+  covers: {settings.appearance.reset-dialog: [open]}
+  known: {why: 'A dialog opens with the focus on itself, so a question about losing something does not start on Cancel.', fails: 'focused: Button Some("Cancel") at'}
+  steps:
+  - open: settings/appearance
+  - act: {click: settings.appearance.reset.button}
+  - wait: {until: present, target: settings.appearance.reset-dialog}
+  - expect: {focused: settings.appearance.reset-dialog.cancel}
+- id: appearance.reset-dialog.gives-focus-back
+  title: 'Appearance, settings.appearance.reset-dialog: Escape gives the focus back to what opened it'
+  covers: {settings.appearance.reset-dialog: [escape]}
+  steps:
+  - open: settings/appearance
+  - act: {focus: settings.appearance.reset.button}
+  - key: space
+  - wait: {until: present, target: settings.appearance.reset-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.appearance.reset-dialog}
+  - expect: {focused: settings.appearance.reset.button}

@@ -7,7 +7,9 @@ stories:
   title: 'Backups, settings.backups: open from the sidebar; every section is drawn'
   covers: {settings.backups: [light]}
   steps:
-  - open: settings/backups
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Backups}}
+  - wait: {until: idle}
   - expect: {present: settings.backups}
   - expect: {text: {target: settings.backups, contains: [Automatic backups, Status, Snapshots, Restore, Cloud copy]}}
   - expect: {all_named: settings.window}
@@ -15,7 +17,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: backups.none-yet
-  title: 'Backups, settings.backups.none-yet: seed empty, one, many; hold the read (loading); fail the read (error)'
+  title: 'Backups, settings.backups.none-yet: what it says when it is empty'
   covers: {settings.backups.none-yet: [empty]}
   steps:
   - open: settings/backups
@@ -25,8 +27,8 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: backups.automatic
-  title: 'Backups, settings.backups.automatic: read the row: off, says ''Not available yet'', reason on hover and focus'
-  covers: {settings.backups.automatic: [rest, hover, pressed, focused, disabled, 'on', 'off']}
+  title: 'Backups, settings.backups.automatic: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.backups.automatic: [rest, hover, pressed, disabled, 'on', 'off']}
   tags: [not-available]
   steps:
   - open: settings/backups
@@ -57,8 +59,8 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: backups.how-often
-  title: 'Backups, settings.backups.how-often: read the row: off, says ''Not available yet'', reason on hover and focus'
-  covers: {settings.backups.how-often: [rest, hover, focused, disabled, open, each-value]}
+  title: 'Backups, settings.backups.how-often: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.backups.how-often: [rest, hover, disabled, open, each-value]}
   tags: [not-available]
   steps:
   - open: settings/backups
@@ -85,8 +87,8 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: backups.destination
-  title: 'Backups, settings.backups.destination: read the row: off, says ''Not available yet'', reason on hover and focus'
-  covers: {settings.backups.destination: [rest, hover, pressed, focused, disabled]}
+  title: 'Backups, settings.backups.destination: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.backups.destination: [rest, hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/backups
@@ -113,7 +115,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: backups.keep
-  title: 'Backups, settings.backups.keep: read only: check loading, known and unknown wording'
+  title: 'Backups, settings.backups.keep: read only: what it says'
   covers: {settings.backups.keep: [known]}
   steps:
   - open: settings/backups
@@ -123,7 +125,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: backups.encrypted-note
-  title: 'Backups, settings.backups.encrypted-note: check when it is shown and hidden; alert banners are announced'
+  title: 'Backups, settings.backups.encrypted-note: shown when it applies'
   covers: {settings.backups.encrypted-note: [drawn]}
   steps:
   - open: settings/backups
@@ -133,7 +135,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: backups.encrypted-note.open-account
-  title: 'Backups, settings.backups.encrypted-note.open-account: hover, focus, press by pointer, Enter and Space'
+  title: 'Backups, settings.backups.encrypted-note.open-account: hover, press by pointer, focus, Enter and Space'
   covers: {settings.backups.encrypted-note.open-account: [rest, hover, pressed, focused]}
   steps:
   - open: settings/backups
@@ -148,8 +150,14 @@ stories:
   - key: enter
   - wait: {until: idle}
   - expect: {route: settings/account}
+  - open: settings/backups
+  - act: {focus: settings.backups.encrypted-note.open-account}
+  - wait: {until: focused, target: settings.backups.encrypted-note.open-account}
+  - key: space
+  - wait: {until: idle}
+  - expect: {route: settings/account}
 - id: backups.status
-  title: 'Backups, settings.backups.status: read the row: off, says ''Not available yet'', reason on hover and focus'
+  title: 'Backups, settings.backups.status: read the row: off, says ''Not available yet'', reason on hover'
   covers: {settings.backups.status: [loading, known, unknown]}
   tags: [not-available]
   steps:
@@ -181,8 +189,8 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: backups.now
-  title: 'Backups, settings.backups.now: read the row: off, says ''Not available yet'', reason on hover and focus'
-  covers: {settings.backups.now: [rest, hover, pressed, focused, disabled]}
+  title: 'Backups, settings.backups.now: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.backups.now: [rest, hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/backups
@@ -209,7 +217,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: backups.snapshots
-  title: 'Backups, settings.backups.snapshots: read the row: off, says ''Not available yet'', reason on hover and focus'
+  title: 'Backups, settings.backups.snapshots: read the row: off, says ''Not available yet'', reason on hover'
   covers: {settings.backups.snapshots: [empty, one, many, loading, error]}
   tags: [not-available]
   steps:
@@ -237,8 +245,8 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: backups.restore
-  title: 'Backups, settings.backups.restore: read the row: off, says ''Not available yet'', reason on hover and focus'
-  covers: {settings.backups.restore: [rest, hover, pressed, focused, disabled]}
+  title: 'Backups, settings.backups.restore: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.backups.restore: [rest, hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/backups
@@ -285,7 +293,7 @@ stories:
   covers: {settings.backups.restore-dialog: [last-step-names-what-is-replaced]}
   blocked: 'Not built: the engine has no backup calls yet.'
 - id: backups.move-to-another-computer
-  title: 'Backups, settings.backups.move-to-another-computer: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Backups, settings.backups.move-to-another-computer: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.backups.move-to-another-computer: [drawn]}
   tags: [later]
   steps:
@@ -301,7 +309,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: backups.vault
-  title: 'Backups, settings.backups.vault: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Backups, settings.backups.vault: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.backups.vault: [drawn]}
   tags: [later]
   steps:

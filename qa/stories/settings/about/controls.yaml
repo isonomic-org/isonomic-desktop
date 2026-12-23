@@ -4,7 +4,7 @@
 page: about
 stories:
 - id: about
-  title: 'About, settings.about: open from the sidebar; every section is drawn'
+  title: 'About, settings.about: open; every section is drawn'
   covers: {settings.about: [light]}
   steps:
   - open: settings/about
@@ -15,7 +15,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: about.versions
-  title: 'About, settings.about.versions: read only: check loading, known and unknown wording'
+  title: 'About, settings.about.versions: read only: what it says'
   covers: {settings.about.versions: [known]}
   steps:
   - open: settings/about
@@ -26,7 +26,7 @@ stories:
   - store_writes: 0
 - id: about.check-automatically
   title: 'About, settings.about.check-automatically: read (off where updates are not set up)'
-  covers: {settings.about.check-automatically: [rest, hover, pressed, focused, disabled, 'on', 'off']}
+  covers: {settings.about.check-automatically: [rest, hover, pressed, disabled, 'on', 'off']}
   tags: [not-available]
   steps:
   - open: settings/about
@@ -76,7 +76,7 @@ stories:
   - expect: {text: {target: settings.about, contains: [Ready, Version 9.9.9 is ready.]}}
   - expect: {present: settings.about.restart-to-update}
 - id: about.update-status.word
-  title: 'About, settings.about.update-status.word: read only: check loading, known and unknown wording'
+  title: 'About, settings.about.update-status.word: read only: what it says'
   covers: {settings.about.update-status.word: [known]}
   steps:
   - open: settings/about
@@ -87,7 +87,7 @@ stories:
   - store_writes: 0
 - id: about.check-now
   title: 'About, settings.about.check-now: read / press with the fake feed'
-  covers: {settings.about.check-now: [rest, hover, pressed, focused, disabled]}
+  covers: {settings.about.check-now: [rest, hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/about
@@ -132,7 +132,7 @@ stories:
   - open: settings/about
   - expect: {present: settings.about.restart-to-update}
 - id: about.whats-new
-  title: 'About, settings.about.whats-new: hover, focus, press by pointer, Enter and Space'
+  title: 'About, settings.about.whats-new: press by pointer'
   covers: {settings.about.whats-new: [rest, pressed]}
   steps:
   - open: settings/about
@@ -152,7 +152,7 @@ stories:
   - wait: {until: idle}
   - expect: {present: settings.about.whats-new.page}
 - id: about.whats-new.page
-  title: 'About, settings.about.whats-new.page: read only: check loading, known and unknown wording'
+  title: 'About, settings.about.whats-new.page: read only: what it says'
   covers: {settings.about.whats-new.page: [known]}
   steps:
   - open: settings/about
@@ -164,7 +164,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: about.terms
-  title: 'About, settings.about.terms: hover, focus, press by pointer, Enter and Space'
+  title: 'About, settings.about.terms: press by pointer'
   covers: {settings.about.terms: [rest, pressed]}
   steps:
   - open: settings/about
@@ -184,7 +184,7 @@ stories:
   - wait: {until: idle}
   - expect: {present: settings.about.terms.page}
 - id: about.terms.page
-  title: 'About, settings.about.terms.page: read only: check loading, known and unknown wording'
+  title: 'About, settings.about.terms.page: read only: what it says'
   covers: {settings.about.terms.page: [known]}
   steps:
   - open: settings/about
@@ -196,7 +196,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: about.privacy-policy
-  title: 'About, settings.about.privacy-policy: hover, focus, press by pointer, Enter and Space'
+  title: 'About, settings.about.privacy-policy: press by pointer'
   covers: {settings.about.privacy-policy: [rest, pressed]}
   steps:
   - open: settings/about
@@ -216,7 +216,7 @@ stories:
   - wait: {until: idle}
   - expect: {present: settings.about.privacy-policy.page}
 - id: about.privacy-policy.page
-  title: 'About, settings.about.privacy-policy.page: read only: check loading, known and unknown wording'
+  title: 'About, settings.about.privacy-policy.page: read only: what it says'
   covers: {settings.about.privacy-policy.page: [known]}
   steps:
   - open: settings/about
@@ -228,7 +228,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: about.licences
-  title: 'About, settings.about.licences: hover, focus, press by pointer, Enter and Space'
+  title: 'About, settings.about.licences: press by pointer'
   covers: {settings.about.licences: [rest, pressed]}
   steps:
   - open: settings/about
@@ -248,7 +248,7 @@ stories:
   - wait: {until: idle}
   - expect: {present: settings.about.licences.page}
 - id: about.licences.page
-  title: 'About, settings.about.licences.page: read only: check loading, known and unknown wording'
+  title: 'About, settings.about.licences.page: read only: what it says'
   covers: {settings.about.licences.page: [known]}
   steps:
   - open: settings/about
@@ -283,7 +283,7 @@ stories:
   blocked: 'Not here: every build the app ships has its acknowledgements.'
 - id: about.report-problem
   title: 'About, settings.about.report-problem: read (off today)'
-  covers: {settings.about.report-problem: [rest, hover, pressed, focused, disabled]}
+  covers: {settings.about.report-problem: [rest, hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/about
@@ -311,7 +311,7 @@ stories:
   - store_writes: 0
 - id: about.documentation
   title: 'About, settings.about.documentation: read (off today)'
-  covers: {settings.about.documentation: [rest, hover, pressed, focused, disabled]}
+  covers: {settings.about.documentation: [rest, hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/about
@@ -338,7 +338,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: about.release-channel
-  title: 'About, settings.about.release-channel: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'About, settings.about.release-channel: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.about.release-channel: [drawn]}
   tags: [later]
   steps:

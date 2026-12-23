@@ -3,8 +3,42 @@
 
 page: account
 stories:
+- id: account.erase-identity.why
+  title: 'Account, settings.account.erase-identity.why: read only: what it says'
+  covers: {settings.account.erase-identity.why: [known]}
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.erase-identity.why}
+  - act: {hover: settings.account.erase-identity}
+  - pass: 1
+  - expect: {present: {text: This needs an engine update.}}
+- id: account.address
+  title: 'Account, settings.account.address: read only: what it says'
+  covers: {settings.account.address: [known]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.address}
+  - expect: {text: {target: settings.account.address, contains: test-account-0001}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: account.chain-status
+  title: 'Account, settings.account.chain-status: read only: what it says'
+  covers: {settings.account.chain-status: [known]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.chain-status}
+  - expect: {text: {target: settings.account.chain-status, contains: Not on the chain yet}}
+  - act: {hover: settings.account.chain-status}
+  - pass: 2
+  - expect: {changed: {target: settings.account, state: text}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
 - id: account.fork-found
-  title: 'Account, settings.account.fork-found: check when it is shown and hidden; alert banners are announced'
+  title: 'Account, settings.account.fork-found: shown when it applies'
   covers: {settings.account.fork-found: [drawn]}
   given: {account: {signed_in: email, chain: fork-found}}
   steps:
@@ -15,7 +49,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: account.kind
-  title: 'Account, settings.account.kind: read only: check loading, known and unknown wording'
+  title: 'Account, settings.account.kind: read only: what it says'
   covers: {settings.account.kind: [known]}
   given: {account: {signed_in: email}}
   steps:
@@ -26,7 +60,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: account.email.change
-  title: 'Account, settings.account.email.change: hover, focus, press by pointer, Enter and Space'
+  title: 'Account, settings.account.email.change: press by pointer'
   covers: {settings.account.email.change: [disabled]}
   given: {account: {signed_in: email}}
   steps:
@@ -37,7 +71,7 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.account.email-dialog}
 - id: account.email.remove
-  title: 'Account, settings.account.email.remove: hover, focus, press by pointer, Enter and Space'
+  title: 'Account, settings.account.email.remove: hover, press by pointer, focus, Enter and Space'
   covers: {settings.account.email.remove: [rest, hover, pressed, focused]}
   given: {account: {signed_in: email}}
   steps:
@@ -54,8 +88,15 @@ stories:
   - key: enter
   - wait: {until: idle}
   - wait: {until: present, target: settings.account.email.remove-dialog}
+  - act: {click: settings.account.email.remove-dialog.cancel}
+  - wait: {until: absent, target: settings.account.email.remove-dialog}
+  - act: {focus: settings.account.email.remove}
+  - wait: {until: focused, target: settings.account.email.remove}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email.remove-dialog}
 - id: account.email.remove-dialog
-  title: 'Account, settings.account.email.remove-dialog: open, Escape, Cancel, Confirm; focus starts on Cancel when the action destroys something; focus returns to the opener'
+  title: 'Account, settings.account.email.remove-dialog: open, Escape, Cancel'
   covers: {settings.account.email.remove-dialog: [open, cancel, confirm, escape]}
   given: {account: {signed_in: email}}
   steps:
@@ -79,7 +120,7 @@ stories:
   backend:
   - call: {name: account.email_remove, times: 1}
 - id: account.email.add
-  title: 'Account, settings.account.email.add: hover, focus, press by pointer, Enter and Space'
+  title: 'Account, settings.account.email.add: press by pointer'
   covers: {settings.account.email.add: [disabled]}
   given: {account: {signed_in: wallet}}
   steps:
@@ -90,7 +131,7 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.account.email-dialog}
 - id: account.wallet.unlink
-  title: 'Account, settings.account.wallet.unlink: hover, focus, press by pointer, Enter and Space'
+  title: 'Account, settings.account.wallet.unlink: hover, press by pointer, focus, Enter and Space'
   covers: {settings.account.wallet.unlink: [rest, hover, pressed, focused]}
   given: {account: {signed_in: email, linked_wallet: test-wallet-0001}}
   steps:
@@ -107,6 +148,13 @@ stories:
   - key: enter
   - wait: {until: idle}
   - wait: {until: present, target: settings.account.wallet.unlink-dialog}
+  - act: {click: settings.account.wallet.unlink-dialog.cancel}
+  - wait: {until: absent, target: settings.account.wallet.unlink-dialog}
+  - act: {focus: settings.account.wallet.unlink}
+  - wait: {until: focused, target: settings.account.wallet.unlink}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.wallet.unlink-dialog}
 - id: account.wallet.unlink@own-wallet-says-why
   title: 'Account: settings.account.wallet.unlink in state "own-wallet-says-why"'
   covers: {settings.account.wallet.unlink: [own-wallet-says-why]}
@@ -118,7 +166,7 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.account.wallet.unlink-dialog}
 - id: account.wallet.unlink-dialog
-  title: 'Account, settings.account.wallet.unlink-dialog: open, Escape, Cancel, Confirm; focus starts on Cancel when the action destroys something; focus returns to the opener'
+  title: 'Account, settings.account.wallet.unlink-dialog: open, Escape, Cancel'
   covers: {settings.account.wallet.unlink-dialog: [open, cancel, confirm, escape]}
   given: {account: {signed_in: email, linked_wallet: test-wallet-0001}}
   steps:
@@ -141,7 +189,7 @@ stories:
   backend:
   - call: {name: account.wallet_unlink, times: 1}
 - id: account.wallet.link
-  title: 'Account, settings.account.wallet.link: hover, focus, press by pointer, Enter and Space'
+  title: 'Account, settings.account.wallet.link: press by pointer'
   covers: {settings.account.wallet.link: [disabled]}
   given: {account: {signed_in: email}}
   steps:
@@ -152,7 +200,7 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.account.wallet-dialog}
 - id: account.computers
-  title: 'Account, settings.account.computers: hover, focus, press by pointer, Enter and Space'
+  title: 'Account, settings.account.computers: hover, press by pointer, focus, Enter and Space'
   covers: {settings.account.computers: [rest, hover, pressed, focused]}
   given: {account: {signed_in: email}}
   steps:
@@ -166,6 +214,12 @@ stories:
   - act: {focus: settings.account.computers}
   - wait: {until: focused, target: settings.account.computers}
   - key: enter
+  - wait: {until: idle}
+  - expect: {route: settings/devices}
+  - open: settings/account
+  - act: {focus: settings.account.computers}
+  - wait: {until: focused, target: settings.account.computers}
+  - key: space
   - wait: {until: idle}
   - expect: {route: settings/devices}
 - id: account.computers@opens-devices
@@ -215,6 +269,13 @@ stories:
   - key: enter
   - wait: {until: idle}
   - wait: {until: present, target: settings.account.sign-out-dialog}
+  - act: {click: settings.account.sign-out-dialog.cancel}
+  - wait: {until: absent, target: settings.account.sign-out-dialog}
+  - act: {focus: settings.account.sign-out}
+  - wait: {until: focused, target: settings.account.sign-out}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
 - id: account.close
   title: 'Account, settings.account.close: press, type the word'
   covers: {settings.account.close: [rest, hover, pressed, focused]}
@@ -233,8 +294,15 @@ stories:
   - key: enter
   - wait: {until: idle}
   - wait: {until: present, target: settings.account.close-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.account.close-dialog}
+  - act: {focus: settings.account.close}
+  - wait: {until: focused, target: settings.account.close}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.close-dialog}
 - id: account.settings.models.default-chat.why
-  title: 'Account, settings.account.settings.models.default-chat.why: read only: check loading, known and unknown wording'
+  title: 'Account, settings.account.settings.models.default-chat.why: read only: what it says'
   covers: {'settings.account.{row}.why': [known]}
   steps:
   - open: settings/account
@@ -243,7 +311,7 @@ stories:
   - pass: 1
   - expect: {present: {text: Comes in a later version.}}
 - id: account.email-dialog
-  title: 'Account, settings.account.email-dialog: open, Escape, Cancel, Confirm; focus starts on Cancel when the action destroys something; focus returns to the opener'
+  title: 'Account, settings.account.email-dialog: open, Escape, Cancel'
   covers: {settings.account.email-dialog: [open, cancel, escape]}
   given: {account: {signed_in: null}}
   steps:
@@ -312,44 +380,3 @@ stories:
   - expect: {text: {target: settings.account.email-dialog.code-sent, contains: We sent a 6-digit code to robin@example.com}}
   backend:
   - call: {name: account.email_begin, times: 1, with: {email: robin@example.com}}
-- id: account.email-dialog@code-wrong
-  title: 'Account: settings.account.email-dialog in state "code-wrong"'
-  covers: {settings.account.email-dialog: [code-wrong]}
-  given: {account: {signed_in: null}}
-  steps:
-  - open: settings/account
-  - act: {click: settings.account.sign-in.email}
-  - wait: {until: present, target: settings.account.email-dialog}
-  - act: {click: {role: TextInput, name: name@example.com}}
-  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
-  - key: cmd-a
-  - type: robin@example.com
-  - wait: {until: idle}
-  - act: {click: settings.account.email-dialog.continue}
-  - wait: {until: idle}
-  - wait: {until: present, target: settings.account.email-dialog.code-sent}
-  - act: {click: settings.account.email-dialog.code}
-  - type: '000000'
-  - wait: {until: idle}
-  - expect: {text: {target: settings.account.email-dialog.code-error, contains: That code is not right.}}
-  - expect: {present: settings.account.email-dialog.code}
-- id: account.email-dialog@code-expired
-  title: 'Account: settings.account.email-dialog in state "code-expired"'
-  covers: {settings.account.email-dialog: [code-expired]}
-  given: {account: {signed_in: null}}
-  steps:
-  - open: settings/account
-  - act: {click: settings.account.sign-in.email}
-  - wait: {until: present, target: settings.account.email-dialog}
-  - act: {click: {role: TextInput, name: name@example.com}}
-  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
-  - key: cmd-a
-  - type: robin@example.com
-  - wait: {until: idle}
-  - act: {click: settings.account.email-dialog.continue}
-  - wait: {until: idle}
-  - wait: {until: present, target: settings.account.email-dialog.code-sent}
-  - act: {click: settings.account.email-dialog.code}
-  - type: '111111'
-  - wait: {until: idle}
-  - expect: {text: {target: settings.account.email-dialog.code-error, contains: That code has expired.}}

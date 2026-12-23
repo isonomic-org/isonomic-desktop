@@ -464,6 +464,13 @@ impl World {
         Ok(Tree::new(&answer, self.host.painted(window)?))
     }
 
+    /// All that the window draws now, in words.
+    pub fn look(&mut self) -> Result<String, String> {
+        self.tree()?;
+        let window = self.opened()?.window;
+        self.host.look(window)
+    }
+
     /// Wait until `met` holds, frame by frame on the window's own clock.
     pub fn wait(
         &mut self,

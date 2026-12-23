@@ -7,28 +7,30 @@ stories:
   title: 'General: whole page in light'
   covers: {settings.general: [light]}
   tags: [visual]
-  known: Some words are fainter on the light theme than 4.5 to 1.
+  known: {why: Some words are fainter on the light theme than 4.5 to 1., fails: 'contrast: 2: "Language" at 3.2; "More languages come later." at 2.0'}
   steps:
   - window: {theme: light}
   - open: settings/general
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.general, theme: light, contrast: settings.general}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.general, theme: light}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.general}
 - id: general.x.dark
   title: 'General: whole page in dark'
   covers: {settings.general: [dark]}
   tags: [visual]
-  known: The line that says why Language is off is fainter on the dark theme than 4.5 to 1.
+  known: {why: The line that says why Language is off is fainter on the dark theme than 4.5 to 1., fails: 'contrast: 1: "More languages come later." at 2.3'}
   steps:
   - window: {theme: dark}
   - open: settings/general
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.general, theme: dark, contrast: settings.general}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.general, theme: dark}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.general}
 - id: general.x.narrow
   title: 'General: whole page in narrow'
   covers: {settings.general: [narrow]}
@@ -66,19 +68,22 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: general.x.reduced-motion
-  title: 'General: whole page in reduced-motion'
+  title: 'General: what moves otherwise keeps still in reduced motion'
   covers: {settings.general: [reduced-motion]}
   tags: [visual]
   steps:
+  - open: settings/general
+  - wait: {until: idle}
+  - act: {click: {role: Switch, name: Confirm before quitting}}
+  - expect: {moves: true}
+  - restart: null
   - window: {reduce_motion: true}
   - open: settings/general
   - wait: {until: idle}
+  - act: {click: {role: Switch, name: Confirm before quitting}}
   - expect: {still: true}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
 - id: general.x.keyboard-only
-  title: 'General: every control reached and worked with the keyboard alone, in reading order, focus always visible, no trap'
+  title: 'General: every control reached and worked with the keyboard alone, in reading order, no trap'
   covers: {settings.general: [keyboard-only]}
   tags: [a11y]
   steps:
@@ -88,7 +93,7 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: general.x.screen-reader-names
-  title: 'General: every node with a role has a name; switches say on/off; disabled rows say why; alerts are announced'
+  title: 'General: every node with a role has a name; switches say on/off; disabled rows say why'
   covers: {settings.general: [screen-reader-names]}
   tags: [a11y]
   steps:

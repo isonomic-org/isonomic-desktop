@@ -3,6 +3,50 @@
 
 page: models
 stories:
+- id: models.flow.delete-last-model
+  title: 'Remove the last installed model: Installed shows "No models installed" with Open Available; Chat says there is no model and offers the way to get one; nothing crashes'
+  covers: {settings.models.installed.empty: ['flow:delete-last-model']}
+  given: {engine: {models: [{id: small, name: Small model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: ready, about: About it., publisher: Lab, fits: true}]}}
+  steps:
+  - open: settings/models/installed
+  - act: {click: settings.models.installed.small.remove}
+  - wait: {until: present, target: settings.models.remove-dialog}
+  - act: {click: settings.models.remove-dialog.confirm}
+  - wait: {until: absent, target: settings.models.remove-dialog}
+  - wait: {until: present, target: settings.models.installed.empty}
+  - expect: {text: {target: settings.models, contains: No models installed}}
+  - act: {click: settings.models.installed.pick-one}
+  - wait: {until: idle}
+  - expect: {route: settings/models/available, present: settings.models.available.small}
+- id: models.flow.remove-double
+  title: Two quick confirms make one models.remove
+  covers: {'settings.models.installed.{model}.remove': ['flow:remove-double']}
+  steps:
+  - fake: {hold: models.remove}
+  - open: settings/models/installed
+  - act: {click: settings.models.installed.small.remove}
+  - wait: {until: present, target: settings.models.remove-dialog}
+  - act: {double: settings.models.remove-dialog.confirm}
+  - fake: {release: models.remove}
+  - wait: {until: idle}
+  - expect: {absent: settings.models.installed.small, present: settings.models.installed.medium}
+  backend:
+  - call: {name: models.remove, times: 1}
+- id: models.flow.remove-from-storage
+  title: Remove from Capsule & storage > Unused models asks first and removes the same way; the Models page agrees afterwards
+  covers: {'settings.storage.unused-models.{model}.remove': ['flow:remove-from-storage']}
+  steps:
+  - open: settings/storage/unused-models
+  - act: {click: settings.storage.unused-models.small.remove}
+  - wait: {until: present, target: settings.storage.remove-dialog}
+  - act: {click: settings.storage.remove-dialog.confirm}
+  - wait: {until: absent, target: settings.storage.remove-dialog}
+  - wait: {until: idle}
+  - expect: {absent: settings.storage.unused-models.small}
+  - open: settings/models/installed
+  - expect: {absent: settings.models.installed.small, present: settings.models.installed.medium}
+  backend:
+  - call: {name: models.remove, times: 1}
 - id: models.flow.reinstall
   title: 'Download, remove, download again: the second install works and the list never shows the model twice'
   covers: {'settings.models.available.{model}.download': ['flow:reinstall']}

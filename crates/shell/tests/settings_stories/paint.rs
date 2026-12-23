@@ -7,6 +7,7 @@
 //! whichever component drew them.
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
 use image::RgbaImage;
@@ -35,7 +36,10 @@ pub struct Run {
 
 /// Fonts are not loaded: each character is as wide as it is, near enough,
 /// in the window's own font, and its glyph is the character itself.
-struct Characters;
+struct Characters(Lines);
+
+/// Every line of text the window has laid out, as it was before wrapping.
+type Lines = Arc<Mutex<BTreeSet<String>>>;
 
 fn width(c: char) -> f32 {
     match c {
@@ -96,6 +100,10 @@ impl PlatformTextSystem for Characters {
     }
 
     fn layout_line(&self, text: &str, font_size: Pixels, runs: &[FontRun]) -> LineLayout {
+        let mut lines = self.0.lock().unwrap();
+        if !lines.contains(text) {
+            lines.insert(text.to_string());
+        }
         let metrics = self.font_metrics(FontId(1));
         let mut at = px(0.);
         let glyphs: Vec<ShapedGlyph> = text
@@ -164,14 +172,30 @@ impl PlatformAtlas for Atlas {
     fn remove(&self, _: &AtlasKey) {}
 }
 
-type Frame = Arc<Mutex<Vec<Run>>>;
+/// The last frame read.
+#[derive(Default)]
+pub struct Seen {
+    runs: Vec<Run>,
+    /// All the frame drew, to tell one frame from the next. It is long, so
+    /// it is only written down when asked for.
+    look: Option<String>,
+}
+
+pub type Frame = Arc<Mutex<Seen>>;
 
 /// Reads each frame it is given in place of drawing it.
-struct Reader(Frame);
+struct Reader(Frame, Lines);
 
 impl PlatformHeadlessRenderer for Reader {
     fn render_scene_to_image(&mut self, scene: &Scene, _: Size<DevicePixels>) -> Result<RgbaImage> {
-        *self.0.lock().unwrap() = runs(scene);
+        let mut seen = self.0.lock().unwrap();
+        seen.runs = runs(scene, &self.1.lock().unwrap());
+        if let Some(look) = &mut seen.look {
+            let paths = scene.paths.len();
+            let shadows = &scene.shadows;
+            let (quads, sprites) = (&scene.quads, &scene.monochrome_sprites);
+            *look = format!("{quads:?} {sprites:?} {shadows:?} {paths}");
+        }
         Ok(RgbaImage::new(1, 1))
     }
 
@@ -188,8 +212,11 @@ impl PlatformHeadlessRenderer for Reader {
 pub fn context() -> (HeadlessAppContext, Frame) {
     let frame = Frame::default();
     let kept = Arc::clone(&frame);
-    let cx = HeadlessAppContext::with_platform(Arc::new(Characters), Arc::new(()), move || {
-        Ok(Some(Box::new(Reader(Arc::clone(&kept))) as Box<_>))
+    let lines = Lines::default();
+    let characters = Arc::new(Characters(Arc::clone(&lines)));
+    let cx = HeadlessAppContext::with_platform(characters, Arc::new(()), move || {
+        let reader = Reader(Arc::clone(&kept), Arc::clone(&lines));
+        Ok(Some(Box::new(reader) as Box<_>))
     });
     (cx, frame)
 }
@@ -197,13 +224,24 @@ pub fn context() -> (HeadlessAppContext, Frame) {
 /// What the window's last frame painted.
 pub fn read(frame: &Frame, window: ui::AnyWindowHandle, cx: &mut App) -> Result<Vec<Run>> {
     window.update(cx, |_, window, _| window.render_to_image())??;
-    Ok(frame.lock().unwrap().clone())
+    Ok(frame.lock().unwrap().runs.clone())
+}
+
+/// All that the window's last frame drew, in words.
+pub fn look(frame: &Frame, window: ui::AnyWindowHandle, cx: &mut App) -> Result<String> {
+    frame.lock().unwrap().look = Some(String::new());
+    read(frame, window, cx)?;
+    Ok(frame.lock().unwrap().look.take().unwrap_or_default())
 }
 
 struct Glyph {
     c: char,
     bounds: Bounds<ScaledPixels>,
     cut: bool,
+    /// Outside what it is painted in: not on show, but its line is cut.
+    lost: bool,
+    /// The right and bottom sides of what it is painted in.
+    edge: [f32; 2],
     color: Hsla,
     order: u32,
 }
@@ -228,7 +266,7 @@ fn middle(bounds: &Bounds<ScaledPixels>) -> ui::Point<ScaledPixels> {
 
 /// The painted text of `scene`, without what something opaque covers or
 /// what is scrolled out of sight.
-fn runs(scene: &Scene) -> Vec<Run> {
+fn runs(scene: &Scene, lines: &BTreeSet<String>) -> Vec<Run> {
     let mut glyphs: Vec<Glyph> = Vec::new();
     for sprite in &scene.monochrome_sprites {
         let c = char::from_u32(sprite.tile.tile_id.0).unwrap_or(' ');
@@ -243,15 +281,23 @@ fn runs(scene: &Scene) -> Vec<Run> {
                 && quad.bounds.contains(&at)
                 && quad.content_mask.bounds.contains(&at)
         });
-        if covered || !sprite.content_mask.bounds.contains(&at) {
+        if covered {
             continue;
         }
         let [own, mask] = [&sprite.bounds, &sprite.content_mask.bounds].map(sides);
-        let cut = own[0] + 1. < mask[0] || own[2] > mask[2] + 1.;
+        // A line above or below what it is in is scrolled out of sight.
+        let middle = at.y.0;
+        if middle < mask[1] || middle > mask[3] {
+            continue;
+        }
+        let lost = !sprite.content_mask.bounds.contains(&at);
+        let cut = lost || own[0] + 1. < mask[0] || own[2] > mask[2] + 1.;
         glyphs.push(Glyph {
             c,
             bounds: sprite.bounds,
             cut,
+            lost,
+            edge: [mask[2], mask[3]],
             color: sprite.color,
             order: sprite.order,
         });
@@ -277,13 +323,64 @@ fn runs(scene: &Scene) -> Vec<Run> {
             _ => runs.push(vec![glyph]),
         }
     }
-    let runs = runs.into_iter().map(|run| finished(run, scene));
-    runs.filter(|run| !run.text.trim().is_empty()).collect()
+    let runs = runs.into_iter().filter_map(|run| {
+        let edge = run[0].edge;
+        finished(run, scene).map(|run| (run, edge))
+    });
+    let mut runs: Vec<(Run, [f32; 2])> = runs
+        .filter(|(run, _)| !run.text.trim().is_empty())
+        .collect();
+    let stopped: Vec<bool> = runs
+        .iter()
+        .map(|(run, edge)| stops_short(run, *edge, &runs, lines))
+        .collect();
+    for ((run, _), stopped) in runs.iter_mut().zip(stopped) {
+        run.cut |= stopped;
+    }
+    runs.into_iter().map(|(run, _)| run).collect()
 }
 
-fn finished(run: Vec<Glyph>, scene: &Scene) -> Run {
-    // Test windows have two device pixels to one.
-    let scale = 2.;
+/// Whether `run` ends at the side of what it is painted in although its
+/// line goes on, and the rest is on no other line: a glyph wholly outside
+/// is never painted, so nothing else tells of it.
+fn stops_short(
+    run: &Run,
+    [right, bottom]: [f32; 2],
+    runs: &[(Run, [f32; 2])],
+    lines: &BTreeSet<String>,
+) -> bool {
+    let [x, y, w, h] = run.bounds.map(|side| side as f32 * SCALE);
+    let em = run.size as f32 * SCALE;
+    // The next line of a wrapped text may be scrolled out of sight.
+    if right - (x + w) > em || bottom - (y + h) < em * 2. {
+        return false;
+    }
+    let own = run.text.trim();
+    let mut found = false;
+    for line in lines {
+        for (at, _) in line.match_indices(own) {
+            let rest = line[at + own.len()..].trim_start();
+            let shown = |(run, _): &(Run, _)| rest.starts_with(run.text.trim());
+            if rest.is_empty() || runs.iter().any(shown) {
+                return false;
+            }
+            found = true;
+        }
+    }
+    found
+}
+
+/// Test windows have two device pixels to one.
+const SCALE: f32 = 2.;
+
+/// The line that `run` paints, without its lost glyphs; none when all are.
+fn finished(run: Vec<Glyph>, scene: &Scene) -> Option<Run> {
+    let cut = run.iter().any(|glyph| glyph.cut);
+    let run: Vec<Glyph> = run.into_iter().filter(|glyph| !glyph.lost).collect();
+    if run.is_empty() {
+        return None;
+    }
+    let scale = SCALE;
     let [first, last] = [&run[0], &run[run.len() - 1]].map(|glyph| sides(&glyph.bounds));
     let at = middle(&run[0].bounds);
     let mut behind: Vec<_> = scene
@@ -316,15 +413,15 @@ fn finished(run: Vec<Glyph>, scene: &Scene) -> Run {
         // As large as the smallest window.
         quad.order > run[0].order && clear && w >= 800. * scale && h >= 600. * scale
     });
-    Run {
+    Some(Run {
         veiled,
         text: run.iter().map(|glyph| glyph.c).collect(),
         bounds: [first[0], first[1], last[2] - first[0], first[3] - first[1]]
             .map(|side| f64::from(side / scale)),
-        cut: run.iter().any(|glyph| glyph.cut),
+        cut,
         contrast,
         size: f64::from((first[3] - first[1]) / scale / 0.7),
-    }
+    })
 }
 
 fn mixed(top: Rgba, below: Rgba) -> Rgba {

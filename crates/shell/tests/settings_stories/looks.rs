@@ -20,7 +20,11 @@ fn painted<'a>(tree: &'a Tree, within: &Target) -> Result<Vec<&'a Run>, String> 
     if tree.painted.is_none() {
         return Err("this story runs where frames are not read".into());
     }
-    Ok(tree.painted(within))
+    let found = tree.painted(within);
+    match found.is_empty() {
+        true => Err(format!("{} shows no words", within.words())),
+        false => Ok(found),
+    }
 }
 
 fn listed(wrong: Vec<String>) -> Result<(), String> {
@@ -39,6 +43,14 @@ fn controls<'a>(tree: &'a Tree, within: &Target) -> Result<Vec<&'a Node>, String
     match found.is_empty() {
         true => Err(format!("{} holds no control", within.words())),
         false => Ok(found),
+    }
+}
+
+/// Everything in `within`, which has to be there.
+fn shown<'a>(tree: &'a Tree, within: &Target) -> Result<Vec<&'a Node>, String> {
+    match tree.present(within) {
+        true => Ok(tree.nodes(within)),
+        false => Err(format!("{} is not on show", within.words())),
     }
 }
 
@@ -182,7 +194,7 @@ pub fn check(run: &mut steps::Run, tree: &Tree, check: &str, with: &Value) -> Re
         }
         // Every row that is off says so in words.
         "off_rows_say_why" => {
-            let rows = tree.nodes(&within?).into_iter();
+            let rows = shown(tree, &within?)?.into_iter();
             let silent = rows
                 .filter(|node| node.path.ends_with(".why"))
                 .filter(|node| {
@@ -191,15 +203,19 @@ pub fn check(run: &mut steps::Run, tree: &Tree, check: &str, with: &Value) -> Re
                 });
             listed(silent.map(|node| node.path.clone()).collect())
         }
-        // The next frames show what this one does.
-        "still" => {
-            for _ in 0..4 {
-                run.world.pass(std::time::Duration::from_millis(50));
-                if run.world.tree()? != *tree {
-                    return Err("the window moves by itself".into());
-                }
+        // Whether the next frames draw just what this one does.
+        "still" | "moves" => {
+            let first = run.world.look()?;
+            let mut moved = false;
+            for _ in 0..6 {
+                run.world.pass(std::time::Duration::from_millis(30));
+                moved |= run.world.look()? != first;
             }
-            Ok(())
+            match (moved, check) {
+                (true, "still") => Err("the window moves by itself".into()),
+                (false, "moves") => Err("nothing in the window moves".into()),
+                _ => Ok(()),
+            }
         }
         "theme" => {
             let window = run.world.call(json!({"call": "window"}))?;
@@ -216,7 +232,7 @@ pub fn check(run: &mut steps::Run, tree: &Tree, check: &str, with: &Value) -> Re
             let mut wrong = Vec::new();
             for (n, a) in shown.iter().enumerate() {
                 for b in &shown[n + 1..] {
-                    let nested = a.path.starts_with(&b.path) || b.path.starts_with(&a.path);
+                    let nested = a.inside(b) || b.inside(a);
                     if !nested && over(&a.bounds, &b.bounds) {
                         wrong.push(format!("{} and {}", a.words(), b.words()));
                     }
@@ -229,7 +245,7 @@ pub fn check(run: &mut steps::Run, tree: &Tree, check: &str, with: &Value) -> Re
                 let busy = ["Spinner", "ProgressIndicator"].contains(&node.role.as_str());
                 busy || node.path.ends_with(".loading")
             };
-            let found = tree.nodes(&within?).into_iter();
+            let found = shown(tree, &within?)?.into_iter();
             listed(found.filter(turning).map(Node::words).collect())
         }
         "lacks_words" => {

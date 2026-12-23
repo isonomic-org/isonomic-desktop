@@ -12,3 +12,43 @@ stories:
   - expect: {count: {starts: settings.models.available.many-, least: 36}}
   - scroll_through: settings.window
   - tab_through: settings.window
+- id: models.remove-dialog.starts-on-cancel
+  title: 'Models, settings.models.remove-dialog: opens with the focus on Cancel, as what it does cannot be undone'
+  covers: {settings.models.remove-dialog: [open]}
+  known: {why: 'A dialog opens with the focus on itself, so a question about losing something does not start on Cancel.', fails: 'focused: Button Some("Cancel") at'}
+  steps:
+  - open: settings/models/installed
+  - act: {click: settings.models.installed.small.remove}
+  - wait: {until: present, target: settings.models.remove-dialog}
+  - expect: {focused: settings.models.remove-dialog.cancel}
+- id: models.remove-dialog.gives-focus-back
+  title: 'Models, settings.models.remove-dialog: Escape gives the focus back to what opened it'
+  covers: {settings.models.remove-dialog: [escape]}
+  steps:
+  - open: settings/models/installed
+  - act: {focus: settings.models.installed.small.remove}
+  - key: space
+  - wait: {until: present, target: settings.models.remove-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.models.remove-dialog}
+  - expect: {focused: settings.models.installed.small.remove}
+- id: models.remove-provider-dialog.starts-on-cancel
+  title: 'Models, settings.models.remove-provider-dialog: opens with the focus on Cancel, as what it does cannot be undone'
+  covers: {settings.models.remove-provider-dialog: [open]}
+  known: {why: 'A dialog opens with the focus on itself, so a question about losing something does not start on Cancel.', fails: 'focused: Button Some("Cancel") at'}
+  steps:
+  - open: settings/models/providers
+  - act: {click: settings.models.providers.lab.remove}
+  - wait: {until: present, target: settings.models.remove-provider-dialog}
+  - expect: {focused: settings.models.remove-provider-dialog.cancel}
+- id: models.remove-provider-dialog.gives-focus-back
+  title: 'Models, settings.models.remove-provider-dialog: Escape gives the focus back to what opened it'
+  covers: {settings.models.remove-provider-dialog: [escape]}
+  steps:
+  - open: settings/models/providers
+  - act: {focus: settings.models.providers.lab.remove}
+  - key: space
+  - wait: {until: present, target: settings.models.remove-provider-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.models.remove-provider-dialog}
+  - expect: {focused: settings.models.providers.lab.remove}

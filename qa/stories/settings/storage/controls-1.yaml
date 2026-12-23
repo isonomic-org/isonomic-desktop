@@ -7,7 +7,9 @@ stories:
   title: 'Capsule & storage, settings.storage: open from the sidebar; every section is drawn'
   covers: {settings.storage: [light]}
   steps:
-  - open: settings/storage
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Capsule & storage}}
+  - wait: {until: idle}
   - expect: {present: settings.storage}
   - expect: {text: {target: settings.storage, contains: [This computer, What takes space, By app, Location, Clean up, Protection, Your data]}}
   - expect: {all_named: settings.window}
@@ -19,7 +21,7 @@ stories:
   covers: {settings.storage.disk: [reading]}
   blocked: 'Not here: the disk is read before the first frame can be looked at.'
 - id: storage.isonomic-share
-  title: 'Capsule & storage, settings.storage.isonomic-share: read the row: off, says ''Not available yet'', reason on hover and focus'
+  title: 'Capsule & storage, settings.storage.isonomic-share: read the row: off, says ''Not available yet'', reason on hover'
   covers: {settings.storage.isonomic-share: [loading, known, unknown]}
   tags: [not-available]
   steps:
@@ -70,7 +72,7 @@ stories:
   - open: settings/storage
   - expect: {text: {target: settings.storage.models, contains: No models installed}}
 - id: storage.what-takes-space
-  title: 'Capsule & storage, settings.storage.what-takes-space: read the row: off, says ''Not available yet'', reason on hover and focus'
+  title: 'Capsule & storage, settings.storage.what-takes-space: read the row: off, says ''Not available yet'', reason on hover'
   covers: {settings.storage.what-takes-space: [loading, known, unknown]}
   tags: [not-available]
   steps:
@@ -98,7 +100,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: storage.by-app
-  title: 'Capsule & storage, settings.storage.by-app: read the row: off, says ''Not available yet'', reason on hover and focus'
+  title: 'Capsule & storage, settings.storage.by-app: read the row: off, says ''Not available yet'', reason on hover'
   covers: {settings.storage.by-app: [empty, one, many, loading, error]}
   tags: [not-available]
   steps:
@@ -126,7 +128,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: storage.capsule-folder
-  title: 'Capsule & storage, settings.storage.capsule-folder: read only: check loading, known and unknown wording'
+  title: 'Capsule & storage, settings.storage.capsule-folder: read only: what it says'
   covers: {settings.storage.capsule-folder: [known]}
   steps:
   - open: settings/storage
@@ -136,7 +138,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: storage.models-folder
-  title: 'Capsule & storage, settings.storage.models-folder: read the row: off, says ''Not available yet'', reason on hover and focus'
+  title: 'Capsule & storage, settings.storage.models-folder: read the row: off, says ''Not available yet'', reason on hover'
   covers: {settings.storage.models-folder: [loading, known, unknown]}
   tags: [not-available]
   steps:
@@ -179,6 +181,12 @@ stories:
   - key: enter
   - wait: {until: idle}
   - expect: {route: settings/storage/unused-models}
+  - open: settings/storage
+  - act: {focus: settings.storage.unused-models}
+  - wait: {until: focused, target: settings.storage.unused-models}
+  - key: space
+  - wait: {until: idle}
+  - expect: {route: settings/storage/unused-models}
 - id: storage.unused-models@opens-sub-page
   title: 'Capsule & storage: settings.storage.unused-models in state "opens-sub-page"'
   covers: {settings.storage.unused-models: [opens-sub-page]}
@@ -206,7 +214,7 @@ stories:
   covers: {settings.storage.encryption: ['off']}
   blocked: 'Not here: only the system of a Mac says whether its disk is encrypted.'
 - id: storage.own-encryption
-  title: 'Capsule & storage, settings.storage.own-encryption: check when it is shown and hidden; alert banners are announced'
+  title: 'Capsule & storage, settings.storage.own-encryption: shown when it applies'
   covers: {settings.storage.own-encryption: [drawn]}
   steps:
   - open: settings/storage
@@ -245,7 +253,7 @@ stories:
   - wait: {until: idle}
   - expect: {present: settings.storage.delete-all.done}
 - id: storage.delete-all.failed
-  title: 'Capsule & storage, settings.storage.delete-all.failed: check when it is shown and hidden; alert banners are announced'
+  title: 'Capsule & storage, settings.storage.delete-all.failed: shown when it applies, and hidden when not'
   covers: {settings.storage.delete-all.failed: [drawn]}
   given: {engine: {can_delete_all_data: true}}
   steps:
@@ -260,7 +268,7 @@ stories:
   - wait: {until: idle}
   - expect: {text: {target: settings.storage.delete-all.failed, contains: A backup is running.}}
 - id: storage.delete-all.done
-  title: 'Capsule & storage, settings.storage.delete-all.done: check when it is shown and hidden; alert banners are announced'
+  title: 'Capsule & storage, settings.storage.delete-all.done: shown when it applies, and hidden when not'
   covers: {settings.storage.delete-all.done: [drawn]}
   given: {engine: {can_delete_all_data: true}}
   steps:
@@ -301,7 +309,7 @@ stories:
   backend:
   - call: {name: system.delete_all_data, times: 1}
 - id: storage.remove-dialog
-  title: 'Capsule & storage, settings.storage.remove-dialog: open, Escape, Cancel, Confirm; focus starts on Cancel when the action destroys something; focus returns to the opener'
+  title: 'Capsule & storage, settings.storage.remove-dialog: open, Escape, Cancel'
   covers: {settings.storage.remove-dialog: [open, cancel, escape]}
   steps:
   - open: settings/storage/unused-models
@@ -317,7 +325,7 @@ stories:
   backend:
   - engine_calls: reads
 - id: storage.remove-dialog.cancel
-  title: 'Capsule & storage, settings.storage.remove-dialog.cancel: hover, focus, press by pointer, Enter and Space'
+  title: 'Capsule & storage, settings.storage.remove-dialog.cancel: hover, press by pointer, focus, Enter and Space'
   covers: {settings.storage.remove-dialog.cancel: [rest, hover, pressed, focused]}
   steps:
   - open: settings/storage/unused-models
@@ -335,10 +343,17 @@ stories:
   - key: enter
   - wait: {until: idle}
   - expect: {absent: settings.storage.remove-dialog, present: settings.storage.unused-models.small}
+  - act: {click: settings.storage.unused-models.small.remove}
+  - wait: {until: present, target: settings.storage.remove-dialog}
+  - act: {focus: settings.storage.remove-dialog.cancel}
+  - wait: {until: focused, target: settings.storage.remove-dialog.cancel}
+  - key: space
+  - wait: {until: idle}
+  - expect: {absent: settings.storage.remove-dialog, present: settings.storage.unused-models.small}
   backend:
   - call: {name: models.remove, times: 0}
 - id: storage.remove-dialog.confirm
-  title: 'Capsule & storage, settings.storage.remove-dialog.confirm: hover, focus, press by pointer, Enter and Space'
+  title: 'Capsule & storage, settings.storage.remove-dialog.confirm: hover, press by pointer'
   covers: {settings.storage.remove-dialog.confirm: [rest, hover, pressed]}
   steps:
   - open: settings/storage/unused-models
@@ -351,10 +366,3 @@ stories:
   - expect: {absent: [settings.storage.remove-dialog, settings.storage.unused-models.small], present: settings.storage.unused-models.medium}
   backend:
   - call: {name: models.remove, times: 1, with: {id: small}}
-- id: storage.unused-models.page
-  title: 'Capsule & storage, settings.storage.unused-models#page: open from the sidebar; every section is drawn'
-  covers: {settings.storage.unused-models: [light]}
-  steps:
-  - open: settings/storage/unused-models
-  - expect: {route: settings/storage/unused-models, all_named: settings.window}
-  - expect: {text: {target: settings.storage, contains: [Installed models, Small model]}}

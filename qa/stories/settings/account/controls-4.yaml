@@ -3,6 +3,42 @@
 
 page: account
 stories:
+- id: account.wallet-dialog
+  title: 'Account, settings.account.wallet-dialog: open, Escape, Cancel'
+  covers: {settings.account.wallet-dialog: [open, cancel, escape]}
+  given: {account: {signed_in: null, wallet: [waiting, waiting, waiting, waiting, waiting, waiting, waiting, waiting, waiting]}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.wallet}
+  - wait: {until: present, target: settings.account.wallet-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: [Connect a wallet, Whoever controls the wallet controls the account.]}}
+  - key: escape
+  - wait: {until: absent, target: settings.account.wallet-dialog}
+  - act: {click: settings.account.sign-in.wallet}
+  - wait: {until: present, target: settings.account.wallet-dialog}
+  - act: {click: settings.account.wallet-dialog.cancel}
+  - wait: {until: absent, target: settings.account.wallet-dialog}
+  backend:
+  - engine_calls: reads
+- id: account.wallet-dialog@declined
+  title: 'Account: settings.account.wallet-dialog in state "declined"'
+  covers: {settings.account.wallet-dialog: [declined]}
+  given: {account: {signed_in: null, wallet: [declined]}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.wallet}
+  - wait: {until: present, target: settings.account.wallet-dialog}
+  - expect: {text: {target: settings.account.wallet-dialog.declined, contains: You declined in your wallet.}}
+  - expect: {present: settings.account.wallet-dialog.again}
+- id: account.wallet-dialog@no-answer
+  title: 'Account: settings.account.wallet-dialog in state "no-answer"'
+  covers: {settings.account.wallet-dialog: [no-answer]}
+  given: {account: {signed_in: null, wallet: [no-answer]}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.wallet}
+  - wait: {until: present, target: settings.account.wallet-dialog}
+  - expect: {text: {target: settings.account.wallet-dialog.no-answer, contains: No answer from the wallet.}}
 - id: account.wallet-dialog@refused
   title: 'Account: settings.account.wallet-dialog in state "refused"'
   covers: {settings.account.wallet-dialog: [refused]}
@@ -28,7 +64,7 @@ stories:
   - wait: {until: absent, target: settings.account.wallet-dialog}
   - expect: {text: {target: settings.account.address, contains: test-wallet-0001}}
 - id: account.wallet-dialog.-part-
-  title: 'Account, settings.account.wallet-dialog.{part}: hover, focus, press by pointer, Enter and Space'
+  title: 'Account, settings.account.wallet-dialog.{part}: press by pointer'
   covers: {'settings.account.wallet-dialog.{part}': [rest, pressed]}
   given: {account: {signed_in: null, wallet: [declined]}}
   steps:
@@ -41,7 +77,7 @@ stories:
   backend:
   - call: {name: account.wallet_begin, times: 2}
 - id: account.wallet-dialog.starting
-  title: 'Account: dialog part settings.account.wallet-dialog.starting is drawn in its step and named'
+  title: 'Account: dialog part settings.account.wallet-dialog.starting is drawn in its step'
   covers: {'settings.account.wallet-dialog.{part}': [starting]}
   given: {account: {signed_in: null}}
   steps:
@@ -54,7 +90,7 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.account.wallet-dialog.starting}
 - id: account.wallet-dialog.waiting
-  title: 'Account: dialog part settings.account.wallet-dialog.waiting is drawn in its step and named'
+  title: 'Account: dialog part settings.account.wallet-dialog.waiting is drawn in its step'
   covers: {'settings.account.wallet-dialog.{part}': [waiting]}
   given: {account: {signed_in: null, wallet: [waiting, waiting, waiting, waiting, waiting, waiting, waiting, waiting, waiting]}}
   steps:
@@ -63,7 +99,7 @@ stories:
   - wait: {until: present, target: settings.account.wallet-dialog}
   - expect: {text: {target: settings.account.wallet-dialog.waiting, contains: test-wallet-pairing}}
 - id: account.wallet-dialog.declined
-  title: 'Account: dialog part settings.account.wallet-dialog.declined is drawn in its step and named'
+  title: 'Account: dialog part settings.account.wallet-dialog.declined is drawn in its step'
   covers: {'settings.account.wallet-dialog.{part}': [declined]}
   given: {account: {signed_in: null, wallet: [declined]}}
   steps:
@@ -72,7 +108,7 @@ stories:
   - wait: {until: present, target: settings.account.wallet-dialog}
   - expect: {present: settings.account.wallet-dialog.declined}
 - id: account.wallet-dialog.no-answer
-  title: 'Account: dialog part settings.account.wallet-dialog.no-answer is drawn in its step and named'
+  title: 'Account: dialog part settings.account.wallet-dialog.no-answer is drawn in its step'
   covers: {'settings.account.wallet-dialog.{part}': [no-answer]}
   given: {account: {signed_in: null, wallet: [no-answer]}}
   steps:
@@ -81,7 +117,7 @@ stories:
   - wait: {until: present, target: settings.account.wallet-dialog}
   - expect: {present: settings.account.wallet-dialog.no-answer}
 - id: account.wallet-dialog.refused
-  title: 'Account: dialog part settings.account.wallet-dialog.refused is drawn in its step and named'
+  title: 'Account: dialog part settings.account.wallet-dialog.refused is drawn in its step'
   covers: {'settings.account.wallet-dialog.{part}': [refused]}
   given: {account: {signed_in: null, wallet: [refused]}}
   steps:
@@ -92,7 +128,7 @@ stories:
   - act: {click: settings.account.wallet-dialog.close}
   - wait: {until: absent, target: settings.account.wallet-dialog}
 - id: account.wallet-dialog.done
-  title: 'Account: dialog part settings.account.wallet-dialog.done is drawn in its step and named'
+  title: 'Account: dialog part settings.account.wallet-dialog.done is drawn in its step'
   covers: {'settings.account.wallet-dialog.{part}': [done]}
   given: {account: {signed_in: null}}
   steps:
@@ -101,7 +137,7 @@ stories:
   - wait: {until: present, target: settings.account.wallet-dialog}
   - expect: {present: settings.account.wallet-dialog.done}
 - id: account.wallet-dialog.failed
-  title: 'Account: dialog part settings.account.wallet-dialog.failed is drawn in its step and named'
+  title: 'Account: dialog part settings.account.wallet-dialog.failed is drawn in its step'
   covers: {'settings.account.wallet-dialog.{part}': [failed]}
   given: {account: {signed_in: null}}
   steps:
@@ -119,6 +155,7 @@ stories:
   - open: settings/account
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog}
+  - expect: {named: settings.account.wallet-dialog.again}
   - act: {focus: settings.account.wallet-dialog.again}
   - key: space
   - wait: {until: idle}
@@ -131,6 +168,7 @@ stories:
   - open: settings/account
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog}
+  - expect: {named: settings.account.wallet-dialog.cancel}
   - act: {click: settings.account.wallet-dialog.cancel}
   - wait: {until: absent, target: settings.account.wallet-dialog}
   - pass: 5
@@ -144,6 +182,7 @@ stories:
   - open: settings/account
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog}
+  - expect: {named: settings.account.wallet-dialog.save-kit}
   - act: {click: settings.account.wallet-dialog.save-kit}
   - wait: {until: present, target: settings.account.kit-dialog.words}
 - id: account.wallet-dialog.close
@@ -154,10 +193,11 @@ stories:
   - open: settings/account
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog}
+  - expect: {named: settings.account.wallet-dialog.close}
   - act: {click: settings.account.wallet-dialog.close}
   - wait: {until: absent, target: settings.account.wallet-dialog}
 - id: account.kit-dialog
-  title: 'Account, settings.account.kit-dialog: open, Escape, Cancel, Confirm; focus starts on Cancel when the action destroys something; focus returns to the opener'
+  title: 'Account, settings.account.kit-dialog: open, Escape, Cancel'
   covers: {settings.account.kit-dialog: [open, cancel, confirm, escape]}
   steps:
   - open: settings/account
@@ -204,7 +244,7 @@ stories:
   - wait: {until: idle}
   - expect: {present: settings.account.kit-dialog.file-saved}
   backend:
-  - file: {name: kit.json, contains: ''}
+  - file: {name: kit.json, contains: made for these stories}
   - secret_absent: 24. yarrow
 - id: account.kit-dialog@ticked
   title: 'Account: settings.account.kit-dialog in state "ticked"'
@@ -253,7 +293,7 @@ stories:
   - wait: {until: present, target: settings.account.kit-dialog.refused}
   - expect: {text: {target: settings.account.kit-dialog.refused, contains: This needs an engine update.}}
 - id: account.kit-dialog.-part-
-  title: 'Account, settings.account.kit-dialog.{part}: hover, focus, press by pointer, Enter and Space'
+  title: 'Account, settings.account.kit-dialog.{part}: press by pointer'
   covers: {'settings.account.kit-dialog.{part}': [rest, pressed]}
   steps:
   - open: settings/account
@@ -267,7 +307,7 @@ stories:
   - act: {click: settings.account.kit-dialog.close}
   - wait: {until: absent, target: settings.account.kit-dialog}
 - id: account.kit-dialog.words
-  title: 'Account: dialog part settings.account.kit-dialog.words is drawn in its step and named'
+  title: 'Account: dialog part settings.account.kit-dialog.words is drawn in its step'
   covers: {'settings.account.kit-dialog.{part}': [words]}
   steps:
   - open: settings/account
@@ -282,13 +322,14 @@ stories:
   - open: settings/account
   - act: {click: settings.account.recovery-kit.save}
   - wait: {until: present, target: settings.account.kit-dialog.words}
+  - expect: {named: settings.account.kit-dialog.file}
   - act: {click: settings.account.kit-dialog.file}
   - wait: {until: idle}
   - pick: cancel
   - wait: {until: idle}
   - expect: {absent: settings.account.kit-dialog.file-saved, present: settings.account.kit-dialog.words}
 - id: account.kit-dialog.file-saved
-  title: 'Account: dialog part settings.account.kit-dialog.file-saved is drawn in its step and named'
+  title: 'Account: dialog part settings.account.kit-dialog.file-saved is drawn in its step'
   covers: {'settings.account.kit-dialog.{part}': [file-saved]}
   given: {system: true}
   steps:
@@ -300,55 +341,3 @@ stories:
   - pick: {save: again.json}
   - wait: {until: idle}
   - expect: {present: settings.account.kit-dialog.file-saved}
-- id: account.kit-dialog.ticked
-  title: 'Account: dialog part settings.account.kit-dialog.ticked is drawn in its step and named'
-  covers: {'settings.account.kit-dialog.{part}': [ticked]}
-  steps:
-  - open: settings/account
-  - act: {click: settings.account.recovery-kit.save}
-  - wait: {until: present, target: settings.account.kit-dialog.words}
-  - act: {focus: settings.account.kit-dialog.ticked}
-  - key: space
-  - wait: {until: idle}
-  - expect: {'on': settings.account.kit-dialog.ticked}
-  - key: space
-  - wait: {until: idle}
-  - expect: {'off': settings.account.kit-dialog.ticked, disabled: settings.account.kit-dialog.done}
-- id: account.kit-dialog.done
-  title: 'Account: dialog part settings.account.kit-dialog.done is drawn in its step and named'
-  covers: {'settings.account.kit-dialog.{part}': [done]}
-  steps:
-  - open: settings/account
-  - fake: {hold: identity.kit_saved}
-  - act: {click: settings.account.recovery-kit.save}
-  - wait: {until: present, target: settings.account.kit-dialog.words}
-  - act: {click: settings.account.kit-dialog.ticked}
-  - wait: {until: idle}
-  - act: {click: settings.account.kit-dialog.done}
-  - wait: {until: idle}
-  - expect: {disabled: [settings.account.kit-dialog.done, settings.account.kit-dialog.cancel]}
-  - fake: {release: identity.kit_saved}
-  - wait: {until: idle}
-  - expect: {present: settings.account.kit-dialog.saved}
-  backend:
-  - call: {name: identity.kit_saved, times: 1}
-- id: account.kit-dialog.cancel
-  title: 'Account: dialog part settings.account.kit-dialog.cancel is drawn in its step and named'
-  covers: {'settings.account.kit-dialog.{part}': [cancel]}
-  steps:
-  - open: settings/account
-  - act: {click: settings.account.recovery-kit.save}
-  - wait: {until: present, target: settings.account.kit-dialog.words}
-  - act: {click: settings.account.kit-dialog.cancel}
-  - wait: {until: idle}
-  - expect: {present: settings.account.kit-dialog.leaving}
-- id: account.kit-dialog.leaving
-  title: 'Account: dialog part settings.account.kit-dialog.leaving is drawn in its step and named'
-  covers: {'settings.account.kit-dialog.{part}': [leaving]}
-  steps:
-  - open: settings/account
-  - act: {click: settings.account.recovery-kit.save}
-  - wait: {until: present, target: settings.account.kit-dialog.words}
-  - act: {click: settings.account.kit-dialog.cancel}
-  - wait: {until: idle}
-  - expect: {text: {target: settings.account.kit-dialog.leaving, contains: Your kit stays “Not saved yet” until you save one.}}

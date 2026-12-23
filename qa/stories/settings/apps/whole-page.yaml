@@ -11,10 +11,11 @@ stories:
   - window: {theme: light}
   - open: settings/apps
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.apps, theme: light, contrast: settings.apps}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.apps, theme: light}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.apps}
 - id: apps.x.dark
   title: 'Apps: whole page in dark'
   covers: {settings.apps: [dark]}
@@ -23,10 +24,11 @@ stories:
   - window: {theme: dark}
   - open: settings/apps
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.apps, theme: dark, contrast: settings.apps}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.apps, theme: dark}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.apps}
 - id: apps.x.narrow
   title: 'Apps: whole page in narrow'
   covers: {settings.apps: [narrow]}
@@ -64,19 +66,15 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: apps.x.reduced-motion
-  title: 'Apps: whole page in reduced-motion'
+  title: 'Apps: nothing moves by itself in reduced motion'
   covers: {settings.apps: [reduced-motion]}
   tags: [visual]
   steps:
   - window: {reduce_motion: true}
   - open: settings/apps
-  - wait: {until: idle}
   - expect: {still: true}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
 - id: apps.x.keyboard-only
-  title: 'Apps: every control reached and worked with the keyboard alone, in reading order, focus always visible, no trap'
+  title: 'Apps: every control reached and worked with the keyboard alone, in reading order, no trap'
   covers: {settings.apps: [keyboard-only]}
   tags: [a11y]
   steps:
@@ -86,7 +84,7 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: apps.x.screen-reader-names
-  title: 'Apps: every node with a role has a name; switches say on/off; disabled rows say why; alerts are announced'
+  title: 'Apps: every node with a role has a name; switches say on/off; disabled rows say why'
   covers: {settings.apps: [screen-reader-names]}
   tags: [a11y]
   steps:
@@ -106,7 +104,8 @@ stories:
   - window: {theme: light}
   - open: {route: settings/apps/app, of: com.isonomic.chat}
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: light, contrast: settings}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: light}
+  - expect: {contrast: settings}
 - id: apps.x.sub-app.dark
   title: 'Apps: sub-page apps/app in dark'
   covers: {settings.apps: [sub-app.dark]}
@@ -115,7 +114,8 @@ stories:
   - window: {theme: dark}
   - open: {route: settings/apps/app, of: com.isonomic.chat}
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: dark, contrast: settings}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: dark}
+  - expect: {contrast: settings}
 - id: apps.x.sub-app.narrow
   title: 'Apps: sub-page apps/app in narrow'
   covers: {settings.apps: [sub-app.narrow]}
@@ -144,16 +144,15 @@ stories:
   - wait: {until: idle}
   - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}
 - id: apps.x.sub-app.reduced-motion
-  title: 'Apps: sub-page apps/app in reduced-motion'
+  title: 'Apps: nothing moves by itself in reduced motion, on app'
   covers: {settings.apps: [sub-app.reduced-motion]}
   tags: [visual]
   steps:
   - window: {reduce_motion: true}
   - open: {route: settings/apps/app, of: com.isonomic.chat}
-  - wait: {until: idle}
   - expect: {still: true}
 - id: apps.x.sub-app.keyboard-only
-  title: 'Apps: sub-page apps/app by keyboard; Back returns focus to the row that opened it'
+  title: 'Apps: sub-page apps/app by keyboard; Back goes to its page'
   covers: {settings.apps: [sub-app.keyboard-only]}
   tags: [a11y]
   steps:

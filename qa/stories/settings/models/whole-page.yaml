@@ -7,15 +7,16 @@ stories:
   title: 'Models: whole page in light'
   covers: {settings.models: [light]}
   tags: [visual]
-  known: Some words are fainter on the light theme than 4.5 to 1.
+  known: {why: Some words are fainter on the light theme than 4.5 to 1., fails: 'contrast: 2: "Ready" at 4.1; "Idle" at 4.3'}
   steps:
   - window: {theme: light}
   - open: settings/models
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.models, theme: light, contrast: settings.models}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.models, theme: light}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.models}
 - id: models.x.dark
   title: 'Models: whole page in dark'
   covers: {settings.models: [dark]}
@@ -24,10 +25,11 @@ stories:
   - window: {theme: dark}
   - open: settings/models
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.models, theme: dark, contrast: settings.models}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.models, theme: dark}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.models}
 - id: models.x.narrow
   title: 'Models: whole page in narrow'
   covers: {settings.models: [narrow]}
@@ -65,19 +67,24 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: models.x.reduced-motion
-  title: 'Models: whole page in reduced-motion'
+  title: 'Models: what moves otherwise keeps still in reduced motion'
   covers: {settings.models: [reduced-motion]}
   tags: [visual]
   steps:
-  - window: {reduce_motion: true}
+  - fake: {hold: models.catalogue}
+  - open: settings/general
+  - wait: {until: idle}
   - open: settings/models
+  - expect: {moves: true}
+  - restart: null
+  - window: {reduce_motion: true}
+  - fake: {hold: models.catalogue}
+  - open: settings/general
   - wait: {until: idle}
+  - open: settings/models
   - expect: {still: true}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
 - id: models.x.keyboard-only
-  title: 'Models: every control reached and worked with the keyboard alone, in reading order, focus always visible, no trap'
+  title: 'Models: every control reached and worked with the keyboard alone, in reading order, no trap'
   covers: {settings.models: [keyboard-only]}
   tags: [a11y]
   steps:
@@ -87,7 +94,7 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: models.x.screen-reader-names
-  title: 'Models: every node with a role has a name; switches say on/off; disabled rows say why; alerts are announced'
+  title: 'Models: every node with a role has a name; switches say on/off; disabled rows say why'
   covers: {settings.models: [screen-reader-names]}
   tags: [a11y]
   steps:
@@ -100,7 +107,7 @@ stories:
   - open: settings/models
   - expect: {lacks_words: [Sign up, Password, Session, fee]}
 - id: models.x.engine-offline
-  title: 'Models: engine not running: banner with "The engine is not running." and Open Engine; rows that need the engine are off, rows that do not still work; nothing crashes'
+  title: 'Models: engine not running: banner with "The engine is not running." and Open Engine; the page asks the engine nothing'
   covers: {settings.models: [engine-offline]}
   steps:
   - engine: stop

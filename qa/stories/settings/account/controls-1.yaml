@@ -7,7 +7,9 @@ stories:
   title: 'Account, settings.account: open from the sidebar; every section is drawn'
   covers: {settings.account: [light]}
   steps:
-  - open: settings/account
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Account}}
+  - wait: {until: idle}
   - expect: {present: settings.account}
   - expect: {text: {target: settings.account, contains: [Sign in, Profile, This computer’s identity, Recovery kit, Danger zone]}}
   - expect: {all_named: settings.window}
@@ -58,7 +60,7 @@ stories:
   - expect: {text: {target: settings.account.chain-status, contains: Fork found}}
   - expect: {text: {target: settings.account.fork-found, contains: Two different changes to your account were found on the chain.}}
 - id: account.sign-in
-  title: 'Account, settings.account.sign-in: read only: check loading, known and unknown wording'
+  title: 'Account, settings.account.sign-in: read only: what it says'
   covers: {settings.account.sign-in: [known]}
   steps:
   - open: settings/account
@@ -83,6 +85,13 @@ stories:
   - act: {focus: settings.account.sign-in.email}
   - wait: {until: focused, target: settings.account.sign-in.email}
   - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.account.email-dialog}
+  - act: {focus: settings.account.sign-in.email}
+  - wait: {until: focused, target: settings.account.sign-in.email}
+  - key: space
   - wait: {until: idle}
   - wait: {until: present, target: settings.account.email-dialog}
 - id: account.sign-in.email@not-available
@@ -113,6 +122,13 @@ stories:
   - key: enter
   - wait: {until: idle}
   - wait: {until: present, target: settings.account.wallet-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.account.wallet-dialog}
+  - act: {focus: settings.account.sign-in.wallet}
+  - wait: {until: focused, target: settings.account.sign-in.wallet}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.wallet-dialog}
 - id: account.sign-in.wallet@not-available
   title: 'Account: settings.account.sign-in.wallet in state "not-available"'
   covers: {settings.account.sign-in.wallet: [not-available]}
@@ -124,7 +140,7 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.account.wallet-dialog}
 - id: account.sign-in.note
-  title: 'Account, settings.account.sign-in.note: read only: check loading, known and unknown wording'
+  title: 'Account, settings.account.sign-in.note: read only: what it says'
   covers: {settings.account.sign-in.note: [known]}
   steps:
   - open: settings/account
@@ -183,7 +199,7 @@ stories:
   - expect: {text: {target: settings.account.local-id, contains: The engine could not answer.}}
   - expect: {present: settings.account.local-id.retry}
 - id: account.local-id.retry
-  title: 'Account, settings.account.local-id.retry: hover, focus, press by pointer, Enter and Space'
+  title: 'Account, settings.account.local-id.retry: hover, press by pointer, focus, Enter'
   covers: {settings.account.local-id.retry: [rest, hover, pressed, focused]}
   steps:
   - open: settings/general
@@ -201,7 +217,7 @@ stories:
   - expect: {absent: settings.account.local-id.retry}
   - expect: {text: {target: settings.account.local-id, contains: test-capsule-0001}}
 - id: account.recovery-kit
-  title: 'Account, settings.account.recovery-kit: read only: check loading, known and unknown wording'
+  title: 'Account, settings.account.recovery-kit: read only: what it says'
   covers: {settings.account.recovery-kit: [known]}
   steps:
   - open: settings/account
@@ -280,6 +296,15 @@ stories:
   - key: enter
   - wait: {until: idle}
   - wait: {until: present, target: settings.account.kit-dialog.words}
+  - act: {click: settings.account.kit-dialog.cancel}
+  - wait: {until: present, target: settings.account.kit-dialog.leaving}
+  - act: {click: settings.account.kit-dialog.leave}
+  - wait: {until: absent, target: settings.account.kit-dialog}
+  - act: {focus: settings.account.recovery-kit.save}
+  - wait: {until: focused, target: settings.account.recovery-kit.save}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.kit-dialog.words}
 - id: account.recovery-kit.restore
   title: 'Account, settings.account.recovery-kit.restore: press, choose the kit file, type the words'
   covers: {settings.account.recovery-kit.restore: [rest, hover, pressed, focused]}
@@ -297,8 +322,15 @@ stories:
   - key: enter
   - wait: {until: idle}
   - wait: {until: present, target: settings.account.restore-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.account.restore-dialog}
+  - act: {focus: settings.account.recovery-kit.restore}
+  - wait: {until: focused, target: settings.account.recovery-kit.restore}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.restore-dialog}
 - id: account.no-password-note
-  title: 'Account, settings.account.no-password-note: check when it is shown and hidden; alert banners are announced'
+  title: 'Account, settings.account.no-password-note: shown when it applies'
   covers: {settings.account.no-password-note: [drawn]}
   steps:
   - open: settings/account
@@ -309,7 +341,7 @@ stories:
   - store_writes: 0
 - id: account.erase-identity
   title: 'Account, settings.account.erase-identity: read the row and its reason'
-  covers: {settings.account.erase-identity: [rest, hover, pressed, focused, disabled]}
+  covers: {settings.account.erase-identity: [rest, hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/account
@@ -332,40 +364,6 @@ stories:
   - expect: {present: settings.account.erase-identity, disabled: settings.account.erase-identity, text: {target: settings.account.erase-identity, contains: Not available yet}}
   - act: {click: settings.account.erase-identity}
   - wait: {until: idle}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
-- id: account.erase-identity.why
-  title: 'Account, settings.account.erase-identity.why: read only: check loading, known and unknown wording'
-  covers: {settings.account.erase-identity.why: [known]}
-  steps:
-  - open: settings/account
-  - expect: {present: settings.account.erase-identity.why}
-  - act: {hover: settings.account.erase-identity}
-  - pass: 1
-  - expect: {present: {text: This needs an engine update.}}
-- id: account.address
-  title: 'Account, settings.account.address: read only: check loading, known and unknown wording'
-  covers: {settings.account.address: [known]}
-  given: {account: {signed_in: email}}
-  steps:
-  - open: settings/account
-  - expect: {present: settings.account.address}
-  - expect: {text: {target: settings.account.address, contains: test-account-0001}}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
-- id: account.chain-status
-  title: 'Account, settings.account.chain-status: read only: check loading, known and unknown wording'
-  covers: {settings.account.chain-status: [known]}
-  given: {account: {signed_in: email}}
-  steps:
-  - open: settings/account
-  - expect: {present: settings.account.chain-status}
-  - expect: {text: {target: settings.account.chain-status, contains: Not on the chain yet}}
-  - act: {hover: settings.account.chain-status}
-  - pass: 2
-  - expect: {changed: {target: settings.account, state: text}}
   backend:
   - engine_calls: reads
   - store_writes: 0

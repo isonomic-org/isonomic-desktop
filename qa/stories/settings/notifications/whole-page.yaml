@@ -11,10 +11,11 @@ stories:
   - window: {theme: light}
   - open: settings/notifications
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.notifications, theme: light, contrast: settings.notifications}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.notifications, theme: light}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.notifications}
 - id: notifications.x.dark
   title: 'Notifications: whole page in dark'
   covers: {settings.notifications: [dark]}
@@ -23,10 +24,11 @@ stories:
   - window: {theme: dark}
   - open: settings/notifications
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.notifications, theme: dark, contrast: settings.notifications}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.notifications, theme: dark}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.notifications}
 - id: notifications.x.narrow
   title: 'Notifications: whole page in narrow'
   covers: {settings.notifications: [narrow]}
@@ -64,19 +66,22 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: notifications.x.reduced-motion
-  title: 'Notifications: whole page in reduced-motion'
+  title: 'Notifications: what moves otherwise keeps still in reduced motion'
   covers: {settings.notifications: [reduced-motion]}
   tags: [visual]
   steps:
+  - open: settings/notifications
+  - wait: {until: idle}
+  - act: {click: {role: Switch, name: Play a sound}}
+  - expect: {moves: true}
+  - restart: null
   - window: {reduce_motion: true}
   - open: settings/notifications
   - wait: {until: idle}
+  - act: {click: {role: Switch, name: Play a sound}}
   - expect: {still: true}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
 - id: notifications.x.keyboard-only
-  title: 'Notifications: every control reached and worked with the keyboard alone, in reading order, focus always visible, no trap'
+  title: 'Notifications: every control reached and worked with the keyboard alone, in reading order, no trap'
   covers: {settings.notifications: [keyboard-only]}
   tags: [a11y]
   steps:
@@ -86,7 +91,7 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: notifications.x.screen-reader-names
-  title: 'Notifications: every node with a role has a name; switches say on/off; disabled rows say why; alerts are announced'
+  title: 'Notifications: every node with a role has a name; switches say on/off; disabled rows say why'
   covers: {settings.notifications: [screen-reader-names]}
   tags: [a11y]
   steps:

@@ -11,10 +11,11 @@ stories:
   - window: {theme: light}
   - open: settings/privacy
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.privacy, theme: light, contrast: settings.privacy}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.privacy, theme: light}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.privacy}
 - id: privacy.x.dark
   title: 'Privacy & permissions: whole page in dark'
   covers: {settings.privacy: [dark]}
@@ -23,10 +24,11 @@ stories:
   - window: {theme: dark}
   - open: settings/privacy
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.privacy, theme: dark, contrast: settings.privacy}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.privacy, theme: dark}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.privacy}
 - id: privacy.x.narrow
   title: 'Privacy & permissions: whole page in narrow'
   covers: {settings.privacy: [narrow]}
@@ -64,19 +66,22 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: privacy.x.reduced-motion
-  title: 'Privacy & permissions: whole page in reduced-motion'
+  title: 'Privacy & permissions: what moves otherwise keeps still in reduced motion'
   covers: {settings.privacy: [reduced-motion]}
   tags: [visual]
   steps:
+  - open: settings/privacy
+  - wait: {until: idle}
+  - act: {click: settings.privacy.clear-approvals}
+  - expect: {moves: true}
+  - restart: null
   - window: {reduce_motion: true}
   - open: settings/privacy
   - wait: {until: idle}
+  - act: {click: settings.privacy.clear-approvals}
   - expect: {still: true}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
 - id: privacy.x.keyboard-only
-  title: 'Privacy & permissions: every control reached and worked with the keyboard alone, in reading order, focus always visible, no trap'
+  title: 'Privacy & permissions: every control reached and worked with the keyboard alone, in reading order, no trap'
   covers: {settings.privacy: [keyboard-only]}
   tags: [a11y]
   steps:
@@ -86,7 +91,7 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: privacy.x.screen-reader-names
-  title: 'Privacy & permissions: every node with a role has a name; switches say on/off; disabled rows say why; alerts are announced'
+  title: 'Privacy & permissions: every node with a role has a name; switches say on/off; disabled rows say why'
   covers: {settings.privacy: [screen-reader-names]}
   tags: [a11y]
   steps:
@@ -99,7 +104,7 @@ stories:
   - open: settings/privacy
   - expect: {lacks_words: [Sign up, Password, Session, fee]}
 - id: privacy.x.engine-offline
-  title: 'Privacy & permissions: engine not running: banner with "The engine is not running." and Open Engine; rows that need the engine are off, rows that do not still work; nothing crashes'
+  title: 'Privacy & permissions: engine not running: banner with "The engine is not running." and Open Engine; the page asks the engine nothing'
   covers: {settings.privacy: [engine-offline]}
   steps:
   - engine: stop
@@ -129,7 +134,8 @@ stories:
   - window: {theme: light}
   - open: {route: settings/privacy/app, of: com.isonomic.chat}
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: light, contrast: settings}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: light}
+  - expect: {contrast: settings}
 - id: privacy.x.sub-app.dark
   title: 'Privacy & permissions: sub-page privacy/app in dark'
   covers: {settings.privacy: [sub-app.dark]}
@@ -138,7 +144,8 @@ stories:
   - window: {theme: dark}
   - open: {route: settings/privacy/app, of: com.isonomic.chat}
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: dark, contrast: settings}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: dark}
+  - expect: {contrast: settings}
 - id: privacy.x.sub-app.narrow
   title: 'Privacy & permissions: sub-page privacy/app in narrow'
   covers: {settings.privacy: [sub-app.narrow]}
@@ -167,16 +174,15 @@ stories:
   - wait: {until: idle}
   - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}
 - id: privacy.x.sub-app.reduced-motion
-  title: 'Privacy & permissions: sub-page privacy/app in reduced-motion'
+  title: 'Privacy & permissions: nothing moves by itself in reduced motion, on app'
   covers: {settings.privacy: [sub-app.reduced-motion]}
   tags: [visual]
   steps:
   - window: {reduce_motion: true}
   - open: {route: settings/privacy/app, of: com.isonomic.chat}
-  - wait: {until: idle}
   - expect: {still: true}
 - id: privacy.x.sub-app.keyboard-only
-  title: 'Privacy & permissions: sub-page privacy/app by keyboard; Back returns focus to the row that opened it'
+  title: 'Privacy & permissions: sub-page privacy/app by keyboard; Back goes to its page'
   covers: {settings.privacy: [sub-app.keyboard-only]}
   tags: [a11y]
   steps:
@@ -193,7 +199,8 @@ stories:
   - window: {theme: light}
   - open: settings/privacy/reports
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: light, contrast: settings}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: light}
+  - expect: {contrast: settings}
 - id: privacy.x.sub-reports.dark
   title: 'Privacy & permissions: sub-page privacy/reports in dark'
   covers: {settings.privacy: [sub-reports.dark]}
@@ -202,7 +209,8 @@ stories:
   - window: {theme: dark}
   - open: settings/privacy/reports
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: dark, contrast: settings}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: dark}
+  - expect: {contrast: settings}
 - id: privacy.x.sub-reports.narrow
   title: 'Privacy & permissions: sub-page privacy/reports in narrow'
   covers: {settings.privacy: [sub-reports.narrow]}
@@ -231,16 +239,15 @@ stories:
   - wait: {until: idle}
   - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}
 - id: privacy.x.sub-reports.reduced-motion
-  title: 'Privacy & permissions: sub-page privacy/reports in reduced-motion'
+  title: 'Privacy & permissions: nothing moves by itself in reduced motion, on reports'
   covers: {settings.privacy: [sub-reports.reduced-motion]}
   tags: [visual]
   steps:
   - window: {reduce_motion: true}
   - open: settings/privacy/reports
-  - wait: {until: idle}
   - expect: {still: true}
 - id: privacy.x.sub-reports.keyboard-only
-  title: 'Privacy & permissions: sub-page privacy/reports by keyboard; Back returns focus to the row that opened it'
+  title: 'Privacy & permissions: sub-page privacy/reports by keyboard; Back goes to its page'
   covers: {settings.privacy: [sub-reports.keyboard-only]}
   tags: [a11y]
   steps:
@@ -257,7 +264,8 @@ stories:
   - window: {theme: light}
   - open: settings/privacy/analytics-sent
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: light, contrast: settings}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: light}
+  - expect: {contrast: settings}
 - id: privacy.x.sub-analytics-sent.dark
   title: 'Privacy & permissions: sub-page privacy/analytics-sent in dark'
   covers: {settings.privacy: [sub-analytics-sent.dark]}
@@ -266,7 +274,8 @@ stories:
   - window: {theme: dark}
   - open: settings/privacy/analytics-sent
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: dark, contrast: settings}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: dark}
+  - expect: {contrast: settings}
 - id: privacy.x.sub-analytics-sent.narrow
   title: 'Privacy & permissions: sub-page privacy/analytics-sent in narrow'
   covers: {settings.privacy: [sub-analytics-sent.narrow]}
@@ -295,16 +304,15 @@ stories:
   - wait: {until: idle}
   - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}
 - id: privacy.x.sub-analytics-sent.reduced-motion
-  title: 'Privacy & permissions: sub-page privacy/analytics-sent in reduced-motion'
+  title: 'Privacy & permissions: nothing moves by itself in reduced motion, on analytics-sent'
   covers: {settings.privacy: [sub-analytics-sent.reduced-motion]}
   tags: [visual]
   steps:
   - window: {reduce_motion: true}
   - open: settings/privacy/analytics-sent
-  - wait: {until: idle}
   - expect: {still: true}
 - id: privacy.x.sub-analytics-sent.keyboard-only
-  title: 'Privacy & permissions: sub-page privacy/analytics-sent by keyboard; Back returns focus to the row that opened it'
+  title: 'Privacy & permissions: sub-page privacy/analytics-sent by keyboard; Back goes to its page'
   covers: {settings.privacy: [sub-analytics-sent.keyboard-only]}
   tags: [a11y]
   steps:

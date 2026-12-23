@@ -7,7 +7,9 @@ stories:
   title: 'Appearance, settings.appearance: open from the sidebar; every section is drawn'
   covers: {settings.appearance: [light]}
   steps:
-  - open: settings/appearance
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Appearance}}
+  - wait: {until: idle}
   - expect: {present: settings.appearance}
   - expect: {text: {target: settings.appearance, contains: [Theme, Text, Motion, Contrast, Reset]}}
   - expect: {all_named: settings.window}
@@ -76,7 +78,7 @@ stories:
   - expect: {selected: {role: Tab, name: Light}, theme: light}
 - id: appearance.accent
   title: 'Appearance, settings.appearance.accent: read the row'
-  covers: {settings.appearance.accent: [rest, hover, focused, disabled, open, each-value]}
+  covers: {settings.appearance.accent: [rest, hover, disabled, open, each-value]}
   tags: [later]
   steps:
   - open: settings/appearance
@@ -154,7 +156,7 @@ stories:
   - expect: {text: {target: settings.appearance, contains: follows the computer’s setting}}
 - id: appearance.increase-contrast
   title: 'Appearance, settings.appearance.increase-contrast: read the row'
-  covers: {settings.appearance.increase-contrast: [rest, hover, pressed, focused, disabled, 'on', 'off']}
+  covers: {settings.appearance.increase-contrast: [rest, hover, pressed, disabled, 'on', 'off']}
   tags: [not-available]
   steps:
   - open: settings/appearance
@@ -197,6 +199,13 @@ stories:
   - key: enter
   - wait: {until: idle}
   - expect: {present: settings.appearance.reset-dialog}
+  - act: {click: settings.appearance.reset-dialog.cancel}
+  - wait: {until: absent, target: settings.appearance.reset-dialog}
+  - act: {focus: settings.appearance.reset.button}
+  - wait: {until: focused, target: settings.appearance.reset.button}
+  - key: space
+  - wait: {until: idle}
+  - expect: {present: settings.appearance.reset-dialog}
 - id: appearance.reset.button
   title: 'Appearance, settings.appearance.reset.button: press by pointer, Enter, Space'
   covers: {settings.appearance.reset.button: [rest, hover, pressed, focused]}
@@ -214,8 +223,15 @@ stories:
   - key: enter
   - wait: {until: idle}
   - expect: {present: settings.appearance.reset-dialog}
+  - act: {click: settings.appearance.reset-dialog.cancel}
+  - wait: {until: absent, target: settings.appearance.reset-dialog}
+  - act: {focus: settings.appearance.reset.button}
+  - wait: {until: focused, target: settings.appearance.reset.button}
+  - key: space
+  - wait: {until: idle}
+  - expect: {present: settings.appearance.reset-dialog}
 - id: appearance.reset-dialog
-  title: 'Appearance, settings.appearance.reset-dialog: open, Escape, Cancel, Confirm; dialog names what is reset'
+  title: 'Appearance, settings.appearance.reset-dialog: open, Escape, Canceldialog names what is reset'
   covers: {settings.appearance.reset-dialog: [open, cancel, escape]}
   steps:
   - open: settings/appearance
@@ -233,14 +249,14 @@ stories:
 - id: appearance.reset-dialog@named
   title: 'Appearance: settings.appearance.reset-dialog in state "named"'
   covers: {settings.appearance.reset-dialog: [named]}
-  known: A dialog has no name for a screen reader.
+  known: {why: A dialog has no name for a screen reader., fails: 'named: Dialog None at window-backdrop/root/dialog-instance-0/dialog/dialog-0 has no name'}
   steps:
   - open: settings/appearance
   - act: {click: settings.appearance.reset.button}
   - wait: {until: present, target: settings.appearance.reset-dialog}
   - expect: {named: {role: Dialog}}
 - id: appearance.reset-dialog.cancel
-  title: 'Appearance, settings.appearance.reset-dialog.cancel: hover, focus, press by pointer, Enter and Space'
+  title: 'Appearance, settings.appearance.reset-dialog.cancel: hover, press by pointer, focus, Enter and Space'
   covers: {settings.appearance.reset-dialog.cancel: [rest, hover, pressed, focused]}
   steps:
   - open: settings/appearance
@@ -261,8 +277,15 @@ stories:
   - key: enter
   - wait: {until: idle}
   - expect: {absent: settings.appearance.reset-dialog, store: {appearance.mode: dark}}
+  - act: {click: settings.appearance.reset.button}
+  - wait: {until: present, target: settings.appearance.reset-dialog}
+  - act: {focus: settings.appearance.reset-dialog.cancel}
+  - wait: {until: focused, target: settings.appearance.reset-dialog.cancel}
+  - key: space
+  - wait: {until: idle}
+  - expect: {absent: settings.appearance.reset-dialog, store: {appearance.mode: dark}}
 - id: appearance.reset-dialog.confirm
-  title: 'Appearance, settings.appearance.reset-dialog.confirm: hover, focus, press by pointer, Enter and Space'
+  title: 'Appearance, settings.appearance.reset-dialog.confirm: hover, press by pointer'
   covers: {settings.appearance.reset-dialog.confirm: [rest, hover, pressed]}
   steps:
   - open: settings/appearance
@@ -277,7 +300,7 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.appearance.reset-dialog, selected: {role: Tab, name: Match system}, store_lacks: [appearance.mode]}
 - id: appearance.code-font
-  title: 'Appearance, settings.appearance.code-font: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Appearance, settings.appearance.code-font: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.appearance.code-font: [drawn]}
   tags: [later]
   steps:
@@ -293,7 +316,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: appearance.code-text-size
-  title: 'Appearance, settings.appearance.code-text-size: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Appearance, settings.appearance.code-text-size: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.appearance.code-text-size: [drawn]}
   tags: [later]
   steps:
@@ -329,23 +352,3 @@ stories:
   - expect: {selected: {role: Tab, name: Light}, store: {appearance.mode: light}, theme: light}
   - open: settings/general
   - expect: {theme: light}
-- id: appearance.flow.reset
-  title: 'Reset appearance: the dialog names what is reset; Confirm puts mode, accent, text size and motion back and leaves every other page''s settings alone'
-  covers: {settings.appearance.reset-dialog: ['flow:reset']}
-  steps:
-  - open: settings/appearance
-  - act: {click: {role: Tab, name: Dark}}
-  - wait: {until: idle}
-  - expect: {selected: {role: Tab, name: Dark}, store: {appearance.mode: dark}}
-  - open: settings/notifications
-  - act: {click: {role: Switch, name: Downloads finished or failed}}
-  - wait: {until: idle}
-  - open: settings/appearance
-  - act: {click: settings.appearance.reset.button}
-  - wait: {until: present, target: settings.appearance.reset-dialog}
-  - act: {click: settings.appearance.reset-dialog.confirm}
-  - wait: {until: absent, target: settings.appearance.reset-dialog}
-  - expect: {selected: {role: Tab, name: Match system}}
-  backend:
-  - store_lacks: [appearance.mode]
-  - store: {notify.downloads: false}

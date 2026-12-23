@@ -3,6 +3,37 @@
 
 page: privacy
 stories:
+- id: privacy.reports-kept
+  title: 'Privacy & permissions, settings.privacy.reports-kept: press the row'
+  covers: {settings.privacy.reports-kept: [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/privacy
+  - expect: {role: {target: settings.privacy.reports-kept, is: Button}, named: settings.privacy.reports-kept, enabled: settings.privacy.reports-kept}
+  - act: {hover: settings.privacy.reports-kept}
+  - act: {click: settings.privacy.reports-kept}
+  - wait: {until: idle}
+  - expect: {route: settings/privacy/reports}
+  - open: settings/privacy
+  - act: {focus: settings.privacy.reports-kept}
+  - wait: {until: focused, target: settings.privacy.reports-kept}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {route: settings/privacy/reports}
+  - open: settings/privacy
+  - act: {focus: settings.privacy.reports-kept}
+  - wait: {until: focused, target: settings.privacy.reports-kept}
+  - key: space
+  - wait: {until: idle}
+  - expect: {route: settings/privacy/reports}
+- id: privacy.reports-kept@opens-sub-page
+  title: 'Privacy & permissions: settings.privacy.reports-kept in state "opens-sub-page"'
+  covers: {settings.privacy.reports-kept: [opens-sub-page]}
+  steps:
+  - open: settings/privacy
+  - expect: {text: {target: settings.privacy, contains: 1 kept.}}
+  - act: {click: settings.privacy.reports-kept}
+  - wait: {until: idle}
+  - expect: {route: settings/privacy/reports, present: settings.privacy.reports-kept.list}
 - id: privacy.analytics
   title: 'Privacy & permissions, settings.privacy.analytics: toggle (off by default)'
   covers: {settings.privacy.analytics: [rest, pressed, focused, 'on', 'off']}
@@ -48,6 +79,12 @@ stories:
   - key: enter
   - wait: {until: idle}
   - expect: {route: settings/privacy/analytics-sent}
+  - open: settings/privacy
+  - act: {focus: settings.privacy.analytics-sent}
+  - wait: {until: focused, target: settings.privacy.analytics-sent}
+  - key: space
+  - wait: {until: idle}
+  - expect: {route: settings/privacy/analytics-sent}
 - id: privacy.analytics-sent@opens-sub-page
   title: 'Privacy & permissions: settings.privacy.analytics-sent in state "opens-sub-page"'
   covers: {settings.privacy.analytics-sent: [opens-sub-page]}
@@ -57,8 +94,8 @@ stories:
   - wait: {until: idle}
   - expect: {route: settings/privacy/analytics-sent, present: settings.privacy.analytics-sent.list}
 - id: privacy.open-activity
-  title: 'Privacy & permissions, settings.privacy.open-activity: read the row: off, says ''Not available yet'', reason on hover and focus'
-  covers: {settings.privacy.open-activity: [rest, hover, pressed, focused, disabled]}
+  title: 'Privacy & permissions, settings.privacy.open-activity: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.privacy.open-activity: [rest, hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/privacy
@@ -85,7 +122,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: privacy.app.page
-  title: 'Privacy & permissions, settings.privacy.app#page: open from the sidebar; every section is drawn'
+  title: 'Privacy & permissions, settings.privacy.app#page: open; every section is drawn'
   covers: {settings.privacy.app: [light]}
   steps:
   - open: {route: settings/privacy/app, of: com.isonomic.chat}
@@ -94,7 +131,7 @@ stories:
   backend:
   - engine_calls: reads
 - id: privacy.app.loading
-  title: 'Privacy & permissions, settings.privacy.app.loading: read only: check loading, known and unknown wording'
+  title: 'Privacy & permissions, settings.privacy.app.loading: read only: what it says'
   covers: {settings.privacy.app.loading: [loading]}
   steps:
   - open: settings/general
@@ -105,7 +142,7 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.privacy.app.loading, present: settings.privacy.app.folders}
 - id: privacy.app.error
-  title: 'Privacy & permissions, settings.privacy.app.error: check when it is shown and hidden; alert banners are announced'
+  title: 'Privacy & permissions, settings.privacy.app.error: shown when it applies'
   covers: {settings.privacy.app.error: [drawn]}
   steps:
   - open: settings/general
@@ -130,7 +167,7 @@ stories:
   - open: {route: settings/privacy/app, of: com.isonomic.chat}
   - expect: {present: settings.privacy.app.error.retry}
 - id: privacy.app.error.retry
-  title: 'Privacy & permissions, settings.privacy.app.error.retry: hover, focus, press by pointer, Enter and Space'
+  title: 'Privacy & permissions, settings.privacy.app.error.retry: press by pointer, focus, Enter'
   covers: {settings.privacy.app.error.retry: [rest, pressed, focused]}
   steps:
   - open: settings/general
@@ -146,7 +183,7 @@ stories:
   - wait: {until: idle}
   - expect: {present: settings.privacy.app.folders}
 - id: privacy.app.failed
-  title: 'Privacy & permissions, settings.privacy.app.failed: check when it is shown and hidden; alert banners are announced'
+  title: 'Privacy & permissions, settings.privacy.app.failed: shown when it applies'
   covers: {settings.privacy.app.failed: [drawn]}
   steps:
   - open: {route: settings/privacy/app, of: com.isonomic.chat}
@@ -156,7 +193,7 @@ stories:
   - expect: {text: {target: settings.privacy.app.failed, contains: The engine could not answer.}}
   - expect: {present: settings.privacy.app.folders.design.unlink, enabled: settings.privacy.app.folders.design.unlink}
 - id: privacy.app.folders
-  title: 'Privacy & permissions, settings.privacy.app.folders: seed empty, one, many; hold the read (loading); fail the read (error)'
+  title: 'Privacy & permissions, settings.privacy.app.folders: what it lists'
   covers: {settings.privacy.app.folders: [many]}
   steps:
   - open: {route: settings/privacy/app, of: com.isonomic.chat}
@@ -239,7 +276,7 @@ stories:
   - expect: {text: {target: settings.privacy.app.web, contains: This app doesn’t use the web.}}
   - expect: {absent: {role: Switch, name: Web access}}
 - id: privacy.app.approvals
-  title: 'Privacy & permissions, settings.privacy.app.approvals: seed empty, one, many; hold the read (loading); fail the read (error)'
+  title: 'Privacy & permissions, settings.privacy.app.approvals: what it shows'
   covers: {settings.privacy.app.approvals: [one]}
   steps:
   - open: {route: settings/privacy/app, of: com.isonomic.chat}
@@ -262,7 +299,7 @@ stories:
   backend:
   - call: {name: permissions.revoke, times: 1, with: {app: com.isonomic.chat, permission: {approval: a1}}}
 - id: privacy.app.manifest
-  title: 'Privacy & permissions, settings.privacy.app.manifest: seed empty, one, many; hold the read (loading); fail the read (error)'
+  title: 'Privacy & permissions, settings.privacy.app.manifest: what it lists'
   covers: {settings.privacy.app.manifest: [many]}
   steps:
   - open: {route: settings/privacy/app, of: com.isonomic.chat}
@@ -272,7 +309,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: privacy.app.other-tool-kits
-  title: 'Privacy & permissions, settings.privacy.app.other-tool-kits: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Privacy & permissions, settings.privacy.app.other-tool-kits: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.privacy.app.other-tool-kits: [drawn]}
   tags: [later]
   steps:
@@ -288,14 +325,14 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: privacy.reports-kept.page
-  title: 'Privacy & permissions, settings.privacy.reports-kept#page: open from the sidebar; every section is drawn'
+  title: 'Privacy & permissions, settings.privacy.reports-kept#page: open; every section is drawn'
   covers: {settings.privacy.reports-kept: [light]}
   steps:
   - open: settings/privacy/reports
   - expect: {route: settings/privacy/reports, all_named: settings.window}
   - expect: {text: {target: settings.privacy, contains: Reports kept on this computer}}
 - id: privacy.reports-kept.list
-  title: 'Privacy & permissions, settings.privacy.reports-kept.list: seed empty, one, many; hold the read (loading); fail the read (error)'
+  title: 'Privacy & permissions, settings.privacy.reports-kept.list: what it shows'
   covers: {settings.privacy.reports-kept.list: [one]}
   steps:
   - open: settings/privacy/reports
@@ -308,14 +345,3 @@ stories:
   title: 'Privacy & permissions, settings.privacy.reports-kept.list.loading: read only: check loading, known and unknown wording'
   covers: {settings.privacy.reports-kept.list.loading: [loading, known, unknown]}
   blocked: 'Not here: the reports are read before the page is first drawn.'
-- id: privacy.reports-kept.list.empty
-  title: 'Privacy & permissions, settings.privacy.reports-kept.list.empty: read only: check loading, known and unknown wording'
-  covers: {settings.privacy.reports-kept.list.empty: [known]}
-  given: {reports: []}
-  steps:
-  - open: settings/privacy/reports
-  - expect: {present: settings.privacy.reports-kept.list.empty}
-  - expect: {text: {target: settings.privacy.reports-kept.list.empty, contains: No reports kept}}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0

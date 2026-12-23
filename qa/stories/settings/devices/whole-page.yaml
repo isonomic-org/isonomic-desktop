@@ -7,15 +7,16 @@ stories:
   title: 'Devices & sync: whole page in light'
   covers: {settings.devices: [light]}
   tags: [visual]
-  known: Some words are fainter on the light theme than 4.5 to 1.
+  known: {why: Some words are fainter on the light theme than 4.5 to 1., fails: 'contrast: 1: "This computer" at 4.0'}
   steps:
   - window: {theme: light}
   - open: settings/devices
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.devices, theme: light, contrast: settings.devices}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.devices, theme: light}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.devices}
 - id: devices.x.dark
   title: 'Devices & sync: whole page in dark'
   covers: {settings.devices: [dark]}
@@ -24,10 +25,11 @@ stories:
   - window: {theme: dark}
   - open: settings/devices
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.devices, theme: dark, contrast: settings.devices}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.devices, theme: dark}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.devices}
 - id: devices.x.narrow
   title: 'Devices & sync: whole page in narrow'
   covers: {settings.devices: [narrow]}
@@ -65,19 +67,23 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: devices.x.reduced-motion
-  title: 'Devices & sync: whole page in reduced-motion'
+  title: 'Devices & sync: what moves otherwise keeps still in reduced motion'
   covers: {settings.devices: [reduced-motion]}
+  given: {account: {signed_in: email, computers: [{id: one, name: Study, this: true, added_at: 1796256000, fingerprint: AA-1}, {id: two, name: Travel, added_at: 1796256000, fingerprint: BB-2, waiting: true}]}}
   tags: [visual]
   steps:
+  - open: settings/devices
+  - wait: {until: idle}
+  - act: {click: settings.devices.computers.two.remove}
+  - expect: {moves: true}
+  - restart: null
   - window: {reduce_motion: true}
   - open: settings/devices
   - wait: {until: idle}
+  - act: {click: settings.devices.computers.two.remove}
   - expect: {still: true}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
 - id: devices.x.keyboard-only
-  title: 'Devices & sync: every control reached and worked with the keyboard alone, in reading order, focus always visible, no trap'
+  title: 'Devices & sync: every control reached and worked with the keyboard alone, in reading order, no trap'
   covers: {settings.devices: [keyboard-only]}
   tags: [a11y]
   steps:
@@ -87,7 +93,7 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: devices.x.screen-reader-names
-  title: 'Devices & sync: every node with a role has a name; switches say on/off; disabled rows say why; alerts are announced'
+  title: 'Devices & sync: every node with a role has a name; switches say on/off; disabled rows say why'
   covers: {settings.devices: [screen-reader-names]}
   tags: [a11y]
   steps:
@@ -100,7 +106,7 @@ stories:
   - open: settings/devices
   - expect: {lacks_words: [Sign up, Password, Session, fee]}
 - id: devices.x.engine-offline
-  title: 'Devices & sync: engine not running: banner with "The engine is not running." and Open Engine; rows that need the engine are off, rows that do not still work; nothing crashes'
+  title: 'Devices & sync: engine not running: banner with "The engine is not running." and Open Engine; the page asks the engine nothing'
   covers: {settings.devices: [engine-offline]}
   steps:
   - engine: stop

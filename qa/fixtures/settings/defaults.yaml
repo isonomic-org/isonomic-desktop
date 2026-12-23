@@ -1,3 +1,6 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # A Capsule in ordinary use: the engine runs and holds a little of
 # everything. The other fixtures say only what they change.
 engine:

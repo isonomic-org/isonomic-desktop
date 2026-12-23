@@ -7,7 +7,9 @@ stories:
   title: 'Advanced, settings.advanced: open from the sidebar; every section is drawn'
   covers: {settings.advanced: [light]}
   steps:
-  - open: settings/advanced
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Advanced}}
+  - wait: {until: idle}
   - expect: {present: settings.advanced}
   - expect: {text: {target: settings.advanced, contains: [Developer, Local API, Catalogs, Network, Model tuning, Reset]}}
   - expect: {all_named: settings.window}
@@ -15,7 +17,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: advanced.note
-  title: 'Advanced, settings.advanced.note: check when it is shown and hidden; alert banners are announced'
+  title: 'Advanced, settings.advanced.note: shown when it applies'
   covers: {settings.advanced.note: [drawn]}
   steps:
   - open: settings/advanced
@@ -40,6 +42,12 @@ stories:
   - key: enter
   - wait: {until: idle}
   - expect: {route: settings/connectors/custom}
+  - open: settings/advanced
+  - act: {focus: settings.advanced.local-tool-server}
+  - wait: {until: focused, target: settings.advanced.local-tool-server}
+  - key: space
+  - wait: {until: idle}
+  - expect: {route: settings/connectors/custom}
 - id: advanced.local-tool-server@opens-connectors-custom
   title: 'Advanced: settings.advanced.local-tool-server in state "opens-connectors-custom"'
   covers: {settings.advanced.local-tool-server: [opens-connectors-custom]}
@@ -49,7 +57,7 @@ stories:
   - wait: {until: idle}
   - expect: {route: settings/connectors/custom, selected: {role: Tab, name: Custom}}
 - id: advanced.network
-  title: 'Advanced, settings.advanced.network: read only: check loading, known and unknown wording'
+  title: 'Advanced, settings.advanced.network: read only: what it says'
   covers: {settings.advanced.network: [known]}
   steps:
   - open: settings/advanced
@@ -81,8 +89,15 @@ stories:
   - key: enter
   - wait: {until: idle}
   - expect: {present: settings.advanced.reset-dialog}
+  - act: {click: settings.advanced.reset-dialog.cancel}
+  - wait: {until: absent, target: settings.advanced.reset-dialog}
+  - act: {focus: settings.advanced.reset}
+  - wait: {until: focused, target: settings.advanced.reset}
+  - key: space
+  - wait: {until: idle}
+  - expect: {present: settings.advanced.reset-dialog}
 - id: advanced.reset-dialog
-  title: 'Advanced, settings.advanced.reset-dialog: open, Escape, Cancel, Confirm'
+  title: 'Advanced, settings.advanced.reset-dialog: open, Escape, Cancel'
   covers: {settings.advanced.reset-dialog: [open, cancel, escape]}
   steps:
   - open: settings/advanced
@@ -98,7 +113,7 @@ stories:
   backend:
   - engine_calls: reads
 - id: advanced.reset-dialog.cancel
-  title: 'Advanced, settings.advanced.reset-dialog.cancel: hover, focus, press by pointer, Enter and Space'
+  title: 'Advanced, settings.advanced.reset-dialog.cancel: hover, press by pointer, focus, Enter and Space'
   covers: {settings.advanced.reset-dialog.cancel: [rest, hover, pressed, focused]}
   given: {store: {appearance.mode: dark, notify.sound: false, general.confirm_quit: true, privacy.analytics: true}}
   steps:
@@ -117,8 +132,15 @@ stories:
   - key: enter
   - wait: {until: idle}
   - expect: {absent: settings.advanced.reset-dialog, store: {appearance.mode: dark}}
+  - act: {click: settings.advanced.reset}
+  - wait: {until: present, target: settings.advanced.reset-dialog}
+  - act: {focus: settings.advanced.reset-dialog.cancel}
+  - wait: {until: focused, target: settings.advanced.reset-dialog.cancel}
+  - key: space
+  - wait: {until: idle}
+  - expect: {absent: settings.advanced.reset-dialog, store: {appearance.mode: dark}}
 - id: advanced.reset-dialog.confirm
-  title: 'Advanced, settings.advanced.reset-dialog.confirm: hover, focus, press by pointer, Enter and Space'
+  title: 'Advanced, settings.advanced.reset-dialog.confirm: hover, press by pointer'
   covers: {settings.advanced.reset-dialog.confirm: [rest, hover, pressed]}
   given: {store: {appearance.mode: dark, notify.sound: false, general.confirm_quit: true, privacy.analytics: true}}
   steps:
@@ -131,7 +153,7 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.advanced.reset-dialog, store_lacks: [appearance.mode, notify.sound, general.confirm_quit, privacy.analytics]}
 - id: advanced.local-api
-  title: 'Advanced, settings.advanced.local-api: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Advanced, settings.advanced.local-api: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.advanced.local-api: [drawn]}
   tags: [later]
   steps:
@@ -147,7 +169,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: advanced.catalog-updates
-  title: 'Advanced, settings.advanced.catalog-updates: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Advanced, settings.advanced.catalog-updates: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.advanced.catalog-updates: [drawn]}
   tags: [later]
   steps:
@@ -163,7 +185,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: advanced.own-chain-endpoints
-  title: 'Advanced, settings.advanced.own-chain-endpoints: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Advanced, settings.advanced.own-chain-endpoints: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.advanced.own-chain-endpoints: [drawn]}
   tags: [later]
   steps:
@@ -179,7 +201,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: advanced.proxy
-  title: 'Advanced, settings.advanced.proxy: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Advanced, settings.advanced.proxy: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.advanced.proxy: [drawn]}
   tags: [later]
   steps:
@@ -195,7 +217,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: advanced.model-tuning
-  title: 'Advanced, settings.advanced.model-tuning: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Advanced, settings.advanced.model-tuning: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.advanced.model-tuning: [drawn]}
   tags: [later]
   steps:
@@ -229,3 +251,23 @@ stories:
   backend:
   - store_lacks: [appearance.mode, notify.sound, general.confirm_quit, privacy.analytics]
   - engine_calls: reads
+- id: advanced.reset-dialog.starts-on-cancel
+  title: 'Advanced, settings.advanced.reset-dialog: opens with the focus on Cancel, as what it does cannot be undone'
+  covers: {settings.advanced.reset-dialog: [open]}
+  known: {why: 'A dialog opens with the focus on itself, so a question about losing something does not start on Cancel.', fails: 'focused: Button Some("Cancel") at'}
+  steps:
+  - open: settings/advanced
+  - act: {click: settings.advanced.reset}
+  - wait: {until: present, target: settings.advanced.reset-dialog}
+  - expect: {focused: settings.advanced.reset-dialog.cancel}
+- id: advanced.reset-dialog.gives-focus-back
+  title: 'Advanced, settings.advanced.reset-dialog: Escape gives the focus back to what opened it'
+  covers: {settings.advanced.reset-dialog: [escape]}
+  steps:
+  - open: settings/advanced
+  - act: {focus: settings.advanced.reset}
+  - key: space
+  - wait: {until: present, target: settings.advanced.reset-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.advanced.reset-dialog}
+  - expect: {focused: settings.advanced.reset}

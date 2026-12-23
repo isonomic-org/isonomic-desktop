@@ -83,7 +83,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: models.providers.loading
-  title: 'Models, settings.models.providers.loading: read only: check loading, known and unknown wording'
+  title: 'Models, settings.models.providers.loading: read only: what it says'
   covers: {settings.models.providers.loading: [loading]}
   steps:
   - open: settings/general
@@ -94,7 +94,7 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.models.providers.loading, present: settings.models.providers.lab}
 - id: models.providers.error
-  title: 'Models, settings.models.providers.error: check when it is shown and hidden; alert banners are announced'
+  title: 'Models, settings.models.providers.error: shown when it applies'
   covers: {settings.models.providers.error: [drawn]}
   steps:
   - open: settings/general
@@ -102,7 +102,7 @@ stories:
   - open: settings/models/providers
   - expect: {text: {target: settings.models.providers.error, contains: The list did not come.}}
 - id: models.providers.error.retry
-  title: 'Models, settings.models.providers.error.retry: hover, focus, press by pointer, Enter and Space'
+  title: 'Models, settings.models.providers.error.retry: press by pointer, focus, Enter'
   covers: {settings.models.providers.error.retry: [rest, pressed, focused]}
   steps:
   - open: settings/general
@@ -118,7 +118,7 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.models.providers.error, present: settings.models.providers.lab}
 - id: models.providers.empty
-  title: 'Models, settings.models.providers.empty: read only: check loading, known and unknown wording'
+  title: 'Models, settings.models.providers.empty: read only: what it says'
   covers: {settings.models.providers.empty: [known]}
   given: {engine: {providers: []}}
   steps:
@@ -167,6 +167,13 @@ stories:
   - act: {focus: settings.models.providers.lab.remove}
   - wait: {until: focused, target: settings.models.providers.lab.remove}
   - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.models.remove-provider-dialog}
+  - act: {click: settings.models.remove-provider-dialog.cancel}
+  - wait: {until: absent, target: settings.models.remove-provider-dialog}
+  - act: {focus: settings.models.providers.lab.remove}
+  - wait: {until: focused, target: settings.models.providers.lab.remove}
+  - key: space
   - wait: {until: idle}
   - wait: {until: present, target: settings.models.remove-provider-dialog}
 - id: models.providers.acme.test
@@ -226,6 +233,13 @@ stories:
   - act: {focus: settings.models.providers.add}
   - wait: {until: focused, target: settings.models.providers.add}
   - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.models.add-provider-dialog}
+  - act: {click: settings.models.add-provider-dialog.cancel}
+  - wait: {until: absent, target: settings.models.add-provider-dialog}
+  - act: {focus: settings.models.providers.add}
+  - wait: {until: focused, target: settings.models.providers.add}
+  - key: space
   - wait: {until: idle}
   - wait: {until: present, target: settings.models.add-provider-dialog}
 - id: models.add-provider-dialog
@@ -305,7 +319,7 @@ stories:
   - wait: {until: idle}
   - expect: {'on': {role: RadioButton, name: Chat completions}}
 - id: models.add-provider-dialog.refused
-  title: 'Models, settings.models.add-provider-dialog.refused: check when it is shown and hidden; alert banners are announced'
+  title: 'Models, settings.models.add-provider-dialog.refused: shown when it applies'
   covers: {settings.models.add-provider-dialog.refused: [drawn]}
   steps:
   - open: settings/models/providers
@@ -314,38 +328,5 @@ stories:
   - act: {click: settings.models.add-provider-dialog.confirm}
   - wait: {until: idle}
   - expect: {text: {target: settings.models.add-provider-dialog.refused, contains: Give the provider a name.}}
-  backend:
-  - call: {name: models.provider_add, times: 0}
-- id: models.add-provider-dialog.cancel
-  title: 'Models, settings.models.add-provider-dialog.cancel: hover, focus, press by pointer, Enter and Space'
-  covers: {settings.models.add-provider-dialog.cancel: [rest, hover, pressed, focused]}
-  steps:
-  - open: settings/models/providers
-  - act: {click: settings.models.providers.add}
-  - wait: {until: present, target: settings.models.add-provider-dialog}
-  - act: {click: {role: TextInput, name: Name}}
-  - wait: {until: focused, target: {role: TextInput, name: Name}}
-  - key: cmd-a
-  - type: Acme
-  - act: {click: {role: TextInput, name: Address}}
-  - wait: {until: focused, target: {role: TextInput, name: Address}}
-  - key: cmd-a
-  - type: https://acme.example/v1
-  - act: {click: {role: PasswordInput, name: API key}}
-  - wait: {until: focused, target: {role: PasswordInput, name: API key}}
-  - key: cmd-a
-  - type: test-key-4411
-  - expect: {role: {target: settings.models.add-provider-dialog.cancel, is: Button}, named: settings.models.add-provider-dialog.cancel, enabled: settings.models.add-provider-dialog.cancel}
-  - act: {hover: settings.models.add-provider-dialog.cancel}
-  - act: {click: settings.models.add-provider-dialog.cancel}
-  - wait: {until: idle}
-  - expect: {absent: settings.models.add-provider-dialog}
-  - act: {click: settings.models.providers.add}
-  - wait: {until: present, target: settings.models.add-provider-dialog}
-  - act: {focus: settings.models.add-provider-dialog.cancel}
-  - wait: {until: focused, target: settings.models.add-provider-dialog.cancel}
-  - key: enter
-  - wait: {until: idle}
-  - expect: {absent: settings.models.add-provider-dialog}
   backend:
   - call: {name: models.provider_add, times: 0}

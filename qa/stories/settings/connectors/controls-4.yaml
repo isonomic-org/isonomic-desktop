@@ -3,6 +3,54 @@
 
 page: connectors
 stories:
+- id: connectors.flow.sign-in-double-press
+  title: Two quick presses on Sign in open one page
+  covers: {'settings.connectors.connected.{connection}.sign-in': ['flow:sign-in-double-press']}
+  steps:
+  - fake: {hold: connections.sign_in}
+  - open: settings/connectors/connected
+  - act: {double: settings.connectors.connected.notes.sign-in}
+  - wait: {until: idle}
+  - fake: {release: connections.sign_in}
+  - wait: {until: idle}
+  backend:
+  - call: {name: connections.sign_in, times: 1}
+- id: connectors.flow.reconnect-after-expiry
+  title: 'A ready connection whose sign-in expires: the event turns it to needs-sign-in, the row offers Sign in, signing in again makes it ready with the same id (no second connection)'
+  covers: {'settings.connectors.connected.{connection}': ['flow:reconnect-after-expiry']}
+  steps:
+  - open: settings/connectors/connected
+  - expect: {absent: settings.connectors.connected.tracker.sign-in}
+  - fake: {connection: tracker, to: {state: needs_sign_in}}
+  - wait: {until: present, target: settings.connectors.connected.tracker.sign-in}
+  - act: {click: settings.connectors.connected.tracker.sign-in}
+  - wait: {until: idle}
+  - fake: {connection: tracker, to: {state: ready}}
+  - wait: {until: absent, target: settings.connectors.connected.tracker.sign-in}
+  - expect: {count: {text: Tracker, is: 1}}
+  backend:
+  - call: {name: connections.add, times: 0}
+- id: connectors.flow.token-expired
+  title: A token connection the service starts refusing shows the error state with the engine's words; today the only way back is Remove and Connect again with a new token
+  covers: {settings.connectors.connection.status: ['flow:token-expired']}
+  steps:
+  - open: settings/connectors/connected
+  - fake: {connection: tracker, to: {state: failed, error: The token was refused.}}
+  - wait: {until: idle}
+  - act: {click: settings.connectors.connected.tracker}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.connectors.connection.status, contains: Failed}}
+  - expect: {text: {target: settings.connectors, contains: The token was refused.}}
+- id: connectors.flow.open-entry-own-app
+  title: An entry that needs neither a sign-in nor a token connects at once
+  covers: {'settings.connectors.catalog.{connector}.connect': ['flow:open-entry-own-app']}
+  steps:
+  - open: settings/connectors/catalog
+  - act: {click: settings.connectors.catalog.$open-1.connect}
+  - wait: {until: idle}
+  - expect: {absent: settings.connectors.catalog.$open-1.connect}
+  backend:
+  - call: {name: connections.add, times: 1, with: {key: $open-1, secret: null}}
 - id: connectors.flow.open-entry-app-not-running
   title: 'The app behind an entry is not running: the refusal is shown on the row and Connect is offered again'
   covers: {'settings.connectors.catalog.{connector}': ['flow:open-entry-app-not-running']}
@@ -206,34 +254,3 @@ stories:
   - expect: {route: settings/connectors/connected}
   backend:
   - call: {name: connections.tools, times: 1, with: {id: tracker}}
-- id: connectors.flow.tools-states
-  title: 'Tools list: loading placeholder, empty words, error words, and a hundred tools scroll'
-  covers: {settings.connectors.connection.tools: ['flow:tools-states']}
-  given: {engine: {tools: {tracker: [{name: tool_000, description: Does thing 000.}, {name: tool_001, description: Does thing 001.}, {name: tool_002, description: Does thing 002.}, {name: tool_003, description: Does thing 003.}, {name: tool_004, description: Does thing 004.}, {name: tool_005, description: Does thing 005.}, {name: tool_006, description: Does thing 006.}, {name: tool_007, description: Does thing 007.}, {name: tool_008, description: Does thing 008.}, {name: tool_009, description: Does thing 009.}, {name: tool_010, description: Does thing 010.}, {name: tool_011, description: Does thing 011.}, {name: tool_012, description: Does thing 012.}, {name: tool_013, description: Does thing 013.}, {name: tool_014, description: Does thing 014.}, {name: tool_015, description: Does thing 015.}, {name: tool_016, description: Does thing 016.}, {name: tool_017, description: Does thing 017.}, {name: tool_018, description: Does thing 018.}, {name: tool_019, description: Does thing 019.}, {name: tool_020, description: Does thing 020.}, {name: tool_021, description: Does thing 021.}, {name: tool_022, description: Does thing 022.}, {name: tool_023, description: Does thing 023.}, {name: tool_024, description: Does thing 024.}, {name: tool_025, description: Does thing 025.}, {name: tool_026, description: Does thing 026.}, {name: tool_027, description: Does thing 027.}, {name: tool_028, description: Does thing 028.}, {name: tool_029, description: Does thing 029.}, {name: tool_030, description: Does thing 030.}, {name: tool_031, description: Does thing 031.}, {name: tool_032, description: Does thing 032.}, {name: tool_033, description: Does thing 033.}, {name: tool_034, description: Does thing 034.}, {name: tool_035, description: Does thing 035.}, {name: tool_036, description: Does thing 036.}, {name: tool_037, description: Does thing 037.}, {name: tool_038, description: Does thing 038.}, {name: tool_039, description: Does thing 039.}, {name: tool_040, description: Does thing 040.}, {name: tool_041, description: Does thing 041.}, {name: tool_042, description: Does thing 042.}, {name: tool_043, description: Does thing 043.}, {name: tool_044, description: Does thing 044.}, {name: tool_045, description: Does thing 045.}, {name: tool_046, description: Does thing 046.}, {name: tool_047, description: Does thing 047.}, {name: tool_048, description: Does thing 048.}, {name: tool_049, description: Does thing 049.}, {name: tool_050, description: Does thing 050.}, {name: tool_051, description: Does thing 051.}, {name: tool_052, description: Does thing 052.}, {name: tool_053, description: Does thing 053.}, {name: tool_054, description: Does thing 054.}, {name: tool_055, description: Does thing 055.}, {name: tool_056, description: Does thing 056.}, {name: tool_057, description: Does thing 057.}, {name: tool_058, description: Does thing 058.}, {name: tool_059, description: Does thing 059.}, {name: tool_060, description: Does thing 060.}, {name: tool_061, description: Does thing 061.}, {name: tool_062, description: Does thing 062.}, {name: tool_063, description: Does thing 063.}, {name: tool_064, description: Does thing 064.}, {name: tool_065, description: Does thing 065.}, {name: tool_066, description: Does thing 066.}, {name: tool_067, description: Does thing 067.}, {name: tool_068, description: Does thing 068.}, {name: tool_069, description: Does thing 069.}, {name: tool_070, description: Does thing 070.}, {name: tool_071, description: Does thing 071.}, {name: tool_072, description: Does thing 072.}, {name: tool_073, description: Does thing 073.}, {name: tool_074, description: Does thing 074.}, {name: tool_075, description: Does thing 075.}, {name: tool_076, description: Does thing 076.}, {name: tool_077, description: Does thing 077.}, {name: tool_078, description: Does thing 078.}, {name: tool_079, description: Does thing 079.}, {name: tool_080, description: Does thing 080.}, {name: tool_081, description: Does thing 081.}, {name: tool_082, description: Does thing 082.}, {name: tool_083, description: Does thing 083.}, {name: tool_084, description: Does thing 084.}, {name: tool_085, description: Does thing 085.}, {name: tool_086, description: Does thing 086.}, {name: tool_087, description: Does thing 087.}, {name: tool_088, description: Does thing 088.}, {name: tool_089, description: Does thing 089.}, {name: tool_090, description: Does thing 090.}, {name: tool_091, description: Does thing 091.}, {name: tool_092, description: Does thing 092.}, {name: tool_093, description: Does thing 093.}, {name: tool_094, description: Does thing 094.}, {name: tool_095, description: Does thing 095.}, {name: tool_096, description: Does thing 096.}, {name: tool_097, description: Does thing 097.}, {name: tool_098, description: Does thing 098.}, {name: tool_099, description: Does thing 099.}]}}}
-  steps:
-  - fake: {hold: connections.tools}
-  - open: {route: settings/connectors/connection, of: tracker}
-  - expect: {present: settings.connectors.connection.tools.loading}
-  - fake: {release: connections.tools}
-  - wait: {until: idle}
-  - expect: {text: {target: settings.connectors, contains: [Does thing 000., Does thing 099.]}}
-  - open: {route: settings/connectors/connection, of: notes}
-  - wait: {until: idle}
-  - expect: {text: {target: settings.connectors, contains: No tools}}
-  - fake: {fail: connections.tools, with: The server did not answer.}
-  - open: {route: settings/connectors/connection, of: tracker}
-  - wait: {until: idle}
-  - expect: {present: settings.connectors.connection.tools.error}
-- id: connectors.flow.tools-stale-answer
-  title: 'Open connection A, go back, open B before A''s tools arrive: B''s page never shows A''s tools'
-  covers: {settings.connectors.connection.tools: ['flow:tools-stale-answer']}
-  steps:
-  - fake: {hold: connections.tools}
-  - open: {route: settings/connectors/connection, of: tracker}
-  - open: {route: settings/connectors/connection, of: notes}
-  - fake: {release: connections.tools}
-  - wait: {until: idle}
-  - expect: {present: settings.connectors.connection.tools.empty}
-  - expect: {text: {target: settings.connectors, lacks: Lists tasks.}}
-  backend:
-  - call: {name: connections.tools, times: 2}

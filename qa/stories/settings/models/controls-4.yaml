@@ -3,6 +3,29 @@
 
 page: models
 stories:
+- id: models.flow.state-badges
+  title: 'Each engine state has its word: Ready, Idle, Loading, Downloading, Degraded, Not installed, and "Unknown" for a state this build does not know'
+  covers: {'settings.models.installed.{model}': ['flow:state-badges']}
+  given: {engine: {models: [{id: warm, name: Warm model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: ready, about: About it., publisher: Lab, fits: true}, {id: cold, name: Cold model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: stopped, about: About it., publisher: Lab, fits: true}, {id: coming, name: Coming model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: starting, about: About it., publisher: Lab, fits: true}, {id: ill, name: Ill model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: degraded, about: About it., publisher: Lab, fits: true}, {id: new, name: New model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: hibernating, about: About it., publisher: Lab, fits: true}]}}
+  steps:
+  - open: settings/models/installed
+  - expect: {text: {target: settings.models.installed.warm, contains: Ready}}
+  - expect: {text: {target: settings.models.installed.cold, contains: Idle}}
+  - expect: {text: {target: settings.models.installed.coming, contains: Loading}}
+  - expect: {text: {target: settings.models.installed.ill, contains: Degraded}}
+  - expect: {text: {target: settings.models.installed.new, contains: Unknown}}
+  - open: settings/models/available
+  - expect: {absent: [settings.models.available.warm, settings.models.available.new]}
+- id: models.flow.recommended-labels
+  title: Recommended / Not recommended follows whether the model fits this computer's memory; the reason is on hover and focus
+  covers: {'settings.models.available.{model}': ['flow:recommended-labels']}
+  steps:
+  - open: settings/models/available
+  - expect: {text: {target: settings.models.available.spare.fit, contains: Recommended}}
+  - expect: {text: {target: settings.models.available.large.fit, contains: Not recommended}}
+  - act: {hover: settings.models.available.large.fit}
+  - pass: 1
+  - expect: {present: {text: Needs more memory}}
 - id: models.flow.recommended-follows-hardware
   title: 'The labels follow what the engine says of the model on this computer: when it says that the model fits, the label changes'
   covers: {'settings.models.available.{model}': ['flow:recommended-follows-hardware']}
@@ -53,7 +76,7 @@ stories:
 - id: models.flow.download-double-press
   title: A second press on Download while it runs makes no second call
   covers: {'settings.models.available.{model}.download': ['flow:download-double-press']}
-  known: The second press of a double click lands on Cancel, which takes the place of Download, and stops the download.
+  known: {why: 'The second press of a double click lands on Cancel, which takes the place of Download, and stops the download.', fails: 'present: settings.models.available.spare.cancel is not on show'}
   steps:
   - open: settings/models/available
   - act: {double: settings.models.available.spare.download}
@@ -275,49 +298,5 @@ stories:
   - wait: {until: idle}
   - expect: {present: settings.models.installed.small}
   - expect: {text: {target: settings.models, contains: A chat is using this model.}}
-  backend:
-  - call: {name: models.remove, times: 1}
-- id: models.flow.delete-last-model
-  title: 'Remove the last installed model: Installed shows "No models installed" with Open Available; Chat says there is no model and offers the way to get one; nothing crashes'
-  covers: {settings.models.installed.empty: ['flow:delete-last-model']}
-  given: {engine: {models: [{id: small, name: Small model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: ready, about: About it., publisher: Lab, fits: true}]}}
-  steps:
-  - open: settings/models/installed
-  - act: {click: settings.models.installed.small.remove}
-  - wait: {until: present, target: settings.models.remove-dialog}
-  - act: {click: settings.models.remove-dialog.confirm}
-  - wait: {until: absent, target: settings.models.remove-dialog}
-  - wait: {until: present, target: settings.models.installed.empty}
-  - expect: {text: {target: settings.models, contains: No models installed}}
-  - act: {click: settings.models.installed.pick-one}
-  - wait: {until: idle}
-  - expect: {route: settings/models/available, present: settings.models.available.small}
-- id: models.flow.remove-double
-  title: Two quick confirms make one models.remove
-  covers: {'settings.models.installed.{model}.remove': ['flow:remove-double']}
-  steps:
-  - fake: {hold: models.remove}
-  - open: settings/models/installed
-  - act: {click: settings.models.installed.small.remove}
-  - wait: {until: present, target: settings.models.remove-dialog}
-  - act: {double: settings.models.remove-dialog.confirm}
-  - fake: {release: models.remove}
-  - wait: {until: idle}
-  - expect: {absent: settings.models.installed.small, present: settings.models.installed.medium}
-  backend:
-  - call: {name: models.remove, times: 1}
-- id: models.flow.remove-from-storage
-  title: Remove from Capsule & storage > Unused models asks first and removes the same way; the Models page agrees afterwards
-  covers: {'settings.storage.unused-models.{model}.remove': ['flow:remove-from-storage']}
-  steps:
-  - open: settings/storage/unused-models
-  - act: {click: settings.storage.unused-models.small.remove}
-  - wait: {until: present, target: settings.storage.remove-dialog}
-  - act: {click: settings.storage.remove-dialog.confirm}
-  - wait: {until: absent, target: settings.storage.remove-dialog}
-  - wait: {until: idle}
-  - expect: {absent: settings.storage.unused-models.small}
-  - open: settings/models/installed
-  - expect: {absent: settings.models.installed.small, present: settings.models.installed.medium}
   backend:
   - call: {name: models.remove, times: 1}

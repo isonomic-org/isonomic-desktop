@@ -3,6 +3,61 @@
 
 page: account
 stories:
+- id: account.kit-dialog.ticked
+  title: 'Account: dialog part settings.account.kit-dialog.ticked is drawn in its step and named'
+  covers: {'settings.account.kit-dialog.{part}': [ticked]}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.recovery-kit.save}
+  - wait: {until: present, target: settings.account.kit-dialog.words}
+  - expect: {named: settings.account.kit-dialog.ticked}
+  - act: {focus: settings.account.kit-dialog.ticked}
+  - key: space
+  - wait: {until: idle}
+  - expect: {'on': settings.account.kit-dialog.ticked}
+  - key: space
+  - wait: {until: idle}
+  - expect: {'off': settings.account.kit-dialog.ticked, disabled: settings.account.kit-dialog.done}
+- id: account.kit-dialog.done
+  title: 'Account: dialog part settings.account.kit-dialog.done is drawn in its step and named'
+  covers: {'settings.account.kit-dialog.{part}': [done]}
+  steps:
+  - open: settings/account
+  - fake: {hold: identity.kit_saved}
+  - act: {click: settings.account.recovery-kit.save}
+  - wait: {until: present, target: settings.account.kit-dialog.words}
+  - act: {click: settings.account.kit-dialog.ticked}
+  - wait: {until: idle}
+  - expect: {named: settings.account.kit-dialog.done}
+  - act: {click: settings.account.kit-dialog.done}
+  - wait: {until: idle}
+  - expect: {disabled: [settings.account.kit-dialog.done, settings.account.kit-dialog.cancel]}
+  - fake: {release: identity.kit_saved}
+  - wait: {until: idle}
+  - expect: {present: settings.account.kit-dialog.saved}
+  backend:
+  - call: {name: identity.kit_saved, times: 1}
+- id: account.kit-dialog.cancel
+  title: 'Account: dialog part settings.account.kit-dialog.cancel is drawn in its step and named'
+  covers: {'settings.account.kit-dialog.{part}': [cancel]}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.recovery-kit.save}
+  - wait: {until: present, target: settings.account.kit-dialog.words}
+  - expect: {named: settings.account.kit-dialog.cancel}
+  - act: {click: settings.account.kit-dialog.cancel}
+  - wait: {until: idle}
+  - expect: {present: settings.account.kit-dialog.leaving}
+- id: account.kit-dialog.leaving
+  title: 'Account: dialog part settings.account.kit-dialog.leaving is drawn in its step'
+  covers: {'settings.account.kit-dialog.{part}': [leaving]}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.recovery-kit.save}
+  - wait: {until: present, target: settings.account.kit-dialog.words}
+  - act: {click: settings.account.kit-dialog.cancel}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.kit-dialog.leaving, contains: Your kit stays “Not saved yet” until you save one.}}
 - id: account.kit-dialog.stay
   title: 'Account: dialog part settings.account.kit-dialog.stay is drawn in its step and named'
   covers: {'settings.account.kit-dialog.{part}': [stay]}
@@ -12,6 +67,7 @@ stories:
   - wait: {until: present, target: settings.account.kit-dialog.words}
   - act: {click: settings.account.kit-dialog.cancel}
   - wait: {until: idle}
+  - expect: {named: settings.account.kit-dialog.stay}
   - act: {click: settings.account.kit-dialog.stay}
   - wait: {until: idle}
   - expect: {present: settings.account.kit-dialog.words, absent: settings.account.kit-dialog.leaving}
@@ -24,12 +80,13 @@ stories:
   - wait: {until: present, target: settings.account.kit-dialog.words}
   - act: {click: settings.account.kit-dialog.cancel}
   - wait: {until: present, target: settings.account.kit-dialog.leaving}
+  - expect: {named: settings.account.kit-dialog.leave}
   - act: {click: settings.account.kit-dialog.leave}
   - wait: {until: absent, target: settings.account.kit-dialog}
   backend:
   - call: {name: identity.kit_saved, times: 0}
 - id: account.kit-dialog.making
-  title: 'Account: dialog part settings.account.kit-dialog.making is drawn in its step and named'
+  title: 'Account: dialog part settings.account.kit-dialog.making is drawn in its step'
   covers: {'settings.account.kit-dialog.{part}': [making]}
   steps:
   - open: settings/account
@@ -39,7 +96,7 @@ stories:
   - fake: {release: identity.kit_export}
   - wait: {until: present, target: settings.account.kit-dialog.words}
 - id: account.kit-dialog.refused
-  title: 'Account: dialog part settings.account.kit-dialog.refused is drawn in its step and named'
+  title: 'Account: dialog part settings.account.kit-dialog.refused is drawn in its step'
   covers: {'settings.account.kit-dialog.{part}': [refused]}
   steps:
   - open: settings/account
@@ -53,7 +110,7 @@ stories:
   - expect: {text: {target: {role: Dialog}, contains: The key store is locked.}}
   - expect: {present: settings.account.kit-dialog.words, enabled: settings.account.kit-dialog.done}
 - id: account.kit-dialog.saved
-  title: 'Account: dialog part settings.account.kit-dialog.saved is drawn in its step and named'
+  title: 'Account: dialog part settings.account.kit-dialog.saved is drawn in its step'
   covers: {'settings.account.kit-dialog.{part}': [saved]}
   steps:
   - open: settings/account
@@ -75,10 +132,11 @@ stories:
   - wait: {until: idle}
   - act: {click: settings.account.kit-dialog.done}
   - wait: {until: idle}
+  - expect: {named: settings.account.kit-dialog.close}
   - act: {click: settings.account.kit-dialog.close}
   - wait: {until: absent, target: settings.account.kit-dialog}
 - id: account.restore-dialog
-  title: 'Account, settings.account.restore-dialog: open, Escape, Cancel, Confirm; focus starts on Cancel when the action destroys something; focus returns to the opener'
+  title: 'Account, settings.account.restore-dialog: open, Escape, Cancel'
   covers: {settings.account.restore-dialog: [open, cancel, escape]}
   steps:
   - open: settings/account
@@ -207,7 +265,7 @@ stories:
   - wait: {until: idle}
   - expect: {present: settings.account.restore-dialog.refused, absent: settings.account.restore-dialog.replace-unused}
 - id: account.restore-dialog.-part-
-  title: 'Account, settings.account.restore-dialog.{part}: hover, focus, press by pointer, Enter and Space'
+  title: 'Account, settings.account.restore-dialog.{part}: press by pointer'
   covers: {'settings.account.restore-dialog.{part}': [rest, pressed]}
   given: {system: true, files: {kit.json: '{"kit": "one"}'}}
   steps:
@@ -236,6 +294,7 @@ stories:
   - open: settings/account
   - act: {click: settings.account.recovery-kit.restore}
   - wait: {until: present, target: settings.account.restore-dialog}
+  - expect: {named: settings.account.restore-dialog.file}
   - act: {click: settings.account.restore-dialog.file}
   - wait: {until: idle}
   - pick: cancel
@@ -247,7 +306,7 @@ stories:
   - wait: {until: idle}
   - wait: {until: present, target: settings.account.restore-dialog.file-name}
 - id: account.restore-dialog.file-name
-  title: 'Account: dialog part settings.account.restore-dialog.file-name is drawn in its step and named'
+  title: 'Account: dialog part settings.account.restore-dialog.file-name is drawn in its step'
   covers: {'settings.account.restore-dialog.{part}': [file-name]}
   given: {system: true, files: {kit.json: '{"kit": "one"}'}}
   steps:
@@ -261,7 +320,7 @@ stories:
   - wait: {until: present, target: settings.account.restore-dialog.file-name}
   - expect: {present: settings.account.restore-dialog.file-name}
 - id: account.restore-dialog.problem
-  title: 'Account: dialog part settings.account.restore-dialog.problem is drawn in its step and named'
+  title: 'Account: dialog part settings.account.restore-dialog.problem is drawn in its step'
   covers: {'settings.account.restore-dialog.{part}': [problem]}
   steps:
   - open: settings/account
@@ -274,7 +333,7 @@ stories:
   - wait: {until: idle}
   - expect: {text: {target: settings.account.restore-dialog.problem, contains: Open the kit file first.}}
 - id: account.restore-dialog.replace-unused
-  title: 'Account: dialog part settings.account.restore-dialog.replace-unused is drawn in its step and named'
+  title: 'Account: dialog part settings.account.restore-dialog.replace-unused is drawn in its step'
   covers: {'settings.account.restore-dialog.{part}': [replace-unused]}
   given: {system: true, files: {kit.json: '{"kit": "one"}'}}
   steps:
@@ -292,57 +351,3 @@ stories:
   - act: {click: settings.account.restore-dialog.restore}
   - wait: {until: idle}
   - expect: {present: settings.account.restore-dialog.replace-unused}
-- id: account.restore-dialog.refused
-  title: 'Account: dialog part settings.account.restore-dialog.refused is drawn in its step and named'
-  covers: {'settings.account.restore-dialog.{part}': [refused]}
-  given: {system: true, files: {kit.json: '{"kit": "one"}'}}
-  steps:
-  - open: settings/account
-  - fake: {fail: identity.kit_restore, with: This computer already has chats.}
-  - act: {click: settings.account.recovery-kit.restore}
-  - wait: {until: present, target: settings.account.restore-dialog}
-  - act: {click: settings.account.restore-dialog.file}
-  - wait: {until: idle}
-  - pick: {file: kit.json}
-  - wait: {until: idle}
-  - wait: {until: present, target: settings.account.restore-dialog.file-name}
-  - act: {click: {role: MultilineTextInput}}
-  - key: cmd-a
-  - type: abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art
-  - act: {click: settings.account.restore-dialog.restore}
-  - wait: {until: idle}
-  - expect: {present: settings.account.restore-dialog.replace-unused}
-  - act: {click: settings.account.restore-dialog.restore}
-  - wait: {until: idle}
-  - expect: {present: settings.account.restore-dialog.refused}
-- id: account.restore-dialog.restore
-  title: 'Account: dialog part settings.account.restore-dialog.restore is drawn in its step and named'
-  covers: {'settings.account.restore-dialog.{part}': [restore]}
-  given: {system: true, files: {kit.json: '{"kit": "one"}'}}
-  steps:
-  - open: settings/account
-  - fake: {hold: identity.kit_restore}
-  - act: {click: settings.account.recovery-kit.restore}
-  - wait: {until: present, target: settings.account.restore-dialog}
-  - act: {click: settings.account.restore-dialog.file}
-  - wait: {until: idle}
-  - pick: {file: kit.json}
-  - wait: {until: idle}
-  - wait: {until: present, target: settings.account.restore-dialog.file-name}
-  - act: {click: {role: MultilineTextInput}}
-  - key: cmd-a
-  - type: abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art
-  - act: {click: settings.account.restore-dialog.restore}
-  - wait: {until: idle}
-  - expect: {present: settings.account.restore-dialog.replace-unused}
-  - act: {click: settings.account.restore-dialog.restore}
-  - wait: {until: idle}
-  - expect: {disabled: [settings.account.restore-dialog.restore, settings.account.restore-dialog.cancel]}
-  - key: escape
-  - wait: {until: idle}
-  - expect: {present: settings.account.restore-dialog}
-  - fake: {release: identity.kit_restore}
-  - wait: {until: idle}
-  - expect: {present: settings.account.kit-dialog.words}
-  backend:
-  - call: {name: identity.kit_restore, times: 1, with: {replace_unused: true}}

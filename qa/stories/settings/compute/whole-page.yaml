@@ -7,15 +7,16 @@ stories:
   title: 'Compute: whole page in light'
   covers: {settings.compute: [light]}
   tags: [visual]
-  known: Some words are fainter on the light theme than 4.5 to 1.
+  known: {why: Some words are fainter on the light theme than 4.5 to 1., fails: 'contrast: 1: "This device" at 4.0'}
   steps:
   - window: {theme: light}
   - open: settings/compute
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.compute, theme: light, contrast: settings.compute}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.compute, theme: light}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.compute}
 - id: compute.x.dark
   title: 'Compute: whole page in dark'
   covers: {settings.compute: [dark]}
@@ -24,10 +25,11 @@ stories:
   - window: {theme: dark}
   - open: settings/compute
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.compute, theme: dark, contrast: settings.compute}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.compute, theme: dark}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.compute}
 - id: compute.x.narrow
   title: 'Compute: whole page in narrow'
   covers: {settings.compute: [narrow]}
@@ -65,19 +67,24 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: compute.x.reduced-motion
-  title: 'Compute: whole page in reduced-motion'
+  title: 'Compute: what moves otherwise keeps still in reduced motion'
   covers: {settings.compute: [reduced-motion]}
   tags: [visual]
   steps:
-  - window: {reduce_motion: true}
+  - fake: {hold: models.catalogue}
+  - open: settings/general
+  - wait: {until: idle}
   - open: settings/compute
+  - expect: {moves: true}
+  - restart: null
+  - window: {reduce_motion: true}
+  - fake: {hold: models.catalogue}
+  - open: settings/general
   - wait: {until: idle}
+  - open: settings/compute
   - expect: {still: true}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
 - id: compute.x.keyboard-only
-  title: 'Compute: every control reached and worked with the keyboard alone, in reading order, focus always visible, no trap'
+  title: 'Compute: every control reached and worked with the keyboard alone, in reading order, no trap'
   covers: {settings.compute: [keyboard-only]}
   tags: [a11y]
   steps:
@@ -87,7 +94,7 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: compute.x.screen-reader-names
-  title: 'Compute: every node with a role has a name; switches say on/off; disabled rows say why; alerts are announced'
+  title: 'Compute: every node with a role has a name; switches say on/off; disabled rows say why'
   covers: {settings.compute: [screen-reader-names]}
   tags: [a11y]
   steps:
@@ -100,7 +107,7 @@ stories:
   - open: settings/compute
   - expect: {lacks_words: [Sign up, Password, Session, fee]}
 - id: compute.x.engine-offline
-  title: 'Compute: engine not running: banner with "The engine is not running." and Open Engine; rows that need the engine are off, rows that do not still work; nothing crashes'
+  title: 'Compute: engine not running: banner with "The engine is not running." and Open Engine; the page asks the engine nothing'
   covers: {settings.compute: [engine-offline]}
   steps:
   - engine: stop

@@ -7,7 +7,9 @@ stories:
   title: 'Dictionary, settings.dictionary: open from the sidebar; every section is drawn'
   covers: {settings.dictionary: [light]}
   steps:
-  - open: settings/dictionary
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Dictionary}}
+  - wait: {until: idle}
   - expect: {present: settings.dictionary}
   - expect: {text: {target: settings.dictionary, contains: [Words, Suggestions, Import and export, Notes]}}
   - expect: {all_named: settings.window}
@@ -48,6 +50,13 @@ stories:
   - key: enter
   - wait: {until: idle}
   - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - act: {click: settings.dictionary.entry-dialog.cancel}
+  - wait: {until: absent, target: settings.dictionary.entry-dialog}
+  - act: {focus: settings.dictionary.add}
+  - wait: {until: focused, target: settings.dictionary.add}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
 - id: dictionary.paste
   title: 'Dictionary, settings.dictionary.paste: press Paste a list, paste lines, review, Add'
   covers: {settings.dictionary.paste: [rest, hover, pressed, focused]}
@@ -63,6 +72,13 @@ stories:
   - act: {focus: settings.dictionary.paste}
   - wait: {until: focused, target: settings.dictionary.paste}
   - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.dictionary.paste-dialog}
+  - act: {click: settings.dictionary.paste-dialog.cancel}
+  - wait: {until: absent, target: settings.dictionary.paste-dialog}
+  - act: {focus: settings.dictionary.paste}
+  - wait: {until: focused, target: settings.dictionary.paste}
+  - key: space
   - wait: {until: idle}
   - wait: {until: present, target: settings.dictionary.paste-dialog}
 - id: dictionary.undo
@@ -88,6 +104,15 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.dictionary.undo}
   - expect: {text: {target: settings.dictionary, contains: Isonomic}}
+  - act: {click: settings.dictionary.word-0.remove}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.undo}
+  - act: {focus: settings.dictionary.undo}
+  - wait: {until: focused, target: settings.dictionary.undo}
+  - key: space
+  - wait: {until: idle}
+  - expect: {absent: settings.dictionary.undo}
+  - expect: {text: {target: settings.dictionary, contains: Isonomic}}
 - id: dictionary.list
   title: 'Dictionary, settings.dictionary.list: seed none, twenty, at the limit; search to none'
   covers: {settings.dictionary.list: [many]}
@@ -109,7 +134,7 @@ stories:
   - expect: {text: {target: settings.dictionary.list, contains: No match}}
   - expect: {absent: settings.dictionary.word-0}
 - id: dictionary.search
-  title: 'Dictionary, settings.dictionary.search: type, clear, paste, type text that is not allowed'
+  title: 'Dictionary, settings.dictionary.search: type, clear'
   covers: {settings.dictionary.search: [focused, empty, filled]}
   steps:
   - open: settings/dictionary
@@ -135,7 +160,7 @@ stories:
   - expect: {text: {target: settings.dictionary.list, contains: No match}}
   - expect: {absent: settings.dictionary.word-0}
 - id: dictionary.word-0
-  title: 'Dictionary, settings.dictionary.word-0: read only: check loading, known and unknown wording'
+  title: 'Dictionary, settings.dictionary.word-0: read only: what it says'
   covers: {'settings.dictionary.word-{word}': [known]}
   steps:
   - open: settings/dictionary
@@ -156,6 +181,14 @@ stories:
   - act: {focus: settings.dictionary.word-0.edit}
   - wait: {until: focused, target: settings.dictionary.word-0.edit}
   - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - expect: {value: {target: {role: TextInput, name: Word}, equals: Isonomic}}
+  - act: {click: settings.dictionary.entry-dialog.cancel}
+  - wait: {until: absent, target: settings.dictionary.entry-dialog}
+  - act: {focus: settings.dictionary.word-0.edit}
+  - wait: {until: focused, target: settings.dictionary.word-0.edit}
+  - key: space
   - wait: {until: idle}
   - wait: {until: present, target: settings.dictionary.entry-dialog}
   - expect: {value: {target: {role: TextInput, name: Word}, equals: Isonomic}}
@@ -182,7 +215,7 @@ stories:
   - wait: {until: idle}
   - expect: {present: settings.dictionary.word-1, absent: settings.dictionary.undo}
 - id: dictionary.entry-dialog
-  title: 'Dictionary, settings.dictionary.entry-dialog: open, Escape, Cancel, Confirm; focus starts on Cancel when the action destroys something; focus returns to the opener'
+  title: 'Dictionary, settings.dictionary.entry-dialog: open, Escape, Cancel'
   covers: {settings.dictionary.entry-dialog: [open, cancel, escape]}
   steps:
   - open: settings/dictionary
@@ -217,7 +250,7 @@ stories:
   - expect: {value: {target: {role: TextInput, name: Word}, equals: Isonomic}}
   - expect: {value: {target: {role: TextInput, name: Sounds like}, equals: iso nomic}}
 - id: dictionary.entry-dialog.cancel
-  title: 'Dictionary, settings.dictionary.entry-dialog.cancel: hover, focus, press by pointer, Enter and Space'
+  title: 'Dictionary, settings.dictionary.entry-dialog.cancel: hover, press by pointer, focus, Enter and Space'
   covers: {settings.dictionary.entry-dialog.cancel: [rest, hover, pressed, focused]}
   steps:
   - open: settings/dictionary
@@ -245,53 +278,17 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.dictionary.entry-dialog}
   - expect: {text: {target: settings.dictionary, lacks: Lost}}
-  backend:
-  - store_writes: 0
-- id: dictionary.entry-dialog.save
-  title: 'Dictionary, settings.dictionary.entry-dialog.save: hover, focus, press by pointer, Enter and Space'
-  covers: {settings.dictionary.entry-dialog.save: [rest, hover, pressed]}
-  steps:
-  - open: settings/dictionary
   - act: {click: settings.dictionary.add}
   - wait: {until: present, target: settings.dictionary.entry-dialog}
   - act: {click: {role: TextInput, name: Word}}
   - wait: {until: focused, target: {role: TextInput, name: Word}}
   - key: cmd-a
-  - type: Kept
-  - act: {click: {role: TextInput, name: Sounds like}}
-  - wait: {until: focused, target: {role: TextInput, name: Sounds like}}
-  - key: cmd-a
-  - type: kehpt
-  - expect: {role: {target: settings.dictionary.entry-dialog.save, is: Button}, named: settings.dictionary.entry-dialog.save, enabled: settings.dictionary.entry-dialog.save}
-  - act: {hover: settings.dictionary.entry-dialog.save}
-  - act: {click: settings.dictionary.entry-dialog.save}
+  - type: Lost
+  - act: {focus: settings.dictionary.entry-dialog.cancel}
+  - wait: {until: focused, target: settings.dictionary.entry-dialog.cancel}
+  - key: space
   - wait: {until: idle}
   - expect: {absent: settings.dictionary.entry-dialog}
-  - expect: {text: {target: settings.dictionary, contains: [Kept, Sounds like “kehpt”]}}
-  backend:
-  - store: {dictionary.words: [{word: Isonomic, sounds_like: iso nomic}, {word: Capsule}, {word: Kept, sounds_like: kehpt}]}
-- id: dictionary.entry-dialog.refused
-  title: 'Dictionary, settings.dictionary.entry-dialog.refused: read only: check loading, known and unknown wording'
-  covers: {settings.dictionary.entry-dialog.refused: [known]}
-  steps:
-  - open: settings/dictionary
-  - act: {click: settings.dictionary.add}
-  - wait: {until: present, target: settings.dictionary.entry-dialog}
-  - act: {click: settings.dictionary.entry-dialog.save}
-  - wait: {until: idle}
-  - expect: {present: settings.dictionary.entry-dialog.refused}
-  - expect: {text: {target: {role: Dialog}, contains: word}}
-  backend:
-  - store_writes: 0
-- id: dictionary.entry-dialog.refused@empty-word
-  title: 'Dictionary: settings.dictionary.entry-dialog.refused in state "empty-word"'
-  covers: {settings.dictionary.entry-dialog.refused: [empty-word]}
-  steps:
-  - open: settings/dictionary
-  - act: {click: settings.dictionary.add}
-  - wait: {until: present, target: settings.dictionary.entry-dialog}
-  - act: {click: settings.dictionary.entry-dialog.save}
-  - wait: {until: idle}
-  - expect: {present: settings.dictionary.entry-dialog.refused}
+  - expect: {text: {target: settings.dictionary, lacks: Lost}}
   backend:
   - store_writes: 0

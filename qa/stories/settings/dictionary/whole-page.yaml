@@ -11,10 +11,11 @@ stories:
   - window: {theme: light}
   - open: settings/dictionary
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.dictionary, theme: light, contrast: settings.dictionary}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.dictionary, theme: light}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.dictionary}
 - id: dictionary.x.dark
   title: 'Dictionary: whole page in dark'
   covers: {settings.dictionary: [dark]}
@@ -23,10 +24,11 @@ stories:
   - window: {theme: dark}
   - open: settings/dictionary
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.dictionary, theme: dark, contrast: settings.dictionary}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.dictionary, theme: dark}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.dictionary}
 - id: dictionary.x.narrow
   title: 'Dictionary: whole page in narrow'
   covers: {settings.dictionary: [narrow]}
@@ -64,19 +66,22 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: dictionary.x.reduced-motion
-  title: 'Dictionary: whole page in reduced-motion'
+  title: 'Dictionary: what moves otherwise keeps still in reduced motion'
   covers: {settings.dictionary: [reduced-motion]}
   tags: [visual]
   steps:
+  - open: settings/dictionary
+  - wait: {until: idle}
+  - act: {click: settings.dictionary.add}
+  - expect: {moves: true}
+  - restart: null
   - window: {reduce_motion: true}
   - open: settings/dictionary
   - wait: {until: idle}
+  - act: {click: settings.dictionary.add}
   - expect: {still: true}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
 - id: dictionary.x.keyboard-only
-  title: 'Dictionary: every control reached and worked with the keyboard alone, in reading order, focus always visible, no trap'
+  title: 'Dictionary: every control reached and worked with the keyboard alone, in reading order, no trap'
   covers: {settings.dictionary: [keyboard-only]}
   tags: [a11y]
   steps:
@@ -86,7 +91,7 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: dictionary.x.screen-reader-names
-  title: 'Dictionary: every node with a role has a name; switches say on/off; disabled rows say why; alerts are announced'
+  title: 'Dictionary: every node with a role has a name; switches say on/off; disabled rows say why'
   covers: {settings.dictionary: [screen-reader-names]}
   tags: [a11y]
   steps:

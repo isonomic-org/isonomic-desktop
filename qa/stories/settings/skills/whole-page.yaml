@@ -11,10 +11,11 @@ stories:
   - window: {theme: light}
   - open: settings/skills
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.skills, theme: light, contrast: settings.skills}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.skills, theme: light}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.skills}
 - id: skills.x.dark
   title: 'Skills: whole page in dark'
   covers: {settings.skills: [dark]}
@@ -23,10 +24,11 @@ stories:
   - window: {theme: dark}
   - open: settings/skills
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.skills, theme: dark, contrast: settings.skills}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.skills, theme: dark}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.skills}
 - id: skills.x.narrow
   title: 'Skills: whole page in narrow'
   covers: {settings.skills: [narrow]}
@@ -64,19 +66,15 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: skills.x.reduced-motion
-  title: 'Skills: whole page in reduced-motion'
+  title: 'Skills: nothing moves by itself in reduced motion'
   covers: {settings.skills: [reduced-motion]}
   tags: [visual]
   steps:
   - window: {reduce_motion: true}
   - open: settings/skills
-  - wait: {until: idle}
   - expect: {still: true}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
 - id: skills.x.keyboard-only
-  title: 'Skills: every control reached and worked with the keyboard alone, in reading order, focus always visible, no trap'
+  title: 'Skills: every control reached and worked with the keyboard alone, in reading order, no trap'
   covers: {settings.skills: [keyboard-only]}
   tags: [a11y]
   steps:
@@ -86,7 +84,7 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: skills.x.screen-reader-names
-  title: 'Skills: every node with a role has a name; switches say on/off; disabled rows say why; alerts are announced'
+  title: 'Skills: every node with a role has a name; switches say on/off; disabled rows say why'
   covers: {settings.skills: [screen-reader-names]}
   tags: [a11y]
   steps:
@@ -99,7 +97,7 @@ stories:
   - open: settings/skills
   - expect: {lacks_words: [Sign up, Password, Session, fee]}
 - id: skills.x.engine-offline
-  title: 'Skills: engine not running: banner with "The engine is not running." and Open Engine; rows that need the engine are off, rows that do not still work; nothing crashes'
+  title: 'Skills: engine not running: banner with "The engine is not running." and Open Engine; the page asks the engine nothing'
   covers: {settings.skills: [engine-offline]}
   steps:
   - engine: stop

@@ -7,15 +7,16 @@ stories:
   title: 'Engine: whole page in light'
   covers: {settings.engine: [light]}
   tags: [visual]
-  known: Some words are fainter on the light theme than 4.5 to 1.
+  known: {why: Some words are fainter on the light theme than 4.5 to 1., fails: 'contrast: 2: "Healthy" at 4.1; "Healthy" at 4.1'}
   steps:
   - window: {theme: light}
   - open: settings/engine
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.engine, theme: light, contrast: settings.engine}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.engine, theme: light}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.engine}
 - id: engine.x.dark
   title: 'Engine: whole page in dark'
   covers: {settings.engine: [dark]}
@@ -24,10 +25,11 @@ stories:
   - window: {theme: dark}
   - open: settings/engine
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.engine, theme: dark, contrast: settings.engine}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.engine, theme: dark}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.engine}
 - id: engine.x.narrow
   title: 'Engine: whole page in narrow'
   covers: {settings.engine: [narrow]}
@@ -65,19 +67,22 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: engine.x.reduced-motion
-  title: 'Engine: whole page in reduced-motion'
+  title: 'Engine: what moves otherwise keeps still in reduced motion'
   covers: {settings.engine: [reduced-motion]}
   tags: [visual]
   steps:
+  - open: settings/engine
+  - wait: {until: idle}
+  - act: {click: settings.engine.restart.button}
+  - expect: {moves: true}
+  - restart: null
   - window: {reduce_motion: true}
   - open: settings/engine
   - wait: {until: idle}
+  - act: {click: settings.engine.restart.button}
   - expect: {still: true}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
 - id: engine.x.keyboard-only
-  title: 'Engine: every control reached and worked with the keyboard alone, in reading order, focus always visible, no trap'
+  title: 'Engine: every control reached and worked with the keyboard alone, in reading order, no trap'
   covers: {settings.engine: [keyboard-only]}
   tags: [a11y]
   steps:
@@ -87,7 +92,7 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: engine.x.screen-reader-names
-  title: 'Engine: every node with a role has a name; switches say on/off; disabled rows say why; alerts are announced'
+  title: 'Engine: every node with a role has a name; switches say on/off; disabled rows say why'
   covers: {settings.engine: [screen-reader-names]}
   tags: [a11y]
   steps:

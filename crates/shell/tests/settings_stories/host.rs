@@ -14,10 +14,7 @@ use ui::{AnyWindowHandle, AsyncApp, HeadlessAppContext, TestAppContext};
 use crate::paint::{self, Run};
 
 enum Kind {
-    Painted(
-        HeadlessAppContext,
-        std::sync::Arc<std::sync::Mutex<Vec<Run>>>,
-    ),
+    Painted(HeadlessAppContext, paint::Frame),
     System(TestAppContext),
 }
 
@@ -49,6 +46,16 @@ impl Host {
                 .map(Some)
                 .map_err(|e| e.to_string()),
             Kind::System(_) => Ok(None),
+        }
+    }
+
+    /// All that the window's last frame drew.
+    pub fn look(&mut self, window: AnyWindowHandle) -> Result<String, String> {
+        match &mut self.0 {
+            Kind::Painted(cx, frame) => cx
+                .update(|cx| paint::look(frame, window, cx))
+                .map_err(|e| e.to_string()),
+            Kind::System(_) => Err("this story runs where frames are not read".into()),
         }
     }
 

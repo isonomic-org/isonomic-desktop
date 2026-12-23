@@ -11,10 +11,11 @@ stories:
   - window: {theme: light}
   - open: settings/appearance
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.appearance, theme: light, contrast: settings.appearance}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.appearance, theme: light}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.appearance}
 - id: appearance.x.dark
   title: 'Appearance: whole page in dark'
   covers: {settings.appearance: [dark]}
@@ -23,10 +24,11 @@ stories:
   - window: {theme: dark}
   - open: settings/appearance
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.appearance, theme: dark, contrast: settings.appearance}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.appearance, theme: dark}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.appearance}
 - id: appearance.x.narrow
   title: 'Appearance: whole page in narrow'
   covers: {settings.appearance: [narrow]}
@@ -64,19 +66,22 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: appearance.x.reduced-motion
-  title: 'Appearance: whole page in reduced-motion'
+  title: 'Appearance: what moves otherwise keeps still in reduced motion'
   covers: {settings.appearance: [reduced-motion]}
   tags: [visual]
   steps:
+  - open: settings/appearance
+  - wait: {until: idle}
+  - act: {click: settings.appearance.reset.button}
+  - expect: {moves: true}
+  - restart: null
   - window: {reduce_motion: true}
   - open: settings/appearance
   - wait: {until: idle}
+  - act: {click: settings.appearance.reset.button}
   - expect: {still: true}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
 - id: appearance.x.keyboard-only
-  title: 'Appearance: every control reached and worked with the keyboard alone, in reading order, focus always visible, no trap'
+  title: 'Appearance: every control reached and worked with the keyboard alone, in reading order, no trap'
   covers: {settings.appearance: [keyboard-only]}
   tags: [a11y]
   steps:
@@ -86,7 +91,7 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: appearance.x.screen-reader-names
-  title: 'Appearance: every node with a role has a name; switches say on/off; disabled rows say why; alerts are announced'
+  title: 'Appearance: every node with a role has a name; switches say on/off; disabled rows say why'
   covers: {settings.appearance: [screen-reader-names]}
   tags: [a11y]
   steps:

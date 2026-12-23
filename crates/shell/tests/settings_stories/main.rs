@@ -43,8 +43,22 @@ use tree::Tree;
 use world::World;
 use yaml_rust2::Yaml;
 
+/// Why a story did not hold.
+struct Broke {
+    /// The step it stopped at.
+    at: String,
+    why: String,
+}
+
+impl From<String> for Broke {
+    fn from(why: String) -> Self {
+        let at = "the start".into();
+        Self { at, why }
+    }
+}
+
 /// Run `story` in a window of its own.
-fn run(story: &Story) -> Result<Vec<String>, String> {
+fn run(story: &Story) -> Result<Vec<String>, Broke> {
     let mut fixture = story::fixture(&story.fixture)?;
     if !story.given.is_null() {
         story::over(&mut fixture, &story.given);
@@ -56,9 +70,10 @@ fn run(story: &Story) -> Result<Vec<String>, String> {
     };
     let mut ran = Ok(());
     for (n, step) in story.steps.iter().enumerate() {
-        ran = run
-            .step(step)
-            .map_err(|e| format!("step {}: {step}: {e}", n + 1));
+        ran = run.step(step).map_err(|why| {
+            let at = format!("step {}: {step}", n + 1);
+            Broke { at, why }
+        });
         if ran.is_err() {
             break;
         }
@@ -66,7 +81,8 @@ fn run(story: &Story) -> Result<Vec<String>, String> {
     if ran.is_ok() {
         let mut checks = story.backend.iter();
         ran = checks.try_for_each(|check| {
-            expect::all(&mut run, check).map_err(|e| format!("behind the window: {e}"))
+            let at = "behind the window".into();
+            expect::all(&mut run, check).map_err(|why| Broke { at, why })
         });
     }
     if ran.is_err() || std::env::var_os("SHOW").is_some() {
@@ -117,15 +133,19 @@ fn outcome(story: &Story) -> Outcome {
     let ran = catch_unwind(AssertUnwindSafe(|| run(story))).unwrap_or_else(|panic| {
         let words = panic.downcast_ref::<String>().cloned();
         let words = words.or_else(|| panic.downcast_ref::<&str>().map(|s| s.to_string()));
-        Err(format!("it panicked: {}", words.unwrap_or_default()))
+        let why = format!("it panicked: {}", words.unwrap_or_default());
+        Err(Broke::from(why))
     });
     match (ran, &story.known) {
         (Ok(_), Some(known)) => {
-            Outcome::Failed(format!("it holds now, so take its `known` away: {known}"))
+            let why = &known.why;
+            Outcome::Failed(format!("it holds now, so take its `known` away: {why}"))
         }
         (Ok(unchecked), None) => Outcome::held(story, unchecked),
-        (Err(why), Some(known)) => Outcome::Known(format!("{known} ({why})")),
-        (Err(why), None) => Outcome::Failed(why),
+        (Err(Broke { at, why }), Some(known)) if why.starts_with(&known.fails) => {
+            Outcome::Known(format!("{} ({at}: {why})", known.why))
+        }
+        (Err(Broke { at, why }), _) => Outcome::Failed(format!("{at}: {why}")),
     }
 }
 
@@ -139,6 +159,7 @@ fn the_stories_hold() {
     if let Ok(only) = std::env::var("STORIES") {
         let words: Vec<&str> = only.split(',').collect();
         stories.retain(|s| words.iter().any(|w| s.id.contains(w) || s.page == *w));
+        assert!(!stories.is_empty(), "no story is called {only:?}");
     }
     let next = AtomicUsize::new(0);
     let results = Mutex::new(BTreeMap::new());
@@ -232,6 +253,12 @@ fn stories_are_written_as_the_runner_reads_them() {
         }
         if let Err(e) = story::fixture(&story.fixture) {
             wrong.push(format!("{}: {e}", story.id));
+        }
+        if let Some(why) = &story.blocked {
+            let kinds = ["Not built: ", "Not drawn: ", "Not here: "];
+            if !kinds.iter().any(|kind| why.starts_with(kind)) {
+                wrong.push(format!("{}: blocked by {why:?}", story.id));
+            }
         }
         let on_a_mac = story.layer != story::HERE;
         let known = |verb: &str| VERBS.contains(&verb) || on_a_mac && MAC_VERBS.contains(&verb);

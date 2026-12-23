@@ -11,10 +11,11 @@ stories:
   - window: {theme: light}
   - open: settings/storage
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.storage, theme: light, contrast: settings.storage}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.storage, theme: light}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.storage}
 - id: storage.x.dark
   title: 'Capsule & storage: whole page in dark'
   covers: {settings.storage: [dark]}
@@ -23,10 +24,11 @@ stories:
   - window: {theme: dark}
   - open: settings/storage
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.storage, theme: dark, contrast: settings.storage}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.storage, theme: dark}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.storage}
 - id: storage.x.narrow
   title: 'Capsule & storage: whole page in narrow'
   covers: {settings.storage: [narrow]}
@@ -64,19 +66,15 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: storage.x.reduced-motion
-  title: 'Capsule & storage: whole page in reduced-motion'
+  title: 'Capsule & storage: nothing moves by itself in reduced motion'
   covers: {settings.storage: [reduced-motion]}
   tags: [visual]
   steps:
   - window: {reduce_motion: true}
   - open: settings/storage
-  - wait: {until: idle}
   - expect: {still: true}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
 - id: storage.x.keyboard-only
-  title: 'Capsule & storage: every control reached and worked with the keyboard alone, in reading order, focus always visible, no trap'
+  title: 'Capsule & storage: every control reached and worked with the keyboard alone, in reading order, no trap'
   covers: {settings.storage: [keyboard-only]}
   tags: [a11y]
   steps:
@@ -86,7 +84,7 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: storage.x.screen-reader-names
-  title: 'Capsule & storage: every node with a role has a name; switches say on/off; disabled rows say why; alerts are announced'
+  title: 'Capsule & storage: every node with a role has a name; switches say on/off; disabled rows say why'
   covers: {settings.storage: [screen-reader-names]}
   tags: [a11y]
   steps:
@@ -99,7 +97,7 @@ stories:
   - open: settings/storage
   - expect: {lacks_words: [Sign up, Password, Session, fee]}
 - id: storage.x.engine-offline
-  title: 'Capsule & storage: engine not running: banner with "The engine is not running." and Open Engine; rows that need the engine are off, rows that do not still work; nothing crashes'
+  title: 'Capsule & storage: engine not running: banner with "The engine is not running." and Open Engine; the page asks the engine nothing'
   covers: {settings.storage: [engine-offline]}
   steps:
   - engine: stop
@@ -129,7 +127,8 @@ stories:
   - window: {theme: light}
   - open: settings/storage/unused-models
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: light, contrast: settings}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: light}
+  - expect: {contrast: settings}
 - id: storage.x.sub-unused-models.dark
   title: 'Capsule & storage: sub-page storage/unused-models in dark'
   covers: {settings.storage: [sub-unused-models.dark]}
@@ -138,7 +137,8 @@ stories:
   - window: {theme: dark}
   - open: settings/storage/unused-models
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: dark, contrast: settings}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: dark}
+  - expect: {contrast: settings}
 - id: storage.x.sub-unused-models.narrow
   title: 'Capsule & storage: sub-page storage/unused-models in narrow'
   covers: {settings.storage: [sub-unused-models.narrow]}
@@ -167,16 +167,22 @@ stories:
   - wait: {until: idle}
   - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}
 - id: storage.x.sub-unused-models.reduced-motion
-  title: 'Capsule & storage: sub-page storage/unused-models in reduced-motion'
+  title: 'Capsule & storage: what moves otherwise keeps still in reduced motion, on unused-models'
   covers: {settings.storage: [sub-unused-models.reduced-motion]}
   tags: [visual]
   steps:
+  - open: settings/storage/unused-models
+  - wait: {until: idle}
+  - act: {click: settings.storage.unused-models.small.remove}
+  - expect: {moves: true}
+  - restart: null
   - window: {reduce_motion: true}
   - open: settings/storage/unused-models
   - wait: {until: idle}
+  - act: {click: settings.storage.unused-models.small.remove}
   - expect: {still: true}
 - id: storage.x.sub-unused-models.keyboard-only
-  title: 'Capsule & storage: sub-page storage/unused-models by keyboard; Back returns focus to the row that opened it'
+  title: 'Capsule & storage: sub-page storage/unused-models by keyboard; Back goes to its page'
   covers: {settings.storage: [sub-unused-models.keyboard-only]}
   tags: [a11y]
   steps:

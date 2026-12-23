@@ -51,6 +51,22 @@ fn holds(value: &Value, wanted: &Value) -> bool {
     }
 }
 
+/// Whether `text` holds `wanted`: words, or a list of them.
+fn contains(text: &str, wanted: &Value) -> Result<(), String> {
+    let list = match wanted {
+        Value::Array(list) if !list.is_empty() => list.as_slice(),
+        Value::String(one) if !one.is_empty() => std::slice::from_ref(wanted),
+        _ => return Err(format!("is asked for no words: `contains` is {wanted}")),
+    };
+    for one in list {
+        let one = one.as_str().ok_or_else(|| format!("{one} is no words"))?;
+        if !text.contains(one) {
+            return Err(format!("lacks {one:?}: {text:?}"));
+        }
+    }
+    Ok(())
+}
+
 pub fn check(run: &mut Run, check: &str, with: &Value) -> Result<(), String> {
     let ok = |met: bool, why: String| met.then_some(()).ok_or(why);
     match check {
@@ -123,17 +139,13 @@ pub fn check(run: &mut Run, check: &str, with: &Value) -> Result<(), String> {
         }
         "clipboard" => {
             let held = run.world.clipboard();
-            let wanted = with["contains"]
-                .as_str()
-                .ok_or("clipboard says `contains`")?;
-            ok(held.contains(wanted), format!("it holds {held:?}"))
+            contains(&held, &with["contains"]).map_err(|e| format!("it {e}"))
         }
         "file" => {
             let name = with["name"].as_str().ok_or("file has a `name`")?;
             let text = std::fs::read_to_string(run.world.capsule.path().join(name))
                 .map_err(|e| format!("{name}: {e}"))?;
-            let wanted = with["contains"].as_str().unwrap_or_default();
-            ok(text.contains(wanted), format!("{name} holds {text:?}"))
+            contains(&text, &with["contains"]).map_err(|e| format!("{name} {e}"))
         }
         "no_file" => {
             let name = with.as_str().ok_or("no_file names a file")?;
@@ -160,8 +172,9 @@ pub fn check(run: &mut Run, check: &str, with: &Value) -> Result<(), String> {
     }
 }
 
-/// `secret` is on show nowhere, and in nothing the window wrote. The log
-/// of the automation port is the test's own: it holds what was typed.
+/// `secret` is on show nowhere, and in nothing that was written, the
+/// automation port's log included: what the port can read of a field, so
+/// can whatever else reads the window. Only a password field is not told.
 fn secret(run: &mut Run, secret: &str) -> Result<(), String> {
     fn search(folder: &Path, secret: &str) -> Option<String> {
         for entry in std::fs::read_dir(folder).ok()?.flatten() {
@@ -171,7 +184,8 @@ fn secret(run: &mut Run, secret: &str) -> Result<(), String> {
             } else {
                 let text = std::fs::read(&path).unwrap_or_default();
                 let held = String::from_utf8_lossy(&text).contains(secret);
-                held.then(|| path.display().to_string())
+                let name = path.file_name().unwrap_or_default();
+                held.then(|| name.to_string_lossy().into_owned())
             };
             if found.is_some() {
                 return found;

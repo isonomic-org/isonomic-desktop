@@ -7,7 +7,9 @@ stories:
   title: 'Compute, settings.compute: open from the sidebar; every section is drawn'
   covers: {settings.compute: [light]}
   steps:
-  - open: settings/compute
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Compute}}
+  - wait: {until: idle}
   - expect: {present: settings.compute}
   - expect: {text: {target: settings.compute, contains: [Devices, This device, Running here, Inspector]}}
   - expect: {all_named: settings.window}
@@ -90,7 +92,7 @@ stories:
   - wait: {until: idle}
   - expect: {selected: {role: Tab, name: List}}
 - id: compute.this-device
-  title: 'Compute, settings.compute.this-device: read only: check loading, known and unknown wording'
+  title: 'Compute, settings.compute.this-device: read only: what it says'
   covers: {settings.compute.this-device: [rest, pressed, focused]}
   steps:
   - open: settings/compute
@@ -117,7 +119,7 @@ stories:
   - expect: {text: {target: settings.compute.this-device.badge, contains: This device}}
   - expect: {present: settings.compute.inspector.devices}
 - id: compute.chip.local-3-2
-  title: 'Compute, settings.compute.chip.local-3-2: hover, focus, press by pointer, Enter and Space'
+  title: 'Compute, settings.compute.chip.local-3-2: hover, press by pointer, focus, Space'
   covers: {'settings.compute.chip.{model}': [rest, hover, pressed, focused, selected]}
   steps:
   - open: settings/compute
@@ -149,7 +151,7 @@ stories:
   - open: settings/compute
   - expect: {text: {target: settings.compute, contains: Loading}}
 - id: compute.add-device
-  title: 'Compute, settings.compute.add-device: hover, focus, press by pointer, Enter and Space'
+  title: 'Compute, settings.compute.add-device: hover, press by pointer, focus, Enter and Space'
   covers: {settings.compute.add-device: [rest, hover, pressed, focused]}
   steps:
   - open: settings/compute
@@ -164,6 +166,12 @@ stories:
   - key: enter
   - wait: {until: idle}
   - expect: {route: settings/devices}
+  - open: settings/compute
+  - act: {focus: settings.compute.add-device}
+  - wait: {until: focused, target: settings.compute.add-device}
+  - key: space
+  - wait: {until: idle}
+  - expect: {route: settings/devices}
 - id: compute.add-device@opens-devices
   title: 'Compute: settings.compute.add-device in state "opens-devices"'
   covers: {settings.compute.add-device: [opens-devices]}
@@ -174,7 +182,7 @@ stories:
   - wait: {until: idle}
   - expect: {route: settings/devices}
 - id: compute.meters
-  title: 'Compute, settings.compute.meters: read only: check loading, known and unknown wording'
+  title: 'Compute, settings.compute.meters: read only: what it says'
   covers: {settings.compute.meters: [loading, known, unknown]}
   tags: [not-available]
   steps:
@@ -196,7 +204,7 @@ stories:
   - open: settings/compute
   - expect: {present: settings.compute.meters, disabled: settings.compute.meters}
 - id: compute.inspector
-  title: 'Compute, settings.compute.inspector: read only: check loading, known and unknown wording'
+  title: 'Compute, settings.compute.inspector: read only: what it says'
   covers: {settings.compute.inspector: [this-device, model], settings.compute.inspector.devices: [known], settings.compute.inspector.memory: [known], settings.compute.inspector.disk: [known], settings.compute.inspector.size: [known], settings.compute.inspector.context: [unknown], settings.compute.inspector.runs-on: [known]}
   steps:
   - open: settings/compute
@@ -209,8 +217,8 @@ stories:
   - expect: {text: {target: settings.compute.inspector.context, contains: Not known}}
   - expect: {present: settings.compute.inspector.runs-on, absent: [settings.compute.inspector.memory, settings.compute.inspector.disk]}
 - id: compute.inspector.switch-model
-  title: 'Compute, settings.compute.inspector.switch-model: hover, focus, press by pointer, Enter and Space'
-  covers: {settings.compute.inspector.switch-model: [rest, hover, pressed, focused, disabled]}
+  title: 'Compute, settings.compute.inspector.switch-model: hover, press by pointer'
+  covers: {settings.compute.inspector.switch-model: [rest, hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/compute
@@ -234,8 +242,8 @@ stories:
   - expect: {present: settings.compute.inspector.switch-model, disabled: settings.compute.inspector.switch-model}
   - expect: {text: {target: settings.compute.inspector.switch-model, contains: Not available yet}}
 - id: compute.inspector.move-to
-  title: 'Compute, settings.compute.inspector.move-to: hover, focus, press by pointer, Enter and Space'
-  covers: {settings.compute.inspector.move-to: [rest, hover, pressed, focused, disabled]}
+  title: 'Compute, settings.compute.inspector.move-to: hover, press by pointer'
+  covers: {settings.compute.inspector.move-to: [rest, hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/compute
@@ -259,7 +267,7 @@ stories:
   - expect: {present: settings.compute.inspector.move-to, disabled: settings.compute.inspector.move-to}
   - expect: {text: {target: settings.compute.inspector.move-to, contains: Not available yet}}
 - id: compute.flow
-  title: 'Compute, settings.compute.flow: seed empty, one, many; hold the read (loading); fail the read (error)'
+  title: 'Compute, settings.compute.flow: what it says when it is empty'
   covers: {settings.compute.flow: [empty]}
   steps:
   - open: settings/compute/flow
@@ -271,7 +279,7 @@ stories:
   backend:
   - engine_calls: reads
 - id: compute.list
-  title: 'Compute, settings.compute.list: seed empty, one, many; hold the read (loading); fail the read (error)'
+  title: 'Compute, settings.compute.list: what it shows'
   covers: {settings.compute.list.device: [known], settings.compute.list.memory: [known], settings.compute.list.disk: [known], settings.compute.list.models: [known], 'settings.compute.list.model.{model}': [known]}
   steps:
   - open: settings/compute/list
@@ -282,7 +290,7 @@ stories:
   - expect: {text: {target: settings.compute.list.model.small, contains: 2.0 GB · Ready}}
   - expect: {text: {target: settings.compute.list.model.medium, contains: 5.0 GB · Idle}}
 - id: compute.list-settings-rows
-  title: 'Compute, settings.compute.list-settings-rows: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Compute, settings.compute.list-settings-rows: drawn dimmed with the word ''Later''; press does nothing'
   covers: {settings.compute.keep-free: [drawn], settings.compute.share-models: [drawn], settings.compute.battery: [drawn], settings.compute.host-sandboxes: [drawn]}
   steps:
   - open: settings/compute/list
@@ -303,13 +311,13 @@ stories:
   - act: {click: settings.compute.host-sandboxes}
   - wait: {until: idle}
 - id: compute.other-devices
-  title: 'Compute, settings.compute.other-devices: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Compute, settings.compute.other-devices: drawn dimmed with the word ''Later''; press does nothing'
   covers: {settings.compute.add-device: [drawn]}
   steps:
   - open: settings/compute
   - expect: {text: {target: settings.compute, contains: Add another of your devices to pool their compute.}}
 - id: compute.moving-a-model
-  title: 'Compute, settings.compute.moving-a-model: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Compute, settings.compute.moving-a-model: drawn dimmed with the word ''Later''; press does nothing'
   covers: {settings.compute.inspector.move-to: [disabled]}
   steps:
   - open: settings/compute

@@ -3,8 +3,62 @@
 
 page: connectors
 stories:
+- id: connectors.connection.back
+  title: 'Connectors, settings.connectors.connection.back: hover, press by pointer, focus, Enter and Space'
+  covers: {settings.connectors.connection.back: [rest, hover, pressed, focused]}
+  steps:
+  - open: {route: settings/connectors/connection, of: tracker}
+  - expect: {role: {target: {role: Button, name: Back}, is: Button}, named: {role: Button, name: Back}, enabled: {role: Button, name: Back}}
+  - act: {hover: {role: Button, name: Back}}
+  - act: {click: {role: Button, name: Back}}
+  - wait: {until: idle}
+  - expect: {route: settings/connectors/connected}
+  - open: {route: settings/connectors/connection, of: tracker}
+  - act: {focus: {role: Button, name: Back}}
+  - wait: {until: focused, target: {role: Button, name: Back}}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {route: settings/connectors/connected}
+  - open: {route: settings/connectors/connection, of: tracker}
+  - act: {focus: {role: Button, name: Back}}
+  - wait: {until: focused, target: {role: Button, name: Back}}
+  - key: space
+  - wait: {until: idle}
+  - expect: {route: settings/connectors/connected}
+- id: connectors.remove-dialog
+  title: 'Connectors, settings.connectors.remove-dialog: open, Escape, Cancel'
+  covers: {settings.connectors.remove-dialog: [open, cancel, escape]}
+  steps:
+  - open: {route: settings/connectors/connection, of: tracker}
+  - act: {click: settings.connectors.connection.remove}
+  - wait: {until: present, target: settings.connectors.remove-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: ['Remove Tracker?', its sign-in is forgotten.]}}
+  - key: escape
+  - wait: {until: absent, target: settings.connectors.remove-dialog}
+  - act: {click: settings.connectors.connection.remove}
+  - wait: {until: present, target: settings.connectors.remove-dialog}
+  - act: {click: settings.connectors.remove-dialog.cancel}
+  - wait: {until: absent, target: settings.connectors.remove-dialog}
+  backend:
+  - engine_calls: reads
+- id: connectors.connection.sign-out
+  title: 'Connectors, settings.connectors.connection.sign-out: drawn dimmed with the word ''Later''; press does nothing; hover says why'
+  covers: {settings.connectors.connection.sign-out: [drawn]}
+  tags: [later]
+  steps:
+  - open: {route: settings/connectors/connection, of: tracker}
+  - expect: {present: settings.connectors.connection.sign-out, disabled: settings.connectors.connection.sign-out, text: {target: settings.connectors.connection.sign-out, contains: Later}}
+  - act: {hover: settings.connectors.connection.sign-out}
+  - pass: 1
+  - expect: {present: settings.connectors.connection.sign-out.why, changed: {target: settings.connectors, state: text}}
+  - act: {click: settings.connectors.connection.sign-out}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
 - id: connectors.connection.recent-calls
-  title: 'Connectors, settings.connectors.connection.recent-calls: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Connectors, settings.connectors.connection.recent-calls: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.connectors.connection.recent-calls: [drawn]}
   tags: [later]
   steps:
@@ -20,7 +74,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: connectors.connection.server-log
-  title: 'Connectors, settings.connectors.connection.server-log: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Connectors, settings.connectors.connection.server-log: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.connectors.connection.server-log: [drawn]}
   tags: [later]
   steps:
@@ -36,7 +90,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: connectors.open-bundle-file
-  title: 'Connectors, settings.connectors.open-bundle-file: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Connectors, settings.connectors.open-bundle-file: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.connectors.open-bundle-file: [drawn]}
   tags: [later]
   steps:
@@ -238,51 +292,3 @@ stories:
   - wait: {until: idle}
   backend:
   - call: {name: connections.sign_in, times: 2}
-- id: connectors.flow.sign-in-double-press
-  title: Two quick presses on Sign in open one page
-  covers: {'settings.connectors.connected.{connection}.sign-in': ['flow:sign-in-double-press']}
-  steps:
-  - fake: {hold: connections.sign_in}
-  - open: settings/connectors/connected
-  - act: {double: settings.connectors.connected.notes.sign-in}
-  - wait: {until: idle}
-  - fake: {release: connections.sign_in}
-  - wait: {until: idle}
-  backend:
-  - call: {name: connections.sign_in, times: 1}
-- id: connectors.flow.reconnect-after-expiry
-  title: 'A ready connection whose sign-in expires: the event turns it to needs-sign-in, the row offers Sign in, signing in again makes it ready with the same id (no second connection)'
-  covers: {'settings.connectors.connected.{connection}': ['flow:reconnect-after-expiry']}
-  steps:
-  - open: settings/connectors/connected
-  - expect: {absent: settings.connectors.connected.tracker.sign-in}
-  - fake: {connection: tracker, to: {state: needs_sign_in}}
-  - wait: {until: present, target: settings.connectors.connected.tracker.sign-in}
-  - act: {click: settings.connectors.connected.tracker.sign-in}
-  - wait: {until: idle}
-  - fake: {connection: tracker, to: {state: ready}}
-  - wait: {until: absent, target: settings.connectors.connected.tracker.sign-in}
-  - expect: {count: {text: Tracker, is: 1}}
-  backend:
-  - call: {name: connections.add, times: 0}
-- id: connectors.flow.token-expired
-  title: A token connection the service starts refusing shows the error state with the engine's words; today the only way back is Remove and Connect again with a new token
-  covers: {settings.connectors.connection.status: ['flow:token-expired']}
-  steps:
-  - open: settings/connectors/connected
-  - fake: {connection: tracker, to: {state: failed, error: The token was refused.}}
-  - wait: {until: idle}
-  - act: {click: settings.connectors.connected.tracker}
-  - wait: {until: idle}
-  - expect: {text: {target: settings.connectors.connection.status, contains: Failed}}
-  - expect: {text: {target: settings.connectors, contains: The token was refused.}}
-- id: connectors.flow.open-entry-own-app
-  title: An entry that needs neither a sign-in nor a token connects at once
-  covers: {'settings.connectors.catalog.{connector}.connect': ['flow:open-entry-own-app']}
-  steps:
-  - open: settings/connectors/catalog
-  - act: {click: settings.connectors.catalog.$open-1.connect}
-  - wait: {until: idle}
-  - expect: {absent: settings.connectors.catalog.$open-1.connect}
-  backend:
-  - call: {name: connections.add, times: 1, with: {key: $open-1, secret: null}}

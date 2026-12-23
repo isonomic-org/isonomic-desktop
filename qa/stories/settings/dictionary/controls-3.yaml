@@ -3,6 +3,72 @@
 
 page: dictionary
 stories:
+- id: dictionary.flow.add-edit-remove-undo
+  title: Add a word with how it sounds, edit it, remove it, Undo, remove again and change something else (Undo goes)
+  covers: {settings.dictionary.entry-dialog: ['flow:add-edit-remove-undo']}
+  given: {store: {dictionary.words: []}}
+  steps:
+  - open: settings/dictionary
+  - expect: {text: {target: settings.dictionary.list, contains: No words yet}}
+  - act: {click: settings.dictionary.add}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - act: {click: {role: TextInput, name: Word}}
+  - wait: {until: focused, target: {role: TextInput, name: Word}}
+  - key: cmd-a
+  - type: Isonomic
+  - key: tab
+  - act: {click: {role: TextInput, name: Sounds like}}
+  - wait: {until: focused, target: {role: TextInput, name: Sounds like}}
+  - key: cmd-a
+  - type: eye so nomic
+  - act: {click: settings.dictionary.entry-dialog.save}
+  - wait: {until: absent, target: settings.dictionary.entry-dialog}
+  - act: {click: settings.dictionary.word-0.edit}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - act: {click: {role: TextInput, name: Word}}
+  - wait: {until: focused, target: {role: TextInput, name: Word}}
+  - key: cmd-a
+  - type: Isonomic Chat
+  - act: {click: settings.dictionary.entry-dialog.save}
+  - wait: {until: absent, target: settings.dictionary.entry-dialog}
+  - act: {click: settings.dictionary.word-0.remove}
+  - wait: {until: present, target: settings.dictionary.undo}
+  - act: {click: settings.dictionary.undo}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.word-0}
+  - act: {click: settings.dictionary.word-0.remove}
+  - wait: {until: present, target: settings.dictionary.undo}
+  - act: {click: settings.dictionary.add}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - act: {click: {role: TextInput, name: Word}}
+  - wait: {until: focused, target: {role: TextInput, name: Word}}
+  - key: cmd-a
+  - type: Capsule
+  - act: {click: settings.dictionary.entry-dialog.save}
+  - wait: {until: absent, target: settings.dictionary.entry-dialog}
+  - expect: {absent: settings.dictionary.undo}
+  backend:
+  - store: {dictionary.words: [{word: Capsule}]}
+- id: dictionary.flow.refused-entries
+  title: Empty word and a twin of an existing word are refused with words; nothing is written
+  covers: {settings.dictionary.entry-dialog.refused: ['flow:refused-entries']}
+  given: {store: {dictionary.words: [{word: Word00}, {word: Word01}, {word: Word02}, {word: Word03}, {word: Word04}, {word: Word05}, {word: Word06}, {word: Word07}, {word: Word08}, {word: Word09}, {word: Word10}, {word: Word11}, {word: Word12}, {word: Word13}, {word: Word14}, {word: Word15}, {word: Word16}, {word: Word17}, {word: Word18}, {word: Word19}]}}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.add}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - act: {click: settings.dictionary.entry-dialog.save}
+  - wait: {until: idle}
+  - expect: {present: settings.dictionary.entry-dialog.refused}
+  - act: {click: {role: TextInput, name: Word}}
+  - wait: {until: focused, target: {role: TextInput, name: Word}}
+  - key: cmd-a
+  - type: word00
+  - act: {click: settings.dictionary.entry-dialog.save}
+  - wait: {until: idle}
+  - expect: {present: [settings.dictionary.entry-dialog, settings.dictionary.entry-dialog.refused]}
+  backend:
+  - store_writes: 0
 - id: dictionary.flow.paste-list
   title: 'Paste a list: review step shows what was found, twins are skipped, Back returns to the text, Add writes them'
   covers: {settings.dictionary.paste-dialog: ['flow:paste-list']}
@@ -51,7 +117,7 @@ stories:
 - id: dictionary.flow.enter-saves
   title: 'Type a word and press Enter: the word is kept, as Save keeps it'
   covers: {settings.dictionary.entry-dialog.save: [focused]}
-  known: Enter closes a dialog without doing what its button says, and what was typed is lost.
+  known: {why: 'Enter closes a dialog without doing what its button says, and what was typed is lost.', fails: 'present: {"text":"Kept"} is not on show'}
   steps:
   - open: settings/dictionary
   - act: {click: settings.dictionary.add}
@@ -62,4 +128,5 @@ stories:
   - type: Kept
   - key: enter
   - wait: {until: absent, target: settings.dictionary.entry-dialog}
-  - expect: {text: {target: settings.dictionary, contains: Kept}}
+  - wait: {until: idle}
+  - expect: {present: {text: Kept}}

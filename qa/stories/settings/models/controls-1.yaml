@@ -7,7 +7,9 @@ stories:
   title: 'Models, settings.models: open from the sidebar; every section is drawn'
   covers: {settings.models: [light]}
   steps:
-  - open: settings/models
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Models}}
+  - wait: {until: idle}
   - expect: {present: settings.models}
   - expect: {text: {target: settings.models, contains: [Installed, Defaults, Privacy & performance]}}
   - expect: {all_named: settings.window}
@@ -118,7 +120,7 @@ stories:
   - wait: {until: idle}
   - expect: {present: settings.models.available.spare.cancel}
 - id: models.installed.loading
-  title: 'Models, settings.models.installed.loading: read only: check loading, known and unknown wording'
+  title: 'Models, settings.models.installed.loading: read only: what it says'
   covers: {settings.models.installed.loading: [loading]}
   steps:
   - open: settings/general
@@ -129,7 +131,7 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.models.installed.loading, present: settings.models.installed.small}
 - id: models.installed.error
-  title: 'Models, settings.models.installed.error: check when it is shown and hidden; alert banners are announced'
+  title: 'Models, settings.models.installed.error: shown when it applies'
   covers: {settings.models.installed.error: [drawn]}
   steps:
   - open: settings/general
@@ -153,7 +155,7 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.models.installed.error, present: settings.models.installed.small}
 - id: models.installed.empty
-  title: 'Models, settings.models.installed.empty: read only: check loading, known and unknown wording'
+  title: 'Models, settings.models.installed.empty: read only: what it says'
   covers: {settings.models.installed.empty: [known]}
   given: {engine: {models: []}}
   steps:
@@ -175,7 +177,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: models.remove-dialog
-  title: 'Models, settings.models.remove-dialog: open, Escape, Cancel, Confirm; says the file is deleted and can be downloaded again'
+  title: 'Models, settings.models.remove-dialog: open, Escape, Cancelsays the file is deleted and can be downloaded again'
   covers: {settings.models.remove-dialog: [open, cancel, escape]}
   steps:
   - open: settings/models/installed
@@ -237,6 +239,12 @@ stories:
   - key: enter
   - wait: {until: idle}
   - expect: {route: settings/models/available}
+  - open: settings/models/installed
+  - act: {focus: settings.models.installed.pick-one}
+  - wait: {until: focused, target: settings.models.installed.pick-one}
+  - key: space
+  - wait: {until: idle}
+  - expect: {route: settings/models/available}
 - id: models.installed.pick-one@opens-available
   title: 'Models: settings.models.installed.pick-one in state "opens-available"'
   covers: {settings.models.installed.pick-one: [opens-available]}
@@ -257,7 +265,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: models.available.loading
-  title: 'Models, settings.models.available.loading: read only: check loading, known and unknown wording'
+  title: 'Models, settings.models.available.loading: read only: what it says'
   covers: {settings.models.available.loading: [loading]}
   steps:
   - open: settings/general
@@ -268,7 +276,7 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.models.available.loading, present: settings.models.available.spare}
 - id: models.available.error
-  title: 'Models, settings.models.available.error: check when it is shown and hidden; alert banners are announced'
+  title: 'Models, settings.models.available.error: shown when it applies'
   covers: {settings.models.available.error: [drawn]}
   steps:
   - open: settings/general
@@ -276,7 +284,7 @@ stories:
   - open: settings/models/available
   - expect: {text: {target: settings.models.available.error, contains: The list did not come.}}
 - id: models.available.error.retry
-  title: 'Models, settings.models.available.error.retry: hover, focus, press by pointer, Enter and Space'
+  title: 'Models, settings.models.available.error.retry: press by pointer, focus, Enter'
   covers: {settings.models.available.error.retry: [rest, pressed, focused]}
   steps:
   - open: settings/general
@@ -292,7 +300,7 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.models.available.error, present: settings.models.available.spare}
 - id: models.available.empty
-  title: 'Models, settings.models.available.empty: read only: check loading, known and unknown wording'
+  title: 'Models, settings.models.available.empty: read only: what it says'
   covers: {settings.models.available.empty: [known]}
   given: {engine: {models: []}}
   steps:

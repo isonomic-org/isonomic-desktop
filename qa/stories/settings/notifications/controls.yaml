@@ -7,7 +7,9 @@ stories:
   title: 'Notifications, settings.notifications: open from the sidebar; every section is drawn'
   covers: {settings.notifications: [light]}
   steps:
-  - open: settings/notifications
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Notifications}}
+  - wait: {until: idle}
   - expect: {present: settings.notifications}
   - expect: {text: {target: settings.notifications, contains: [System, What to notify, Per app, Style]}}
   - expect: {all_named: settings.window}
@@ -167,7 +169,7 @@ stories:
   - store: {notify.account: true}
   - engine_calls: reads
 - id: notifications.per-app
-  title: 'Notifications, settings.notifications.per-app: seed empty, one, many; hold the read (loading); fail the read (error)'
+  title: 'Notifications, settings.notifications.per-app: what it lists'
   covers: {settings.notifications.per-app: [many]}
   steps:
   - open: settings/notifications
@@ -261,7 +263,7 @@ stories:
   - store: {notify.show_content: false}
   - engine_calls: reads
 - id: notifications.automation-results
-  title: 'Notifications, settings.notifications.automation-results: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Notifications, settings.notifications.automation-results: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.notifications.automation-results: [drawn]}
   tags: [later]
   steps:
@@ -277,7 +279,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: notifications.device-paired
-  title: 'Notifications, settings.notifications.device-paired: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Notifications, settings.notifications.device-paired: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.notifications.device-paired: [drawn]}
   tags: [later]
   steps:

@@ -45,7 +45,7 @@ Stories of `l2` and `l3` are listed as "Needs a Mac". Their steps are written, a
 - `backend` holds what must be true behind the window: calls made, settings kept, files written, a secret kept nowhere.
 - Tags `later` and `not-available` mark a story of a row that is off, so the table counts it apart.
 
-A target is an id, or a map of `role`, `name`, `text` and `within`. In any text, `$token-1`, `$browser-1`, `$open-1` and `$soon-1` stand for the first catalogue entry that takes a token, signs in through the browser, needs neither, or comes later; `.name` and `.about` after one give its words.
+A target is an id, or a map of `role`, `name`, `text` and `within`. `text` is whole words, on one line as it is painted. In any text, `$token-1`, `$browser-1`, `$open-1` and `$soon-1` stand for the first catalogue entry that takes a token, signs in through the browser, needs neither, or comes later; `.name` and `.about` after one give its words.
 
 | Verb | Does |
 | --- | --- |
@@ -64,5 +64,5 @@ A target is an id, or a map of `role`, `name`, `text` and `within`. In any text,
 
 ## A story that does not hold
 
-- `known: <what is wrong>` marks a fault of the window. The story still runs, the table counts it, and the run fails once it holds, so the mark is taken away with the fault.
+- `known: {why, fails}` marks a fault of the window: what is wrong, and what the story's failure says today. The story still runs and the table counts it. The run fails once the story holds, so the mark is taken away with the fault, and it fails when the story breaks in any other way.
 - `blocked: <why>` marks a story that cannot run. It starts with "Not built" (the inventory does not list the control as built; a test fails once it does), "Not drawn" (the control is there, this state of it is not) or "Not here" (a headless run cannot show it).

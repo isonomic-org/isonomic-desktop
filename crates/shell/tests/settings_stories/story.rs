@@ -31,10 +31,20 @@ pub struct Story {
     pub blocked: Option<String>,
     /// What the window gets wrong today: the story fails until that is
     /// put right, and says so when it no longer fails.
-    pub known: Option<String>,
+    pub known: Option<Known>,
     pub steps: Vec<Value>,
     /// What holds behind the window once the steps are done.
     pub backend: Vec<Value>,
+}
+
+/// A fault of the window that a story shows.
+#[derive(Debug, Clone)]
+pub struct Known {
+    /// What is wrong.
+    pub why: String,
+    /// What the story's failure says while it is. Any other failure is a
+    /// new one.
+    pub fails: String,
 }
 
 pub fn root() -> PathBuf {
@@ -131,6 +141,17 @@ fn story(value: &Value, page: &str, fixture: &str) -> Result<Story, String> {
     if steps.is_empty() && blocked.is_none() {
         return Err(format!("{id} has no steps and does not say why"));
     }
+    let known = match &value["known"] {
+        Value::Null => None,
+        known => {
+            let [why, fails] =
+                ["why", "fails"].map(|key| text(known, key).filter(|words| !words.is_empty()));
+            let (Some(why), Some(fails)) = (why, fails) else {
+                return Err(format!("{id}: `known` says `why` and how it `fails`"));
+            };
+            Some(Known { why, fails })
+        }
+    };
     Ok(Story {
         title: text(value, "title").ok_or(format!("{id} has no title"))?,
         page: page.to_string(),
@@ -143,7 +164,7 @@ fn story(value: &Value, page: &str, fixture: &str) -> Result<Story, String> {
         given: value["given"].clone(),
         tags: texts(&value["tags"]),
         blocked,
-        known: text(value, "known"),
+        known,
         steps,
         backend: value["backend"].as_array().cloned().unwrap_or_default(),
         id,
@@ -221,7 +242,8 @@ pub fn all() -> Result<Vec<Story>, String> {
         let said = |e: String| format!("{}: {e}", path.display());
         let page = text(&file, "page").ok_or_else(|| said("names no page".into()))?;
         let fixture = text(&file, "fixture").unwrap_or("defaults".into());
-        for one in file["stories"].as_array().into_iter().flatten() {
+        let list = file["stories"].as_array().filter(|list| !list.is_empty());
+        for one in list.ok_or_else(|| said("holds no `stories`".into()))? {
             stories.push(story(one, &page, &fixture).map_err(said)?);
         }
     }

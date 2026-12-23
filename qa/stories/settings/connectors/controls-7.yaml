@@ -94,10 +94,26 @@ stories:
   - wait: {until: absent, target: settings.connectors.add-dialog}
   backend:
   - secret_absent: secret-canary-7731
+- id: connectors.add-dialog.confirm.twice
+  title: Add pressed twice quickly adds one connection
+  covers: {settings.connectors.add-dialog.confirm: [pressed]}
+  steps:
+  - open: settings/connectors/custom
+  - act: {click: settings.connectors.custom.add-remote}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: {role: TextInput, name: Address}}
+  - wait: {until: focused, target: {role: TextInput, name: Address}}
+  - key: cmd-a
+  - type: https://tools.example.test/mcp
+  - act: {double: settings.connectors.add-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {absent: settings.connectors.add-dialog}
+  backend:
+  - call: {name: connections.add, times: 1}
 - id: connectors.flow.token-field-first
   title: The token dialog opens with the token field ready to type in
   covers: {settings.connectors.add-dialog: [open]}
-  known: A dialog opens with the focus on itself, so the first field has to be clicked before typing.
+  known: {why: 'A dialog opens with the focus on itself, so the first field has to be clicked before typing.', fails: 'focused: PasswordInput Some("Access token") at'}
   steps:
   - open: settings/connectors/catalog
   - act: {click: settings.connectors.catalog.$token-1.connect}
@@ -114,3 +130,23 @@ stories:
   - key: escape
   - wait: {until: absent, target: settings.connectors.add-dialog}
   - expect: {focused: settings.connectors.catalog.$token-1.connect}
+- id: connectors.remove-dialog.starts-on-cancel
+  title: 'Connectors, settings.connectors.remove-dialog: opens with the focus on Cancel, as what it does cannot be undone'
+  covers: {settings.connectors.remove-dialog: [open]}
+  known: {why: 'A dialog opens with the focus on itself, so a question about losing something does not start on Cancel.', fails: 'focused: Button Some("Cancel") at'}
+  steps:
+  - open: {route: settings/connectors/connection, of: tracker}
+  - act: {click: settings.connectors.connection.remove}
+  - wait: {until: present, target: settings.connectors.remove-dialog}
+  - expect: {focused: settings.connectors.remove-dialog.cancel}
+- id: connectors.remove-dialog.gives-focus-back
+  title: 'Connectors, settings.connectors.remove-dialog: Escape gives the focus back to what opened it'
+  covers: {settings.connectors.remove-dialog: [escape]}
+  steps:
+  - open: {route: settings/connectors/connection, of: tracker}
+  - act: {focus: settings.connectors.connection.remove}
+  - key: space
+  - wait: {until: present, target: settings.connectors.remove-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.connectors.remove-dialog}
+  - expect: {focused: settings.connectors.connection.remove}

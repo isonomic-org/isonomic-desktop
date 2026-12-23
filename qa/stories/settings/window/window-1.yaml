@@ -4,7 +4,7 @@
 page: window
 stories:
 - id: shared.models.offline
-  title: 'Settings window, settings.models.offline: check when it is shown and hidden; alert banners are announced'
+  title: 'Settings window, settings.models.offline: shown when it applies'
   covers: {'settings.{page}.offline': [shown]}
   steps:
   - expect: {text: {target: settings.general, lacks: The engine is not running}}
@@ -36,7 +36,7 @@ stories:
   - wait: {until: absent, target: settings.models.offline}
   - expect: {text: {target: settings.models, contains: Small model}}
 - id: shared.models.offline.alert
-  title: 'Settings window, settings.models.offline.alert: check when it is shown and hidden; alert banners are announced'
+  title: 'Settings window, settings.models.offline.alert: shown when it applies'
   covers: {'settings.{page}.offline.alert': [drawn]}
   steps:
   - engine: stop
@@ -44,7 +44,7 @@ stories:
   - expect: {present: settings.storage.offline.alert}
   - expect: {text: {target: settings.storage.offline, contains: The engine is not running.}}
 - id: shared.models.offline.open-engine
-  title: 'Settings window, settings.models.offline.open-engine: hover, focus, press by pointer, Enter and Space'
+  title: 'Settings window, settings.models.offline.open-engine: hover, press by pointer, focus, Enter'
   covers: {'settings.{page}.offline.open-engine': [rest, hover, pressed, focused]}
   steps:
   - engine: stop
@@ -71,7 +71,7 @@ stories:
   - wait: {until: idle}
   - expect: {route: settings/engine, present: settings.engine.services.offline}
 - id: shared.models.defaults
-  title: 'Settings window, settings.models.defaults: read the row: off, says ''Not available yet'', reason on hover and focus'
+  title: 'Settings window, settings.models.defaults: read the row: off, says ''Not available yet'', and its reason'
   covers: {'settings.{page}.{section}': [drawn]}
   steps:
   - open: settings/skills
@@ -91,7 +91,7 @@ stories:
 - id: shared.models.default-chat.why
   title: 'Settings window, settings.models.default-chat.why: hover and keyboard focus both show the reason'
   covers: {'{row}.why': [drawn]}
-  known: The note is cut off after the first line of its reason.
+  known: {why: The note is cut off after the first line of its reason., fails: 'present: {"text":"needs an update to the updater"} is not on show'}
   steps:
   - open: settings/about
   - expect: {present: settings.about.check-now.why}
@@ -110,12 +110,12 @@ stories:
 - id: shared.models.default-chat.why@focus
   title: 'Settings window: settings.models.default-chat.why in state "focus"'
   covers: {'{row}.why': [focus]}
-  known: A row that is off cannot be reached with the keyboard, so its reason is only shown to a pointer.
+  known: {why: 'A row that is off cannot be reached with the keyboard, so its reason is only shown to a pointer.', fails: settings.about.check-now holds no control}
   steps:
   - open: settings/about
   - act: {focus: settings.about.check-now}
 - id: shared.models.installed.error.retry
-  title: 'Settings window, settings.models.installed.error.retry: hover, focus, press by pointer, Enter and Space'
+  title: 'Settings window, settings.models.installed.error.retry: press by pointer'
   covers: {'{call}.retry': [pressed]}
   steps:
   - fake: {fail: models.catalogue, with: The list did not come.}
@@ -181,7 +181,7 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.dictionary.undo, present: settings.dictionary.word-1}
 - id: rail-settings
-  title: 'Settings window, rail-settings: hover, focus, press by pointer, Enter and Space'
+  title: 'Settings window, rail-settings: hover, press by pointer'
   covers: {rail-settings: [rest, hover, pressed]}
   given: {window: whole}
   steps:
@@ -203,7 +203,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: window
-  title: 'Settings window, settings.window: open from the sidebar; every section is drawn'
+  title: 'Settings window, settings.window: open from the sidebar; every control has a name'
   covers: {settings.window: [light]}
   given: {window: whole}
   steps:
@@ -214,7 +214,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: sidebar.search
-  title: 'Settings window, settings.sidebar.search: type, clear, paste, type text that is not allowed'
+  title: 'Settings window, settings.sidebar.search: type, clear'
   covers: {settings.sidebar.search: [focused, empty, filled]}
   steps:
   - open: settings/general
@@ -249,7 +249,7 @@ stories:
 - id: sidebar.search@finds-section
   title: 'Settings window: settings.sidebar.search in state "finds-section"'
   covers: {settings.sidebar.search: [finds-section]}
-  known: The search does not find a section by its title.
+  known: {why: The search does not find a section by its title., fails: 'present: {"role":"TreeItem","name":"Notifications"} is not on show'}
   steps:
   - open: settings/general
   - act: {click: {role: TextInput, name: Search...}}
@@ -257,7 +257,7 @@ stories:
   - wait: {until: idle}
   - expect: {present: {role: TreeItem, name: Notifications}}
 - id: sidebar.models
-  title: 'Settings window, settings.sidebar.models: hover, focus, press by pointer, Enter and Space'
+  title: 'Settings window, settings.sidebar.models: press by pointer'
   covers: {'settings.sidebar.{page}': [pressed]}
   steps:
   - open: settings/general
@@ -285,7 +285,7 @@ stories:
 - id: settings.key-cmd-f
   title: 'Settings window, settings#key:cmd-f: press the key in the window'
   covers: {settings: [drawn]}
-  known: Command-F does nothing in Settings.
+  known: {why: Command-F does nothing in Settings., fails: 'focused: TextInput Some("Search...") at'}
   steps:
   - open: settings/general
   - act: {click: {role: TreeItem, name: Models}}
@@ -295,7 +295,7 @@ stories:
 - id: settings.key-cmd-f@focuses-search
   title: 'Settings window: settings#key:cmd-f in state "focuses-search"'
   covers: {settings: [focuses-search]}
-  known: Command-F does nothing in Settings.
+  known: {why: Command-F does nothing in Settings., fails: 'focused: TextInput Some("Search...") at'}
   steps:
   - open: settings/models
   - act: {click: {role: TreeItem, name: Models}}

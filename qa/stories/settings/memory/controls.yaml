@@ -7,7 +7,9 @@ stories:
   title: 'Memory, settings.memory: open from the sidebar; every section is drawn'
   covers: {settings.memory: [light]}
   steps:
-  - open: settings/memory
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Memory}}
+  - wait: {until: idle}
   - expect: {present: settings.memory}
   - expect: {text: {target: settings.memory, contains: [Switches, What Isonomic knows, Per app, Data, Notes]}}
   - expect: {all_named: settings.window}
@@ -23,8 +25,8 @@ stories:
   covers: {settings.memory: [selected]}
   blocked: 'Not drawn: the page has no tabs yet.'
 - id: memory.use-memory
-  title: 'Memory, settings.memory.use-memory: read the row: off, says ''Not available yet'', reason on hover and focus'
-  covers: {settings.memory.use-memory: [rest, hover, pressed, focused, disabled, 'on', 'off']}
+  title: 'Memory, settings.memory.use-memory: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.memory.use-memory: [rest, hover, pressed, disabled, 'on', 'off']}
   tags: [not-available]
   steps:
   - open: settings/memory
@@ -51,7 +53,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: memory.list
-  title: 'Memory, settings.memory.list: read the row: off, says ''Not available yet'', reason on hover and focus'
+  title: 'Memory, settings.memory.list: read the row: off, says ''Not available yet'', reason on hover'
   covers: {settings.memory.list: [empty, one, many, loading, error]}
   tags: [not-available]
   steps:
@@ -79,8 +81,8 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: memory.add
-  title: 'Memory, settings.memory.add: read the row: off, says ''Not available yet'', reason on hover and focus'
-  covers: {settings.memory.add: [rest, hover, pressed, focused, disabled]}
+  title: 'Memory, settings.memory.add: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.memory.add: [rest, hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/memory
@@ -107,7 +109,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: memory.never-stored
-  title: 'Memory, settings.memory.never-stored: check when it is shown and hidden; alert banners are announced'
+  title: 'Memory, settings.memory.never-stored: shown when it applies'
   covers: {settings.memory.never-stored: [drawn]}
   steps:
   - open: settings/memory
@@ -117,8 +119,8 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: memory.app.chat
-  title: 'Memory, settings.memory.app.chat: read the row: off, says ''Not available yet'', reason on hover and focus'
-  covers: {'settings.memory.app.{app}': [rest, hover, pressed, focused, disabled, 'on', 'off']}
+  title: 'Memory, settings.memory.app.chat: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {'settings.memory.app.{app}': [rest, hover, pressed, disabled, 'on', 'off']}
   tags: [not-available]
   steps:
   - open: settings/memory
@@ -145,7 +147,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: memory.figures
-  title: 'Memory, settings.memory.figures: read the row: off, says ''Not available yet'', reason on hover and focus'
+  title: 'Memory, settings.memory.figures: read the row: off, says ''Not available yet'', reason on hover'
   covers: {settings.memory.figures: [loading, known, unknown]}
   tags: [not-available]
   steps:
@@ -173,8 +175,8 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: memory.reset
-  title: 'Memory, settings.memory.reset: read the row: off, says ''Not available yet'', reason on hover and focus'
-  covers: {settings.memory.reset: [rest, hover, pressed, focused, disabled]}
+  title: 'Memory, settings.memory.reset: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.memory.reset: [rest, hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/memory
@@ -201,7 +203,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: memory.note
-  title: 'Memory, settings.memory.note: check when it is shown and hidden; alert banners are announced'
+  title: 'Memory, settings.memory.note: shown when it applies'
   covers: {settings.memory.note: [drawn]}
   steps:
   - open: settings/memory
@@ -239,7 +241,7 @@ stories:
   covers: {settings.memory.reset-dialog: [open, cancel, word-wrong, word-right, confirm]}
   blocked: 'Not built: the engine has no memory calls yet, so nothing is listed.'
 - id: memory.suggest
-  title: 'Memory, settings.memory.suggest: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Memory, settings.memory.suggest: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.memory.suggest: [drawn]}
   tags: [later]
   steps:
@@ -255,7 +257,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: memory.behaviour
-  title: 'Memory, settings.memory.behaviour: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Memory, settings.memory.behaviour: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.memory.behaviour: [drawn]}
   tags: [later]
   steps:
@@ -271,7 +273,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: memory.other-people
-  title: 'Memory, settings.memory.other-people: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Memory, settings.memory.other-people: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.memory.other-people: [drawn]}
   tags: [later]
   steps:
@@ -287,7 +289,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: memory.history
-  title: 'Memory, settings.memory.history: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Memory, settings.memory.history: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.memory.history: [drawn]}
   tags: [later]
   steps:
@@ -303,7 +305,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: memory.unused
-  title: 'Memory, settings.memory.unused: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Memory, settings.memory.unused: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.memory.unused: [drawn]}
   tags: [later]
   steps:
@@ -319,7 +321,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: memory.per-project
-  title: 'Memory, settings.memory.per-project: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Memory, settings.memory.per-project: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.memory.per-project: [drawn]}
   tags: [later]
   steps:
@@ -335,7 +337,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: memory.export
-  title: 'Memory, settings.memory.export: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Memory, settings.memory.export: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.memory.export: [drawn]}
   tags: [later]
   steps:
@@ -351,7 +353,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: memory.import
-  title: 'Memory, settings.memory.import: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Memory, settings.memory.import: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.memory.import: [drawn]}
   tags: [later]
   steps:

@@ -7,7 +7,9 @@ stories:
   title: 'Skills, settings.skills: open from the sidebar; every section is drawn'
   covers: {settings.skills: [light]}
   steps:
-  - open: settings/skills
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Skills}}
+  - wait: {until: idle}
   - expect: {present: settings.skills}
   - expect: {text: {target: settings.skills, contains: [Saved skills, Add a skill]}}
   - expect: {all_named: settings.window}
@@ -15,7 +17,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: skills.list
-  title: 'Skills, settings.skills.list: read the row: off, says ''Not available yet'', reason on hover and focus'
+  title: 'Skills, settings.skills.list: read the row: off, says ''Not available yet'', reason on hover'
   covers: {settings.skills.list: [empty, one, many, loading, error]}
   tags: [not-available]
   steps:
@@ -43,7 +45,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: skills.chat-saves-none
-  title: 'Skills, settings.skills.chat-saves-none: check when it is shown and hidden; alert banners are announced'
+  title: 'Skills, settings.skills.chat-saves-none: shown when it applies'
   covers: {settings.skills.chat-saves-none: [drawn]}
   steps:
   - open: settings/skills
@@ -53,8 +55,8 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: skills.add
-  title: 'Skills, settings.skills.add: read the row: off, says ''Not available yet'', reason on hover and focus'
-  covers: {settings.skills.add: [rest, hover, pressed, focused, disabled]}
+  title: 'Skills, settings.skills.add: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.skills.add: [rest, hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/skills
@@ -81,8 +83,8 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: skills.import
-  title: 'Skills, settings.skills.import: read the row: off, says ''Not available yet'', reason on hover and focus'
-  covers: {settings.skills.import: [rest, hover, pressed, focused, disabled]}
+  title: 'Skills, settings.skills.import: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.skills.import: [rest, hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/skills

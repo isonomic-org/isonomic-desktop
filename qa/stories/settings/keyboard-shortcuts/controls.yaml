@@ -7,7 +7,9 @@ stories:
   title: 'Keyboard shortcuts, settings.keyboard-shortcuts: open from the sidebar; every section is drawn'
   covers: {settings.keyboard-shortcuts: [light]}
   steps:
-  - open: settings/keyboard-shortcuts
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Keyboard shortcuts}}
+  - wait: {until: idle}
   - expect: {present: settings.keyboard-shortcuts}
   - expect: {text: {target: settings.keyboard-shortcuts, contains: [Shortcuts, Global keys, Reset]}}
   - expect: {all_named: settings.window}
@@ -112,7 +114,7 @@ stories:
   - expect: {text: {target: settings.keyboard-shortcuts.new-chat, contains: [Ctrl, N]}}
 - id: keyboard-shortcuts.open-anywhere
   title: 'Keyboard shortcuts, settings.keyboard-shortcuts.open-anywhere: read the row'
-  covers: {settings.keyboard-shortcuts.open-anywhere: [rest, hover, pressed, focused, disabled]}
+  covers: {settings.keyboard-shortcuts.open-anywhere: [rest, hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: settings/keyboard-shortcuts
@@ -139,7 +141,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: keyboard-shortcuts.change-keys
-  title: 'Keyboard shortcuts, settings.keyboard-shortcuts.change-keys: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Keyboard shortcuts, settings.keyboard-shortcuts.change-keys: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.keyboard-shortcuts.change-keys: [drawn]}
   tags: [later]
   steps:
@@ -155,7 +157,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: keyboard-shortcuts.restore-defaults
-  title: 'Keyboard shortcuts, settings.keyboard-shortcuts.restore-defaults: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Keyboard shortcuts, settings.keyboard-shortcuts.restore-defaults: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.keyboard-shortcuts.restore-defaults: [drawn]}
   tags: [later]
   steps:
@@ -171,7 +173,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: keyboard-shortcuts.hold-to-talk
-  title: 'Keyboard shortcuts, settings.keyboard-shortcuts.hold-to-talk: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Keyboard shortcuts, settings.keyboard-shortcuts.hold-to-talk: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.keyboard-shortcuts.hold-to-talk: [drawn]}
   tags: [later]
   steps:

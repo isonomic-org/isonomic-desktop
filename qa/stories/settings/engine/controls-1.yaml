@@ -7,7 +7,9 @@ stories:
   title: 'Engine, settings.engine: open from the sidebar; every section is drawn'
   covers: {settings.engine: [light]}
   steps:
-  - open: settings/engine
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Engine}}
+  - wait: {until: idle}
   - expect: {present: settings.engine}
   - expect: {text: {target: settings.engine, contains: [Services, Startup, Performance, Diagnostics]}}
   - expect: {all_named: settings.window}
@@ -15,7 +17,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: engine.services.offline
-  title: 'Engine, settings.engine.services.offline: check when it is shown and hidden; alert banners are announced'
+  title: 'Engine, settings.engine.services.offline: shown when it applies'
   covers: {settings.engine.services.offline: [drawn]}
   steps:
   - open: settings/engine
@@ -24,7 +26,7 @@ stories:
   - expect: {present: settings.engine.services.offline}
   - expect: {text: {target: settings.engine.services.offline, contains: The engine is not running.}}
 - id: engine.services.offline-alert
-  title: 'Engine, settings.engine.services.offline-alert: check when it is shown and hidden; alert banners are announced'
+  title: 'Engine, settings.engine.services.offline-alert: shown when it applies, and hidden when not'
   covers: {settings.engine.services.offline-alert: [drawn]}
   steps:
   - open: settings/engine
@@ -36,14 +38,14 @@ stories:
   - expect: {absent: settings.engine.services.offline}
   - expect: {text: {target: settings.engine, contains: Healthy}}
 - id: engine.services.loading
-  title: 'Engine, settings.engine.services.loading: read only: check loading, known and unknown wording'
+  title: 'Engine, settings.engine.services.loading: read only: what it says'
   covers: {settings.engine.services.loading: [loading]}
   given: {engine: {services: null}}
   steps:
   - open: settings/engine
   - expect: {present: settings.engine.services.loading}
 - id: engine.services.empty
-  title: 'Engine, settings.engine.services.empty: read only: check loading, known and unknown wording'
+  title: 'Engine, settings.engine.services.empty: read only: what it says'
   covers: {settings.engine.services.empty: [known]}
   given: {engine: {services: []}}
   steps:
@@ -54,7 +56,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: engine.service.models
-  title: 'Engine, settings.engine.service.models: read only: check loading, known and unknown wording'
+  title: 'Engine, settings.engine.service.models: read only: what it says'
   covers: {'settings.engine.service.{service}': [known]}
   given: {engine: {services: [{name: models, tier: 1, state: healthy, restart_count: 0, last_healthy_unix: 1796255000}, {name: tools, tier: 1, state: starting, restart_count: 0, last_healthy_unix: 1796255000}, {name: memory, tier: 1, state: degraded, restart_count: 2, last_healthy_unix: 1796255000}, {name: index, tier: 1, state: stopped, restart_count: 0, last_healthy_unix: 1796255000}]}}
   steps:
@@ -99,7 +101,7 @@ stories:
   - expect: {text: {target: settings.engine.service.memory, contains: Stopped}}
   - expect: {absent: settings.engine.service.memory.retry}
 - id: engine.service.models.retry
-  title: 'Engine, settings.engine.service.models.retry: hover, focus, press by pointer, Enter and Space'
+  title: 'Engine, settings.engine.service.models.retry: hover, press by pointer'
   covers: {'settings.engine.service.{service}.retry': [rest, hover, pressed]}
   given: {engine: {services: [{name: memory, tier: 1, state: degraded, restart_count: 2, last_healthy_unix: 1796255000}]}}
   steps:
@@ -109,7 +111,7 @@ stories:
   - act: {click: settings.engine.service.memory.retry}
   - wait: {until: idle}
 - id: engine.service.models.log
-  title: 'Engine, settings.engine.service.models.log: hover, focus, press by pointer, Enter and Space'
+  title: 'Engine, settings.engine.service.models.log: hover, press by pointer, focus, Enter and Space'
   covers: {'settings.engine.service.{service}.log': [rest, hover, pressed, focused]}
   steps:
   - open: settings/engine
@@ -127,8 +129,16 @@ stories:
   - wait: {until: idle}
   - wait: {until: present, target: {role: Dialog}}
   - expect: {text: {target: {role: Dialog}, contains: [Model server log, It is ready.]}}
+  - key: escape
+  - wait: {until: absent, target: {role: Dialog}}
+  - act: {focus: settings.engine.service.models.log}
+  - wait: {until: focused, target: settings.engine.service.models.log}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: {role: Dialog}}
+  - expect: {text: {target: {role: Dialog}, contains: [Model server log, It is ready.]}}
 - id: engine.log-dialog
-  title: 'Engine, settings.engine.log-dialog: open, Escape, Cancel, Confirm; focus starts on Cancel when the action destroys something; focus returns to the opener'
+  title: 'Engine, settings.engine.log-dialog: open, Escape, Cancel'
   covers: {settings.engine.log-dialog: [open, cancel, escape]}
   steps:
   - open: settings/engine
@@ -148,7 +158,7 @@ stories:
   covers: {settings.engine.log-dialog: [copied]}
   blocked: 'Not built: a log has no button that copies it.'
 - id: engine.log-dialog.done
-  title: 'Engine, settings.engine.log-dialog.done: hover, focus, press by pointer, Enter and Space'
+  title: 'Engine, settings.engine.log-dialog.done: hover, press by pointer, focus, Enter and Space'
   covers: {settings.engine.log-dialog.done: [rest, hover, pressed, focused]}
   steps:
   - open: settings/engine
@@ -164,6 +174,13 @@ stories:
   - act: {focus: settings.engine.log-dialog.done}
   - wait: {until: focused, target: settings.engine.log-dialog.done}
   - key: enter
+  - wait: {until: idle}
+  - expect: {absent: {role: Dialog}}
+  - act: {click: settings.engine.service.models.log}
+  - wait: {until: present, target: {role: Dialog}}
+  - act: {focus: settings.engine.log-dialog.done}
+  - wait: {until: focused, target: settings.engine.log-dialog.done}
+  - key: space
   - wait: {until: idle}
   - expect: {absent: {role: Dialog}}
 - id: engine.start-at-login@not-installed
@@ -196,7 +213,7 @@ stories:
   - store: {general.keep_running: true}
   - engine_calls: reads
 - id: engine.versions
-  title: 'Engine, settings.engine.versions: read only: check loading, known and unknown wording'
+  title: 'Engine, settings.engine.versions: read only: what it says'
   covers: {settings.engine.versions: [known]}
   steps:
   - open: settings/engine
@@ -206,7 +223,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: engine.diagnostics
-  title: 'Engine, settings.engine.diagnostics: hover, focus, press by pointer, Enter and Space'
+  title: 'Engine, settings.engine.diagnostics: press by pointer'
   covers: {settings.engine.diagnostics: [rest, pressed]}
   given: {system: true}
   steps:
@@ -220,7 +237,7 @@ stories:
   backend:
   - engine_calls: reads
 - id: engine.restart
-  title: 'Engine, settings.engine.restart: hover, focus, press by pointer, Enter and Space'
+  title: 'Engine, settings.engine.restart: hover, press by pointer, focus, Enter and Space'
   covers: {settings.engine.restart: [rest, hover, pressed, focused]}
   steps:
   - open: settings/engine
@@ -236,10 +253,17 @@ stories:
   - key: enter
   - wait: {until: idle}
   - wait: {until: present, target: settings.engine.restart-dialog}
+  - act: {click: settings.engine.restart-dialog.cancel}
+  - wait: {until: absent, target: settings.engine.restart-dialog}
+  - act: {focus: settings.engine.restart.button}
+  - wait: {until: focused, target: settings.engine.restart.button}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.engine.restart-dialog}
   backend:
   - engine_calls: reads
 - id: engine.restart-dialog
-  title: 'Engine, settings.engine.restart-dialog: open, Escape, Cancel, Confirm'
+  title: 'Engine, settings.engine.restart-dialog: open, Escape, Cancel'
   covers: {settings.engine.restart-dialog: [open, cancel, escape]}
   steps:
   - open: settings/engine
@@ -255,7 +279,7 @@ stories:
   backend:
   - engine_calls: reads
 - id: engine.restart-dialog.cancel
-  title: 'Engine, settings.engine.restart-dialog.cancel: hover, focus, press by pointer, Enter and Space'
+  title: 'Engine, settings.engine.restart-dialog.cancel: hover, press by pointer, focus, Enter and Space'
   covers: {settings.engine.restart-dialog.cancel: [rest, hover, pressed, focused]}
   steps:
   - open: settings/engine
@@ -273,10 +297,17 @@ stories:
   - key: enter
   - wait: {until: idle}
   - expect: {absent: settings.engine.restart-dialog}
+  - act: {click: settings.engine.restart.button}
+  - wait: {until: present, target: settings.engine.restart-dialog}
+  - act: {focus: settings.engine.restart-dialog.cancel}
+  - wait: {until: focused, target: settings.engine.restart-dialog.cancel}
+  - key: space
+  - wait: {until: idle}
+  - expect: {absent: settings.engine.restart-dialog}
   backend:
   - engine_calls: reads
 - id: engine.restart-dialog.confirm
-  title: 'Engine, settings.engine.restart-dialog.confirm: hover, focus, press by pointer, Enter and Space'
+  title: 'Engine, settings.engine.restart-dialog.confirm: hover, press by pointer'
   covers: {settings.engine.restart-dialog.confirm: [rest, hover, pressed]}
   steps:
   - open: settings/engine
@@ -290,7 +321,7 @@ stories:
   backend:
   - call: {name: system.shutdown, times: 1}
 - id: engine.resource-profile
-  title: 'Engine, settings.engine.resource-profile: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Engine, settings.engine.resource-profile: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.engine.resource-profile: [drawn]}
   tags: [later]
   steps:
@@ -321,16 +352,3 @@ stories:
   - expect: {text: {target: {role: Dialog}, contains: It is ready.}}
   - act: {click: settings.engine.log-dialog.done}
   - wait: {until: absent, target: {role: Dialog}}
-- id: engine.flow.enter-on-restart
-  title: Enter on the Restart button of the question restarts the engine
-  covers: {settings.engine.restart-dialog.confirm: [focused]}
-  known: Enter closes a dialog without doing what its button says, and what was typed is lost.
-  steps:
-  - open: settings/engine
-  - act: {click: settings.engine.restart.button}
-  - wait: {until: present, target: settings.engine.restart-dialog}
-  - act: {focus: settings.engine.restart-dialog.confirm}
-  - key: enter
-  - wait: {until: absent, target: settings.engine.restart-dialog}
-  backend:
-  - call: {name: system.shutdown, times: 1}

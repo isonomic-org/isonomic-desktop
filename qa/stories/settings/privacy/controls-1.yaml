@@ -7,7 +7,9 @@ stories:
   title: 'Privacy & permissions, settings.privacy: open from the sidebar; every section is drawn'
   covers: {settings.privacy: [light]}
   steps:
-  - open: settings/privacy
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Privacy & permissions}}
+  - wait: {until: idle}
   - expect: {present: settings.privacy}
   - expect: {text: {target: settings.privacy, contains: [Summary, By app, Remembered approvals, Your account, Problem reports, Usage analytics, Activity]}}
   - expect: {all_named: settings.window}
@@ -15,7 +17,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: privacy.summary
-  title: 'Privacy & permissions, settings.privacy.summary: check when it is shown and hidden; alert banners are announced'
+  title: 'Privacy & permissions, settings.privacy.summary: shown when it applies'
   covers: {settings.privacy.summary: [drawn]}
   steps:
   - open: settings/privacy
@@ -40,6 +42,12 @@ stories:
   - key: enter
   - wait: {until: idle}
   - expect: {route: settings/models/installed}
+  - open: settings/privacy
+  - act: {focus: settings.privacy.summary.only-this-device}
+  - wait: {until: focused, target: settings.privacy.summary.only-this-device}
+  - key: space
+  - wait: {until: idle}
+  - expect: {route: settings/models/installed}
 - id: privacy.summary.only-this-device@opens-models
   title: 'Privacy & permissions: settings.privacy.summary.only-this-device in state "opens-models"'
   covers: {settings.privacy.summary.only-this-device: [opens-models]}
@@ -49,7 +57,7 @@ stories:
   - wait: {until: idle}
   - expect: {present: settings.models}
 - id: privacy.by-app
-  title: 'Privacy & permissions, settings.privacy.by-app: seed empty, one, many; hold the read (loading); fail the read (error)'
+  title: 'Privacy & permissions, settings.privacy.by-app: what it lists'
   covers: {settings.privacy.by-app: [many]}
   steps:
   - open: settings/privacy
@@ -74,6 +82,12 @@ stories:
   - key: enter
   - wait: {until: idle}
   - expect: {route: settings/privacy/app}
+  - open: settings/privacy
+  - act: {focus: settings.privacy.app.com-isonomic-chat}
+  - wait: {until: focused, target: settings.privacy.app.com-isonomic-chat}
+  - key: space
+  - wait: {until: idle}
+  - expect: {route: settings/privacy/app}
 - id: privacy.app.chat@opens-sub-page
   title: 'Privacy & permissions: settings.privacy.app.com-isonomic-chat in state "opens-sub-page"'
   covers: {'settings.privacy.app.{app}': [opens-sub-page]}
@@ -93,7 +107,7 @@ stories:
   - wait: {until: idle}
   - expect: {text: {target: settings.privacy, contains: 2 folders}}
 - id: privacy.app.chat.retry
-  title: 'Privacy & permissions, settings.privacy.app.com-isonomic-chat.retry: hover, focus, press by pointer, Enter and Space'
+  title: 'Privacy & permissions, settings.privacy.app.com-isonomic-chat.retry: press by pointer, focus, Enter'
   covers: {'settings.privacy.app.{app}.retry': [rest, pressed, focused]}
   steps:
   - open: settings/general
@@ -126,6 +140,13 @@ stories:
   - key: enter
   - wait: {until: idle}
   - wait: {until: present, target: settings.privacy.clear-approvals-dialog}
+  - act: {click: settings.privacy.clear-approvals-dialog.cancel}
+  - wait: {until: absent, target: settings.privacy.clear-approvals-dialog}
+  - act: {focus: settings.privacy.clear-approvals}
+  - wait: {until: focused, target: settings.privacy.clear-approvals}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.privacy.clear-approvals-dialog}
 - id: privacy.clear-approvals@busy
   title: 'Privacy & permissions: settings.privacy.clear-approvals in state "busy"'
   covers: {settings.privacy.clear-approvals: [busy]}
@@ -156,7 +177,7 @@ stories:
   - expect: {text: {target: settings.privacy, contains: The engine could not answer.}}
   - expect: {enabled: settings.privacy.clear-approvals}
 - id: privacy.clear-approvals-dialog
-  title: 'Privacy & permissions, settings.privacy.clear-approvals-dialog: open, Escape, Cancel, Confirm; focus starts on Cancel when the action destroys something; focus returns to the opener'
+  title: 'Privacy & permissions, settings.privacy.clear-approvals-dialog: open, Escape, Cancel'
   covers: {settings.privacy.clear-approvals-dialog: [open, cancel, escape]}
   steps:
   - open: settings/privacy
@@ -172,7 +193,7 @@ stories:
   backend:
   - engine_calls: reads
 - id: privacy.clear-approvals-dialog.cancel
-  title: 'Privacy & permissions, settings.privacy.clear-approvals-dialog.cancel: hover, focus, press by pointer, Enter and Space'
+  title: 'Privacy & permissions, settings.privacy.clear-approvals-dialog.cancel: hover, press by pointer, focus, Enter and Space'
   covers: {settings.privacy.clear-approvals-dialog.cancel: [rest, hover, pressed, focused]}
   steps:
   - open: settings/privacy
@@ -190,10 +211,17 @@ stories:
   - key: enter
   - wait: {until: idle}
   - expect: {absent: settings.privacy.clear-approvals-dialog}
+  - act: {click: settings.privacy.clear-approvals}
+  - wait: {until: present, target: settings.privacy.clear-approvals-dialog}
+  - act: {focus: settings.privacy.clear-approvals-dialog.cancel}
+  - wait: {until: focused, target: settings.privacy.clear-approvals-dialog.cancel}
+  - key: space
+  - wait: {until: idle}
+  - expect: {absent: settings.privacy.clear-approvals-dialog}
   backend:
   - call: {name: permissions.revoke, times: 0}
 - id: privacy.clear-approvals-dialog.confirm
-  title: 'Privacy & permissions, settings.privacy.clear-approvals-dialog.confirm: hover, focus, press by pointer, Enter and Space'
+  title: 'Privacy & permissions, settings.privacy.clear-approvals-dialog.confirm: hover, press by pointer'
   covers: {settings.privacy.clear-approvals-dialog.confirm: [rest, hover, pressed]}
   steps:
   - open: settings/privacy
@@ -208,7 +236,7 @@ stories:
   backend:
   - call: {name: permissions.revoke, times: 1, with: {app: com.isonomic.chat, permission: {approval: a1}}}
 - id: privacy.your-account
-  title: 'Privacy & permissions, settings.privacy.your-account: read only: check loading, known and unknown wording'
+  title: 'Privacy & permissions, settings.privacy.your-account: read only: what it says'
   covers: {settings.privacy.your-account: [known]}
   steps:
   - open: settings/privacy
@@ -231,7 +259,7 @@ stories:
   - open: settings/privacy
   - expect: {text: {target: settings.privacy.your-account, contains: [On this computer only, 'On the Isonomic chain, in public', sign-in service]}}
 - id: privacy.open-account
-  title: 'Privacy & permissions, settings.privacy.open-account: hover, focus, press by pointer, Enter and Space'
+  title: 'Privacy & permissions, settings.privacy.open-account: hover, press by pointer, focus, Enter and Space'
   covers: {settings.privacy.open-account: [rest, hover, pressed, focused]}
   steps:
   - open: settings/privacy
@@ -244,6 +272,12 @@ stories:
   - act: {focus: settings.privacy.open-account}
   - wait: {until: focused, target: settings.privacy.open-account}
   - key: enter
+  - wait: {until: idle}
+  - expect: {route: settings/account}
+  - open: settings/privacy
+  - act: {focus: settings.privacy.open-account}
+  - wait: {until: focused, target: settings.privacy.open-account}
+  - key: space
   - wait: {until: idle}
   - expect: {route: settings/account}
 - id: privacy.reports
@@ -315,28 +349,3 @@ stories:
   - key: left
   - wait: {until: idle}
   - expect: {selected: {role: Tab, name: Ask each time}}
-- id: privacy.reports-kept
-  title: 'Privacy & permissions, settings.privacy.reports-kept: press the row'
-  covers: {settings.privacy.reports-kept: [rest, hover, pressed, focused]}
-  steps:
-  - open: settings/privacy
-  - expect: {role: {target: settings.privacy.reports-kept, is: Button}, named: settings.privacy.reports-kept, enabled: settings.privacy.reports-kept}
-  - act: {hover: settings.privacy.reports-kept}
-  - act: {click: settings.privacy.reports-kept}
-  - wait: {until: idle}
-  - expect: {route: settings/privacy/reports}
-  - open: settings/privacy
-  - act: {focus: settings.privacy.reports-kept}
-  - wait: {until: focused, target: settings.privacy.reports-kept}
-  - key: enter
-  - wait: {until: idle}
-  - expect: {route: settings/privacy/reports}
-- id: privacy.reports-kept@opens-sub-page
-  title: 'Privacy & permissions: settings.privacy.reports-kept in state "opens-sub-page"'
-  covers: {settings.privacy.reports-kept: [opens-sub-page]}
-  steps:
-  - open: settings/privacy
-  - expect: {text: {target: settings.privacy, contains: 1 kept.}}
-  - act: {click: settings.privacy.reports-kept}
-  - wait: {until: idle}
-  - expect: {route: settings/privacy/reports, present: settings.privacy.reports-kept.list}

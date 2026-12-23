@@ -3,8 +3,15 @@
 
 page: storage
 stories:
+- id: storage.unused-models.page
+  title: 'Capsule & storage, settings.storage.unused-models#page: open; every section is drawn'
+  covers: {settings.storage.unused-models: [light]}
+  steps:
+  - open: settings/storage/unused-models
+  - expect: {route: settings/storage/unused-models, all_named: settings.window}
+  - expect: {text: {target: settings.storage, contains: [Installed models, Small model]}}
 - id: storage.unused-models.list
-  title: 'Capsule & storage, settings.storage.unused-models.list: seed empty, one, many; hold the read (loading); fail the read (error)'
+  title: 'Capsule & storage, settings.storage.unused-models.list: what it lists'
   covers: {settings.storage.unused-models.list: [many]}
   steps:
   - open: settings/storage/unused-models
@@ -22,7 +29,7 @@ stories:
   - wait: {until: idle}
   - expect: {text: {target: settings.storage, contains: The list did not come.}}
 - id: storage.unused-models.local-3-2
-  title: 'Capsule & storage, settings.storage.unused-models.local-3-2: read only: check loading, known and unknown wording'
+  title: 'Capsule & storage, settings.storage.unused-models.local-3-2: read only: what it says'
   covers: {'settings.storage.unused-models.{model}': [known]}
   steps:
   - open: settings/storage/unused-models
@@ -50,7 +57,7 @@ stories:
   - wait: {until: idle}
   - expect: {absent: settings.storage.unused-models.small}
 - id: storage.old-chats
-  title: 'Capsule & storage, settings.storage.old-chats: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Capsule & storage, settings.storage.old-chats: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.storage.old-chats: [drawn]}
   tags: [later]
   steps:
@@ -66,7 +73,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: storage.old-logs
-  title: 'Capsule & storage, settings.storage.old-logs: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Capsule & storage, settings.storage.old-logs: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.storage.old-logs: [drawn]}
   tags: [later]
   steps:
@@ -82,7 +89,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: storage.keep-logs-for
-  title: 'Capsule & storage, settings.storage.keep-logs-for: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Capsule & storage, settings.storage.keep-logs-for: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.storage.keep-logs-for: [drawn]}
   tags: [later]
   steps:
@@ -98,7 +105,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: storage.export-everything
-  title: 'Capsule & storage, settings.storage.export-everything: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Capsule & storage, settings.storage.export-everything: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.storage.export-everything: [drawn]}
   tags: [later]
   steps:
@@ -145,3 +152,23 @@ stories:
   - expect: {absent: settings.storage.delete-all-dialog}
   backend:
   - engine_calls: reads
+- id: storage.remove-dialog.starts-on-cancel
+  title: 'Capsule & storage, settings.storage.remove-dialog: opens with the focus on Cancel, as what it does cannot be undone'
+  covers: {settings.storage.remove-dialog: [open]}
+  known: {why: 'A dialog opens with the focus on itself, so a question about losing something does not start on Cancel.', fails: 'focused: Button Some("Cancel") at'}
+  steps:
+  - open: settings/storage/unused-models
+  - act: {click: settings.storage.unused-models.small.remove}
+  - wait: {until: present, target: settings.storage.remove-dialog}
+  - expect: {focused: settings.storage.remove-dialog.cancel}
+- id: storage.remove-dialog.gives-focus-back
+  title: 'Capsule & storage, settings.storage.remove-dialog: Escape gives the focus back to what opened it'
+  covers: {settings.storage.remove-dialog: [escape]}
+  steps:
+  - open: settings/storage/unused-models
+  - act: {focus: settings.storage.unused-models.small.remove}
+  - key: space
+  - wait: {until: present, target: settings.storage.remove-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.storage.remove-dialog}
+  - expect: {focused: settings.storage.unused-models.small.remove}

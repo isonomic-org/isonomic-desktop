@@ -7,7 +7,9 @@ stories:
   title: 'Apps, settings.apps: open from the sidebar; every section is drawn'
   covers: {settings.apps: [light]}
   steps:
-  - open: settings/apps
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Apps}}
+  - wait: {until: idle}
   - expect: {present: settings.apps}
   - expect: {text: {target: settings.apps, contains: [Installed, Updates, Open files with, Store]}}
   - expect: {all_named: settings.window}
@@ -15,7 +17,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: apps.installed
-  title: 'Apps, settings.apps.installed: seed empty, one, many; hold the read (loading); fail the read (error)'
+  title: 'Apps, settings.apps.installed: what it lists'
   covers: {settings.apps.installed: [many]}
   steps:
   - open: settings/apps
@@ -40,6 +42,12 @@ stories:
   - key: enter
   - wait: {until: idle}
   - expect: {route: settings/apps/app}
+  - open: settings/apps
+  - act: {focus: settings.apps.com-isonomic-chat}
+  - wait: {until: focused, target: settings.apps.com-isonomic-chat}
+  - key: space
+  - wait: {until: idle}
+  - expect: {route: settings/apps/app}
 - id: apps.chat@opens-sub-page
   title: 'Apps: settings.apps.chat in state "opens-sub-page"'
   covers: {'settings.apps.{app}': [opens-sub-page]}
@@ -57,7 +65,7 @@ stories:
   covers: {'settings.apps.{app}.drag': [reordered]}
   blocked: 'Not built: the apps cannot be put in another order yet.'
 - id: apps.app.page
-  title: 'Apps, settings.apps.app#page: open from the sidebar; every section is drawn'
+  title: 'Apps, settings.apps.app#page: open; every section is drawn'
   covers: {settings.apps.app: [light]}
   steps:
   - open: {route: settings/apps/app, of: com.isonomic.chat}
@@ -70,7 +78,7 @@ stories:
   covers: {settings.apps.app.loading: [loading, known, unknown]}
   blocked: 'Not here: an app is opened from the list, so its page always has it.'
 - id: apps.app.about
-  title: 'Apps, settings.apps.app.about: read only: check loading, known and unknown wording'
+  title: 'Apps, settings.apps.app.about: read only: what it says'
   covers: {settings.apps.app.about: [known]}
   steps:
   - open: {route: settings/apps/app, of: com.isonomic.chat}
@@ -80,8 +88,8 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: apps.app.open-settings
-  title: 'Apps, settings.apps.app.open-settings: read the row: off, says ''Not available yet'', reason on hover and focus'
-  covers: {settings.apps.app.open-settings: [rest, hover, pressed, focused, disabled]}
+  title: 'Apps, settings.apps.app.open-settings: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.apps.app.open-settings: [rest, hover, pressed, disabled]}
   tags: [not-available]
   steps:
   - open: {route: settings/apps/app, of: com.isonomic.chat}
@@ -123,6 +131,12 @@ stories:
   - key: enter
   - wait: {until: idle}
   - expect: {route: settings/privacy/app}
+  - open: {route: settings/apps/app, of: com.isonomic.chat}
+  - act: {focus: settings.apps.app.permissions}
+  - wait: {until: focused, target: settings.apps.app.permissions}
+  - key: space
+  - wait: {until: idle}
+  - expect: {route: settings/privacy/app}
 - id: apps.app.permissions@opens-privacy-app
   title: 'Apps: settings.apps.app.permissions in state "opens-privacy-app"'
   covers: {settings.apps.app.permissions: [opens-privacy-app]}
@@ -132,7 +146,7 @@ stories:
   - wait: {until: idle}
   - expect: {route: settings/privacy/app}
 - id: apps.app.storage
-  title: 'Apps, settings.apps.app.storage: read the row: off, says ''Not available yet'', reason on hover and focus'
+  title: 'Apps, settings.apps.app.storage: read the row: off, says ''Not available yet'', reason on hover'
   covers: {settings.apps.app.storage: [loading, known, unknown]}
   tags: [not-available]
   steps:
@@ -160,7 +174,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: apps.update-automatically
-  title: 'Apps, settings.apps.update-automatically: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Apps, settings.apps.update-automatically: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.apps.update-automatically: [drawn]}
   tags: [later]
   steps:
@@ -176,7 +190,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: apps.updates-available
-  title: 'Apps, settings.apps.updates-available: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Apps, settings.apps.updates-available: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.apps.updates-available: [drawn]}
   tags: [later]
   steps:
@@ -192,7 +206,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: apps.open-files-with
-  title: 'Apps, settings.apps.open-files-with: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Apps, settings.apps.open-files-with: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.apps.open-files-with: [drawn]}
   tags: [later]
   steps:
@@ -208,7 +222,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: apps.app-catalog
-  title: 'Apps, settings.apps.app-catalog: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Apps, settings.apps.app-catalog: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.apps.app-catalog: [drawn]}
   tags: [later]
   steps:
@@ -224,7 +238,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: apps.remove-app
-  title: 'Apps, settings.apps.remove-app: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'Apps, settings.apps.remove-app: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.apps.remove-app: [drawn]}
   tags: [later]
   steps:

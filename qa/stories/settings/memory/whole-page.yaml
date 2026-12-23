@@ -11,10 +11,11 @@ stories:
   - window: {theme: light}
   - open: settings/memory
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.memory, theme: light, contrast: settings.memory}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.memory, theme: light}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.memory}
 - id: memory.x.dark
   title: 'Memory: whole page in dark'
   covers: {settings.memory: [dark]}
@@ -23,10 +24,11 @@ stories:
   - window: {theme: dark}
   - open: settings/memory
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.memory, theme: dark, contrast: settings.memory}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.memory, theme: dark}
   - scroll_through: settings.window
   - wait: {until: idle}
   - expect: {alive: true}
+  - expect: {contrast: settings.memory}
 - id: memory.x.narrow
   title: 'Memory: whole page in narrow'
   covers: {settings.memory: [narrow]}
@@ -64,19 +66,15 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: memory.x.reduced-motion
-  title: 'Memory: whole page in reduced-motion'
+  title: 'Memory: nothing moves by itself in reduced motion'
   covers: {settings.memory: [reduced-motion]}
   tags: [visual]
   steps:
   - window: {reduce_motion: true}
   - open: settings/memory
-  - wait: {until: idle}
   - expect: {still: true}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
 - id: memory.x.keyboard-only
-  title: 'Memory: every control reached and worked with the keyboard alone, in reading order, focus always visible, no trap'
+  title: 'Memory: every control reached and worked with the keyboard alone, in reading order, no trap'
   covers: {settings.memory: [keyboard-only]}
   tags: [a11y]
   steps:
@@ -86,7 +84,7 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true}
 - id: memory.x.screen-reader-names
-  title: 'Memory: every node with a role has a name; switches say on/off; disabled rows say why; alerts are announced'
+  title: 'Memory: every node with a role has a name; switches say on/off; disabled rows say why'
   covers: {settings.memory: [screen-reader-names]}
   tags: [a11y]
   steps:
@@ -99,7 +97,7 @@ stories:
   - open: settings/memory
   - expect: {lacks_words: [Sign up, Password, Session, fee]}
 - id: memory.x.engine-offline
-  title: 'Memory: engine not running: banner with "The engine is not running." and Open Engine; rows that need the engine are off, rows that do not still work; nothing crashes'
+  title: 'Memory: engine not running: banner with "The engine is not running." and Open Engine; the page asks the engine nothing'
   covers: {settings.memory: [engine-offline]}
   steps:
   - engine: stop

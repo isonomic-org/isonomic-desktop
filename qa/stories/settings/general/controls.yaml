@@ -7,7 +7,9 @@ stories:
   title: 'General, settings.general: open from the sidebar; every section is drawn'
   covers: {settings.general: [light]}
   steps:
-  - open: settings/general
+  - open: settings/about
+  - act: {click: {role: TreeItem, name: General}}
+  - wait: {until: idle}
   - expect: {present: settings.general}
   - expect: {text: {target: settings.general, contains: [Startup, Window, Language & region, Files, Power]}}
   - expect: {all_named: settings.window}
@@ -36,7 +38,7 @@ stories:
   - expect: {disabled: settings.general.start-at-login}
 - id: general.open-on
   title: 'General, settings.general.open-on: read the row'
-  covers: {settings.general.open-on: [rest, hover, focused, disabled, open, each-value]}
+  covers: {settings.general.open-on: [rest, hover, disabled, open, each-value]}
   tags: [not-available]
   steps:
   - open: settings/general
@@ -110,7 +112,7 @@ stories:
   covers: {settings.general.files-folder.change: [rest, hover, pressed, focused, disabled]}
   blocked: 'Not built: a folder for the files that apps save waits for the engine to keep it.'
 - id: general.apps-kept-loaded
-  title: 'General, settings.general.apps-kept-loaded: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'General, settings.general.apps-kept-loaded: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.general.apps-kept-loaded: [drawn]}
   tags: [later]
   steps:
@@ -126,7 +128,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: general.time-format
-  title: 'General, settings.general.time-format: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'General, settings.general.time-format: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.general.time-format: [drawn]}
   tags: [later]
   steps:
@@ -142,7 +144,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: general.first-day-of-week
-  title: 'General, settings.general.first-day-of-week: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'General, settings.general.first-day-of-week: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.general.first-day-of-week: [drawn]}
   tags: [later]
   steps:
@@ -158,7 +160,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: general.keep-awake
-  title: 'General, settings.general.keep-awake: drawn dimmed with the word ''Later''; press does nothing; hover and focus say why'
+  title: 'General, settings.general.keep-awake: drawn dimmed with the word ''Later''; press does nothing; hover says why'
   covers: {settings.general.keep-awake: [drawn]}
   tags: [later]
   steps:

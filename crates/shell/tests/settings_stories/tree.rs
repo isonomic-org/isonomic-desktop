@@ -172,13 +172,18 @@ impl Tree {
 
     /// Every run painted in the part of the window that `target` takes up.
     pub fn painted(&self, target: &Target) -> Vec<&Run> {
+        let words = target.text.as_deref().unwrap_or_default();
         let all = self.painted.iter().flatten();
-        let words = target.text.as_deref();
-        if target.id.is_none() && target.role.is_none() && target.name.is_none() {
-            let words = words.unwrap_or_default();
-            return all.filter(|run| run.text.contains(words)).collect();
+        let all = all.filter(|run| holds_words(&run.text, words));
+        let anywhere = target.id.is_none() && target.within.is_empty();
+        if anywhere && target.role.is_none() && target.name.is_none() {
+            return all.collect();
         }
-        let nodes = self.nodes(target);
+        let around = Target {
+            text: None,
+            ..target.clone()
+        };
+        let nodes = self.nodes(&around);
         let parts: Vec<[f64; 4]> = nodes.iter().map(|node| node.bounds).collect();
         // A dialog's node is as large as the window: its words are those
         // in front of its veil.
@@ -259,8 +264,21 @@ impl Tree {
     }
 }
 
+/// Whether `text` holds `words`, whole ones: "Mode" is not in "Models".
+fn holds_words(text: &str, words: &str) -> bool {
+    let joins = |c: Option<char>, own: Option<char>| {
+        c.is_some_and(char::is_alphanumeric) && own.is_some_and(char::is_alphanumeric)
+    };
+    words.is_empty()
+        || text.match_indices(words).any(|(at, _)| {
+            let (before, after) = (&text[..at], &text[at + words.len()..]);
+            !joins(before.chars().last(), words.chars().next())
+                && !joins(after.chars().next(), words.chars().last())
+        })
+}
+
 impl Node {
-    fn inside(&self, other: &Node) -> bool {
+    pub fn inside(&self, other: &Node) -> bool {
         self.path.starts_with(&format!("{}/", other.path))
     }
 

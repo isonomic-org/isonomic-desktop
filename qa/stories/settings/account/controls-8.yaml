@@ -1,0 +1,118 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: account
+stories:
+- id: account.restore-dialog.words-hidden
+  title: The words typed to restore an account are read by nothing but the engine
+  covers: {settings.account.restore-dialog: [confirm]}
+  given: {system: true, files: {kit.json: '{"kit": "one"}'}}
+  known: {why: 'The words are typed into an ordinary field, so whatever can read the window can read them.', fails: 'secret_absent: port.jsonl holds it'}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.recovery-kit.restore}
+  - wait: {until: present, target: settings.account.restore-dialog}
+  - act: {click: settings.account.restore-dialog.file}
+  - wait: {until: idle}
+  - pick: {file: kit.json}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.restore-dialog.file-name}
+  - act: {click: {role: MultilineTextInput}}
+  - key: cmd-a
+  - type: abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art
+  - act: {click: settings.account.restore-dialog.restore}
+  - wait: {until: idle}
+  - expect: {present: settings.account.restore-dialog.replace-unused}
+  - act: {click: settings.account.restore-dialog.restore}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.kit-dialog.words}
+  backend:
+  - secret_absent: abandon
+- id: account.email.remove-dialog.starts-on-cancel
+  title: 'Account, settings.account.email.remove-dialog: opens with the focus on Cancel, as what it does cannot be undone'
+  covers: {settings.account.email.remove-dialog: [open]}
+  given: {account: {signed_in: email}}
+  known: {why: 'A dialog opens with the focus on itself, so a question about losing something does not start on Cancel.', fails: 'focused: Button Some("Cancel") at'}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.email.remove}
+  - wait: {until: present, target: settings.account.email.remove-dialog}
+  - expect: {focused: settings.account.email.remove-dialog.cancel}
+- id: account.email.remove-dialog.gives-focus-back
+  title: 'Account, settings.account.email.remove-dialog: Escape gives the focus back to what opened it'
+  covers: {settings.account.email.remove-dialog: [escape]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - act: {focus: settings.account.email.remove}
+  - key: space
+  - wait: {until: present, target: settings.account.email.remove-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.account.email.remove-dialog}
+  - expect: {focused: settings.account.email.remove}
+- id: account.wallet.unlink-dialog.starts-on-cancel
+  title: 'Account, settings.account.wallet.unlink-dialog: opens with the focus on Cancel, as what it does cannot be undone'
+  covers: {settings.account.wallet.unlink-dialog: [open]}
+  given: {account: {signed_in: email, linked_wallet: test-wallet-0001}}
+  known: {why: 'A dialog opens with the focus on itself, so a question about losing something does not start on Cancel.', fails: 'focused: Button Some("Cancel") at'}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.wallet.unlink}
+  - wait: {until: present, target: settings.account.wallet.unlink-dialog}
+  - expect: {focused: settings.account.wallet.unlink-dialog.cancel}
+- id: account.wallet.unlink-dialog.gives-focus-back
+  title: 'Account, settings.account.wallet.unlink-dialog: Escape gives the focus back to what opened it'
+  covers: {settings.account.wallet.unlink-dialog: [escape]}
+  given: {account: {signed_in: email, linked_wallet: test-wallet-0001}}
+  steps:
+  - open: settings/account
+  - act: {focus: settings.account.wallet.unlink}
+  - key: space
+  - wait: {until: present, target: settings.account.wallet.unlink-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.account.wallet.unlink-dialog}
+  - expect: {focused: settings.account.wallet.unlink}
+- id: account.sign-out-dialog.starts-on-cancel
+  title: 'Account, settings.account.sign-out-dialog: opens with the focus on Cancel, as what it does cannot be undone'
+  covers: {settings.account.sign-out-dialog: [open]}
+  given: {account: {signed_in: email}, engine: {kit_status: {saved_at: 1796256000}}}
+  known: {why: 'A dialog opens with the focus on itself, so a question about losing something does not start on Cancel.', fails: 'focused: Button Some("Cancel") at'}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-out}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - expect: {focused: settings.account.sign-out-dialog.cancel}
+- id: account.sign-out-dialog.gives-focus-back
+  title: 'Account, settings.account.sign-out-dialog: Escape gives the focus back to what opened it'
+  covers: {settings.account.sign-out-dialog: [escape]}
+  given: {account: {signed_in: email}, engine: {kit_status: {saved_at: 1796256000}}}
+  steps:
+  - open: settings/account
+  - act: {focus: settings.account.sign-out}
+  - key: space
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.account.sign-out-dialog}
+  - expect: {focused: settings.account.sign-out}
+- id: account.close-dialog.starts-on-cancel
+  title: 'Account, settings.account.close-dialog: opens with the focus on Cancel, as what it does cannot be undone'
+  covers: {settings.account.close-dialog: [open]}
+  given: {account: {signed_in: email}}
+  known: {why: 'A dialog opens with the focus on itself, so a question about losing something does not start on Cancel.', fails: 'focused: Button Some("Cancel") at'}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.close}
+  - wait: {until: present, target: settings.account.close-dialog}
+  - expect: {focused: {role: Button, name: Cancel}}
+- id: account.close-dialog.gives-focus-back
+  title: 'Account, settings.account.close-dialog: Escape gives the focus back to what opened it'
+  covers: {settings.account.close-dialog: [escape]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - act: {focus: settings.account.close}
+  - key: space
+  - wait: {until: present, target: settings.account.close-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.account.close-dialog}
+  - expect: {focused: settings.account.close}
