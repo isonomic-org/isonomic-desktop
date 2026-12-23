@@ -37,10 +37,8 @@ stories:
   - window: {size: [900, 700]}
   - open: settings/backups
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.backups}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.backups, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.backups}}
 - id: backups.x.wide
   title: 'Backups: whole page in wide'
   covers: {settings.backups: [wide]}
@@ -49,10 +47,8 @@ stories:
   - window: {size: [1920, 1200]}
   - open: settings/backups
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.backups}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.backups, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.backups}}
 - id: backups.x.large-text
   title: 'Backups: whole page in large-text'
   covers: {settings.backups: [large-text]}
@@ -111,7 +107,7 @@ stories:
   backend:
   - engine_calls: none
 - id: backups.x.engine-too-old
-  title: 'Backups: engine reachable but lacks a call: the row says "This needs an engine update." and nothing spins for ever'
+  title: 'Backups: with an engine that lacks a call: the page says "Not available yet" and nothing spins for ever'
   covers: {settings.backups: [engine-too-old]}
   steps:
   - fake: {too_old: true}

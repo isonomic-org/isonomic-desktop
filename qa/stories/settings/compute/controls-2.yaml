@@ -3,6 +3,22 @@
 
 page: compute
 stories:
+- id: compute.flow.page-not-built
+  title: Compute has its three views, an empty flow and this device in the list, and pressing a model moves nothing
+  covers: {settings.compute: ['flow:three-views']}
+  steps:
+  - open: settings/compute
+  - expect: {present: [{role: Tab, name: Hardware}, {role: Tab, name: Flow}, {role: Tab, name: List}]}
+  - act: {click: settings.compute.chip.small}
+  - wait: {until: idle}
+  - act: {click: {role: Tab, name: Flow}}
+  - wait: {until: idle}
+  - expect: {present: settings.compute.flow}
+  - act: {click: {role: Tab, name: List}}
+  - wait: {until: idle}
+  - expect: {present: settings.compute.list.device}
+  backend:
+  - engine_calls: reads
 - id: compute.waiting-rows
   title: What waits on live figures is off on Hardware, each row with its reason
   covers: {settings.compute.gpu: [disabled], settings.compute.sandboxes: [disabled], settings.compute.inspector.gpu: [disabled], settings.compute.inspector.requests: [disabled]}

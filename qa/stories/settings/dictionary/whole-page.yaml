@@ -37,10 +37,8 @@ stories:
   - window: {size: [900, 700]}
   - open: settings/dictionary
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.dictionary}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.dictionary, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.dictionary}}
 - id: dictionary.x.wide
   title: 'Dictionary: whole page in wide'
   covers: {settings.dictionary: [wide]}
@@ -49,10 +47,8 @@ stories:
   - window: {size: [1920, 1200]}
   - open: settings/dictionary
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.dictionary}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.dictionary, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.dictionary}}
 - id: dictionary.x.large-text
   title: 'Dictionary: whole page in large-text'
   covers: {settings.dictionary: [large-text]}

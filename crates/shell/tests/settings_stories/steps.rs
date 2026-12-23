@@ -6,15 +6,16 @@
 //! rest speak for what is around the window: the engine, the account
 //! service, the system's file picker, time.
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
-use crate::engine::OPTIONAL;
-use crate::script::{Script, TOO_OLD};
+use crate::engine::{holds, OPTIONAL};
+use crate::script::{known, Script, TOO_OLD};
 use crate::story::only;
-use crate::tree::{Target, Tree};
+use crate::tree::{Node, Target, Tree, CONTROLS};
 use crate::world::World;
 use crate::{expect, looks};
 
@@ -71,6 +72,23 @@ pub const MAC_VERBS: &[&str] = &[
     "wait_relaunch",
 ];
 
+/// The one verb of `with`, beside the arguments in `extra`.
+fn verb<'a>(
+    with: &'a Value,
+    what: &str,
+    extra: &[&str],
+) -> Result<(&'a Map<String, Value>, &'a str, &'a Value), String> {
+    let map = with.as_object().ok_or(format!("{what} is a map"))?;
+    let verbs: Vec<_> = map
+        .iter()
+        .filter(|(key, _)| !extra.contains(&key.as_str()))
+        .collect();
+    match verbs[..] {
+        [(verb, target)] => Ok((map, verb, target)),
+        _ => Err(format!("{what} takes one verb, with {extra:?}: {with}")),
+    }
+}
+
 fn one<'a>(value: &'a Value, what: &str) -> Result<(&'a str, &'a Value), String> {
     let map = value
         .as_object()
@@ -114,7 +132,8 @@ impl Run {
                 only(with, "window", &known)?;
                 let mut call = with.clone();
                 call["call"] = json!("window");
-                self.world.call(call).map(drop)
+                self.world.call(call)?;
+                self.sized(&with["size"])
             }
             "wait" => self.wait(with),
             "expect" => expect::all(self, with),
@@ -140,6 +159,7 @@ impl Run {
     }
 
     fn open(&mut self, with: &Value) -> Result<(), String> {
+        only(with, "open", &["route", "of"])?;
         let route = with["route"].as_str().or(with.as_str());
         let route = route.ok_or("open names a route")?.to_string();
         self.world.go(&route, with["of"].as_str())?;
@@ -149,12 +169,8 @@ impl Run {
 
     /// `{click: target}` and the port's other actions, and `{drag, to}`.
     fn act(&mut self, with: &Value) -> Result<(), String> {
-        let map = with.as_object().ok_or("act names an action")?;
         let extra = ["to", "delta", "offset", "button"];
-        let (action, target) = map
-            .iter()
-            .find(|(key, _)| !extra.contains(&key.as_str()))
-            .ok_or("act names an action")?;
+        let (map, action, target) = verb(with, "act", &extra)?;
         let target = Target::parse(target)?;
         let mut call = json!({
             "call": "act",
@@ -249,6 +265,7 @@ impl Run {
             Some("start") => engine.connect(true)?,
             Some(other) => return Err(format!("the engine can't {other:?}")),
             None => {
+                holds(with)?;
                 for (key, value) in with.as_object().into_iter().flatten() {
                     engine.set(key, value.clone());
                 }
@@ -262,6 +279,7 @@ impl Run {
     /// What answers the call named `call`: the account service for
     /// `account.*`, the engine for the rest.
     fn script<T>(&self, call: &str, act: impl FnOnce(&Script) -> T) -> Result<T, String> {
+        known(call)?;
         if call.starts_with("account.") {
             let account = self.world.account.as_ref();
             Ok(act(&account
@@ -274,13 +292,8 @@ impl Run {
     }
 
     fn fake(&mut self, with: &Value) -> Result<(), String> {
-        let extra = ["with", "once", "to"];
-        let map = with.as_object().ok_or("fake says what to do")?;
-        let (verb, what) = map
-            .iter()
-            .find(|(key, _)| !extra.contains(&key.as_str()))
-            .ok_or("fake says what to do")?;
-        match verb.as_str() {
+        let (_, verb, what) = verb(with, "fake", &["with", "once", "to"])?;
+        match verb {
             "hold" => {
                 let call = words(what, "hold")?;
                 self.script(&call, |script| script.hold(&call))?;
@@ -341,25 +354,63 @@ impl Run {
         Ok(())
     }
 
-    /// Scroll `target` down until nothing more comes into view.
+    /// Whether the window is as large as it was told to be.
+    fn sized(&mut self, wanted: &Value) -> Result<(), String> {
+        if wanted.is_null() {
+            return Ok(());
+        }
+        let (width, height) = looks::size(self)?;
+        let has = json!([width, height]);
+        let same = |n: usize| wanted[n].as_f64() == has[n].as_f64();
+        (same(0) && same(1))
+            .then_some(())
+            .ok_or_else(|| format!("the window is {has}, not {wanted}"))
+    }
+
+    /// Scroll `with` from its top to its end. As `{in, expect}`, the checks
+    /// are made at every stop, and every control has to come into view.
     fn scroll_through(&mut self, with: &Value) -> Result<(), String> {
-        let target = Target::parse(with)?;
+        let checks = &with["expect"];
+        let target = match checks {
+            Value::Null => Target::parse(with)?,
+            _ => {
+                only(with, "scroll_through", &["in", "expect"])?;
+                Target::parse(&with["in"])?
+            }
+        };
+        let (_, height) = looks::size(self)?;
+        let far = (height / 2.).min(500.);
+        let mut seen = BTreeSet::new();
         let mut last = self.world.tree()?;
-        for _ in 0..40 {
-            let shown = last.nodes(&target);
-            let shown = shown.iter().find(|node| node.is("visible") == Some(true));
-            let path = &shown
-                .ok_or(format!("{} is not on show", target.words()))?
-                .path;
-            let at = json!({"path": path});
+        for stop in 0..100 {
+            let nodes = last.nodes(&target).into_iter();
+            let shown: Vec<_> = nodes.filter(|n| n.is("visible") == Some(true)).collect();
+            let first = shown
+                .first()
+                .ok_or(format!("{} is not on show", target.words()))?;
+            let at = json!({"path": first.path});
+            seen.extend(shown.iter().map(|node| node.path.clone()));
+            if !checks.is_null() {
+                expect::all(self, checks).map_err(|e| format!("stop {stop}: {e}"))?;
+            }
             self.world.call(json!({
-                "call": "act", "action": "scroll", "target": at, "delta": [0, -500],
+                "call": "act", "action": "scroll", "target": at, "delta": [0, -far],
             }))?;
             let now = self.world.tree()?;
-            if now == last {
-                return Ok(());
+            if now != last {
+                last = now;
+                continue;
             }
-            last = now;
+            let nodes = last.nodes(&target).into_iter();
+            let missed: Vec<_> = nodes
+                .filter(|node| CONTROLS.contains(&node.role.as_str()))
+                .filter(|node| !checks.is_null() && !seen.contains(&node.path))
+                .map(Node::words)
+                .collect();
+            return match missed.first() {
+                None => Ok(()),
+                Some(one) => Err(format!("{} never in view: {one}", missed.len())),
+            };
         }
         Err(format!("{} never ends", target.words()))
     }

@@ -9,7 +9,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use ui::{AnyWindowHandle, AsyncApp, HeadlessAppContext, TestAppContext};
+use ui::{AnyWindowHandle, App, AsyncApp, HeadlessAppContext, TestAppContext};
 
 use crate::paint::{self, Run};
 
@@ -57,6 +57,17 @@ impl Host {
                 .map_err(|e| e.to_string()),
             Kind::System(_) => Err("this story runs where frames are not read".into()),
         }
+    }
+
+    /// Tell the window that its size changed, as the system does: a window
+    /// that is not on a screen only keeps the size it was given.
+    pub fn resized(&mut self, window: AnyWindowHandle) -> Result<(), String> {
+        let told = |cx: &mut App| window.update(cx, |_, window, cx| window.bounds_changed(cx));
+        match &mut self.0 {
+            Kind::Painted(cx, _) => cx.update(told),
+            Kind::System(cx) => cx.update(told),
+        }
+        .map_err(|e| e.to_string())
     }
 
     pub fn park(&self) {

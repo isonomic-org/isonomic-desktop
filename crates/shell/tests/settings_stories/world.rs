@@ -390,6 +390,9 @@ impl World {
             .call(&request.to_string(), &mut cx)
             .now_or_never()
             .ok_or("the port did not answer at once")?;
+        if !request["size"].is_null() {
+            self.host.resized(open.window)?;
+        }
         self.settle();
         let answer: Value = serde_json::from_str(&answer).map_err(|e| e.to_string())?;
         if answer["ok"] == true {

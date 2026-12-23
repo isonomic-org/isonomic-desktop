@@ -26,6 +26,7 @@ use shell::settings::engine::{Answer, SettingsEngine};
 use tokio::sync::watch;
 
 use crate::script::{Script, TOO_OLD};
+use crate::story::only;
 
 /// The calls that only read: what a page may ask by being shown.
 pub const READS: &[&str] = &[
@@ -64,6 +65,33 @@ pub const OPTIONAL: &[&str] = &[
     "permissions.revoke",
 ];
 
+/// What a fixture says an engine holds.
+const HOLDS: &[&str] = &[
+    "added_state",
+    "aggregate",
+    "can_delete_all_data",
+    "connected",
+    "connections",
+    "identity",
+    "kit",
+    "kit_status",
+    "log",
+    "models",
+    "permissions",
+    "profile",
+    "providers",
+    "services",
+    "sign_in_url",
+    "tools",
+    "version",
+    "words",
+];
+
+/// Refuse anything in `has` that an engine does not hold.
+pub fn holds(has: &Value) -> Result<(), String> {
+    only(has, "engine", HOLDS)
+}
+
 type Events = mpsc::UnboundedSender<Result<DownloadProgress, String>>;
 
 pub struct Engine {
@@ -82,6 +110,7 @@ fn read<T: DeserializeOwned>(value: &Value, what: &str) -> Result<T, String> {
 impl Engine {
     /// An engine holding `has`, reachable unless it says `connected: false`.
     pub fn new(has: Value) -> Result<Arc<Self>, String> {
+        holds(&has)?;
         let engine = Self {
             script: Script::default(),
             has: Arc::new(Mutex::new(has)),

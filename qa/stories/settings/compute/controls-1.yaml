@@ -250,6 +250,7 @@ stories:
   - open: settings/compute
   - expect: {text: {target: settings.compute, contains: [Inspector, '1, this one']}}
   - expect: {text: {target: settings.compute.inspector.memory, contains: 16.0 GB · 9.0 GB free}}
+  - expect: {text: {target: settings.compute.inspector.disk, not_empty: true}}
   - act: {click: settings.compute.chip.small}
   - wait: {until: idle}
   - expect: {text: {target: settings.compute.inspector, contains: Small model}}
@@ -334,6 +335,7 @@ stories:
 - id: compute.list-settings-rows
   title: 'Compute, settings.compute.list-settings-rows: off, says "Later"; pressing it does nothing'
   covers: {settings.compute.keep-free: [drawn], settings.compute.share-models: [drawn], settings.compute.battery: [drawn], settings.compute.host-sandboxes: [drawn]}
+  tags: [later]
   steps:
   - open: settings/compute/list
   - expect: {present: settings.compute.keep-free, disabled: settings.compute.keep-free}
@@ -359,26 +361,11 @@ stories:
   - open: settings/compute
   - expect: {text: {target: settings.compute, contains: Add another of your devices to pool their compute.}}
 - id: compute.moving-a-model
-  title: 'Compute, settings.compute.moving-a-model: off; pressing it does nothing'
+  title: 'Compute: moving a model and switching to another are off while a model is picked'
   covers: {settings.compute.inspector.move-to: [disabled]}
+  tags: [not-available]
   steps:
   - open: settings/compute
   - act: {click: settings.compute.chip.small}
   - wait: {until: idle}
   - expect: {disabled: [settings.compute.inspector.move-to, settings.compute.inspector.switch-model]}
-- id: compute.flow.page-not-built
-  title: Compute has its three views, an empty flow and this device in the list, and pressing a model moves nothing
-  covers: {settings.compute: ['flow:three-views']}
-  steps:
-  - open: settings/compute
-  - expect: {present: [{role: Tab, name: Hardware}, {role: Tab, name: Flow}, {role: Tab, name: List}]}
-  - act: {click: settings.compute.chip.small}
-  - wait: {until: idle}
-  - act: {click: {role: Tab, name: Flow}}
-  - wait: {until: idle}
-  - expect: {present: settings.compute.flow}
-  - act: {click: {role: Tab, name: List}}
-  - wait: {until: idle}
-  - expect: {present: settings.compute.list.device}
-  backend:
-  - engine_calls: reads

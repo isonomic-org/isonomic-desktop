@@ -13,6 +13,56 @@ use futures::channel::oneshot;
 use serde_json::Value;
 use shell::settings::engine::{Answer, NEEDS_UPDATE};
 
+/// Every call the stand-ins answer. A story that names another one would
+/// wait for, refuse or count a call that never comes.
+const CALLS: &[&str] = &[
+    "account.close",
+    "account.device_remove",
+    "account.devices",
+    "account.email_begin",
+    "account.email_remove",
+    "account.email_verify",
+    "account.export",
+    "account.get",
+    "account.sign_out",
+    "account.wallet_begin",
+    "account.wallet_status",
+    "account.wallet_unlink",
+    "connections.add",
+    "connections.list",
+    "connections.remove",
+    "connections.sign_in",
+    "connections.tools",
+    "identity.get",
+    "identity.kit_export",
+    "identity.kit_restore",
+    "identity.kit_saved",
+    "identity.kit_status",
+    "models.catalogue",
+    "models.download",
+    "models.download_cancel",
+    "models.provider_add",
+    "models.provider_remove",
+    "models.providers",
+    "models.remove",
+    "permissions.grant",
+    "permissions.list",
+    "permissions.revoke",
+    "system.delete_all_data",
+    "system.logs",
+    "system.profile",
+    "system.retry",
+    "system.shutdown",
+];
+
+/// Whether `name` is a call at all.
+pub fn known(name: &str) -> Result<(), String> {
+    CALLS
+        .contains(&name)
+        .then_some(())
+        .ok_or_else(|| format!("there is no call {name:?}"))
+}
+
 /// One call as it was made.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Call {
@@ -90,6 +140,7 @@ impl Script {
         with: Value,
         act: impl FnOnce() -> Result<T, String> + Send + 'static,
     ) -> Answer<T> {
+        known(name).expect("it is listed");
         let mut state = self.state.lock().unwrap();
         state.calls.push(Call {
             name: name.to_string(),

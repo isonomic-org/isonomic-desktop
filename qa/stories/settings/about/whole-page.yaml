@@ -38,10 +38,8 @@ stories:
   - window: {size: [900, 700]}
   - open: settings/about
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.about}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.about, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.about}}
 - id: about.x.wide
   title: 'About: whole page in wide'
   covers: {settings.about: [wide]}
@@ -50,10 +48,8 @@ stories:
   - window: {size: [1920, 1200]}
   - open: settings/about
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.about}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.about, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.about}}
 - id: about.x.large-text
   title: 'About: whole page in large-text'
   covers: {settings.about: [large-text]}

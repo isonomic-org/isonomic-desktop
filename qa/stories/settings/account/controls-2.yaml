@@ -302,7 +302,7 @@ stories:
   - wait: {until: idle}
   - wait: {until: present, target: settings.account.close-dialog}
 - id: account.settings.models.default-chat.why
-  title: 'Account, settings.account.settings.models.default-chat.why: read only: what it says'
+  title: 'Account: the reason that making a new kit is off shows on hover'
   covers: {'settings.account.{row}.why': [known]}
   steps:
   - open: settings/account

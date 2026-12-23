@@ -216,6 +216,7 @@ stories:
 - id: models.installed.local-3-2.default-for
   title: 'Models, settings.models.installed.local-3-2.default-for: off; pressing it does nothing'
   covers: {'settings.models.installed.{model}.default-for': [disabled]}
+  tags: [not-available]
   steps:
   - open: settings/models/installed
   - expect: {disabled: settings.models.installed.small.default-for}

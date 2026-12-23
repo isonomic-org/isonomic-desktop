@@ -286,7 +286,8 @@ fn over(a: &[f64; 4], b: &[f64; 4]) -> bool {
         && b[1] + b[3] > a[1] + apart
 }
 
-fn size(run: &mut steps::Run) -> Result<(f64, f64), String> {
+/// How large the window is inside.
+pub fn size(run: &mut steps::Run) -> Result<(f64, f64), String> {
     let window = run.world.call(json!({"call": "window"}))?;
     let content = &window["content"];
     Ok((

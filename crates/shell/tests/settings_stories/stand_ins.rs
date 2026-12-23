@@ -18,6 +18,7 @@ use shell::settings::account_port::{
 use shell::settings::engine::Answer;
 
 use crate::script::Script;
+use crate::story::only;
 
 /// The account service: the window's own scripted one, with calls that a
 /// story can hold or refuse.
@@ -55,6 +56,8 @@ impl Account {
     /// wallet gives), `computers`, and `linked_wallet` for an email account
     /// that a wallet also signs in to.
     pub fn new(has: &Value) -> Result<Arc<Self>, String> {
+        let known = ["signed_in", "chain", "wallet", "computers", "linked_wallet"];
+        only(has, "account", &known)?;
         let stands = chain(has["chain"].as_str().unwrap_or("not-on-the-chain-yet"))?;
         let inner = match has["signed_in"].as_str() {
             Some("email") => Scripted::signed_in_with(AccountKind::Device, stands),

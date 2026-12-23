@@ -61,6 +61,7 @@ A target is an id, or a map of `role`, `name`, `text` and `within`. `text` is wh
 | `pass` | lets seconds go by |
 | `restart` | closes the window and opens it on the same settings |
 | `tab_through`, `scroll_through` | goes through all of a page |
+| `scroll_through: {in, expect}` | the same, with the checks made at every stop; every control has to come into view |
 
 ## A story that does not hold
 

@@ -194,6 +194,7 @@ stories:
 - id: models.providers.acme.test
   title: 'Models, settings.models.providers.acme.test: off; pressing it does nothing'
   covers: {'settings.models.providers.{provider}.test': [disabled]}
+  tags: [not-available]
   steps:
   - open: settings/models/providers
   - expect: {disabled: settings.models.providers.lab.test}

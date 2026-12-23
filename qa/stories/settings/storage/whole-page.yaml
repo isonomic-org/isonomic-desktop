@@ -37,10 +37,8 @@ stories:
   - window: {size: [900, 700]}
   - open: settings/storage
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.storage}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.storage, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.storage}}
 - id: storage.x.wide
   title: 'Capsule & storage: whole page in wide'
   covers: {settings.storage: [wide]}
@@ -49,10 +47,8 @@ stories:
   - window: {size: [1920, 1200]}
   - open: settings/storage
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.storage}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.storage, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.storage}}
 - id: storage.x.large-text
   title: 'Capsule & storage: whole page in large-text'
   covers: {settings.storage: [large-text]}
@@ -147,7 +143,8 @@ stories:
   - window: {size: [900, 700]}
   - open: settings/storage/unused-models
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: resizable-panel-1, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}}
 - id: storage.x.sub-unused-models.wide
   title: 'Capsule & storage: sub-page storage/unused-models in wide'
   covers: {settings.storage: [sub-unused-models.wide]}
@@ -156,7 +153,8 @@ stories:
   - window: {size: [1920, 1200]}
   - open: settings/storage/unused-models
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: resizable-panel-1, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}}
 - id: storage.x.sub-unused-models.large-text
   title: 'Capsule & storage: sub-page storage/unused-models in large-text'
   covers: {settings.storage: [sub-unused-models.large-text]}

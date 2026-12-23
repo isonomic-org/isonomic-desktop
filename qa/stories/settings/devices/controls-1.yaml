@@ -241,7 +241,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: devices.settings.models.default-chat.why
-  title: 'Devices & sync, settings.devices.settings.models.default-chat.why: read only: what it says'
+  title: 'Devices & sync: the reason that adding a device is off shows on hover'
   covers: {'settings.devices.{row}.why': [known]}
   steps:
   - open: settings/devices

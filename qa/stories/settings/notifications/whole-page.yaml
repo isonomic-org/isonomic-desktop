@@ -37,10 +37,8 @@ stories:
   - window: {size: [900, 700]}
   - open: settings/notifications
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.notifications}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.notifications, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.notifications}}
 - id: notifications.x.wide
   title: 'Notifications: whole page in wide'
   covers: {settings.notifications: [wide]}
@@ -49,10 +47,8 @@ stories:
   - window: {size: [1920, 1200]}
   - open: settings/notifications
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.notifications}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.notifications, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.notifications}}
 - id: notifications.x.large-text
   title: 'Notifications: whole page in large-text'
   covers: {settings.notifications: [large-text]}

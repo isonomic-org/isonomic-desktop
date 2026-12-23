@@ -37,10 +37,8 @@ stories:
   - window: {size: [900, 700]}
   - open: settings/apps
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.apps}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.apps, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.apps}}
 - id: apps.x.wide
   title: 'Apps: whole page in wide'
   covers: {settings.apps: [wide]}
@@ -49,10 +47,8 @@ stories:
   - window: {size: [1920, 1200]}
   - open: settings/apps
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.apps}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.apps, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.apps}}
 - id: apps.x.large-text
   title: 'Apps: whole page in large-text'
   covers: {settings.apps: [large-text]}
@@ -124,7 +120,8 @@ stories:
   - window: {size: [900, 700]}
   - open: {route: settings/apps/app, of: com.isonomic.chat}
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: resizable-panel-1, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}}
 - id: apps.x.sub-app.wide
   title: 'Apps: sub-page apps/app in wide'
   covers: {settings.apps: [sub-app.wide]}
@@ -133,7 +130,8 @@ stories:
   - window: {size: [1920, 1200]}
   - open: {route: settings/apps/app, of: com.isonomic.chat}
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: resizable-panel-1, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}}
 - id: apps.x.sub-app.large-text
   title: 'Apps: sub-page apps/app in large-text'
   covers: {settings.apps: [sub-app.large-text]}

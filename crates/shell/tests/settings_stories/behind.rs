@@ -11,7 +11,7 @@ use std::sync::atomic::Ordering;
 use serde_json::Value;
 
 use crate::engine::READS;
-use crate::script::Call;
+use crate::script::{known, Call};
 use crate::steps::Run;
 use crate::story::only;
 
@@ -89,6 +89,7 @@ pub fn check(run: &mut Run, check: &str, with: &Value) -> Result<(), String> {
         "call" => {
             only(with, "call", &["name", "with", "times", "least"])?;
             let name = with["name"].as_str().ok_or("call has a `name`")?;
+            known(name)?;
             let made = calls(run);
             let found: Vec<&Call> = made
                 .iter()
@@ -121,7 +122,8 @@ pub fn check(run: &mut Run, check: &str, with: &Value) -> Result<(), String> {
         "store_lacks" => {
             let kept = run.world.store.values();
             let fields = with.as_array().ok_or("store_lacks lists fields")?;
-            for field in fields.iter().filter_map(Value::as_str) {
+            for field in fields {
+                let field = field.as_str().ok_or("store_lacks lists fields")?;
                 let value = &kept[field];
                 ok(value.is_null(), format!("{field} is kept as {value}"))?;
             }

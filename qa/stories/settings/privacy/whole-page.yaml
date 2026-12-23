@@ -33,14 +33,13 @@ stories:
   title: 'Privacy & permissions: whole page in narrow'
   covers: {settings.privacy: [narrow]}
   tags: [visual]
+  known: {why: The choices for problem reports run past the side of a small window., fails: 'inside_the_window: 1: Tab Some("Never send")'}
   steps:
   - window: {size: [900, 700]}
   - open: settings/privacy
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.privacy}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.privacy, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.privacy}}
 - id: privacy.x.wide
   title: 'Privacy & permissions: whole page in wide'
   covers: {settings.privacy: [wide]}
@@ -49,10 +48,8 @@ stories:
   - window: {size: [1920, 1200]}
   - open: settings/privacy
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.privacy}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.privacy, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.privacy}}
 - id: privacy.x.large-text
   title: 'Privacy & permissions: whole page in large-text'
   covers: {settings.privacy: [large-text]}
@@ -154,7 +151,8 @@ stories:
   - window: {size: [900, 700]}
   - open: {route: settings/privacy/app, of: com.isonomic.chat}
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: resizable-panel-1, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}}
 - id: privacy.x.sub-app.wide
   title: 'Privacy & permissions: sub-page privacy/app in wide'
   covers: {settings.privacy: [sub-app.wide]}
@@ -163,7 +161,8 @@ stories:
   - window: {size: [1920, 1200]}
   - open: {route: settings/privacy/app, of: com.isonomic.chat}
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: resizable-panel-1, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}}
 - id: privacy.x.sub-app.large-text
   title: 'Privacy & permissions: sub-page privacy/app in large-text'
   covers: {settings.privacy: [sub-app.large-text]}
@@ -219,7 +218,8 @@ stories:
   - window: {size: [900, 700]}
   - open: settings/privacy/reports
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: resizable-panel-1, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}}
 - id: privacy.x.sub-reports.wide
   title: 'Privacy & permissions: sub-page privacy/reports in wide'
   covers: {settings.privacy: [sub-reports.wide]}
@@ -228,7 +228,8 @@ stories:
   - window: {size: [1920, 1200]}
   - open: settings/privacy/reports
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: resizable-panel-1, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}}
 - id: privacy.x.sub-reports.large-text
   title: 'Privacy & permissions: sub-page privacy/reports in large-text'
   covers: {settings.privacy: [sub-reports.large-text]}
@@ -284,7 +285,8 @@ stories:
   - window: {size: [900, 700]}
   - open: settings/privacy/analytics-sent
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: resizable-panel-1, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}}
 - id: privacy.x.sub-analytics-sent.wide
   title: 'Privacy & permissions: sub-page privacy/analytics-sent in wide'
   covers: {settings.privacy: [sub-analytics-sent.wide]}
@@ -293,7 +295,8 @@ stories:
   - window: {size: [1920, 1200]}
   - open: settings/privacy/analytics-sent
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: resizable-panel-1, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}}
 - id: privacy.x.sub-analytics-sent.large-text
   title: 'Privacy & permissions: sub-page privacy/analytics-sent in large-text'
   covers: {settings.privacy: [sub-analytics-sent.large-text]}

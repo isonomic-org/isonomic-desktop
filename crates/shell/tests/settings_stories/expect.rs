@@ -7,6 +7,7 @@
 use serde_json::{json, Value};
 
 use crate::steps::Run;
+use crate::story::only;
 use crate::tree::{Node, Target, Tree, CONTROLS};
 use crate::{behind, looks};
 
@@ -98,7 +99,10 @@ fn one(run: &mut Run, check: &str, with: &Value) -> Result<(), String> {
                 target.remove("least");
             }
             let found = match target["starts"].as_str() {
-                Some(starts) => rows(&tree, starts).len(),
+                Some(starts) => {
+                    only(with, "count of `starts`", &["starts", "is", "least"])?;
+                    rows(&tree, starts).len()
+                }
                 None => {
                     let target = Target::parse(&target)?;
                     let painted = target
@@ -138,6 +142,19 @@ fn one(run: &mut Run, check: &str, with: &Value) -> Result<(), String> {
     }
 }
 
+/// The words, or the list of them, that `with` has under `key`.
+fn words<'a>(with: &'a Value, key: &str) -> Result<Vec<&'a str>, String> {
+    let list = match &with[key] {
+        Value::Null => return Ok(Vec::new()),
+        Value::Array(list) if !list.is_empty() => list.as_slice(),
+        one => std::slice::from_ref(one),
+    };
+    list.iter()
+        .map(|one| one.as_str().filter(|one| !one.is_empty()))
+        .collect::<Option<_>>()
+        .ok_or_else(|| format!("`{key}` is words, or a list of them: {}", with[key]))
+}
+
 /// `{target, contains | equals | lacks | not_empty}`.
 fn text(tree: &Tree, with: &Value) -> Result<(), String> {
     let target = Target::parse(&with["target"])?;
@@ -146,13 +163,13 @@ fn text(tree: &Tree, with: &Value) -> Result<(), String> {
     }
     let said = tree.said(&target);
     let mut checked = false;
-    for wanted in each(&with["contains"]).iter().filter_map(Value::as_str) {
+    for wanted in words(with, "contains")? {
         checked = true;
         if !said.contains(wanted) {
             return Err(format!("{} says {said:?}, not {wanted:?}", target.words()));
         }
     }
-    for barred in each(&with["lacks"]).iter().filter_map(Value::as_str) {
+    for barred in words(with, "lacks")? {
         checked = true;
         if said.contains(barred) {
             return Err(format!("{} says {barred:?}: {said:?}", target.words()));

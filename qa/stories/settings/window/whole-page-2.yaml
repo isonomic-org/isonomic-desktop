@@ -402,66 +402,50 @@ stories:
   - wait: {until: idle}
   - expect: {present: {role: TreeItem, name: About & updates}}
 - id: window.x.min-size
-  title: 'Settings window: at the smallest size every page scrolls, no control lies over another or outside the window, and the search can still be used'
+  title: 'Settings window: at the smallest size every page and the sidebar scroll to their end, no control lies over another or outside the window, and the search can still be used'
   covers: {settings.window: [min-size]}
+  known: {why: The choices for problem reports on Privacy run past the side of a small window., fails: 'stop 1: inside_the_window: 2: Tab Some("Send automatically")'}
   steps:
   - window: {size: [800, 600]}
   - open: settings/general
-  - expect: {no_overlap: settings.window, inside_the_window: true}
-  - scroll_through: settings.window
-  - open: settings/appearance
-  - expect: {no_overlap: settings.window, inside_the_window: true}
-  - scroll_through: settings.window
-  - open: settings/keyboard-shortcuts
-  - expect: {no_overlap: settings.window, inside_the_window: true}
-  - scroll_through: settings.window
-  - open: settings/notifications
-  - expect: {no_overlap: settings.window, inside_the_window: true}
-  - scroll_through: settings.window
-  - open: settings/account
-  - expect: {no_overlap: settings.window, inside_the_window: true}
-  - scroll_through: settings.window
-  - open: settings/devices
-  - expect: {no_overlap: settings.window, inside_the_window: true}
-  - scroll_through: settings.window
-  - open: settings/models
-  - expect: {no_overlap: settings.window, inside_the_window: true}
-  - scroll_through: settings.window
-  - open: settings/compute
-  - expect: {no_overlap: settings.window, inside_the_window: true}
-  - scroll_through: settings.window
-  - open: settings/connectors
-  - expect: {no_overlap: settings.window, inside_the_window: true}
-  - scroll_through: settings.window
-  - open: settings/memory
-  - expect: {no_overlap: settings.window, inside_the_window: true}
-  - scroll_through: settings.window
-  - open: settings/skills
-  - expect: {no_overlap: settings.window, inside_the_window: true}
-  - scroll_through: settings.window
-  - open: settings/dictionary
-  - expect: {no_overlap: settings.window, inside_the_window: true}
-  - scroll_through: settings.window
-  - open: settings/apps
-  - expect: {no_overlap: settings.window, inside_the_window: true}
-  - scroll_through: settings.window
-  - open: settings/privacy
-  - expect: {no_overlap: settings.window, inside_the_window: true}
-  - scroll_through: settings.window
-  - open: settings/storage
-  - expect: {no_overlap: settings.window, inside_the_window: true}
-  - scroll_through: settings.window
-  - open: settings/backups
-  - expect: {no_overlap: settings.window, inside_the_window: true}
-  - scroll_through: settings.window
-  - open: settings/engine
-  - expect: {no_overlap: settings.window, inside_the_window: true}
-  - scroll_through: settings.window
-  - open: settings/advanced
-  - expect: {no_overlap: settings.window, inside_the_window: true}
-  - scroll_through: settings.window
-  - open: settings/about
-  - expect: {no_overlap: settings.window, inside_the_window: true}
-  - scroll_through: settings.window
+  - scroll_through: {in: settings-sidebar, expect: {no_overlap: settings.window, inside_the_window: true}}
   - act: {click: {role: TextInput, name: Search...}}
   - wait: {until: focused, target: {role: TextInput, name: Search...}}
+  - open: settings/general
+  - scroll_through: {in: settings.general, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/appearance
+  - scroll_through: {in: settings.appearance, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/keyboard-shortcuts
+  - scroll_through: {in: settings.keyboard-shortcuts, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/notifications
+  - scroll_through: {in: settings.notifications, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/account
+  - scroll_through: {in: settings.account, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/devices
+  - scroll_through: {in: settings.devices, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/models
+  - scroll_through: {in: settings.models, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/compute
+  - scroll_through: {in: settings.compute, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/connectors
+  - scroll_through: {in: settings.connectors, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/memory
+  - scroll_through: {in: settings.memory, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/skills
+  - scroll_through: {in: settings.skills, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/dictionary
+  - scroll_through: {in: settings.dictionary, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/apps
+  - scroll_through: {in: settings.apps, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/storage
+  - scroll_through: {in: settings.storage, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/backups
+  - scroll_through: {in: settings.backups, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/engine
+  - scroll_through: {in: settings.engine, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/advanced
+  - scroll_through: {in: settings.advanced, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/about
+  - scroll_through: {in: settings.about, expect: {no_overlap: settings.window, inside_the_window: true}}
+  - open: settings/privacy
+  - scroll_through: {in: settings.privacy, expect: {no_overlap: settings.window, inside_the_window: true}}

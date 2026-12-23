@@ -37,10 +37,8 @@ stories:
   - window: {size: [900, 700]}
   - open: settings/skills
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.skills}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.skills, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.skills}}
 - id: skills.x.wide
   title: 'Skills: whole page in wide'
   covers: {settings.skills: [wide]}
@@ -49,10 +47,8 @@ stories:
   - window: {size: [1920, 1200]}
   - open: settings/skills
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.skills}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.skills, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.skills}}
 - id: skills.x.large-text
   title: 'Skills: whole page in large-text'
   covers: {settings.skills: [large-text]}
@@ -111,7 +107,7 @@ stories:
   backend:
   - engine_calls: none
 - id: skills.x.engine-too-old
-  title: 'Skills: engine reachable but lacks a call: the row says "This needs an engine update." and nothing spins for ever'
+  title: 'Skills: with an engine that lacks a call: the page says "Not available yet" and nothing spins for ever'
   covers: {settings.skills: [engine-too-old]}
   steps:
   - fake: {too_old: true}

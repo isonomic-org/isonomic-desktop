@@ -37,10 +37,8 @@ stories:
   - window: {size: [900, 700]}
   - open: settings/memory
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.memory}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.memory, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.memory}}
 - id: memory.x.wide
   title: 'Memory: whole page in wide'
   covers: {settings.memory: [wide]}
@@ -49,10 +47,8 @@ stories:
   - window: {size: [1920, 1200]}
   - open: settings/memory
   - wait: {until: idle}
-  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.memory}
-  - scroll_through: settings.window
-  - wait: {until: idle}
-  - expect: {alive: true}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.memory, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.memory}}
 - id: memory.x.large-text
   title: 'Memory: whole page in large-text'
   covers: {settings.memory: [large-text]}
@@ -111,7 +107,7 @@ stories:
   backend:
   - engine_calls: none
 - id: memory.x.engine-too-old
-  title: 'Memory: engine reachable but lacks a call: the row says "This needs an engine update." and nothing spins for ever'
+  title: 'Memory: with an engine that lacks a call: the page says "Not available yet" and nothing spins for ever'
   covers: {settings.memory: [engine-too-old]}
   steps:
   - fake: {too_old: true}
