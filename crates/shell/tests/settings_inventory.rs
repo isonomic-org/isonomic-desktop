@@ -125,6 +125,7 @@ fn every_id_settings_builds_is_in_the_inventory() {
     let mut built = vec![
         ("AREA", ids::AREA.to_string()),
         ("WINDOW", ids::WINDOW.to_string()),
+        ("SAVE_FAILED", ids::SAVE_FAILED.to_string()),
     ];
     for page in nav::pages() {
         built.push(("page", ids::page(page.key).to_string()));
@@ -309,6 +310,12 @@ fn every_built_id_is_drawn_and_every_drawn_id_is_listed(cx: &mut TestAppContext)
     let mut drawn = drawn(cx, window, &view);
     let (window, view) = open(cx, None);
     drawn.extend(self::drawn(cx, window, &view));
+    // A change that could not be saved.
+    view.update(cx, |view, cx| {
+        view.model()
+            .update(cx, |model, cx| model.write_failed(None, "full".into(), cx))
+    });
+    drawn.extend(drawn_now(cx, window));
     // Models and Connectors with their lists filled, empty, and from an
     // engine too old to answer; and one connection's sub-page.
     let (_kept, live) = fake::connected();
