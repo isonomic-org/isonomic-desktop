@@ -117,7 +117,6 @@ stories:
 - id: dictionary.flow.enter-saves
   title: 'Type a word and press Enter: the word is kept, as Save keeps it'
   covers: {settings.dictionary.entry-dialog.save: [focused]}
-  known: {why: 'Enter closes a dialog without doing what its button says, and what was typed is lost.', fails: 'present: {"text":"Kept"} is not on show'}
   steps:
   - open: settings/dictionary
   - act: {click: settings.dictionary.add}

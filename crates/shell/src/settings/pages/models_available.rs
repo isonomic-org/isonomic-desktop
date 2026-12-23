@@ -14,7 +14,6 @@ use ui::component::setting::{SettingField, SettingItem};
 use ui::component::{Disableable as _, Sizable as _};
 use ui::extra::common::Tone;
 use ui::extra::explained_tooltip::ExplainedTooltip;
-use ui::extra::status_badge::StatusBadge;
 use ui::{IntoElement, ParentElement as _, SharedString, Styled as _};
 
 use super::super::{ids, states};
@@ -38,15 +37,22 @@ pub fn items(inputs: &PageInputs) -> Vec<SettingItem> {
     let mut items = vec![search(inputs), filter(inputs)];
     let models = inputs.models.available().unwrap_or_default();
     if models.is_empty() {
+        let narrowed = !inputs.models.search.trim().is_empty() || !inputs.models.tag.is_empty();
+        let (title, body) = if narrowed {
+            (
+                "No models found",
+                "Try other words, or show every kind of model.",
+            )
+        } else {
+            (
+                "Nothing to download",
+                "Every model in the list is already installed.",
+            )
+        };
         items.push(SettingItem::render(move |_, _, _| {
             states::findable(
                 id.clone(),
-                states::empty(
-                    ids::part(&id, "empty"),
-                    "Nothing to download",
-                    "Every model that matches is already installed.",
-                    None,
-                ),
+                states::empty(ids::part(&id, "empty"), title, body, None),
             )
         }));
     }
@@ -106,14 +112,14 @@ fn filter(inputs: &PageInputs) -> SettingItem {
 
 /// Recommended or not for this computer, with the engine's reason on
 /// hover.
-fn fit(entry: &CatalogueEntry) -> impl IntoElement {
+fn fit(entry: &CatalogueEntry, cx: &ui::App) -> impl IntoElement {
     let model = &entry.detail.info.id;
     let (word, tone) = if entry.fits {
         ("Recommended", Tone::Success)
     } else {
         ("Not recommended", Tone::Warning)
     };
-    let badge = StatusBadge::new("fit", word).tone(tone);
+    let badge = states::badge("fit", word, tone, cx);
     let tooltip = ExplainedTooltip::new("fit-why", badge, word);
     let tooltip = match entry.fit_reason.clone() {
         Some(reason) => tooltip.body(reason),
@@ -130,7 +136,7 @@ fn row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> SettingItem 
     let usable = !inputs.offline;
     let (view, data) = (inputs.view.clone(), inputs.models.clone());
     let shown = entry.clone();
-    let field = SettingField::render(move |_, _, _| {
+    let field = SettingField::render(move |_, _, cx| {
         let action = if following {
             downloading(&model, &data, view.clone()).into_any_element()
         } else {
@@ -154,7 +160,7 @@ fn row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> SettingItem 
         let row = h_flex()
             .gap_2()
             .items_center()
-            .child(fit(&shown))
+            .child(fit(&shown, cx))
             .child(action);
         let row = states::findable(row_id("available", &model, ""), row);
         if first {

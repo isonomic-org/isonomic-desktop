@@ -21,7 +21,6 @@ use ui::component::description_list::DescriptionList;
 use ui::component::setting::{SettingField, SettingItem};
 use ui::component::{Disableable as _, Sizable as _};
 use ui::extra::common::Tone;
-use ui::extra::status_badge::StatusBadge;
 use ui::{
     div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Styled as _,
     TestSupportExt as _,
@@ -178,8 +177,8 @@ fn service_row(first: bool, status: &ServiceStatus, inputs: &PageInputs) -> Sett
         .filter(|(failed, _)| *failed == service)
         .map(|(_, why)| why.clone());
     let (view, engine) = (inputs.view.clone(), inputs.engine.clone());
-    let field = SettingField::render(move |_, _, _| {
-        let badge = StatusBadge::new(service_id(&service, "state"), word).tone(tone);
+    let field = SettingField::render(move |_, _, cx| {
+        let badge = states::badge(service_id(&service, "state"), word, tone, cx);
         let retry = degraded.then(|| {
             let (view, service) = (view.clone(), service.clone());
             Button::new(service_id(&service, "retry"))

@@ -7,7 +7,6 @@ stories:
   title: 'Connectors: whole page in light'
   covers: {settings.connectors: [light]}
   tags: [visual]
-  known: {why: Some words are fainter on the light theme than 4.5 to 1., fails: 'contrast: 3: "Connected" at 4.1; "Needs sign-in" at 3.8; "Failed" at 4.4'}
   steps:
   - window: {theme: light}
   - open: settings/connectors
@@ -129,7 +128,6 @@ stories:
   title: 'Connectors: sub-page connectors/connection in light'
   covers: {settings.connectors: [sub-connection.light]}
   tags: [visual]
-  known: {why: Some words are fainter on the light theme than 4.5 to 1., fails: 'contrast: 1: "Connected" at 4.1'}
   steps:
   - window: {theme: light}
   - open: {route: settings/connectors/connection, of: tracker}

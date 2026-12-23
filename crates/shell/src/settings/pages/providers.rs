@@ -16,8 +16,6 @@ use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::setting::{SettingField, SettingItem};
 use ui::component::{Disableable as _, Sizable as _};
 use ui::extra::common::Tone;
-use ui::extra::explained_tooltip::ExplainedTooltip;
-use ui::extra::status_badge::StatusBadge;
 use ui::{IntoElement, ParentElement as _, SharedString, Styled as _};
 
 use super::super::dialogs::{add_provider, confirm};
@@ -96,10 +94,10 @@ fn row(first: bool, provider: &ModelProvider, inputs: &PageInputs) -> SettingIte
     let usable = !inputs.offline;
     let view = inputs.view.clone();
     let shown = name.clone();
-    let field = SettingField::render(move |_, _, _| {
+    let field = SettingField::render(move |_, _, cx| {
         let (view, id, shown) = (view.clone(), id.clone(), shown.clone());
         // G8: no call tests a provider that is already connected.
-        let test = ExplainedTooltip::new(
+        let test = states::why(
             row_id(&id, "test-why"),
             Button::new(row_id(&id, "test"))
                 .label("Test connection")
@@ -107,15 +105,20 @@ fn row(first: bool, provider: &ModelProvider, inputs: &PageInputs) -> SettingIte
                 .ghost()
                 .disabled(true),
             "Test connection",
-        )
-        .off_because("This needs an engine update.");
+            "This needs an engine update.",
+        );
         // G8: no call counts what was sent to a provider.
-        let sent = ExplainedTooltip::new(
+        let sent = states::why(
             "sent-why",
-            StatusBadge::new("sent", "Sent this month: not available yet"),
+            states::badge(
+                "sent",
+                "Sent this month: not available yet",
+                Tone::Neutral,
+                cx,
+            ),
             "Sent this month",
-        )
-        .off_because("This needs an engine update.");
+            "This needs an engine update.",
+        );
         let (row_of, sent_of) = (row_id(&id, ""), row_id(&id, "sent"));
         let remove = Button::new(row_id(&id, "remove"))
             .label("Remove")
@@ -141,7 +144,7 @@ fn row(first: bool, provider: &ModelProvider, inputs: &PageInputs) -> SettingIte
         let row = h_flex()
             .gap_2()
             .items_center()
-            .child(StatusBadge::new("state", word).tone(tone))
+            .child(states::badge("state", word, tone, cx))
             .child(states::findable(sent_of, sent))
             .child(test)
             .child(remove);

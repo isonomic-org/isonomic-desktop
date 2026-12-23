@@ -7,7 +7,6 @@ stories:
   title: 'Devices & sync: whole page in light'
   covers: {settings.devices: [light]}
   tags: [visual]
-  known: {why: Some words are fainter on the light theme than 4.5 to 1., fails: 'contrast: 1: "This computer" at 4.0'}
   steps:
   - window: {theme: light}
   - open: settings/devices

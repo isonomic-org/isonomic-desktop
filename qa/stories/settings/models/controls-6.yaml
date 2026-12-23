@@ -15,7 +15,6 @@ stories:
 - id: models.remove-dialog.starts-on-cancel
   title: 'Models, settings.models.remove-dialog: opens with the focus on Cancel, as what it does cannot be undone'
   covers: {settings.models.remove-dialog: [open]}
-  known: {why: 'A dialog opens with the focus on itself, so a question about losing something does not start on Cancel.', fails: 'focused: Button Some("Cancel") at'}
   steps:
   - open: settings/models/installed
   - act: {click: settings.models.installed.small.remove}
@@ -35,7 +34,6 @@ stories:
 - id: models.remove-provider-dialog.starts-on-cancel
   title: 'Models, settings.models.remove-provider-dialog: opens with the focus on Cancel, as what it does cannot be undone'
   covers: {settings.models.remove-provider-dialog: [open]}
-  known: {why: 'A dialog opens with the focus on itself, so a question about losing something does not start on Cancel.', fails: 'focused: Button Some("Cancel") at'}
   steps:
   - open: settings/models/providers
   - act: {click: settings.models.providers.lab.remove}

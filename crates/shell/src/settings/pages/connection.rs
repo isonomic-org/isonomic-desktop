@@ -11,7 +11,6 @@ use ui::component::button::Button;
 use ui::component::description_list::DescriptionList;
 use ui::component::setting::{SettingField, SettingGroup, SettingItem, SettingPage};
 use ui::component::{Disableable as _, Sizable as _};
-use ui::extra::status_badge::StatusBadge;
 use ui::{div, IntoElement, ParentElement as _, SharedString, Styled as _};
 
 use super::super::connectors_ops::CONNECTION_PAGE;
@@ -54,11 +53,8 @@ pub fn sub_page(inputs: &PageInputs) -> SettingPage {
     };
     let (word, tone) = state_word(connection.state);
     let error = connection.error.clone();
-    let status = SettingField::render(move |_, _, _| {
-        states::findable(
-            part_id("status"),
-            StatusBadge::new("state", word).tone(tone),
-        )
+    let status = SettingField::render(move |_, _, cx| {
+        states::findable(part_id("status"), states::badge("state", word, tone, cx))
     });
     let status = SettingItem::new("Status", status).description(SharedString::from(
         error.unwrap_or_else(|| "No errors.".to_string()),

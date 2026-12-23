@@ -14,7 +14,6 @@ use ui::component::copy_button::CopyButton;
 use ui::component::setting::{SettingField, SettingItem};
 use ui::extra::common::Tone;
 use ui::extra::explained_tooltip::ExplainedTooltip;
-use ui::extra::status_badge::StatusBadge;
 use ui::{ParentElement as _, SharedString, Styled as _};
 
 use super::super::account_port::{AccountInfo, AccountKind, ChainStatus, NOT_YET};
@@ -73,8 +72,8 @@ fn account_rows(account: &AccountInfo) -> Vec<SettingItem> {
     };
     let status = SettingItem::new(
         "Status",
-        SettingField::render(move |_, _, _| {
-            let badge = StatusBadge::new("badge", chain.words()).tone(tone);
+        SettingField::render(move |_, _, cx| {
+            let badge = states::badge("badge", chain.words(), tone, cx);
             let tooltip =
                 ExplainedTooltip::new("tooltip", badge, chain.words()).body(chain.explained());
             states::findable(ids::control(PAGE, "chain-status"), tooltip)

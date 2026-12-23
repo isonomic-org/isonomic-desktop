@@ -7,7 +7,6 @@ stories:
   title: 'Account: whole page in light'
   covers: {settings.account: [light]}
   tags: [visual]
-  known: {why: Some words are fainter on the light theme than 4.5 to 1., fails: 'contrast: 1: "Not saved" at 3.8'}
   steps:
   - window: {theme: light}
   - open: settings/account

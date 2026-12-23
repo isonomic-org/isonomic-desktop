@@ -18,14 +18,16 @@ use ui::component::dialog::DialogFooter;
 use ui::component::input::{Textarea, TextareaState};
 use ui::component::{Disableable as _, WindowExt as _};
 use ui::{
-    div, AnyElement, App, AppContext as _, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, SharedString, Styled as _, TestSupportExt as _, WeakEntity, Window,
+    div, AnyElement, App, AppContext as _, Entity, Focusable as _, InteractiveElement as _,
+    IntoElement, ParentElement as _, SharedString, Styled as _, TestSupportExt as _, WeakEntity,
+    Window,
 };
 
 use super::super::data::Loaded;
 use super::super::data_account::AccountData;
 use super::super::{ids, Settings};
 use super::sign_in;
+use crate::dialog_keys::{DialogKeys, Enter};
 
 /// Which dialog to open.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -73,6 +75,13 @@ pub fn open(view: WeakEntity<Settings>, which: Which, window: &mut Window, cx: &
     });
     let parts = sign_in::Parts::new(&view, &which, window, cx);
     let id = which.id();
+    let start = match &which {
+        Which::Restore => Some(words.focus_handle(cx)),
+        Which::Kit => None,
+        other => parts.start(other, cx),
+    };
+    let keys = DialogKeys::new(cx);
+    let drawn = keys.clone();
     window.open_dialog(cx, move |dialog, window, cx| {
         let Some(settings) = view.upgrade() else {
             return dialog;
@@ -100,13 +109,22 @@ pub fn open(view: WeakEntity<Settings>, which: Which, window: &mut Window, cx: &
             Which::Restore => data.restore.as_ref().is_some_and(|flow| flow.busy),
             _ => false,
         };
+        let enter = match &showing {
+            Which::Kit => Enter::Closes,
+            Which::Restore if data.restore.is_some() => Enter::Stays,
+            Which::Restore => Enter::Closes,
+            other => {
+                parts.follow(&data, window, cx);
+                parts.enter(other, &view, &data, cx)
+            }
+        };
         let (title, body, footer) = match &showing {
             Which::Kit => kit(&view, &data, words_shown, no_engine),
             Which::Restore => restore(&view, &data, &words, cx),
             other => sign_in::body(other, &view, &data, &parts, cx),
         };
         let released = view.clone();
-        dialog
+        let dialog = dialog
             .title(title)
             .centered()
             .keyboard(!locked)
@@ -114,10 +132,11 @@ pub fn open(view: WeakEntity<Settings>, which: Which, window: &mut Window, cx: &
             .close_button(!locked)
             .on_close(move |_, _, cx| {
                 let _ = released.update(cx, |v, cx| v.release_account_dialogs(cx));
-            })
-            .child(div().id(id.clone()).test_support().w_full().child(body))
-            .footer(footer)
+            });
+        let body = div().id(id.clone()).test_support().w_full().child(body);
+        drawn.dress(dialog, body, footer, enter, cx)
     });
+    keys.start(start.as_ref(), window, cx);
 }
 
 /// What a dialog shows: its title, its body and its buttons.

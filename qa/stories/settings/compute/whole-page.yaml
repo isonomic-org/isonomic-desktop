@@ -7,7 +7,6 @@ stories:
   title: 'Compute: whole page in light'
   covers: {settings.compute: [light]}
   tags: [visual]
-  known: {why: Some words are fainter on the light theme than 4.5 to 1., fails: 'contrast: 1: "This device" at 4.0'}
   steps:
   - window: {theme: light}
   - open: settings/compute
