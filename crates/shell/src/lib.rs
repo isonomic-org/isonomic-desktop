@@ -1,8 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The window's shell: a rail of tabs down the left and a host that shows
-//! the selected one.
+//! The window's shell: a rail of apps down the left, a strip of the open
+//! tabs ([`tabs`]) and a host that shows the selected one.
 //!
 //! Each tab is an entity that is built once and stays alive. The shell knows
 //! nothing about the engine beyond the live status watch and the log source
@@ -31,6 +31,7 @@ pub mod problems;
 pub mod search;
 pub mod settings;
 pub mod state;
+pub mod tabs;
 pub mod updates;
 pub mod user_input;
 mod view;
@@ -67,6 +68,13 @@ struct Tab {
     app: Option<Entity<AppTab>>,
 }
 
+impl Tab {
+    /// An app's tab, or the place of one: what a deep link can name.
+    fn opens_links(&self) -> bool {
+        self.app.is_some() || self.view.clone().downcast::<apps::Placeholder>().is_ok()
+    }
+}
+
 /// Told the id of the tab on screen.
 type TabListener = Box<dyn Fn(&str)>;
 
@@ -74,6 +82,12 @@ pub struct Shell {
     home: Entity<HomeTab>,
     tabs: Vec<Tab>,
     selected: usize,
+    /// The open tabs, by index into `tabs`, left to right. Home is the
+    /// first; the selected tab is always one of them.
+    open: Vec<usize>,
+    /// Keeps the open tabs between runs, where the window has one.
+    tab_store: Option<Arc<dyn tabs::TabStore>>,
+    strip_scroll: ScrollHandle,
     /// Told the id of the tab on screen whenever it changes.
     on_tab: Option<TabListener>,
     /// The rail scrolls when it holds more apps than the window is tall.
@@ -130,6 +144,9 @@ impl Shell {
                 app: None,
             }],
             selected: 0,
+            open: vec![0],
+            tab_store: None,
+            strip_scroll: ScrollHandle::new(),
             on_tab: None,
             rail_scroll: ScrollHandle::new(),
             rail_followed: None,
@@ -355,7 +372,9 @@ impl Shell {
     }
 
     /// Open a deep link: select the app it names, building it if needed,
-    /// and hand it the link. `false` if no mounted app has that name.
+    /// and hand it the link. A link to an app that only has its place here
+    /// opens the placeholder, which says so. `false` if nothing on the rail
+    /// has that name.
     pub fn open_link(&mut self, url: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(target) = apps::link_target(url) else {
             return false;
@@ -363,7 +382,7 @@ impl Shell {
         let found = self
             .tabs
             .iter()
-            .position(|tab| tab.app.is_some() && apps::link_segment(&tab.id) == target);
+            .position(|tab| tab.opens_links() && apps::link_segment(&tab.id) == target);
         let Some(index) = found else {
             return false;
         };
@@ -371,13 +390,13 @@ impl Shell {
             app.update(cx, |app, cx| app.open_link(url, cx));
         }
         if index == self.selected {
-            // Already on screen; make sure it is built.
+            // Already the tab in front; make sure it is built.
             if let Some(app) = &self.tabs[index].app {
                 app.update(cx, |app, cx| app.activate(window, cx));
             }
-        } else {
-            self.select(index, window, cx);
         }
+        // Also when it is: Settings may be standing in for it.
+        self.select(index, window, cx);
         true
     }
 
@@ -395,9 +414,8 @@ impl Shell {
             if let Some(app) = &self.tabs[index].app {
                 app.update(cx, |app, cx| app.activate(window, cx));
             }
-        } else {
-            self.select(index, window, cx);
         }
+        self.select(index, window, cx);
         true
     }
 
@@ -428,7 +446,17 @@ impl Shell {
         if std::mem::take(&mut self.settings.shown) {
             cx.notify();
         }
-        if index >= self.tabs.len() || index == self.selected {
+        self.bring(index, window, cx);
+    }
+
+    /// Make the tab at `index` the selected one, opening it if it is not.
+    fn bring(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if index >= self.tabs.len() {
+            return;
+        }
+        self.note_open(index);
+        self.reveal(index);
+        if index == self.selected {
             return;
         }
         self.selected = index;

@@ -220,3 +220,9 @@ fn the_window_opens_titled(cx: &mut TestAppContext) {
     assert_eq!(title.as_deref(), Some(shell::lifecycle::TITLE));
     assert!(options.window_bounds.is_some(), "it opens at a set size");
 }
+
+#[ui::test]
+fn the_window_can_be_made_no_smaller_than_its_minimum(cx: &mut ui::TestAppContext) {
+    let options = cx.update(|cx| shell::lifecycle::window_options(cx, None));
+    assert_eq!(options.window_min_size, Some(ui::tokens::window_minimum()));
+}
