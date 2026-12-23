@@ -17,6 +17,7 @@ extern crate ui as gpui;
 mod behind;
 mod engine;
 mod expect;
+mod given;
 mod host;
 mod in_app;
 #[path = "../support/inventory.rs"]
@@ -191,7 +192,7 @@ fn the_stories_hold() {
     });
     let results: Vec<_> = results.into_inner().unwrap().into_values().collect();
     report::write("Settings stories", &results).unwrap();
-    none_failed(&results);
+    none_failed(&results, "windows");
 }
 
 /// One after another, each in an app and a Capsule of its own: the app has
@@ -214,10 +215,11 @@ fn the_smoke_stories_hold_in_the_app() {
         .collect();
     let title = format!("Settings stories in the app, {}", std::env::consts::OS);
     report::write(&title, &results).unwrap();
-    none_failed(&results);
+    none_failed(&results, "app");
 }
 
-fn none_failed(results: &[(Story, Outcome)]) {
+/// `left` is the folder of the results that has what failed stories left.
+fn none_failed(results: &[(Story, Outcome)], left: &str) {
     let failed: Vec<String> = results
         .iter()
         .filter_map(|(story, outcome)| match outcome {
@@ -227,10 +229,10 @@ fn none_failed(results: &[(Story, Outcome)]) {
         .collect();
     assert!(
         failed.is_empty(),
-        "{} of {} stories failed; their windows are in {}\n{}",
+        "{} of {} stories failed; what they left is in {}\n{}",
         failed.len(),
         results.len(),
-        report::folder().join("windows").display(),
+        report::folder().join(left).display(),
         failed.join("\n")
     );
 }

@@ -13,6 +13,24 @@ STORIES=models,general.x cargo test -p shell --test settings_stories the_stories
 
 They run on every pull request, in the workspace's tests, on GitHub's Linux machines.
 
+## Run them in the app
+
+The stories tagged `smoke` also run in the running app: the check build, in its real window, over its real engine, started for each story in a Capsule of its own.
+
+```
+packaging/ci/prepare.sh --engine      # once: the pinned checkouts, beside this one
+export ISONOMIC_APP=$(qa/app/build.sh | tail -1)
+cargo test -p shell --all-features --test settings_stories the_smoke_stories_hold_in_the_app -- --ignored
+```
+
+`STORIES` chooses others. The same steps are played, over the same port. Three things differ:
+
+- The story's `store` is on the disk before the app starts, and `backend: store` reads the app's own file. The rest of the fixture belongs to a stand-in, so a story that needs it does not suit the app.
+- A page is reached as a person reaches it: the gear, the sidebar, the tab. A control out of view is scrolled to before it is pressed.
+- A check only a stand-in or the headless renderer can answer (engine calls, painted colours) is passed over and listed as unchecked.
+
+`.github/workflows/app-stories.yml` runs them every night on GitHub's macOS and Linux machines; the run's summary has the table, and its artifact what a failed story left: a picture of the window, the port's log and the app's. `crates/app-driver` starts and works the app, and is not tied to Settings or to this app's window.
+
 ## Layers
 
 | Layer | Runs | Over |

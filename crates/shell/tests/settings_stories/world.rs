@@ -6,8 +6,7 @@
 //! Everything a story does to it goes through the automation port, the way
 //! a test of the running app does it.
 
-use std::rc::Rc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::AtomicUsize;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -18,11 +17,8 @@ use serde_json::{json, Value};
 use shell::logs::LogSource;
 use shell::menubar::LoginToggle;
 use shell::settings::account_port::{AccountPort, Unavailable};
-use shell::settings::data_privacy::{InstalledApp, Shortcut};
 use shell::settings::engine::SettingsEngine;
-use shell::settings::pages::about::AboutInputs;
 use shell::settings::{model, nav, Settings};
-use shell::updates::{UpdateStage, UpdateStatus};
 use shell::Shell;
 use ui::automation::Port;
 use ui::{
@@ -31,6 +27,7 @@ use ui::{
 };
 
 use crate::engine::Engine;
+use crate::given::text;
 use crate::host::Host;
 use crate::in_app::Real;
 use crate::stand_ins::{Account, Login, Store};
@@ -56,7 +53,7 @@ pub struct World {
     /// How often something the window hands Settings was pressed.
     pub pressed: Arc<AtomicUsize>,
     pub relaunched: Arc<AtomicUsize>,
-    fixture: Value,
+    pub fixture: Value,
     open: Option<Open>,
 }
 
@@ -69,16 +66,6 @@ struct Open {
 enum View {
     Settings(Entity<Settings>),
     Window(Entity<Shell>),
-}
-
-fn strings(value: &Value) -> Vec<String> {
-    let list = value.as_array().into_iter().flatten();
-    list.filter_map(|one| one.as_str().map(str::to_string))
-        .collect()
-}
-
-fn text(value: &Value) -> String {
-    value.as_str().unwrap_or_default().to_string()
 }
 
 impl World {
@@ -136,52 +123,6 @@ impl World {
         self.cx
             .clone()
             .ok_or_else(|| "the window is the app's own".into())
-    }
-
-    fn apps(&self) -> Vec<InstalledApp> {
-        let list = self.fixture["apps"].as_array().into_iter().flatten();
-        list.map(|app| InstalledApp {
-            id: text(&app["id"]),
-            name: text(&app["name"]),
-            version: text(&app["version"]),
-            kits: strings(&app["kits"]),
-        })
-        .collect()
-    }
-
-    fn shortcuts(&self) -> Vec<Shortcut> {
-        let list = self.fixture["shortcuts"].as_object().into_iter().flatten();
-        list.map(|(name, keys)| Shortcut {
-            name: name.clone(),
-            keys: text(keys),
-        })
-        .collect()
-    }
-
-    fn about(&self) -> AboutInputs {
-        let has = &self.fixture["updates"];
-        let stage = match has["stage"].as_str() {
-            Some("available") => UpdateStage::Available,
-            Some("ready") => UpdateStage::Ready,
-            Some("relaunching") => UpdateStage::Relaunching,
-            _ => UpdateStage::None,
-        };
-        let (pressed, relaunched) = (Arc::clone(&self.pressed), Arc::clone(&self.relaunched));
-        AboutInputs {
-            updates_on: has.is_object(),
-            status: UpdateStatus {
-                stage,
-                version: text(&has["version"]),
-                problem: has["problem"].as_str().map(str::to_string),
-                ..UpdateStatus::default()
-            },
-            relaunch: Some(Rc::new(move |_, _| {
-                relaunched.fetch_add(1, Ordering::Relaxed);
-            })),
-            acknowledgements: Some(Rc::new(move |_, _| {
-                pressed.fetch_add(1, Ordering::Relaxed);
-            })),
-        }
     }
 
     /// Open the window, if it is not open yet.

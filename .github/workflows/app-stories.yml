@@ -37,7 +37,6 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  CARGO_INCREMENTAL: "0"
   # Every sibling repository is public and is fetched over HTTPS.
   CARGO_NET_GIT_FETCH_WITH_CLI: "true"
   GIT_CONFIG_COUNT: "2"
