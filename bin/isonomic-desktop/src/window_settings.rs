@@ -33,7 +33,7 @@ use shell::settings::pages::general::{
 };
 use shell::settings::{APP, KEY};
 use shell::Shell;
-use ui::{AnyWindowHandle, App, Context, Entity, Task, Window};
+use ui::{Action, AnyWindowHandle, App, Context, Entity, Task, Window};
 
 use crate::parts::{AtLogin, CapsuleSettings};
 
@@ -75,7 +75,7 @@ pub fn offer(
     if let Some(agent) = agent {
         shell.offer_settings_login(Arc::new(AtLogin(agent)) as Arc<dyn LoginToggle>);
     }
-    shell.offer_acknowledgements(|_, cx| cx.dispatch_action(&crate::Acknowledgements));
+    shell.offer_acknowledgements(|_, cx| dispatch(&crate::Acknowledgements, cx));
     // "Match system" follows the system's mode for the life of the window.
     ui::appearance::follow_system(window).detach();
 }
@@ -96,18 +96,26 @@ pub fn quit(
         quit(cx);
         return;
     };
+    ask_to_quit(target, quit, cx);
+}
+
+/// Show the window and ask in it, and `quit` on yes.
+pub fn ask_to_quit(target: AnyWindowHandle, quit: impl Fn(&mut App) + 'static, cx: &mut App) {
     shell::lifecycle::show(cx);
     let quit = Rc::new(quit);
-    let _ = target.update(cx, |_, window, cx| {
-        confirm::open(
-            "quit-confirm".into(),
-            "Quit Isonomic?",
-            "Apps and tasks stop until you open Isonomic again.",
-            "Quit",
-            Rc::new(move |_, cx| quit(cx)),
-            window,
-            cx,
-        )
+    // A key or a command still holds the window while it is served.
+    cx.defer(move |cx| {
+        let _ = target.update(cx, |_, window, cx| {
+            confirm::open(
+                "quit-confirm".into(),
+                "Quit Isonomic?",
+                "Apps and tasks stop until you open Isonomic again.",
+                "Quit",
+                Rc::new(move |_, cx| quit(cx)),
+                window,
+                cx,
+            )
+        });
     });
 }
 
@@ -115,13 +123,25 @@ pub fn quit(
 /// quits otherwise.
 pub fn on_close(store: Arc<dyn SettingsStore>, window: &mut Window, cx: &mut App) {
     window.on_window_should_close(cx, move |_, cx| {
-        if flag(store.as_ref(), KEEP_RUNNING, KEEP_RUNNING_DEFAULT) {
-            cx.hide();
-        } else {
-            cx.dispatch_action(&crate::Quit);
-        }
+        closed(flag(store.as_ref(), KEEP_RUNNING, KEEP_RUNNING_DEFAULT), cx);
         false
     });
+}
+
+/// The window's close button was pressed.
+pub fn closed(keep_running: bool, cx: &mut App) {
+    if keep_running {
+        cx.hide();
+    } else {
+        dispatch(&crate::Quit, cx);
+    }
+}
+
+/// Dispatch `action` once this update is over: an action goes through the
+/// window, which a click or a close in it still holds.
+fn dispatch(action: &dyn Action, cx: &mut App) {
+    let action = action.boxed_clone();
+    cx.defer(move |cx| cx.dispatch_action(action.as_ref()));
 }
 
 /// The window's own settings once Settings is offered: every quit waits

@@ -15,6 +15,7 @@ pub mod connectors;
 pub mod data;
 pub mod data_store;
 pub mod downloads;
+pub mod finder;
 pub mod first_run;
 pub mod folders;
 pub mod home;
@@ -109,6 +110,7 @@ pub struct Shell {
     reports_due: bool,
     /// Settings, where the window offers it.
     settings: settings::host::Slot,
+    finder: finder::Slot,
     updates: updates::Slot,
     /// The Preview tab's document, once one was shown.
     preview: Option<Entity<ui::preview::Preview>>,
@@ -157,6 +159,7 @@ impl Shell {
             reports: None,
             reports_due: false,
             settings: Default::default(),
+            finder: Default::default(),
             updates: Default::default(),
             preview: None,
             data: None,
