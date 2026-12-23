@@ -91,7 +91,7 @@ pub const STEPS: [Step; 4] = [
         (
             "STEP 5",
             "Finish",
-            "Set autostart and menu bar options, then launch.",
+            "Choose whether Isonomic starts at login, then launch.",
             5,
         ),
         "Isonomic lives in your menu bar",
@@ -137,14 +137,17 @@ pub mod sign_in {
     pub const STAY_FOR_NOW: &str =
         "Stay local for now: everything on this Mac works without an account.";
     pub const OPENING: (&str, &str) = ("Opening your browser", "This takes a moment.");
-    pub const WALLET_WAITS: (&str, &str) = (
-        "Connect your wallet in your browser",
-        "This window carries on by itself when you are done there.",
-    );
-    pub const EMAIL_WAITS: (&str, &str) = (
-        "Sign in with your email in your browser",
-        "This window carries on by itself when you are done there.",
-    );
+    pub const WALLET_WAITS: &str = "Connect your wallet in your browser";
+    pub const EMAIL_WAITS: &str = "Sign in with your email in your browser";
+
+    /// What to do while the browser has the page, which shows `code`.
+    pub fn waits_for(code: Option<&str>) -> String {
+        let carries_on = "This window carries on by itself when you are done there.";
+        match code {
+            Some(code) => format!("Check that the page shows {code}. {carries_on}"),
+            None => carries_on.to_owned(),
+        }
+    }
     pub const WITH_EMAIL: &str = "Sign in with email";
     /// A code was checked, and then the account could not be read.
     pub const NOT_READ: &str = "Isonomic can\u{2019}t tell yet whether you\u{2019}re signed in. Choose Continue with email to look again.";
@@ -180,7 +183,7 @@ pub const SIGNED_IN: Created = Created {
 };
 /// Signed in after bringing an ID back from its kit.
 pub const SIGNED_IN_RESTORED: Created = Created {
-    note: "The kit you used no longer works. This Mac holds the only copy of your keys until you save a new one.",
+    note: "The kit you used no longer works. This Mac now holds the only copy of your keys.",
     ..SIGNED_IN
 };
 /// Staying local where signing in is not offered at all.
@@ -192,13 +195,13 @@ pub const LOCAL: Created = Created {
     heading: "Your Isonomic ID",
     lead: "You\u{2019}re staying local: this ID is yours in every Isonomic app on this Mac. You can sign in later in Settings.",
     caption: "ISONOMIC ID \u{b7} MADE ON THIS MAC",
-    note: "Its keys are in this Mac\u{2019}s key store, and nowhere else until you save a recovery kit.",
+    note: "Its keys are in this Mac\u{2019}s key store, and nowhere else.",
 };
 pub const RESTORED: Created = Created {
     heading: "Your Isonomic ID is back.",
     lead: "Your recovery kit brought it to this Mac. It is yours in every Isonomic app, as before.",
     caption: "ISONOMIC ID \u{b7} RECOVERED ON THIS MAC",
-    note: "The kit you used no longer works. This Mac holds the only copy of your keys until you save a new one.",
+    note: "The kit you used no longer works. This Mac now holds the only copy of your keys.",
 };
 
 /// Each sample model: its name, its publisher, what it is for, its
@@ -239,26 +242,15 @@ pub fn short(id: &str) -> String {
     )
 }
 
-pub const RESIDENCY: [(&str, &str, bool); 3] = [
-    (
-        "Start Isonomic at login",
-        "Boots minimised to the menu bar. Tier 0\u{2013}1 services start, no windows open, the node begins heartbeating.",
-        true,
-    ),
-    (
-        "Allow AI web access",
-        "Off means prompts never leave this machine \u{2014} the router hard-stops at local-only. You can flip this from the menu bar at any time.",
-        false,
-    ),
-    (
-        "Nightly snapshots",
-        "pg_dump of each app database into the system-backups bucket.",
-        true,
-    ),
-];
+/// The last step's one switch. Web access and backups are not offered
+/// here: nothing in the engine keeps either promise yet.
+pub const AT_LOGIN: (&str, &str) = (
+    "Start Isonomic at login",
+    "Isonomic\u{2019}s services start when you sign in to this Mac, with no window open, so apps are ready.",
+);
 pub const AFTER: (&str, &str) = (
     "What happens when you finish",
-    "Caddy and SQLite come up first, then Postgres, Valkey and SeaweedFS in parallel. Target is all healthy in under 10 seconds. You land on the launcher with an empty apps grid and a link to the store.",
+    "Isonomic\u{2019}s services start and the models you chose begin to download. Then Chat opens, and what is still downloading carries on.",
 );
 
 #[cfg(test)]
@@ -270,15 +262,5 @@ mod tests {
         let long = "did:iso:c6eeabb1d5d2823a365417297615ace4cf5dc74d1ea9f6cfa261b63b77b75353";
         assert_eq!(short(long), "did:iso:c6eeabb1\u{2026}b75353");
         assert_eq!(short("isonomic:7Q4K-M2XD-9PLV"), "isonomic:7Q4K-M2XD-9PLV");
-    }
-
-    /// The engine does not encrypt its snapshots, so the last step does not
-    /// say that it does.
-    #[test]
-    fn the_last_step_promises_no_encryption() {
-        for (title, about, _) in RESIDENCY {
-            let said = format!("{title} {about}").to_lowercase();
-            assert!(!said.contains("encrypt"), "{said}");
-        }
     }
 }

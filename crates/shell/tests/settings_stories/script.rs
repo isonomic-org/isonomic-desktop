@@ -26,6 +26,7 @@ const CALLS: &[&str] = &[
     "account.get",
     "account.sign_out",
     "account.wallet_begin",
+    "account.wallet_cancel",
     "account.wallet_status",
     "account.wallet_unlink",
     "connections.add",

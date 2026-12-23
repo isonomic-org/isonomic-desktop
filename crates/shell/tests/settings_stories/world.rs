@@ -21,7 +21,7 @@ use shell::settings::account_port::{AccountPort, Unavailable};
 use shell::settings::data_privacy::{InstalledApp, Shortcut};
 use shell::settings::engine::SettingsEngine;
 use shell::settings::pages::about::AboutInputs;
-use shell::settings::{nav, Settings};
+use shell::settings::{model, nav, Settings};
 use shell::updates::{UpdateStage, UpdateStatus};
 use shell::Shell;
 use ui::automation::Port;
@@ -212,6 +212,7 @@ impl World {
         let (apps, shortcuts, about) = (self.apps(), self.shortcuts(), self.about());
         let kept = Arc::new(Kept::in_capsule(self.capsule.path()));
         let capsule = self.capsule.path().to_path_buf();
+        let failures = self.store.failures();
         let (window, view) = self
             .cx
             .update(|cx| {
@@ -220,6 +221,7 @@ impl World {
                     cx.new(|cx| {
                         let mut view = Settings::new(store, engine, cx);
                         view.set_account_port(account, cx);
+                        view.show_left_out(cx);
                         if let Some(login) = login {
                             view.use_login(login, cx);
                         }
@@ -229,6 +231,7 @@ impl World {
                         view.set_about(about, cx);
                         view.set_apps(apps, cx);
                         view.refresh(cx);
+                        model::follow_failures(view.model().clone(), failures, cx);
                         view
                     })
                 })
@@ -244,6 +247,7 @@ impl World {
             .ok_or("the whole window needs an engine")?;
         let store: Arc<dyn SettingsStore> = self.store.clone();
         let shortcuts = self.shortcuts();
+        let failures = self.store.failures();
         let capsule = self.capsule.path().to_path_buf();
         let (window, shell) = self
             .cx
@@ -257,6 +261,7 @@ impl World {
                         shell.offer_settings_engine(engine);
                         shell.offer_settings_shortcuts(shortcuts);
                         shell.offer_settings_capsule(capsule);
+                        shell.follow_save_failures(failures, cx);
                         shell
                     })
                 })

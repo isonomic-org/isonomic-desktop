@@ -8,9 +8,6 @@
 //! (`model`); what the engine knows comes only through the SDK's client
 //! (`engine`). The sidebar's map is `nav`, the shared states are
 //! `states`, and each page is built in `pages`.
-//!
-//! The whole of Settings is offered only behind its switch
-//! (`ISONOMIC_SETTINGS`), until the engine keeps settings itself.
 
 #[cfg(debug_assertions)]
 pub mod account_fake;
@@ -83,6 +80,9 @@ pub struct Settings {
     about: AboutInputs,
     /// The recovery kit's row, once Settings follows the engine.
     kit: Option<KitRow>,
+    /// Whether what this version leaves out is drawn all the same: saving
+    /// and restoring a recovery kit, and removing another computer.
+    left_out: bool,
     /// The kit's status still being asked for; replacing it drops it.
     kit_ask: Option<Task<()>>,
     /// What Models shows from the engine.
@@ -114,7 +114,9 @@ pub struct Settings {
     account_port: Arc<dyn AccountPort>,
     /// Redrawing Resend's countdown, and following a wallet.
     email_tick: Option<Task<()>>,
-    wallet_poll: Option<Task<()>>,
+    /// How many times connecting a wallet was started or let go: what
+    /// belongs to an earlier attempt is dropped.
+    wallet_ask: u64,
     /// What Dictionary shows besides its list.
     dictionary: DictionaryState,
     /// What Capsule & storage shows from the system.
@@ -136,7 +138,7 @@ impl Settings {
         let model = cx.new(|cx| SettingsModel::new(store, cx));
         // The look the kept settings choose, once they are read.
         cx.subscribe(&model, |_, model, event, cx| {
-            if *event == ModelEvent::Loaded {
+            if matches!(event, ModelEvent::Loaded | ModelEvent::Restored) {
                 pages::appearance::apply(&model, cx);
             }
         })
@@ -219,6 +221,7 @@ impl Settings {
             login_row: None,
             about: AboutInputs::default(),
             kit: None,
+            left_out: false,
             kit_ask: None,
             models: ModelsData::default(),
             downloads: HashMap::new(),
@@ -237,7 +240,7 @@ impl Settings {
             },
             account_port: std::sync::Arc::new(account_port::Unavailable),
             email_tick: None,
-            wallet_poll: None,
+            wallet_ask: 0,
             dictionary: DictionaryState::default(),
             storage: StorageData::default(),
             compute: compute_ops::ComputeState::default(),
@@ -269,6 +272,7 @@ impl Settings {
     fn with_build_port(mut self) -> Self {
         self.account_port = account_port::for_this_build();
         self.account.sign_in = self.account_port.available();
+        self.account.by_wallet = self.account_port.offers_wallet();
         self
     }
 
@@ -399,6 +403,7 @@ impl Render for Settings {
             offline: self.offline(),
             live: self.live.clone(),
             kit: self.kit.clone(),
+            left_out: self.left_out,
             ops: self.ops.clone(),
             login: self.login_row.clone(),
             about: self.about.clone(),
@@ -429,11 +434,15 @@ impl Render for Settings {
         // among it) under this element's path, so the path stays the same
         // from page to page; the page on show is marked beside it.
         let page = self.page(cx);
+        let save_failed = self.model.read(cx).save_failed().map(states::save_failed);
         div()
             .id(ids::AREA)
             .test_support()
             .relative()
             .size_full()
+            .flex()
+            .flex_col()
+            .children(save_failed)
             .child(
                 div()
                     .id(ids::page(page))
@@ -443,6 +452,6 @@ impl Render for Settings {
                     .left_0()
                     .size_full(),
             )
-            .child(window)
+            .child(div().flex_1().min_h_0().w_full().child(window))
     }
 }

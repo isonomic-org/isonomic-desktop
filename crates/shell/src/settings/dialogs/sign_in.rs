@@ -157,37 +157,10 @@ pub fn body(
 ) -> Shown {
     match which {
         Which::Email => email(view, data, parts, cx),
-        Which::Wallet => {
-            let saved = kit_saved(view, cx);
-            wallet(view, data, saved)
-        }
+        Which::Wallet => wallet(view, data),
         Which::SignOut => sign_out(view, data, cx),
         _ => typed(which, view, data, parts),
     }
-}
-
-/// Whether the engine said the recovery kit is saved.
-fn kit_saved(view: &WeakEntity<Settings>, cx: &App) -> bool {
-    view.upgrade()
-        .is_some_and(|view| view.read(cx).recovery_kit_saved())
-}
-
-/// After signing in, the kit's save is offered when it is not saved.
-fn offer_kit(view: &WeakEntity<Settings>, dialog: &SharedString, saved: bool) -> DialogFooter {
-    if saved {
-        return closing(view, dialog);
-    }
-    let release = leave(view);
-    let view = view.clone();
-    closing(&view, dialog).child(action(
-        dialog,
-        "save-kit",
-        "Save recovery kit",
-        move |window, cx| {
-            release(window, cx);
-            open(view.clone(), Which::Kit, window, cx);
-        },
-    ))
 }
 
 fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mut App) -> Shown {
@@ -210,7 +183,7 @@ fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mu
         return (
             title,
             line(ids::part(&id, "signed-in"), said),
-            offer_kit(view, &id, kit_saved(view, cx)),
+            closing(view, &id),
         );
     }
     let mut body = v_flex().gap_3().w_full();
@@ -309,7 +282,7 @@ fn closing_button(
     action(dialog, "cancel", "Cancel", leave(view))
 }
 
-fn wallet(view: &WeakEntity<Settings>, data: &AccountData, kit_saved: bool) -> Shown {
+fn wallet(view: &WeakEntity<Settings>, data: &AccountData) -> Shown {
     let id = Which::Wallet.id();
     let title: SharedString = "Connect a wallet".into();
     let Some(flow) = &data.wallet else {
@@ -330,8 +303,8 @@ fn wallet(view: &WeakEntity<Settings>, data: &AccountData, kit_saved: bool) -> S
             .primary(),
         )
     };
-    let pairing = match &flow.pairing {
-        Loaded::Ready(pairing) => pairing.clone(),
+    let code = match &flow.page {
+        Loaded::Ready(page) => page.code.as_ref(),
         Loaded::Waiting => {
             return (
                 title,
@@ -347,11 +320,21 @@ fn wallet(view: &WeakEntity<Settings>, data: &AccountData, kit_saved: bool) -> S
         WalletStatus::Waiting => (
             "waiting",
             format!(
-                "Open this in your wallet: {pairing}. It will ask you to prove this address is \
+                "Connect your wallet in your browser.{} It will ask you to prove its address is \
                  yours. Your Isonomic Account will be as safe as this wallet. Whoever controls \
-                 the wallet controls the account."
+                 the wallet controls the account.",
+                code.map_or_else(String::new, |code| format!(
+                    " Check that the page shows {code}."
+                ))
             ),
-            DialogFooter::new().child(closing_button(view, &id)),
+            DialogFooter::new()
+                .child(closing_button(view, &id))
+                .child(action(
+                    &id,
+                    "page-again",
+                    "Open the page again",
+                    on(view, |v, cx| v.open_wallet_page(cx)),
+                )),
         ),
         WalletStatus::Declined => ("declined", "You declined in your wallet.".into(), again()),
         WalletStatus::NoAnswer => ("no-answer", "No answer from the wallet.".into(), again()),
@@ -365,7 +348,7 @@ fn wallet(view: &WeakEntity<Settings>, data: &AccountData, kit_saved: bool) -> S
         WalletStatus::Done(address) => (
             "done",
             format!("You\u{2019}re signed in. Your account is {address}."),
-            offer_kit(view, &id, kit_saved),
+            closing(view, &id),
         ),
     };
     (title, line(ids::part(&id, name), said), footer)

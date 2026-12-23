@@ -14,6 +14,8 @@ mod parts;
 mod problems;
 mod self_check;
 mod setup;
+#[cfg(test)]
+mod tab_keys_tests;
 mod updates;
 mod window_settings;
 mod window_size;
@@ -26,14 +28,26 @@ use futures::StreamExt as _;
 use isonomic_app::SettingsStore;
 use parts::{app_crates, first_party, notices, report_sender, AtLogin, CapsuleSettings};
 use setup::FirstRunSetup;
-use shell::apps::AppHost;
+use shell::apps::{lineup, AppHost, LINEUP};
 use shell::menubar::LoginToggle;
 use shell::onboarding::backend::Backend;
 use shell::onboarding::engine::EngineBackend;
+use shell::tabs::SettingsTabs;
 use shell::{lifecycle, menubar, Shell};
 use ui::AppContext as _;
 
-ui::actions!(isonomic, [Quit, Hide, Acknowledgements, OpenSettings]);
+ui::actions!(
+    isonomic,
+    [
+        Quit,
+        Hide,
+        Acknowledgements,
+        OpenSettings,
+        NextTab,
+        PreviousTab,
+        CloseTab
+    ]
+);
 
 fn main() {
     let config = LinkConfig::from_environment().unwrap_or_else(|error| {
@@ -89,7 +103,11 @@ fn main() {
         eprintln!("[isonomic-desktop] fatal: cannot read app settings: {error}");
         std::process::exit(1);
     });
-    let settings: Arc<dyn SettingsStore> = Arc::new(CapsuleSettings(settings));
+    let save_failures = settings.failures(shell::settings::APP, shell::settings::KEY);
+    let file_settings = Arc::new(CapsuleSettings(settings));
+    let settings: Arc<dyn SettingsStore> = file_settings.clone();
+    // The window's own settings: Quit waits for them.
+    let saves = window_settings::Saves::default();
     // A self-check clicks through the window; no notice may cover it.
     let notices_root = config.root.clone();
     let size_root = config.root.clone();
@@ -132,6 +150,12 @@ fn main() {
         let quit_settings = Arc::clone(&settings);
         let quit_window = window_settings::QuitWindow::default();
         let asks_in = quit_window.clone();
+        // Every quit waits briefly for the last changes to settings.
+        let (quit_saves, quit_file) = (saves.clone(), Arc::clone(&file_settings));
+        lifecycle::before_quit(
+            move |cx| window_settings::saved_in(&quit_saves, &quit_file, cx),
+            cx,
+        );
         cx.on_action(move |_: &Quit, cx| {
             let (client, guard) = (quit_client.clone(), Arc::clone(&quit_guard));
             window_settings::quit(
@@ -189,19 +213,20 @@ fn main() {
                     let mut shell = Shell::new(live, Arc::new(logs), cx);
                     // Edits in the Data tab are kept in the engine.
                     shell.keep_data_in(Arc::new(shell::data_store::EngineTables::new(data_client)));
-                    // Settings stays behind its switch until the engine
-                    // keeps settings itself.
-                    if window_settings::offered() {
-                        let agent = agent.clone();
-                        let client = request_client.clone();
-                        let kept = kept.clone();
-                        window_settings::offer(
-                            &mut shell, &settings, client, agent, kept, window, cx,
-                        );
-                        // Capsule & storage shows and measures it.
-                        shell.offer_settings_capsule(size_root.clone());
-                        window_settings::on_close(Arc::clone(&settings), window, cx);
-                    }
+                    window_settings::offer(
+                        &mut shell,
+                        &settings,
+                        request_client.clone(),
+                        agent.clone(),
+                        kept.clone(),
+                        window,
+                        cx,
+                    );
+                    // Capsule & storage shows and measures it.
+                    shell.offer_settings_capsule(size_root.clone());
+                    let file = Arc::clone(&file_settings);
+                    window_settings::watch_saves(&mut shell, save_failures, file, &saves, cx);
+                    window_settings::on_close(Arc::clone(&settings), window, cx);
                     shell.serve_requests(queued, Arc::new(request_client), cx);
                     let problems = link.problems();
                     shell
@@ -224,9 +249,8 @@ fn main() {
                             home.add_notice(problems::SAFE_TITLE, problems::SAFE_NOTICE.into(), cx)
                         });
                     } else {
-                        for app in first_party() {
-                            shell.mount(app, host.clone(), cx);
-                        }
+                        shell.mount_lineup(lineup(&LINEUP, first_party()), &host, cx);
+                        shell.keep_tabs_in(Arc::new(SettingsTabs(Arc::clone(&settings))), cx);
                     }
                     if let Some(kept) = kept.clone() {
                         shell.watch_reports(kept, cx);
@@ -335,6 +359,7 @@ fn main() {
                     keys.update(cx, |shell, cx| shell.show_settings(window, cx))
                 });
             });
+            parts::on_tab_keys(window, &shell, cx);
             // What the engine said at start that the person should see.
             let notice_shell = shell.clone();
             let notice_client = client.clone();

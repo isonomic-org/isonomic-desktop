@@ -178,9 +178,7 @@ impl Onboarding {
         Choices {
             models,
             integrations,
-            start_at_login: self.residency[0],
-            web_access: self.residency[1],
-            snapshots: self.residency[2],
+            start_at_login: self.at_login,
         }
     }
 

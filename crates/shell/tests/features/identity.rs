@@ -111,8 +111,6 @@ fn onboarding_id_and_recovery_kit() {
         models: vec!["a-model".into()],
         integrations: vec!["custom".into()],
         start_at_login: false,
-        web_access: true,
-        snapshots: false,
     };
     let finished = rig.block_on(within(CALL, "finish", backend.finish(choices)));
     t.check(
@@ -147,7 +145,7 @@ fn onboarding_id_and_recovery_kit() {
     let onboarding = kept.get("isonomic", "onboarding").unwrap_or_default();
     t.check(
         "the choices are read back after a restart",
-        onboarding["web_access"] == true && onboarding["integrations"][0] == "custom",
+        onboarding["models"][0] == "a-model" && onboarding["integrations"][0] == "custom",
         onboarding.to_string(),
     );
     t.check(

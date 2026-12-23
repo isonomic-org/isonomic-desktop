@@ -6,6 +6,11 @@ edition.workspace = true
 license = "GPL-3.0-or-later"
 publish.workspace = true
 
+[features]
+# Signing in against the test engine, whose page this computer serves to
+# itself without https. Never in a build people download.
+test-sign-in = []
+
 [dependencies]
 isonomic-app.workspace = true
 reports.workspace = true

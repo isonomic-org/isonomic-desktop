@@ -7,20 +7,25 @@
 //!   bar icon; the engine keeps running.
 //! - Reopening (Dock icon, menu bar Open) shows it again.
 //! - Quit asks the engine to stop every service in order, waits until it
-//!   has, then ends the window process.
+//!   has and until the last changes to settings are saved
+//!   ([`before_quit`]), then ends the window process.
 
+use std::rc::Rc;
 use std::time::Duration;
 
-use futures::future::{select, Either};
+use futures::future::{join, select, Either};
 use isonomic_client::Client;
 use ui::{
-    size, tokens, App, AsyncApp, Bounds, Pixels, Size, TitlebarOptions, Window, WindowBounds,
-    WindowOptions,
+    tokens, App, AsyncApp, Bounds, Global, Pixels, Size, Task, TitlebarOptions, Window,
+    WindowBounds, WindowOptions,
 };
 
 /// How long Quit waits for the engine to finish stopping before the window
 /// exits anyway. The engine keeps stopping in order on its own after that.
 pub const QUIT_WAIT: Duration = Duration::from_secs(20);
+
+/// How long Quit waits for the last changes to settings to be saved.
+pub const SAVE_WAIT: Duration = Duration::from_millis(500);
 
 /// How long the window waits before asking a service that is still
 /// working again, and between the ticks of a countdown it shows.
@@ -31,16 +36,26 @@ pub const ASK_AGAIN: Duration = Duration::from_secs(1);
 pub const TITLE: &str = "Isonomic";
 
 /// The size to open at: the one last kept, else the design's
-/// ([`tokens::window_size`], 1440 × 900), never larger than `screen`.
+/// ([`tokens::window_size`], 1440 × 900), no smaller than
+/// [`smallest_size`] and never larger than `screen`.
 pub fn opening_size(
     remembered: Option<Size<Pixels>>,
     screen: Option<Size<Pixels>>,
 ) -> Size<Pixels> {
-    let wanted = remembered.unwrap_or_else(tokens::window_size);
-    match screen {
-        Some(fit) => size(wanted.width.min(fit.width), wanted.height.min(fit.height)),
-        None => wanted,
-    }
+    let wanted = remembered
+        .unwrap_or_else(tokens::window_size)
+        .max(&tokens::window_minimum());
+    fitted(wanted, screen)
+}
+
+/// The smallest the window can be made: [`tokens::window_minimum`], or all
+/// of a `screen` that is smaller, so the window never has to leave it.
+pub fn smallest_size(screen: Option<Size<Pixels>>) -> Size<Pixels> {
+    fitted(tokens::window_minimum(), screen)
+}
+
+fn fitted(wanted: Size<Pixels>, screen: Option<Size<Pixels>>) -> Size<Pixels> {
+    screen.map_or(wanted, |screen| wanted.min(&screen))
 }
 
 /// How the main window opens: centred, titled, at [`opening_size`] for the
@@ -53,6 +68,7 @@ pub fn window_options(cx: &App, remembered: Option<Size<Pixels>>) -> WindowOptio
             opening_size(remembered, screen),
             cx,
         ))),
+        window_min_size: Some(smallest_size(screen)),
         titlebar: Some(TitlebarOptions {
             title: Some(TITLE.into()),
             ..Default::default()
@@ -77,11 +93,37 @@ pub fn show(cx: &mut App) {
     }
 }
 
+/// Starts what a quit waits for besides the engine.
+type Wait = Rc<dyn Fn(&mut App) -> Task<()>>;
+
+/// What every quit waits for besides the engine.
+struct BeforeQuit(Wait);
+
+impl Global for BeforeQuit {}
+
+/// Make every quit (the Quit command, the menu bar icon's Quit, a
+/// relaunch to update) also wait for `wait`: the last changes to settings
+/// being saved. `wait` bounds itself by [`SAVE_WAIT`] and never blocks the
+/// foreground thread.
+pub fn before_quit(wait: impl Fn(&mut App) -> Task<()> + 'static, cx: &mut App) {
+    cx.set_global(BeforeQuit(Rc::new(wait)));
+}
+
+/// What this quit waits for besides the engine, started now.
+fn before_quitting(cx: &mut App) -> Task<()> {
+    let wait = cx.try_global::<BeforeQuit>().map(|it| Rc::clone(&it.0));
+    match wait {
+        Some(wait) => wait(cx),
+        None => Task::ready(()),
+    }
+}
+
 /// Stop the engine in order, then quit. Returns at once; the work runs on
 /// GPUI's foreground executor and never blocks it.
 pub fn quit(client: Client, cx: &mut App) {
+    let saved = before_quitting(cx);
     cx.spawn(async move |cx: &mut AsyncApp| {
-        stop_engine(&client, cx).await;
+        join(stop_engine(&client, cx), saved).await;
         cx.update(|cx| cx.quit());
     })
     .detach();
@@ -100,44 +142,49 @@ pub fn quit(client: Client, cx: &mut App) {
 ///   wait that passes is a line in the log, so a stop that never ends is
 ///   seen there.
 pub fn quit_once_stopped(client: Client, cx: &mut App) {
+    let saved = before_quitting(cx);
     cx.spawn(async move |cx: &mut AsyncApp| {
-        let mut live = client.live();
-        if !live.borrow().connected {
-            let timer = cx.background_executor().timer(QUIT_WAIT);
-            let came = Box::pin(live.wait_for(|view| view.connected));
-            if let Either::Right(_) | Either::Left((Err(_), _)) = select(came, timer).await {
-                cx.update(|cx| cx.quit());
-                return;
-            }
-        }
-        while live.borrow().connected {
-            // One wait covers the request and the stop: an engine that
-            // never answers is asked again like one that never stops.
-            let timer = cx.background_executor().timer(QUIT_WAIT);
-            let refused = std::cell::RefCell::new(None);
-            let stopped = Box::pin(async {
-                if let Err(error) = client.shutdown().await {
-                    *refused.borrow_mut() = Some(error.to_string());
-                }
-                // An error here is the link gone, and the engine with it.
-                let _ = live.wait_for(|view| !view.connected).await;
-            });
-            if matches!(select(stopped, timer).await, Either::Left(_)) {
-                break;
-            }
-            let said = match refused.take() {
-                Some(error) => format!("the engine was asked to stop ({error})"),
-                None => "the engine is still stopping".to_string(),
-            };
-            logged(
-                format!("relaunch: {said} after {QUIT_WAIT:?}; asking again"),
-                cx,
-            )
-            .await;
-        }
+        join(stop_for_relaunch(&client, cx), saved).await;
         cx.update(|cx| cx.quit());
     })
     .detach();
+}
+
+/// The engine stopped as [`quit_once_stopped`] says.
+async fn stop_for_relaunch(client: &Client, cx: &mut AsyncApp) {
+    let mut live = client.live();
+    if !live.borrow().connected {
+        let timer = cx.background_executor().timer(QUIT_WAIT);
+        let came = Box::pin(live.wait_for(|view| view.connected));
+        if let Either::Right(_) | Either::Left((Err(_), _)) = select(came, timer).await {
+            return;
+        }
+    }
+    while live.borrow().connected {
+        // One wait covers the request and the stop: an engine that
+        // never answers is asked again like one that never stops.
+        let timer = cx.background_executor().timer(QUIT_WAIT);
+        let refused = std::cell::RefCell::new(None);
+        let stopped = Box::pin(async {
+            if let Err(error) = client.shutdown().await {
+                *refused.borrow_mut() = Some(error.to_string());
+            }
+            // An error here is the link gone, and the engine with it.
+            let _ = live.wait_for(|view| !view.connected).await;
+        });
+        if matches!(select(stopped, timer).await, Either::Left(_)) {
+            break;
+        }
+        let said = match refused.take() {
+            Some(error) => format!("the engine was asked to stop ({error})"),
+            None => "the engine is still stopping".to_string(),
+        };
+        logged(
+            format!("relaunch: {said} after {QUIT_WAIT:?}; asking again"),
+            cx,
+        )
+        .await;
+    }
 }
 
 /// A line in the window's log, written off the foreground thread.
@@ -167,7 +214,7 @@ async fn stop_engine(client: &Client, cx: &mut AsyncApp) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ui::px;
+    use ui::{px, size};
 
     #[test]
     fn the_window_opens_at_the_design_size_or_the_last_one_and_always_fits() {
@@ -178,5 +225,12 @@ mod tests {
         assert_eq!(opening_size(kept, mac13), size(px(1200.), px(800.)));
         let big = Some(size(px(2400.), px(1400.)));
         assert_eq!(opening_size(big, mac13), size(px(1440.), px(875.)));
+        // Kept by a build whose window could be made smaller.
+        let small = Some(size(px(300.), px(900.)));
+        assert_eq!(opening_size(small, mac13), size(px(720.), px(875.)));
+        let screen = Some(size(px(640.), px(480.)));
+        assert_eq!(opening_size(None, screen), size(px(640.), px(480.)));
+        assert_eq!(smallest_size(screen), size(px(640.), px(480.)));
+        assert_eq!(smallest_size(mac13), size(px(720.), px(600.)));
     }
 }

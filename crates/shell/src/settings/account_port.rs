@@ -24,6 +24,13 @@ pub const NOT_YET: &str = "Not available yet: this needs an engine update.";
 /// Under the sign-in buttons while they cannot be used.
 pub const NO_SIGN_IN: &str = "Sign-in is not available in this build yet.";
 
+/// What is said when the page to open is not one of ours to open.
+pub const BAD_PAGE: &str =
+    "The sign-in page has an address Isonomic won\u{2019}t open. Try again later.";
+
+/// Beside "Connect a wallet" where only that can't be done yet.
+pub const NO_WALLET: &str = "Connecting a wallet is not available yet. Use your email for now.";
+
 /// Where an account stands on the chain. Before the network is live it is
 /// always `NotOnChainYet`, an ordinary state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -131,6 +138,9 @@ pub enum SignInWith {
 pub struct WebPage {
     pub id: String,
     pub url: String,
+    /// A short code the page shows too, so the person can see that it is
+    /// the page this window opened. Not a secret, and never typed.
+    pub code: Option<String>,
 }
 
 /// The address names the attempt, so it is never printed.
@@ -142,16 +152,30 @@ impl std::fmt::Debug for WebPage {
 
 impl WebPage {
     /// Only a secure web address is opened: never a file, a script or
-    /// another app's link.
+    /// another app's link. A build made with `test-sign-in` also opens a
+    /// page this computer serves to itself, as the test engine does.
     pub fn is_secure(&self) -> bool {
-        self.url
-            .strip_prefix("https://")
-            .is_some_and(|rest| !rest.is_empty() && !rest.starts_with('/'))
+        let secure = |url: &str| {
+            url.strip_prefix("https://")
+                .is_some_and(|rest| !rest.is_empty() && !rest.starts_with('/'))
+        };
+        let own = |url: &str| url.strip_prefix("http://127.0.0.1").is_some_and(own_page);
+        (secure(&self.url) || (cfg!(feature = "test-sign-in") && own(&self.url)))
             && !self
                 .url
                 .chars()
                 .any(|c| c.is_whitespace() || c.is_control())
     }
+}
+
+/// What may follow this computer's own address: a port, then a path.
+fn own_page(rest: &str) -> bool {
+    let (port, path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
+    let port_is_one = match port.strip_prefix(':') {
+        Some(digits) => digits.bytes().all(|b| b.is_ascii_digit()) && digits.parse::<u16>().is_ok(),
+        None => port.is_empty(),
+    };
+    port_is_one && !path.is_empty()
 }
 
 /// What Account's dialogs ask for. Every method answers "not available
@@ -235,12 +259,21 @@ pub trait AccountPort: Send + Sync {
         not_yet()
     }
 
-    /// Start connecting a wallet: what the wallet scans or opens.
-    fn wallet_begin(&self) -> Answer<String> {
+    /// Start connecting a wallet: the page to open in the browser.
+    fn wallet_begin(&self) -> Answer<WebPage> {
         not_yet()
     }
 
-    fn wallet_status(&self) -> Answer<WalletStatus> {
+    /// Where attempt `id` stands. It may wait for the person, and answers
+    /// `Waiting` when it is to be asked again.
+    fn wallet_status(&self, id: String) -> Answer<WalletStatus> {
+        let _ = id;
+        not_yet()
+    }
+
+    /// Forget attempt `id`: finishing it in the browser later does nothing.
+    fn wallet_cancel(&self, id: String) -> Answer<()> {
+        let _ = id;
         not_yet()
     }
 
@@ -301,13 +334,24 @@ mod tests {
         let page = |url: &str| WebPage {
             id: "a-1".into(),
             url: url.into(),
+            code: None,
         };
         assert!(page("https://sign-in.example/a-1").is_secure());
+        for own in ["http://127.0.0.1:4100/a-1", "http://127.0.0.1/a-1"] {
+            let test_build = cfg!(feature = "test-sign-in");
+            assert_eq!(page(own).is_secure(), test_build, "{own}");
+        }
         for other in [
             "",
             "https://",
             "https:///etc",
             "http://sign-in.example",
+            "http://127.0.0.1.example/a-1",
+            "http://127.0.0.1@sign-in.example/a-1",
+            "http://127.0.0.1:80@sign-in.example/a-1",
+            "http://127.0.0.1:4100",
+            "http://127.0.0.1:+80/a-1",
+            "http://127.0.0.1:/a-1",
             "file:///etc/hosts",
             "isonomic://chat",
             "https://sign-in.example/a b",

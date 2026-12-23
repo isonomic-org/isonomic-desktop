@@ -26,6 +26,8 @@ use super::engine::Answer;
 /// The test account's address and wallet: made up, never a real one.
 pub const TEST_ADDRESS: &str = "test-account-0001";
 pub const TEST_WALLET: &str = "test-wallet-0001";
+/// The code every page shows.
+pub const TEST_CODE: &str = "TEST-CODE";
 /// The page signing in opens, followed by the attempt's id.
 pub const TEST_PAGE: &str = "https://sign-in.invalid/";
 
@@ -38,6 +40,7 @@ pub struct Scripted {
 struct State {
     account: Option<AccountInfo>,
     wallet: VecDeque<WalletStatus>,
+    wallet_attempts: usize,
     calls: Vec<String>,
     /// Only an email signs in.
     no_wallet: bool,
@@ -259,7 +262,11 @@ impl AccountPort for Scripted {
                 Some(url) => url.clone(),
                 None => format!("{TEST_PAGE}{id}"),
             };
-            Ok(WebPage { id, url })
+            Ok(WebPage {
+                id,
+                url,
+                code: Some(TEST_CODE.into()),
+            })
         })
     }
 
@@ -331,12 +338,26 @@ impl AccountPort for Scripted {
         })
     }
 
-    fn wallet_begin(&self) -> Answer<String> {
-        self.answer("wallet_begin", |_| Ok("test-wallet-pairing".into()))
+    fn wallet_begin(&self) -> Answer<WebPage> {
+        let answer = self.answer("wallet_begin", |state| {
+            state.wallet_attempts += 1;
+            let id = format!("wallet-{}", state.wallet_attempts);
+            let url = state.web_page.clone();
+            Ok(WebPage {
+                url: url.unwrap_or_else(|| format!("{TEST_PAGE}{id}")),
+                id,
+                code: Some(TEST_CODE.into()),
+            })
+        });
+        self.when_let_go(answer)
     }
 
-    fn wallet_status(&self) -> Answer<WalletStatus> {
-        self.answer("wallet_status", |state| {
+    fn wallet_cancel(&self, id: String) -> Answer<()> {
+        self.answer(&format!("wallet_cancel {id}"), |_| Ok(()))
+    }
+
+    fn wallet_status(&self, id: String) -> Answer<WalletStatus> {
+        self.answer(&format!("wallet_status {id}"), |state| {
             let next = state
                 .wallet
                 .pop_front()

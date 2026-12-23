@@ -23,7 +23,7 @@ use super::flow_view::TUCKED;
 use super::stage::Drawn;
 use super::steps::sign_in as words;
 use super::{flow, sign_in, Onboarding};
-use crate::settings::account_port::{SignInWith, NO_SIGN_IN};
+use crate::settings::account_port::{SignInWith, NO_SIGN_IN, NO_WALLET};
 
 /// A row of the card: something in its tile, a name with a line about it,
 /// and what can be pressed.
@@ -96,15 +96,20 @@ impl Onboarding {
         div().absolute().size_full().children(card)
     }
 
-    /// The ways on. Connecting a wallet is one only where it is offered.
+    /// The ways on. One that can't be used yet is drawn disabled, and says
+    /// so.
     fn ways(&self, cx: &mut Context<Self>) -> AnyElement {
-        let offered = self.accounts.available() && !self.staying;
-        let by_wallet = self.accounts.available() && self.accounts.offers_wallet();
+        let offered = self.may_sign_in();
+        let by_wallet = self.accounts.offers_wallet();
+        let wallet_says = match self.accounts.available() && !by_wallet {
+            true => NO_WALLET,
+            false => words::WALLET.1,
+        };
         let wallet = outlined("onboarding-wallet", words::WALLET.2, None)
-            .disabled(!offered)
+            .disabled(!offered || !by_wallet)
             .on_click(cx.listener(|view, _, _, cx| view.sign_in(SignInWith::Wallet, cx)));
         let email = outlined("onboarding-email", words::EMAIL.2, None)
-            .disabled(!offered || self.reading)
+            .disabled(!offered)
             .on_click(cx.listener(|view, _, window, cx| view.start_email(window, cx)));
         let local = outlined("onboarding-local", words::LOCAL.2, None)
             .disabled(self.staying || self.unread)
@@ -112,16 +117,14 @@ impl Onboarding {
         card()
             .id("onboarding-ways")
             .child(caption("CHOOSE HOW TO START"))
-            .children(by_wallet.then(|| {
-                row(
-                    true,
-                    mark(IconName::Wallet),
-                    named(words::WALLET.0, words::WALLET.1),
-                    vec![held(wallet)],
-                )
-            }))
             .child(row(
-                !by_wallet,
+                true,
+                mark(IconName::Wallet),
+                named(words::WALLET.0, wallet_says),
+                vec![held(wallet)],
+            ))
+            .child(row(
+                false,
                 mark(IconName::Email),
                 named(words::EMAIL.0, words::EMAIL.1),
                 vec![held(email)],
@@ -140,9 +143,14 @@ impl Onboarding {
     fn sign_in_card(&self, cx: &mut Context<Self>) -> AnyElement {
         if let Some(waiting) = &self.waiting {
             let (name, about) = match (&waiting.page, waiting.with) {
-                (None, _) => words::OPENING,
-                (Some(_), SignInWith::Wallet) => words::WALLET_WAITS,
-                (Some(_), SignInWith::Email) => words::EMAIL_WAITS,
+                (None, _) => (words::OPENING.0, words::OPENING.1.to_owned()),
+                (Some(page), with) => {
+                    let name = match with {
+                        SignInWith::Wallet => words::WALLET_WAITS,
+                        SignInWith::Email => words::EMAIL_WAITS,
+                    };
+                    (name, words::waits_for(page.code.as_deref()))
+                }
             };
             let again = waiting.page.is_some().then(|| {
                 held(

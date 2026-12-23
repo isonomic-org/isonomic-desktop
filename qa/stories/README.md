@@ -56,7 +56,7 @@ A target is an id, or a map of `role`, `name`, `text` and `within`. `text` is wh
 | `expect` | everything in `expect.rs`, `looks.rs` and `behind.rs` |
 | `window` | theme, size, text size, reduced motion |
 | `engine` | `stop`, `start`, or what it holds from now on |
-| `fake` | `hold`, `release`, `fail`, `answer` a call; a download's or a connection's next event |
+| `fake` | `hold`, `release`, `fail`, `answer` a call; a download's or a connection's next event. `fail: settings.save` refuses saving the window's own settings, as a full disk would |
 | `pick` | answers the file picker |
 | `pass` | lets seconds go by |
 | `restart` | closes the window and opens it on the same settings |

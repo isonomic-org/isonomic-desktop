@@ -7,13 +7,16 @@
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
+use futures::channel::mpsc::{unbounded, UnboundedReceiver, UnboundedSender};
+use shell::settings::model::SaveFailed;
+
 use isonomic_app::{MemorySettings, SettingsStore};
 use serde_json::{json, Value};
 use shell::menubar::LoginToggle;
 use shell::settings::account_fake::{Scripted, TEST_WALLET};
 use shell::settings::account_port::{
     AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn,
-    WalletStatus,
+    WalletStatus, WebPage,
 };
 use shell::settings::engine::Answer;
 
@@ -53,7 +56,7 @@ fn wallet(name: &str) -> Result<WalletStatus, String> {
 impl Account {
     /// The service as a fixture's `account` writes it: `signed_in` is
     /// `email`, `wallet` or absent, with `chain`, `wallet` (the answers a
-    /// wallet gives), `computers`, and `linked_wallet` for an email account
+    /// wallet gives, or `none` where no wallet is offered), `computers`, and `linked_wallet` for an email account
     /// that a wallet also signs in to.
     pub fn new(has: &Value) -> Result<Arc<Self>, String> {
         let known = ["signed_in", "chain", "wallet", "computers", "linked_wallet"];
@@ -87,7 +90,10 @@ impl Account {
         });
         Ok(Arc::new(Self {
             script: Script::default(),
-            inner: Arc::new(inner.wallet_answers(answers)),
+            inner: Arc::new(match has["wallet"].as_str() {
+                Some("none") => inner.without_wallet(),
+                _ => inner.wallet_answers(answers),
+            }),
             computers: Mutex::new(computers),
             linked: Mutex::new(has["linked_wallet"].as_str().map(str::to_string)),
         }))
@@ -111,6 +117,10 @@ impl Account {
 impl AccountPort for Account {
     fn available(&self) -> bool {
         true
+    }
+
+    fn offers_wallet(&self) -> bool {
+        self.inner.offers_wallet()
     }
 
     fn get(&self) -> Answer<Option<AccountInfo>> {
@@ -163,12 +173,20 @@ impl AccountPort for Account {
         self.call("account.email_remove", Value::Null, |a| a.email_remove())
     }
 
-    fn wallet_begin(&self) -> Answer<String> {
+    fn wallet_begin(&self) -> Answer<WebPage> {
         self.call("account.wallet_begin", Value::Null, |a| a.wallet_begin())
     }
 
-    fn wallet_status(&self) -> Answer<WalletStatus> {
-        self.call("account.wallet_status", Value::Null, |a| a.wallet_status())
+    fn wallet_cancel(&self, id: String) -> Answer<()> {
+        self.call("account.wallet_cancel", Value::Null, |a| {
+            a.wallet_cancel(id)
+        })
+    }
+
+    fn wallet_status(&self, id: String) -> Answer<WalletStatus> {
+        self.call("account.wallet_status", Value::Null, |a| {
+            a.wallet_status(id)
+        })
     }
 
     fn wallet_unlink(&self) -> Answer<()> {
@@ -196,6 +214,10 @@ impl AccountPort for Account {
 pub struct Store {
     kept: MemorySettings,
     writes: Mutex<VecDeque<Value>>,
+    /// The words of the writes to refuse, and whether only the next one.
+    refusing: Mutex<Option<(String, bool)>>,
+    /// Where a refused write is said, as the Capsule's store says it.
+    failures: Mutex<Option<UnboundedSender<SaveFailed>>>,
 }
 
 impl Store {
@@ -218,6 +240,38 @@ impl Store {
     pub fn writes(&self) -> usize {
         self.writes.lock().unwrap().len()
     }
+
+    /// Refuse the writes from now on, or only the next one, `saying` why:
+    /// what was kept stays, and the refusal is said.
+    pub fn refuse(&self, saying: &str, once: bool) {
+        *self.refusing.lock().unwrap() = Some((saying.to_string(), once));
+    }
+
+    /// The refused writes from now on, for a window just opened.
+    pub fn failures(&self) -> UnboundedReceiver<SaveFailed> {
+        let (tell, told) = unbounded();
+        *self.failures.lock().unwrap() = Some(tell);
+        told
+    }
+
+    /// Whether this write is refused; if so, it is said.
+    fn refused(&self, app: &str, key: &str) -> bool {
+        let mut refusing = self.refusing.lock().unwrap();
+        let Some((saying, once)) = refusing.clone() else {
+            return false;
+        };
+        if once {
+            *refusing = None;
+        }
+        if let Some(tell) = self.failures.lock().unwrap().as_ref() {
+            let _ = tell.unbounded_send(SaveFailed {
+                restored: self.kept.get(app, key),
+                reason: saying,
+                still_current: Box::new(|| true),
+            });
+        }
+        true
+    }
 }
 
 impl SettingsStore for Store {
@@ -226,6 +280,9 @@ impl SettingsStore for Store {
     }
 
     fn set(&self, app: &str, key: &str, value: Value) {
+        if self.refused(app, key) {
+            return;
+        }
         self.writes.lock().unwrap().push_back(value.clone());
         self.kept.set(app, key, value);
     }

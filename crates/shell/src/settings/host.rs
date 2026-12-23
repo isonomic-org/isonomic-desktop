@@ -6,12 +6,13 @@
 //! tabs until a tab is chosen again. Settings keeps its page while the
 //! window runs, so it opens where it was left.
 //!
-//! The window offers Settings only when it is told to (`offer_settings`):
-//! it stays behind its switch until the engine keeps settings itself.
+//! The window offers Settings once it is told what it is kept in
+//! (`offer_settings`), as the app does at every start.
 
 use std::rc::Rc;
 use std::sync::Arc;
 
+use futures::Stream;
 use isonomic_app::SettingsStore;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::{Selectable as _, Sizable as _};
@@ -24,7 +25,7 @@ use reports::kept::Kept;
 
 use super::data_privacy::{InstalledApp, Shortcut};
 use super::engine::SettingsEngine;
-use super::model::{ModelEvent, SettingsModel};
+use super::model::{self, ModelEvent, SaveFailed, SettingsModel};
 use super::pages::about::AboutInputs;
 use super::pages::appearance;
 use super::states::Action;
@@ -64,7 +65,8 @@ impl Shell {
     pub fn offer_settings(&mut self, store: Arc<dyn SettingsStore>, cx: &mut Context<Self>) {
         let model = cx.new(|cx| SettingsModel::new(Arc::clone(&store), cx));
         cx.subscribe(&model, |_, model, event, cx| {
-            if *event == ModelEvent::Loaded {
+            // The kept look, and again when a failed save puts it back.
+            if matches!(event, ModelEvent::Loaded | ModelEvent::Restored) {
                 appearance::apply(&model, cx);
             }
         })
@@ -72,6 +74,19 @@ impl Shell {
         self.settings.model = Some(model);
         self.settings.store = Some(store);
         cx.notify();
+    }
+
+    /// Saves of the window's own settings that did not reach the disk:
+    /// Settings shows the reason and the values last saved, unless a
+    /// newer change has overtaken the failure.
+    pub fn follow_save_failures(
+        &mut self,
+        failures: impl Stream<Item = SaveFailed> + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(model) = self.settings.model.clone() {
+            model::follow_failures(model, failures, cx);
+        }
     }
 
     /// The window's own settings, once Settings is offered.
