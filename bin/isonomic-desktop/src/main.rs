@@ -14,6 +14,8 @@ mod parts;
 mod problems;
 mod self_check;
 mod setup;
+#[cfg(test)]
+mod tab_keys_tests;
 mod updates;
 mod window_settings;
 mod window_size;
@@ -26,14 +28,26 @@ use futures::StreamExt as _;
 use isonomic_app::SettingsStore;
 use parts::{app_crates, first_party, notices, report_sender, AtLogin, CapsuleSettings};
 use setup::FirstRunSetup;
-use shell::apps::AppHost;
+use shell::apps::{lineup, AppHost, LINEUP};
 use shell::menubar::LoginToggle;
 use shell::onboarding::backend::Backend;
 use shell::onboarding::engine::EngineBackend;
+use shell::tabs::SettingsTabs;
 use shell::{lifecycle, menubar, Shell};
 use ui::AppContext as _;
 
-ui::actions!(isonomic, [Quit, Hide, Acknowledgements, OpenSettings]);
+ui::actions!(
+    isonomic,
+    [
+        Quit,
+        Hide,
+        Acknowledgements,
+        OpenSettings,
+        NextTab,
+        PreviousTab,
+        CloseTab
+    ]
+);
 
 fn main() {
     let config = LinkConfig::from_environment().unwrap_or_else(|error| {
@@ -235,9 +249,8 @@ fn main() {
                             home.add_notice(problems::SAFE_TITLE, problems::SAFE_NOTICE.into(), cx)
                         });
                     } else {
-                        for app in first_party() {
-                            shell.mount(app, host.clone(), cx);
-                        }
+                        shell.mount_lineup(lineup(&LINEUP, first_party()), &host, cx);
+                        shell.keep_tabs_in(Arc::new(SettingsTabs(Arc::clone(&settings))), cx);
                     }
                     if let Some(kept) = kept.clone() {
                         shell.watch_reports(kept, cx);
@@ -346,6 +359,7 @@ fn main() {
                     keys.update(cx, |shell, cx| shell.show_settings(window, cx))
                 });
             });
+            parts::on_tab_keys(window, &shell, cx);
             // What the engine said at start that the person should see.
             let notice_shell = shell.clone();
             let notice_client = client.clone();
