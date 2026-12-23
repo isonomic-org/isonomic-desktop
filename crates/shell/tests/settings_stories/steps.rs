@@ -72,11 +72,11 @@ pub const MAC_VERBS: &[&str] = &[
     "wait_relaunch",
 ];
 
-/// The one verb of `with`, beside the arguments in `extra`.
 /// The call `fake: {fail: ...}` names to refuse saving the window's own
 /// settings.
 const SAVE: &str = "settings.save";
 
+/// The one verb of `with`, beside the arguments in `extra`.
 fn verb<'a>(
     with: &'a Value,
     what: &str,

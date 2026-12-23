@@ -35,7 +35,7 @@ pub const APPS_DIR: &str = "settings/apps";
 type Values = HashMap<String, Map<String, Value>>;
 
 /// What is kept in memory: each app's settings, and how many changes each
-/// setting/// has had since launch.
+/// setting has had since launch.
 #[derive(Default)]
 struct Kept {
     values: Values,
