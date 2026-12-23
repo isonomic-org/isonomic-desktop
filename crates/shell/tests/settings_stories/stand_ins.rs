@@ -7,6 +7,9 @@
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
+use futures::channel::mpsc::{unbounded, UnboundedReceiver, UnboundedSender};
+use shell::settings::model::SaveFailed;
+
 use isonomic_app::{MemorySettings, SettingsStore};
 use serde_json::{json, Value};
 use shell::menubar::LoginToggle;
@@ -196,6 +199,10 @@ impl AccountPort for Account {
 pub struct Store {
     kept: MemorySettings,
     writes: Mutex<VecDeque<Value>>,
+    /// The words of the writes to refuse, and whether only the next one.
+    refusing: Mutex<Option<(String, bool)>>,
+    /// Where a refused write is said, as the Capsule's store says it.
+    failures: Mutex<Option<UnboundedSender<SaveFailed>>>,
 }
 
 impl Store {
@@ -218,6 +225,38 @@ impl Store {
     pub fn writes(&self) -> usize {
         self.writes.lock().unwrap().len()
     }
+
+    /// Refuse the writes from now on, or only the next one, `saying` why:
+    /// what was kept stays, and the refusal is said.
+    pub fn refuse(&self, saying: &str, once: bool) {
+        *self.refusing.lock().unwrap() = Some((saying.to_string(), once));
+    }
+
+    /// The refused writes from now on, for a window just opened.
+    pub fn failures(&self) -> UnboundedReceiver<SaveFailed> {
+        let (tell, told) = unbounded();
+        *self.failures.lock().unwrap() = Some(tell);
+        told
+    }
+
+    /// Whether this write is refused; if so, it is said.
+    fn refused(&self, app: &str, key: &str) -> bool {
+        let mut refusing = self.refusing.lock().unwrap();
+        let Some((saying, once)) = refusing.clone() else {
+            return false;
+        };
+        if once {
+            *refusing = None;
+        }
+        if let Some(tell) = self.failures.lock().unwrap().as_ref() {
+            let _ = tell.unbounded_send(SaveFailed {
+                restored: self.kept.get(app, key),
+                reason: saying,
+                still_current: Box::new(|| true),
+            });
+        }
+        true
+    }
 }
 
 impl SettingsStore for Store {
@@ -226,6 +265,9 @@ impl SettingsStore for Store {
     }
 
     fn set(&self, app: &str, key: &str, value: Value) {
+        if self.refused(app, key) {
+            return;
+        }
         self.writes.lock().unwrap().push_back(value.clone());
         self.kept.set(app, key, value);
     }

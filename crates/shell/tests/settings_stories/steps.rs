@@ -72,6 +72,10 @@ pub const MAC_VERBS: &[&str] = &[
     "wait_relaunch",
 ];
 
+/// The call `fake: {fail: ...}` names to refuse saving the window's own
+/// settings.
+const SAVE: &str = "settings.save";
+
 /// The one verb of `with`, beside the arguments in `extra`.
 fn verb<'a>(
     with: &'a Value,
@@ -310,7 +314,11 @@ impl Run {
                 let call = words(what, "fail")?;
                 let said = words(&with["with"], "fail's `with`")?;
                 let once = with["once"].as_bool().unwrap_or(false);
-                self.script(&call, |script| script.refuse(&call, &said, once))?;
+                if call == SAVE {
+                    self.world.store.refuse(&said, once);
+                } else {
+                    self.script(&call, |script| script.refuse(&call, &said, once))?;
+                }
             }
             "answer" => {
                 let call = words(what, "answer")?;

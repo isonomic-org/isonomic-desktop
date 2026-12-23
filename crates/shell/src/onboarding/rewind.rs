@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Going back on the third and fourth screens: "Decline" on the terms and
-//! "Previous step" on "Create your account with Face ID" play what
+//! "Previous step" on "Sign in to Isonomic" play what
 //! brought the screen on backward, instead of showing the screen before
 //! at once.
 //!
@@ -15,13 +15,13 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ui::onboarding::passkey::at as fourth;
+use ui::onboarding::sign_in::at as fourth;
 use ui::onboarding::terms::{at, signs};
 use ui::{AppContext as _, Context, RenderImage};
 
 use super::laptop::{self, Flip, Scene};
-use super::passkey::{self, Seal};
 use super::props::Props;
+use super::sign_in::{self, IdCard};
 use super::stage::{self, Drawn};
 use super::{signing, terms, Onboarding, FRAME};
 
@@ -74,24 +74,24 @@ struct Frames {
     laptop: Option<Arc<RenderImage>>,
     clipboard: Option<Arc<RenderImage>>,
     pen: Option<Arc<RenderImage>>,
-    seal: Option<Arc<RenderImage>>,
+    card: Option<Arc<RenderImage>>,
 }
 
-/// The pieces that move at `t`, as they are then. `signed` and `passkey`
+/// The pieces that move at `t`, as they are then. `signed` and `sign_in_on`
 /// are when the signing and the fourth screen started, if they have.
 fn draw(
-    (scene, props, seal): (Option<&Scene>, Option<&Props>, Option<&Seal>),
-    (signed, passkey): (Option<f32>, Option<f32>),
+    (scene, props, card): (Option<&Scene>, Option<&Props>, Option<&IdCard>),
+    (signed, sign_in_on): (Option<f32>, Option<f32>),
     t: f32,
     scale: f32,
 ) -> Frames {
     let since = |started: Option<f32>| started.map(|started| t - started).filter(|s| *s >= 0.);
     let mut frames = Frames::default();
-    if let Some(p) = since(passkey) {
-        // The fourth screen: the seal.
-        frames.seal = seal
-            .filter(|_| within(p, fourth::SEAL_FLIES, fourth::FLIGHT))
-            .map(|seal| seal.draw(passkey::flight(p).1, scale));
+    if let Some(p) = since(sign_in_on) {
+        // The fourth screen: the ID card.
+        frames.card = card
+            .filter(|_| within(p, fourth::CARD_FLIES, fourth::FLIGHT))
+            .map(|card| card.draw(sign_in::flight(p).1, scale));
     } else if let Some(s) = since(signed) {
         // The signing: the pages lift and settle, and both leave.
         let settles = signs::CLIPBOARD_LEAVES + signs::LEAVE - signs::RELEASES;
@@ -161,8 +161,8 @@ impl Onboarding {
                     (view.rewind == Some(rewind)).then(|| {
                         let t = rewind.now();
                         view.passed(t, cx);
-                        let models = (view.scene.clone(), view.props.clone(), view.seal.clone());
-                        (t, view.scale, models, (view.signed, view.passkey))
+                        let models = (view.scene.clone(), view.props.clone(), view.card.clone());
+                        (t, view.scale, models, (view.signed, view.sign_in_on))
                     })
                 }) else {
                     return;
@@ -174,8 +174,8 @@ impl Onboarding {
                 let shown = stage::snap((t - lead).max(to));
                 let frames = cx
                     .background_spawn(async move {
-                        let (scene, props, seal) = &models;
-                        let models = (scene.as_deref(), props.as_deref(), seal.as_deref());
+                        let (scene, props, card) = &models;
+                        let models = (scene.as_deref(), props.as_deref(), card.as_deref());
                         draw(models, clocks, shown, scale)
                     })
                     .await;
@@ -188,7 +188,7 @@ impl Onboarding {
                         (&mut view.frame, frames.laptop),
                         (&mut view.clipboard, frames.clipboard),
                         (&mut view.pen, frames.pen),
-                        (&mut view.seal_frame, frames.seal),
+                        (&mut view.card_frame, frames.card),
                     ] {
                         if let Some(image) = new {
                             stage::put(slot, Drawn { image, at: shown }, cx);
@@ -215,9 +215,9 @@ impl Onboarding {
     /// are back under the content.
     fn passed(&mut self, t: f32, cx: &mut Context<Self>) {
         let mut gone = Vec::new();
-        if self.passkey.is_some_and(|started| t < started) {
-            self.passkey = None;
-            gone.push(self.seal_frame.take());
+        if self.sign_in_on.is_some_and(|started| t < started) {
+            self.sign_in_on = None;
+            gone.push(self.card_frame.take());
         }
         if self.signed.is_none() {
             if t < at::CLIPBOARD_FLIES - 0.05 {

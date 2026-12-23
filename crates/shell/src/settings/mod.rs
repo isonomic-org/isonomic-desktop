@@ -136,7 +136,7 @@ impl Settings {
         let model = cx.new(|cx| SettingsModel::new(store, cx));
         // The look the kept settings choose, once they are read.
         cx.subscribe(&model, |_, model, event, cx| {
-            if *event == ModelEvent::Loaded {
+            if matches!(event, ModelEvent::Loaded | ModelEvent::Restored) {
                 pages::appearance::apply(&model, cx);
             }
         })
@@ -429,11 +429,15 @@ impl Render for Settings {
         // among it) under this element's path, so the path stays the same
         // from page to page; the page on show is marked beside it.
         let page = self.page(cx);
+        let save_failed = self.model.read(cx).save_failed().map(states::save_failed);
         div()
             .id(ids::AREA)
             .test_support()
             .relative()
             .size_full()
+            .flex()
+            .flex_col()
+            .children(save_failed)
             .child(
                 div()
                     .id(ids::page(page))
@@ -443,6 +447,6 @@ impl Render for Settings {
                     .left_0()
                     .size_full(),
             )
-            .child(window)
+            .child(div().flex_1().min_h_0().w_full().child(window))
     }
 }

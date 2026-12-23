@@ -20,9 +20,10 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use futures::future::{FutureExt as _, Shared};
+use futures::{Stream, StreamExt as _};
 use isonomic_app::SettingsStore;
 use serde_json::{Map, Value};
-use ui::{AppContext as _, Context, EventEmitter, Task};
+use ui::{App, AppContext as _, Context, Entity, EventEmitter, Task};
 
 /// Where the settings are kept.
 pub const APP: &str = "isonomic";
@@ -30,12 +31,20 @@ pub const KEY: &str = "settings";
 
 /// Fields that hold the person's own data, not a preference: Reset all
 /// settings leaves them as they are.
-pub const KEPT_THROUGH_RESET: &[&str] = &["dictionary.words"];
+pub const KEPT_THROUGH_RESET: &[&str] = &[
+    "dictionary.words",
+    super::account_sign_in::DISPLAY_NAME,
+    super::account_sign_in::PICTURE,
+];
 
-/// Said once the kept settings have been read.
+/// What the model says to those who follow it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ModelEvent {
+    /// The kept settings have been read.
     Loaded,
+    /// A change could not be saved: every field is back to what was last
+    /// saved.
+    Restored,
 }
 
 pub struct SettingsModel {
@@ -55,6 +64,22 @@ pub struct SettingsModel {
     /// change is the one kept; waiting for it (`flushed`) leaves it in
     /// the chain.
     writing: Option<Shared<Task<()>>>,
+    /// Why the last change could not be saved, until the next change.
+    save_failed: Option<String>,
+    /// How many writes have been asked for: a failure older than the
+    /// latest is overtaken by it.
+    issued: u64,
+}
+
+/// A save that did not reach the disk, as the store says it.
+pub struct SaveFailed {
+    /// What the store holds again; `None` when nothing was saved.
+    pub restored: Option<Value>,
+    /// Why, in the system's words.
+    pub reason: String,
+    /// Whether no newer change has reached the store since the failure.
+    /// Asked once every change so far has been handed to the store.
+    pub still_current: Box<dyn Fn() -> bool + Send>,
 }
 
 impl EventEmitter<ModelEvent> for SettingsModel {}
@@ -86,6 +111,8 @@ impl SettingsModel {
             cleared: BTreeSet::new(),
             cleared_all: false,
             writing: None,
+            save_failed: None,
+            issued: 0,
         }
     }
 
@@ -155,6 +182,7 @@ impl SettingsModel {
             return;
         }
         self.cleared.remove(field);
+        self.save_failed = None;
         self.values.insert(field.to_string(), value);
         self.write(cx);
     }
@@ -165,6 +193,7 @@ impl SettingsModel {
     /// what was kept for those fields does not come back.
     pub fn reset(&mut self, fields: &[&str], cx: &mut Context<Self>) {
         let before = self.values.len();
+        self.save_failed = None;
         self.values
             .retain(|field, _| !fields.contains(&field.as_str()));
         if !self.loaded {
@@ -187,6 +216,7 @@ impl SettingsModel {
         self.values
             .retain(|field, _| KEPT_THROUGH_RESET.contains(&field.as_str()));
         self.cleared.clear();
+        self.save_failed = None;
         if !self.loaded {
             self.cleared_all = true;
         }
@@ -198,6 +228,7 @@ impl SettingsModel {
     /// read, once they are.
     fn write(&mut self, cx: &mut Context<Self>) {
         cx.notify();
+        self.issued += 1;
         if !self.loaded {
             self.pending = true;
             return;
@@ -224,6 +255,60 @@ impl SettingsModel {
             }
         }
     }
+}
+
+impl SettingsModel {
+    /// A change did not reach the disk: show what was last saved,
+    /// `restored` (the store's value, `None` when nothing was), and why,
+    /// in the system's words. Nothing is written: the store already
+    /// holds `restored`. The reason shows until the next change.
+    pub fn write_failed(
+        &mut self,
+        restored: Option<Value>,
+        reason: String,
+        cx: &mut Context<Self>,
+    ) {
+        self.values = match restored {
+            Some(Value::Object(kept)) => kept
+                .into_iter()
+                .filter(|(field, _)| !is_sample(field))
+                .collect(),
+            _ => Map::new(),
+        };
+        self.save_failed = Some(reason);
+        cx.emit(ModelEvent::Restored);
+        cx.notify();
+    }
+
+    /// Why the last change could not be saved, if it could not.
+    pub fn save_failed(&self) -> Option<&str> {
+        self.save_failed.as_deref()
+    }
+}
+
+/// Show on `model` each of `failures` that no newer change has overtaken:
+/// one is shown only once every change made before it was seen has
+/// reached the store, and only if none has been made or reached the store
+/// since. A newer change is written whole, and is saved or fails on its
+/// own.
+pub fn follow_failures(
+    model: Entity<SettingsModel>,
+    failures: impl Stream<Item = SaveFailed> + 'static,
+    cx: &mut App,
+) {
+    cx.spawn(async move |cx| {
+        let mut failures = std::pin::pin!(failures);
+        while let Some(failed) = failures.next().await {
+            let (flushed, issued) = model.read_with(cx, |model, _| (model.flushed(), model.issued));
+            flushed.await;
+            model.update(cx, |model, cx| {
+                if model.issued == issued && (failed.still_current)() {
+                    model.write_failed(failed.restored, failed.reason, cx);
+                }
+            });
+        }
+    })
+    .detach();
 }
 
 /// A key the earlier sample pages kept: `page|row`, `page|row|index`.

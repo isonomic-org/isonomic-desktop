@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What onboarding asks of the engine and of this Mac: the terms kept as
-//! accepted, the Isonomic ID, its recovery kit, the local models and their
+//! accepted, the Isonomic ID, signing in, the local models and their
 //! downloads, and the choices made on the last step.
 //!
 //! The window's is [`super::engine::EngineBackend`]. [`Sample`] answers
@@ -11,7 +11,7 @@
 //!
 //! Every refusal is plain words, shown to the person as written.
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use futures::stream::BoxStream;
 use futures::StreamExt as _;
@@ -20,6 +20,7 @@ use isonomic_proto::identity::RecoveryWords;
 use isonomic_proto::models::{DownloadOutcome, DownloadProgress};
 
 use super::steps;
+use crate::settings::account_port::{AccountPort, Unavailable};
 pub use crate::workspace::{Answer, Catalog, Memory, Model, Workspace};
 
 /// The person's Isonomic ID, and whether this call made it.
@@ -27,15 +28,6 @@ pub use crate::workspace::{Answer, Catalog, Memory, Model, Workspace};
 pub struct Account {
     pub id: String,
     pub created: bool,
-}
-
-/// The recovery kit: the words the person writes down, and the document
-/// the window saves as a file. The document never holds the words.
-#[derive(Debug, Clone)]
-pub struct Kit {
-    pub id: String,
-    pub words: RecoveryWords,
-    pub document: String,
 }
 
 /// A kit taken back: the person's ID, and the engine's own words about
@@ -78,14 +70,12 @@ pub fn off_thread<T: Send + 'static>(
 
 /// Onboarding's own calls; the models and connections are the workspace's.
 pub trait Backend: Workspace {
+    /// What answers for signing in.
+    fn accounts(&self) -> Arc<dyn AccountPort>;
     /// Keep that the terms were accepted, and when.
     fn accept_terms(&self) -> Answer<()>;
     /// The person's ID, made now if this Mac has none.
     fn create_account(&self) -> Answer<Account>;
-    /// The recovery kit, which the person asked for by reaching its step.
-    fn recovery_kit(&self) -> Answer<Kit>;
-    /// The person typed the kit's words back: it is saved.
-    fn kit_saved(&self) -> Answer<()>;
     /// Take the person's ID back from a saved kit's document and its
     /// words. The engine refuses a kit or words that don't match.
     fn restore_kit(&self, document: String, words: RecoveryWords) -> Answer<Restored>;
@@ -110,9 +100,16 @@ pub struct Sample {
     short: Mutex<Option<Memory>>,
     finished: Mutex<Option<Choices>>,
     connected: Mutex<Vec<Connection>>,
+    accounts: Option<Arc<dyn AccountPort>>,
 }
 
 impl Sample {
+    /// Signing in answered by `accounts`; without this it is not offered.
+    pub fn with_accounts(mut self, accounts: Arc<dyn AccountPort>) -> Self {
+        self.accounts = Some(accounts);
+        self
+    }
+
     pub fn refuse(&self, call: &'static str, says: &str) {
         self.refused.lock().unwrap().push((call, says.to_owned()));
     }
@@ -160,6 +157,10 @@ pub fn kept(choices: &Choices) -> serde_json::Value {
 }
 
 impl Backend for Sample {
+    fn accounts(&self) -> Arc<dyn AccountPort> {
+        self.accounts.clone().unwrap_or(Arc::new(Unavailable))
+    }
+
     fn accept_terms(&self) -> Answer<()> {
         self.answer("accept_terms", ())
     }
@@ -170,19 +171,6 @@ impl Backend for Sample {
             created: true,
         };
         self.answer("create_account", account)
-    }
-
-    fn recovery_kit(&self) -> Answer<Kit> {
-        let kit = Kit {
-            id: SAMPLE_ID.to_owned(),
-            words: RecoveryWords::new(steps::WORDS.map(str::to_owned).to_vec()),
-            document: format!("{{\"id\":\"{SAMPLE_ID}\",\"sample\":true}}\n"),
-        };
-        self.answer("recovery_kit", kit)
-    }
-
-    fn kit_saved(&self) -> Answer<()> {
-        self.answer("kit_saved", ())
     }
 
     fn restore_kit(&self, _: String, _: RecoveryWords) -> Answer<Restored> {

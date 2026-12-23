@@ -10,7 +10,7 @@ extern crate ui as gpui;
 use std::sync::Arc;
 
 use shell::onboarding::backend::Sample;
-use shell::onboarding::recover::{Recover, Step};
+use shell::onboarding::recover::{Recover, Step, NO_KIT_YET};
 use shell::onboarding::{self, Onboarding};
 use ui::test::TestWindowExt as _;
 use ui::{AnyWindowHandle, AppContext as _, Entity, TestAppContext};
@@ -157,6 +157,10 @@ fn a_refusal_is_said_and_changes_nothing(cx: &mut TestAppContext) {
         Step::Restored(_)
     ));
     assert!(run.shown(cx, "recover-note"));
+    // The engine's note asks for the new kit to be saved; the card says that
+    // setup can't show it, and what that means.
+    assert!(run.shown(cx, "recover-no-kit-yet"));
+    assert!(NO_KIT_YET.contains("only copy of your keys"));
     // The spent words are off the screen.
     assert!(card.read_with(cx, |c, cx| c.typed(cx)).is_err());
 }
