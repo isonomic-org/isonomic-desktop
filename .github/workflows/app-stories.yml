@@ -20,6 +20,8 @@
 name: App stories
 
 on:
+  push:
+    branches: [ci/app-stories-try]
   schedule:
     - cron: "0 4 * * *"
   workflow_dispatch:
