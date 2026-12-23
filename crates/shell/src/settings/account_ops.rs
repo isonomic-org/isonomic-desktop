@@ -28,6 +28,17 @@ impl Settings {
         self.load_account(cx);
     }
 
+    /// Draw what this version leaves out: saving and restoring a recovery
+    /// kit, with its hold on signing out, and removing another computer.
+    /// People get back into an account with their email or their wallet.
+    /// The parts are kept working for a later version, and only their
+    /// tests ask for them, the check build through
+    /// `ISONOMIC_SETTINGS_LEFT_OUT`.
+    pub fn show_left_out(&mut self, cx: &mut Context<Self>) {
+        self.left_out = true;
+        cx.notify();
+    }
+
     /// What Account and Devices & sync show.
     pub fn account(&self) -> &super::data_account::AccountData {
         &self.account

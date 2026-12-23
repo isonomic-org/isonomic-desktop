@@ -226,7 +226,10 @@ fn open(
         })
         .expect("open test window")
     });
-    opened.1.update(cx, |view, cx| view.refresh(cx));
+    opened.1.update(cx, |view, cx| {
+        view.show_left_out(cx);
+        view.refresh(cx);
+    });
     cx.run_until_parked();
     opened
 }

@@ -1,8 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What the window does with its own settings, while Settings is behind
-//! its switch (`ISONOMIC_SETTINGS`): Settings offered on the rail with the
+//! What the window does with its own settings: Settings offered on the rail with the
 //! engine, the login item and the acknowledgements; the look applied and
 //! following the system; closing the window and quitting as General says;
 //! the menu bar icon as General says, from the next start.
@@ -38,17 +37,8 @@ use ui::{Action, AnyWindowHandle, App, Context, Entity, Task, Window};
 
 use crate::parts::{AtLogin, CapsuleSettings};
 
-/// Whether Settings is offered in this run.
-pub fn offered() -> bool {
-    std::env::var_os("ISONOMIC_SETTINGS").is_some()
-}
-
-/// The switch `field` as kept, or `default`. Always `default` while
-/// Settings is not offered: nothing could have changed it.
+/// The switch `field` as kept, or `default`.
 pub fn flag(store: &dyn SettingsStore, field: &str, default: bool) -> bool {
-    if !offered() {
-        return default;
-    }
     store
         .get(APP, KEY)
         .and_then(|kept| kept.get(field).and_then(serde_json::Value::as_bool))

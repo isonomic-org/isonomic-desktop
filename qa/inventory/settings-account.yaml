@@ -4,7 +4,10 @@
 # Settings, version 1, continued: Account and Devices & sync. The rules are
 # in settings.yaml; the checks read every file as one. Signed-in rows and
 # the sign-in dialogs are drawn through the scripted account port, since
-# no build has the engine's account calls yet.
+# no build has the engine's account calls yet. The recovery kit's parts,
+# the kit guard on signing out and removing another computer are left out
+# of what people see in this version: they are built, and drawn only for
+# the tests (`Settings::show_left_out`).
 
 screens:
   account:

@@ -21,7 +21,7 @@ pub const WORD: &str = "DELETE";
 pub const SAYS: [&str; 3] = [
     "Your chats, files, memory, models, connections and settings on this computer are deleted.",
     "Backups in a folder you chose and other computers in your account are not touched.",
-    "Without your recovery kit this computer\u{2019}s identity can\u{2019}t be brought back.",
+    "This computer\u{2019}s identity is deleted too, and can\u{2019}t be brought back without an account.",
 ];
 
 /// The dialog's id.

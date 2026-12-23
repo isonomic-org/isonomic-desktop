@@ -29,7 +29,7 @@ To see a view document in the Preview tab, start the window with `ISONOMIC_PREVI
 
 To see a table in the Data tab, start the window with `ISONOMIC_DATA_VIEW=<file>` (comma-separated text with a header line, or tab-separated for a `.tsv` file), or `ISONOMIC_DATA_VIEW=sample` for the bundled one. Edits to it are kept in the engine (the Data schema, `data_tables`), not written to the file.
 
-Settings is off by default. Start the window with `ISONOMIC_SETTINGS=1` to show the gear at the foot of the rail (Cmd+, on the Mac, Ctrl+, elsewhere). `ISONOMIC_SETTINGS_SHOTS=<folder> cargo test -p shell --test settings_shots` saves a picture of every Settings page and tab, light and dark, where a headless renderer is available; `ISONOMIC_SETTINGS_SHOTS_ONLY=<key>` keeps the pages whose key holds it.
+The gear at the foot of the rail opens Settings (Cmd+, on the Mac, Ctrl+, elsewhere). The recovery kit and removing another computer are left out of it in this version: their code is kept, and drawn only by tests and by a debug build started with `ISONOMIC_SETTINGS_LEFT_OUT=1`. `ISONOMIC_SETTINGS_SHOTS=<folder> cargo test -p shell --test settings_shots` saves a picture of every Settings page and tab, light and dark, where a headless renderer is available; `ISONOMIC_SETTINGS_SHOTS_ONLY=<key>` keeps the pages whose key holds it.
 
 GPUI's macOS backend needs Rust 1.98 or later. The Command Line Tools are enough; Xcode is not needed.
 

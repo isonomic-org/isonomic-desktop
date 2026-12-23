@@ -138,9 +138,12 @@ impl Settings {
     }
 }
 
-/// Under the note about passwords, without an account: only the kit
-/// carries this computer's ID.
+/// Under the note about passwords, without an account.
 pub const NO_PASSWORD_LOCAL: &str =
+    "There is no password. Without an account, this ID can\u{2019}t be recovered if you lose this computer.";
+
+/// The same where a recovery kit can be saved.
+pub const NO_PASSWORD_KIT: &str =
     "There is no password. Without an account, only your recovery kit brings this ID to another computer. If you lose this computer and the kit, the ID cannot be recovered.";
 
 /// The same, signed in.
@@ -155,7 +158,11 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
         "Sign in" if signed_in => Vec::new(),
         "Sign in" => vec![sign_in(inputs)],
         "Profile" => vec![display_name(inputs), picture(inputs)],
-        "This computer\u{2019}s identity" => vec![local_id(inputs)],
+        "This computer\u{2019}s identity" => match inputs.left_out {
+            true => vec![local_id(inputs)],
+            false => vec![local_id(inputs), no_password(inputs)],
+        },
+        SECTION if !inputs.left_out => Vec::new(),
         SECTION => recovery_kit(inputs),
         "Danger zone" => danger_zone(inputs),
         other => account_signed_in::items(other, inputs)?,
@@ -366,17 +373,6 @@ fn recovery_kit(inputs: &PageInputs) -> Vec<SettingItem> {
         usable,
         Which::Restore,
     );
-    let says = match inputs.account.signed_in() {
-        Some(_) => NO_PASSWORD,
-        None => NO_PASSWORD_LOCAL,
-    };
-    let note = SettingItem::render(move |_, _, _| {
-        states::findable(
-            ids::control(PAGE, "no-password-note"),
-            Alert::info("alert", says),
-        )
-    })
-    .keywords(["password", "Recovery kit", "Account"]);
     vec![
         SettingItem::new(ROW, field).description(about).keywords([
             "Account",
@@ -401,8 +397,24 @@ fn recovery_kit(inputs: &PageInputs) -> Vec<SettingItem> {
             "Comes in a later version.",
         )
         .keywords(["Make a new kit", "Account"]),
-        note,
+        no_password(inputs),
     ]
+}
+
+/// The note about passwords: how a person gets back in.
+fn no_password(inputs: &PageInputs) -> SettingItem {
+    let says = match inputs.account.signed_in() {
+        Some(_) => NO_PASSWORD,
+        None if inputs.left_out => NO_PASSWORD_KIT,
+        None => NO_PASSWORD_LOCAL,
+    };
+    SettingItem::render(move |_, _, _| {
+        states::findable(
+            ids::control(PAGE, "no-password-note"),
+            Alert::info("alert", says),
+        )
+    })
+    .keywords(["password", "Account"])
 }
 
 fn danger_zone(inputs: &PageInputs) -> Vec<SettingItem> {

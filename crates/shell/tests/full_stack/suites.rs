@@ -163,8 +163,6 @@ pub fn onboarding(config: &Config, stack: &Stack, backend: Arc<dyn Backend>) -> 
             models: vec![first.clone()],
             integrations: vec![],
             start_at_login: false,
-            web_access: false,
-            snapshots: true,
         };
         record(
             "finish",

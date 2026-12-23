@@ -8,9 +8,6 @@
 //! (`model`); what the engine knows comes only through the SDK's client
 //! (`engine`). The sidebar's map is `nav`, the shared states are
 //! `states`, and each page is built in `pages`.
-//!
-//! The whole of Settings is offered only behind its switch
-//! (`ISONOMIC_SETTINGS`), until the engine keeps settings itself.
 
 #[cfg(debug_assertions)]
 pub mod account_fake;
@@ -83,6 +80,9 @@ pub struct Settings {
     about: AboutInputs,
     /// The recovery kit's row, once Settings follows the engine.
     kit: Option<KitRow>,
+    /// Whether what this version leaves out is drawn all the same: saving
+    /// and restoring a recovery kit, and removing another computer.
+    left_out: bool,
     /// The kit's status still being asked for; replacing it drops it.
     kit_ask: Option<Task<()>>,
     /// What Models shows from the engine.
@@ -221,6 +221,7 @@ impl Settings {
             login_row: None,
             about: AboutInputs::default(),
             kit: None,
+            left_out: false,
             kit_ask: None,
             models: ModelsData::default(),
             downloads: HashMap::new(),
@@ -272,6 +273,12 @@ impl Settings {
         self.account_port = account_port::for_this_build();
         self.account.sign_in = self.account_port.available();
         self.account.by_wallet = self.account_port.offers_wallet();
+        // The check build plays the stories of what is left out too. A
+        // release build can't be asked to.
+        #[cfg(debug_assertions)]
+        if std::env::var_os("ISONOMIC_SETTINGS_LEFT_OUT").is_some() {
+            self.left_out = true;
+        }
         self
     }
 
@@ -402,6 +409,7 @@ impl Render for Settings {
             offline: self.offline(),
             live: self.live.clone(),
             kit: self.kit.clone(),
+            left_out: self.left_out,
             ops: self.ops.clone(),
             login: self.login_row.clone(),
             about: self.about.clone(),
