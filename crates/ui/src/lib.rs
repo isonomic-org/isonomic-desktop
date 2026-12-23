@@ -95,6 +95,11 @@ pub mod tokens {
         px(600.)
     }
 
+    /// Width of the window's search box.
+    pub fn finder_width() -> Pixels {
+        px(640.)
+    }
+
     /// Width of the left rail of app icons.
     pub fn rail_width() -> Pixels {
         px(56.)

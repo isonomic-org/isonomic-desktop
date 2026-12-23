@@ -1,9 +1,9 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The open tabs' keys, pressed in a headless window: they move between
-//! and close the tabs, and leave them alone while something else is in
-//! front.
+//! The window's keys, pressed in a headless window: the open tabs' move
+//! between and close the tabs, and leave them alone while something else is
+//! in front; the search box and Settings open with theirs.
 
 use std::sync::Arc;
 
@@ -21,7 +21,10 @@ use ui::component::WindowExt as _;
 use ui::test::TestWindowExt as _;
 use ui::{AnyWindowHandle, AppContext as _, Entity, SharedString, TestAppContext, WindowOptions};
 
-use crate::parts::{bind_keys, on_tab_keys, CLOSE_TAB_KEY, NEXT_TAB_KEY, PREVIOUS_TAB_KEY};
+use crate::parts::{
+    bind_keys, commands, on_shell_keys, CLOSE_TAB_KEY, FIND_KEY, NEXT_TAB_KEY, PREVIOUS_TAB_KEY,
+    SETTINGS_KEY,
+};
 
 struct Idle;
 
@@ -79,12 +82,14 @@ impl Keys {
                 cx.new(|cx| {
                     let mut shell = Shell::new(live, Arc::new(Idle), cx);
                     shell.mount_lineup(lineup(&LINEUP, Vec::new()), &host, cx);
+                    shell.offer_settings(Arc::new(MemorySettings::default()), cx);
+                    shell.offer_commands(commands());
                     shell
                 })
             })
             .expect("open test window");
             bind_keys(cx);
-            on_tab_keys(window, &shell, cx);
+            on_shell_keys(window, &shell, cx);
             (window, shell)
         });
         let keys = Self {
@@ -173,4 +178,38 @@ fn a_model_install_keeps_the_keys_from_the_tabs(cx: &mut TestAppContext) {
         shell.install_model("a-model".into(), "Docs".into(), Arc::new(Idle), cx)
     });
     keys.nothing_moves(cx);
+}
+
+#[ui::test]
+fn the_search_box_opens_by_its_key_and_runs_the_windows_commands(cx: &mut TestAppContext) {
+    let keys = Keys::new(cx);
+    keys.press(cx, FIND_KEY);
+    for key in "c l o s e space t h e enter".split(' ') {
+        keys.press(cx, key);
+    }
+    assert_eq!(keys.now(cx), ("agent".into(), 2));
+}
+
+#[ui::test]
+fn settings_opens_by_its_key(cx: &mut TestAppContext) {
+    let keys = Keys::new(cx);
+    keys.press(cx, SETTINGS_KEY);
+    assert!(keys
+        .shell
+        .read_with(cx, |shell, _| shell.settings().is_some()));
+}
+
+#[ui::test]
+fn every_command_has_an_icon(_: &mut TestAppContext) {
+    for command in commands() {
+        let path = format!("icons/{}.svg", command.icon);
+        assert!(
+            ui::assets::IconName::ALL
+                .iter()
+                .any(|icon| icon.path().as_ref() == path),
+            "{} names no icon: {}",
+            command.name,
+            command.icon
+        );
+    }
 }

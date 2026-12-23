@@ -59,6 +59,13 @@ pub struct Slot {
     pub(crate) shown: bool,
 }
 
+impl Slot {
+    /// Whether the window offers Settings at all.
+    pub(crate) fn offered(&self) -> bool {
+        self.store.is_some()
+    }
+}
+
 impl Shell {
     /// Put the gear on the rail: Settings will keep its values in `store`.
     /// The kept look (mode, text size, motion) is applied once it is read.
@@ -224,7 +231,7 @@ impl Shell {
     /// been offered.
     pub(crate) fn rail_foot(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let mut foot: Vec<AnyElement> = self.update_button(cx).into_iter().collect();
-        if self.settings.store.is_some() {
+        if self.settings.offered() {
             let gear = Button::new("rail-button-settings")
                 .ghost()
                 .small()
