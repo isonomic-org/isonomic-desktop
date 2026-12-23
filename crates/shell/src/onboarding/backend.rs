@@ -40,14 +40,13 @@ pub struct Restored {
 }
 
 /// What the person chose on the way: the models switched on, the
-/// connectors switched on (by key), and the last step's three switches.
+/// connectors switched on (by key), and whether Isonomic starts at
+/// login.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Choices {
     pub models: Vec<String>,
     pub integrations: Vec<String>,
     pub start_at_login: bool,
-    pub web_access: bool,
-    pub snapshots: bool,
 }
 
 /// `work` on a thread of its own, for what blocks on a file or the system:
@@ -151,8 +150,6 @@ pub fn kept(choices: &Choices) -> serde_json::Value {
         "models": choices.models,
         "integrations": choices.integrations,
         "start_at_login": choices.start_at_login,
-        "web_access": choices.web_access,
-        "snapshots": choices.snapshots,
     })
 }
 

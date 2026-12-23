@@ -146,7 +146,6 @@ fn finishing_keeps_the_choices_and_fetches_the_models_switched_on(cx: &mut TestA
         ["qwen3.5-4b", "mistral-small-4", "qwen3.5-0.8b"]
     );
     assert_eq!(choices.integrations, ["linear"]);
-    assert!(!choices.web_access && choices.snapshots);
     let calls = run.sample.calls();
     for model in &choices.models {
         assert!(calls.contains(&format!("download {model}")), "{model}");

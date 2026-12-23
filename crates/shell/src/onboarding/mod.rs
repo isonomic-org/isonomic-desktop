@@ -147,7 +147,8 @@ pub struct Onboarding {
     /// row whose field shows.
     fields: Option<Vec<(usize, Entity<InputState>)>>,
     asking_for: Option<usize>,
-    residency: [bool; 3],
+    /// The last step's switch.
+    at_login: bool,
     /// The two lists' chosen tabs and their search boxes, which are made
     /// at the first draw.
     tabs: [usize; 2],
@@ -249,11 +250,7 @@ impl Onboarding {
             links: vec![false; crate::connectors::CONNECTORS.len()],
             fields: None,
             asking_for: None,
-            residency: [
-                backend.starts_at_login().unwrap_or(false),
-                steps::RESIDENCY[1].2,
-                steps::RESIDENCY[2].2,
-            ],
+            at_login: backend.starts_at_login().unwrap_or(false),
             tabs: [0; 2],
             search: None,
             device: device::THIS_MAC.into(),

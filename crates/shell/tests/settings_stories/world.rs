@@ -221,6 +221,7 @@ impl World {
                     cx.new(|cx| {
                         let mut view = Settings::new(store, engine, cx);
                         view.set_account_port(account, cx);
+                        view.show_left_out(cx);
                         if let Some(login) = login {
                             view.use_login(login, cx);
                         }
