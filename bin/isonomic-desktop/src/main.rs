@@ -89,7 +89,13 @@ fn main() {
         eprintln!("[isonomic-desktop] fatal: cannot read app settings: {error}");
         std::process::exit(1);
     });
-    let settings: Arc<dyn SettingsStore> = Arc::new(CapsuleSettings(settings));
+    let save_failures = window_settings::offered()
+        .then(|| settings.failures(shell::settings::APP, shell::settings::KEY))
+        .flatten();
+    let file_settings = Arc::new(CapsuleSettings(settings));
+    let settings: Arc<dyn SettingsStore> = file_settings.clone();
+    // The window's own settings, once offered: Quit waits for them.
+    let saves = window_settings::Saves::default();
     // A self-check clicks through the window; no notice may cover it.
     let notices_root = config.root.clone();
     let size_root = config.root.clone();
@@ -132,6 +138,12 @@ fn main() {
         let quit_settings = Arc::clone(&settings);
         let quit_window = window_settings::QuitWindow::default();
         let asks_in = quit_window.clone();
+        // Every quit waits briefly for the last changes to settings.
+        let (quit_saves, quit_file) = (saves.clone(), Arc::clone(&file_settings));
+        lifecycle::before_quit(
+            move |cx| window_settings::saved_in(&quit_saves, &quit_file, cx),
+            cx,
+        );
         cx.on_action(move |_: &Quit, cx| {
             let (client, guard) = (quit_client.clone(), Arc::clone(&quit_guard));
             window_settings::quit(
@@ -200,6 +212,8 @@ fn main() {
                         );
                         // Capsule & storage shows and measures it.
                         shell.offer_settings_capsule(size_root.clone());
+                        let file = Arc::clone(&file_settings);
+                        window_settings::watch_saves(&mut shell, save_failures, file, &saves, cx);
                         window_settings::on_close(Arc::clone(&settings), window, cx);
                     }
                     shell.serve_requests(queued, Arc::new(request_client), cx);

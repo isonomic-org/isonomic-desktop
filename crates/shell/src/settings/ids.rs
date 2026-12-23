@@ -19,6 +19,9 @@ pub const AREA: &str = "settings";
 /// The library's settings window inside it.
 pub const WINDOW: &str = "settings.window";
 
+/// The banner over every page that says a change could not be saved.
+pub const SAVE_FAILED: &str = "settings.save-failed";
+
 /// The page `key` while it is on show: `settings.general`.
 pub fn page(key: &str) -> SharedString {
     format!("{AREA}.{key}").into()

@@ -13,7 +13,7 @@
 //! ```
 //!
 //! What moves by a timer of its own (the laptop, the clipboard, the pen
-//! and the seal) may be missing from a picture; the panels never are.
+//! and the ID card) may be missing from a picture; the panels never are.
 
 extern crate ui as gpui;
 
@@ -23,6 +23,8 @@ use std::time::Duration;
 
 use shell::onboarding::backend::{Memory, Sample};
 use shell::onboarding::{self, Chosen, Onboarding};
+use shell::settings::account_fake::Scripted;
+use shell::settings::account_port::SignInWith;
 use ui::test::TestWindowExt as _;
 use ui::{AnyWindowHandle, AppContext as _, Entity, HeadlessAppContext};
 
@@ -31,6 +33,7 @@ struct Shots {
     window: AnyWindowHandle,
     view: Entity<Onboarding>,
     sample: Arc<Sample>,
+    accounts: Arc<Scripted>,
     folder: PathBuf,
     taken: usize,
 }
@@ -48,7 +51,13 @@ impl Shots {
         })
         .ok()?;
         cx.update(ui::init);
-        let sample = Arc::new(Sample::default());
+        // Signing in is offered as a build that can does, or not at all.
+        let accounts = Arc::new(Scripted::default().web_waits());
+        let sample = Arc::new(if std::env::var_os("ONBOARDING_SHOTS_OFF").is_some() {
+            Sample::default()
+        } else {
+            Sample::default().with_accounts(accounts.clone())
+        });
         let backend = Arc::clone(&sample);
         let (window, view) = cx
             .update(|cx| {
@@ -68,6 +77,7 @@ impl Shots {
             window,
             view,
             sample,
+            accounts,
             folder,
             taken: 0,
         })
@@ -111,18 +121,6 @@ impl Shots {
 }
 
 impl Shots {
-    /// Tick the kit as stored and save its file, as its step asks.
-    fn keep_kit(&mut self) {
-        let file =
-            std::env::temp_dir().join(format!("onboarding-shots-kit-{}.json", std::process::id()));
-        let to = file.clone();
-        self.act(|view, cx| {
-            view.store_kit(true, cx);
-            view.save_kit_to(to, cx);
-        });
-        let _ = std::fs::remove_file(file);
-    }
-
     /// `ONBOARDING_SHOTS_TROUBLE` is set: pictures of what is shown when
     /// the engine refuses, or this Mac is short of memory, instead of the
     /// screens at rest.
@@ -138,29 +136,13 @@ impl Shots {
         self.act(|view, cx| view.skip_terms(cx));
         self.act(|view, cx| view.accept(cx));
         self.act(|view, cx| view.skip_signing(cx));
-        self.act(|view, cx| view.skip_passkey(cx));
+        self.act(|view, cx| view.skip_sign_in(cx));
         self.sample.refuse("create_account", SAYS);
-        self.act(|view, cx| view.continue_with_face_id(cx));
+        self.act(|view, cx| view.stay_local(cx));
         self.shot("id-refused");
         self.sample.recover();
-        self.sample.refuse("recovery_kit", SAYS);
-        self.act(|view, cx| view.continue_with_face_id(cx));
+        self.act(|view, cx| view.stay_local(cx));
         self.act(|view, cx| view.skip_flow(cx));
-        self.act(|view, cx| view.next_step(cx));
-        self.act(|view, cx| view.skip_flow(cx));
-        self.shot("kit-refused");
-        self.sample.recover();
-        self.act(|view, cx| view.fetch_kit(cx));
-        self.shot("kit-unsaved");
-        self.keep_kit();
-        self.shot("kit-saved");
-        self.act(|view, cx| view.next_step(cx));
-        self.act(|view, cx| view.skip_flow(cx));
-        self.act(|view, cx| view.fill_words(cx));
-        self.sample.refuse("kit_saved", SAYS);
-        self.act(|view, cx| view.next_step(cx));
-        self.shot("kit-not-kept");
-        self.sample.recover();
         self.act(|view, cx| view.next_step(cx));
         self.act(|view, cx| view.skip_flow(cx));
         self.shot("models-short-of-memory");
@@ -236,24 +218,21 @@ fn main() {
     shots.shot("terms");
     shots.act(|view, cx| view.accept(cx));
     shots.act(|view, cx| view.skip_signing(cx));
-    shots.act(|view, cx| view.skip_passkey(cx));
-    shots.shot("passkey");
-    shots.act(|view, cx| view.continue_with_face_id(cx));
-    std::thread::sleep(Duration::from_millis(400));
-    shots.shot("face-id-sheet");
-    for step in ["created", "kit", "confirm"] {
-        shots.act(|view, cx| view.skip_flow(cx));
-        if step == "kit" {
-            shots.keep_kit();
-        }
-        shots.shot(step);
-        shots.act(|view, cx| view.next_step(cx));
+    shots.act(|view, cx| view.skip_sign_in(cx));
+    shots.shot("sign-in");
+    shots.act(|view, cx| view.sign_in(SignInWith::Email, cx));
+    shots.shot("sign-in-waiting");
+    shots.act(|view, cx| view.cancel_sign_in(cx));
+    if std::env::var_os("ONBOARDING_SHOTS_LOCAL").is_some() {
+        shots.act(|view, cx| view.stay_local(cx));
+    } else {
+        shots.act(|view, cx| view.sign_in(SignInWith::Email, cx));
+        shots.accounts.web_answers(None);
+        shots.cx.run_until_parked();
     }
-    // The last press found no words typed.
-    shots.shot("confirm-wrong");
-    shots.act(|view, cx| view.fill_words(cx));
+    shots.act(|view, cx| view.skip_flow(cx));
+    shots.shot("created");
     shots.act(|view, cx| view.next_step(cx));
-    shots.shot("confirm-right");
     for step in ["models", "links", "finish"] {
         shots.act(|view, cx| view.skip_flow(cx));
         shots.shot(step);

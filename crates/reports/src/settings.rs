@@ -7,6 +7,7 @@
 //! build's configuration ([`crate::send::Destination`]). With none, nothing
 //! is sent, whatever the setting says.
 
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
@@ -69,10 +70,28 @@ pub fn save(capsule: &Path, settings: &ReportSettings) -> std::io::Result<()> {
         std::fs::create_dir_all(dir)?;
     }
     let value = json!({ "mode": settings.mode.as_str() });
-    std::fs::write(
-        path,
-        serde_json::to_string_pretty(&value).map_err(std::io::Error::other)?,
-    )
+    let text = serde_json::to_string_pretty(&value).map_err(std::io::Error::other)?;
+    // Written whole or not at all: a temporary file, flushed to the disk,
+    // then renamed over the old one.
+    let temporary = path.with_extension("json.tmp");
+    let written = (|| {
+        let mut file = std::fs::File::create(&temporary)?;
+        file.write_all(text.as_bytes())?;
+        file.sync_all()?;
+        drop(file);
+        std::fs::rename(&temporary, &path)
+    })();
+    if written.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+        return written;
+    }
+    // The rename survives a power cut once the folder is flushed too; the
+    // new file is in place either way.
+    #[cfg(unix)]
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::File::open(dir).and_then(|dir| dir.sync_all());
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -87,6 +106,12 @@ mod tests {
         let never = ReportSettings { mode: Mode::Never };
         save(capsule.path(), &never).unwrap();
         assert_eq!(load(capsule.path()), never);
+        // Nothing is left behind by the write.
+        let left: Vec<_> = std::fs::read_dir(capsule.path().join("settings"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(left, ["reports.json"]);
         std::fs::write(file(capsule.path()), "not json").unwrap();
         assert_eq!(load(capsule.path()), ReportSettings::default());
     }

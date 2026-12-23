@@ -2,17 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What is in each later step's panel, under its heading. Every control
-//! is Isonomic UI's: its buttons, switches, tabs, inputs, checkbox, tags
-//! and alerts. What they show and keep is the backend's (`calls`); the two
+//! is Isonomic UI's: its buttons, switches, tabs, inputs and
+//! alerts. What they show and keep is the backend's (`calls`); the two
 //! lists are in `flow_lists`.
 
 use ui::assets::IconName;
 use ui::component::button::Button;
-use ui::component::checkbox::Checkbox;
-use ui::component::tag::Tag;
-use ui::component::{Disableable as _, Icon, Size};
-use ui::onboarding::kit::{self as grid};
-use ui::onboarding::passkey::{self as fourth};
+use ui::component::{Icon, Size};
+use ui::onboarding::sign_in::{self as fourth};
 use ui::onboarding::steps::{self as design};
 use ui::onboarding::terms::{self as shared};
 use ui::onboarding::OnboardingText as _;
@@ -150,61 +147,29 @@ pub(super) fn named(name: impl Into<SharedString>, about: impl Into<SharedString
         )
 }
 
-/// A row of the kit's words, four across.
-pub(super) fn word_rows(cells: Vec<AnyElement>) -> Vec<Div> {
-    let mut rows = Vec::new();
-    let mut cells = cells.into_iter().peekable();
-    while cells.peek().is_some() {
-        rows.push(
-            div()
-                .w_full()
-                .flex()
-                .gap(px(grid::CELL_GAP))
-                .children(cells.by_ref().take(grid::ACROSS)),
-        );
-    }
-    rows
-}
-
 impl Onboarding {
+    /// What the step after "Sign in to Isonomic" says, by what was chosen
+    /// there.
+    pub(super) fn created_says(&self) -> &'static steps::Created {
+        match (&self.signed_in, self.restored) {
+            (Some(_), true) => &steps::SIGNED_IN_RESTORED,
+            (Some(_), false) => &steps::SIGNED_IN,
+            (None, true) => &steps::RESTORED,
+            (None, false) if self.accounts.available() => &steps::LOCAL,
+            (None, false) => &steps::LOCAL_ONLY,
+        }
+    }
+
     fn created(&self, cx: &mut Context<Self>) -> AnyElement {
-        let root = steps::ROOT.iter().enumerate().map(|(index, (what, how))| {
-            let row = div()
-                .w_full()
-                .py(px(design::ROOT_ROW_PAD))
-                .flex()
-                .justify_between()
-                .border_color(page::hairline())
-                .child(
-                    text(fourth::ROW_TEXT)
-                        .text_color(shared::quiet())
-                        .child(*what),
-                )
-                .child(
-                    text(fourth::ROW_TEXT)
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(page::ink())
-                        .child(*how),
-                );
-            if index == 0 {
-                row
-            } else {
-                row.border_t_1()
-            }
-        });
+        let says = self.created_says();
+        let id = self.id().unwrap_or_default();
         div()
             .w_full()
-            .flex()
-            .flex_col()
-            .gap(px(design::CARD_GAP))
             .child(
                 card()
+                    .gap_2()
                     .bg(design::field())
-                    .child(caption(if self.restored {
-                        steps::recovered::CAPTION
-                    } else {
-                        "ISONOMIC ID \u{b7} MADE ON THIS MAC"
-                    }))
+                    .child(caption(says.caption))
                     .child(
                         // The address, with its button in its box.
                         div()
@@ -224,11 +189,7 @@ impl Onboarding {
                                     .flex_1()
                                     .font_family(shared::MONO)
                                     .text_color(page::ink())
-                                    .child(
-                                        self.account
-                                            .as_ref()
-                                            .map_or_else(String::new, |account| account.id.clone()),
-                                    ),
+                                    .child(id),
                             )
                             .child(held(
                                 outlined(
@@ -243,142 +204,9 @@ impl Onboarding {
                         text(design::SMALL)
                             .max_w(px(design::NOTE_WIDE))
                             .text_color(fourth::faint())
-                            .child(if self.restored {
-                                steps::recovered::ADDRESS_NOTE
-                            } else {
-                                steps::ADDRESS_NOTE
-                            }),
+                            .child(says.note),
                     ),
             )
-            .child(
-                card()
-                    .child(caption("THIS ID IS THE WORKSPACE ROOT"))
-                    .children(root),
-            )
-            .child(
-                card().child(
-                    div()
-                        .w_full()
-                        .flex()
-                        .items_center()
-                        .gap_3()
-                        .child(
-                            div()
-                                .flex_none()
-                                .size(px(design::LOGO))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .rounded(px(fourth::CARD_CORNER))
-                                .border_1()
-                                .border_color(page::hairline())
-                                .bg(design::field())
-                                .text_color(page::ink())
-                                .child(
-                                    Icon::from(IconName::FingerprintRecognition)
-                                        .size(px(design::PASSKEY_ICON)),
-                                ),
-                        )
-                        .child(named(
-                            "This Mac \u{b7} Touch ID",
-                            "Synced through iCloud Keychain \u{b7} PRF supported",
-                        ))
-                        .child(
-                            Tag::custom(design::good(), design::good_ink(), design::good())
-                                .py_0p5()
-                                .gap_1p5()
-                                .child(div().size_1p5().rounded_full().bg(design::good_ink()))
-                                .child("Active"),
-                        ),
-                ),
-            )
-            .child(div().flex().child(held(outlined(
-                "onboarding-add-passkey",
-                "Add another passkey",
-                Some(IconName::AddAlt),
-            ))))
-            .into_any_element()
-    }
-
-    fn kit(&self, cx: &mut Context<Self>) -> AnyElement {
-        let cells = (1..=steps::WORD_COUNT)
-            .map(|place| {
-                div()
-                    .flex_1()
-                    .h(px(grid::CELL))
-                    .px(px(fourth::ROW_PAD))
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .rounded(px(shared::ACTION_CORNER))
-                    .border_1()
-                    .border_color(shared::outline())
-                    .font_family(shared::SERIF)
-                    .child(
-                        text(fourth::ROW_TEXT)
-                            .text_color(fourth::faint())
-                            .child(format!("{place}.")),
-                    )
-                    .child(
-                        text(fourth::ROW_TITLE)
-                            .text_color(page::ink())
-                            .child(self.word(place)),
-                    )
-                    .into_any_element()
-            })
-            .collect();
-        let under = match (&self.recovery, self.kit_asked) {
-            (Some(kit), _) => format!(
-                "{} \u{b7} Keep the words and the kit file apart, away from this Mac",
-                steps::short(&kit.id)
-            ),
-            (None, true) => {
-                "Asking Isonomic\u{2019}s engine for your recovery kit\u{2026}".to_owned()
-            }
-            (None, false) => "Your recovery kit isn\u{2019}t here yet.".to_owned(),
-        };
-        let again = (self.recovery.is_none() && !self.kit_asked).then(|| {
-            held(
-                outlined("onboarding-kit-again", "Try again", None)
-                    .on_click(cx.listener(|view, _, _, cx| view.fetch_kit(cx))),
-            )
-        });
-        let (says, mark) = match self.kit_file {
-            Some(_) => ("Kit file saved", IconName::Check),
-            None => ("Save kit file", IconName::Download),
-        };
-        let save = outlined("onboarding-save-kit", says, Some(mark))
-            .disabled(self.recovery.is_none())
-            .on_click(cx.listener(|view, _, _, cx| view.save_kit(cx)));
-        div()
-            .w_full()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .child(caption("ISONOMIC RECOVERY KIT \u{b7} 24 WORDS"))
-            .children(word_rows(cells))
-            .child(text(design::SMALL).text_color(fourth::faint()).child(under))
-            .child(
-                div()
-                    .w_full()
-                    .py_1p5()
-                    .flex()
-                    .items_center()
-                    .gap_3()
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .child(
-                        Checkbox::new("onboarding-stored")
-                            .checked(self.stored)
-                            .label("I\u{2019}ve stored this somewhere safe, off this machine.")
-                            .on_click(cx.listener(|view, stored: &bool, _, cx| {
-                                view.store_kit(*stored, cx)
-                            })),
-                    )
-                    .child(div().flex_1())
-                    .children(again)
-                    .child(held(save)),
-            )
-            .child(note("onboarding-kit-note", steps::KIT_WARNING))
             .into_any_element()
     }
 
@@ -426,8 +254,6 @@ impl Onboarding {
     pub(super) fn body(&self, index: usize, cx: &mut Context<Self>) -> AnyElement {
         match index {
             steps::CREATED => self.created(cx),
-            steps::KIT => self.kit(cx),
-            steps::CONFIRM => self.confirm(),
             steps::MODELS => self.models_list(cx),
             steps::LINKS => self.links_list(cx),
             _ => self.finish(cx),

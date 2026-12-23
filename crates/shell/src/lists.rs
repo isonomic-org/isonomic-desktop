@@ -16,7 +16,7 @@ use ui::assets::IconName;
 use ui::component::tag::Tag;
 use ui::component::tooltip::Tooltip;
 use ui::component::Icon;
-use ui::onboarding::passkey::{self as fourth};
+use ui::onboarding::sign_in::{self as fourth};
 use ui::onboarding::steps::{self as design};
 use ui::onboarding::{self as page};
 use ui::{

@@ -9,20 +9,25 @@
 //! Its script: any email signs in with any code but `000000` (wrong) and
 //! `111111` (expired); an address with `offline` in it cannot reach the
 //! service, and one that starts with `joined` already has an account. A
-//! wallet answers with the statuses it was given, then is done.
+//! wallet answers with the statuses it was given, then is done. The web page
+//! signs in at once, unless it was told to wait for `web_answers`.
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
+use futures::channel::oneshot;
+
 use super::account_port::{
-    AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn,
-    WalletStatus,
+    AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn, SignInWith,
+    WalletStatus, WebPage,
 };
 use super::engine::Answer;
 
 /// The test account's address and wallet: made up, never a real one.
 pub const TEST_ADDRESS: &str = "test-account-0001";
 pub const TEST_WALLET: &str = "test-wallet-0001";
+/// The page signing in opens, followed by the attempt's id.
+pub const TEST_PAGE: &str = "https://sign-in.invalid/";
 
 #[derive(Default)]
 pub struct Scripted {
@@ -34,6 +39,19 @@ struct State {
     account: Option<AccountInfo>,
     wallet: VecDeque<WalletStatus>,
     calls: Vec<String>,
+    /// The web attempts so far; whether they wait to be answered; the page
+    /// they open instead of `TEST_PAGE`; and each still open, with how the
+    /// person chose to sign in.
+    web_attempts: usize,
+    web_waits: bool,
+    web_page: Option<String>,
+    web_open: Vec<WebAttempt>,
+}
+
+struct WebAttempt {
+    id: String,
+    with: SignInWith,
+    done: Option<oneshot::Sender<Result<AccountInfo, String>>>,
 }
 
 impl Scripted {
@@ -57,6 +75,34 @@ impl Scripted {
         self
     }
 
+    /// The web page stays open until `web_answers`.
+    pub fn web_waits(self) -> Self {
+        self.state.lock().unwrap().web_waits = true;
+        self
+    }
+
+    /// Signing in opens `url` instead of the test page.
+    pub fn web_opens(self, url: &str) -> Self {
+        self.state.lock().unwrap().web_page = Some(url.into());
+        self
+    }
+
+    /// The person is done on the latest page still open: signed in, or not
+    /// and why. Whether one was being waited for.
+    pub fn web_answers(&self, refused: Option<&str>) -> bool {
+        let mut state = self.state.lock().unwrap();
+        let Some(mut open) = state.web_open.pop() else {
+            return false;
+        };
+        let answer = match refused {
+            Some(said) => Err(said.to_string()),
+            None => Ok(state.sign_in(open.with)),
+        };
+        open.done
+            .take()
+            .is_some_and(|done| done.send(answer).is_ok())
+    }
+
     /// The calls made so far, by name.
     pub fn calls(&self) -> Vec<String> {
         self.state.lock().unwrap().calls.clone()
@@ -71,6 +117,17 @@ impl Scripted {
         state.calls.push(call.to_string());
         let answer = act(&mut state);
         Box::pin(async move { answer })
+    }
+}
+
+impl State {
+    fn sign_in(&mut self, with: SignInWith) -> AccountInfo {
+        let account = account(match with {
+            SignInWith::Wallet => AccountKind::Wallet,
+            SignInWith::Email => AccountKind::Device,
+        });
+        self.account = Some(account.clone());
+        account
     }
 }
 
@@ -122,6 +179,49 @@ impl AccountPort for Scripted {
             if let Some(account) = &mut state.account {
                 account.computers = account.computers.saturating_sub(1).max(1);
             }
+            Ok(())
+        })
+    }
+
+    fn web_sign_in_begin(&self, with: SignInWith) -> Answer<WebPage> {
+        self.answer(&format!("web_begin {with:?}"), |state| {
+            state.web_attempts += 1;
+            let id = format!("attempt-{}", state.web_attempts);
+            state.web_open.push(WebAttempt {
+                id: id.clone(),
+                with,
+                done: None,
+            });
+            let url = match &state.web_page {
+                Some(url) => url.clone(),
+                None => format!("{TEST_PAGE}{id}"),
+            };
+            Ok(WebPage { id, url })
+        })
+    }
+
+    fn web_sign_in_finish(&self, id: String) -> Answer<AccountInfo> {
+        let mut state = self.state.lock().unwrap();
+        state.calls.push(format!("web_finish {id}"));
+        let Some(at) = state.web_open.iter().position(|open| open.id == id) else {
+            return Box::pin(async { Err("That sign-in is no longer open.".into()) });
+        };
+        if !state.web_waits {
+            let with = state.web_open.remove(at).with;
+            let account = state.sign_in(with);
+            return Box::pin(async move { Ok(account) });
+        }
+        let (done, wait) = oneshot::channel();
+        state.web_open[at].done = Some(done);
+        Box::pin(async move {
+            wait.await
+                .unwrap_or_else(|_| Err("That sign-in was cancelled.".into()))
+        })
+    }
+
+    fn web_cancel(&self, id: String) -> Answer<()> {
+        self.answer(&format!("web_cancel {id}"), |state| {
+            state.web_open.retain(|open| open.id != id);
             Ok(())
         })
     }
