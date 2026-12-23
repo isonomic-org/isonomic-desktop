@@ -204,6 +204,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
 
 [[package]]
+name = "app-driver"
+version = "0.9.0"
+dependencies = [
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "append-only-bytes"
 version = "0.1.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7519,6 +7527,7 @@ dependencies = [
 name = "shell"
 version = "0.9.0"
 dependencies = [
+ "app-driver",
  "desktop-ui",
  "device3d",
  "engine-link",

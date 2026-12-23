@@ -37,6 +37,7 @@ stories:
 - id: privacy.analytics
   title: 'Privacy & permissions, settings.privacy.analytics: what it does on press and Space; kept when the window opens again'
   covers: {settings.privacy.analytics: [rest, pressed, focused, 'on', 'off']}
+  tags: [smoke]
   steps:
   - open: settings/privacy
   - expect: {'off': {role: Switch, name: Share anonymous usage data to help improve Isonomic}}

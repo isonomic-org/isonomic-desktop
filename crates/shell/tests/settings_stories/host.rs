@@ -16,7 +16,12 @@ use crate::paint::{self, Run};
 enum Kind {
     Painted(HeadlessAppContext, paint::Frame),
     System(TestAppContext),
+    /// The running app has its own.
+    App,
 }
+
+/// What a story asks for that only a window run here can give.
+const NOT_IN_THE_APP: &str = "the running app does not tell";
 
 pub struct Host(Kind);
 
@@ -31,10 +36,17 @@ impl Host {
         })
     }
 
-    pub fn app(&mut self) -> AsyncApp {
+    /// Where a story runs in the app itself.
+    pub fn in_the_app() -> Self {
+        Self(Kind::App)
+    }
+
+    /// The window's context, where the window runs here.
+    pub fn app(&mut self) -> Option<AsyncApp> {
         match &mut self.0 {
-            Kind::Painted(cx, _) => cx.update(|cx| cx.to_async()),
-            Kind::System(cx) => cx.to_async(),
+            Kind::Painted(cx, _) => Some(cx.update(|cx| cx.to_async())),
+            Kind::System(cx) => Some(cx.to_async()),
+            Kind::App => None,
         }
     }
 
@@ -45,7 +57,7 @@ impl Host {
                 .update(|cx| paint::read(frame, window, cx))
                 .map(Some)
                 .map_err(|e| e.to_string()),
-            Kind::System(_) => Ok(None),
+            Kind::System(_) | Kind::App => Ok(None),
         }
     }
 
@@ -56,6 +68,7 @@ impl Host {
                 .update(|cx| paint::look(frame, window, cx))
                 .map_err(|e| e.to_string()),
             Kind::System(_) => Err("this story runs where frames are not read".into()),
+            Kind::App => Err(NOT_IN_THE_APP.into()),
         }
     }
 
@@ -66,6 +79,7 @@ impl Host {
         match &mut self.0 {
             Kind::Painted(cx, _) => cx.update(told),
             Kind::System(cx) => cx.update(told),
+            Kind::App => return Err(NOT_IN_THE_APP.into()),
         }
         .map_err(|e| e.to_string())
     }
@@ -74,6 +88,7 @@ impl Host {
         match &self.0 {
             Kind::Painted(cx, _) => cx.run_until_parked(),
             Kind::System(cx) => cx.run_until_parked(),
+            Kind::App => {}
         }
     }
 
@@ -81,6 +96,8 @@ impl Host {
         match &self.0 {
             Kind::Painted(cx, _) => cx.advance_clock(time),
             Kind::System(cx) => cx.executor().advance_clock(time),
+            // The app's clock is the system's.
+            Kind::App => std::thread::sleep(time),
         }
     }
 
@@ -88,6 +105,7 @@ impl Host {
         match &self.0 {
             Kind::System(cx) => Ok(cx),
             Kind::Painted(..) => Err("this story needs `given: {system: true}`".into()),
+            Kind::App => Err(NOT_IN_THE_APP.into()),
         }
     }
 

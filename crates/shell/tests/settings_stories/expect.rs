@@ -32,23 +32,61 @@ fn each(with: &Value) -> Vec<Value> {
     }
 }
 
+/// The checks that take a list and hold of each thing in it alone.
+const EACH: &[&str] = &[
+    "present",
+    "absent",
+    "text",
+    "named",
+    "disabled",
+    "enabled",
+    "on",
+    "off",
+    "selected",
+    "unselected",
+    "expanded",
+    "focused",
+];
+
 fn one(run: &mut Run, check: &str, with: &Value) -> Result<(), String> {
     if behind::CHECKS.contains(&check) {
         return behind::check(run, check, with);
     }
-    let tree = run.world.tree()?;
+    // One at a time in the app: what comes into view for the second may
+    // take the first out of it.
+    if let (Some(_), true, Value::Array(list)) = (&run.world.real, EACH.contains(&check), with) {
+        if list.len() > 1 {
+            return list.iter().try_for_each(|with| one(run, check, with));
+        }
+    }
+    // Everything the check names is looked for where it stands on the page.
+    let mut tree = run.world.tree()?;
+    if run.world.real.is_some() {
+        for with in each(with) {
+            let named = with.get("target").unwrap_or(&with);
+            if let Ok(target) = Target::parse(named) {
+                tree = run.world.tree_with(&target)?;
+            }
+        }
+    }
     match check {
         // The window answered, so it is there.
         "alive" => Ok(()),
         "present" | "absent" => each(with).iter().try_for_each(|target| {
             let target = Target::parse(target)?;
+            if check == "absent" && target.text.is_some() && run.world.real.is_some() {
+                run.unchecked
+                    .push(format!("that {} is nowhere", target.words()));
+            }
             match (tree.present(&target), check) {
                 (true, "present") | (false, "absent") => Ok(()),
                 (true, _) => Err(format!("{} is on show", target.words())),
                 (false, _) => Err(format!("{} is not on show", target.words())),
             }
         }),
-        "text" => each(with).iter().try_for_each(|with| text(&tree, with)),
+        "text" => each(with)
+            .iter()
+            .try_for_each(|with| text(run, &tree, with)),
         "named" => each(with).iter().try_for_each(|target| {
             let target = Target::parse(target)?;
             let nodes = tree.nodes(&target);
@@ -84,6 +122,12 @@ fn one(run: &mut Run, check: &str, with: &Value) -> Result<(), String> {
             let node = tree.control(&target)?;
             let value = shown_value(node);
             let wanted = with["equals"].as_str().ok_or("value says `equals`")?;
+            if value.is_empty() && !wanted.is_empty() && run.world.real.is_some() {
+                // A field tells its text only while the system's
+                // accessibility is on.
+                run.unchecked.push(format!("the value {wanted:?}"));
+                return Ok(());
+            }
             (value == wanted)
                 .then_some(())
                 .ok_or_else(|| format!("{} says {value:?}, not {wanted:?}", node.words()))
@@ -156,7 +200,7 @@ fn words<'a>(with: &'a Value, key: &str) -> Result<Vec<&'a str>, String> {
 }
 
 /// `{target, contains | equals | lacks | not_empty}`.
-fn text(tree: &Tree, with: &Value) -> Result<(), String> {
+fn text(run: &mut Run, tree: &Tree, with: &Value) -> Result<(), String> {
     let target = Target::parse(&with["target"])?;
     if !tree.present(&target) {
         return Err(format!("{} is not on show", target.words()));
@@ -165,12 +209,19 @@ fn text(tree: &Tree, with: &Value) -> Result<(), String> {
     let mut checked = false;
     for wanted in words(with, "contains")? {
         checked = true;
-        if !said.contains(wanted) {
+        if !said.contains(wanted) && run.world.real.is_some() {
+            // The port tells only the words some components say they draw.
+            run.unchecked.push(format!("the words {wanted:?}"));
+        } else if !said.contains(wanted) {
             return Err(format!("{} says {said:?}, not {wanted:?}", target.words()));
         }
     }
     for barred in words(with, "lacks")? {
         checked = true;
+        if run.world.real.is_some() {
+            run.unchecked
+                .push(format!("that {barred:?} is said nowhere"));
+        }
         if said.contains(barred) {
             return Err(format!("{} says {barred:?}: {said:?}", target.words()));
         }

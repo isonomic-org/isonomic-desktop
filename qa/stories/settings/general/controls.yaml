@@ -6,6 +6,7 @@ stories:
 - id: general
   title: 'General, settings.general: open from the sidebar; every section is drawn'
   covers: {settings.general: [light]}
+  tags: [smoke]
   steps:
   - open: settings/about
   - act: {click: {role: TreeItem, name: General}}

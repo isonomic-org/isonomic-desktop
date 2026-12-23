@@ -37,6 +37,8 @@ objc2-foundation.workspace = true
 [dev-dependencies]
 ui = { workspace = true, features = ["automation"] }
 isonomic-testkit.workspace = true
+# The running app, for the stories that are also played in it.
+app-driver.workspace = true
 hello-app.workspace = true
 isonomic-app = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true

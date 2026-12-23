@@ -90,14 +90,14 @@ pub fn folder() -> PathBuf {
     target.join("settings-stories")
 }
 
-fn table(results: &[(Story, Outcome)]) -> String {
+fn table(title: &str, results: &[(Story, Outcome)]) -> String {
     let mut pages: BTreeMap<&str, [usize; COLUMNS.len()]> = BTreeMap::new();
     let mut whole = [0; COLUMNS.len()];
     for (story, outcome) in results {
         pages.entry(&story.page).or_default()[outcome.column()] += 1;
         whole[outcome.column()] += 1;
     }
-    let mut text = String::from("### Settings stories\n\n| Page |");
+    let mut text = format!("### {title}\n\n| Page |");
     for column in COLUMNS {
         let _ = write!(text, " {column} |");
     }
@@ -135,7 +135,7 @@ fn table(results: &[(Story, Outcome)]) -> String {
     text
 }
 
-pub fn write(results: &[(Story, Outcome)]) -> std::io::Result<()> {
+pub fn write(title: &str, results: &[(Story, Outcome)]) -> std::io::Result<()> {
     let folder = folder();
     std::fs::create_dir_all(&folder)?;
     let mut lines = String::from("page\tstory\toutcome\tmore\ttitle\n");
@@ -149,7 +149,7 @@ pub fn write(results: &[(Story, Outcome)]) -> std::io::Result<()> {
         );
     }
     std::fs::write(folder.join("results.tsv"), lines)?;
-    let table = table(results);
+    let table = table(title, results);
     std::fs::write(folder.join("summary.md"), &table)?;
     if let Some(summary) = std::env::var_os("GITHUB_STEP_SUMMARY") {
         use std::io::Write as _;
