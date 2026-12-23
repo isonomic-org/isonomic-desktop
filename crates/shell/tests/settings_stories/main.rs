@@ -23,6 +23,7 @@ mod in_app;
 #[path = "../support/inventory.rs"]
 mod inventory;
 mod looks;
+mod own_engine;
 mod paint;
 mod report;
 mod script;
@@ -61,6 +62,9 @@ impl From<String> for Broke {
 
 /// Run `story` in a window of its own, or in the running app.
 fn run(story: &Story, in_the_app: bool) -> Result<Vec<String>, Broke> {
+    if let Some(why) = in_app::needs_a_stand_in(story).filter(|_| in_the_app) {
+        return Err(why.into());
+    }
     let mut fixture = story::fixture(&story.fixture)?;
     if !story.given.is_null() {
         story::over(&mut fixture, &story.given);

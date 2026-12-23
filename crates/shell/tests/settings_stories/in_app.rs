@@ -14,6 +14,8 @@ use app_driver::{App, Home};
 use serde_json::{json, Value};
 use shell::settings::{nav, pages, APP as SETTINGS_APP, KEY};
 
+use crate::own_engine::OwnEngine;
+use crate::story::Story;
 use crate::tree::{Node, Target, Tree};
 
 /// Names the check build's window program.
@@ -24,13 +26,16 @@ const GEAR: &str = "Settings";
 /// bring a control into view.
 const TURN: f64 = 240.;
 const TURNS: usize = 60;
+/// The steps that tell a stand-in what to do.
+const STANDS_IN: &[&str] = &["engine", "fake", "pick"];
 /// How long what the window changed may take to be on the disk.
 const KEPT_IN: Duration = Duration::from_secs(5);
 
 pub struct Real {
     program: PathBuf,
-    home: Home,
     app: Option<App>,
+    engine: OwnEngine,
+    home: Home,
 }
 
 fn file(home: &Home) -> PathBuf {
@@ -53,14 +58,16 @@ impl Real {
         }
         Ok(Self {
             program: program.into(),
-            home,
             app: None,
+            engine: OwnEngine::of(&home.capsule())?,
+            home,
         })
     }
 
     fn app(&mut self) -> Result<&mut App, String> {
         if self.app.is_none() {
             self.app = Some(App::start(&self.program, &self.home)?);
+            self.engine.answers()?;
         }
         self.app.as_mut().ok_or_else(|| "no app".to_string())
     }
@@ -72,6 +79,7 @@ impl Real {
             if !status.success() {
                 return Err(format!("the app did not quit cleanly: {status}"));
             }
+            self.engine.ends()?;
         }
         self.app().map(drop)
     }
@@ -257,4 +265,28 @@ impl Real {
             eprintln!("{}: {e}", folder.display());
         }
     }
+}
+
+impl Drop for Real {
+    fn drop(&mut self) {
+        // The app first, then its engine, and only then their folder.
+        drop(self.app.take());
+        if let Err(why) = self.engine.ends() {
+            eprintln!("{}: {why}", self.home.capsule().display());
+        }
+    }
+}
+
+/// Why `story` can't be played in the app: it asks something of a stand-in.
+pub fn needs_a_stand_in(story: &Story) -> Option<String> {
+    let given = story.given.as_object().into_iter().flatten();
+    let given = given
+        .map(|(key, _)| key.as_str())
+        .find(|key| *key != "store");
+    let steps = story.steps.iter().filter_map(Value::as_object);
+    let step = steps
+        .flat_map(|step| step.keys())
+        .find(|verb| STANDS_IN.contains(&verb.as_str()));
+    let what = given.or(step.map(String::as_str))?;
+    Some(format!("`{what}` is for a stand-in, and the app has none"))
 }
