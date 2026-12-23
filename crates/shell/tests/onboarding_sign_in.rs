@@ -224,8 +224,8 @@ fn a_build_that_cannot_sign_in_offers_staying_local(cx: &mut TestAppContext) {
 }
 
 /// Signed in with an email and at "Add a passkey".
-fn at_passkey(cx: &mut TestAppContext) -> Run {
-    let run = Run::over(Scripted::default().web_waits(), cx);
+fn at_passkey(accounts: Scripted, cx: &mut TestAppContext) -> Run {
+    let run = Run::over(accounts.web_waits(), cx);
     run.click(cx, "onboarding-email");
     assert!(run.accounts.web_answers(None));
     cx.run_until_parked();
@@ -238,7 +238,7 @@ fn at_passkey(cx: &mut TestAppContext) -> Run {
 
 #[ui::test]
 fn a_passkey_is_added_on_our_page_to_the_account_there_is(cx: &mut TestAppContext) {
-    let run = at_passkey(cx);
+    let run = at_passkey(Scripted::default(), cx);
     // Nothing is asked for until the person presses.
     assert!(!run.called("passkey_begin"));
     run.click(cx, "onboarding-passkey-add");
@@ -265,7 +265,7 @@ fn a_passkey_is_added_on_our_page_to_the_account_there_is(cx: &mut TestAppContex
 
 #[ui::test]
 fn the_passkey_can_be_skipped_even_with_its_page_open(cx: &mut TestAppContext) {
-    let run = at_passkey(cx);
+    let run = at_passkey(Scripted::default(), cx);
     run.click(cx, "onboarding-passkey-add");
     run.click(cx, "onboarding-next");
     assert!(run.called("web_cancel attempt-2"));
@@ -277,6 +277,21 @@ fn the_passkey_can_be_skipped_even_with_its_page_open(cx: &mut TestAppContext) {
     run.click(cx, "onboarding-back");
     run.skip(cx);
     assert!(run.shown(cx, "onboarding-passkey-offer"));
+}
+
+#[ui::test]
+fn a_passkey_added_after_cancel_asks_for_no_other(cx: &mut TestAppContext) {
+    let run = at_passkey(Scripted::default().cancels_late(), cx);
+    run.click(cx, "onboarding-passkey-add");
+    run.click(cx, "onboarding-cancel");
+    run.click(cx, "onboarding-passkey-add");
+    assert!(run.shown(cx, "onboarding-passkey-waiting"));
+    // The first page's end comes after all: the second is given up.
+    assert!(run.accounts.passkey_answers(None));
+    cx.run_until_parked();
+    assert!(run.shown(cx, "onboarding-passkey-added"));
+    assert!(run.called("web_cancel attempt-3"));
+    assert!(run.view.read_with(cx, |view, _| view.waiting().is_none()));
 }
 
 #[ui::test]

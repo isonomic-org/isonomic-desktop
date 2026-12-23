@@ -54,6 +54,13 @@ fn a_passkey_is_added_in_the_browser_and_removed(cx: &mut TestAppContext) {
     view.update(cx, |v, cx| v.add_passkey(cx));
     cx.run_until_parked();
     assert!(cx.opened_url().is_some());
+    // One change at a time: no other goes to the port meanwhile.
+    view.update(cx, |v, cx| {
+        v.remove_email(cx);
+        assert!(!v.remove_passkey("test-passkey-1".into(), cx));
+    });
+    cx.run_until_parked();
+    assert!(!port.calls().iter().any(|c| c.contains("remove")));
     view.update(cx, |v, cx| v.cancel_passkey(cx));
     cx.run_until_parked();
     assert!(port.calls().contains(&"web_cancel attempt-1".to_string()));

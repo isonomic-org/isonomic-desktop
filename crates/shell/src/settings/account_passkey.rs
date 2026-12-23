@@ -120,7 +120,6 @@ impl Settings {
         if self.account.busy.is_some() {
             return false;
         }
-        self.account.passkey_said = None;
         let call = self.account_port.passkey_remove(id);
         self.account_action(REMOVE, call, cx)
     }

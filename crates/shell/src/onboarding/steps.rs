@@ -173,7 +173,7 @@ pub mod sign_in {
 pub mod passkey {
     pub const OFFER: (&str, &str) = (
         "Passkey",
-        "Your browser opens and your Mac asks for Touch ID. The key is kept with your passwords; Isonomic never sees it.",
+        "Your browser opens and your Mac asks for Touch ID or your password. Isonomic never sees either.",
     );
     pub const ADD: &str = "Add passkey";
     pub const SKIP: &str = "Skip";

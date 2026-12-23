@@ -333,6 +333,7 @@ impl Settings {
         }
         self.account.busy = Some(name);
         self.account.failed = None;
+        self.account.passkey_said = None;
         cx.notify();
         cx.spawn(async move |view, cx| {
             let done = call.await;

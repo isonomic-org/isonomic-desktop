@@ -119,7 +119,7 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
             let remove = button(
                 ids::control(PAGE, "email.remove"),
                 "Remove",
-                true,
+                inputs.account.busy.is_none(),
                 move |window, cx| {
                     let view = view.clone();
                     confirm::open(
@@ -170,7 +170,7 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
             let unlink = button(
                 ids::control(PAGE, "wallet.unlink"),
                 "Unlink",
-                true,
+                inputs.account.busy.is_none(),
                 move |window, cx| {
                     let view = view.clone();
                     confirm::open(

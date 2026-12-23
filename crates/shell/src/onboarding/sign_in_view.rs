@@ -22,7 +22,7 @@ use super::flow_bodies::{caption, card, held, named, note, outlined};
 use super::flow_view::TUCKED;
 use super::stage::Drawn;
 use super::steps::sign_in as words;
-use super::web::For;
+use super::web::{For, Waiting};
 use super::{flow, sign_in, Onboarding};
 use crate::settings::account_port::{SignInWith, NO_SIGN_IN};
 
@@ -152,7 +152,9 @@ impl Onboarding {
     /// The card, as things stand: waiting for the browser, signed in, or
     /// the three ways.
     fn sign_in_card(&self, cx: &mut Context<Self>) -> AnyElement {
-        if let Some(waiting) = &self.waiting {
+        // A passkey's page is waited for on its own step, over this one.
+        let signing_in = |w: &&Waiting| matches!(w.what, For::SignIn(_));
+        if let Some(waiting) = self.waiting.as_ref().filter(signing_in) {
             let (name, about) = match (&waiting.page, waiting.what) {
                 (None, _) => words::OPENING,
                 (Some(_), For::SignIn(SignInWith::Wallet)) => words::WALLET_WAITS,

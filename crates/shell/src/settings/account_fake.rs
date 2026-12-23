@@ -48,8 +48,10 @@ struct State {
     web_page: Option<String>,
     web_open: Vec<WebAttempt>,
     passkeys: Vec<Passkey>,
-    /// The passkey page still open, and who waits for its end.
-    passkey_open: Option<(String, Option<PasskeyEnd>)>,
+    /// The passkey pages still open, and who waits for each one's end.
+    passkey_open: Vec<(String, Option<PasskeyEnd>)>,
+    /// Whether `web_cancel` comes too late to stop anything.
+    cancels_late: bool,
 }
 
 type PasskeyEnd = oneshot::Sender<Result<Passkey, String>>;
@@ -115,11 +117,20 @@ impl Scripted {
             .is_some_and(|done| done.send(answer).is_ok())
     }
 
-    /// The person is done on the passkey's page: added, or not and why.
-    /// Whether it was being waited for.
+    /// Giving up a page comes too late: what was done there still counts.
+    pub fn cancels_late(self) -> Self {
+        self.state.lock().unwrap().cancels_late = true;
+        self
+    }
+
+    /// The person is done on the first passkey page still open: added, or
+    /// not and why. Whether it was being waited for.
     pub fn passkey_answers(&self, refused: Option<&str>) -> bool {
         let mut state = self.state.lock().unwrap();
-        let Some((_, Some(done))) = state.passkey_open.take() else {
+        if state.passkey_open.is_empty() {
+            return false;
+        }
+        let (_, Some(done)) = state.passkey_open.remove(0) else {
             return false;
         };
         let answer = match refused {
@@ -252,7 +263,7 @@ impl AccountPort for Scripted {
                 return Err("Sign in before adding a passkey.".into());
             }
             let page = state.open_page();
-            state.passkey_open = Some((page.id.clone(), None));
+            state.passkey_open.push((page.id.clone(), None));
             Ok(page)
         })
     }
@@ -260,16 +271,16 @@ impl AccountPort for Scripted {
     fn passkey_finish(&self, id: String) -> Answer<Passkey> {
         let mut state = self.state.lock().unwrap();
         state.calls.push(format!("passkey_finish {id}"));
-        if state.passkey_open.as_ref().is_none_or(|open| open.0 != id) {
+        let Some(at) = state.passkey_open.iter().position(|open| open.0 == id) else {
             return Box::pin(async { Err("That page is no longer open.".into()) });
-        }
+        };
         if !state.web_waits {
-            state.passkey_open = None;
+            state.passkey_open.remove(at);
             let passkey = state.add_passkey();
             return Box::pin(async move { Ok(passkey) });
         }
         let (done, wait) = oneshot::channel();
-        state.passkey_open = Some((id, Some(done)));
+        state.passkey_open[at].1 = Some(done);
         Box::pin(async move {
             wait.await
                 .unwrap_or_else(|_| Err("Adding a passkey was cancelled.".into()))
@@ -304,8 +315,10 @@ impl AccountPort for Scripted {
 
     fn web_cancel(&self, id: String) -> Answer<()> {
         self.answer(&format!("web_cancel {id}"), |state| {
-            state.web_open.retain(|open| open.id != id);
-            state.passkey_open.take_if(|open| open.0 == id);
+            if !state.cancels_late {
+                state.web_open.retain(|open| open.id != id);
+                state.passkey_open.retain(|open| open.0 != id);
+            }
             Ok(())
         })
     }

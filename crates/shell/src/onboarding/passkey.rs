@@ -39,8 +39,14 @@ impl Onboarding {
         self.open_page(
             (For::Passkey, begun),
             |accounts, id| accounts.passkey_finish(id),
-            // One added a moment after Cancel is still there: say so.
-            |view, _, passkey, _| view.passkey = Some(passkey),
+            // One added a moment after Cancel is still there: say so, and
+            // ask for no other.
+            |view, ask, passkey, cx| {
+                view.passkey = Some(passkey);
+                if view.page_ask != ask {
+                    view.cancel_page(cx);
+                }
+            },
             cx,
         );
     }
