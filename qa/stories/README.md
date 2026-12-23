@@ -26,8 +26,10 @@ cargo test -p shell --all-features --test settings_stories the_smoke_stories_hol
 `STORIES` chooses others. The same steps are played, over the same port. Three things differ:
 
 - The story's `store` is on the disk before the app starts, and `backend: store` reads the app's own file. The rest of the fixture belongs to a stand-in, so a story that needs it does not suit the app.
-- A page is reached as a person reaches it: the gear, the sidebar, the tab. A control out of view is scrolled to before it is pressed.
-- A check only a stand-in or the headless renderer can answer (engine calls, painted colours) is passed over and listed as unchecked.
+- A page is reached as a person reaches it: the gear, the sidebar, the tab. What a step or a check names is scrolled to first, since the window is no taller than its screen.
+- A check only a stand-in or the headless renderer can answer (engine calls, painted colours, words no component reports, the text in a field) is passed over and listed as unchecked.
+
+Typing into a field that a page keeps as it is typed, such as Display name, does not work over the port yet, so no story tagged `smoke` does it.
 
 `.github/workflows/app-stories.yml` runs them every night on GitHub's macOS and Linux machines; the run's summary has the table, and its artifact what a failed story left: a picture of the window, the port's log and the app's. `crates/app-driver` starts and works the app, and is not tied to Settings or to this app's window.
 
