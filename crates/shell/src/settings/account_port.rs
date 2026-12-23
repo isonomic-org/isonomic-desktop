@@ -159,10 +159,7 @@ impl WebPage {
             url.strip_prefix("https://")
                 .is_some_and(|rest| !rest.is_empty() && !rest.starts_with('/'))
         };
-        let own = |url: &str| {
-            url.strip_prefix("http://127.0.0.1")
-                .is_some_and(own_page)
-        };
+        let own = |url: &str| url.strip_prefix("http://127.0.0.1").is_some_and(own_page);
         (secure(&self.url) || own(&self.url))
             && !self
                 .url
