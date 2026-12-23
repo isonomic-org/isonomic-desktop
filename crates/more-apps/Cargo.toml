@@ -1,0 +1,11 @@
+[package]
+name = "more-apps"
+description = "Apps added to a build from outside this repository: none here"
+version.workspace = true
+edition.workspace = true
+license = "GPL-3.0-or-later"
+publish.workspace = true
+
+[dependencies]
+isonomic-app.workspace = true
+reports.workspace = true
