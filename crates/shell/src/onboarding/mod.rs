@@ -23,6 +23,7 @@ mod art;
 pub mod backend;
 pub(crate) mod calls;
 mod device;
+mod email;
 pub mod engine;
 mod flow;
 mod flow_bodies;
@@ -123,6 +124,13 @@ pub struct Onboarding {
     sign_in_ask: u64,
     staying: bool,
     signed_in: Option<AccountInfo>,
+    /// "Continue with email" while it is open; which it is, so that a late
+    /// answer to an earlier one is known; when a code was last sent; and
+    /// what counts down to the next.
+    email: Option<email::Entry>,
+    email_ask: u64,
+    code_sent: Option<Instant>,
+    email_tick: Option<ui::Task<()>>,
     /// The later steps: their art, once read; where they are; when
     /// "Setting up your workspace" began; and their lists' switches. All
     /// times are on the third screen's clock.
@@ -225,6 +233,10 @@ impl Onboarding {
             sign_in_ask: 0,
             staying: false,
             signed_in: None,
+            email: None,
+            email_ask: 0,
+            code_sent: None,
+            email_tick: None,
             art: None,
             flow: None,
             finishing: None,

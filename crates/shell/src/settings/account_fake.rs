@@ -39,6 +39,10 @@ struct State {
     account: Option<AccountInfo>,
     wallet: VecDeque<WalletStatus>,
     calls: Vec<String>,
+    /// Only an email signs in.
+    no_wallet: bool,
+    /// Who waits for the email calls' answers, while those are held.
+    email_held: Option<Vec<oneshot::Sender<()>>>,
     /// The web attempts so far; whether they wait to be answered; the page
     /// they open instead of `TEST_PAGE`; and each still open, with how the
     /// person chose to sign in.
@@ -73,6 +77,43 @@ impl Scripted {
     pub fn wallet_answers(self, statuses: Vec<WalletStatus>) -> Self {
         self.state.lock().unwrap().wallet = statuses.into();
         self
+    }
+
+    /// Only an email signs in: no wallet is offered.
+    pub fn without_wallet(self) -> Self {
+        self.state.lock().unwrap().no_wallet = true;
+        self
+    }
+
+    /// The email calls answer only at `email_answers`. What they do is done
+    /// at once, as at an engine whose answer is on its way.
+    pub fn email_waits(self) -> Self {
+        self.hold_email();
+        self
+    }
+
+    /// The same from now on.
+    pub fn hold_email(&self) {
+        self.state.lock().unwrap().email_held = Some(Vec::new());
+    }
+
+    /// Let the held answers go, and any later one.
+    pub fn email_answers(&self) {
+        // Dropping what is waited for ends the wait.
+        self.state.lock().unwrap().email_held = None;
+    }
+
+    fn when_let_go<T: Send + 'static>(&self, answer: Answer<T>) -> Answer<T> {
+        let mut state = self.state.lock().unwrap();
+        let Some(held) = &mut state.email_held else {
+            return answer;
+        };
+        let (done, wait) = oneshot::channel();
+        held.push(done);
+        Box::pin(async move {
+            let _ = wait.await;
+            answer.await
+        })
     }
 
     /// The web page stays open until `web_answers`.
@@ -151,6 +192,10 @@ impl AccountPort for Scripted {
         true
     }
 
+    fn offers_wallet(&self) -> bool {
+        !self.state.lock().unwrap().no_wallet
+    }
+
     fn get(&self) -> Answer<Option<AccountInfo>> {
         self.answer("get", |state| Ok(state.account.clone()))
     }
@@ -227,17 +272,18 @@ impl AccountPort for Scripted {
     }
 
     fn email_begin(&self, email: String) -> Answer<()> {
-        self.answer("email_begin", move |_| {
+        let answer = self.answer("email_begin", move |_| {
             if email.contains("offline") {
                 Err("The sign-in service can't be reached.".into())
             } else {
                 Ok(())
             }
-        })
+        });
+        self.when_let_go(answer)
     }
 
     fn email_verify(&self, email: String, code: String) -> Answer<EmailSignedIn> {
-        self.answer("email_verify", move |state| match code.as_str() {
+        let answer = self.answer("email_verify", move |state| match code.as_str() {
             "000000" => Err("That code is not right.".into()),
             "111111" => Err("That code has expired.".into()),
             _ => {
@@ -254,7 +300,8 @@ impl AccountPort for Scripted {
                     EmailSignedIn::NewAccount
                 })
             }
-        })
+        });
+        self.when_let_go(answer)
     }
 
     fn email_remove(&self) -> Answer<()> {

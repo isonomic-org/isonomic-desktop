@@ -24,7 +24,6 @@ use std::time::Duration;
 use shell::onboarding::backend::{Memory, Sample};
 use shell::onboarding::{self, Chosen, Onboarding};
 use shell::settings::account_fake::Scripted;
-use shell::settings::account_port::SignInWith;
 use ui::test::TestWindowExt as _;
 use ui::{AnyWindowHandle, AppContext as _, Entity, HeadlessAppContext};
 
@@ -33,7 +32,6 @@ struct Shots {
     window: AnyWindowHandle,
     view: Entity<Onboarding>,
     sample: Arc<Sample>,
-    accounts: Arc<Scripted>,
     folder: PathBuf,
     taken: usize,
 }
@@ -52,11 +50,11 @@ impl Shots {
         .ok()?;
         cx.update(ui::init);
         // Signing in is offered as a build that can does, or not at all.
-        let accounts = Arc::new(Scripted::default().web_waits());
+        let accounts = Arc::new(Scripted::default().without_wallet());
         let sample = Arc::new(if std::env::var_os("ONBOARDING_SHOTS_OFF").is_some() {
             Sample::default()
         } else {
-            Sample::default().with_accounts(accounts.clone())
+            Sample::default().with_accounts(accounts)
         });
         let backend = Arc::clone(&sample);
         let (window, view) = cx
@@ -77,7 +75,6 @@ impl Shots {
             window,
             view,
             sample,
-            accounts,
             folder,
             taken: 0,
         })
@@ -87,6 +84,33 @@ impl Shots {
         let view = self.view.clone();
         self.cx.update(|cx| view.update(cx, act));
         self.cx.run_until_parked();
+    }
+
+    /// Press what is called `id`, where it is on show.
+    fn press(&mut self, id: &'static str) {
+        let _ = self.cx.update_window(self.window, |_, window, cx| {
+            window.render_frame(cx);
+            if window.try_find(id).is_some() {
+                window.click(id, cx);
+            }
+        });
+        self.cx.run_until_parked();
+    }
+
+    /// Type `text` where the focus is.
+    fn keys(&mut self, text: &str) {
+        for key in text.chars() {
+            let _ = self.cx.update_window(self.window, |_, window, cx| {
+                window.render_frame(cx);
+                let key = ui::Keystroke {
+                    modifiers: Default::default(),
+                    key: key.to_string(),
+                    key_char: Some(key.to_string()),
+                };
+                window.dispatch_keystroke(key, cx);
+            });
+            self.cx.run_until_parked();
+        }
     }
 
     /// Draw until what is drawn off the foreground thread has come, then
@@ -220,15 +244,22 @@ fn main() {
     shots.act(|view, cx| view.skip_signing(cx));
     shots.act(|view, cx| view.skip_sign_in(cx));
     shots.shot("sign-in");
-    shots.act(|view, cx| view.sign_in(SignInWith::Email, cx));
-    shots.shot("sign-in-waiting");
-    shots.act(|view, cx| view.cancel_sign_in(cx));
+    shots.press("onboarding-email");
+    shots.shot("sign-in-email");
+    shots.keys("offline@example.com");
+    shots.press("onboarding-email-continue");
+    shots.shot("sign-in-email-refused");
+    shots.press("onboarding-email-cancel");
+    shots.press("onboarding-email");
+    shots.keys("person@example.com");
+    shots.press("onboarding-email-continue");
+    shots.keys("000000");
+    shots.shot("sign-in-email-wrong-code");
     if std::env::var_os("ONBOARDING_SHOTS_LOCAL").is_some() {
+        shots.act(|view, cx| view.close_email(cx));
         shots.act(|view, cx| view.stay_local(cx));
     } else {
-        shots.act(|view, cx| view.sign_in(SignInWith::Email, cx));
-        shots.accounts.web_answers(None);
-        shots.cx.run_until_parked();
+        shots.keys("123456");
     }
     shots.act(|view, cx| view.skip_flow(cx));
     shots.shot("created");

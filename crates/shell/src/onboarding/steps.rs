@@ -108,6 +108,9 @@ pub mod sign_in {
 
     pub const TITLE: &str = "Sign in to Isonomic";
     pub const LEAD: &str = "Use your wallet or your email, or stay local. Isonomic works on this Mac either way, and you can sign in later in Settings.";
+    pub const EMAIL_LEAD: &str =
+        "Use your email, or stay local. Isonomic works on this Mac either way.";
+    pub const RESTORED_EMAIL_LEAD: &str = "Your recovery kit brought your Isonomic ID back to this Mac. Sign in with your email, or carry on without.";
     pub const LOCAL_LEAD: &str =
         "This build can\u{2019}t sign in yet. Isonomic works on this Mac without an account.";
     pub const RESTORED_LOCAL_LEAD: &str = "Your recovery kit brought your Isonomic ID back to this Mac. This build can\u{2019}t sign in yet, so carry on without an account.";
@@ -128,8 +131,8 @@ pub mod sign_in {
         "Stay local",
     );
     pub const NOTE: (&str, &str) = (
-        "Signing in happens in your browser",
-        "Isonomic opens its sign-in page there, and this window carries on by itself when you are done. Signing in sends none of your chats or files.",
+        "This build is for test accounts only",
+        "Sign in with a test address, not your own. Signing in sends none of your chats or files.",
     );
     pub const STAY_FOR_NOW: &str =
         "Stay local for now: everything on this Mac works without an account.";
@@ -142,6 +145,9 @@ pub mod sign_in {
         "Sign in with your email in your browser",
         "This window carries on by itself when you are done there.",
     );
+    pub const WITH_EMAIL: &str = "Sign in with email";
+    /// The code was right, and then the account could not be read.
+    pub const NOT_READ: &str = "You\u{2019}re signed in, but your account could not be read. Choose Continue with email to try again.";
     pub const DONE: &str = "You\u{2019}re signed in";
 
     /// What the person signed in with, for a line of small print.
