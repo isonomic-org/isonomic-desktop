@@ -86,7 +86,9 @@ fn the_release_workflow_builds_what_the_plan_says() {
         ("ISONOMIC_RELEASE_REF_TYPE", "github.ref_type"),
         ("ISONOMIC_RELEASE_REF_NAME", "github.ref_name"),
         ("ISONOMIC_NIGHTLY", "vars.ISONOMIC_NIGHTLY"),
+        ("ISONOMIC_RELEASE_LINUX", "inputs.linux"),
         ("ISONOMIC_RELEASE_WINDOWS", "inputs.windows"),
+        ("ISONOMIC_MAC_MACHINE", "vars.ISONOMIC_MAC_MACHINE"),
     ] {
         assert!(
             plan.contains(&format!("{variable}: ${{{{ {value} }}}}")),
@@ -117,7 +119,7 @@ fn the_release_workflow_builds_what_the_plan_says() {
     ] {
         assert!(part.contains("    needs: plan\n"), "{name}");
         assert!(
-            part.contains("    if: needs.plan.outputs.run == 'true'\n"),
+            part.contains("    if: needs.plan.outputs.run == 'true'"),
             "{name}"
         );
         assert!(
@@ -143,6 +145,8 @@ fn the_release_workflow_builds_what_the_plan_says() {
         // The key that reads the storage step reaches those two steps only.
         assert_eq!(part.matches("secrets.ISONOMIC_STORE_KEY").count(), 2);
     }
+    // With no other download asked for, there is no machine to wait for.
+    assert!(package.contains("&& needs.plan.outputs.machines != '[]'\n"));
     // The Mac's keychain is removed whatever happened to the build.
     let remove = macos
         .find("run: packaging/ci/mac-keychain.sh remove")
@@ -198,6 +202,8 @@ fn publishing_starts_by_hand_and_waits_in_the_release_environment() {
     // Two publishes to one channel never run at once.
     assert!(text.contains("  group: publish-${{ inputs.channel }}\n  cancel-in-progress: false"));
     assert!(!text.contains("contents: write"));
+    // It may ask whether the environment has a reviewer.
+    assert!(text.contains("  actions: read\n"));
     every_action_is_pinned(&text);
     commands_take_variables_with_prefixed_names(&text, &KNOWN);
 }

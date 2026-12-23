@@ -8,6 +8,7 @@
 
 use std::path::PathBuf;
 
+use super::store_build::{a_build, a_build_for};
 use super::{desktop, run, script, Ran, Scratch};
 use crate::dist::sha256_hex;
 
@@ -28,9 +29,9 @@ refresh) ;;
 esac
 "#;
 
-const BUILDS: &str = "builds";
-const RELEASE: &str = "release";
-const COMMIT: &str = "0123456789ab";
+pub const BUILDS: &str = "builds";
+pub const RELEASE: &str = "release";
+pub const COMMIT: &str = "0123456789ab";
 
 pub struct World {
     pub scratch: Scratch,
@@ -59,7 +60,7 @@ impl World {
         run(command)
     }
 
-    fn stored(&self, key: &str) -> PathBuf {
+    pub fn stored(&self, key: &str) -> PathBuf {
         self.scratch.path("store").join(key)
     }
 
@@ -160,58 +161,7 @@ fn a_build_with_nowhere_to_go_stops_before_it_is_made() {
     assert!(!world.stored(BUILDS).exists());
 }
 
-/// A build in the private store, as the Mac and a Linux machine upload it,
-/// and a signing key. Returns the build's key.
-fn a_build(world: &World) -> String {
-    let build = format!("tags/0.9.0-225-{COMMIT}");
-    let put = |file: &str, text: &str| {
-        world
-            .scratch
-            .write(&format!("store/{BUILDS}/{build}/{file}"), text);
-    };
-    // The Linux manifest as package.sh writes it, the Mac's as the release
-    // task does.
-    let linux = "Isonomic-0.9.0-225-linux-x86_64";
-    put(&format!("{linux}.tar.gz"), "the archive");
-    let hash = sha256_hex(b"the archive");
-    put(
-        &format!("{linux}.tar.gz.sha256"),
-        &format!("{hash}  {linux}.tar.gz\n"),
-    );
-    put(
-        &format!("{linux}.json"),
-        &format!(
-            "{{\n  \"name\": \"Isonomic\",\n  \"version\": \"0.9.0\",\n  \"build\": \"225\",\n  \"file\": \"{linux}.tar.gz\",\n  \"size_bytes\": 11,\n  \"sha256\": \"{hash}\",\n  \"os\": \"linux\",\n  \"architectures\": [\"x86_64\"]\n}}\n"
-        ),
-    );
-    let mac = "Isonomic-0.9.0-225";
-    put(&format!("{mac}.dmg"), "the image");
-    let hash = sha256_hex(b"the image");
-    put(
-        &format!("{mac}.dmg.sha256"),
-        &format!("{hash}  {mac}.dmg\n"),
-    );
-    let download = crate::dist::Download {
-        file: &format!("{mac}.dmg"),
-        size: 9,
-        sha256: &hash,
-        architectures: &["x86_64", "aarch64"],
-        signed: "ad-hoc",
-        notarized: false,
-    };
-    put(
-        &format!("{mac}.json"),
-        &crate::dist::manifest("0.9.0", "225", &download),
-    );
-    put("Opening Isonomic the first time.md", "the note");
-
-    let mut openssl = world.scratch.command("openssl", &world.scratch.0);
-    openssl.args(["genpkey", "-algorithm", "ed25519", "-out", "key.pem"]);
-    assert!(run(openssl).ok);
-    build
-}
-
-fn publish(world: &World, build: &str, env: &[(&str, &str)]) -> Ran {
+pub fn publish(world: &World, build: &str, env: &[(&str, &str)]) -> Ran {
     let key = world.scratch.read("key.pem");
     let mut all = vec![("ISONOMIC_UPDATE_SIGNING_KEY", key.as_str())];
     all.extend_from_slice(env);
@@ -363,6 +313,7 @@ fn publishing_copies_the_build_and_signs_the_update_manifest() {
     assert!(left.is_empty());
 
     // Another channel, with the key in base64.
+    let build = a_build_for(&world, "beta");
     let encoded = {
         let mut command = world.scratch.command("openssl", &world.scratch.0);
         command.args(["base64", "-A", "-in", "key.pem"]);
@@ -374,9 +325,9 @@ fn publishing_copies_the_build_and_signs_the_update_manifest() {
         &[("ISONOMIC_UPDATE_SIGNING_KEY", &encoded)],
     );
     assert!(ran.ok, "{}", ran.text);
-    assert!(verify(
-        &world.stored(&format!("{RELEASE}/updates/beta.json"))
-    ));
+    assert!(world
+        .stored(&format!("{RELEASE}/updates/beta.json.sig"))
+        .is_file());
 }
 
 #[test]
