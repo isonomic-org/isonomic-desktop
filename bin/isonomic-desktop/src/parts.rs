@@ -187,7 +187,13 @@ pub fn commands() -> Vec<Command> {
         keys,
         action,
     };
-    let mut commands = vec![
+    vec![
+        command(
+            "Open Settings",
+            "settings",
+            Some(SETTINGS_KEY),
+            Box::new(OpenSettings),
+        ),
         command(
             "Next tab",
             "arrow-right",
@@ -219,15 +225,7 @@ pub fn commands() -> Vec<Command> {
             Box::new(Hide),
         ),
         command("Quit Isonomic", "power", Some(QUIT_KEY), Box::new(Quit)),
-    ];
-    if crate::window_settings::offered() {
-        let settings = Box::new(OpenSettings);
-        commands.insert(
-            0,
-            command("Open Settings", "settings", Some(SETTINGS_KEY), settings),
-        );
-    }
-    commands
+    ]
 }
 
 /// The key that quits.
