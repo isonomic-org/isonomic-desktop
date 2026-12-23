@@ -160,7 +160,9 @@ fn a_refusal_is_said_and_changes_nothing(cx: &mut TestAppContext) {
     assert!(run.shown(cx, "recover-note"));
     // Nothing asks for a new kit to be saved: there is nowhere to do it.
     for says in [SPENDS, NO_NEW_KIT] {
-        assert!(says.contains("only copy of your keys") && !says.contains("save"));
+        assert!(says.contains("only copy of your keys"));
+        assert!(says.contains("are set aside"));
+        assert!(!says.contains("Save") && !says.contains("save one"));
     }
     // The spent words are off the screen.
     assert!(card.read_with(cx, |c, cx| c.typed(cx)).is_err());

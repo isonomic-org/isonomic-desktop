@@ -32,7 +32,8 @@ pub struct Account {
 
 /// A kit taken back: the person's ID, and the engine's own words about
 /// what the restore did (that the old kit no longer works, and anything
-/// set aside), to show as written.
+/// set aside). Setup says the same in its own words, since the note also
+/// asks for a new kit to be saved.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Restored {
     pub id: String,

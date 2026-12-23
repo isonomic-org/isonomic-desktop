@@ -10,7 +10,8 @@
 //! try. A restore spends the old kit, and this version has nowhere to save the
 //! new one: the card says so before it is pressed (`SPENDS`) and after
 //! (`NO_NEW_KIT`), in place of the engine's note, which asks for the new
-//! kit to be saved. Then onboarding goes on as for a new account. The words are
+//! kit to be saved. Both keep what else that note says: later changes to
+//! the ID are set aside. Then onboarding goes on as for a new account. The words are
 //! never written anywhere; the field is cleared once they are taken back.
 
 use std::path::PathBuf;
@@ -53,7 +54,7 @@ pub enum Step {
     Ready,
     Reading,
     Restoring,
-    /// Taken back, with the engine's note.
+    /// Taken back.
     Restored,
 }
 
@@ -259,10 +260,10 @@ impl Recover {
 }
 
 /// Said before a kit is used: it can't be undone.
-pub const SPENDS: &str = "A kit works once. This version can\u{2019}t make another, so afterwards this Mac holds the only copy of your keys.";
+pub const SPENDS: &str = "A kit works once. This version can\u{2019}t make another, so afterwards this Mac holds the only copy of your keys. Changes made to your ID on another computer after the kit was saved are set aside.";
 
 /// Said once an ID is back.
-pub const NO_NEW_KIT: &str = "Your Isonomic ID is back on this Mac. The kit you used no longer works, and this version can\u{2019}t make another, so this Mac now holds the only copy of your keys.";
+pub const NO_NEW_KIT: &str = "Your Isonomic ID is back on this Mac. The kit you used no longer works, and this version can\u{2019}t make another, so this Mac now holds the only copy of your keys. Changes made to your ID on another computer after the kit was saved are set aside.";
 
 impl Render for Recover {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
