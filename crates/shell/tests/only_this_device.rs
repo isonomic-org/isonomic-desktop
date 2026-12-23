@@ -296,3 +296,28 @@ fn settings_say_when_the_setting_cannot_be_read(cx: &mut TestAppContext) {
     assert!(matches!(stands(cx, &view), Some(Stands::Unread(_))));
     assert!(sent(&port).is_empty());
 }
+
+#[ui::test]
+fn settings_wait_for_what_was_agreed_to(cx: &mut TestAppContext) {
+    let port = Arc::new(Scripted::default().only_here().only_here_lost());
+    let (window, view) = settings(cx, &port);
+    let shown = view.downgrade();
+    cx.update_window(window, |_, window, cx| {
+        account::open(shown, Which::Email, window, cx)
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        window.click("settings.account.email-dialog.turn-off", cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    cx.simulate_keystrokes(window, "escape");
+    cx.run_until_parked();
+    assert_eq!(stands(cx, &view), Some(Stands::TurningOff));
+    cx.executor().advance_clock(Duration::from_secs(31));
+    cx.run_until_parked();
+    assert_eq!(stands(cx, &view), None);
+    assert!(view.read_with(cx, |v, _| v.account().email.is_some()));
+}

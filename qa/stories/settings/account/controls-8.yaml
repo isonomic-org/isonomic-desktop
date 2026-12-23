@@ -124,7 +124,7 @@ stories:
   - open: settings/account
   - act: {click: settings.account.sign-in.email}
   - wait: {until: present, target: settings.account.email-dialog.only-here}
-  - expect: {text: {target: settings.account.email-dialog.only-here, contains: Nothing has been sent yet.}}
+  - expect: {text: {target: settings.account.email-dialog.only-here, contains: Nothing is sent until you agree.}}
   - act: {click: settings.account.email-dialog.cancel}
   - wait: {until: idle}
   - expect: {absent: settings.account.email-dialog}

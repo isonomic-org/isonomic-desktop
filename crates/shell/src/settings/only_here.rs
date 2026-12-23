@@ -33,8 +33,8 @@ use crate::onboarding::calls::{in_time, LOOK_AGAIN};
 pub const TITLE: &str = "\u{201c}Only this device\u{201d} is on";
 /// What signing in needs, and what turning the setting off changes.
 pub const ABOUT: &str =
-    "Your account works over the internet, so this setting has to be off first. Turning it \
-     off also lets online models you have connected be used. Nothing has been sent yet.";
+    "Your account needs the internet, so this setting has to be off. Turning it \
+     off also lets online models you have connected be used. Nothing is sent until you agree.";
 pub const TURN_OFF: &str = "Turn it off";
 pub const KEEP_ON: &str = "Keep it on";
 
