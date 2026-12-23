@@ -4,6 +4,7 @@
 //! The engine a running app starts for its Capsule, looked at from outside:
 //! that it answers before a story begins, and that it is gone after.
 
+use std::future::Future;
 use std::path::Path;
 use std::time::Duration;
 
@@ -13,8 +14,12 @@ use tokio::time::timeout;
 
 /// How long an engine may take from its start to its first answer.
 const ANSWERS_IN: Duration = Duration::from_secs(90);
-/// How long it may take to end after the app that stopped it.
-const ENDS_IN: Duration = Duration::from_secs(20);
+/// How long after its app it may still take connections.
+const LETS_GO_IN: Duration = Duration::from_secs(20);
+/// How long it may take after that to stop its services.
+const ENDS_IN: Duration = Duration::from_secs(90);
+/// Held in the engine's run folder for as long as it lives.
+const LOCK: &str = "engine.lock";
 /// Between two tries to reach it.
 const TRY_AGAIN: Duration = Duration::from_millis(100);
 
@@ -54,37 +59,48 @@ impl OwnEngine {
         }
     }
 
-    /// Wait until it is gone; stop it when nothing else has. An app that
-    /// quits before it has reached its engine leaves it running.
+    /// Wait until it has ended, with every service it ran. An app that quits
+    /// before it has reached its engine leaves it running: then it is
+    /// stopped from here, and that is what the error says.
     pub fn ends(&self) -> Result<(), String> {
-        if self.gone() {
-            return Ok(());
-        }
-        let link = self.link()?;
-        let stopped = async {
-            let mut live = link.client().live();
-            let _ = live.wait_for(|live| live.connected).await;
-            let _ = link.client().shutdown().await;
-        };
-        let _ = self
-            .runtime
-            .block_on(async { timeout(ENDS_IN, stopped).await });
-        match self.gone() {
-            true => Ok(()),
-            false => Err("the app's engine still runs".into()),
-        }
-    }
-
-    /// Whether nothing accepts a connection any more, soon enough.
-    fn gone(&self) -> bool {
-        let connect = self.config.engine_connector();
-        let gone = async {
+        let left = !self.within(LETS_GO_IN, async {
+            let connect = self.config.engine_connector();
             while connect().await.is_ok() {
                 tokio::time::sleep(TRY_AGAIN).await;
             }
-        };
+        });
+        if left {
+            let link = self.link()?;
+            self.within(LETS_GO_IN, async {
+                let mut live = link.client().live();
+                let _ = live.wait_for(|live| live.connected).await;
+                let _ = link.client().shutdown().await;
+            });
+        }
+        // It stops listening first, and holds its lock until the last of
+        // its services has ended.
+        let ended = self.within(ENDS_IN, async {
+            while self.locked() {
+                tokio::time::sleep(TRY_AGAIN).await;
+            }
+        });
+        match (ended, left) {
+            (false, _) => Err("the app's engine still runs".into()),
+            (_, true) => Err("the app quit and left its engine running".into()),
+            _ => Ok(()),
+        }
+    }
+
+    /// Whether an engine holds this Capsule. One that was killed does not.
+    fn locked(&self) -> bool {
+        let lock = self.config.socket.with_file_name(LOCK);
+        std::fs::File::open(lock).is_ok_and(|lock| lock.try_lock().is_err())
+    }
+
+    /// Whether `done` came within `limit`.
+    fn within(&self, limit: Duration, done: impl Future<Output = ()>) -> bool {
         self.runtime
-            .block_on(async { timeout(ENDS_IN, gone).await })
+            .block_on(async { timeout(limit, done).await })
             .is_ok()
     }
 
