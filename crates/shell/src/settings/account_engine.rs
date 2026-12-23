@@ -1,0 +1,270 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The account port over the engine's `account` calls. Signing in with an
+//! email is typed in this window: a code is sent, checked, and then this
+//! computer's own identity becomes the account, or this computer joins the
+//! account the email already has. Connecting a wallet is done on our web
+//! page. What the engine refuses is said in its own words.
+//!
+//! The challenge a code belongs to stays in here; neither it, the code nor
+//! the email is logged.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use futures::stream::BoxStream;
+use futures::StreamExt as _;
+use isonomic_client::{AccountCalls, Client, ClientError};
+use isonomic_proto::account::{self as wire, Anchor, EmailOutcome, OneTimeCode, SignInMethod};
+use isonomic_proto::ErrorCode;
+
+use super::account_port::{
+    AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn, SignInWith,
+    WebPage,
+};
+use super::engine::Answer;
+use crate::workspace::engine::{connected, said};
+
+/// How long one step of signing in with a code waits. Checking a code is
+/// two or three calls, and whoever asked gives up after half a minute: the
+/// steps end before that, so none is left running unseen.
+const STEP: Duration = Duration::from_secs(9);
+
+/// What is said when a code is checked with none sent, or for another
+/// address than it was sent to.
+const NO_CODE: &str = "That code has expired. Send a new one.";
+
+/// A code that was sent: the address, and the challenge it answers.
+struct Sent {
+    email: String,
+    challenge: String,
+}
+
+/// Accounts, as the engine behind `client` keeps them.
+#[derive(Clone)]
+pub struct EngineAccounts {
+    client: Client,
+    sent: Arc<Mutex<Option<Sent>>>,
+    /// The engine answered that it has no account calls: it is older than
+    /// this window.
+    missing: Arc<AtomicBool>,
+}
+
+impl EngineAccounts {
+    pub fn new(client: Client) -> Self {
+        Self {
+            client,
+            sent: Arc::default(),
+            missing: Arc::default(),
+        }
+    }
+
+    /// `call` once the engine is reachable, its error in words.
+    fn ask<T, F>(&self, call: impl FnOnce(Self, AccountCalls) -> F + Send + 'static) -> Answer<T>
+    where
+        T: Send + 'static,
+        F: std::future::Future<Output = Result<T, ClientError>> + Send + 'static,
+    {
+        let this = self.clone();
+        Box::pin(async move {
+            connected(&this.client).await;
+            let calls = this.client.account();
+            let missing = Arc::clone(&this.missing);
+            call(this, calls).await.map_err(|error| {
+                if matches!(&error, ClientError::Engine(e) if e.code == ErrorCode::UnknownMethod) {
+                    missing.store(true, Ordering::Relaxed);
+                }
+                said(error)
+            })
+        })
+    }
+}
+
+/// The account as the pages show it; `None` for this computer's own
+/// identity, which is no account.
+async fn read(calls: &AccountCalls) -> Result<Option<AccountInfo>, ClientError> {
+    let account = calls.get().await?;
+    if !account.signed_in() {
+        return Ok(None);
+    }
+    let methods = calls.methods().await?;
+    let computers = calls.devices().await?.len();
+    Ok(Some(AccountInfo {
+        address: account.address,
+        kind: match account.kind {
+            wire::AccountKind::Wallet => AccountKind::Wallet,
+            _ => AccountKind::Device,
+        },
+        created_at: account.created,
+        chain: chain(account.anchor),
+        email: methods.email,
+        wallet: methods.wallet,
+        computers,
+    }))
+}
+
+fn chain(anchor: Anchor) -> ChainStatus {
+    match anchor {
+        Anchor::NotAnchored => ChainStatus::NotOnChainYet,
+        Anchor::Anchored => ChainStatus::OnChain,
+        Anchor::Fork => ChainStatus::ForkFound,
+        Anchor::Paused => ChainStatus::Paused,
+        // Behind, checking, and what a newer engine says.
+        _ => ChainStatus::Checking,
+    }
+}
+
+fn computer(device: wire::Device) -> AccountComputer {
+    AccountComputer {
+        kind: match device.kind {
+            wire::DeviceKind::Laptop => "Laptop",
+            wire::DeviceKind::Desktop => "Desktop",
+            _ => "Computer",
+        }
+        .into(),
+        id: device.id,
+        name: device.name,
+        added_at: Some(device.added),
+        fingerprint: Some(device.fingerprint),
+        this: device.this,
+        waiting: device.pending,
+    }
+}
+
+impl AccountPort for EngineAccounts {
+    fn available(&self) -> bool {
+        !self.missing.load(Ordering::Relaxed)
+    }
+
+    fn get(&self) -> Answer<Option<AccountInfo>> {
+        self.ask(|_, calls| async move { read(&calls).await })
+    }
+
+    fn devices(&self) -> Answer<Vec<AccountComputer>> {
+        self.ask(|_, calls| async move {
+            let devices = calls.devices().await?;
+            Ok(devices.into_iter().map(computer).collect())
+        })
+    }
+
+    fn changes(&self) -> BoxStream<'static, ()> {
+        let changes = self.client.account().changes();
+        futures::stream::unfold(changes, |mut changes| async move {
+            changes.changed().await.ok()?;
+            Some(((), changes))
+        })
+        .boxed()
+    }
+
+    fn add_device_begin(&self) -> Answer<String> {
+        self.ask(|_, calls| async move {
+            let (code, _) = calls.add_device_begin().await?;
+            Ok(code.reveal().to_owned())
+        })
+    }
+
+    fn add_device_finish(&self, code: String) -> Answer<()> {
+        self.ask(|_, calls| async move {
+            calls.add_device_finish(OneTimeCode::new(code)).await?;
+            Ok(())
+        })
+    }
+
+    fn remove_device(&self, id: String) -> Answer<()> {
+        self.ask(|_, calls| async move { calls.remove_device(&id).await.map(drop) })
+    }
+
+    fn web_sign_in_begin(&self, with: SignInWith) -> Answer<WebPage> {
+        self.ask(move |_, calls| async move {
+            let method = match with {
+                SignInWith::Wallet => SignInMethod::Wallet,
+                SignInWith::Email => SignInMethod::Email,
+            };
+            let page = calls.sign_in_begin(method).await?;
+            Ok(WebPage {
+                id: page.session,
+                url: page.url,
+                code: Some(page.code),
+            })
+        })
+    }
+
+    fn web_sign_in_finish(&self, id: String) -> Answer<AccountInfo> {
+        self.ask(move |_, calls| async move {
+            let done = calls.sign_in_finish(&id).await?;
+            // This computer is signed in: said so even when the rest of
+            // the account can't be read now.
+            let read = read(&calls).await.ok().flatten();
+            Ok(read.unwrap_or_else(|| AccountInfo {
+                address: done.account.address,
+                kind: match done.method {
+                    SignInMethod::Wallet => AccountKind::Wallet,
+                    _ => AccountKind::Device,
+                },
+                created_at: done.account.created,
+                chain: chain(done.account.anchor),
+                wallet: (done.method == SignInMethod::Wallet).then_some(done.wallet),
+                email: done.email,
+                computers: 1,
+            }))
+        })
+    }
+
+    fn web_cancel(&self, id: String) -> Answer<()> {
+        self.ask(move |_, calls| async move { calls.sign_in_cancel(&id).await })
+    }
+
+    fn email_begin(&self, email: String) -> Answer<()> {
+        self.ask(move |this, calls| async move {
+            let challenge = calls.email_begin(&email).await?.challenge;
+            *this.sent.lock().unwrap() = Some(Sent { email, challenge });
+            Ok(())
+        })
+    }
+
+    fn email_verify(&self, email: String, code: String) -> Answer<EmailSignedIn> {
+        let sent = {
+            let sent = self.sent.lock().unwrap();
+            sent.as_ref()
+                .filter(|sent| sent.email == email)
+                .map(|sent| sent.challenge.clone())
+        };
+        let Some(challenge) = sent else {
+            return Box::pin(async { Err(NO_CODE.to_owned()) });
+        };
+        self.ask(move |this, _| async move {
+            let calls = this.client.with_call_timeout(Some(STEP)).account();
+            let checked = calls
+                .email_verify(&challenge, OneTimeCode::new(code))
+                .await?;
+            let done = match checked.outcome {
+                EmailOutcome::New => {
+                    calls.email_create(&checked.challenge).await?;
+                    EmailSignedIn::NewAccount
+                }
+                EmailOutcome::Existing => {
+                    calls.email_join(&checked.challenge).await?;
+                    EmailSignedIn::Joined
+                }
+                // Neither made nor joined on a guess.
+                _ => return Err(ClientError::UnexpectedReply),
+            };
+            *this.sent.lock().unwrap() = None;
+            Ok(done)
+        })
+    }
+
+    fn email_remove(&self) -> Answer<()> {
+        self.ask(|_, calls| async move { calls.email_remove().await.map(drop) })
+    }
+
+    fn sign_out(&self, delete_data: bool) -> Answer<()> {
+        self.ask(move |_, calls| async move { calls.sign_out(!delete_data).await.map(drop) })
+    }
+
+    fn export(&self) -> Answer<String> {
+        self.ask(|_, calls| async move { calls.export().await })
+    }
+}
