@@ -15,7 +15,7 @@ stories:
   - key: [backspace, backspace, backspace, backspace, backspace]
   - expect: {absent: [search-none, search-hits]}
 - id: search.hit
-  title: An open app answers the search, and picking a hit opens it there
+  title: An open app answers the search, and picking a hit opens that app
   covers: {search-hits: [one], search-hit-0: [pressed], rail-com.isonomic.hello: [pressed]}
   given: {tabs: [hello]}
   steps:

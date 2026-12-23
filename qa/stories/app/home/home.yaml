@@ -92,7 +92,8 @@ stories:
   - act: {click: {text: memory}}
   - expect: {present: logs-back, absent: services}
   backend:
-  - call: {name: system.logs, least: 1}
+  - call: {name: system.logs, with: {service: models}, least: 1}
+  - call: {name: system.logs, with: {service: memory}, least: 1}
 - id: home.logs.refused
   title: Lines that cannot be read are said to be, and Back still returns
   covers: {logs-back: [after-trouble]}

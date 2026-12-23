@@ -42,7 +42,7 @@ stories:
   backend:
   - relaunched: 1
 - id: updates.problem
-  title: An update that went wrong is said on Home while it holds, and blocks nothing
+  title: An update that went wrong is said on Home while it holds, above the services
   covers: {home-notice: [problem]}
   tags: [break-it]
   steps:

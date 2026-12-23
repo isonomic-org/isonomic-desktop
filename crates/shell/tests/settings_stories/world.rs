@@ -132,7 +132,8 @@ impl World {
             let (window, view) = match self.fixture["window"].as_str() {
                 Some("whole") => self.whole_window()?,
                 Some("first-use") => self.first_use_window()?,
-                _ => self.settings_window()?,
+                None => self.settings_window()?,
+                Some(odd) => return Err(format!("there is no window {odd:?}")),
             };
             self.show(window, view)?;
         }
