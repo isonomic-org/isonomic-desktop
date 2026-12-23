@@ -32,7 +32,7 @@ pub const FINISH: usize = 3;
 const ACCOUNT: (&str, &str, &str, usize) = (
     "STEP 2",
     "Sign in",
-    "With a wallet, with an email, or not at all: an account is optional.",
+    "An account is optional: Isonomic works on this Mac without one.",
     2,
 );
 
@@ -171,7 +171,7 @@ pub const SIGNED_IN: Created = Created {
 };
 /// Signed in after bringing an ID back from its kit.
 pub const SIGNED_IN_RESTORED: Created = Created {
-    note: "The kit you used no longer works. Save a new one in Settings under Account.",
+    note: "The kit you used no longer works. This Mac holds the only copy of your keys until you save a new one.",
     ..SIGNED_IN
 };
 /// Staying local where signing in is not offered at all.
@@ -183,13 +183,13 @@ pub const LOCAL: Created = Created {
     heading: "Your Isonomic ID",
     lead: "You\u{2019}re staying local: this ID is yours in every Isonomic app on this Mac. You can sign in later in Settings.",
     caption: "ISONOMIC ID \u{b7} MADE ON THIS MAC",
-    note: "Its keys are in this Mac\u{2019}s key store. To bring it back if you lose this Mac, save a recovery kit in Settings under Account.",
+    note: "Its keys are in this Mac\u{2019}s key store, and nowhere else until you save a recovery kit.",
 };
 pub const RESTORED: Created = Created {
     heading: "Your Isonomic ID is back.",
     lead: "Your recovery kit brought it to this Mac. It is yours in every Isonomic app, as before.",
     caption: "ISONOMIC ID \u{b7} RECOVERED ON THIS MAC",
-    note: "The kit you used no longer works. Save a new one in Settings under Account.",
+    note: "The kit you used no longer works. This Mac holds the only copy of your keys until you save a new one.",
 };
 
 /// Each sample model: its name, its publisher, what it is for, its

@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Onboarding over the engine: the Isonomic ID, and taking it back from a
-//! recovery kit, through the shell's client, and the models and connections through
-//! the workspace's (`crate::workspace::engine`); the choices kept in the Capsule's settings; and "Start Isonomic at login"
-//! through the login agent, where this build has one.
+//! recovery kit, through the shell's client, and the models and connections
+//! through the workspace's (`crate::workspace::engine`); the choices kept in
+//! the Capsule's settings; and "Start Isonomic at login" through the login
+//! agent, where this build has one.
 //!
 //! A call waits for the engine to be connected: it is still starting
 //! while the first screens play. Whoever calls gives up after its own
