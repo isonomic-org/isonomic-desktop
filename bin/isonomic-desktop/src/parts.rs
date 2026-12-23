@@ -53,7 +53,6 @@ impl CapsuleSettings {
 pub fn app_crates() -> Vec<reports::panic::AppCrate> {
     use isonomic_app::App as _;
     let chat = isonomic_chat::Chat::manifest();
-    #[allow(unused_mut)]
     let mut crates = vec![reports::panic::AppCrate {
         prefix: reports::panic::crate_of::<isonomic_chat::Chat>(),
         id: chat.id,
@@ -68,16 +67,20 @@ pub fn app_crates() -> Vec<reports::panic::AppCrate> {
             version: hello.version,
         });
     }
+    crates.extend(more_apps::app_crates());
     crates
 }
 
-/// The first-party app crates compiled into the window, in rail order.
+/// The first-party app crates compiled into the window. The lineup puts
+/// them in rail order.
 pub fn first_party() -> Vec<Registration> {
-    vec![
+    let mut apps = vec![
         isonomic_app::register::<isonomic_chat::Chat>(),
         #[cfg(feature = "example-app")]
         isonomic_app::register::<hello_app::Hello>(),
-    ]
+    ];
+    apps.extend(more_apps::apps());
+    apps
 }
 
 /// The menu's switch, backed by the login agent.
