@@ -34,6 +34,19 @@ impl SettingsStore for CapsuleSettings {
     }
 }
 
+impl CapsuleSettings {
+    /// Wait, for at most `within`, until every change so far is saved.
+    /// Blocks: call it off the foreground thread.
+    pub fn wait_written(&self, within: std::time::Duration) -> bool {
+        self.0.wait_written(within)
+    }
+
+    /// How many changes `app`'s setting `key` has had since launch.
+    pub fn changes(&self, app: &str, key: &str) -> u64 {
+        self.0.changes(app, key)
+    }
+}
+
 /// The app crates compiled into the window, so a crash can be blamed on
 /// the app whose code it was in.
 pub fn app_crates() -> Vec<reports::panic::AppCrate> {

@@ -56,6 +56,7 @@ window:
   - {id: rail-settings, kind: pressable, status: built, note: "the gear on the rail opens Settings (rail area)"}
   - {id: settings, kind: screen, status: built}
   - {id: settings.window, kind: screen, status: built}
+  - {id: settings.save-failed, kind: banner, status: built, states: [shown, hidden], note: "a change not saved: the reason over every page, the saved values back, until the next change"}
   - {id: settings.sidebar.search, kind: field, status: kit, states: [no-match, finds-page, finds-section]}
   - {id: "settings.sidebar.{page}", kind: pressable, status: kit, states: [selected]}
   - {id: settings.breadcrumb, kind: value}
