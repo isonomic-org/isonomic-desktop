@@ -130,8 +130,9 @@ pub struct Onboarding {
     email: Option<email::Entry>,
     email_ask: u64,
     code_sent: Option<Instant>,
-    /// A code signed this Mac in, and the account is not read yet.
+    /// A code may have signed this Mac in, and the account is not read yet.
     unread: bool,
+    reading: bool,
     email_tick: Option<ui::Task<()>>,
     /// The later steps: their art, once read; where they are; when
     /// "Setting up your workspace" began; and their lists' switches. All
@@ -239,6 +240,7 @@ impl Onboarding {
             email_ask: 0,
             code_sent: None,
             unread: false,
+            reading: false,
             email_tick: None,
             art: None,
             flow: None,

@@ -23,6 +23,7 @@ use ui::{
     IntoElement as _, MouseButton, ParentElement as _, Styled as _, TestSupportExt as _, Window,
 };
 
+use super::calls::in_time;
 use super::flow_bodies::{card, held, outlined};
 use super::sign_in_view::{mark, row};
 use super::steps::sign_in as words;
@@ -50,7 +51,7 @@ impl Onboarding {
         }
         self.trouble = None;
         if self.unread {
-            return self.read_account(cx);
+            return self.read_account(None, cx);
         }
         let address = cx.new(|cx| InputState::new(window, cx).placeholder("name@example.com"));
         cx.subscribe_in(
@@ -134,7 +135,7 @@ impl Onboarding {
 
     /// Send a code to the address typed: "Continue", Enter, and "Resend
     /// code" once it may.
-    fn send_code(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn send_code(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(entry) = &mut self.email else {
             return;
         };
@@ -150,7 +151,7 @@ impl Onboarding {
         flow.busy = true;
         flow.error = None;
         entry.resending = flow.sent.is_some();
-        let sending = self.accounts.email_begin(address);
+        let sending = in_time(self.accounts.email_begin(address), cx);
         let ask = self.email_ask;
         cx.spawn_in(window, async move |view, cx| {
             let sent = sending.await;
@@ -216,55 +217,63 @@ impl Onboarding {
             return;
         }
         entry.flow.busy = true;
+        entry.flow.error = None;
         let field = entry.code.clone();
         field.update(cx, |field, cx| field.set_checking(true, cx));
         let checking = self.accounts.email_verify(entry.flow.email.clone(), code);
-        let ask = self.email_ask;
-        cx.spawn(async move |view, cx| {
-            let checked = checking.await;
-            let _ = view.update(cx, |view, cx| match checked {
-                Ok(_) => view.read_account(cx),
-                Err(why) => {
-                    let Some(entry) = view.email.as_mut().filter(|_| view.email_ask == ask) else {
-                        return;
-                    };
-                    entry.flow.busy = false;
-                    entry
-                        .code
-                        .update(cx, |code, cx| code.set_error(Some(why.into()), cx));
-                    cx.notify();
-                }
-            });
-        })
-        .detach();
+        self.unread = true;
+        self.ask(checking, cx, |view, checked, cx| {
+            view.read_account(checked.err(), cx);
+        });
         cx.notify();
     }
 
-    /// The code was right: read the account this Mac is now signed in to,
-    /// and go on. Until it is read, staying local is not offered, since it
-    /// would not be true.
-    fn read_account(&mut self, cx: &mut Context<Self>) {
-        self.unread = true;
-        let reading = self.accounts.get();
-        cx.spawn(async move |view, cx| {
-            let read = reading.await;
-            let _ = view.update(cx, |view, cx| {
-                match read {
-                    Ok(Some(account)) => {
-                        view.unread = false;
-                        view.signed_in_as(account, true, cx);
-                    }
-                    failed => {
-                        view.close_email(cx);
-                        let why = failed.err().unwrap_or_default();
-                        view.troubled(format!("{} {why}", words::NOT_READ).trim_end().to_owned());
+    /// A code was checked: read the account this Mac is signed in to, if it
+    /// is, and go on. The account is asked even after a refusal, since an
+    /// answer can be lost on its way. Until it is read, staying local is
+    /// not offered: it might not be true.
+    fn read_account(&mut self, refused: Option<String>, cx: &mut Context<Self>) {
+        if std::mem::replace(&mut self.reading, true) {
+            return;
+        }
+        self.ask(self.accounts.get(), cx, |view, read, cx| {
+            view.reading = false;
+            match read {
+                Ok(Some(account)) => {
+                    view.unread = false;
+                    view.signed_in_as(account, true, cx);
+                }
+                Ok(None) => {
+                    view.unread = false;
+                    match (refused, &mut view.email) {
+                        (Some(why), Some(entry)) => {
+                            entry.flow.busy = false;
+                            entry
+                                .code
+                                .update(cx, |code, cx| code.set_error(Some(why.into()), cx));
+                        }
+                        _ => {
+                            view.close_email(cx);
+                            view.troubled(words::NOT_FINISHED.to_owned());
+                        }
                     }
                 }
-                cx.notify();
-            });
-        })
-        .detach();
+                Err(why) => {
+                    view.close_email(cx);
+                    view.troubled(format!("{} {why}", words::NOT_READ));
+                }
+            }
+        });
         cx.notify();
+    }
+
+    /// As if the wait for another code were over, as a test wants it.
+    pub fn skip_resend_wait(&mut self, cx: &mut Context<Self>) {
+        self.code_sent = None;
+        if let Some(entry) = &mut self.email {
+            entry.flow.last_sent = None;
+        }
+        self.count_down(cx);
     }
 
     /// Is a code being checked? It can't be taken back, so nothing that

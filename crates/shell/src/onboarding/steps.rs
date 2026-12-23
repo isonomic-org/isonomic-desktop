@@ -146,8 +146,11 @@ pub mod sign_in {
         "This window carries on by itself when you are done there.",
     );
     pub const WITH_EMAIL: &str = "Sign in with email";
-    /// The code was right, and then the account could not be read.
-    pub const NOT_READ: &str = "You\u{2019}re signed in, but your account could not be read. Choose Continue with email to try again.";
+    /// A code was checked, and then the account could not be read.
+    pub const NOT_READ: &str = "Isonomic can\u{2019}t tell yet whether you\u{2019}re signed in. Choose Continue with email to look again.";
+    /// It could, and this Mac is in none.
+    pub const NOT_FINISHED: &str =
+        "Signing in didn\u{2019}t finish. Choose Continue with email to start again.";
     pub const DONE: &str = "You\u{2019}re signed in";
 
     /// What the person signed in with, for a line of small print.

@@ -9,6 +9,7 @@
 //! [`WAIT`]: the engine may still be starting. What goes wrong is said
 //! under the step's buttons, in the engine's own words where it has them.
 
+use std::future::Future;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,7 +17,7 @@ use std::time::Duration;
 use futures::future::{select, Either};
 use futures::StreamExt as _;
 use isonomic_proto::models::DownloadOutcome;
-use ui::{ClipboardItem, Context};
+use ui::{App, ClipboardItem, Context};
 
 use super::backend::{Answer, Choices, Memory};
 use super::Onboarding;
@@ -52,6 +53,20 @@ pub const KIT_FILE: &str = "Isonomic Recovery Kit.json";
 /// How long a failed download is said before onboarding goes on.
 const SAID: Duration = Duration::from_secs(4);
 
+/// `answer`, or that none came within [`WAIT`].
+pub(super) fn in_time<T: Send + 'static>(
+    answer: Answer<T>,
+    cx: &App,
+) -> impl Future<Output = Result<T, String>> {
+    let wait = Box::pin(cx.background_executor().timer(WAIT));
+    async move {
+        match select(answer, wait).await {
+            Either::Left((result, _)) => result,
+            Either::Right(_) => Err(NO_ANSWER.to_owned()),
+        }
+    }
+}
+
 impl Onboarding {
     /// Ask the backend, and give `then` its answer, or that none came. An
     /// answer only waits on the engine or on a thread of the backend's
@@ -63,12 +78,9 @@ impl Onboarding {
         cx: &mut Context<Self>,
         then: impl FnOnce(&mut Self, Result<T, String>, &mut Context<Self>) + 'static,
     ) {
-        let wait = Box::pin(cx.background_executor().timer(WAIT));
+        let answer = in_time(answer, cx);
         cx.spawn(async move |view, cx| {
-            let result = match select(answer, wait).await {
-                Either::Left((result, _)) => result,
-                Either::Right(_) => Err(NO_ANSWER.to_owned()),
-            };
+            let result = answer.await;
             let _ = view.update(cx, |view, cx| {
                 then(view, result, cx);
                 cx.notify();

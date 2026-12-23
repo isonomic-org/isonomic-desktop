@@ -43,6 +43,8 @@ struct State {
     no_wallet: bool,
     /// The account can't be read.
     unreadable: bool,
+    /// A right code signs in to nothing.
+    unfinished: bool,
     /// Who waits for the email calls' answers, while those are held.
     email_held: Option<Vec<oneshot::Sender<()>>>,
     /// The web attempts so far; whether they wait to be answered; the page
@@ -90,6 +92,12 @@ impl Scripted {
     /// Reading the account fails, or works again.
     pub fn unreadable(&self, unreadable: bool) {
         self.state.lock().unwrap().unreadable = unreadable;
+    }
+
+    /// A right code is taken, and signs in to no account.
+    pub fn unfinished(self) -> Self {
+        self.state.lock().unwrap().unfinished = true;
+        self
     }
 
     /// The email calls answer only at `email_answers`. What they do is done
@@ -303,7 +311,7 @@ impl AccountPort for Scripted {
                 if joined {
                     account.computers = 2;
                 }
-                state.account = Some(account);
+                state.account = (!state.unfinished).then_some(account);
                 Ok(if joined {
                     EmailSignedIn::Joined
                 } else {

@@ -12,6 +12,7 @@
 extern crate ui as gpui;
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use shell::onboarding::backend::{Sample, SAMPLE_ID};
 use shell::onboarding::{self, Onboarding};
@@ -92,6 +93,27 @@ impl Run {
         .unwrap()
     }
 
+    fn skip_wait(&self, cx: &mut TestAppContext) {
+        self.view.update(cx, |view, cx| view.skip_resend_wait(cx));
+        cx.run_until_parked();
+    }
+
+    /// "Resend code".
+    fn resend(&self, cx: &mut TestAppContext) {
+        let view = self.view.clone();
+        cx.update_window(self.window, |_, window, cx| {
+            view.update(cx, |view, cx| view.send_code(window, cx));
+        })
+        .unwrap();
+        cx.run_until_parked();
+    }
+
+    fn trouble(&self, cx: &mut TestAppContext) -> String {
+        self.view
+            .read_with(cx, |view, _| view.trouble())
+            .unwrap_or_default()
+    }
+
     fn created(&self, cx: &mut TestAppContext) -> bool {
         self.view.update(cx, |view, cx| view.skip_flow(cx));
         cx.run_until_parked();
@@ -162,12 +184,14 @@ fn a_code_for_an_address_left_behind_is_not_waited_for(cx: &mut TestAppContext) 
     let run = Run::sent(Scripted::default().email_waits(), PERSON, cx);
     run.click(cx, "onboarding-email-cancel");
     assert!(!run.shown(cx, "onboarding-email-address"));
+    // The answer comes while another address is being typed.
+    run.click(cx, "onboarding-email");
     run.accounts.email_answers();
     cx.run_until_parked();
+    assert!(run.shown(cx, "onboarding-email-address"));
     assert!(!run.shown(cx, "onboarding-email-code"));
 
     // It did go out, so the next one waits its turn.
-    run.click(cx, "onboarding-email");
     run.keys(cx, PERSON);
     run.click(cx, "onboarding-email-continue");
     assert_eq!(run.made("email_begin"), 1);
@@ -185,10 +209,13 @@ fn another_address_can_be_used_after_a_code_was_sent(cx: &mut TestAppContext) {
     run.keys(cx, "123");
     run.click(cx, "onboarding-email-different");
     assert!(run.shown(cx, "onboarding-email-address"));
-    // The address stays typed and has the focus.
-    run.keys(cx, "x");
     run.click(cx, "onboarding-email-continue");
     assert_eq!(run.made("email_begin"), 1, "the next code waits its turn");
+    // The address stays typed: it is not asked for again.
+    run.skip_wait(cx);
+    run.click(cx, "onboarding-email-continue");
+    assert_eq!(run.made("email_begin"), 2);
+    assert!(run.shown(cx, "onboarding-email-code"));
 }
 
 #[ui::test]
@@ -212,8 +239,8 @@ fn an_account_that_cannot_be_read_is_not_taken_for_staying_local(cx: &mut TestAp
     let run = Run::sent(Scripted::default(), PERSON, cx);
     run.accounts.unreadable(true);
     run.keys(cx, "123456");
-    let said = run.view.read_with(cx, |view, _| view.trouble()).unwrap();
-    assert!(said.contains("signed in"), "{said}");
+    let said = run.trouble(cx);
+    assert!(said.contains("can\u{2019}t tell"), "{said}");
     run.click(cx, "onboarding-local");
     assert!(!run.sample.calls().contains(&"create_account".to_owned()));
 
@@ -223,6 +250,66 @@ fn an_account_that_cannot_be_read_is_not_taken_for_staying_local(cx: &mut TestAp
     assert_eq!(run.made("email_begin"), 1);
     assert!(run.created(cx));
     assert_eq!(run.id(cx).as_deref(), Some(TEST_ADDRESS));
+}
+
+#[ui::test]
+fn a_right_code_that_signs_in_to_nothing_leaves_staying_local(cx: &mut TestAppContext) {
+    let run = Run::sent(Scripted::default().unfinished(), PERSON, cx);
+    run.keys(cx, "123456");
+    let said = run.trouble(cx);
+    assert!(said.contains("didn\u{2019}t finish"), "{said}");
+    run.click(cx, "onboarding-local");
+    assert!(run.created(cx));
+    assert_eq!(run.id(cx).as_deref(), Some(SAMPLE_ID));
+}
+
+#[ui::test]
+fn an_answer_that_never_comes_is_not_waited_for_forever(cx: &mut TestAppContext) {
+    let run = Run::sent(Scripted::default(), PERSON, cx);
+    run.accounts.hold_email();
+    run.keys(cx, "123456");
+    assert!(run.shown(cx, "onboarding-email-code"));
+    // The code was taken and only the answer was lost: the account says so.
+    cx.executor().advance_clock(Duration::from_secs(31));
+    cx.run_until_parked();
+    assert!(run.created(cx));
+    assert_eq!(run.id(cx).as_deref(), Some(TEST_ADDRESS));
+
+    // Nor is a code that is never said to be sent.
+    let run = Run::sent(Scripted::default().email_waits(), PERSON, cx);
+    cx.executor().advance_clock(Duration::from_secs(31));
+    cx.run_until_parked();
+    assert!(run.shown(cx, "onboarding-email-error"));
+}
+
+#[ui::test]
+fn another_code_starts_with_empty_boxes(cx: &mut TestAppContext) {
+    let run = Run::sent(Scripted::default(), PERSON, cx);
+    run.resend(cx);
+    assert_eq!(run.made("email_begin"), 1, "too soon");
+    run.skip_wait(cx);
+    run.accounts.hold_email();
+    run.resend(cx);
+    assert_eq!(run.made("email_begin"), 2);
+    // Digits for the code before are not checked, and go when it comes.
+    run.keys(cx, "123456");
+    assert_eq!(run.made("email_verify"), 0);
+    run.accounts.email_answers();
+    cx.run_until_parked();
+    run.keys(cx, "123456");
+    assert_eq!(run.made("email_verify"), 1);
+    assert!(run.created(cx));
+
+    // Another address can be used while a code is on its way.
+    let run = Run::sent(Scripted::default(), PERSON, cx);
+    run.skip_wait(cx);
+    run.accounts.hold_email();
+    run.resend(cx);
+    run.click(cx, "onboarding-email-different");
+    run.accounts.email_answers();
+    cx.run_until_parked();
+    assert!(run.shown(cx, "onboarding-email-address"));
+    assert!(!run.shown(cx, "onboarding-email-code"));
 }
 
 #[ui::test]
