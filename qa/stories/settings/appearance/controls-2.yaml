@@ -6,6 +6,7 @@ stories:
 - id: appearance.flow.reset
   title: 'Reset appearance: Confirm puts the mode back and leaves another page''s setting alone'
   covers: {settings.appearance.reset-dialog: ['flow:reset']}
+  tags: [smoke]
   steps:
   - open: settings/appearance
   - act: {click: {role: Tab, name: Dark}}

@@ -11,6 +11,7 @@ use std::sync::atomic::Ordering;
 use serde_json::Value;
 
 use crate::engine::READS;
+use crate::in_app::Real;
 use crate::script::{known, Call};
 use crate::steps::Run;
 use crate::story::only;
@@ -68,7 +69,46 @@ fn contains(text: &str, wanted: &Value) -> Result<(), String> {
     Ok(())
 }
 
+/// What holds behind the running app: its settings, in its own file. The
+/// rest only a stand-in can say, and is noted as not checked.
+fn in_the_app(run: &mut Run, real: &Real, check: &str, with: &Value) -> Result<(), String> {
+    match check {
+        "store" => real.kept(|kept| keeps(kept, with)),
+        "store_lacks" => real.kept(|kept| lacks(kept, with)),
+        _ => {
+            run.unchecked.push(check.to_string());
+            Ok(())
+        }
+    }
+}
+
+fn keeps(kept: &Value, with: &Value) -> Result<(), String> {
+    for (field, wanted) in with.as_object().ok_or("store names fields")? {
+        let value = &kept[field.as_str()];
+        if value != wanted {
+            return Err(format!("{field} is {value}, not {wanted}"));
+        }
+    }
+    Ok(())
+}
+
+fn lacks(kept: &Value, with: &Value) -> Result<(), String> {
+    for field in with.as_array().ok_or("store_lacks lists fields")? {
+        let field = field.as_str().ok_or("store_lacks lists fields")?;
+        let value = &kept[field];
+        if !value.is_null() {
+            return Err(format!("{field} is kept as {value}"));
+        }
+    }
+    Ok(())
+}
+
 pub fn check(run: &mut Run, check: &str, with: &Value) -> Result<(), String> {
+    if let Some(real) = run.world.real.take() {
+        let checked = in_the_app(run, &real, check, with);
+        run.world.real = Some(real);
+        return checked;
+    }
     let ok = |met: bool, why: String| met.then_some(()).ok_or(why);
     match check {
         // `none`, or `reads`: only what showing a page asks.
@@ -111,24 +151,8 @@ pub fn check(run: &mut Run, check: &str, with: &Value) -> Result<(), String> {
                 format!("{with} was made {n} times; {name} with {with_what:?}"),
             )
         }
-        "store" => {
-            let kept = run.world.store.values();
-            for (field, wanted) in with.as_object().ok_or("store names fields")? {
-                let value = &kept[field.as_str()];
-                ok(value == wanted, format!("{field} is {value}, not {wanted}"))?;
-            }
-            Ok(())
-        }
-        "store_lacks" => {
-            let kept = run.world.store.values();
-            let fields = with.as_array().ok_or("store_lacks lists fields")?;
-            for field in fields {
-                let field = field.as_str().ok_or("store_lacks lists fields")?;
-                let value = &kept[field];
-                ok(value.is_null(), format!("{field} is kept as {value}"))?;
-            }
-            Ok(())
-        }
+        "store" => keeps(&run.world.store.values(), with),
+        "store_lacks" => lacks(&run.world.store.values(), with),
         "store_writes" => {
             let wanted = with.as_u64().ok_or("store_writes is a number")?;
             let writes = run.world.store.writes() as u64;
@@ -142,7 +166,7 @@ pub fn check(run: &mut Run, check: &str, with: &Value) -> Result<(), String> {
             )
         }
         "clipboard" => {
-            let held = run.world.clipboard();
+            let held = run.world.clipboard()?;
             contains(&held, &with["contains"]).map_err(|e| format!("it {e}"))
         }
         "file" => {

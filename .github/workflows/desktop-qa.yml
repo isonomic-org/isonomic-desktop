@@ -11,7 +11,8 @@
 # Where it runs
 # - On each machine listed in the repository variable ISONOMIC_QA_MACHINES.
 # - On GitHub's own Linux and Windows machines for a system with no machine
-#   listed, or by hand with "hosted" ticked. Never GitHub's macOS machines.
+#   listed, or by hand with "hosted" ticked. GitHub's macOS machines run the
+#   check build's stories only, in a workflow of their own (app-stories.yml).
 #
 # Screenshots and status tables are a run artifact for 7 days. qa/ci/README.md
 # has the rest.

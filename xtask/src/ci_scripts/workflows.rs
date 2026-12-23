@@ -209,8 +209,33 @@ fn publishing_starts_by_hand_and_waits_in_the_release_environment() {
 }
 
 #[test]
+fn the_app_stories_run_the_check_build_and_hold_no_secret() {
+    let text = workflow("app-stories.yml");
+    assert_eq!(
+        keys(&text, Some("on:"), 2),
+        ["schedule", "workflow_dispatch"]
+    );
+    let app = job(&text, "app");
+    assert!(app.contains("qa/app/build.sh"));
+    assert!(app.contains("runs-on: ${{ matrix.os }}"));
+    // GitHub's own machines are for the check build only: nothing is
+    // signed, released or stored from here.
+    for never in ["secrets.", "id-token", "contents: write", "xtask release"] {
+        assert!(!text.contains(never), "{never}");
+    }
+    commands_take_variables_with_prefixed_names(&text, &KNOWN);
+}
+
+#[test]
 fn every_workflow_pins_its_actions_and_keeps_no_credentials() {
-    for name in ["ci.yml", "desktop-qa.yml", "publish.yml", "release.yml"] {
+    let names = [
+        "app-stories.yml",
+        "ci.yml",
+        "desktop-qa.yml",
+        "publish.yml",
+        "release.yml",
+    ];
+    for name in names {
         let text = workflow(name);
         every_action_is_pinned(&text);
         let lines: Vec<&str> = text.lines().collect();

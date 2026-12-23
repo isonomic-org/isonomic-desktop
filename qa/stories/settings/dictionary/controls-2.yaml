@@ -6,6 +6,7 @@ stories:
 - id: dictionary.entry-dialog.save
   title: 'Dictionary, settings.dictionary.entry-dialog.save: hover, press by pointer'
   covers: {settings.dictionary.entry-dialog.save: [rest, hover, pressed]}
+  tags: [smoke]
   steps:
   - open: settings/dictionary
   - act: {click: settings.dictionary.add}

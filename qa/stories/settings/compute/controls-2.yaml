@@ -161,6 +161,7 @@ stories:
 - id: compute.view-kept
   title: The view picked is the one shown after another page and after a restart
   covers: {settings.compute: [view-kept]}
+  tags: [smoke]
   steps:
   - open: settings/compute
   - act: {click: {role: Tab, name: Flow}}
