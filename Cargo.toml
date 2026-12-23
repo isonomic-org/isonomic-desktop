@@ -7,6 +7,7 @@ members = [
     "crates/reports",
     "crates/updates",
     "crates/device3d",
+    "crates/more-apps",
     "crates/app-driver",
     "bin/isonomic-desktop",
     "xtask",
@@ -27,6 +28,8 @@ shell = { path = "crates/shell" }
 reports = { path = "crates/reports" }
 updates = { path = "crates/updates" }
 device3d = { path = "crates/device3d" }
+# Apps a build adds from outside this repository. None here.
+more-apps = { path = "crates/more-apps" }
 app-driver = { path = "crates/app-driver" }
 # The SDK is a sibling checkout (../isonomic-sdk). CI checks it out at the
 # commit in SDK_REF.

@@ -10,12 +10,12 @@ extern crate ui as gpui;
 mod automation;
 mod data_view;
 mod engine_notices;
+#[cfg(test)]
+mod keys_tests;
 mod parts;
 mod problems;
 mod self_check;
 mod setup;
-#[cfg(test)]
-mod tab_keys_tests;
 mod updates;
 mod window_settings;
 mod window_size;
@@ -45,7 +45,8 @@ ui::actions!(
         OpenSettings,
         NextTab,
         PreviousTab,
-        CloseTab
+        CloseTab,
+        Find
     ]
 );
 
@@ -354,13 +355,8 @@ fn main() {
                 })
                 .detach();
             });
-            let keys = shell.clone();
-            cx.on_action(move |_: &OpenSettings, cx| {
-                let _ = cx.update_window(window, |_, window, cx| {
-                    keys.update(cx, |shell, cx| shell.show_settings(window, cx))
-                });
-            });
-            parts::on_tab_keys(window, &shell, cx);
+            parts::on_shell_keys(window, &shell, cx);
+            shell.update(cx, |shell, _| shell.offer_commands(parts::commands()));
             // What the engine said at start that the person should see.
             let notice_shell = shell.clone();
             let notice_client = client.clone();

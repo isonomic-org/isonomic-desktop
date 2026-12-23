@@ -15,7 +15,7 @@ screens:
     controls:
       - {id: shortcuts, kind: list, status: built, states: [empty, no-match], note: "the first row's keys, or the empty panel"}
       - {id: search, kind: field, status: kit, states: [no-match]}
-      - {id: "{action}", kind: value, status: built, note: "one row per key the window binds, read only: open-settings, hide-the-window, quit-isonomic"}
+      - {id: "{action}", kind: value, status: built, note: "one row per key the window binds, read only: search-apps-settings-and-commands, open-settings, next-tab, previous-tab, close-the-tab, hide-the-window, quit-isonomic"}
       - {id: open-anywhere, kind: pressable, status: built, states: [not-available]}
     later: [change-keys, restore-defaults, hold-to-talk]
 

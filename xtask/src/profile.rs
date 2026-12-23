@@ -85,6 +85,7 @@ mod tests {
             "crates/reports",
             "crates/updates",
             "crates/device3d",
+            "crates/more-apps",
             "crates/ui",
         ] {
             let manifest = read(&format!("{krate}/Cargo.toml"));
