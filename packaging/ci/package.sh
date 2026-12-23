@@ -173,7 +173,9 @@ cat > "$out/$stem.json" << JSON
   "engine": $engine,
   "engine_commit": "$engine_commit",
   "services": [$list],
-  "signed": "$signed"
+  "signed": "$signed",
+  "update_url": "${ISONOMIC_UPDATE_URL:-}",
+  "update_key": "$(printf '%s' "${ISONOMIC_UPDATE_KEY:-}" | tr -d '[:space:]' | tr A-F a-f)"
 }
 JSON
 

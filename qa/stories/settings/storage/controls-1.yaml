@@ -1,0 +1,365 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: storage
+stories:
+- id: storage
+  title: 'Capsule & storage, settings.storage: open from the sidebar; every section is drawn'
+  covers: {settings.storage: [light]}
+  steps:
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Capsule & storage}}
+  - wait: {until: idle}
+  - expect: {present: settings.storage}
+  - expect: {text: {target: settings.storage, contains: [This computer, What takes space, By app, Location, Clean up, Protection, Your data]}}
+  - expect: {all_named: settings.window}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: storage.disk@reading
+  title: 'Capsule & storage: settings.storage.disk in state "reading"'
+  covers: {settings.storage.disk: [reading]}
+  blocked: 'Not here: the disk is read before the first frame can be looked at.'
+- id: storage.isonomic-share
+  title: 'Capsule & storage, settings.storage.isonomic-share: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.storage.isonomic-share: [disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/storage
+  - expect: {present: settings.storage.isonomic-share, disabled: settings.storage.isonomic-share, text: {target: settings.storage.isonomic-share, contains: Not available yet}}
+  - act: {hover: settings.storage.isonomic-share}
+  - pass: 1
+  - expect: {present: settings.storage.isonomic-share.why, changed: {target: settings.storage, state: text}}
+  - act: {click: settings.storage.isonomic-share}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: storage.isonomic-share@not-available
+  title: 'Capsule & storage: settings.storage.isonomic-share in state "not-available"'
+  covers: {settings.storage.isonomic-share: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/storage
+  - expect: {present: settings.storage.isonomic-share, disabled: settings.storage.isonomic-share, text: {target: settings.storage.isonomic-share, contains: Not available yet}}
+  - act: {click: settings.storage.isonomic-share}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: storage.models@reading
+  title: 'Capsule & storage: settings.storage.models in state "reading"'
+  covers: {settings.storage.models: [reading]}
+  steps:
+  - fake: {hold: models.catalogue}
+  - open: settings/storage
+  - expect: {text: {target: settings.storage.models, contains: Reading}}
+- id: storage.models@failed
+  title: 'Capsule & storage: settings.storage.models in state "failed"'
+  covers: {settings.storage.models: [failed]}
+  steps:
+  - fake: {fail: models.catalogue, with: The list did not come.}
+  - open: settings/storage
+  - wait: {until: idle}
+  - expect: {present: settings.storage.models, alive: true}
+  - expect: {text: {target: settings.storage.models, contains: The list did not come.}}
+- id: storage.models@none
+  title: 'Capsule & storage: settings.storage.models in state "none"'
+  covers: {settings.storage.models: [none]}
+  given: {engine: {models: []}}
+  steps:
+  - open: settings/storage
+  - expect: {text: {target: settings.storage.models, contains: No models installed}}
+- id: storage.what-takes-space
+  title: 'Capsule & storage, settings.storage.what-takes-space: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.storage.what-takes-space: [disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/storage
+  - expect: {present: settings.storage.what-takes-space, disabled: settings.storage.what-takes-space, text: {target: settings.storage.what-takes-space, contains: Not available yet}}
+  - act: {hover: settings.storage.what-takes-space}
+  - pass: 1
+  - expect: {present: settings.storage.what-takes-space.why, changed: {target: settings.storage, state: text}}
+  - act: {click: settings.storage.what-takes-space}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: storage.what-takes-space@not-available
+  title: 'Capsule & storage: settings.storage.what-takes-space in state "not-available"'
+  covers: {settings.storage.what-takes-space: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/storage
+  - expect: {present: settings.storage.what-takes-space, disabled: settings.storage.what-takes-space, text: {target: settings.storage.what-takes-space, contains: Not available yet}}
+  - act: {click: settings.storage.what-takes-space}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: storage.by-app
+  title: 'Capsule & storage, settings.storage.by-app: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.storage.by-app: [disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/storage
+  - expect: {present: settings.storage.by-app, disabled: settings.storage.by-app, text: {target: settings.storage.by-app, contains: Not available yet}}
+  - act: {hover: settings.storage.by-app}
+  - pass: 1
+  - expect: {present: settings.storage.by-app.why, changed: {target: settings.storage, state: text}}
+  - act: {click: settings.storage.by-app}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: storage.by-app@not-available
+  title: 'Capsule & storage: settings.storage.by-app in state "not-available"'
+  covers: {settings.storage.by-app: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/storage
+  - expect: {present: settings.storage.by-app, disabled: settings.storage.by-app, text: {target: settings.storage.by-app, contains: Not available yet}}
+  - act: {click: settings.storage.by-app}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: storage.capsule-folder
+  title: 'Capsule & storage, settings.storage.capsule-folder: read only: what it says'
+  covers: {settings.storage.capsule-folder: [known]}
+  steps:
+  - open: settings/storage
+  - expect: {present: settings.storage}
+  - expect: {text: {target: settings.storage, contains: [Capsule folder, /]}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: storage.models-folder
+  title: 'Capsule & storage, settings.storage.models-folder: read the row: off, says ''Not available yet'', reason on hover'
+  covers: {settings.storage.models-folder: [disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/storage
+  - expect: {present: settings.storage.models-folder, disabled: settings.storage.models-folder, text: {target: settings.storage.models-folder, contains: Not available yet}}
+  - act: {hover: settings.storage.models-folder}
+  - pass: 1
+  - expect: {present: settings.storage.models-folder.why, changed: {target: settings.storage, state: text}}
+  - act: {click: settings.storage.models-folder}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: storage.models-folder@not-available
+  title: 'Capsule & storage: settings.storage.models-folder in state "not-available"'
+  covers: {settings.storage.models-folder: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/storage
+  - expect: {present: settings.storage.models-folder, disabled: settings.storage.models-folder, text: {target: settings.storage.models-folder, contains: Not available yet}}
+  - act: {click: settings.storage.models-folder}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: storage.unused-models
+  title: 'Capsule & storage, settings.storage.unused-models: what it does on hover, press, Enter and Space'
+  covers: {settings.storage.unused-models: [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/storage
+  - expect: {role: {target: settings.storage.unused-models, is: Button}, named: settings.storage.unused-models, enabled: settings.storage.unused-models}
+  - act: {hover: settings.storage.unused-models}
+  - act: {click: settings.storage.unused-models}
+  - wait: {until: idle}
+  - expect: {route: settings/storage/unused-models}
+  - open: settings/storage
+  - act: {focus: settings.storage.unused-models}
+  - wait: {until: focused, target: settings.storage.unused-models}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {route: settings/storage/unused-models}
+  - open: settings/storage
+  - act: {focus: settings.storage.unused-models}
+  - wait: {until: focused, target: settings.storage.unused-models}
+  - key: space
+  - wait: {until: idle}
+  - expect: {route: settings/storage/unused-models}
+- id: storage.unused-models@opens-sub-page
+  title: 'Capsule & storage: settings.storage.unused-models in state "opens-sub-page"'
+  covers: {settings.storage.unused-models: [opens-sub-page]}
+  steps:
+  - open: settings/storage
+  - act: {click: settings.storage.unused-models}
+  - wait: {until: idle}
+  - expect: {route: settings/storage/unused-models, present: settings.storage.unused-models.list}
+- id: storage.encryption
+  title: 'Capsule & storage, settings.storage.encryption: it is there'
+  covers: {settings.storage.encryption: [unknown]}
+  steps:
+  - open: settings/storage
+  - expect: {text: {target: settings.storage.encryption, not_empty: true, lacks: [Reading, Not available yet]}}
+- id: storage.encryption@on
+  title: 'Capsule & storage: settings.storage.encryption in state "on"'
+  covers: {settings.storage.encryption: ['on']}
+  blocked: 'Not here: only the system of a Mac says whether its disk is encrypted.'
+- id: storage.encryption@off
+  title: 'Capsule & storage: settings.storage.encryption in state "off"'
+  covers: {settings.storage.encryption: ['off']}
+  blocked: 'Not here: only the system of a Mac says whether its disk is encrypted.'
+- id: storage.own-encryption
+  title: 'Capsule & storage, settings.storage.own-encryption: shown when it applies'
+  covers: {settings.storage.own-encryption: [drawn]}
+  steps:
+  - open: settings/storage
+  - expect: {present: settings.storage.own-encryption}
+  - expect: {text: {target: settings.storage.own-encryption, contains: Isonomic does not encrypt the Capsule itself.}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: storage.delete-all@not-available
+  title: 'Capsule & storage: settings.storage.delete-all in state "not-available"'
+  covers: {settings.storage.delete-all: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/storage
+  - expect: {disabled: settings.storage.delete-all}
+  - expect: {text: {target: settings.storage.delete-all, contains: Not available yet}}
+  - act: {click: settings.storage.delete-all}
+  - wait: {until: idle}
+  - expect: {absent: settings.storage.delete-all-dialog}
+  backend:
+  - engine_calls: reads
+- id: storage.delete-all@deleting
+  title: 'Capsule & storage: settings.storage.delete-all in state "deleting"'
+  covers: {settings.storage.delete-all: [deleting]}
+  given: {engine: {can_delete_all_data: true}}
+  steps:
+  - open: settings/storage
+  - fake: {hold: system.delete_all_data}
+  - act: {click: settings.storage.delete-all}
+  - wait: {until: present, target: settings.storage.delete-all-dialog}
+  - act: {click: {role: TextInput, name: Type DELETE}}
+  - type: DELETE
+  - act: {click: {role: Button, name: Delete all data}}
+  - wait: {until: absent, target: settings.storage.delete-all-dialog}
+  - expect: {disabled: settings.storage.delete-all}
+  - fake: {release: system.delete_all_data}
+  - wait: {until: idle}
+  - expect: {present: settings.storage.delete-all.done}
+- id: storage.delete-all.failed
+  title: 'Capsule & storage, settings.storage.delete-all.failed: shown when it applies, and hidden when not'
+  covers: {settings.storage.delete-all.failed: [drawn]}
+  given: {engine: {can_delete_all_data: true}}
+  steps:
+  - open: settings/storage
+  - fake: {fail: system.delete_all_data, with: A backup is running.}
+  - act: {click: settings.storage.delete-all}
+  - wait: {until: present, target: settings.storage.delete-all-dialog}
+  - act: {click: {role: TextInput, name: Type DELETE}}
+  - type: DELETE
+  - act: {click: {role: Button, name: Delete all data}}
+  - wait: {until: absent, target: settings.storage.delete-all-dialog}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.storage.delete-all.failed, contains: A backup is running.}}
+- id: storage.delete-all.done
+  title: 'Capsule & storage, settings.storage.delete-all.done: shown when it applies, and hidden when not'
+  covers: {settings.storage.delete-all.done: [drawn]}
+  given: {engine: {can_delete_all_data: true}}
+  steps:
+  - open: settings/storage
+  - act: {click: settings.storage.delete-all}
+  - wait: {until: present, target: settings.storage.delete-all-dialog}
+  - act: {click: {role: TextInput, name: Type DELETE}}
+  - type: DELETE
+  - act: {click: {role: Button, name: Delete all data}}
+  - wait: {until: absent, target: settings.storage.delete-all-dialog}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.storage.delete-all.done, contains: Everything Isonomic kept on this computer was deleted.}}
+- id: storage.delete-all-dialog
+  title: 'Capsule & storage, settings.storage.delete-all-dialog: what it does on press, type and Escape'
+  covers: {settings.storage.delete-all-dialog: [open, word-wrong, word-right, confirm]}
+  given: {engine: {can_delete_all_data: true}}
+  steps:
+  - open: settings/storage
+  - act: {click: settings.storage.delete-all}
+  - wait: {until: present, target: settings.storage.delete-all-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: [Delete all data on this computer, Without your recovery kit]}}
+  - expect: {disabled: {role: Button, name: Delete all data}}
+  - act: {click: {role: TextInput, name: Type DELETE}}
+  - type: delete me
+  - expect: {disabled: {role: Button, name: Delete all data}}
+  - key: cmd-a
+  - type: DELETE
+  - expect: {enabled: {role: Button, name: Delete all data}}
+  - key: escape
+  - wait: {until: absent, target: settings.storage.delete-all-dialog}
+  - act: {click: settings.storage.delete-all}
+  - wait: {until: present, target: settings.storage.delete-all-dialog}
+  - expect: {disabled: {role: Button, name: Delete all data}}
+  - act: {click: {role: TextInput, name: Type DELETE}}
+  - type: DELETE
+  - act: {click: {role: Button, name: Delete all data}}
+  - wait: {until: absent, target: settings.storage.delete-all-dialog}
+  backend:
+  - call: {name: system.delete_all_data, times: 1}
+- id: storage.remove-dialog
+  title: 'Capsule & storage, settings.storage.remove-dialog: open, Escape, Cancel'
+  covers: {settings.storage.remove-dialog: [open, cancel, escape]}
+  steps:
+  - open: settings/storage/unused-models
+  - act: {click: settings.storage.unused-models.small.remove}
+  - wait: {until: present, target: settings.storage.remove-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: ['Remove Small model?', You can download it again later.]}}
+  - key: escape
+  - wait: {until: absent, target: settings.storage.remove-dialog}
+  - act: {click: settings.storage.unused-models.small.remove}
+  - wait: {until: present, target: settings.storage.remove-dialog}
+  - act: {click: settings.storage.remove-dialog.cancel}
+  - wait: {until: absent, target: settings.storage.remove-dialog}
+  backend:
+  - engine_calls: reads
+- id: storage.remove-dialog.cancel
+  title: 'Capsule & storage, settings.storage.remove-dialog.cancel: hover, press by pointer, focus, Enter and Space'
+  covers: {settings.storage.remove-dialog.cancel: [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/storage/unused-models
+  - act: {click: settings.storage.unused-models.small.remove}
+  - wait: {until: present, target: settings.storage.remove-dialog}
+  - expect: {role: {target: settings.storage.remove-dialog.cancel, is: Button}, named: settings.storage.remove-dialog.cancel, enabled: settings.storage.remove-dialog.cancel}
+  - act: {hover: settings.storage.remove-dialog.cancel}
+  - act: {click: settings.storage.remove-dialog.cancel}
+  - wait: {until: idle}
+  - expect: {absent: settings.storage.remove-dialog, present: settings.storage.unused-models.small}
+  - act: {click: settings.storage.unused-models.small.remove}
+  - wait: {until: present, target: settings.storage.remove-dialog}
+  - act: {focus: settings.storage.remove-dialog.cancel}
+  - wait: {until: focused, target: settings.storage.remove-dialog.cancel}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {absent: settings.storage.remove-dialog, present: settings.storage.unused-models.small}
+  - act: {click: settings.storage.unused-models.small.remove}
+  - wait: {until: present, target: settings.storage.remove-dialog}
+  - act: {focus: settings.storage.remove-dialog.cancel}
+  - wait: {until: focused, target: settings.storage.remove-dialog.cancel}
+  - key: space
+  - wait: {until: idle}
+  - expect: {absent: settings.storage.remove-dialog, present: settings.storage.unused-models.small}
+  backend:
+  - call: {name: models.remove, times: 0}
+- id: storage.remove-dialog.confirm
+  title: 'Capsule & storage, settings.storage.remove-dialog.confirm: hover, press by pointer'
+  covers: {settings.storage.remove-dialog.confirm: [rest, hover, pressed]}
+  steps:
+  - open: settings/storage/unused-models
+  - act: {click: settings.storage.unused-models.small.remove}
+  - wait: {until: present, target: settings.storage.remove-dialog}
+  - expect: {role: {target: settings.storage.remove-dialog.confirm, is: Button}, named: settings.storage.remove-dialog.confirm, enabled: settings.storage.remove-dialog.confirm}
+  - act: {hover: settings.storage.remove-dialog.confirm}
+  - act: {click: settings.storage.remove-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {absent: [settings.storage.remove-dialog, settings.storage.unused-models.small], present: settings.storage.unused-models.medium}
+  backend:
+  - call: {name: models.remove, times: 1, with: {id: small}}

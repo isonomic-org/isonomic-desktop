@@ -1,0 +1,113 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: window
+stories:
+- id: window.x.opens-where-left
+  title: 'Settings window: leave Settings on Backups and open it again: Backups is shown'
+  covers: {settings.window: [opens-where-left]}
+  given: {window: whole}
+  steps:
+  - act: {click: rail-settings}
+  - wait: {until: present, target: settings.general}
+  - act: {click: {role: TreeItem, name: Backups}}
+  - wait: {until: idle}
+  - expect: {route: settings/backups}
+  - act: {click: {role: Button, name: Home}}
+  - wait: {until: idle}
+  - expect: {absent: settings.window}
+  - act: {click: rail-settings}
+  - wait: {until: present, target: settings.window}
+  - expect: {route: settings/backups}
+- id: window.x.first-open
+  title: 'Settings window: first open of a new Capsule lands on General'
+  covers: {settings.window: [first-open]}
+  given: {window: whole}
+  steps:
+  - act: {click: rail-settings}
+  - wait: {until: present, target: settings.general}
+  - expect: {route: settings/general, selected: {role: TreeItem, name: General}}
+- id: window.x.sidebar-every-page
+  title: 'Settings window: each of the 19 sidebar rows opens its page, which says its name'
+  covers: {settings.window: [sidebar-every-page]}
+  given: {window: whole}
+  steps:
+  - act: {click: rail-settings}
+  - wait: {until: present, target: settings.general}
+  - act: {click: {role: TreeItem, name: General}}
+  - wait: {until: present, target: settings.general}
+  - expect: {selected: {role: TreeItem, name: General}}
+  - expect: {text: {target: settings.general, contains: General}}
+  - act: {click: {role: TreeItem, name: Appearance}}
+  - wait: {until: present, target: settings.appearance}
+  - expect: {selected: {role: TreeItem, name: Appearance}}
+  - expect: {text: {target: settings.appearance, contains: Appearance}}
+  - act: {click: {role: TreeItem, name: Keyboard shortcuts}}
+  - wait: {until: present, target: settings.keyboard-shortcuts}
+  - expect: {selected: {role: TreeItem, name: Keyboard shortcuts}}
+  - expect: {text: {target: settings.keyboard-shortcuts, contains: Keyboard shortcuts}}
+  - act: {click: {role: TreeItem, name: Notifications}}
+  - wait: {until: present, target: settings.notifications}
+  - expect: {selected: {role: TreeItem, name: Notifications}}
+  - expect: {text: {target: settings.notifications, contains: Notifications}}
+  - act: {click: {role: TreeItem, name: Account}}
+  - wait: {until: present, target: settings.account}
+  - expect: {selected: {role: TreeItem, name: Account}}
+  - expect: {text: {target: settings.account, contains: Account}}
+  - act: {click: {role: TreeItem, name: Devices & sync}}
+  - wait: {until: present, target: settings.devices}
+  - expect: {selected: {role: TreeItem, name: Devices & sync}}
+  - expect: {text: {target: settings.devices, contains: Devices & sync}}
+  - act: {click: {role: TreeItem, name: Models}}
+  - wait: {until: present, target: settings.models}
+  - expect: {selected: {role: TreeItem, name: Models}}
+  - expect: {text: {target: settings.models, contains: Models}}
+  - act: {click: {role: TreeItem, name: Compute}}
+  - wait: {until: present, target: settings.compute}
+  - expect: {selected: {role: TreeItem, name: Compute}}
+  - expect: {text: {target: settings.compute, contains: Compute}}
+  - act: {click: {role: TreeItem, name: Connectors}}
+  - wait: {until: present, target: settings.connectors}
+  - expect: {selected: {role: TreeItem, name: Connectors}}
+  - expect: {text: {target: settings.connectors, contains: Connectors}}
+  - act: {click: {role: TreeItem, name: Memory}}
+  - wait: {until: present, target: settings.memory}
+  - expect: {selected: {role: TreeItem, name: Memory}}
+  - expect: {text: {target: settings.memory, contains: Memory}}
+  - act: {click: {role: TreeItem, name: Skills}}
+  - wait: {until: present, target: settings.skills}
+  - expect: {selected: {role: TreeItem, name: Skills}}
+  - expect: {text: {target: settings.skills, contains: Skills}}
+  - act: {click: {role: TreeItem, name: Dictionary}}
+  - wait: {until: present, target: settings.dictionary}
+  - expect: {selected: {role: TreeItem, name: Dictionary}}
+  - expect: {text: {target: settings.dictionary, contains: Dictionary}}
+  - act: {click: {role: TreeItem, name: Apps}}
+  - wait: {until: present, target: settings.apps}
+  - expect: {selected: {role: TreeItem, name: Apps}}
+  - expect: {text: {target: settings.apps, contains: Apps}}
+  - act: {click: {role: TreeItem, name: Privacy & permissions}}
+  - wait: {until: present, target: settings.privacy}
+  - expect: {selected: {role: TreeItem, name: Privacy & permissions}}
+  - expect: {text: {target: settings.privacy, contains: Privacy & permissions}}
+  - act: {click: {role: TreeItem, name: Capsule & storage}}
+  - wait: {until: present, target: settings.storage}
+  - expect: {selected: {role: TreeItem, name: Capsule & storage}}
+  - expect: {text: {target: settings.storage, contains: Capsule & storage}}
+  - act: {click: {role: TreeItem, name: Backups}}
+  - wait: {until: present, target: settings.backups}
+  - expect: {selected: {role: TreeItem, name: Backups}}
+  - expect: {text: {target: settings.backups, contains: Backups}}
+  - act: {click: {role: TreeItem, name: Engine}}
+  - wait: {until: present, target: settings.engine}
+  - expect: {selected: {role: TreeItem, name: Engine}}
+  - expect: {text: {target: settings.engine, contains: Engine}}
+  - act: {click: {role: TreeItem, name: Advanced}}
+  - wait: {until: present, target: settings.advanced}
+  - expect: {selected: {role: TreeItem, name: Advanced}}
+  - expect: {text: {target: settings.advanced, contains: Advanced}}
+  - act: {click: {role: TreeItem, name: About & updates}}
+  - wait: {until: present, target: settings.about}
+  - expect: {selected: {role: TreeItem, name: About & updates}}
+  - expect: {text: {target: settings.about, contains: About & updates}}
+  - expect: {absent: [{role: TreeItem, name: Wallet}, {role: TreeItem, name: Organization}, {role: TreeItem, name: Voice}, {role: TreeItem, name: Automations}, {role: TreeItem, name: Sandbox}]}

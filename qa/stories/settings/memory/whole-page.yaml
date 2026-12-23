@@ -1,0 +1,117 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: memory
+stories:
+- id: memory.x.light
+  title: 'Memory: whole page in light'
+  covers: {settings.memory: [light]}
+  tags: [visual]
+  steps:
+  - window: {theme: light}
+  - open: settings/memory
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.memory, theme: light}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+  - expect: {contrast: settings.memory}
+- id: memory.x.dark
+  title: 'Memory: whole page in dark'
+  covers: {settings.memory: [dark]}
+  tags: [visual]
+  steps:
+  - window: {theme: dark}
+  - open: settings/memory
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.memory, theme: dark}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+  - expect: {contrast: settings.memory}
+- id: memory.x.narrow
+  title: 'Memory: whole page in narrow'
+  covers: {settings.memory: [narrow]}
+  tags: [visual]
+  steps:
+  - window: {size: [900, 700]}
+  - open: settings/memory
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.memory, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.memory}}
+- id: memory.x.wide
+  title: 'Memory: whole page in wide'
+  covers: {settings.memory: [wide]}
+  tags: [visual]
+  steps:
+  - window: {size: [1920, 1200]}
+  - open: settings/memory
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.memory, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.memory}}
+- id: memory.x.large-text
+  title: 'Memory: whole page in large-text'
+  covers: {settings.memory: [large-text]}
+  tags: [visual]
+  steps:
+  - window: {text_size: 24}
+  - open: settings/memory
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.memory}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: memory.x.reduced-motion
+  title: 'Memory: nothing moves by itself in reduced motion'
+  covers: {settings.memory: [reduced-motion]}
+  tags: [visual]
+  steps:
+  - window: {reduce_motion: true}
+  - open: settings/memory
+  - expect: {still: true}
+- id: memory.x.keyboard-only
+  title: 'Memory: every control reached with Tab, in reading order, no trap'
+  covers: {settings.memory: [keyboard-only]}
+  tags: [a11y]
+  steps:
+  - open: settings/memory
+  - tab_through: settings.window
+  - key: shift-tab
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: memory.x.screen-reader-names
+  title: 'Memory: every node with a role has a name; switches say on/off; disabled rows say why'
+  covers: {settings.memory: [screen-reader-names]}
+  tags: [a11y]
+  steps:
+  - open: settings/memory
+  - expect: {all_named: settings.window, names_differ: settings.window, values_said: settings.window, off_rows_say_why: settings.window}
+- id: memory.x.no-sign-up-password-or-fee
+  title: 'Memory: text search of the whole tree finds no "Sign up", "Password", "Session" or fee wording'
+  covers: {settings.memory: [no-sign-up-password-or-fee]}
+  steps:
+  - open: settings/memory
+  - expect: {lacks_words: [Sign up, Password, Session, fee]}
+- id: memory.x.engine-offline
+  title: 'Memory: engine not running: banner with "The engine is not running." and Open Engine; the page asks the engine nothing'
+  covers: {settings.memory: [engine-offline]}
+  steps:
+  - engine: stop
+  - open: settings/memory
+  - wait: {until: present, target: settings.memory.offline}
+  - expect: {present: settings.memory.offline.alert}
+  - expect: {text: {target: settings.memory.offline, contains: The engine is not running.}}
+  - act: {click: settings.memory.offline.open-engine}
+  - wait: {until: idle}
+  - expect: {route: settings/engine}
+  backend:
+  - engine_calls: none
+- id: memory.x.engine-too-old
+  title: 'Memory: with an engine that lacks a call: the page says "Not available yet" and nothing spins for ever'
+  covers: {settings.memory: [engine-too-old]}
+  steps:
+  - fake: {too_old: true}
+  - open: settings/memory
+  - wait: {until: idle}
+  - expect: {alive: true, no_spinner: true}
+  - expect: {present: {text: Not available yet}}

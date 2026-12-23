@@ -1,0 +1,54 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# A Capsule in ordinary use: the engine runs and holds a little of
+# everything. The other fixtures say only what they change.
+engine:
+  identity: test-capsule-0001
+  version: 0.9.0
+  services:
+  - {name: models, tier: 1, state: healthy, restart_count: 0, last_healthy_unix: 1796255000}
+  - {name: memory, tier: 1, state: healthy, restart_count: 0, last_healthy_unix: 1796255000}
+  log: [The service started., It is ready.]
+  profile: {profile: standard, total_memory_bytes: 16000000000, available_memory_bytes: 9000000000}
+  words: [amber, birch, cedar, delta, ember, frost, grove, haven, inlet, jetty, knoll, lemon, maple, north, olive, plum, quartz, river, stone, tulip, umber, violet, willow, yarrow]
+  kit: made for these stories
+  kit_status: {saved_at: null, exported_at: null}
+  sign_in_url: https://sign-in.example/start
+  models:
+  - {id: small, name: Small model, capabilities: [chat], remote: false, recommended: true, size_bytes: 2000000000, license: Open, state: ready, about: Quick answers., publisher: Lab, fits: true, fit_reason: Fits this computer.}
+  - {id: medium, name: Medium model, capabilities: [chat], remote: false, recommended: false, size_bytes: 5000000000, license: Open, state: stopped, about: Longer answers., publisher: Lab, fits: true, fit_reason: Fits this computer.}
+  - {id: spare, name: Spare model, capabilities: [chat], remote: false, recommended: true, size_bytes: 3000000000, license: Open, state: not_installed, about: Not here yet., publisher: Lab, fits: true, fit_reason: Fits this computer.}
+  - {id: large, name: Large model, capabilities: [chat], remote: false, recommended: false, size_bytes: 40000000000, license: Open, state: not_installed, about: Needs a bigger computer., publisher: Lab, fits: false, fit_reason: Needs more memory than this computer has.}
+  providers:
+  - {id: lab, name: Lab, format: chat, url: "https://lab.example/v1", state: ready, models: 2}
+  connections:
+  - {id: tracker, name: Tracker, key: tracker, server: {kind: remote, url: "https://tracker.example/mcp"}, state: ready, tools: 2}
+  - {id: notes, name: Notes, key: notes, server: {kind: remote, url: "https://notes.example/mcp"}, state: needs_sign_in, tools: 0}
+  - {id: files, name: Files, key: files, server: {kind: local, command: files-server, args: [--read-only]}, state: failed, error: The server stopped., tools: 0}
+  tools:
+    tracker:
+    - {name: list_tasks, description: Lists tasks.}
+    - {name: add_task, description: Adds a task.}
+  permissions:
+    com.isonomic.chat:
+      folders:
+      - {id: design, name: Design, path: /home/me/Design, access: read_write, reachable: true}
+      - {id: old-disk, name: Old disk, path: /mnt/old, access: read, reachable: false}
+      kits:
+      - {kit: files, state: "on"}
+      - {kit: web, state: not_asked}
+      approvals:
+      - {id: a1, remember: always, effect: modifies_data, scope: {kind: folder, id: design, label: Design}}
+apps:
+- {id: com.isonomic.chat, name: Chat, version: 1.0.0, kits: [files, web]}
+shortcuts: {Open Settings: "cmd-,", Quit Isonomic: cmd-q, New chat: cmd-n}
+login: {on: false}
+reports:
+- {kind: panic, message: The window closed by itself}
+updates: {stage: none, version: ""}
+store:
+  general.start_at_login: false
+  dictionary.words:
+  - {word: Isonomic, sounds_like: iso nomic}
+  - {word: Capsule}

@@ -1,0 +1,191 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: storage
+stories:
+- id: storage.x.light
+  title: 'Capsule & storage: whole page in light'
+  covers: {settings.storage: [light]}
+  tags: [visual]
+  steps:
+  - window: {theme: light}
+  - open: settings/storage
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.storage, theme: light}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+  - expect: {contrast: settings.storage}
+- id: storage.x.dark
+  title: 'Capsule & storage: whole page in dark'
+  covers: {settings.storage: [dark]}
+  tags: [visual]
+  steps:
+  - window: {theme: dark}
+  - open: settings/storage
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.storage, theme: dark}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+  - expect: {contrast: settings.storage}
+- id: storage.x.narrow
+  title: 'Capsule & storage: whole page in narrow'
+  covers: {settings.storage: [narrow]}
+  tags: [visual]
+  steps:
+  - window: {size: [900, 700]}
+  - open: settings/storage
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.storage, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.storage}}
+- id: storage.x.wide
+  title: 'Capsule & storage: whole page in wide'
+  covers: {settings.storage: [wide]}
+  tags: [visual]
+  steps:
+  - window: {size: [1920, 1200]}
+  - open: settings/storage
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.storage, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.storage}}
+- id: storage.x.large-text
+  title: 'Capsule & storage: whole page in large-text'
+  covers: {settings.storage: [large-text]}
+  tags: [visual]
+  steps:
+  - window: {text_size: 24}
+  - open: settings/storage
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.storage}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: storage.x.reduced-motion
+  title: 'Capsule & storage: nothing moves by itself in reduced motion'
+  covers: {settings.storage: [reduced-motion]}
+  tags: [visual]
+  steps:
+  - window: {reduce_motion: true}
+  - open: settings/storage
+  - expect: {still: true}
+- id: storage.x.keyboard-only
+  title: 'Capsule & storage: every control reached with Tab, in reading order, no trap'
+  covers: {settings.storage: [keyboard-only]}
+  tags: [a11y]
+  steps:
+  - open: settings/storage
+  - tab_through: settings.window
+  - key: shift-tab
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: storage.x.screen-reader-names
+  title: 'Capsule & storage: every node with a role has a name; switches say on/off; disabled rows say why'
+  covers: {settings.storage: [screen-reader-names]}
+  tags: [a11y]
+  steps:
+  - open: settings/storage
+  - expect: {all_named: settings.window, names_differ: settings.window, values_said: settings.window, off_rows_say_why: settings.window}
+- id: storage.x.no-sign-up-password-or-fee
+  title: 'Capsule & storage: text search of the whole tree finds no "Sign up", "Password", "Session" or fee wording'
+  covers: {settings.storage: [no-sign-up-password-or-fee]}
+  steps:
+  - open: settings/storage
+  - expect: {lacks_words: [Sign up, Password, Session, fee]}
+- id: storage.x.engine-offline
+  title: 'Capsule & storage: engine not running: banner with "The engine is not running." and Open Engine; the page asks the engine nothing'
+  covers: {settings.storage: [engine-offline]}
+  steps:
+  - engine: stop
+  - open: settings/storage
+  - wait: {until: present, target: settings.storage.offline}
+  - expect: {present: settings.storage.offline.alert}
+  - expect: {text: {target: settings.storage.offline, contains: The engine is not running.}}
+  - act: {click: settings.storage.offline.open-engine}
+  - wait: {until: idle}
+  - expect: {route: settings/engine}
+  backend:
+  - engine_calls: none
+- id: storage.x.engine-too-old
+  title: 'Capsule & storage: engine reachable but lacks a call: the row says "This needs an engine update." and nothing spins for ever'
+  covers: {settings.storage: [engine-too-old]}
+  steps:
+  - fake: {too_old: true}
+  - open: settings/storage
+  - wait: {until: idle}
+  - expect: {alive: true, no_spinner: true}
+  - expect: {text: {target: settings.storage, contains: engine update}}
+- id: storage.x.sub-unused-models.light
+  title: 'Capsule & storage: sub-page storage/unused-models in light'
+  covers: {settings.storage: [sub-unused-models.light]}
+  tags: [visual]
+  steps:
+  - window: {theme: light}
+  - open: settings/storage/unused-models
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: light}
+  - expect: {contrast: settings}
+- id: storage.x.sub-unused-models.dark
+  title: 'Capsule & storage: sub-page storage/unused-models in dark'
+  covers: {settings.storage: [sub-unused-models.dark]}
+  tags: [visual]
+  steps:
+  - window: {theme: dark}
+  - open: settings/storage/unused-models
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: dark}
+  - expect: {contrast: settings}
+- id: storage.x.sub-unused-models.narrow
+  title: 'Capsule & storage: sub-page storage/unused-models in narrow'
+  covers: {settings.storage: [sub-unused-models.narrow]}
+  tags: [visual]
+  steps:
+  - window: {size: [900, 700]}
+  - open: settings/storage/unused-models
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: resizable-panel-1, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}}
+- id: storage.x.sub-unused-models.wide
+  title: 'Capsule & storage: sub-page storage/unused-models in wide'
+  covers: {settings.storage: [sub-unused-models.wide]}
+  tags: [visual]
+  steps:
+  - window: {size: [1920, 1200]}
+  - open: settings/storage/unused-models
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: resizable-panel-1, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}}
+- id: storage.x.sub-unused-models.large-text
+  title: 'Capsule & storage: sub-page storage/unused-models in large-text'
+  covers: {settings.storage: [sub-unused-models.large-text]}
+  tags: [visual]
+  steps:
+  - window: {text_size: 24}
+  - open: settings/storage/unused-models
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}
+- id: storage.x.sub-unused-models.reduced-motion
+  title: 'Capsule & storage: what moves otherwise keeps still in reduced motion, on unused-models'
+  covers: {settings.storage: [sub-unused-models.reduced-motion]}
+  tags: [visual]
+  steps:
+  - open: settings/storage/unused-models
+  - wait: {until: idle}
+  - act: {click: settings.storage.unused-models.small.remove}
+  - expect: {moves: true}
+  - restart: null
+  - window: {reduce_motion: true}
+  - open: settings/storage/unused-models
+  - wait: {until: idle}
+  - act: {click: settings.storage.unused-models.small.remove}
+  - expect: {still: true}
+- id: storage.x.sub-unused-models.keyboard-only
+  title: 'Capsule & storage: sub-page storage/unused-models: Tab reaches every control; Back goes to its page'
+  covers: {settings.storage: [sub-unused-models.keyboard-only]}
+  tags: [a11y]
+  steps:
+  - open: settings/storage/unused-models
+  - tab_through: settings.window
+  - act: {click: {role: Button, name: Back}}
+  - wait: {until: idle}
+  - expect: {route: settings/storage}

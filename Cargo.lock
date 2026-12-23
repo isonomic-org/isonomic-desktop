@@ -1532,6 +1532,7 @@ dependencies = [
  "grid-interact",
  "isonomic-app",
  "isonomic-editor",
+ "isonomic-ui",
  "views-gpui",
 ]
 
@@ -4320,9 +4321,13 @@ dependencies = [
  "gpui-pre-macros",
  "gpui-pre-platform",
  "gpui-pre-web",
+ "image",
  "isonomic-ui-assets",
+ "isonomic-ui-automation-guard",
  "isonomic-ui-base",
  "isonomic-ui-component",
+ "serde_json",
+ "smol",
 ]
 
 [[package]]
@@ -4337,6 +4342,10 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
 ]
+
+[[package]]
+name = "isonomic-ui-automation-guard"
+version = "0.1.0"
 
 [[package]]
 name = "isonomic-ui-base"
@@ -7529,6 +7538,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "reports",
  "rustix",
+ "serde",
  "serde_json",
  "tempfile",
  "tokio",

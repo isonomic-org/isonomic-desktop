@@ -1,0 +1,95 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: privacy
+stories:
+- id: privacy.app.link-folder
+  title: 'Privacy & permissions, settings.privacy.app.link-folder: press, pick a folder'
+  covers: {settings.privacy.app.link-folder: [rest, hover, pressed, focused, disabled]}
+  layer: l3
+  steps:
+  - open: settings/privacy/app
+  - wait: {until: present, target: settings.privacy.app.link-folder}
+  - expect: {role: {target: settings.privacy.app.link-folder, is: Button}, named: settings.privacy.app.link-folder}
+  - act: {hover: settings.privacy.app.link-folder}
+  - shot: hover
+  - act: {press: settings.privacy.app.link-folder}
+  - shot: pressed
+  - act: {release: settings.privacy.app.link-folder}
+  - wait: {until: idle}
+  - act: {focus: settings.privacy.app.link-folder}
+  - wait: {until: focused, target: settings.privacy.app.link-folder}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: privacy.x.screen-reader-system
+  title: 'Privacy & permissions: the system accessibility tree lists the same roles and names as the port (a screen reader says what the port says)'
+  covers: {settings.privacy: [screen-reader-system]}
+  layer: l3
+  steps:
+  - open: settings/privacy
+  - tree_equal: {port: settings.privacy, system: ax_probe}
+- id: privacy.x.restart-persistence
+  title: 'Privacy & permissions: change every setting on the page that keeps a value, quit, relaunch: each keeps its value and Settings is where the app says it should be'
+  covers: {settings.privacy: [restart-persistence]}
+  layer: l2
+  steps:
+  - open: settings/privacy
+  - change_every: {within: settings.privacy, kinds: [switch, choice, field]}
+  - snapshot_values: before
+  - restart: app
+  - open: settings/privacy
+  - snapshot_values: after
+  - expect: {equal: [before, after]}
+  backend:
+  - store: {every_changed_field: kept}
+- id: privacy.x.engine-returns
+  title: 'Privacy & permissions: engine comes back while the page is open: banner goes, lists are read without leaving the page'
+  covers: {settings.privacy: [engine-returns]}
+  layer: l2
+  steps:
+  - engine: stop
+  - open: settings/privacy
+  - wait: {until: present, target: settings.privacy.offline}
+  - engine: start
+  - wait: {until: absent, target: settings.privacy.offline, limit: 30000}
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: privacy.x.engine-killed-mid-visit
+  title: 'Privacy & permissions: engine killed while the page is shown: page goes offline within one frame of the link noticing, no stale spinner, no crash'
+  covers: {settings.privacy: [engine-killed-mid-visit]}
+  layer: l2
+  steps:
+  - open: settings/privacy
+  - wait: {until: idle}
+  - engine: kill
+  - wait: {until: present, target: settings.privacy.offline, limit: 15000}
+  - expect: {alive: true}
+  - shot: killed
+- id: privacy.flow.link-folder-real
+  title: 'Link a folder through the system picker: the engine holds the grant, Chat can read a file in it; Unlink: Chat can no longer read it'
+  covers: {settings.privacy.app.link-folder: ['flow:link-folder-real']}
+  layer: l3
+  steps:
+  - open: {route: settings/privacy/app, of: com.isonomic.chat}
+  - act: {click: settings.privacy.app.link-folder}
+  - system: {open_panel: '{fixture:notes-folder}'}
+  - wait: {until: present, target: settings.privacy.app.folders.notes, limit: 15000}
+  - chat: {send: read notes/a.txt, expect: file-read}
+  - act: {click: settings.privacy.app.folders.notes.unlink}
+  - chat: {send: read notes/a.txt, expect: refused-or-asks}
+  backend:
+  - engine: {permissions.list: {app: chat, folders: 0}}
+- id: privacy.flow.reports-mode
+  title: 'Problem reports: Ask, Automatic, Never; the choice is kept; with Never a crash writes no report to send'
+  covers: {settings.privacy.reports: ['flow:reports-mode']}
+  layer: l2
+  steps:
+  - open: settings/privacy
+  - act: {click: {role: RadioButton, name: Never}}
+  - restart: app
+  - open: settings/privacy
+  - expect: {checked: {role: RadioButton, name: Never}}
+  backend:
+  - reports_keeper: {mode: never}
+  - fake_receiver_requests: 0

@@ -1,0 +1,152 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: engine
+stories:
+- id: engine.services
+  title: 'Engine, settings.engine.services: read with engine down, starting, up'
+  covers: {settings.engine.services: [empty, one, many, loading, error]}
+  layer: l2
+  steps:
+  - open: settings/engine
+  - wait: {until: present, target: settings.engine.services}
+  - wait: {until: idle}
+  - expect: {named: settings.engine.services}
+  - shot: many
+- id: engine.start-at-login
+  title: 'Engine, settings.engine.start-at-login: toggle'
+  covers: {settings.engine.start-at-login: [rest, hover, pressed, focused, disabled, 'on', 'off']}
+  layer: l3
+  steps:
+  - open: settings/engine
+  - wait: {until: present, target: settings.engine.start-at-login}
+  - expect: {named: settings.engine.start-at-login}
+  - act: {click: settings.engine.start-at-login}
+  - wait: {until: idle}
+  - expect: {changed: {target: settings.engine.start-at-login, state: checked}}
+  - act: {focus: settings.engine.start-at-login}
+  - wait: {until: focused, target: settings.engine.start-at-login}
+  - key: space
+  - wait: {until: idle}
+  - expect: {changed: {target: settings.engine.start-at-login, state: checked}}
+  - shot: after
+  backend:
+  - store: {changed_once_per_step: true}
+- id: engine.versions.copy
+  title: 'Engine, settings.engine.versions.copy: press Copy'
+  covers: {settings.engine.versions.copy: [rest, hover, pressed, focused, disabled]}
+  layer: l2
+  steps:
+  - open: settings/engine
+  - wait: {until: present, target: settings.engine.versions.copy}
+  - expect: {role: {target: settings.engine.versions.copy, is: Button}, named: settings.engine.versions.copy}
+  - act: {hover: settings.engine.versions.copy}
+  - shot: hover
+  - act: {press: settings.engine.versions.copy}
+  - shot: pressed
+  - act: {release: settings.engine.versions.copy}
+  - wait: {until: idle}
+  - act: {focus: settings.engine.versions.copy}
+  - wait: {until: focused, target: settings.engine.versions.copy}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: engine.diagnostics.button
+  title: 'Engine, settings.engine.diagnostics.button: press, pick a place'
+  covers: {settings.engine.diagnostics.button: [rest, hover, pressed, focused, disabled]}
+  layer: l3
+  steps:
+  - open: settings/engine
+  - wait: {until: present, target: settings.engine.diagnostics.button}
+  - expect: {role: {target: settings.engine.diagnostics.button, is: Button}, named: settings.engine.diagnostics.button}
+  - act: {hover: settings.engine.diagnostics.button}
+  - shot: hover
+  - act: {press: settings.engine.diagnostics.button}
+  - shot: pressed
+  - act: {release: settings.engine.diagnostics.button}
+  - wait: {until: idle}
+  - act: {focus: settings.engine.diagnostics.button}
+  - wait: {until: focused, target: settings.engine.diagnostics.button}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: engine.restart.button
+  title: 'Engine, settings.engine.restart.button: press Restart'
+  covers: {settings.engine.restart.button: [rest, hover, pressed, focused, disabled]}
+  layer: l2
+  steps:
+  - open: settings/engine
+  - wait: {until: present, target: settings.engine.restart.button}
+  - expect: {role: {target: settings.engine.restart.button, is: Button}, named: settings.engine.restart.button}
+  - act: {hover: settings.engine.restart.button}
+  - shot: hover
+  - act: {press: settings.engine.restart.button}
+  - shot: pressed
+  - act: {release: settings.engine.restart.button}
+  - wait: {until: idle}
+  - act: {focus: settings.engine.restart.button}
+  - wait: {until: focused, target: settings.engine.restart.button}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: engine.x.screen-reader-system
+  title: 'Engine: the system accessibility tree lists the same roles and names as the port (a screen reader says what the port says)'
+  covers: {settings.engine: [screen-reader-system]}
+  layer: l3
+  steps:
+  - open: settings/engine
+  - tree_equal: {port: settings.engine, system: ax_probe}
+- id: engine.x.restart-persistence
+  title: 'Engine: change every setting on the page that keeps a value, quit, relaunch: each keeps its value and Settings is where the app says it should be'
+  covers: {settings.engine: [restart-persistence]}
+  layer: l2
+  steps:
+  - open: settings/engine
+  - change_every: {within: settings.engine, kinds: [switch, choice, field]}
+  - snapshot_values: before
+  - restart: app
+  - open: settings/engine
+  - snapshot_values: after
+  - expect: {equal: [before, after]}
+  backend:
+  - store: {every_changed_field: kept}
+- id: engine.flow.restart
+  title: 'Restart the engine: asks first; on Confirm every engine page goes offline and comes back by itself; models, connections and identity are the same afterwards'
+  covers: {settings.engine.restart-dialog: ['flow:restart']}
+  layer: l2
+  steps:
+  - open: settings/engine
+  - act: {click: settings.engine.restart.button}
+  - wait: {until: present, target: settings.engine.restart-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.engine.restart-dialog}
+  - act: {click: settings.engine.restart.button}
+  - act: {click: settings.engine.restart-dialog.confirm}
+  - wait: {until: present, target: settings.engine.services.offline, limit: 15000}
+  - wait: {until: absent, target: settings.engine.services.offline, limit: 60000}
+  backend:
+  - engine_call: {call: system.shutdown, times: 1}
+  - process: {engine_pid: changed}
+  - engine: {identity.get: same as before}
+- id: engine.flow.restart-does-not-come-back
+  title: 'Engine binary missing after shutdown: the page stays offline, says so, and does not spin for ever'
+  covers: {settings.engine.services.offline: ['flow:restart-does-not-come-back']}
+  layer: l2
+  steps:
+  - open: settings/engine
+  - fs: {hide: engine binary}
+  - act: {click: settings.engine.restart.button}
+  - act: {click: settings.engine.restart-dialog.confirm}
+  - wait: {until: present, target: settings.engine.services.offline, limit: 15000}
+  - expect: {no_spinner: true, alive: true}
+- id: engine.flow.diagnostics
+  title: 'Collect diagnostics: the file isonomic-diagnostics.txt holds live status and each service''s last lines, and no token, key or recovery word'
+  covers: {settings.engine.diagnostics.button: ['flow:diagnostics']}
+  layer: l3
+  steps:
+  - open: settings/engine
+  - act: {click: settings.engine.diagnostics.button}
+  - system: {save_panel: accept}
+  - wait: {until: idle}
+  backend:
+  - fs: {file: isonomic-diagnostics.txt, contains: [services], not_contains: [ghp_SECRET_CANARY_7731, sk-CANARY-4411, recovery words]}

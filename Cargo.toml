@@ -18,6 +18,8 @@ publish = false
 license = "GPL-3.0-or-later"
 
 [workspace.dependencies]
+# Named by `ui` alone, to turn on its automation port in the check build.
+isonomic-ui = { path = "../isonomic-ui/crates/ui", default-features = false }
 ui = { path = "crates/ui", package = "desktop-ui" }
 engine-link = { path = "crates/engine-link" }
 shell = { path = "crates/shell" }
@@ -65,6 +67,7 @@ tray-icon = { version = "=0.26.1", default-features = false }
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSSound"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSData"] }
+serde = "1"
 serde_json = "1"
 sha2 = "0.10"
 # The update feed's signature: the version the HTTPS client already builds.
@@ -102,6 +105,13 @@ isonomic-ui = { path = "../isonomic-ui/crates/ui" }
 [patch."https://github.com/isonomic-org/isonomic-ui-kit"]
 isonomic-ui = { path = "../isonomic-ui/crates/ui" }
 
+# The check build (`cargo xtask bundle --check-build`): the release profile
+# with debug assertions on, which the library's automation port requires. A
+# release build has them off, so the port can't compile into one.
+[profile.check-build]
+inherits = "release"
+debug-assertions = true
+
 # Debug builds keep line tables for this repo's own crates and no debug info
 # for dependencies. With GPUI, Isonomic UI and Chat, full debug info filled
 # CI's disk.
@@ -115,3 +125,14 @@ debug = false
 # can't keep up with the screen.
 [profile.dev.package.device3d]
 opt-level = 3
+
+# Settings' stories draw some hundred thousand frames, so what draws them is
+# optimised a little: the whole run takes a third of the time.
+[profile.dev.package.gpui-pre]
+opt-level = 1
+
+[profile.dev.package.taffy]
+opt-level = 1
+
+[profile.dev.package.isonomic-ui-component]
+opt-level = 1

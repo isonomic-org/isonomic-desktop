@@ -1,0 +1,103 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: general
+stories:
+- id: general.x.light
+  title: 'General: whole page in light'
+  covers: {settings.general: [light]}
+  tags: [visual]
+  known: {why: Some words are fainter on the light theme than 4.5 to 1., fails: 'contrast: 2: "Language" at 3.2; "More languages come later." at 2.0'}
+  steps:
+  - window: {theme: light}
+  - open: settings/general
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.general, theme: light}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+  - expect: {contrast: settings.general}
+- id: general.x.dark
+  title: 'General: whole page in dark'
+  covers: {settings.general: [dark]}
+  tags: [visual]
+  known: {why: The line that says why Language is off is fainter on the dark theme than 4.5 to 1., fails: 'contrast: 1: "More languages come later." at 2.3'}
+  steps:
+  - window: {theme: dark}
+  - open: settings/general
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.general, theme: dark}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+  - expect: {contrast: settings.general}
+- id: general.x.narrow
+  title: 'General: whole page in narrow'
+  covers: {settings.general: [narrow]}
+  tags: [visual]
+  steps:
+  - window: {size: [900, 700]}
+  - open: settings/general
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.general, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.general}}
+- id: general.x.wide
+  title: 'General: whole page in wide'
+  covers: {settings.general: [wide]}
+  tags: [visual]
+  steps:
+  - window: {size: [1920, 1200]}
+  - open: settings/general
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.general, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.general}}
+- id: general.x.large-text
+  title: 'General: whole page in large-text'
+  covers: {settings.general: [large-text]}
+  tags: [visual]
+  steps:
+  - window: {text_size: 24}
+  - open: settings/general
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.general}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: general.x.reduced-motion
+  title: 'General: what moves otherwise keeps still in reduced motion'
+  covers: {settings.general: [reduced-motion]}
+  tags: [visual]
+  steps:
+  - open: settings/general
+  - wait: {until: idle}
+  - act: {click: {role: Switch, name: Confirm before quitting}}
+  - expect: {moves: true}
+  - restart: null
+  - window: {reduce_motion: true}
+  - open: settings/general
+  - wait: {until: idle}
+  - act: {click: {role: Switch, name: Confirm before quitting}}
+  - expect: {still: true}
+- id: general.x.keyboard-only
+  title: 'General: every control reached with Tab, in reading order, no trap'
+  covers: {settings.general: [keyboard-only]}
+  tags: [a11y]
+  steps:
+  - open: settings/general
+  - tab_through: settings.window
+  - key: shift-tab
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: general.x.screen-reader-names
+  title: 'General: every node with a role has a name; switches say on/off; disabled rows say why'
+  covers: {settings.general: [screen-reader-names]}
+  tags: [a11y]
+  steps:
+  - open: settings/general
+  - expect: {all_named: settings.window, names_differ: settings.window, values_said: settings.window, off_rows_say_why: settings.window}
+- id: general.x.no-sign-up-password-or-fee
+  title: 'General: text search of the whole tree finds no "Sign up", "Password", "Session" or fee wording'
+  covers: {settings.general: [no-sign-up-password-or-fee]}
+  steps:
+  - open: settings/general
+  - expect: {lacks_words: [Sign up, Password, Session, fee]}

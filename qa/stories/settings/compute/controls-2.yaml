@@ -1,0 +1,175 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: compute
+stories:
+- id: compute.flow.page-not-built
+  title: Compute has its three views, an empty flow and this device in the list, and pressing a model moves nothing
+  covers: {settings.compute: ['flow:three-views']}
+  steps:
+  - open: settings/compute
+  - expect: {present: [{role: Tab, name: Hardware}, {role: Tab, name: Flow}, {role: Tab, name: List}]}
+  - act: {click: settings.compute.chip.small}
+  - wait: {until: idle}
+  - act: {click: {role: Tab, name: Flow}}
+  - wait: {until: idle}
+  - expect: {present: settings.compute.flow}
+  - act: {click: {role: Tab, name: List}}
+  - wait: {until: idle}
+  - expect: {present: settings.compute.list.device}
+  backend:
+  - engine_calls: reads
+- id: compute.waiting-rows
+  title: What waits on live figures is off on Hardware, each row with its reason
+  covers: {settings.compute.gpu: [disabled], settings.compute.sandboxes: [disabled], settings.compute.inspector.gpu: [disabled], settings.compute.inspector.requests: [disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/compute/hardware
+  - expect: {present: settings.compute.gpu, disabled: settings.compute.gpu}
+  - expect: {text: {target: settings.compute.gpu, contains: Not available yet}}
+  - act: {click: settings.compute.gpu}
+  - wait: {until: idle}
+  - expect: {present: settings.compute.sandboxes, disabled: settings.compute.sandboxes}
+  - expect: {text: {target: settings.compute.sandboxes, contains: Not available yet}}
+  - act: {click: settings.compute.sandboxes}
+  - wait: {until: idle}
+  - expect: {present: settings.compute.inspector.gpu, disabled: settings.compute.inspector.gpu}
+  - expect: {text: {target: settings.compute.inspector.gpu, contains: Not available yet}}
+  - act: {click: settings.compute.inspector.gpu}
+  - wait: {until: idle}
+  - expect: {present: settings.compute.inspector.requests, disabled: settings.compute.inspector.requests}
+  - expect: {text: {target: settings.compute.inspector.requests, contains: Not available yet}}
+  - act: {click: settings.compute.inspector.requests}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+- id: compute.list.waiting-rows
+  title: What waits on live figures is off on List, each row with its reason
+  covers: {settings.compute.list.gpu: [disabled], settings.compute.list.meters: [disabled], settings.compute.list.sandboxes: [disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/compute/list
+  - expect: {present: settings.compute.list.gpu, disabled: settings.compute.list.gpu}
+  - expect: {text: {target: settings.compute.list.gpu, contains: Not available yet}}
+  - act: {click: settings.compute.list.gpu}
+  - wait: {until: idle}
+  - expect: {present: settings.compute.list.meters, disabled: settings.compute.list.meters}
+  - expect: {text: {target: settings.compute.list.meters, contains: Not available yet}}
+  - act: {click: settings.compute.list.meters}
+  - wait: {until: idle}
+  - expect: {present: settings.compute.list.sandboxes, disabled: settings.compute.list.sandboxes}
+  - expect: {text: {target: settings.compute.list.sandboxes, contains: Not available yet}}
+  - act: {click: settings.compute.list.sandboxes}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+- id: compute.memory
+  title: Memory and disk of this device
+  covers: {settings.compute.memory: [known], settings.compute.disk: [known], settings.compute.this-device.badge: [known]}
+  steps:
+  - open: settings/compute
+  - expect: {text: {target: settings.compute.memory, contains: 16.0 GB · 9.0 GB free}}
+  - expect: {text: {target: settings.compute.disk, contains: free of}}
+  - expect: {text: {target: settings.compute.this-device.badge, contains: This device}}
+- id: compute.memory@reading
+  title: Memory while the engine is asked, and when it refuses
+  covers: {settings.compute.memory: [reading, failed]}
+  steps:
+  - fake: {hold: system.profile}
+  - open: settings/compute
+  - expect: {text: {target: settings.compute.memory, contains: Reading}}
+  - fake: {release: system.profile}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.compute.memory, contains: 16.0 GB · 9.0 GB free}}
+  - restart: null
+  - fake: {fail: system.profile, with: The engine could not answer.}
+  - open: settings/compute
+  - wait: {until: idle}
+  - expect: {text: {target: settings.compute.memory, contains: The engine could not answer.}}
+- id: compute.no-engine
+  title: With no engine, Compute says what it needs instead of guessing
+  covers: {settings.compute.memory: [no-engine], settings.compute.running-here: [no-engine], settings.compute.list.models: [no-engine]}
+  given: {engine: null}
+  steps:
+  - open: settings/compute
+  - expect: {text: {target: settings.compute.memory, contains: 'Unknown: this needs the engine'}}
+  - expect: {present: settings.compute.running-here}
+  - open: settings/compute/list
+  - expect: {text: {target: settings.compute.list.models, contains: 'Unknown: this needs the engine'}}
+- id: compute.running-here.loading
+  title: The models that run here while they are read
+  covers: {settings.compute.running-here.loading: [loading], settings.compute.running-here: [loading], settings.compute.list.models: [reading]}
+  steps:
+  - fake: {hold: models.catalogue}
+  - open: settings/compute
+  - expect: {present: settings.compute.running-here.loading}
+  - open: settings/compute/list
+  - expect: {text: {target: settings.compute.list.models, contains: Reading}}
+  - fake: {release: models.catalogue}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.compute.list.models, contains: 2 models}}
+  - open: settings/compute/hardware
+  - expect: {present: settings.compute.chip.small, absent: settings.compute.running-here.loading}
+- id: compute.running-here.error
+  title: 'The models could not be read: the words of the engine, and Retry reads them'
+  covers: {settings.compute.running-here.error: [drawn], settings.compute.running-here.error.retry: [pressed], settings.compute.running-here: [failed], settings.compute.list.models: [failed]}
+  steps:
+  - fake: {fail: models.catalogue, with: The list did not come.}
+  - open: settings/compute
+  - expect: {text: {target: settings.compute.running-here.error, contains: The list did not come.}}
+  - open: settings/compute/list
+  - expect: {text: {target: settings.compute.list.models, contains: The list did not come.}}
+  - open: settings/compute/hardware
+  - fake: {answer: models.catalogue}
+  - act: {click: settings.compute.running-here.error.retry}
+  - wait: {until: idle}
+  - expect: {present: settings.compute.chip.small, absent: settings.compute.running-here.error}
+- id: compute.running-here.empty
+  title: With no model installed, Compute says so on both views
+  covers: {settings.compute.running-here.empty: [empty], settings.compute.running-here: [empty], settings.compute.list.models: [none]}
+  given: {engine: {models: []}}
+  steps:
+  - open: settings/compute
+  - expect: {text: {target: settings.compute.running-here.empty, contains: Nothing runs here yet}}
+  - open: settings/compute/list
+  - expect: {text: {target: settings.compute.list.models, contains: None installed}}
+- id: compute.picked-model-goes
+  title: 'The model picked in the inspector is removed: the inspector is back on this device'
+  covers: {settings.compute.inspector: [this-device]}
+  steps:
+  - open: settings/compute
+  - act: {click: settings.compute.chip.small}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.compute.inspector, contains: Small model}}
+  - engine: {models: []}
+  - open: settings/models
+  - engine: stop
+  - engine: start
+  - open: settings/compute
+  - wait: {until: idle}
+  - expect: {present: settings.compute.inspector.devices}
+- id: compute.list-first-when-motion-is-reduced
+  title: With motion reduced and no view kept, List comes first and nothing is written
+  covers: {settings.compute: [list-first-when-motion-is-reduced]}
+  steps:
+  - window: {reduce_motion: true}
+  - open: settings/compute
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: List}}
+  backend:
+  - store_lacks: [compute.view]
+- id: compute.view-kept
+  title: The view picked is the one shown after another page and after a restart
+  covers: {settings.compute: [view-kept]}
+  steps:
+  - open: settings/compute
+  - act: {click: {role: Tab, name: Flow}}
+  - wait: {until: idle}
+  - open: settings/general
+  - open: settings/compute
+  - expect: {selected: {role: Tab, name: Flow}}
+  - restart: null
+  - open: settings/compute
+  - expect: {selected: {role: Tab, name: Flow}}
+  backend:
+  - store: {compute.view: flow}
