@@ -72,7 +72,7 @@ stories:
   title: What went wrong with an update stands out in the light theme
   covers: {home-notice: [light]}
   tags: [a11y]
-  known: {why: 'In the light theme the words of a warning stand out less than 4.5 to 1', fails: 'contrast: 2: "Update not installed" at 4.4; '}
+  known: {why: 'In the light theme the words of a warning stand out less than 4.5 to 1', fails: 'contrast: 2: "Update not installed" at 4.4; "The update could not be checked." at 4.4'}
   steps:
   - window: {theme: light}
   - open: home

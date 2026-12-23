@@ -17,13 +17,16 @@ stories:
   - act: {click: onboarding-copy}
   - expect: {clipboard: {contains: 'isonomic:'}, present: {text: Copied}}
 - id: steps.id.back
-  title: Previous step from the ID goes back to the three ways, and on again without a second ID
+  title: Previous step from the ID goes back to the three ways, and staying local shows the same ID again
   covers: {onboarding-back: [pressed]}
   steps:
   - open: first-use/id
   - act: {click: onboarding-back}
   - play_out: null
   - expect: {present: onboarding-sign-in, absent: onboarding-created}
+  - act: {click: onboarding-local}
+  - play_out: null
+  - expect: {present: [onboarding-created, {text: 'isonomic:7Q4K-M2XD-9PLV'}]}
 - id: steps.models
   title: The models that suit this computer are on, and the choice is the person's
   covers: {onboarding-models: [listed], onboarding-switch-16: ['on'], onboarding-switch-17: ['off'], onboarding-learn-64: [rest], onboarding-tabs-0: [first], onboarding-list-1: [many]}
@@ -101,7 +104,7 @@ stories:
   title: Tab stays on the models' step
   covers: {onboarding-switch-16: [focused]}
   tags: [a11y]
-  known: {why: 'Tab goes on to the buttons of the steps underneath, which are out of sight', fails: Tab leaves it for}
+  known: {why: 'Tab goes on to the buttons of the steps underneath, which are out of sight', fails: Tab leaves it for Button None at window-backdrop/root/onboarding/onboarding-new-account}
   steps:
   - open: first-use/models
   - tab_through: {in: onboarding-models, from: {role: TextInput, name: Search}}
@@ -115,7 +118,10 @@ stories:
       inside_the_window: onboarding-links
       no_cut_text: onboarding-links
       contrast: onboarding-links
-  - scroll_through: onboarding-list-2
+  - scroll_through: {in: onboarding-list-2, moves: true}
+  backend:
+  - call: {name: setup.connect, times: 0}
+  - call: {name: setup.sign_in, times: 0}
 - id: steps.integrations.names
   title: Each Connect says what it connects
   covers: {onboarding-connect-0: [named]}
@@ -181,8 +187,9 @@ stories:
   - open: first-use/finish
   - fake: {fail: setup.download, with: There is no room on the disk.}
   - act: {click: onboarding-next}
+  - wait: {until: idle}
+  - expect: {present: {text: 'wasn’t downloaded: There is no room on the disk.'}, call: {name: setup.download, least: 1}}
   - pass: 6
-  - expect: {call: {name: setup.download, least: 1}}
   - play_out: null
   - open: home
   - expect: {present: [rail, home]}

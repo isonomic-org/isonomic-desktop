@@ -50,6 +50,7 @@ pub const VERBS: &[&str] = &[
     "restart",
     "tab_through",
     "scroll_through",
+    "forget_url",
     "updates",
 ];
 
@@ -158,6 +159,7 @@ impl Run {
                 self.world.pass(Duration::from_secs_f64(seconds));
                 Ok(())
             }
+            "forget_url" => self.world.host.forget_url(),
             "play_out" => self.world.play_out(with),
             "updates" => self.world.update_status(with),
             "resize_through" => self.resize_through(with),
@@ -423,16 +425,17 @@ impl Run {
 
     /// Scroll `with` from its top to its end. As `{in, expect}`, the checks
     /// are made at every stop, and every control has to come into view.
+    /// With `moves: true` it is a fault if there is nothing to scroll.
     fn scroll_through(&mut self, with: &Value) -> Result<(), String> {
         let checks = &with["expect"];
-        let target = match checks {
+        let target = match &with["in"] {
             Value::Null => Target::parse(with)?,
-            _ => {
-                only(with, "scroll_through", &["in", "expect"])?;
-                Target::parse(&with["in"])?
+            inside => {
+                only(with, "scroll_through", &["in", "expect", "moves"])?;
+                Target::parse(inside)?
             }
         };
-        let (_, height) = looks::size(self)?;
+        let (width, height) = looks::size(self)?;
         let far = (height / 2.).min(500.);
         let mut seen = BTreeSet::new();
         let mut last = self.world.tree()?;
@@ -440,9 +443,12 @@ impl Run {
             let nodes = last.nodes(&target).into_iter();
             let shown: Vec<_> = nodes.filter(|n| n.is("visible") == Some(true)).collect();
             // The wheel turns over the middle of a thing, which can lie under
-            // what covers the edges of the window: take the most central one.
-            let off_centre =
-                |node: &Node| (node.bounds[1] + node.bounds[3] / 2. - height / 2.).abs();
+            // what covers the edges of the window, or in the sidebar: take
+            // the one nearest the middle of the window.
+            let off_centre = |node: &Node| {
+                let [x, y, w, h] = node.bounds;
+                (x + w / 2. - width / 2.).hypot(y + h / 2. - height / 2.)
+            };
             let first = shown
                 .iter()
                 .min_by(|a, b| off_centre(a).total_cmp(&off_centre(b)))
@@ -461,6 +467,9 @@ impl Run {
                 continue;
             }
             let nodes = last.nodes(&target).into_iter();
+            if stop == 0 && with["moves"] == true {
+                return Err(format!("{} does not scroll", target.words()));
+            }
             let missed: Vec<_> = nodes
                 .filter(|node| CONTROLS.contains(&node.role.as_str()))
                 .filter(|node| !checks.is_null() && !seen.contains(&node.path))

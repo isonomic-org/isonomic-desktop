@@ -188,4 +188,6 @@ stories:
   steps:
   - window: {size: [900, 700]}
   - open: home
-  - scroll_through: {in: home, expect: {inside_the_window: home}}
+  - scroll_through: {in: home, moves: true, expect: {inside_the_window: home}}
+  - act: {click: logs-service-30}
+  - expect: {present: logs-back, absent: services}

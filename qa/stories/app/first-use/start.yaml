@@ -28,7 +28,7 @@ stories:
   title: Tab goes round the two ways to start, and Enter takes the first
   covers: {onboarding-new-account: [focused]}
   tags: [a11y]
-  known: {why: 'Recover existing account cannot be reached with the keyboard', fails: Tab stays on}
+  known: {why: 'Recover existing account cannot be reached with the keyboard', fails: Tab stays on window-backdrop/root/onboarding/onboarding-new-account}
   steps:
   - open: first-use
   - tab_through: {in: onboarding, from: onboarding-new-account}
@@ -76,7 +76,7 @@ stories:
   title: Tab stays on the terms' own buttons, and Enter accepts
   covers: {onboarding-accept: [focused], onboarding-decline: [focused]}
   tags: [a11y]
-  known: {why: 'Tab goes on to the buttons of the step underneath, which are out of sight', fails: Tab leaves it for}
+  known: {why: 'Tab goes on to the buttons of the step underneath, which are out of sight', fails: Tab leaves it for Button None at window-backdrop/root/onboarding/onboarding-new-account}
   steps:
   - open: first-use/terms
   - tab_through: {in: onboarding-terms, from: onboarding-decline}
@@ -89,7 +89,7 @@ stories:
   covers: {onboarding-disclosure: [end]}
   steps:
   - open: first-use/terms
-  - scroll_through: onboarding-disclosure
+  - scroll_through: {in: onboarding-disclosure, moves: true}
 - id: first-use.recover.signs-in
   title: Where signing in is offered, recovering is signing in, by way of the terms
   covers: {onboarding-recover-link: [pressed]}
@@ -156,7 +156,7 @@ stories:
   backend:
   - call: {name: setup.restore_kit, times: 1}
 - id: first-use.recover.refused
-  title: A kit the engine refuses is said in its words, and can be tried again
+  title: A kit the engine refuses brings up a note, and can be tried again
   covers: {recover-trouble: [refused]}
   given: {account: null, system: true, files: {kit.json: '{"kit": "made for these stories"}'}}
   steps:
@@ -173,7 +173,7 @@ stories:
   backend:
   - call: {name: setup.restore_kit, times: 1}
 - id: first-use.recover.not-a-kit
-  title: A file that is no kit says so, and cancelling the picker changes nothing
+  title: A file that is no kit brings up a note, and cancelling the picker does not
   covers: {recover-kit: [none], recover-trouble: [bad-file]}
   given: {account: null, system: true, files: {empty.json: ''}}
   steps:

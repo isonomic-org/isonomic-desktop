@@ -24,7 +24,7 @@ stories:
   title: Tab stays on the sign-in step
   covers: {onboarding-wallet: [focused], onboarding-email: [focused], onboarding-local: [focused], onboarding-previous: [focused]}
   tags: [a11y]
-  known: {why: 'Tab goes on to the buttons of the step underneath, which are out of sight', fails: Tab leaves it for}
+  known: {why: 'Tab goes on to the buttons of the step underneath, which are out of sight', fails: Tab leaves it for Button None at window-backdrop/root/onboarding/onboarding-new-account}
   steps:
   - open: first-use/sign-in
   - tab_through: {in: onboarding-sign-in, from: onboarding-wallet}
@@ -104,6 +104,8 @@ stories:
   - open: first-use/sign-in
   - fake: {hold: account.web_sign_in_finish}
   - act: {click: onboarding-wallet}
+  - expect: {opened_url: https://sign-in.invalid/attempt-1}
+  - forget_url: null
   - act: {click: onboarding-page-again}
   - expect: {present: onboarding-waiting, opened_url: https://sign-in.invalid/attempt-1}
   backend:
@@ -189,7 +191,7 @@ stories:
   title: The code's boxes are a field a screen reader can find
   covers: {onboarding-email-code: [named]}
   tags: [a11y]
-  known: {why: 'The six boxes for the code are not in the accessibility tree at all', fails: 'count: '}
+  known: {why: 'The six boxes for the code are not in the accessibility tree at all', fails: 'count: {"within":"onboarding-email-code","role":"TextInput","is":1} finds 0'}
   steps:
   - open: first-use/sign-in
   - act: {click: onboarding-email}
@@ -267,6 +269,8 @@ stories:
   - expect: {present: [onboarding-email-error, onboarding-email-address, {text: The sign-in service can't be reached.}]}
   - act: {click: onboarding-email-continue}
   - expect: {present: onboarding-email-code, absent: onboarding-email-error}
+  backend:
+  - call: {name: account.email_begin, with: {email: person@example.com}, times: 2}
 - id: sign-in.email.silent
   title: A service that never answers is given up on
   covers: {onboarding-email-error: [no-answer]}
@@ -293,6 +297,13 @@ stories:
   - key: enter
   - act: {click: onboarding-email-different}
   - expect: {present: onboarding-email-address, absent: onboarding-email-code}
+  - key: cmd-a
+  - type: other@example.com
+  - play_out: resend-wait
+  - key: enter
+  - expect: {present: [onboarding-email-code, {text: We sent a six-digit code to other@example.com.}]}
+  backend:
+  - call: {name: account.email_begin, with: {email: other@example.com}, times: 1}
 - id: sign-in.email.cancel
   title: Cancelling the email brings the three ways back
   covers: {onboarding-email-cancel: [pressed]}
