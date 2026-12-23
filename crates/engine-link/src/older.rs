@@ -1,0 +1,56 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! An engine left running by an older Isonomic.
+//!
+//! The window has a socket of its own, and an engine from before it listens
+//! only on the one for apps. While such an engine runs, a new one can't
+//! start, so it is asked to stop, in order, as Quit asks it to. An engine
+//! of today refuses that on the apps' socket, so one that is only starting
+//! is left alone.
+
+use std::time::Duration;
+
+use isonomic_client::{Client, ClientError, Connector, Options};
+use isonomic_proto::ErrorCode;
+
+/// How long an older engine has to answer.
+const ANSWERS_WITHIN: Duration = Duration::from_secs(5);
+
+/// Said when an older engine runs and doesn't do as it is asked.
+pub const STUCK: &str =
+    "An older version of Isonomic\u{2019}s engine is still running. Restart your computer to finish updating.";
+
+/// What was found on the apps' socket.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Older {
+    /// Nothing answers, or the engine there is not an older one.
+    Absent,
+    /// An older engine, now stopping.
+    Stopping,
+    /// Something answers there and can't be asked to stop.
+    Stuck,
+}
+
+/// Ask an older engine on `apps`, the apps' socket, to stop, if one is there.
+pub async fn stop(apps: &Connector) -> Older {
+    if apps().await.is_err() {
+        return Older::Absent;
+    }
+    let options = Options::for_app("isonomic-desktop");
+    let client = Client::start(&tokio::runtime::Handle::current(), apps.clone(), options);
+    let asked = async {
+        let mut live = client.live();
+        let _ = live.wait_for(|live| live.connected).await;
+        client.shutdown().await
+    };
+    match tokio::time::timeout(ANSWERS_WITHIN, asked).await {
+        Ok(Ok(())) => Older::Stopping,
+        Ok(Err(ClientError::Engine(error))) if error.code == ErrorCode::CapabilityDenied => {
+            Older::Absent
+        }
+        // It went as it was asked, before it answered.
+        _ if apps().await.is_err() => Older::Stopping,
+        _ => Older::Stuck,
+    }
+}

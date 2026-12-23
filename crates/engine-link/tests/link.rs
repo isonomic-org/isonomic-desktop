@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use engine_link::problems::Problems;
 use engine_link::{launching_connector, EngineLink, LinkConfig, LinkError};
-use isonomic_client::Options;
+use isonomic_client::{Connector, Options};
 use isonomic_testkit::TestEngine;
 
 fn fast() -> Options {
@@ -48,6 +48,7 @@ async fn it_starts_an_engine_that_is_not_running_and_only_once() {
     };
     let connector = launching_connector(
         engine.connector(),
+        None,
         Arc::new(launcher),
         Duration::from_secs(3600),
         Problems::default(),
@@ -77,12 +78,101 @@ async fn a_running_engine_is_never_launched() {
     };
     let connector = launching_connector(
         engine.connector(),
+        None,
         Arc::new(launcher),
         Duration::ZERO,
         Problems::default(),
     );
     let link = EngineLink::with_connector(connector, fast()).unwrap();
     connected(&link).await;
+    assert_eq!(launches.load(Ordering::SeqCst), 0);
+}
+
+/// A link to `engine`'s window socket, with `apps` on the apps' socket and
+/// a launcher that counts its launches and brings `engine` up.
+fn link_beside(
+    engine: &TestEngine,
+    apps: Connector,
+    problems: &Problems,
+) -> (EngineLink, Arc<AtomicU32>) {
+    let launches = Arc::new(AtomicU32::new(0));
+    let launcher = {
+        let (engine, launches) = (engine.clone(), Arc::clone(&launches));
+        move || {
+            launches.fetch_add(1, Ordering::SeqCst);
+            engine.go_online();
+            Ok(())
+        }
+    };
+    let connector = launching_connector(
+        engine.connector(),
+        Some(apps),
+        Arc::new(launcher),
+        Duration::from_secs(3600),
+        problems.clone(),
+    );
+    let link = EngineLink::with_connector(connector, fast()).unwrap();
+    (link, launches)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_older_engine_is_stopped_before_a_new_one_starts() {
+    let engine = TestEngine::new();
+    engine.go_offline();
+    // An older engine takes the window's calls on the apps' socket.
+    let older = TestEngine::new();
+    let (link, launches) = link_beside(&engine, older.connector(), &Problems::default());
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while !older.shutdown_requested() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the older engine was not asked to stop");
+    // Until it has stopped, a new one could not start.
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(launches.load(Ordering::SeqCst), 0);
+    older.go_offline();
+    connected(&link).await;
+    assert_eq!(launches.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_engine_of_today_is_not_stopped_from_the_apps_socket() {
+    let engine = TestEngine::new();
+    engine.go_offline();
+    // It listens for apps already, and for the window in a moment.
+    let starting = TestEngine::new();
+    let (link, launches) = link_beside(&engine, starting.app_connector(), &Problems::default());
+    connected(&link).await;
+    assert!(!starting.shutdown_requested());
+    assert_eq!(launches.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_older_engine_that_never_answers_is_said() {
+    let engine = TestEngine::new();
+    engine.go_offline();
+    let kept = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let silent: Connector = Arc::new(move || {
+        let (ours, theirs) = tokio::io::duplex(1024);
+        kept.lock().unwrap().push(theirs);
+        Box::pin(async move { Ok(Box::new(ours) as _) })
+    });
+    let problems = Problems::default();
+    let (_link, launches) = link_beside(&engine, silent, &problems);
+    let mut said = problems.watch();
+    tokio::time::timeout(
+        Duration::from_secs(20),
+        said.wait_for(|said| said.is_some()),
+    )
+    .await
+    .expect("nothing was said")
+    .unwrap();
+    assert_eq!(
+        problems.current().as_deref(),
+        Some(engine_link::older::STUCK)
+    );
     assert_eq!(launches.load(Ordering::SeqCst), 0);
 }
 
@@ -108,7 +198,7 @@ fn the_socket_and_the_engine_binary_come_from_plain_inputs() {
     )
     .unwrap();
     assert_eq!(config.root, absolute("/data/capsule"));
-    assert_eq!(config.socket, absolute("/data/capsule/run/engine.sock"));
+    assert_eq!(config.socket, absolute("/data/capsule/run/window.sock"));
     assert_eq!(
         config.engine,
         Some(absolute(

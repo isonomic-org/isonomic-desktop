@@ -3,8 +3,8 @@
 
 //! The window's link to the engine.
 //!
-//! One connection per process. This crate works out where the engine's
-//! socket is, starts the engine when nothing is listening there, and hands
+//! One connection per process, on the socket the engine keeps for the
+//! window. This crate works out where that is, starts the engine when nothing is listening there, and hands
 //! out a client that reconnects on its own. It knows nothing about windows
 //! or views: the shell receives a `Client` and a watch on the live status.
 //!
@@ -17,6 +17,7 @@
 //! restarts after a crash.
 
 pub mod agent;
+pub mod older;
 pub mod problems;
 pub mod settings;
 pub mod setup;
@@ -29,6 +30,7 @@ use std::time::{Duration, Instant};
 use agent::{in_app_bundle, LoginAgent, SystemLaunchctl};
 use isonomic_client::{Client, Connector, Options};
 use isonomic_proto::locate;
+use older::Older;
 use problems::Problems;
 
 /// Path of the engine binary, when it is not next to the window binary.
@@ -124,9 +126,11 @@ impl Launcher for AgentFirst {
 /// Wrap a connector so that a failed attempt asks the launcher to start the
 /// engine, at most once per `relaunch_after`. The attempt itself still
 /// fails; the client's own reconnect loop picks the engine up once it
-/// listens.
+/// listens. An engine from before the window had its own socket, found on
+/// `apps`, is asked to stop first, and nothing is started while it does.
 pub fn launching_connector(
     inner: Connector,
+    apps: Option<Connector>,
     launcher: Arc<dyn Launcher>,
     relaunch_after: Duration,
     problems: Problems,
@@ -137,11 +141,24 @@ pub fn launching_connector(
         let launcher = Arc::clone(&launcher);
         let last_launch = Arc::clone(&last_launch);
         let problems = problems.clone();
+        let apps = apps.clone();
         Box::pin(async move {
             let result = attempt.await;
             if result.is_ok() {
                 problems.clear();
             } else {
+                let older = match &apps {
+                    Some(apps) => older::stop(apps).await,
+                    None => Older::Absent,
+                };
+                match older {
+                    Older::Absent => {}
+                    Older::Stopping => return result,
+                    Older::Stuck => {
+                        problems.report(older::STUCK.to_owned());
+                        return result;
+                    }
+                }
                 let mut last = last_launch.lock().expect("launch lock");
                 let due = last
                     .map(|at| at.elapsed() >= relaunch_after)
@@ -172,6 +189,7 @@ pub enum LinkError {
 pub struct LinkConfig {
     /// The Capsule directory.
     pub root: PathBuf,
+    /// The window's own socket.
     pub socket: PathBuf,
     /// `None` means never start the engine, only connect to it.
     pub engine: Option<PathBuf>,
@@ -207,7 +225,7 @@ impl LinkConfig {
         let beside_window =
             window_binary.and_then(|exe| exe.parent().map(|dir| dir.join(ENGINE_BIN_NAME)));
         Ok(Self {
-            socket: locate::engine_socket(&root, user_id),
+            socket: locate::window_socket(&root, user_id),
             root,
             engine: engine_override.or(beside_window),
             launch_agents: home.map(|home| home.join("Library/LaunchAgents")),
@@ -216,12 +234,26 @@ impl LinkConfig {
         })
     }
 
-    /// How to reach the engine's broker: its Unix socket, or on Windows the
-    /// named pipe the SDK names from the Capsule root.
+    /// How to reach the engine's broker as the window: the window's Unix
+    /// socket, or on Windows the named pipe the SDK names from the Capsule
+    /// root.
     pub fn engine_connector(&self) -> Connector {
         #[cfg(unix)]
         {
             isonomic_client::unix_connector(self.socket.clone())
+        }
+        #[cfg(windows)]
+        {
+            isonomic_client::pipe_connector(locate::window_pipe(&self.root))
+        }
+    }
+
+    /// The socket or pipe the engine keeps for apps, where an older engine
+    /// takes the window's calls.
+    pub fn apps_connector(&self) -> Connector {
+        #[cfg(unix)]
+        {
+            isonomic_client::unix_connector(locate::engine_socket(&self.root, self.user_id))
         }
         #[cfg(windows)]
         {
@@ -292,6 +324,7 @@ impl EngineLink {
     pub fn start(config: LinkConfig, agent: Option<Arc<LoginAgent>>) -> Result<Self, LinkError> {
         let problems = Problems::default();
         let mut connector = config.engine_connector();
+        let apps = config.apps_connector();
         if let Some(path) = config.engine {
             let binary = EngineBinary {
                 path,
@@ -305,7 +338,13 @@ impl EngineLink {
                 Some(agent) => Arc::new(AgentFirst { agent, binary }),
                 None => Arc::new(binary),
             };
-            connector = launching_connector(connector, launcher, RELAUNCH_AFTER, problems.clone());
+            connector = launching_connector(
+                connector,
+                Some(apps),
+                launcher,
+                RELAUNCH_AFTER,
+                problems.clone(),
+            );
         }
         let mut link = Self::with_connector(connector, Options::new(config.client_name))?;
         link.problems = problems;
