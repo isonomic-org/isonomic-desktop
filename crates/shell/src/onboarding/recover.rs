@@ -7,9 +7,10 @@
 //! A card over "Get started". "Recover" stays off until a kit file is read
 //! and exactly 24 words are typed. Whatever the engine refuses is said as
 //! it says it, and nothing changes: the file and the words stay for another
-//! try. A restore spends the old kit. The engine's note then asks for the new
-//! one to be saved, which setup can't show, so the card says that under it
-//! (`NO_KIT_YET`); onboarding goes on as for a new account. The words are
+//! try. A restore spends the old kit, and this version has nowhere to save the
+//! new one: the card says so before it is pressed (`SPENDS`) and after
+//! (`NO_NEW_KIT`), in place of the engine's note, which asks for the new
+//! kit to be saved. Then onboarding goes on as for a new account. The words are
 //! never written anywhere; the field is cleared once they are taken back.
 
 use std::path::PathBuf;
@@ -53,7 +54,7 @@ pub enum Step {
     Reading,
     Restoring,
     /// Taken back, with the engine's note.
-    Restored(String),
+    Restored,
 }
 
 pub struct Recover {
@@ -223,8 +224,8 @@ impl Recover {
             let answer = asked.await;
             let _ = view.update_in(cx, |view, window, cx| {
                 match answer {
-                    Ok(restored) => {
-                        view.step = Step::Restored(restored.note);
+                    Ok(_) => {
+                        view.step = Step::Restored;
                         // The words are spent with the old kit: off the screen.
                         if let Some(field) = field {
                             field.update(cx, |field, cx| field.set_value("", window, cx));
@@ -257,9 +258,11 @@ impl Recover {
     }
 }
 
-/// Said under the engine's note once an ID is back: the note asks for the new
-/// kit to be saved, and there is nowhere in setup to do that.
-pub const NO_KIT_YET: &str = "Setup can\u{2019}t show the new kit yet. Until you save one, this Mac holds the only copy of your keys.";
+/// Said before a kit is used: it can't be undone.
+pub const SPENDS: &str = "A kit works once. This version can\u{2019}t make another, so afterwards this Mac holds the only copy of your keys.";
+
+/// Said once an ID is back.
+pub const NO_NEW_KIT: &str = "Your Isonomic ID is back on this Mac. The kit you used no longer works, and this version can\u{2019}t make another, so this Mac now holds the only copy of your keys.";
 
 impl Render for Recover {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -278,15 +281,9 @@ impl Render for Recover {
             .bg(cx.theme().background)
             .shadow_lg()
             .child(title);
-        if let Step::Restored(note) = &self.step {
+        if self.step == Step::Restored {
             return overlay(
-                card.child(div().id("recover-note").test_support().child(note.clone()))
-                    .child(
-                        div()
-                            .id("recover-no-kit-yet")
-                            .test_support()
-                            .child(Alert::info("no-kit-yet", NO_KIT_YET)),
-                    )
+                card.child(div().id("recover-note").test_support().child(NO_NEW_KIT))
                     .child(
                         h_flex().justify_end().child(
                             Button::new("recover-continue")
@@ -312,6 +309,12 @@ impl Render for Recover {
                     .text_sm()
                     .text_color(muted)
                     .child("Your recovery kit gives your Isonomic ID back on this computer."),
+            )
+            .child(
+                div()
+                    .id("recover-spends")
+                    .test_support()
+                    .child(Alert::info("spends", SPENDS)),
             )
             .child(
                 h_flex()

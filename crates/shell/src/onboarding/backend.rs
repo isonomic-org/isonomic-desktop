@@ -100,9 +100,17 @@ pub struct Sample {
     finished: Mutex<Option<Choices>>,
     connected: Mutex<Vec<Connection>>,
     accounts: Option<Arc<dyn AccountPort>>,
+    login: Option<bool>,
 }
 
 impl Sample {
+    /// Starting at login can be set, and is `on` now; without this it
+    /// can't be set.
+    pub fn with_login(mut self, on: bool) -> Self {
+        self.login = Some(on);
+        self
+    }
+
     /// Signing in answered by `accounts`; without this it is not offered.
     pub fn with_accounts(mut self, accounts: Arc<dyn AccountPort>) -> Self {
         self.accounts = Some(accounts);
@@ -179,7 +187,7 @@ impl Backend for Sample {
     }
 
     fn starts_at_login(&self) -> Option<bool> {
-        None
+        self.login
     }
 
     fn finish(&self, choices: Choices) -> Answer<()> {

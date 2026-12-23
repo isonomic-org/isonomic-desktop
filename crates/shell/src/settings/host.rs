@@ -6,8 +6,8 @@
 //! tabs until a tab is chosen again. Settings keeps its page while the
 //! window runs, so it opens where it was left.
 //!
-//! The window offers Settings only when it is told to (`offer_settings`):
-//! it stays behind its switch until the engine keeps settings itself.
+//! The window offers Settings once it is told what it is kept in
+//! (`offer_settings`), as the app does at every start.
 
 use std::rc::Rc;
 use std::sync::Arc;

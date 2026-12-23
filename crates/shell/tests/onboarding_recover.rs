@@ -10,7 +10,7 @@ extern crate ui as gpui;
 use std::sync::Arc;
 
 use shell::onboarding::backend::Sample;
-use shell::onboarding::recover::{Recover, Step, NO_KIT_YET};
+use shell::onboarding::recover::{Recover, Step, NO_NEW_KIT, SPENDS};
 use shell::onboarding::{self, Onboarding};
 use ui::test::TestWindowExt as _;
 use ui::{AnyWindowHandle, AppContext as _, Entity, TestAppContext};
@@ -136,6 +136,7 @@ fn a_refusal_is_said_and_changes_nothing(cx: &mut TestAppContext) {
     let card = run.card(cx);
     run.kit_file(cx, b"ISONOMIC RECOVERY KIT\n...");
     run.type_words(cx, &words(24));
+    assert!(run.shown(cx, "recover-spends"), "said before it is used");
     run.sample.refuse("restore_kit", REFUSED);
     run.click(cx, "recover-restore");
     assert_eq!(run.restores(), 1);
@@ -154,13 +155,13 @@ fn a_refusal_is_said_and_changes_nothing(cx: &mut TestAppContext) {
     assert_eq!(run.restores(), 2);
     assert!(matches!(
         card.read_with(cx, |c, _| c.step().clone()),
-        Step::Restored(_)
+        Step::Restored
     ));
     assert!(run.shown(cx, "recover-note"));
-    // The engine's note asks for the new kit to be saved; the card says that
-    // setup can't show it, and what that means.
-    assert!(run.shown(cx, "recover-no-kit-yet"));
-    assert!(NO_KIT_YET.contains("only copy of your keys"));
+    // Nothing asks for a new kit to be saved: there is nowhere to do it.
+    for says in [SPENDS, NO_NEW_KIT] {
+        assert!(says.contains("only copy of your keys") && !says.contains("save"));
+    }
     // The spent words are off the screen.
     assert!(card.read_with(cx, |c, cx| c.typed(cx)).is_err());
 }

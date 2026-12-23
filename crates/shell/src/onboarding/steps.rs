@@ -246,7 +246,7 @@ pub fn short(id: &str) -> String {
 /// here: nothing in the engine keeps either promise yet.
 pub const AT_LOGIN: (&str, &str) = (
     "Start Isonomic at login",
-    "Isonomic starts in the menu bar, with no window open.",
+    "Isonomic\u{2019}s services start when you sign in to this Mac, with no window open, so apps are ready.",
 );
 pub const AFTER: (&str, &str) = (
     "What happens when you finish",
