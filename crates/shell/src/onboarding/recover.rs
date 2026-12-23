@@ -7,10 +7,10 @@
 //! A card over "Get started". "Recover" stays off until a kit file is read
 //! and exactly 24 words are typed. Whatever the engine refuses is said as
 //! it says it, and nothing changes: the file and the words stay for another
-//! try. A restore spends the old kit, so after it onboarding goes on as for
-//! a new account, whose kit step shows the new kit's words to save. The
-//! words are never written anywhere; the field is cleared once they are
-//! taken back.
+//! try. A restore spends the old kit. The engine's note then asks for the new
+//! one to be saved, which setup can't show, so the card says that under it
+//! (`NO_KIT_YET`); onboarding goes on as for a new account. The words are
+//! never written anywhere; the field is cleared once they are taken back.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -257,6 +257,10 @@ impl Recover {
     }
 }
 
+/// Said under the engine's note once an ID is back: the note asks for the new
+/// kit to be saved, and there is nowhere in setup to do that.
+pub const NO_KIT_YET: &str = "Setup can\u{2019}t show the new kit yet. Until you save one, this Mac holds the only copy of your keys.";
+
 impl Render for Recover {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let field = self.field(window, cx);
@@ -277,6 +281,12 @@ impl Render for Recover {
         if let Step::Restored(note) = &self.step {
             return overlay(
                 card.child(div().id("recover-note").test_support().child(note.clone()))
+                    .child(
+                        div()
+                            .id("recover-no-kit-yet")
+                            .test_support()
+                            .child(Alert::info("no-kit-yet", NO_KIT_YET)),
+                    )
                     .child(
                         h_flex().justify_end().child(
                             Button::new("recover-continue")
@@ -387,7 +397,7 @@ fn overlay(card: impl IntoElement) -> impl IntoElement {
 impl super::Onboarding {
     /// Open "Recover your account" over "Get started". Back closes it; a
     /// restored ID goes on as a new account does, to the terms and the
-    /// steps after them, the kit step showing the new kit.
+    /// steps after them.
     pub(super) fn begin_recover(&mut self, cx: &mut Context<Self>) {
         if self.recovering.is_some() || self.terms.is_some() || self.wants_terms || !self.settled()
         {

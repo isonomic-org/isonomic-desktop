@@ -1,10 +1,11 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Onboarding over the engine: the Isonomic ID and its recovery kit
-//! through the shell's client, and the models and connections through
-//! the workspace's (`crate::workspace::engine`); the choices kept in the Capsule's settings; and "Start Isonomic at login"
-//! through the login agent, where this build has one.
+//! Onboarding over the engine: the Isonomic ID, and taking it back from a
+//! recovery kit, through the shell's client, and the models and connections
+//! through the workspace's (`crate::workspace::engine`); the choices kept in
+//! the Capsule's settings; and "Start Isonomic at login" through the login
+//! agent, where this build has one.
 //!
 //! A call waits for the engine to be connected: it is still starting
 //! while the first screens play. Whoever calls gives up after its own
@@ -20,8 +21,9 @@ use isonomic_proto::connections::{AddConnection, Connection};
 use isonomic_proto::identity::{KitRestore, RecoveryWords};
 use isonomic_proto::models::DownloadProgress;
 
-use super::backend::{kept, off_thread, Account, Answer, Backend, Catalog, Choices, Kit, Restored};
+use super::backend::{kept, off_thread, Account, Answer, Backend, Catalog, Choices, Restored};
 use crate::menubar::LoginToggle;
+use crate::settings::account_port::{self, AccountPort};
 use crate::workspace::engine::{connected, said, EngineWorkspace};
 use crate::workspace::Workspace;
 
@@ -36,6 +38,7 @@ pub struct EngineBackend {
     settings: Arc<dyn SettingsStore>,
     login: Option<Arc<dyn LoginToggle>>,
     set_up: Option<SetUp>,
+    accounts: Arc<dyn AccountPort>,
 }
 
 /// Keeps the Capsule set up, so the next launch opens the app.
@@ -53,6 +56,7 @@ impl EngineBackend {
             settings,
             login,
             set_up: None,
+            accounts: account_port::for_this_build(),
         }
     }
 
@@ -72,6 +76,10 @@ fn now() -> u64 {
 }
 
 impl Backend for EngineBackend {
+    fn accounts(&self) -> Arc<dyn AccountPort> {
+        Arc::clone(&self.accounts)
+    }
+
     fn accept_terms(&self) -> Answer<()> {
         let settings = Arc::clone(&self.settings);
         off_thread(move || {
@@ -90,27 +98,6 @@ impl Backend for EngineBackend {
                 id: identity.id,
                 created: identity.created,
             })
-        })
-    }
-
-    fn recovery_kit(&self) -> Answer<Kit> {
-        let client = self.client.clone();
-        Box::pin(async move {
-            connected(&client).await;
-            let kit = client.kit_export(true).await.map_err(said)?;
-            Ok(Kit {
-                id: kit.id,
-                words: kit.words,
-                document: kit.kit,
-            })
-        })
-    }
-
-    fn kit_saved(&self) -> Answer<()> {
-        let client = self.client.clone();
-        Box::pin(async move {
-            connected(&client).await;
-            client.kit_saved().await.map_err(said)
         })
     }
 

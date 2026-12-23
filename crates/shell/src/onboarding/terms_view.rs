@@ -7,8 +7,7 @@
 
 use ui::assets::IconName;
 use ui::component::button::{Button, ButtonVariants as _};
-use ui::component::Disableable as _;
-use ui::onboarding::passkey::at as fourth;
+use ui::onboarding::sign_in::at as fourth;
 use ui::onboarding::steps as buttons;
 use ui::onboarding::steps::at as later;
 use ui::onboarding::terms::{self as design, at, signs};
@@ -68,10 +67,10 @@ impl Onboarding {
         let fading = self.signing_at(t).map_or(1., |s| {
             1. - motion::progress(s, signs::CLIPBOARD_LEAVES, signs::DOTS_FADE)
         });
-        // And comes back once the seal has landed.
+        // And comes back once the ID card has landed.
         let fading = fading
-            + self.passkey_at(t).map_or(0., |p| {
-                motion::progress(p, fourth::LIGHT_SHOWS, fourth::LIGHT_FADE)
+            + self.sign_in_at(t).map_or(0., |p| {
+                motion::progress(p, fourth::DOTS_SHOW, fourth::DOTS_FADE)
             });
         // And fades and comes back as each later step's art changes.
         let fading = fading.min(1.) * self.dots_through_flow(t);
@@ -178,7 +177,6 @@ impl Onboarding {
             .label(label)
             .h(px(buttons::BUTTON))
             .px(px(buttons::BUTTON_PAD))
-            .disabled(forward && self.held_back())
             .on_click(cx.listener(move |view, _, _, cx| press(view, cx)));
         // A press here is a press, not the start of moving the window.
         held(if forward {
@@ -311,11 +309,11 @@ impl Onboarding {
 
     /// In front of the mark and the laptop: the stepper, the clipboard and
     /// the pen, and over them the content, which they come out from under;
-    /// then the fourth screen's seal and, over it, its panel.
+    /// then the fourth screen's ID card and, over it, its panel.
     pub(super) fn terms_front(&self, t: f32, cx: &mut Context<Self>) -> impl IntoElement {
-        let fourth = self.passkey_at(t);
-        // The seal is gone once the first later step's art has taken over.
-        let seal_shown = self
+        let fourth = self.sign_in_at(t);
+        // The card is gone once the first later step's art has taken over.
+        let card_shown = self
             .flow_at(t)
             .is_none_or(|(flow, f)| flow.step == 0 && flow.forward && f < later::LEAVE);
         div()
@@ -324,8 +322,8 @@ impl Onboarding {
             .child(self.stepper(t))
             .child(self.props_layer(t))
             .child(self.content(t, cx))
-            .children(fourth.filter(|_| seal_shown).map(|p| self.seal_layer(p)))
-            .children(fourth.map(|p| self.passkey_panel(p, cx)))
+            .children(fourth.filter(|_| card_shown).map(|p| self.card_layer(p)))
+            .children(fourth.map(|p| self.sign_in_panel(p, cx)))
             .child(self.flow_layer(t, cx))
     }
 }

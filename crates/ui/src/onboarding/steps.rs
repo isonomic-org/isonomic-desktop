@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Sizes, colours and timings shared by onboarding's later screens: the
-//! Face ID sheet, the steps from "Your account exists." to "Finish", and
-//! "Setting up your workspace". What they share with the third and fourth
-//! screens is in `terms` and `passkey`.
+//! steps from "Your Isonomic ID" to "Finish", and "Setting up your
+//! workspace". What they share with the third and fourth screens is in
+//! `terms` and `sign_in`.
 
-use isonomic_app::ui::{rgb, rgba, Hsla};
+use isonomic_app::ui::{rgb, Hsla};
 
 /// Each step's art sits about this line down the sidebar.
 pub const ART_X: f32 = 200.;
@@ -14,7 +14,7 @@ pub const ART_X: f32 = 200.;
 /// turns over.
 pub const EDGE_ON: f32 = 0.03;
 
-/// "Your account exists.": the card wallet in the middle and the ID card
+/// "Your Isonomic ID": the card wallet in the middle and the ID card
 /// lying over it, its top out past the wallet's mouth. Before they
 /// leave, the card turns over as it lifts clear of the mouth, then tucks
 /// in: where its corner is when it is clear, where it comes to rest in
@@ -47,8 +47,6 @@ pub const BUTTON_PAD: f32 = 16.;
 pub const ICON: f32 = 20.;
 pub const CONNECT: f32 = 34.;
 pub const CONNECT_PAD: f32 = 12.;
-/// The passkey's mark in its tile.
-pub const PASSKEY_ICON: f32 = 22.;
 /// What a field and a note lie on.
 pub fn field() -> Hsla {
     rgb(0xf9fafb).into()
@@ -80,29 +78,9 @@ pub fn good_ink() -> Hsla {
 pub fn wash() -> Hsla {
     rgb(0xf3f4f6).into()
 }
-/// What dims the window behind the Face ID sheet.
-pub fn dim() -> Hsla {
-    rgba(0x11182766).into()
-}
 
-/// The Face ID sheet: 360 wide, in the middle of the window.
-pub const SHEET: (f32, f32) = (360., 297.);
-/// Its padding above and to the sides, and below; the gap between its
-/// lines; its icon and its spinner; and its three sizes of text.
-pub const SHEET_PAD: (f32, f32) = (28., 22.);
-pub const SHEET_GAP: f32 = 14.;
-pub const SHEET_ICON: f32 = 44.;
-pub const SHEET_SPINNER: f32 = 32.;
-pub const SHEET_TITLE: (f32, f32) = (16., 22.);
-pub const SHEET_TEXT: (f32, f32) = (13., 19.);
-pub const SHEET_STATUS: (f32, f32) = (14., 20.);
-/// How dark the window behind it gets.
-pub const SHEET_DIM: f32 = 0.4;
-/// "Your account exists.": the gap between its cards, a row of what the
-/// address is for, the address box's padding around its button, and how
-/// wide its note and a setting's words run.
-pub const CARD_GAP: f32 = 22.;
-pub const ROOT_ROW_PAD: f32 = 8.5;
+/// "Your Isonomic ID": the address box's padding around its button, and
+/// how wide its note and a setting's words run.
 pub const ADDRESS_PAD: f32 = 5.;
 pub const NOTE_WIDE: f32 = 520.;
 pub const SETTING_WIDE: f32 = 420.;
@@ -116,7 +94,6 @@ pub const NOTE_TEXT: (f32, f32) = (12., 19.);
 pub const EMPTY_PAD: f32 = 48.;
 /// How strong the ring around the pill's mark is.
 pub const SETUP_RING: f32 = 0.5;
-pub const SHEET_CORNER: f32 = 12.;
 
 /// "Setting up your workspace": the laptop in the middle, 490 across and
 /// as far down as on every other screen, its name under it, and the pill
@@ -137,7 +114,7 @@ pub const SETUP_TURNS: f32 = 1.;
 /// The order of events on each step, in seconds from the press that
 /// brought it on. One thing at a time.
 pub mod at {
-    /// "Your account exists." comes on wallet first; the card follows it
+    /// "Your Isonomic ID" comes on wallet first; the card follows it
     /// out from under the panel this much later.
     pub const CARD_FOLLOWS: f32 = 0.45;
     /// On leaving it, the card first turns over as it lifts, tucks into
@@ -158,11 +135,6 @@ pub mod at {
     pub const DOTS_FADE: f32 = 0.3;
     /// Nothing but the dots moves after this.
     pub const END: f32 = ART_ARRIVES + FLIGHT + 0.1;
-
-    /// The Face ID sheet comes up, stays while the system would be asked,
-    /// and goes.
-    pub const SHEET_FADE: f32 = 0.25;
-    pub const ASKING: f32 = 1.8;
 
     /// "Setting up your workspace": everything clears, the laptop turns
     /// over on its way to the middle, its name and the pill come up, and onboarding hands

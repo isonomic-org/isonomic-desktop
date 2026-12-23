@@ -2,16 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Onboarding's calls on its backend, and what each answer changes: the
-//! terms kept as accepted, the recovery kit and its file, the models'
-//! list, and "Setting up your workspace", which keeps the choices and
-//! fetches the models switched on.
+//! terms kept as accepted, the models' list, and "Setting up your
+//! workspace", which keeps the choices and fetches the models switched on.
 //!
 //! No call blocks the foreground thread, and each gives up after
 //! [`WAIT`]: the engine may still be starting. What goes wrong is said
 //! under the step's buttons, in the engine's own words where it has them.
-//! The kit's words are never logged.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -46,8 +44,8 @@ pub(crate) fn write_kit_file(path: &Path, document: &str) -> std::io::Result<()>
 }
 
 /// How long a call waits on the engine.
-const WAIT: Duration = Duration::from_secs(30);
-const NO_ANSWER: &str =
+pub(super) const WAIT: Duration = Duration::from_secs(30);
+pub(super) const NO_ANSWER: &str =
     "Isonomic\u{2019}s engine hasn\u{2019}t answered. It may still be starting: try again in a moment.";
 /// What the kit's document is saved as, unless the person renames it.
 pub const KIT_FILE: &str = "Isonomic Recovery Kit.json";
@@ -84,14 +82,13 @@ impl Onboarding {
         self.trouble.as_ref().map(ToString::to_string)
     }
 
-    /// The person's ID, once made.
+    /// The address of the account signed in to, or this Mac's own ID, once
+    /// there is one.
     pub fn id(&self) -> Option<String> {
-        self.account.as_ref().map(|account| account.id.clone())
-    }
-
-    /// Where the kit's file was saved, once it was.
-    pub fn kit_file(&self) -> Option<&std::path::Path> {
-        self.kit_file.as_deref()
+        match &self.signed_in {
+            Some(account) => Some(account.address.clone()),
+            None => self.account.as_ref().map(|account| account.id.clone()),
+        }
     }
 
     /// What is said under "Setting up your workspace", if anything is.
@@ -141,82 +138,10 @@ impl Onboarding {
         });
     }
 
-    /// The recovery kit, when its step comes on.
-    pub fn fetch_kit(&mut self, cx: &mut Context<Self>) {
-        if self.recovery.is_some() || std::mem::replace(&mut self.kit_asked, true) {
-            return;
-        }
-        self.trouble = None;
-        self.ask(self.backend.recovery_kit(), cx, |view, kit, _| {
-            view.kit_asked = false;
-            match kit {
-                Ok(kit) => view.recovery = Some(kit),
-                Err(said) => view.troubled(said),
-            }
-        });
-    }
-
-    /// Word `place` of the kit, counted from one; nothing until it is here.
-    pub(super) fn word(&self, place: usize) -> String {
-        self.recovery
-            .as_ref()
-            .and_then(|kit| kit.words.reveal().get(place.wrapping_sub(1)))
-            .cloned()
-            .unwrap_or_default()
-    }
-
-    /// "Save kit file": ask where, then write the kit's document there.
-    pub fn save_kit(&mut self, cx: &mut Context<Self>) {
-        if self.recovery.is_none() {
-            return;
-        }
-        let documents = std::env::var_os("HOME")
-            .map(|home| PathBuf::from(home).join("Documents"))
-            .unwrap_or_default();
-        let asked = cx.prompt_for_new_path(&documents, Some(KIT_FILE));
-        cx.spawn(async move |view, cx| {
-            if let Ok(Ok(Some(path))) = asked.await {
-                let _ = view.update(cx, |view, cx| view.save_kit_to(path, cx));
-            }
-        })
-        .detach();
-    }
-
-    /// Write the kit's document to `path`. It never holds the words.
-    pub fn save_kit_to(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        let Some(kit) = &self.recovery else {
-            return;
-        };
-        let (document, to) = (kit.document.clone(), path.clone());
-        // Ahead of the frames being drawn there, which would keep it waiting.
-        let written =
-            cx.background_executor()
-                .spawn_with_priority(
-                    ui::Priority::High,
-                    async move { write_kit_file(&to, &document) },
-                );
-        cx.spawn(async move |view, cx| {
-            let written = written.await;
-            let _ = view.update(cx, |view, cx| {
-                match written {
-                    Ok(()) => {
-                        view.kit_file = Some(path);
-                        view.trouble = None;
-                    }
-                    Err(error) => view.troubled(format!(
-                        "The kit file couldn\u{2019}t be saved there ({error}). Choose another place."
-                    )),
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
     /// "Copy": the ID goes to the pasteboard.
     pub fn copy_id(&mut self, cx: &mut Context<Self>) {
-        if let Some(account) = &self.account {
-            cx.write_to_clipboard(ClipboardItem::new_string(account.id.clone()));
+        if let Some(id) = self.id() {
+            cx.write_to_clipboard(ClipboardItem::new_string(id));
             self.copied = true;
             cx.notify();
         }

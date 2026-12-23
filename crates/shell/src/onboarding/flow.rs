@@ -1,23 +1,21 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Onboarding's later steps, from "Continue with Face ID" to the
-//! handover: the Face ID sheet, the six steps from "Your account exists."
-//! to "Finish", and "Setting up your workspace".
+//! Onboarding's later steps, from "Sign in to Isonomic" to the handover:
+//! the steps from "Your Isonomic ID" to "Finish", and "Setting up your
+//! workspace".
 //!
 //! Every step comes on the same way: the last step's art turns over and
 //! leaves by the left edge, the next panel slides over the last from the
 //! right, and the step's art turns over as it comes out from under it.
 //! "Previous step" plays the same backward.
 //!
-//! "Continue with Face ID" makes the person's ID through the backend
-//! (`calls`), and each step after it shows or keeps what is real. No
-//! passkey is made and Face ID is not asked for: the sheet is drawn, and
-//! the keys are the engine's. Its times are on the third screen's clock.
+//! The fourth screen makes the person's ID or signs them in (`sign_in`),
+//! and each step after it shows or keeps what is real. Its times are on
+//! the third screen's clock.
 
 use std::time::Instant;
 
-use ui::onboarding::kit::at as kit_at;
 use ui::onboarding::steps::{self as design, at};
 use ui::{motion, AppContext as _, Context};
 
@@ -132,7 +130,7 @@ impl Onboarding {
             back: false,
             ..flow
         };
-        let left = self.span(flow) - (t - flow.started);
+        let left = Self::span(flow) - (t - flow.started);
         if left > 0. {
             Some((coming, left - Self::waits(coming)))
         } else {
@@ -151,20 +149,14 @@ impl Onboarding {
     }
 
     /// How long a step takes to come on, and so to be left backward: its
-    /// wait, its motion, what its art does after, and, for the confirmed
-    /// kit, its unlocking.
-    fn span(&self, flow: Flow) -> f32 {
+    /// wait, its motion, and what its art does after.
+    fn span(flow: Flow) -> f32 {
         let coming = Flow {
             forward: true,
             back: false,
             ..flow
         };
-        let unlocks = if self.unlocking && flow.step == steps::CONFIRM {
-            kit_at::CONFIRMED
-        } else {
-            0.
-        };
-        Self::waits(coming) + at::END + Self::lingers(coming) + unlocks
+        Self::waits(coming) + at::END + Self::lingers(coming)
     }
 
     /// Once a step has been left backward, the step before is where the
@@ -173,17 +165,15 @@ impl Onboarding {
         let (Some(flow), Some(t)) = (self.flow, self.terms_now()) else {
             return;
         };
-        if flow.back && t - flow.started >= self.span(flow) {
+        if flow.back && t - flow.started >= Self::span(flow) {
             self.flow = Self::before(flow, t);
-            self.unlocking = false;
-            self.wants_words = flow.step == steps::CONFIRM + 1 && !self.locked;
         }
     }
 
     /// How long a step waits before it comes on: the step after "Your
-    /// account exists." waits for the card to slip into the wallet.
+    /// Isonomic ID" waits for the card to slip into the wallet.
     fn waits(flow: Flow) -> f32 {
-        if flow.forward && flow.step == steps::KIT {
+        if flow.forward && flow.step == steps::CREATED + 1 {
             at::SLIP
         } else {
             0.
@@ -199,13 +189,10 @@ impl Onboarding {
     }
 
     /// How long a step's art takes to come to rest after the rest of the
-    /// step has: on "Your account exists." the card follows the wallet,
-    /// and on "Save your recovery kit" the holder opens.
+    /// step has: on "Your Isonomic ID" the card follows the wallet.
     fn lingers(flow: Flow) -> f32 {
         match flow.step {
             steps::CREATED => at::CARD_FOLLOWS,
-            // The holder opens after it has come.
-            steps::KIT => kit_at::OPENS + kit_at::OPEN - at::END,
             _ => 0.,
         }
     }
@@ -221,90 +208,16 @@ impl Onboarding {
         }
     }
 
-    /// "Continue with Face ID": the sheet comes up as the system's would,
-    /// and the first of the later steps follows.
-    pub fn continue_with_face_id(&mut self, cx: &mut Context<Self>) {
-        let (Some(_), Some(t), None, None) =
-            (self.passkey, self.terms_now(), self.asking, self.flow)
-        else {
-            return;
-        };
-        if self.rewinding().is_some() {
-            return;
-        }
-        self.asking = Some(t);
-        self.trouble = None;
-        cx.notify();
-        // The sheet stays up as long as the system's would, and until the
-        // ID is made.
-        self.ask(
-            self.backend.create_account(),
-            cx,
-            move |view, made, cx| match made {
-                Ok(account) => {
-                    view.account = Some(account);
-                    view.face_id_answered(t, cx);
-                }
-                Err(said) if view.asking == Some(t) => {
-                    view.asking = None;
-                    view.troubled(said);
-                }
-                Err(_) => {}
-            },
-        );
-        cx.spawn(async move |view, cx| {
-            cx.background_executor()
-                .timer(std::time::Duration::from_secs_f32(at::ASKING))
-                .await;
-            let _ = view.update(cx, |view, cx| view.face_id_answered(t, cx));
-        })
-        .detach();
-    }
-
-    /// The sheet asked at `t` goes, once it has been up its time and the
-    /// ID is here.
-    fn face_id_answered(&mut self, t: f32, cx: &mut Context<Self>) {
-        let shown = self
-            .terms_now()
-            .is_some_and(|now| now + 0.05 >= t + at::ASKING);
-        if self.asking == Some(t) && self.account.is_some() && shown {
-            self.answer_face_id(cx);
-        }
-    }
-
-    /// The sheet's "Cancel".
-    pub fn cancel_face_id(&mut self, cx: &mut Context<Self>) {
-        self.asking = None;
-        cx.notify();
-    }
-
-    fn answer_face_id(&mut self, cx: &mut Context<Self>) {
-        let Some(t) = self.terms_now() else {
-            return;
-        };
-        self.asking = None;
-        self.answered = Some(t);
+    /// Bring the first of the later steps on at `t`.
+    pub(super) fn start_flow(&mut self, t: f32, cx: &mut Context<Self>) {
         self.flow = Some(Flow {
             step: steps::CREATED,
             started: t,
             forward: true,
             back: false,
         });
+        self.trouble = None;
         self.load_models(cx);
-        cx.notify();
-    }
-
-    /// Is the step's forward button waiting on the person? On "Save your
-    /// recovery kit" it is, until the kit is here, its file is saved and
-    /// it is ticked as stored.
-    pub(super) fn held_back(&self) -> bool {
-        self.flow.is_some_and(|flow| flow.step == steps::KIT)
-            && !(self.stored && self.recovery.is_some() && self.kit_file.is_some())
-    }
-
-    /// Tick the kit as stored somewhere safe, or not.
-    pub fn store_kit(&mut self, stored: bool, cx: &mut Context<Self>) {
-        self.stored = stored;
         cx.notify();
     }
 
@@ -315,14 +228,6 @@ impl Onboarding {
             return;
         };
         if !self.settled_flow() {
-            return;
-        }
-        if self.held_back() {
-            return;
-        }
-        if flow.step == steps::CONFIRM && !self.locked {
-            // Not before its three words are typed back.
-            self.confirm_words(t, cx);
             return;
         }
         if flow.step + 1 < STEPS.len() {
@@ -403,32 +308,21 @@ impl Onboarding {
             forward: true,
             back: false,
         });
-        // Past "Confirm your recovery kit", the kit stays locked.
-        self.locked |= flow.step == steps::CONFIRM;
-        self.confirmed = None;
-        self.wants_words = flow.step + 1 == steps::CONFIRM;
         self.trouble = None;
-        match flow.step + 1 {
-            steps::KIT => self.fetch_kit(cx),
-            steps::MODELS => self.load_models(cx),
-            _ => {}
+        if flow.step + 1 == steps::MODELS {
+            self.load_models(cx);
         }
         cx.notify();
     }
 
     /// A step's "Previous step": its coming on plays backward, and the
-    /// step before is there when that ends. The locked kit is unlocked on
-    /// the way back out of "Confirm your recovery kit".
+    /// step before is there when that ends.
     pub fn back_step(&mut self, cx: &mut Context<Self>) {
         let (Some(flow), Some(t), None) = (self.flow, self.terms_now(), self.finishing) else {
             return;
         };
         if !self.settled_flow() {
             return;
-        }
-        if flow.step == steps::CONFIRM {
-            self.unlocking = std::mem::take(&mut self.locked);
-            self.unconfirm();
         }
         self.flow = Some(Flow {
             started: t,
@@ -448,22 +342,9 @@ impl Onboarding {
     /// Jump past whatever the later steps are waiting on or moving
     /// through, as a test wants it.
     pub fn skip_flow(&mut self, cx: &mut Context<Self>) {
-        if self.asking.is_some() {
-            self.answer_face_id(cx);
-        }
         if self.finishing.is_some() {
             self.hand_over(cx);
         }
-        // The confirmed kit is locked at once.
-        if let (Some(_), Some(t), Some(steps::CONFIRM)) = (
-            self.confirmed,
-            self.terms_now(),
-            self.flow.map(|flow| flow.step),
-        ) {
-            self.advance(t, cx);
-        }
-        // The sheet is gone at once, not faded.
-        self.answered = None;
         self.flow = match (self.flow, self.terms_now()) {
             (Some(flow), Some(t)) if flow.back => Self::before(flow, t),
             (Some(flow), _) => Some(Flow {
@@ -472,7 +353,6 @@ impl Onboarding {
             }),
             _ => None,
         };
-        self.unlocking = false;
         cx.notify();
     }
 

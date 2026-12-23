@@ -6,8 +6,7 @@
 //! a 3D model the sprite is that model drawn once: the pills of "Add
 //! integrations", the wallet and the ID card from above, the drives of
 //! "Local AI models" tilted as the design has them. Where it has none
-//! yet, it is a flat picture. The recovery kit's holder
-//! moves on its own, and is `kit`'s.
+//! yet, it is a flat picture.
 //!
 //! This is a first pass: a sprite turns over by being drawn narrower, not
 //! by its model being drawn again.
@@ -20,7 +19,7 @@ use ui::onboarding::terms::CLIPBOARD_ELEVATION as FROM_ABOVE;
 use ui::{Image, ImageFormat, ImageSource, RenderImage};
 
 use super::stage::{self, Display};
-use super::steps;
+use super::steps::{self, STEPS};
 
 /// The scale the models are drawn at: two pixels to a point is the most
 /// any of this machine's screens asks.
@@ -54,7 +53,7 @@ pub struct Sprite {
 
 /// Each step's sprites, back to front.
 pub struct Art {
-    pub steps: [Vec<Sprite>; 6],
+    pub steps: [Vec<Sprite>; STEPS.len()],
 }
 
 macro_rules! asset {
@@ -186,9 +185,7 @@ impl Art {
             steps: Default::default(),
         };
         art.steps[steps::CREATED] = wallet_and_card();
-        // The recovery kit's two steps share the holder, which `kit`
-        // draws. A flat picture, on a clear ground, at three
-        // pixels to a point:
+        // A flat picture, on a clear ground, at three pixels to a point:
         art.steps[steps::FINISH] = flat(asset!("menu-bar.png"), (60., 460., 304., 56.));
         // The drives, the middle one nearest; and the pills likewise.
         let [gemma, hugging_face, mistral, microsoft, qwen] = design::DRIVES;
@@ -227,9 +224,7 @@ mod tests {
     fn every_step_has_its_art() {
         let art = Art::load();
         for (step, sprites) in art.steps.iter().enumerate() {
-            // The recovery kit's holder is drawn by `kit`.
-            let kit = step == steps::KIT || step == steps::CONFIRM;
-            assert_eq!(sprites.is_empty(), kit, "{step}");
+            assert!(!sprites.is_empty(), "{step}");
         }
         assert_eq!(art.steps[steps::CREATED].len(), 3);
         assert!(art.steps[steps::CREATED][1].slips);

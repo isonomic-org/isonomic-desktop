@@ -117,6 +117,43 @@ pub enum WalletStatus {
     Done(String),
 }
 
+/// How a person signs in on our web page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SignInWith {
+    Wallet,
+    Email,
+}
+
+/// A page of ours to open in the browser, and what the engine calls the
+/// attempt it is for. The page returns nothing to the window: the engine
+/// knows when the person is done there.
+#[derive(Clone, PartialEq, Eq)]
+pub struct WebPage {
+    pub id: String,
+    pub url: String,
+}
+
+/// The address names the attempt, so it is never printed.
+impl std::fmt::Debug for WebPage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("WebPage(..)")
+    }
+}
+
+impl WebPage {
+    /// Only a secure web address is opened: never a file, a script or
+    /// another app's link.
+    pub fn is_secure(&self) -> bool {
+        self.url
+            .strip_prefix("https://")
+            .is_some_and(|rest| !rest.is_empty() && !rest.starts_with('/'))
+            && !self
+                .url
+                .chars()
+                .any(|c| c.is_whitespace() || c.is_control())
+    }
+}
+
 /// What Account's dialogs ask for. Every method answers "not available
 /// yet" unless an implementation says otherwise.
 pub trait AccountPort: Send + Sync {
@@ -151,6 +188,26 @@ pub trait AccountPort: Send + Sync {
     }
 
     // Provisional names, to be replaced by the engine's names.
+
+    /// Start signing in on our web page: the page to open.
+    fn web_sign_in_begin(&self, with: SignInWith) -> Answer<WebPage> {
+        let _ = with;
+        not_yet()
+    }
+
+    /// Wait until the person is done on the page of attempt `id`, however
+    /// long that takes: the account this computer is then signed in to, or
+    /// why it is not.
+    fn web_sign_in_finish(&self, id: String) -> Answer<AccountInfo> {
+        let _ = id;
+        not_yet()
+    }
+
+    /// Forget attempt `id`: finishing it in the browser later does nothing.
+    fn web_cancel(&self, id: String) -> Answer<()> {
+        let _ = id;
+        not_yet()
+    }
 
     /// Send a one-time code to `email`.
     fn email_begin(&self, email: String) -> Answer<()> {
@@ -233,6 +290,27 @@ pub fn for_this_build() -> Arc<dyn AccountPort> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_secure_page_is_opened_and_none_is_printed() {
+        let page = |url: &str| WebPage {
+            id: "a-1".into(),
+            url: url.into(),
+        };
+        assert!(page("https://sign-in.example/a-1").is_secure());
+        for other in [
+            "",
+            "https://",
+            "https:///etc",
+            "http://sign-in.example",
+            "file:///etc/hosts",
+            "isonomic://chat",
+            "https://sign-in.example/a b",
+        ] {
+            assert!(!page(other).is_secure(), "{other}");
+        }
+        assert!(!format!("{:?}", page("https://sign-in.example/a-1")).contains("a-1"));
+    }
 
     #[test]
     fn nothing_is_offered_without_the_calls() {

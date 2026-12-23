@@ -104,44 +104,34 @@ fn a_button_says_what_was_chosen(cx: &mut TestAppContext) {
     click(cx, "onboarding-decline");
     assert!(view.read_with(cx, |view, _| view.terms_now().is_some()));
     view.update(cx, |view, cx| view.skip_signing(cx));
-    view.update(cx, |view, cx| view.skip_passkey(cx));
+    view.update(cx, |view, cx| view.skip_sign_in(cx));
     cx.run_until_parked();
-    assert!(shown(cx, window, "onboarding-passkey"));
+    assert!(shown(cx, window, "onboarding-sign-in"));
     assert!(chosen.borrow().is_empty());
 
     // "Previous step" goes back to the terms, which can be accepted again.
     click(cx, "onboarding-previous");
     view.update(cx, |view, cx| view.skip_rewind(cx));
-    assert!(!shown(cx, window, "onboarding-passkey"));
+    assert!(!shown(cx, window, "onboarding-sign-in"));
     click(cx, "onboarding-accept");
     view.update(cx, |view, cx| view.skip_signing(cx));
-    view.update(cx, |view, cx| view.skip_passkey(cx));
+    view.update(cx, |view, cx| view.skip_sign_in(cx));
     cx.run_until_parked();
 
-    // "Continue with Face ID" brings up the sheet, then the later steps,
-    // each over the last; the account is chosen after the last, once.
-    // "Cancel" on the sheet goes back to the screen, and it can be asked
-    // for again.
-    click(cx, "onboarding-face-id");
-    assert!(shown(cx, window, "onboarding-face-id-sheet"));
-    click(cx, "onboarding-cancel");
-    assert!(!shown(cx, window, "onboarding-face-id-sheet"));
-    assert!(shown(cx, window, "onboarding-passkey"));
-    click(cx, "onboarding-face-id");
-    assert!(shown(cx, window, "onboarding-face-id-sheet"));
+    // "Stay local" brings on the later steps, each over the last; the
+    // account is chosen after the last, once.
+    click(cx, "onboarding-local");
     view.update(cx, |view, cx| view.skip_flow(cx));
     cx.run_until_parked();
     for step in [
         "onboarding-created",
-        "onboarding-kit",
-        "onboarding-confirm",
         "onboarding-models",
         "onboarding-links",
         "onboarding-finish",
     ] {
         assert!(shown(cx, window, step), "{step}");
         assert!(chosen.borrow().is_empty());
-        if step == "onboarding-kit" {
+        if step == "onboarding-models" {
             // "Previous step" goes back, and the step comes on again.
             click(cx, "onboarding-back");
             view.update(cx, |view, cx| view.skip_flow(cx));
@@ -149,49 +139,6 @@ fn a_button_says_what_was_chosen(cx: &mut TestAppContext) {
             click(cx, "onboarding-next");
             view.update(cx, |view, cx| view.skip_flow(cx));
             assert!(shown(cx, window, step));
-        }
-        if step == "onboarding-kit" {
-            // Not past it while the kit isn't ticked as stored.
-            view.update(cx, |view, cx| view.store_kit(false, cx));
-            click(cx, "onboarding-next");
-            view.update(cx, |view, cx| view.skip_flow(cx));
-            assert!(shown(cx, window, step) && !shown(cx, window, "onboarding-confirm"));
-            view.update(cx, |view, cx| view.store_kit(true, cx));
-            // Nor until its file is saved: the words alone restore nothing.
-            click(cx, "onboarding-next");
-            view.update(cx, |view, cx| view.skip_flow(cx));
-            assert!(shown(cx, window, step) && !shown(cx, window, "onboarding-confirm"));
-            let file =
-                std::env::temp_dir().join(format!("onboarding-kit-{}.json", std::process::id()));
-            view.update(cx, |view, cx| view.save_kit_to(file.clone(), cx));
-            cx.run_until_parked();
-            let saved = std::fs::read_to_string(&file).expect("the kit file");
-            let _ = std::fs::remove_file(&file);
-            assert!(saved.contains(onboarding::backend::SAMPLE_ID) && !saved.contains("hollow"));
-        }
-        if step == "onboarding-confirm" {
-            // Not past it until the kit's three words are typed back.
-            click(cx, "onboarding-next");
-            view.update(cx, |view, cx| view.skip_flow(cx));
-            assert!(shown(cx, window, step));
-            // Each is typed in its own input: a press on it, then the word.
-            // Capital letters and the spaces around a word don't matter; a
-            // wrong word does, until it is put right.
-            for (index, word) in [" Hollow", "RIBBON ", "sketches"].into_iter().enumerate() {
-                cx.update_window(window, |_, window, cx| {
-                    window.render_frame(cx);
-                    window.click(("onboarding-word", index), cx);
-                })
-                .unwrap();
-                cx.run_until_parked();
-                cx.simulate_input(window, word);
-                cx.run_until_parked();
-            }
-            click(cx, "onboarding-next");
-            view.update(cx, |view, cx| view.skip_flow(cx));
-            assert!(shown(cx, window, step) && !shown(cx, window, "onboarding-models"));
-            cx.simulate_keystrokes(window, "backspace backspace");
-            cx.run_until_parked();
         }
         click(cx, "onboarding-next");
         view.update(cx, |view, cx| view.skip_flow(cx));

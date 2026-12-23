@@ -17,7 +17,7 @@ use ui::component::link::Link;
 use ui::component::switch::Switch;
 use ui::component::tab::{Tab, TabBar};
 use ui::component::{Disableable as _, Sizable as _, Size};
-use ui::onboarding::passkey::{self as fourth};
+use ui::onboarding::sign_in::{self as fourth};
 use ui::onboarding::steps::{self as design};
 use ui::onboarding::terms::{self as shared};
 use ui::onboarding::OnboardingText as _;
@@ -72,7 +72,7 @@ impl Onboarding {
                 .min_w_0()
                 .px_4()
                 .text_center()
-                .text_color(ui::onboarding::kit::wrong())
+                .text_color(fourth::wrong())
                 .child(said),
         )
     }
@@ -211,7 +211,7 @@ impl Onboarding {
         let Some(catalog) = &self.catalog else {
             return match &self.catalog_trouble {
                 Some(said) => instead(said.clone())
-                    .text_color(ui::onboarding::kit::wrong())
+                    .text_color(fourth::wrong())
                     .child(held(
                         outlined("onboarding-models-again", "Try again", None)
                             .on_click(cx.listener(|view, _, _, cx| view.load_models(cx))),

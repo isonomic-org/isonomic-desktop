@@ -18,7 +18,7 @@ use ui::{
     IntoElement, MouseButton, ParentElement as _, Render, Styled as _, TestSupportExt as _, Window,
 };
 
-use super::{kit_run, laptop, terms, Chosen, Onboarding};
+use super::{laptop, terms, Chosen, Onboarding};
 
 /// How far below its place something starts so that it is under the
 /// window's bottom edge.
@@ -147,33 +147,6 @@ impl Render for Onboarding {
             self.fields = Some(self.make_fields(window, cx));
         }
         self.land();
-        self.draw_kit(cx);
-        if self.words.is_none() {
-            self.words = Some([0, 1, 2].map(|index| {
-                let word = cx.new(|cx| InputState::new(window, cx).validate(kit_run::fits));
-                cx.subscribe_in(
-                    &word,
-                    window,
-                    move |view, word, event: &InputEvent, _, cx| {
-                        view.word_event(index, word.read(cx).value(), event, cx)
-                    },
-                )
-                .detach();
-                word
-            }));
-        }
-        if let Some(words) = &self.words {
-            if std::mem::take(&mut self.words_stale) {
-                for (word, typed) in words.iter().zip(&self.typed) {
-                    if word.read(cx).value() != typed.as_str() {
-                        word.update(cx, |word, cx| word.set_value(typed.clone(), window, cx));
-                    }
-                }
-            }
-            if std::mem::take(&mut self.wants_words) {
-                words[self.typing].update(cx, |word, cx| word.focus(window, cx));
-            }
-        }
         let now = self.now();
         let third_now = self.terms_now();
         // The third screen's dotted line never stops pulsing.

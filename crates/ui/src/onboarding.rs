@@ -78,8 +78,6 @@ pub fn button_glow() -> Vec<BoxShadow> {
     ]
 }
 
-pub mod kit;
-
 /// Onboarding's text, sized by its own pairs above: a size and a line
 /// height in points. Until the kit has roles for headings, steps and leads
 /// (isonomic-org/isonomic-ui-kit#542), onboarding sizes its text only
@@ -98,8 +96,8 @@ pub trait OnboardingText: Styled + Sized {
 
 impl<T: Styled> OnboardingText for T {}
 
-pub mod passkey;
 pub mod recover;
+pub mod sign_in;
 pub mod steps;
 pub mod terms;
 
