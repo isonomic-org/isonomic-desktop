@@ -195,6 +195,7 @@ stories:
 - id: dictionary.word-0.remove
   title: 'Dictionary, settings.dictionary.word-0.remove: what it does on hover and press'
   covers: {'settings.dictionary.word-{word}.remove': [rest, hover, pressed]}
+  tags: [smoke]
   steps:
   - open: settings/dictionary
   - expect: {role: {target: settings.dictionary.word-0.remove, is: Button}, named: settings.dictionary.word-0.remove, enabled: settings.dictionary.word-0.remove}

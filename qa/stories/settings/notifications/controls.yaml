@@ -66,6 +66,7 @@ stories:
 - id: notifications.downloads
   title: 'Notifications, settings.notifications.downloads: toggle'
   covers: {settings.notifications.downloads: [rest, pressed, focused, 'on', 'off']}
+  tags: [smoke]
   steps:
   - open: settings/notifications
   - expect: {'on': {role: Switch, name: Downloads finished or failed}}

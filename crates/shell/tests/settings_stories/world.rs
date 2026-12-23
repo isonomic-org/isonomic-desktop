@@ -6,8 +6,7 @@
 //! Everything a story does to it goes through the automation port, the way
 //! a test of the running app does it.
 
-use std::rc::Rc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::AtomicUsize;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -18,11 +17,8 @@ use serde_json::{json, Value};
 use shell::logs::LogSource;
 use shell::menubar::LoginToggle;
 use shell::settings::account_port::{AccountPort, Unavailable};
-use shell::settings::data_privacy::{InstalledApp, Shortcut};
 use shell::settings::engine::SettingsEngine;
-use shell::settings::pages::about::AboutInputs;
 use shell::settings::{model, nav, Settings};
-use shell::updates::{UpdateStage, UpdateStatus};
 use shell::Shell;
 use ui::automation::Port;
 use ui::{
@@ -31,9 +27,11 @@ use ui::{
 };
 
 use crate::engine::Engine;
+use crate::given::text;
 use crate::host::Host;
+use crate::in_app::Real;
 use crate::stand_ins::{Account, Login, Store};
-use crate::tree::Tree;
+use crate::tree::{Target, Tree};
 
 /// Tall enough that a whole page is drawn without scrolling, unless a
 /// story sets a size of its own.
@@ -44,7 +42,9 @@ const FRAME: Duration = Duration::from_millis(50);
 
 pub struct World {
     pub host: Host,
-    cx: AsyncApp,
+    /// The app, when the story runs in it and not in a window opened here.
+    pub real: Option<Real>,
+    cx: Option<AsyncApp>,
     pub engine: Option<Arc<Engine>>,
     pub account: Option<Arc<Account>>,
     pub store: Arc<Store>,
@@ -53,7 +53,7 @@ pub struct World {
     /// How often something the window hands Settings was pressed.
     pub pressed: Arc<AtomicUsize>,
     pub relaunched: Arc<AtomicUsize>,
-    fixture: Value,
+    pub fixture: Value,
     open: Option<Open>,
 }
 
@@ -68,18 +68,8 @@ enum View {
     Window(Entity<Shell>),
 }
 
-fn strings(value: &Value) -> Vec<String> {
-    let list = value.as_array().into_iter().flatten();
-    list.filter_map(|one| one.as_str().map(str::to_string))
-        .collect()
-}
-
-fn text(value: &Value) -> String {
-    value.as_str().unwrap_or_default().to_string()
-}
-
 impl World {
-    pub fn new(fixture: Value) -> Result<Self, String> {
+    pub fn new(fixture: Value, in_the_app: bool) -> Result<Self, String> {
         let engine = match &fixture["engine"] {
             Value::Null => None,
             has => Some(Engine::new(has.clone())?),
@@ -106,10 +96,16 @@ impl World {
         for (name, content) in fixture["files"].as_object().into_iter().flatten() {
             std::fs::write(capsule.path().join(name), text(content)).map_err(|e| e.to_string())?;
         }
-        let mut host = Host::new(fixture["system"] == true);
+        let real = in_the_app.then(|| Real::new(&fixture["store"]));
+        let real = real.transpose()?;
+        let mut host = match &real {
+            Some(_) => Host::in_the_app(),
+            None => Host::new(fixture["system"] == true),
+        };
         Ok(Self {
             cx: host.app(),
             host,
+            real,
             engine,
             account,
             store: Store::holding(&fixture["store"]),
@@ -122,50 +118,11 @@ impl World {
         })
     }
 
-    fn apps(&self) -> Vec<InstalledApp> {
-        let list = self.fixture["apps"].as_array().into_iter().flatten();
-        list.map(|app| InstalledApp {
-            id: text(&app["id"]),
-            name: text(&app["name"]),
-            version: text(&app["version"]),
-            kits: strings(&app["kits"]),
-        })
-        .collect()
-    }
-
-    fn shortcuts(&self) -> Vec<Shortcut> {
-        let list = self.fixture["shortcuts"].as_object().into_iter().flatten();
-        list.map(|(name, keys)| Shortcut {
-            name: name.clone(),
-            keys: text(keys),
-        })
-        .collect()
-    }
-
-    fn about(&self) -> AboutInputs {
-        let has = &self.fixture["updates"];
-        let stage = match has["stage"].as_str() {
-            Some("available") => UpdateStage::Available,
-            Some("ready") => UpdateStage::Ready,
-            Some("relaunching") => UpdateStage::Relaunching,
-            _ => UpdateStage::None,
-        };
-        let (pressed, relaunched) = (Arc::clone(&self.pressed), Arc::clone(&self.relaunched));
-        AboutInputs {
-            updates_on: has.is_object(),
-            status: UpdateStatus {
-                stage,
-                version: text(&has["version"]),
-                problem: has["problem"].as_str().map(str::to_string),
-                ..UpdateStatus::default()
-            },
-            relaunch: Some(Rc::new(move |_, _| {
-                relaunched.fetch_add(1, Ordering::Relaxed);
-            })),
-            acknowledgements: Some(Rc::new(move |_, _| {
-                pressed.fetch_add(1, Ordering::Relaxed);
-            })),
-        }
+    /// The context of the window opened here.
+    fn here(&self) -> Result<AsyncApp, String> {
+        self.cx
+            .clone()
+            .ok_or_else(|| "the window is the app's own".into())
     }
 
     /// Open the window, if it is not open yet.
@@ -214,7 +171,7 @@ impl World {
         let capsule = self.capsule.path().to_path_buf();
         let failures = self.store.failures();
         let (window, view) = self
-            .cx
+            .here()?
             .update(|cx| {
                 ui::init(cx);
                 ui::open_window(Self::options(), cx, |_, cx| {
@@ -249,7 +206,7 @@ impl World {
         let failures = self.store.failures();
         let capsule = self.capsule.path().to_path_buf();
         let (window, shell) = self
-            .cx
+            .here()?
             .update(|cx| {
                 ui::init(cx);
                 ui::open_window(Self::options(), cx, |_, cx| {
@@ -282,9 +239,12 @@ impl World {
 
     /// Close the window and open it again over what was kept.
     pub fn restart(&mut self) -> Result<(), String> {
+        if let Some(real) = &mut self.real {
+            return real.restart();
+        }
         if let Some(open) = self.open.take() {
             let closed = self
-                .cx
+                .here()?
                 .update_window(open.window, |_, window, _| window.remove_window());
             closed.map_err(|e| e.to_string())?;
             self.settle();
@@ -298,7 +258,7 @@ impl World {
             View::Settings(view) => Ok(view.clone()),
             View::Window(shell) => {
                 let shell = shell.clone();
-                let found = shell.read_with(&self.cx, |shell, _| shell.settings().cloned());
+                let found = shell.read_with(&self.here()?, |shell, _| shell.settings().cloned());
                 found.ok_or_else(|| "Settings is not on show".to_string())
             }
         }
@@ -307,6 +267,9 @@ impl World {
     /// Go to `route`: `settings/<page>`, with a tab or a sub-page after it.
     /// `of` names the connection or app a sub-page is about.
     pub fn go(&mut self, route: &str, of: Option<&str>) -> Result<(), String> {
+        if let Some(real) = &mut self.real {
+            return real.go(route);
+        }
         let mut parts = route.split('/');
         if parts.next() != Some("settings") {
             return Err(format!("no route {route:?}"));
@@ -321,7 +284,7 @@ impl World {
         }) = &self.open
         {
             let (window, shell) = (*window, shell.clone());
-            self.cx
+            self.here()?
                 .update_window(window, |_, window, cx| {
                     shell.update(cx, |shell, cx| {
                         // The app starts with the focus on the rail.
@@ -333,7 +296,7 @@ impl World {
             self.settle();
         }
         let view = self.view()?;
-        if !view.update(&mut self.cx, |view, cx| view.open(&page, cx)) {
+        if !view.update(&mut self.here()?, |view, cx| view.open(&page, cx)) {
             return Err(format!("Settings has no page {page:?}"));
         }
         self.settle();
@@ -346,7 +309,7 @@ impl World {
             .iter()
             .position(|tab| shell::settings::pages::slug(tab) == more);
         if let Some(tab) = tab {
-            view.update(&mut self.cx, |view, cx| {
+            view.update(&mut self.here()?, |view, cx| {
                 let selection = view.selection().clone();
                 selection.update(cx, |selection, cx| selection.select_tab(place, tab, cx))
             });
@@ -356,7 +319,7 @@ impl World {
         // A sub-page opens over its page, once that is drawn.
         self.tree()?;
         let of = of.map(str::to_string);
-        view.update(&mut self.cx, |view, cx| {
+        view.update(&mut self.here()?, |view, cx| {
             match (page.as_str(), more.as_str(), of) {
                 ("connectors", "connection", Some(id)) => view.open_connection(id, cx),
                 ("privacy", "app", Some(id)) => view.open_app_permissions(id, cx),
@@ -386,8 +349,11 @@ impl World {
 
     /// One call to the automation port, by its own names.
     pub fn call(&mut self, request: Value) -> Result<Value, String> {
+        if let Some(real) = &mut self.real {
+            return real.call(&request);
+        }
         self.opened()?;
-        let mut cx = self.cx.clone();
+        let mut cx = self.here()?;
         let open = self.open.as_mut().ok_or("no window")?;
         let answer = open
             .port
@@ -411,8 +377,11 @@ impl World {
     /// key changed has reached the settings behind a field, which then
     /// puts the old text back; a person's keys never meet that.
     pub fn press(&mut self, keys: &[&str]) -> Result<(), String> {
+        if let Some(real) = &mut self.real {
+            return real.press(keys);
+        }
         for key in keys {
-            let os = self.cx.update(|cx| cx.platform_info().os);
+            let os = self.here()?.update(|cx| cx.platform_info().os);
             // The stories name the Mac's command key; elsewhere it is control.
             let key = key.replace("cmd-", "secondary-");
             let pressed = Keystroke::parse_with_os(&key, os).map_err(|e| e.to_string())?;
@@ -423,6 +392,9 @@ impl World {
 
     /// Type `text`, a character at a time.
     pub fn write(&mut self, text: &str) -> Result<(), String> {
+        if let Some(real) = &mut self.real {
+            return real.write(text);
+        }
         for c in text.chars() {
             if c == '\n' {
                 self.press(&["enter"])?;
@@ -442,7 +414,7 @@ impl World {
         let up = KeyUpEvent {
             keystroke: key.clone(),
         };
-        let down = self.cx.update_window(window, |_, window, cx| {
+        let down = self.here()?.update_window(window, |_, window, cx| {
             // Enter and Tab bring no text.
             if matches!(key.key.as_str(), "enter" | "tab") {
                 let down = KeyDownEvent {
@@ -457,7 +429,7 @@ impl World {
         });
         down.map_err(|e| e.to_string())?;
         // A button acts on the way up; the key may have closed the window.
-        let _ = self.cx.update_window(window, |_, window, cx| {
+        let _ = self.here()?.update_window(window, |_, window, cx| {
             window.dispatch_event(PlatformInput::KeyUp(up), cx);
         });
         self.settle();
@@ -466,9 +438,21 @@ impl World {
 
     /// What the window shows now.
     pub fn tree(&mut self) -> Result<Tree, String> {
+        if let Some(real) = &mut self.real {
+            return real.tree();
+        }
         let answer = self.call(json!({"call": "tree", "texts": true}))?;
         let window = self.opened()?.window;
         Ok(Tree::new(&answer, self.host.painted(window)?))
+    }
+
+    /// What the window shows once `target` is brought into view, where the
+    /// window is not tall enough to draw all of a page.
+    pub fn tree_with(&mut self, target: &Target) -> Result<Tree, String> {
+        if let Some(real) = &mut self.real {
+            real.seek(target)?;
+        }
+        self.tree()
     }
 
     /// All that the window draws now, in words.
@@ -517,9 +501,9 @@ impl World {
     }
 
     /// The text on the clipboard.
-    pub fn clipboard(&mut self) -> String {
-        let held = self.cx.update(|cx| cx.read_from_clipboard());
-        held.and_then(|item| item.text()).unwrap_or_default()
+    pub fn clipboard(&mut self) -> Result<String, String> {
+        let held = self.here()?.update(|cx| cx.read_from_clipboard());
+        Ok(held.and_then(|item| item.text()).unwrap_or_default())
     }
 
     /// Every call that was made, one a line.
@@ -536,7 +520,7 @@ impl World {
     /// The page on show and its tab, as a route writes them.
     pub fn route(&mut self) -> Result<String, String> {
         let view = self.view()?;
-        Ok(view.read_with(&self.cx, |view, cx| {
+        Ok(view.read_with(&self.here()?, |view, cx| {
             let page = view.page(cx);
             if let Some(sub) = view.selection().read(cx).sub_pages().last() {
                 return format!("settings/{sub}");

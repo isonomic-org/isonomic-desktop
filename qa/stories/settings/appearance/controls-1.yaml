@@ -19,6 +19,7 @@ stories:
 - id: appearance.mode
   title: 'Appearance, settings.appearance.mode: what it does on press and arrow keys; kept when the window opens again'
   covers: {settings.appearance.mode: [rest, focused, each-value]}
+  tags: [smoke]
   steps:
   - open: settings/appearance
   - act: {click: {role: Tab, name: Dark}}
@@ -130,6 +131,9 @@ stories:
 - id: appearance.reduce-motion
   title: 'Appearance, settings.appearance.reduce-motion: what it does on press and Space; kept when the window opens again'
   covers: {settings.appearance.reduce-motion: [rest, pressed, focused, 'on', 'off']}
+  tags: [smoke]
+  # Unset, it follows the system, and a test Mac's may be on.
+  given: {store: {appearance.reduce_motion: false}}
   steps:
   - open: settings/appearance
   - expect: {'off': {role: Switch, name: Reduce motion}}

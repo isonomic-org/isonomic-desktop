@@ -19,6 +19,14 @@ struct Running(#[allow(dead_code)] ui::automation::Automation);
 #[cfg(feature = "check-build")]
 impl ui::Global for Running {}
 
+/// Whether a test drives this app.
+pub fn asked() -> bool {
+    #[cfg(feature = "check-build")]
+    return ui::automation::AutomationOptions::from_env().is_some();
+    #[cfg(not(feature = "check-build"))]
+    false
+}
+
 /// Answer calls about `window`, when a test asks for it.
 #[cfg(feature = "check-build")]
 pub fn start(window: AnyWindowHandle, cx: &mut App) {

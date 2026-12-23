@@ -227,6 +227,12 @@ impl Tree {
             .join(" ")
     }
 
+    /// The one control of `target`, or the first node of it when it is none.
+    pub fn control_or_node(&self, target: &Target) -> Result<&Node, String> {
+        self.control(target)
+            .or_else(|why| self.nodes(target).first().copied().ok_or(why))
+    }
+
     /// The one node of `target` that is worked: the node itself when it is
     /// a control, else the one control inside it.
     pub fn control(&self, target: &Target) -> Result<&Node, String> {
