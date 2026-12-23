@@ -21,7 +21,7 @@ use serde_json::{json, Value};
 use ui::base::h_flex;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::tab::{Tab as StripTab, TabBar};
-use ui::component::{Icon, Sizable as _};
+use ui::component::{Icon, Sizable as _, WindowExt as _};
 use ui::{
     div, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _,
     SharedString, Styled as _, TestSupportExt as _, Window,
@@ -166,6 +166,12 @@ impl Shell {
         };
         let index = self.open.remove(at);
         self.save_tabs();
+        // Before the next tab is shown: an app on its way out must not
+        // count towards the cap on loaded apps, or another would go too.
+        self.recent.retain(|&i| i != index);
+        if let Some(app) = &self.tabs[index].app {
+            app.update(cx, |app, cx| app.close(cx));
+        }
         if index == self.selected {
             let next = self.open[at.min(self.open.len() - 1)];
             // Settings, where it is on show, stays there.
@@ -175,17 +181,13 @@ impl Shell {
                 self.tabs[next].focus.focus(window, cx);
             }
         }
-        self.recent.retain(|&i| i != index);
-        if let Some(app) = &self.tabs[index].app {
-            app.update(cx, |app, cx| app.close(cx));
-        }
         cx.notify();
         true
     }
 
     /// Close the tab on screen; Home and Settings stay.
     pub fn close_shown_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.tabs_on_show() && !self.settings.shown {
+        if self.tabs_on_show(window, cx) && !self.settings.shown {
             let id = self.tabs[self.selected].id.clone();
             self.close_tab(&id, window, cx);
         }
@@ -195,7 +197,7 @@ impl Shell {
     /// going round at the ends.
     pub fn step_tab(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
         let at = self.open.iter().position(|&i| i == self.selected);
-        let Some(at) = at.filter(|_| self.tabs_on_show()) else {
+        let Some(at) = at.filter(|_| self.tabs_on_show(window, cx)) else {
             return;
         };
         let count = self.open.len();
@@ -203,9 +205,17 @@ impl Shell {
         self.select(self.open[next], window, cx);
     }
 
-    /// First run stands in for the tabs while it shows.
-    fn tabs_on_show(&self) -> bool {
-        self.first_run.is_none()
+    /// Whether the keys reach the tabs: first run and a model install stand
+    /// in for them, and a dialog is answered first.
+    fn tabs_on_show(&self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        self.first_run.is_none() && self.install.is_none() && !window.has_active_dialog(cx)
+    }
+
+    /// Bring the tab at `index` into view on a strip too long for the window.
+    pub(crate) fn reveal(&self, index: usize) {
+        if let Some(at) = self.open.iter().position(|&i| i == index) {
+            self.strip_scroll.scroll_to_item(at);
+        }
     }
 
     /// The strip of open tabs.

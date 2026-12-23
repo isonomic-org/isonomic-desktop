@@ -456,6 +456,7 @@ impl Shell {
             return;
         }
         self.note_open(index);
+        self.reveal(index);
         self.selected = index;
         if let Some(tell) = &self.on_tab {
             tell(&self.tabs[index].id);

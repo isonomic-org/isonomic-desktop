@@ -14,6 +14,8 @@ mod parts;
 mod problems;
 mod self_check;
 mod setup;
+#[cfg(test)]
+mod tab_keys_tests;
 mod updates;
 mod window_settings;
 mod window_size;

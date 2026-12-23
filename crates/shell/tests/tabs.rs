@@ -93,11 +93,13 @@ probe!(Chatty, "com.isonomic.chat", {
 });
 probe!(Docs, "com.isonomic.docs", {});
 probe!(Extra, "com.isonomic.test-extra", {});
+probe!(Voice, "com.isonomic.voice", {});
 
 const CHAT: &str = "com.isonomic.chat";
 const AGENT: &str = "com.isonomic.agent";
 const DOCS: &str = "com.isonomic.docs";
 const VOICE: &str = "com.isonomic.voice";
+const EXTRA: &str = "com.isonomic.test-extra";
 
 struct Harness {
     window: AnyWindowHandle,
@@ -378,7 +380,7 @@ fn a_link_from_one_app_opens_in_the_others_tab(cx: &mut TestAppContext) {
         })
         .unwrap()
     };
-    h.rail(cx, "com.isonomic.test-extra");
+    h.rail(cx, EXTRA);
     assert!(follow(cx, "isonomic://docs/page-7"));
     assert_eq!(h.selected(cx), DOCS);
     h.built(cx, DOCS);
@@ -406,11 +408,11 @@ fn search_reaches_across_the_open_apps(cx: &mut TestAppContext) {
         vec![register::<Extra>(), register::<Docs>()],
         &settings(),
     );
-    for id in [DOCS, "com.isonomic.test-extra", VOICE] {
+    for id in [DOCS, EXTRA, VOICE] {
         h.rail(cx, id);
     }
     h.built(cx, DOCS);
-    h.built(cx, "com.isonomic.test-extra");
+    h.built(cx, EXTRA);
     let search = |cx: &mut TestAppContext| -> Vec<(String, String)> {
         h.shell.update(cx, |shell, cx| {
             shell
@@ -433,4 +435,64 @@ fn search_reaches_across_the_open_apps(cx: &mut TestAppContext) {
     assert_eq!(h.selected(cx), DOCS);
     h.click(cx, format!("tab-close-{DOCS}"));
     assert_eq!(search(cx).len(), 1);
+}
+
+/// With two apps kept loaded, closing one to show an unloaded one leaves
+/// the third as it was.
+#[ui::test]
+fn closing_a_tab_leaves_the_other_apps_loaded(cx: &mut TestAppContext) {
+    let built = vec![register::<Docs>(), register::<Voice>(), register::<Extra>()];
+    let h = open(cx, built, &settings());
+    h.shell
+        .update(cx, |shell, cx| shell.set_loaded_cap(Some(2), cx));
+    let loaded = |cx: &mut TestAppContext, id: &str| {
+        let tab = h.shell.read_with(cx, |s, _| s.app(id).cloned()).unwrap();
+        tab.read_with(cx, |tab, _| tab.is_loaded())
+    };
+    // On the strip: Voice, Extra, Docs. Docs is opened first, so it is the
+    // one unloaded.
+    for id in [DOCS, VOICE, EXTRA] {
+        h.rail(cx, id);
+        h.built(cx, id);
+    }
+    assert!(!loaded(cx, DOCS) && loaded(cx, VOICE) && loaded(cx, EXTRA));
+    h.click(cx, format!("tab-close-{EXTRA}"));
+    // Voice took its place; Docs is next when Voice goes.
+    assert_eq!(h.selected(cx), VOICE);
+    h.rail(cx, EXTRA);
+    h.built(cx, EXTRA);
+    h.click(cx, format!("tab-{DOCS}"));
+    h.built(cx, DOCS);
+    assert!(!loaded(cx, VOICE) && loaded(cx, EXTRA));
+    h.click(cx, format!("tab-close-{DOCS}"));
+    assert_eq!(h.selected(cx), VOICE);
+    h.built(cx, VOICE);
+    assert!(loaded(cx, EXTRA), "an app nobody touched was unloaded");
+}
+
+/// More tabs than the window is wide: the chosen one is brought into view.
+#[ui::test]
+fn the_chosen_tab_is_in_view_on_a_long_strip(cx: &mut TestAppContext) {
+    let h = open(cx, vec![], &settings());
+    let window = ui::VisualTestContext::from_window(h.window, cx);
+    window.simulate_window_resize(h.window, size(px(600.), px(600.)));
+    let within = |cx: &mut TestAppContext, id: &str| {
+        cx.update_window(h.window, |_, window, cx| {
+            window.render_frame(cx);
+            window.render_frame(cx);
+            let strip = window.find("tab-strip").bounds();
+            let tab = window
+                .find(SharedString::from(format!("tab-{id}")))
+                .bounds();
+            strip.left() <= tab.left() && tab.right() <= strip.right()
+        })
+        .unwrap()
+    };
+    for place in LINEUP {
+        h.rail(cx, place.id);
+        assert!(within(cx, place.id), "{} is off the strip", place.name);
+    }
+    // Round the end, back to Home.
+    assert_eq!(h.step(cx, false), "home");
+    assert!(within(cx, "home"));
 }
