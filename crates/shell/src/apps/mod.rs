@@ -16,6 +16,7 @@
 //! `on_unload` runs, its view is dropped, and the next open builds it
 //! again with the token it already has.
 
+mod lineup;
 mod links;
 
 use std::sync::Arc;
@@ -27,6 +28,8 @@ use isonomic_client::{AppClient, Client};
 
 use crate::folders::{self, Folders};
 use crate::user_input::UserInput;
+pub(crate) use lineup::Placeholder;
+pub use lineup::{lineup, Entry, Place, LINEUP};
 use links::keep_link;
 pub use links::{link_label, link_segment, link_target, LINK_MAX, PENDING_LINKS_MAX};
 use tokio::sync::watch;
@@ -160,6 +163,8 @@ impl AppTab {
         cx.spawn_in(window, async move |tab, cx| {
             let granted = client.grant(manifest).await;
             let _ = tab.update_in(cx, |tab, window, cx| match granted {
+                // Closed meanwhile, or built by an earlier ask.
+                _ if !matches!(tab.state, AppState::Granting) => {}
                 Ok(token) => tab.open(client.scoped(token), window, cx),
                 Err(error) => {
                     tab.state = AppState::Failed(error.to_string());
@@ -222,6 +227,16 @@ impl AppTab {
         }
         // An unloaded app can't ask for attention.
         self.attention = Attention::None;
+        cx.notify();
+    }
+
+    /// The tab was closed: unload the app if it is built, and forget a
+    /// grant on its way, a failure and links still waiting. The next
+    /// activation starts over.
+    pub fn close(&mut self, cx: &mut Context<Self>) {
+        self.unload(cx);
+        self.state = AppState::Closed;
+        self.pending_links.clear();
         cx.notify();
     }
 

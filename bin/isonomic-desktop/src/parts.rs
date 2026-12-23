@@ -15,7 +15,7 @@ use shell::menubar::LoginToggle;
 use shell::settings::data_privacy::Shortcut;
 use ui::{AppContext as _, KeyBinding, Menu, MenuItem};
 
-use crate::{Acknowledgements, Hide, OpenSettings, Quit};
+use crate::{Acknowledgements, CloseTab, Hide, NextTab, OpenSettings, PreviousTab, Quit};
 
 /// App settings in the Capsule, through the engine link.
 pub struct CapsuleSettings(pub FileSettings);
@@ -102,20 +102,55 @@ pub fn report_sender() -> Option<reports::send::HttpSender> {
     }
 }
 
-/// The window's keys: Quit, Hide and Settings (Cmd-, on the Mac, Ctrl-,
-/// elsewhere).
+/// The window's keys: Quit, Hide, Settings (Cmd-, on the Mac, Ctrl-,
+/// elsewhere) and the open tabs'.
 pub fn bind_keys(cx: &mut ui::App) {
     cx.bind_keys([
         KeyBinding::new(QUIT_KEY, Quit, None),
         KeyBinding::new(HIDE_KEY, Hide, None),
         KeyBinding::new(SETTINGS_KEY, OpenSettings, None),
+        KeyBinding::new(NEXT_TAB_KEY, NextTab, None),
+        KeyBinding::new(PREVIOUS_TAB_KEY, PreviousTab, None),
+        KeyBinding::new(CLOSE_TAB_KEY, CloseTab, None),
     ]);
+}
+
+/// Serve the open tabs' keys on `shell`, in `window`.
+pub fn on_tab_keys(
+    window: ui::AnyWindowHandle,
+    shell: &ui::Entity<shell::Shell>,
+    cx: &mut ui::App,
+) {
+    type Act = fn(&mut shell::Shell, &mut ui::Window, &mut ui::Context<shell::Shell>);
+    fn serve<A: ui::Action>(
+        window: ui::AnyWindowHandle,
+        shell: &ui::Entity<shell::Shell>,
+        act: Act,
+        cx: &mut ui::App,
+    ) {
+        let shell = shell.clone();
+        cx.on_action(move |_: &A, cx| {
+            let shell = shell.clone();
+            // After the key's own dispatch, which holds the window.
+            cx.defer(move |cx| {
+                let _ = cx.update_window(window, |_, window, cx| {
+                    shell.update(cx, |shell, cx| act(shell, window, cx))
+                });
+            });
+        });
+    }
+    serve::<NextTab>(window, shell, |s, w, cx| s.step_tab(false, w, cx), cx);
+    serve::<PreviousTab>(window, shell, |s, w, cx| s.step_tab(true, w, cx), cx);
+    serve::<CloseTab>(window, shell, |s, w, cx| s.close_shown_tab(w, cx), cx);
 }
 
 /// The keys `bind_keys` binds, as Keyboard shortcuts lists them.
 pub fn shortcuts() -> Vec<Shortcut> {
     [
         ("Open Settings", SETTINGS_KEY),
+        ("Next tab", NEXT_TAB_KEY),
+        ("Previous tab", PREVIOUS_TAB_KEY),
+        ("Close the tab", CLOSE_TAB_KEY),
         ("Hide the window", HIDE_KEY),
         ("Quit Isonomic", QUIT_KEY),
     ]
@@ -131,6 +166,15 @@ pub fn shortcuts() -> Vec<Shortcut> {
 pub const QUIT_KEY: &str = "cmd-q";
 /// The key that hides the window.
 pub const HIDE_KEY: &str = "cmd-w";
+
+/// The keys that show the open tab after and before the one on screen.
+pub const NEXT_TAB_KEY: &str = "ctrl-tab";
+pub const PREVIOUS_TAB_KEY: &str = "ctrl-shift-tab";
+/// The key that closes the tab on screen.
+#[cfg(target_os = "macos")]
+pub const CLOSE_TAB_KEY: &str = "cmd-shift-w";
+#[cfg(not(target_os = "macos"))]
+pub const CLOSE_TAB_KEY: &str = "ctrl-shift-w";
 
 /// The key that opens Settings.
 #[cfg(target_os = "macos")]
