@@ -159,15 +159,24 @@ impl World {
 
     /// Let `time` pass on the window's own clock.
     pub fn pass(&mut self, time: Duration) {
-        // The apps' engine answers from threads of its own.
-        if self.tabs.is_some() {
+        let mut left = time;
+        // The apps' engine answers from threads of its own, so what asks it
+        // every second is given each of its seconds.
+        while self.tabs.is_some() {
             std::thread::sleep(Duration::from_millis(5));
+            if left <= Duration::from_secs(1) {
+                break;
+            }
+            left -= Duration::from_secs(1);
+            self.host.advance(Duration::from_secs(1));
+            self.settle();
         }
-        self.host.advance(time);
+        self.host.advance(left);
         self.settle();
     }
 
-    /// Close the window and open it again over what was kept.
+    /// Close the window and open it again over what was kept: the main
+    /// window, once first use has been gone through.
     pub fn restart(&mut self) -> Result<(), String> {
         if let Some(real) = &mut self.real {
             return real.restart();
@@ -178,6 +187,10 @@ impl World {
                 .update_window(open.window, |_, window, _| window.remove_window());
             closed.map_err(|e| e.to_string())?;
             self.settle();
+            if matches!(&open.view, View::Window(_)) {
+                let (window, view) = self.whole_window()?;
+                return self.show(window, view);
+            }
         }
         self.opened().map(drop)
     }

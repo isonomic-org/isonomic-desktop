@@ -1,6 +1,6 @@
 # Stories
 
-What a person does in the window, step by step, and what must hold after. `settings/` holds the stories of every Settings page, a folder a page, several stories a file. `app/` holds those of the windows around it: first use and sign-in, Home with the rail and its search, updates, and every page at every size. A story points at things by the ids listed in `qa/inventory/`, or by role and name; never by a place on the screen.
+What a person does in the window, step by step, and what must hold after. `settings/` holds the stories of every Settings page, a folder a page, several stories a file. `app/` holds those of the windows around it: first use and sign-in, Home with the rail and its search, Chat, updates, and every page at every size; `app/v1/` is the whole first day, from the first window to finding a chat again. A story points at things by the ids listed in `qa/inventory/`, or by role and name; never by a place on the screen.
 
 ## Run them
 
@@ -61,7 +61,7 @@ Stories of `l2` and `l3` are listed as "Needs a Mac". Their steps are written, a
 
 - `covers` names the inventory ids and the states a story shows. Every id in the inventory needs a story, and a test says which has none.
 - `fixture` names a file in `qa/fixtures/app` or `qa/fixtures/settings` (`defaults` when absent); `given` is laid over it.
-- A fixture's `window` is Settings on its own when absent, `whole` for the main window, or `first-use`. `tabs: [hello]` mounts the SDK's smallest app beside Home.
+- A fixture's `window` is Settings on its own when absent, `whole` for the main window, or `first-use`. `tabs: [chat]` mounts Chat beside Home, and `hello` the SDK's smallest app, over an engine in memory that `restart` keeps.
 - `sizes: all` runs the story once at each of seven sizes, as `id@w1` to `id@w7` (`SIZES` in `story.rs`): from 720 by 600 with the largest text to 3440 by 1440. A fault of some sizes only is marked in `known_at: {w2: {why, fails}}`.
 - `given: {system: true}` runs the story where the file picker and the browser are answered. No painted words are read there.
 - `backend` holds what must be true behind the window: calls made, settings kept, files written, a secret kept nowhere.
@@ -79,6 +79,7 @@ A target is an id, or a map of `role`, `name`, `text` and `within`. `text` is wh
 | `window` | theme, size, text size, reduced motion |
 | `engine` | `stop`, `start`, or what it holds from now on |
 | `fake` | `hold`, `release`, `fail`, `answer` a call; a download's or a connection's next event. `fail: settings.save` refuses saving the window's own settings, as a full disk would |
+| `model` | what Chat's model does next: `{says: words}`, `{hangs: true}` until it is stopped, or `{missing: id}` to take it off the computer, with `refuses: words` for a download that fails |
 | `pick` | answers the file picker |
 | `forget_url` | puts an empty page in the place of the last one opened, so that opening the same page again is seen |
 | `play_out` | lets first use's motion end, which runs on the system's clock; `resend-wait` ends the wait for another code |

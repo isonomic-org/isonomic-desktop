@@ -1,0 +1,306 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: chat
+fixture: with-chat
+stories:
+- id: chat.open
+  title: Chat opens beside Home on a new chat, ready to be typed into
+  covers: {rail-com.isonomic.chat: [pressed], app-com.isonomic.chat: [open], composer: [empty], send: [disabled], chat-new-0: [selected], model-picker-trigger: [known], greeting: [known]}
+  steps:
+  - open: home
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: {text: 'How can I help you today?'}}
+  - wait: {until: present, target: {role: Button, name: 'Model: chat-small'}}
+  - expect:
+      present: [app-com.isonomic.chat, greeting, {role: Button, name: 'Model: chat-small'}]
+      absent: {text: Recents}
+      focused: {role: MultilineTextInput, name: Message}
+      disabled: send
+      selected: {role: TreeItem, name: New chat}
+- id: chat.sizes
+  title: A new chat holds together at every size
+  covers: {app-com.isonomic.chat: [resized]}
+  sizes: all
+  steps:
+  - open: home
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: composer}
+  - wait: {until: present, target: {role: Button, name: 'Model: chat-small'}}
+  - expect:
+      all_named: app-com.isonomic.chat
+      names_unique: app-com.isonomic.chat
+      no_overlap: app-com.isonomic.chat
+      whole_in_window: app-com.isonomic.chat
+      no_cut_text: app-com.isonomic.chat
+      contrast: app-com.isonomic.chat
+- id: chat.sizes.answered
+  title: An answered chat holds together at every size
+  covers: {app-com.isonomic.chat: [resized]}
+  sizes: all
+  steps:
+  - open: home
+  - model: {says: Pack light and leave early.}
+  - model: {says: One day in Lisbon}
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: composer}
+  - type: Where should I go
+  - key: enter
+  - wait: {until: present, target: chat-title-menu}
+  - wait: {until: present, target: {role: Button, name: 'One day in Lisbon, chat options'}}
+  - expect:
+      present: [{text: Where should I go}, {text: Pack light and leave early.}]
+      all_named: app-com.isonomic.chat
+      no_overlap: app-com.isonomic.chat
+      whole_in_window: app-com.isonomic.chat
+      no_cut_text: app-com.isonomic.chat
+      contrast: app-com.isonomic.chat
+- id: chat.keyboard
+  title: Tab goes round the rail and all that Chat has on show
+  covers: {composer: [focused], chat-search: [focused], sidebar-toggle: [focused]}
+  tags: [a11y]
+  steps:
+  - open: home
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: composer}
+  - wait: {until: present, target: {role: Button, name: 'Model: chat-small'}}
+  - tab_through: {in: shell, from: rail-button-home}
+- id: chat.ask
+  title: Enter asks, the answer comes under the question, and the chat is named and listed
+  covers: {composer: [filled, sent], turn-0: [answered], chat-title-menu: [named], app-com.isonomic.chat: [answered]}
+  steps:
+  - open: home
+  - model: {says: Pack light and leave early.}
+  - model: {says: One day in Lisbon}
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: composer}
+  - type: Where should I go
+  - expect: {enabled: send}
+  - key: enter
+  - wait: {until: present, target: {role: TreeItem, name: One day in Lisbon}}
+  - expect:
+      present: [{text: Where should I go}, {text: Pack light and leave early., within: turn-0}, {text: Recents}, {role: Button, name: 'One day in Lisbon, chat options'}]
+      absent: [greeting, stop]
+      value: {target: {role: MultilineTextInput, name: Message}, equals: ''}
+      disabled: send
+      order: [{role: Button, name: Copy prompt, within: turn-0}, {text: Pack light and leave early., within: turn-0}]
+- id: chat.ask.button
+  title: The Send button asks as Enter does
+  covers: {send: [enabled, pressed]}
+  steps:
+  - open: home
+  - model: {says: Pack light and leave early.}
+  - model: {says: One day in Lisbon}
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: composer}
+  - type: Where should I go
+  - act: {click: send}
+  - wait: {until: present, target: {role: TreeItem, name: One day in Lisbon}}
+  - expect: {present: [{text: Where should I go}, {text: Pack light and leave early., within: turn-0}]}
+- id: chat.stop
+  title: Stop ends a reply and says so, and the next question is answered
+  covers: {stop: [shown, pressed], conversation-status: [stopped], turn-0: [stopped]}
+  tags: [break-it]
+  steps:
+  - open: home
+  - model: {hangs: true}
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: composer}
+  - type: Where should I go
+  - key: enter
+  - wait: {until: present, target: {role: Button, name: Stop}}
+  - act: {click: {role: Button, name: Stop}}
+  - wait: {until: present, target: {text: You stopped this response}}
+  - expect: {absent: {role: Button, name: Stop}, present: {role: Button, name: Copy prompt, within: turn-0}}
+  - model: {says: Pack light and leave early.}
+  - model: {says: One day in Lisbon}
+  - act: {click: {role: MultilineTextInput, name: Message}}
+  - type: What should I pack
+  - key: enter
+  - wait: {until: present, target: {text: Pack light and leave early., within: turn-1}}
+  - wait: {until: present, target: {role: TreeItem, name: One day in Lisbon}}
+  - expect: {absent: {role: Button, name: Resume}, present: [{text: Where should I go}, {text: You stopped this response}, {text: What should I pack}]}
+- id: chat.again
+  title: Closing the window and opening it again keeps the chat, with its question and its answer
+  covers: {app-com.isonomic.chat: [reopened]}
+  steps:
+  - open: home
+  - model: {says: Pack light and leave early.}
+  - model: {says: One day in Lisbon}
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: composer}
+  - type: Where should I go
+  - key: enter
+  - wait: {until: present, target: {role: TreeItem, name: One day in Lisbon}}
+  - restart: null
+  - open: home
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: {role: TreeItem, name: One day in Lisbon}}
+  - expect: {absent: turn-0}
+  - act: {click: {role: TreeItem, name: One day in Lisbon}}
+  - wait: {until: present, target: {text: Pack light and leave early., within: turn-0}}
+  - expect: {present: {text: Where should I go}}
+- id: chat.two
+  title: A new chat starts empty and leaves the first one as it was
+  covers: {chat-new-0: [pressed]}
+  steps:
+  - open: home
+  - model: {says: Pack light and leave early.}
+  - model: {says: One day in Lisbon}
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: composer}
+  - type: Where should I go
+  - key: enter
+  - wait: {until: present, target: {role: TreeItem, name: One day in Lisbon}}
+  - act: {click: {role: TreeItem, name: New chat}}
+  - wait: {until: present, target: greeting}
+  - expect: {absent: turn-0}
+  - act: {click: {role: TreeItem, name: One day in Lisbon}}
+  - wait: {until: present, target: {text: Pack light and leave early., within: turn-0}}
+  - expect: {present: {text: Where should I go}}
+- id: chat.home-and-back
+  title: What is typed is still there after a look at Home
+  covers: {composer: [kept]}
+  steps:
+  - open: home
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: composer}
+  - type: Where should I go
+  - open: home
+  - expect: {present: services, absent: app-com.isonomic.chat}
+  - act: {click: rail-com.isonomic.chat}
+  - expect: {value: {target: {role: MultilineTextInput, name: Message}, equals: Where should I go}}
+- id: chat.close-tab
+  title: Closing Chat's tab goes back to Home, and the rail opens Chat again
+  covers: {tab-close-button-com.isonomic.chat: [pressed]}
+  steps:
+  - open: home
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: composer}
+  - act: {click: tab-close-button-com.isonomic.chat}
+  - expect: {present: services, absent: [app-com.isonomic.chat, tab-com.isonomic.chat]}
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: composer}
+- id: chat.sidebar
+  title: The sidebar closes and opens, and the composer stays
+  covers: {sidebar-toggle: [pressed]}
+  steps:
+  - open: home
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: composer}
+  - act: {click: sidebar-toggle}
+  - wait: {until: absent, target: {role: TreeItem, name: New chat}}
+  - expect: {present: composer}
+  - act: {click: sidebar-toggle}
+  - wait: {until: present, target: {role: TreeItem, name: New chat}}
+- id: chat.settings
+  title: The gear beside the chats opens Settings
+  covers: {rail-settings: [pressed]}
+  steps:
+  - open: home
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: composer}
+  - act: {click: {role: Button, name: Settings, within: app-com.isonomic.chat}}
+  - wait: {until: present, target: {role: TreeItem, name: General}}
+  - expect: {absent: composer}
+- id: chat.no-model
+  title: With no model installed Chat says so and offers one, and there is nothing to type into
+  covers: {home-install: [known], install-model: [rest]}
+  steps:
+  - open: home
+  - model: {missing: chat-small}
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: {text: Install a model to start}}
+  - expect:
+      present: {role: Button, name: Install chat-small}
+      absent: [composer, send]
+      no_overlap: app-com.isonomic.chat
+      no_cut_text: app-com.isonomic.chat
+      contrast: app-com.isonomic.chat
+- id: chat.no-model.install
+  title: Installing the model it offers makes Chat ready to be asked
+  covers: {install-model: [pressed], model-install: [open], install-ready: [known], install-download: [pressed]}
+  steps:
+  - open: home
+  - model: {missing: chat-small}
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: install-model}
+  - act: {click: install-model}
+  - wait: {until: present, target: install-ready}
+  - expect:
+      present: [model-install, install-not-now, {text: 'Chat needs the model chat-small, which isn''t installed yet.'}]
+      all_named: model-install
+      no_overlap: model-install
+      no_cut_text: model-install
+      contrast: model-install
+  - act: {click: install-download}
+  - wait: {until: present, target: composer}
+  - expect: {absent: [home-install, model-install]}
+  - act: {click: {role: MultilineTextInput, name: Message}}
+  - type: Where should I go
+  - expect: {enabled: send}
+- id: chat.no-model.not-now
+  title: Not now goes back to Chat, which offers the model again after a minute
+  covers: {install-not-now: [pressed]}
+  steps:
+  - open: home
+  - model: {missing: chat-small}
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: install-model}
+  - act: {click: install-model}
+  - wait: {until: present, target: install-ready}
+  - act: {click: install-not-now}
+  - expect: {absent: [model-install, composer], present: {text: Install a model to start}}
+  - pass: 70
+  - expect: {enabled: install-model}
+- id: chat.no-model.at-once
+  title: After Not now the model can be asked for again at once
+  covers: {install-model: [asked-again]}
+  known: {why: 'After Not now the Install button stays off for a minute', fails: 'enabled: nothing in install-model can be worked'}
+  steps:
+  - open: home
+  - model: {missing: chat-small}
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: install-model}
+  - act: {click: install-model}
+  - wait: {until: present, target: install-ready}
+  - act: {click: install-not-now}
+  - expect: {present: {text: Install a model to start}}
+  - expect: {enabled: install-model}
+- id: chat.no-model.no-room
+  title: A download that fails says why and can be tried again
+  covers: {install-failed: [known], install-retry: [pressed]}
+  tags: [break-it]
+  steps:
+  - open: home
+  - model: {missing: chat-small, refuses: There is not enough room on this disk.}
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: install-model}
+  - act: {click: install-model}
+  - wait: {until: present, target: install-ready}
+  - act: {click: install-download}
+  - wait: {until: present, target: install-failed}
+  - expect: {present: [install-retry, install-not-now, {text: There is not enough room on this disk.}]}
+  - model: {missing: chat-small}
+  - act: {click: install-retry}
+  - wait: {until: present, target: composer}
+- id: chat.long
+  title: A question and an answer with very long words, right-to-left ones and pictures stay inside the window
+  covers: {turn-0: [worst-text]}
+  tags: [break-it]
+  sizes: all
+  steps:
+  - open: home
+  - model: {says: 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW'}
+  - model: {says: 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW'}
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: composer}
+  - type: 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW שלום العالم 🧳🧳🧳'
+  - key: enter
+  - wait: {until: present, target: chat-title-menu}
+  - wait: {until: absent, target: stop}
+  - expect: {present: {role: Button, name: Copy prompt, within: turn-0}}
+  - expect:
+      no_overlap: app-com.isonomic.chat
+      whole_in_window: app-com.isonomic.chat
+      no_cut_text: app-com.isonomic.chat

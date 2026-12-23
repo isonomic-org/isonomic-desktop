@@ -107,3 +107,27 @@ screens:
       - {id: rail-update, kind: value, status: built, states: [absent, available, ready]}
       - {id: rail-button-update, kind: pressable, status: built, states: [available, pressed, focused, refused]}
       - {id: home-notice, kind: banner, status: built, states: [problem, light]}
+  chat: # Chat as this window mounts it, and the install of a model it asks for
+    controls:
+      - {id: rail-com.isonomic.chat, kind: pressable, status: built, states: [pressed]}
+      - {id: app-com.isonomic.chat, kind: screen, status: built, states: [open, resized, answered, reopened]}
+      - {id: composer, kind: field, status: built, states: [empty, focused, filled, sent, kept]}
+      - {id: send, kind: pressable, status: built, states: [disabled, enabled, pressed]}
+      - {id: chat-new-0, kind: pressable, status: built, states: [selected, pressed]}
+      - {id: model-picker-trigger, kind: pressable, status: built, states: [known]}
+      - {id: greeting, kind: value, status: built, states: [known]}
+      - {id: chat-search, kind: pressable, status: built, states: [focused]}
+      - {id: sidebar-toggle, kind: pressable, status: built, states: [focused, pressed]}
+      - {id: turn-0, kind: value, status: built, states: [answered, stopped, worst-text]}
+      - {id: chat-title-menu, kind: pressable, status: built, states: [named]}
+      - {id: stop, kind: pressable, status: built, states: [shown, pressed]}
+      - {id: conversation-status, kind: banner, status: built, states: [stopped]}
+      - {id: tab-close-button-com.isonomic.chat, kind: pressable, status: built, states: [pressed]}
+      - {id: home-install, kind: banner, status: built, states: [known]}
+      - {id: install-model, kind: pressable, status: built, states: [rest, pressed, asked-again]}
+      - {id: model-install, kind: screen, status: built, states: [open]}
+      - {id: install-ready, kind: value, status: built, states: [known]}
+      - {id: install-download, kind: pressable, status: built, states: [pressed]}
+      - {id: install-not-now, kind: pressable, status: built, states: [pressed]}
+      - {id: install-failed, kind: banner, status: built, states: [known]}
+      - {id: install-retry, kind: pressable, status: built, states: [pressed]}

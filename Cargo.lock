@@ -7545,6 +7545,7 @@ dependencies = [
  "hello-app",
  "image",
  "isonomic-app",
+ "isonomic-chat",
  "isonomic-client",
  "isonomic-conformance",
  "isonomic-proto",
