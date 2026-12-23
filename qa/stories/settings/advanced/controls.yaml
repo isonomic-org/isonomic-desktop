@@ -1,0 +1,273 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: advanced
+stories:
+- id: advanced
+  title: 'Advanced, settings.advanced: open from the sidebar; every section is drawn'
+  covers: {settings.advanced: [light]}
+  steps:
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Advanced}}
+  - wait: {until: idle}
+  - expect: {present: settings.advanced}
+  - expect: {text: {target: settings.advanced, contains: [Developer, Local API, Catalogs, Network, Model tuning, Reset]}}
+  - expect: {all_named: settings.window}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: advanced.note
+  title: 'Advanced, settings.advanced.note: shown when it applies'
+  covers: {settings.advanced.note: [drawn]}
+  steps:
+  - open: settings/advanced
+  - expect: {present: settings.advanced.note}
+  - expect: {text: {target: settings.advanced.note, contains: These settings are for people who know what they change.}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: advanced.local-tool-server
+  title: 'Advanced, settings.advanced.local-tool-server: what it does on hover, press, Enter and Space'
+  covers: {settings.advanced.local-tool-server: [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/advanced
+  - expect: {role: {target: settings.advanced.local-tool-server, is: Button}, named: settings.advanced.local-tool-server, enabled: settings.advanced.local-tool-server}
+  - act: {hover: settings.advanced.local-tool-server}
+  - act: {click: settings.advanced.local-tool-server}
+  - wait: {until: idle}
+  - expect: {route: settings/connectors/custom}
+  - open: settings/advanced
+  - act: {focus: settings.advanced.local-tool-server}
+  - wait: {until: focused, target: settings.advanced.local-tool-server}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {route: settings/connectors/custom}
+  - open: settings/advanced
+  - act: {focus: settings.advanced.local-tool-server}
+  - wait: {until: focused, target: settings.advanced.local-tool-server}
+  - key: space
+  - wait: {until: idle}
+  - expect: {route: settings/connectors/custom}
+- id: advanced.local-tool-server@opens-connectors-custom
+  title: 'Advanced: settings.advanced.local-tool-server in state "opens-connectors-custom"'
+  covers: {settings.advanced.local-tool-server: [opens-connectors-custom]}
+  steps:
+  - open: settings/advanced
+  - act: {click: settings.advanced.local-tool-server}
+  - wait: {until: idle}
+  - expect: {route: settings/connectors/custom, selected: {role: Tab, name: Custom}}
+- id: advanced.network
+  title: 'Advanced, settings.advanced.network: read only: what it says'
+  covers: {settings.advanced.network: [known]}
+  steps:
+  - open: settings/advanced
+  - expect: {present: settings.advanced.network}
+  - expect: {text: {target: settings.advanced.network, contains: No network yet}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: advanced.network@no-network-yet
+  title: 'Advanced: settings.advanced.network in state "no-network-yet"'
+  covers: {settings.advanced.network: [no-network-yet]}
+  steps:
+  - open: settings/advanced
+  - expect: {text: {target: settings.advanced.network, contains: [No network yet, Never]}}
+- id: advanced.reset
+  title: 'Advanced, settings.advanced.reset: what it does on hover, press, Enter and Space'
+  covers: {settings.advanced.reset: [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/advanced
+  - expect: {role: {target: settings.advanced.reset, is: Button}, named: settings.advanced.reset, enabled: settings.advanced.reset}
+  - act: {hover: settings.advanced.reset}
+  - act: {click: settings.advanced.reset}
+  - wait: {until: idle}
+  - expect: {present: settings.advanced.reset-dialog}
+  - act: {click: settings.advanced.reset-dialog.cancel}
+  - wait: {until: absent, target: settings.advanced.reset-dialog}
+  - act: {focus: settings.advanced.reset}
+  - wait: {until: focused, target: settings.advanced.reset}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {present: settings.advanced.reset-dialog}
+  - act: {click: settings.advanced.reset-dialog.cancel}
+  - wait: {until: absent, target: settings.advanced.reset-dialog}
+  - act: {focus: settings.advanced.reset}
+  - wait: {until: focused, target: settings.advanced.reset}
+  - key: space
+  - wait: {until: idle}
+  - expect: {present: settings.advanced.reset-dialog}
+- id: advanced.reset-dialog
+  title: 'Advanced, settings.advanced.reset-dialog: open, Escape, Cancel'
+  covers: {settings.advanced.reset-dialog: [open, cancel, escape]}
+  steps:
+  - open: settings/advanced
+  - act: {click: settings.advanced.reset}
+  - wait: {until: present, target: settings.advanced.reset-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: Reset all settings}}
+  - key: escape
+  - wait: {until: absent, target: settings.advanced.reset-dialog}
+  - act: {click: settings.advanced.reset}
+  - wait: {until: present, target: settings.advanced.reset-dialog}
+  - act: {click: settings.advanced.reset-dialog.cancel}
+  - wait: {until: absent, target: settings.advanced.reset-dialog}
+  backend:
+  - engine_calls: reads
+- id: advanced.reset-dialog.cancel
+  title: 'Advanced, settings.advanced.reset-dialog.cancel: hover, press by pointer, focus, Enter and Space'
+  covers: {settings.advanced.reset-dialog.cancel: [rest, hover, pressed, focused]}
+  given: {store: {appearance.mode: dark, notify.sound: false, general.confirm_quit: true, privacy.analytics: true}}
+  steps:
+  - open: settings/advanced
+  - act: {click: settings.advanced.reset}
+  - wait: {until: present, target: settings.advanced.reset-dialog}
+  - expect: {role: {target: settings.advanced.reset-dialog.cancel, is: Button}, named: settings.advanced.reset-dialog.cancel, enabled: settings.advanced.reset-dialog.cancel}
+  - act: {hover: settings.advanced.reset-dialog.cancel}
+  - act: {click: settings.advanced.reset-dialog.cancel}
+  - wait: {until: idle}
+  - expect: {absent: settings.advanced.reset-dialog, store: {appearance.mode: dark}}
+  - act: {click: settings.advanced.reset}
+  - wait: {until: present, target: settings.advanced.reset-dialog}
+  - act: {focus: settings.advanced.reset-dialog.cancel}
+  - wait: {until: focused, target: settings.advanced.reset-dialog.cancel}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {absent: settings.advanced.reset-dialog, store: {appearance.mode: dark}}
+  - act: {click: settings.advanced.reset}
+  - wait: {until: present, target: settings.advanced.reset-dialog}
+  - act: {focus: settings.advanced.reset-dialog.cancel}
+  - wait: {until: focused, target: settings.advanced.reset-dialog.cancel}
+  - key: space
+  - wait: {until: idle}
+  - expect: {absent: settings.advanced.reset-dialog, store: {appearance.mode: dark}}
+- id: advanced.reset-dialog.confirm
+  title: 'Advanced, settings.advanced.reset-dialog.confirm: hover, press by pointer'
+  covers: {settings.advanced.reset-dialog.confirm: [rest, hover, pressed]}
+  given: {store: {appearance.mode: dark, notify.sound: false, general.confirm_quit: true, privacy.analytics: true}}
+  steps:
+  - open: settings/advanced
+  - act: {click: settings.advanced.reset}
+  - wait: {until: present, target: settings.advanced.reset-dialog}
+  - expect: {role: {target: settings.advanced.reset-dialog.confirm, is: Button}, named: settings.advanced.reset-dialog.confirm, enabled: settings.advanced.reset-dialog.confirm}
+  - act: {hover: settings.advanced.reset-dialog.confirm}
+  - act: {click: settings.advanced.reset-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {absent: settings.advanced.reset-dialog, store_lacks: [appearance.mode, notify.sound, general.confirm_quit, privacy.analytics]}
+- id: advanced.local-api
+  title: 'Advanced, settings.advanced.local-api: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.advanced.local-api: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/advanced
+  - expect: {present: settings.advanced.local-api, disabled: settings.advanced.local-api, text: {target: settings.advanced.local-api, contains: Later}}
+  - act: {hover: settings.advanced.local-api}
+  - pass: 1
+  - expect: {present: settings.advanced.local-api.why, changed: {target: settings.advanced, state: text}}
+  - act: {click: settings.advanced.local-api}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: advanced.catalog-updates
+  title: 'Advanced, settings.advanced.catalog-updates: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.advanced.catalog-updates: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/advanced
+  - expect: {present: settings.advanced.catalog-updates, disabled: settings.advanced.catalog-updates, text: {target: settings.advanced.catalog-updates, contains: Later}}
+  - act: {hover: settings.advanced.catalog-updates}
+  - pass: 1
+  - expect: {present: settings.advanced.catalog-updates.why, changed: {target: settings.advanced, state: text}}
+  - act: {click: settings.advanced.catalog-updates}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: advanced.own-chain-endpoints
+  title: 'Advanced, settings.advanced.own-chain-endpoints: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.advanced.own-chain-endpoints: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/advanced
+  - expect: {present: settings.advanced.own-chain-endpoints, disabled: settings.advanced.own-chain-endpoints, text: {target: settings.advanced.own-chain-endpoints, contains: Later}}
+  - act: {hover: settings.advanced.own-chain-endpoints}
+  - pass: 1
+  - expect: {present: settings.advanced.own-chain-endpoints.why, changed: {target: settings.advanced, state: text}}
+  - act: {click: settings.advanced.own-chain-endpoints}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: advanced.proxy
+  title: 'Advanced, settings.advanced.proxy: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.advanced.proxy: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/advanced
+  - expect: {present: settings.advanced.proxy, disabled: settings.advanced.proxy, text: {target: settings.advanced.proxy, contains: Later}}
+  - act: {hover: settings.advanced.proxy}
+  - pass: 1
+  - expect: {present: settings.advanced.proxy.why, changed: {target: settings.advanced, state: text}}
+  - act: {click: settings.advanced.proxy}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: advanced.model-tuning
+  title: 'Advanced, settings.advanced.model-tuning: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.advanced.model-tuning: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/advanced
+  - expect: {present: settings.advanced.model-tuning, disabled: settings.advanced.model-tuning, text: {target: settings.advanced.model-tuning, contains: Later}}
+  - act: {hover: settings.advanced.model-tuning}
+  - pass: 1
+  - expect: {present: settings.advanced.model-tuning.why, changed: {target: settings.advanced, state: text}}
+  - act: {click: settings.advanced.model-tuning}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: advanced.flow.reset-all
+  title: 'Reset all settings: Confirm puts appearance, notifications, general and privacy choices back to their defaults, keeps the words of the dictionary and asks the engine for nothing'
+  covers: {settings.advanced.reset-dialog: ['flow:reset-all']}
+  given: {store: {appearance.mode: dark, notify.sound: false, general.confirm_quit: true, privacy.analytics: true}}
+  steps:
+  - open: settings/advanced
+  - act: {click: settings.advanced.reset}
+  - wait: {until: present, target: settings.advanced.reset-dialog}
+  - act: {click: settings.advanced.reset-dialog.confirm}
+  - wait: {until: absent, target: settings.advanced.reset-dialog}
+  - open: settings/appearance
+  - expect: {selected: {role: Tab, name: Match system}}
+  - open: settings/notifications
+  - expect: {'on': {role: Switch, name: Play a sound}}
+  - open: settings/dictionary
+  - expect: {text: {target: settings.dictionary, contains: Isonomic}}
+  backend:
+  - store_lacks: [appearance.mode, notify.sound, general.confirm_quit, privacy.analytics]
+  - engine_calls: reads
+- id: advanced.reset-dialog.starts-on-cancel
+  title: 'Advanced, settings.advanced.reset-dialog: opens with the focus on Cancel, as what it does cannot be undone'
+  covers: {settings.advanced.reset-dialog: [open]}
+  known: {why: 'A dialog opens with the focus on itself, so a question about losing something does not start on Cancel.', fails: 'focused: Button Some("Cancel") at'}
+  steps:
+  - open: settings/advanced
+  - act: {click: settings.advanced.reset}
+  - wait: {until: present, target: settings.advanced.reset-dialog}
+  - expect: {focused: settings.advanced.reset-dialog.cancel}
+- id: advanced.reset-dialog.gives-focus-back
+  title: 'Advanced, settings.advanced.reset-dialog: Escape gives the focus back to what opened it'
+  covers: {settings.advanced.reset-dialog: [escape]}
+  steps:
+  - open: settings/advanced
+  - act: {focus: settings.advanced.reset}
+  - key: space
+  - wait: {until: present, target: settings.advanced.reset-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.advanced.reset-dialog}
+  - expect: {focused: settings.advanced.reset}

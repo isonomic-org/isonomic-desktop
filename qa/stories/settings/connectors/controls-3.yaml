@@ -1,0 +1,296 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: connectors
+stories:
+- id: connectors.connection.remove
+  title: 'Connectors, settings.connectors.connection.remove: what it does on hover, press, Enter and Space'
+  covers: {settings.connectors.connection.remove: [rest, hover, pressed, focused]}
+  steps:
+  - open: {route: settings/connectors/connection, of: tracker}
+  - expect: {role: {target: settings.connectors.connection.remove, is: Button}, named: settings.connectors.connection.remove, enabled: settings.connectors.connection.remove}
+  - act: {hover: settings.connectors.connection.remove}
+  - act: {click: settings.connectors.connection.remove}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.connectors.remove-dialog}
+  - act: {click: settings.connectors.remove-dialog.cancel}
+  - wait: {until: absent, target: settings.connectors.remove-dialog}
+  - act: {focus: settings.connectors.connection.remove}
+  - wait: {until: focused, target: settings.connectors.connection.remove}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.connectors.remove-dialog}
+  - act: {click: settings.connectors.remove-dialog.cancel}
+  - wait: {until: absent, target: settings.connectors.remove-dialog}
+  - act: {focus: settings.connectors.connection.remove}
+  - wait: {until: focused, target: settings.connectors.connection.remove}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.connectors.remove-dialog}
+- id: connectors.connection.back
+  title: 'Connectors, settings.connectors.connection.back: hover, press by pointer, focus, Enter and Space'
+  covers: {settings.connectors.connection.back: [rest, hover, pressed, focused]}
+  steps:
+  - open: {route: settings/connectors/connection, of: tracker}
+  - expect: {role: {target: {role: Button, name: Back}, is: Button}, named: {role: Button, name: Back}, enabled: {role: Button, name: Back}}
+  - act: {hover: {role: Button, name: Back}}
+  - act: {click: {role: Button, name: Back}}
+  - wait: {until: idle}
+  - expect: {route: settings/connectors/connected}
+  - open: {route: settings/connectors/connection, of: tracker}
+  - act: {focus: {role: Button, name: Back}}
+  - wait: {until: focused, target: {role: Button, name: Back}}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {route: settings/connectors/connected}
+  - open: {route: settings/connectors/connection, of: tracker}
+  - act: {focus: {role: Button, name: Back}}
+  - wait: {until: focused, target: {role: Button, name: Back}}
+  - key: space
+  - wait: {until: idle}
+  - expect: {route: settings/connectors/connected}
+- id: connectors.remove-dialog
+  title: 'Connectors, settings.connectors.remove-dialog: open, Escape, Cancel'
+  covers: {settings.connectors.remove-dialog: [open, cancel, escape]}
+  steps:
+  - open: {route: settings/connectors/connection, of: tracker}
+  - act: {click: settings.connectors.connection.remove}
+  - wait: {until: present, target: settings.connectors.remove-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: ['Remove Tracker?', its sign-in is forgotten.]}}
+  - key: escape
+  - wait: {until: absent, target: settings.connectors.remove-dialog}
+  - act: {click: settings.connectors.connection.remove}
+  - wait: {until: present, target: settings.connectors.remove-dialog}
+  - act: {click: settings.connectors.remove-dialog.cancel}
+  - wait: {until: absent, target: settings.connectors.remove-dialog}
+  backend:
+  - engine_calls: reads
+- id: connectors.connection.sign-out
+  title: 'Connectors, settings.connectors.connection.sign-out: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.connectors.connection.sign-out: [drawn]}
+  tags: [later]
+  steps:
+  - open: {route: settings/connectors/connection, of: tracker}
+  - expect: {present: settings.connectors.connection.sign-out, disabled: settings.connectors.connection.sign-out, text: {target: settings.connectors.connection.sign-out, contains: Later}}
+  - act: {hover: settings.connectors.connection.sign-out}
+  - pass: 1
+  - expect: {present: settings.connectors.connection.sign-out.why, changed: {target: settings.connectors, state: text}}
+  - act: {click: settings.connectors.connection.sign-out}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: connectors.connection.recent-calls
+  title: 'Connectors, settings.connectors.connection.recent-calls: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.connectors.connection.recent-calls: [drawn]}
+  tags: [later]
+  steps:
+  - open: {route: settings/connectors/connection, of: tracker}
+  - expect: {present: settings.connectors.connection.recent-calls, disabled: settings.connectors.connection.recent-calls, text: {target: settings.connectors.connection.recent-calls, contains: Later}}
+  - act: {hover: settings.connectors.connection.recent-calls}
+  - pass: 1
+  - expect: {present: settings.connectors.connection.recent-calls.why, changed: {target: settings.connectors, state: text}}
+  - act: {click: settings.connectors.connection.recent-calls}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: connectors.connection.server-log
+  title: 'Connectors, settings.connectors.connection.server-log: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.connectors.connection.server-log: [drawn]}
+  tags: [later]
+  steps:
+  - open: {route: settings/connectors/connection, of: tracker}
+  - expect: {present: settings.connectors.connection.server-log, disabled: settings.connectors.connection.server-log, text: {target: settings.connectors.connection.server-log, contains: Later}}
+  - act: {hover: settings.connectors.connection.server-log}
+  - pass: 1
+  - expect: {present: settings.connectors.connection.server-log.why, changed: {target: settings.connectors, state: text}}
+  - act: {click: settings.connectors.connection.server-log}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: connectors.open-bundle-file
+  title: 'Connectors, settings.connectors.open-bundle-file: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.connectors.open-bundle-file: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/connectors/custom
+  - expect: {present: settings.connectors.open-bundle-file, disabled: settings.connectors.open-bundle-file, text: {target: settings.connectors.open-bundle-file, contains: Later}}
+  - act: {hover: settings.connectors.open-bundle-file}
+  - pass: 1
+  - expect: {present: settings.connectors.open-bundle-file.why, changed: {target: settings.connectors, state: text}}
+  - act: {click: settings.connectors.open-bundle-file}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: connectors.flow.catalog-row-kinds
+  title: The catalog offers Connect on the 18 entries that can be connected, and says why on the 17 that come later
+  covers: {settings.connectors.catalog: ['flow:catalog-row-kinds']}
+  steps:
+  - open: settings/connectors/catalog
+  - expect: {present: [settings.connectors.catalog.$token-1.connect, settings.connectors.catalog.$token-2.connect, settings.connectors.catalog.$token-3.connect, settings.connectors.catalog.$token-4.connect, settings.connectors.catalog.$browser-1.connect, settings.connectors.catalog.$browser-2.connect, settings.connectors.catalog.$browser-3.connect, settings.connectors.catalog.$browser-4.connect, settings.connectors.catalog.$browser-5.connect, settings.connectors.catalog.$browser-6.connect, settings.connectors.catalog.$browser-7.connect, settings.connectors.catalog.$browser-8.connect, settings.connectors.catalog.$browser-9.connect, settings.connectors.catalog.$browser-10.connect, settings.connectors.catalog.$browser-11.connect, settings.connectors.catalog.$browser-12.connect, settings.connectors.catalog.$browser-13.connect, settings.connectors.catalog.$open-1.connect, settings.connectors.catalog.$soon-1.why, settings.connectors.catalog.$soon-2.why, settings.connectors.catalog.$soon-3.why, settings.connectors.catalog.$soon-4.why, settings.connectors.catalog.$soon-5.why, settings.connectors.catalog.$soon-6.why, settings.connectors.catalog.$soon-7.why, settings.connectors.catalog.$soon-8.why, settings.connectors.catalog.$soon-9.why, settings.connectors.catalog.$soon-10.why, settings.connectors.catalog.$soon-11.why, settings.connectors.catalog.$soon-12.why, settings.connectors.catalog.$soon-13.why, settings.connectors.catalog.$soon-14.why, settings.connectors.catalog.$soon-15.why, settings.connectors.catalog.$soon-16.why, settings.connectors.catalog.$soon-17.why], absent: [settings.connectors.catalog.$soon-1.connect, settings.connectors.catalog.$soon-2.connect, settings.connectors.catalog.$soon-3.connect, settings.connectors.catalog.$soon-4.connect, settings.connectors.catalog.$soon-5.connect, settings.connectors.catalog.$soon-6.connect, settings.connectors.catalog.$soon-7.connect, settings.connectors.catalog.$soon-8.connect, settings.connectors.catalog.$soon-9.connect, settings.connectors.catalog.$soon-10.connect, settings.connectors.catalog.$soon-11.connect, settings.connectors.catalog.$soon-12.connect, settings.connectors.catalog.$soon-13.connect, settings.connectors.catalog.$soon-14.connect, settings.connectors.catalog.$soon-15.connect, settings.connectors.catalog.$soon-16.connect, settings.connectors.catalog.$soon-17.connect]}
+  backend:
+  - engine_calls: reads
+- id: connectors.flow.token-add
+  title: 'Token entry: Connect opens the dialog, pasting a token and confirming adds the connection and the row turns to Connected'
+  covers: {'settings.connectors.catalog.{connector}.connect': ['flow:token-add']}
+  given: {engine: {connections: []}}
+  steps:
+  - fake: {hold: connections.add}
+  - open: settings/connectors/catalog
+  - act: {click: settings.connectors.catalog.$token-1.connect}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: Connect $token-1.name}}
+  - act: {click: {role: PasswordInput, name: Access token}}
+  - wait: {until: focused, target: {role: PasswordInput, name: Access token}}
+  - key: cmd-a
+  - type: test-token-0001
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {disabled: settings.connectors.add-dialog.confirm}
+  - fake: {release: connections.add}
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.connectors.catalog.$token-1, contains: Connected}}
+  - open: settings/connectors/connected
+  - expect: {text: {target: settings.connectors, contains: $token-1.name}}
+  backend:
+  - call: {name: connections.add, times: 1, with: {key: $token-1, name: $token-1.name, secret: test-token-0001}}
+  - secret_absent: test-token-0001
+- id: connectors.flow.token-empty
+  title: 'Token entry: confirming with nothing typed is refused with "Paste the access token." and no call is made'
+  covers: {settings.connectors.add-dialog: ['flow:token-empty']}
+  steps:
+  - open: settings/connectors/catalog
+  - act: {click: settings.connectors.catalog.$token-2.connect}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {present: settings.connectors.add-dialog}
+  - expect: {text: {target: settings.connectors.add-dialog.refused, contains: Paste the access token.}}
+  backend:
+  - call: {name: connections.add, times: 0}
+- id: connectors.flow.token-wrong
+  title: 'The engine refuses a wrong token: the dialog stays open with the engine''s words, and a second try with a good token works'
+  covers: {settings.connectors.add-dialog.refused: ['flow:token-wrong']}
+  given: {engine: {connections: []}}
+  steps:
+  - fake: {fail: connections.add, once: true, with: The service did not accept this token.}
+  - open: settings/connectors/catalog
+  - act: {click: settings.connectors.catalog.$token-1.connect}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: {role: PasswordInput, name: Access token}}
+  - wait: {until: focused, target: {role: PasswordInput, name: Access token}}
+  - key: cmd-a
+  - type: bad
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.connectors.add-dialog.refused, contains: The service did not accept this token.}}
+  - expect: {enabled: settings.connectors.add-dialog.confirm}
+  - act: {click: {role: PasswordInput, name: Access token}}
+  - wait: {until: focused, target: {role: PasswordInput, name: Access token}}
+  - key: cmd-a
+  - type: test-token-0001
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.connectors.catalog.$token-1, contains: Connected}}
+  backend:
+  - call: {name: connections.add, times: 2}
+- id: connectors.flow.token-whitespace
+  title: Spaces around a token are taken off before it is sent
+  covers: {settings.connectors.add-dialog: ['flow:token-whitespace']}
+  steps:
+  - open: settings/connectors/catalog
+  - act: {click: settings.connectors.catalog.$token-4.connect}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: {role: PasswordInput, name: Access token}}
+  - wait: {until: focused, target: {role: PasswordInput, name: Access token}}
+  - key: cmd-a
+  - type: '  tok-123  '
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  backend:
+  - call: {name: connections.add, with: {secret: tok-123}}
+- id: connectors.flow.token-dialog-dismiss
+  title: 'Token dialog: Escape and Cancel close it and make no call, and what was typed is gone when it opens again'
+  covers: {settings.connectors.add-dialog.cancel: ['flow:token-dialog-dismiss']}
+  steps:
+  - open: settings/connectors/catalog
+  - act: {click: settings.connectors.catalog.$token-1.connect}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: {role: PasswordInput, name: Access token}}
+  - wait: {until: focused, target: {role: PasswordInput, name: Access token}}
+  - key: cmd-a
+  - type: abc
+  - key: escape
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  - act: {click: settings.connectors.catalog.$token-1.connect}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.connectors.add-dialog.refused, contains: Paste the access token.}}
+  - act: {click: settings.connectors.add-dialog.cancel}
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  backend:
+  - call: {name: connections.add, times: 0}
+- id: connectors.flow.token-double-confirm
+  title: Pressing Confirm twice quickly makes one call
+  covers: {settings.connectors.add-dialog.confirm: ['flow:token-double-confirm']}
+  steps:
+  - fake: {hold: connections.add}
+  - open: settings/connectors/catalog
+  - act: {click: settings.connectors.catalog.$token-1.connect}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: {role: PasswordInput, name: Access token}}
+  - wait: {until: focused, target: {role: PasswordInput, name: Access token}}
+  - key: cmd-a
+  - type: t
+  - act: {double: settings.connectors.add-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {disabled: settings.connectors.add-dialog.confirm}
+  - fake: {release: connections.add}
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  backend:
+  - call: {name: connections.add, times: 1}
+- id: connectors.flow.browser-add
+  title: 'Browser entry: Connect adds it, the engine answers needs-sign-in, the sign-in page opens in the browser, and the row waits'
+  covers: {'settings.connectors.catalog.{connector}.connect': ['flow:browser-add']}
+  given: {engine: {connections: []}, system: true}
+  steps:
+  - open: settings/connectors/catalog
+  - act: {click: settings.connectors.catalog.$browser-1.connect}
+  - wait: {until: idle}
+  - open: settings/connectors/connected
+  - expect: {present: settings.connectors.connected.$browser-1.sign-in}
+  backend:
+  - call: {name: connections.add, times: 1, with: {key: $browser-1, secret: null}}
+  - call: {name: connections.sign_in, times: 1}
+  - opened_url: https://sign-in.example/start
+- id: connectors.flow.browser-sign-in-completes
+  title: After the person finishes in the browser, the "connection" event turns the row to ready without leaving or reloading the page
+  covers: {'settings.connectors.connected.{connection}': ['flow:browser-sign-in-completes']}
+  steps:
+  - open: settings/connectors/connected
+  - expect: {present: settings.connectors.connected.notes.sign-in}
+  - fake: {connection: notes, to: {state: ready}}
+  - wait: {until: idle}
+  - expect: {absent: settings.connectors.connected.notes.sign-in, present: settings.connectors.connected.notes}
+  backend:
+  - call: {name: connections.list, times: 1}
+- id: connectors.flow.sign-in-start-fails
+  title: 'Sign-in cannot start: the engine''s words are on the page and Sign in can be pressed again'
+  covers: {'settings.connectors.connected.{connection}.sign-in': ['flow:sign-in-start-fails']}
+  steps:
+  - fake: {fail: connections.sign_in, with: The service is not answering.}
+  - open: settings/connectors/connected
+  - act: {click: settings.connectors.connected.notes.sign-in}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.connectors, contains: The service is not answering.}}
+  - expect: {enabled: settings.connectors.connected.notes.sign-in}

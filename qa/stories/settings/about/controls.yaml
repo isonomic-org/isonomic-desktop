@@ -1,0 +1,363 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: about
+stories:
+- id: about
+  title: 'About, settings.about: open; every section is drawn'
+  covers: {settings.about: [light]}
+  steps:
+  - open: settings/about
+  - expect: {present: settings.about}
+  - expect: {text: {target: settings.about, contains: [Version, Updates, Legal, Help]}}
+  - expect: {all_named: settings.window}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: about.versions
+  title: 'About, settings.about.versions: read only: what it says'
+  covers: {settings.about.versions: [known]}
+  steps:
+  - open: settings/about
+  - expect: {present: settings.about.versions}
+  - expect: {text: {target: settings.about.versions, contains: [Isonomic Desktop, Engine, 0.9.0]}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: about.check-automatically
+  title: 'About, settings.about.check-automatically: off, says "Not available yet"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.about.check-automatically: [hover, pressed, disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/about
+  - expect: {present: settings.about.check-automatically, disabled: settings.about.check-automatically, text: {target: settings.about.check-automatically, contains: Not available yet}}
+  - act: {hover: settings.about.check-automatically}
+  - pass: 1
+  - expect: {present: settings.about.check-automatically.why, changed: {target: settings.about, state: text}}
+  - act: {click: settings.about.check-automatically}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: about.check-automatically@not-available
+  title: 'About: settings.about.check-automatically in state "not-available"'
+  covers: {settings.about.check-automatically: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/about
+  - expect: {present: settings.about.check-automatically, disabled: settings.about.check-automatically, text: {target: settings.about.check-automatically, contains: Not available yet}}
+  - act: {click: settings.about.check-automatically}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: about.update-status@up-to-date
+  title: 'About: settings.about.update-status in state "up-to-date"'
+  covers: {settings.about.update-status: [up-to-date]}
+  steps:
+  - open: settings/about
+  - expect: {text: {target: settings.about, contains: [Up to date, This is the latest version.]}}
+  - expect: {absent: settings.about.restart-to-update}
+- id: about.update-status@downloading
+  title: 'About: settings.about.update-status in state "downloading"'
+  covers: {settings.about.update-status: [downloading]}
+  given: {updates: {stage: available, version: 9.9.9}}
+  steps:
+  - open: settings/about
+  - expect: {text: {target: settings.about, contains: [Downloading, Version 9.9.9 is being downloaded and checked.]}}
+  - expect: {absent: settings.about.restart-to-update}
+- id: about.update-status@ready
+  title: 'About: settings.about.update-status in state "ready"'
+  covers: {settings.about.update-status: [ready]}
+  given: {updates: {stage: ready, version: 9.9.9}}
+  steps:
+  - open: settings/about
+  - expect: {text: {target: settings.about, contains: [Ready, Version 9.9.9 is ready.]}}
+  - expect: {present: settings.about.restart-to-update}
+- id: about.update-status.word
+  title: 'About, settings.about.update-status.word: read only: what it says'
+  covers: {settings.about.update-status.word: [known]}
+  steps:
+  - open: settings/about
+  - expect: {present: settings.about.update-status}
+  - expect: {text: {target: settings.about.update-status, contains: Up to date}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: about.check-now
+  title: 'About, settings.about.check-now: off, says "Not available yet"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.about.check-now: [hover, pressed, disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/about
+  - expect: {present: settings.about.check-now, disabled: settings.about.check-now, text: {target: settings.about.check-now, contains: Not available yet}}
+  - act: {hover: settings.about.check-now}
+  - pass: 1
+  - expect: {present: settings.about.check-now.why, changed: {target: settings.about, state: text}}
+  - act: {click: settings.about.check-now}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: about.check-now@not-available
+  title: 'About: settings.about.check-now in state "not-available"'
+  covers: {settings.about.check-now: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/about
+  - expect: {present: settings.about.check-now, disabled: settings.about.check-now, text: {target: settings.about.check-now, contains: Not available yet}}
+  - act: {click: settings.about.check-now}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: about.restart-to-update
+  title: 'About, settings.about.restart-to-update: what it does on press'
+  covers: {settings.about.restart-to-update: [rest, pressed]}
+  given: {updates: {stage: ready, version: 9.9.9}}
+  steps:
+  - open: settings/about
+  - expect: {named: settings.about.restart-to-update}
+  - act: {click: settings.about.restart-to-update}
+  - wait: {until: idle}
+  backend:
+  - relaunched: 1
+- id: about.restart-to-update@shown-when-ready
+  title: 'About: settings.about.restart-to-update in state "shown-when-ready"'
+  covers: {settings.about.restart-to-update: [shown-when-ready]}
+  given: {updates: {stage: ready, version: 9.9.9}}
+  steps:
+  - open: settings/about
+  - expect: {present: settings.about.restart-to-update}
+- id: about.whats-new
+  title: 'About, settings.about.whats-new: press by pointer'
+  covers: {settings.about.whats-new: [rest, pressed]}
+  steps:
+  - open: settings/about
+  - expect: {text: {target: settings.about, contains: What’s new}}
+  - act: {click: {text: What’s new}}
+  - wait: {until: idle}
+  - expect: {present: settings.about.whats-new.page, route: settings/about/whats-new}
+  - act: {click: {role: Button, name: Back}}
+  - wait: {until: idle}
+  - expect: {route: settings/about}
+- id: about.whats-new@opens-sub-page
+  title: 'About: settings.about.whats-new in state "opens-sub-page"'
+  covers: {settings.about.whats-new: [opens-sub-page]}
+  steps:
+  - open: settings/about
+  - act: {click: {text: What’s new}}
+  - wait: {until: idle}
+  - expect: {present: settings.about.whats-new.page}
+- id: about.whats-new.page
+  title: 'About, settings.about.whats-new.page: read only: what it says'
+  covers: {settings.about.whats-new.page: [known]}
+  steps:
+  - open: settings/about
+  - act: {click: {text: What’s new}}
+  - wait: {until: idle}
+  - expect: {present: settings.about.whats-new.page}
+  - expect: {text: {target: settings.about, contains: What’s new}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: about.terms
+  title: 'About, settings.about.terms: press by pointer'
+  covers: {settings.about.terms: [rest, pressed]}
+  steps:
+  - open: settings/about
+  - expect: {text: {target: settings.about, contains: Terms}}
+  - act: {click: {text: Terms}}
+  - wait: {until: idle}
+  - expect: {present: settings.about.terms.page, route: settings/about/terms}
+  - act: {click: {role: Button, name: Back}}
+  - wait: {until: idle}
+  - expect: {route: settings/about}
+- id: about.terms@opens-sub-page
+  title: 'About: settings.about.terms in state "opens-sub-page"'
+  covers: {settings.about.terms: [opens-sub-page]}
+  steps:
+  - open: settings/about
+  - act: {click: {text: Terms}}
+  - wait: {until: idle}
+  - expect: {present: settings.about.terms.page}
+- id: about.terms.page
+  title: 'About, settings.about.terms.page: read only: what it says'
+  covers: {settings.about.terms.page: [known]}
+  steps:
+  - open: settings/about
+  - act: {click: {text: Terms}}
+  - wait: {until: idle}
+  - expect: {present: settings.about.terms.page}
+  - expect: {text: {target: settings.about, contains: Placeholder text}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: about.privacy-policy
+  title: 'About, settings.about.privacy-policy: press by pointer'
+  covers: {settings.about.privacy-policy: [rest, pressed]}
+  steps:
+  - open: settings/about
+  - expect: {text: {target: settings.about, contains: Privacy policy}}
+  - act: {click: {text: Privacy policy}}
+  - wait: {until: idle}
+  - expect: {present: settings.about.privacy-policy.page, route: settings/about/privacy-policy}
+  - act: {click: {role: Button, name: Back}}
+  - wait: {until: idle}
+  - expect: {route: settings/about}
+- id: about.privacy-policy@opens-sub-page
+  title: 'About: settings.about.privacy-policy in state "opens-sub-page"'
+  covers: {settings.about.privacy-policy: [opens-sub-page]}
+  steps:
+  - open: settings/about
+  - act: {click: {text: Privacy policy}}
+  - wait: {until: idle}
+  - expect: {present: settings.about.privacy-policy.page}
+- id: about.privacy-policy.page
+  title: 'About, settings.about.privacy-policy.page: read only: what it says'
+  covers: {settings.about.privacy-policy.page: [known]}
+  steps:
+  - open: settings/about
+  - act: {click: {text: Privacy policy}}
+  - wait: {until: idle}
+  - expect: {present: settings.about.privacy-policy.page}
+  - expect: {text: {target: settings.about, contains: Placeholder text}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: about.licences
+  title: 'About, settings.about.licences: press by pointer'
+  covers: {settings.about.licences: [rest, pressed]}
+  steps:
+  - open: settings/about
+  - expect: {text: {target: settings.about, contains: Licences}}
+  - act: {click: {text: Licences}}
+  - wait: {until: idle}
+  - expect: {present: settings.about.licences.page, route: settings/about/licences}
+  - act: {click: {role: Button, name: Back}}
+  - wait: {until: idle}
+  - expect: {route: settings/about}
+- id: about.licences@opens-sub-page
+  title: 'About: settings.about.licences in state "opens-sub-page"'
+  covers: {settings.about.licences: [opens-sub-page]}
+  steps:
+  - open: settings/about
+  - act: {click: {text: Licences}}
+  - wait: {until: idle}
+  - expect: {present: settings.about.licences.page}
+- id: about.licences.page
+  title: 'About, settings.about.licences.page: read only: what it says'
+  covers: {settings.about.licences.page: [known]}
+  steps:
+  - open: settings/about
+  - act: {click: {text: Licences}}
+  - wait: {until: idle}
+  - expect: {present: settings.about.licences.page}
+  - expect: {text: {target: settings.about, contains: GNU General Public License}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: about.acknowledgements
+  title: 'About, settings.about.acknowledgements: what it does on press'
+  covers: {settings.about.acknowledgements: [rest, pressed]}
+  steps:
+  - open: settings/about
+  - act: {click: {text: Acknowledgements}}
+  - wait: {until: idle}
+  backend:
+  - pressed: 1
+- id: about.acknowledgements@opens-sub-page
+  title: 'About: settings.about.acknowledgements in state "opens-sub-page"'
+  covers: {settings.about.acknowledgements: [opens-sub-page]}
+  steps:
+  - open: settings/about
+  - act: {click: {text: Acknowledgements}}
+  - wait: {until: idle}
+  backend:
+  - pressed: 1
+- id: about.acknowledgements@not-available
+  title: 'About: settings.about.acknowledgements in state "not-available"'
+  covers: {settings.about.acknowledgements: [not-available]}
+  blocked: 'Not here: every build the app ships has its acknowledgements.'
+- id: about.report-problem
+  title: 'About, settings.about.report-problem: off, says "Not available yet"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.about.report-problem: [hover, pressed, disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/about
+  - expect: {present: settings.about.report-problem, disabled: settings.about.report-problem, text: {target: settings.about.report-problem, contains: Not available yet}}
+  - act: {hover: settings.about.report-problem}
+  - pass: 1
+  - expect: {present: settings.about.report-problem.why, changed: {target: settings.about, state: text}}
+  - act: {click: settings.about.report-problem}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: about.report-problem@not-available
+  title: 'About: settings.about.report-problem in state "not-available"'
+  covers: {settings.about.report-problem: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/about
+  - expect: {present: settings.about.report-problem, disabled: settings.about.report-problem, text: {target: settings.about.report-problem, contains: Not available yet}}
+  - act: {click: settings.about.report-problem}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: about.documentation
+  title: 'About, settings.about.documentation: off, says "Not available yet"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.about.documentation: [hover, pressed, disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/about
+  - expect: {present: settings.about.documentation, disabled: settings.about.documentation, text: {target: settings.about.documentation, contains: Not available yet}}
+  - act: {hover: settings.about.documentation}
+  - pass: 1
+  - expect: {present: settings.about.documentation.why, changed: {target: settings.about, state: text}}
+  - act: {click: settings.about.documentation}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: about.documentation@not-available
+  title: 'About: settings.about.documentation in state "not-available"'
+  covers: {settings.about.documentation: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/about
+  - expect: {present: settings.about.documentation, disabled: settings.about.documentation, text: {target: settings.about.documentation, contains: Not available yet}}
+  - act: {click: settings.about.documentation}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: about.release-channel
+  title: 'About, settings.about.release-channel: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.about.release-channel: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/about
+  - expect: {present: settings.about.release-channel, disabled: settings.about.release-channel, text: {target: settings.about.release-channel, contains: Later}}
+  - act: {hover: settings.about.release-channel}
+  - pass: 1
+  - expect: {present: settings.about.release-channel.why, changed: {target: settings.about, state: text}}
+  - act: {click: settings.about.release-channel}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: about.flow.not-set-up
+  title: A build without updates says "Updates are not set up in this build." and both update controls are off
+  covers: {settings.about.update-status: ['flow:not-set-up']}
+  given: {updates: null}
+  steps:
+  - open: settings/about
+  - expect: {text: {target: settings.about, contains: Updates are not set up in this build.}}
+  - expect: {disabled: [settings.about.check-now, settings.about.check-automatically]}

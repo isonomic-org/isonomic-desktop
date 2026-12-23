@@ -1,0 +1,82 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: dictionary
+stories:
+- id: dictionary.import
+  title: 'Dictionary, settings.dictionary.import: press Import, pick a text file'
+  covers: {settings.dictionary.import: [rest, hover, pressed, focused, disabled]}
+  layer: l3
+  steps:
+  - open: settings/dictionary
+  - wait: {until: present, target: settings.dictionary.import}
+  - expect: {role: {target: settings.dictionary.import, is: Button}, named: settings.dictionary.import}
+  - act: {hover: settings.dictionary.import}
+  - shot: hover
+  - act: {press: settings.dictionary.import}
+  - shot: pressed
+  - act: {release: settings.dictionary.import}
+  - wait: {until: idle}
+  - act: {focus: settings.dictionary.import}
+  - wait: {until: focused, target: settings.dictionary.import}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: dictionary.export
+  title: 'Dictionary, settings.dictionary.export: press Export, pick a place'
+  covers: {settings.dictionary.export: [rest, hover, pressed, focused, disabled]}
+  layer: l3
+  steps:
+  - open: settings/dictionary
+  - wait: {until: present, target: settings.dictionary.export}
+  - expect: {role: {target: settings.dictionary.export, is: Button}, named: settings.dictionary.export}
+  - act: {hover: settings.dictionary.export}
+  - shot: hover
+  - act: {press: settings.dictionary.export}
+  - shot: pressed
+  - act: {release: settings.dictionary.export}
+  - wait: {until: idle}
+  - act: {focus: settings.dictionary.export}
+  - wait: {until: focused, target: settings.dictionary.export}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: dictionary.x.screen-reader-system
+  title: 'Dictionary: the system accessibility tree lists the same roles and names as the port (a screen reader says what the port says)'
+  covers: {settings.dictionary: [screen-reader-system]}
+  layer: l3
+  steps:
+  - open: settings/dictionary
+  - tree_equal: {port: settings.dictionary, system: ax_probe}
+- id: dictionary.x.restart-persistence
+  title: 'Dictionary: change every setting on the page that keeps a value, quit, relaunch: each keeps its value and Settings is where the app says it should be'
+  covers: {settings.dictionary: [restart-persistence]}
+  layer: l2
+  steps:
+  - open: settings/dictionary
+  - change_every: {within: settings.dictionary, kinds: [switch, choice, field]}
+  - snapshot_values: before
+  - restart: app
+  - open: settings/dictionary
+  - snapshot_values: after
+  - expect: {equal: [before, after]}
+  backend:
+  - store: {every_changed_field: kept}
+- id: dictionary.flow.import-export-round-trip
+  title: 'Export to "Isonomic dictionary.txt", empty the dictionary, import the file: the same entries in the same order'
+  covers: {settings.dictionary.import: ['flow:import-export-round-trip']}
+  layer: l3
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.export}
+  - system: {save_panel: accept}
+  - act: {click: settings.dictionary.word-1.remove}
+  - wait: {until: idle}
+  - act: {click: settings.dictionary.word-0.remove}
+  - wait: {until: idle}
+  - act: {click: settings.dictionary.import}
+  - system: {open_panel: Isonomic dictionary.txt}
+  - wait: {until: idle}
+  backend:
+  - fs: {file: Isonomic dictionary.txt, lines: 20}
+  - store: {field: dictionary.words, equals: '{fixture:twenty-words}'}

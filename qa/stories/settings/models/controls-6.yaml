@@ -1,0 +1,54 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: models
+stories:
+- id: models.flow.many
+  title: Every model of a full catalogue is listed, the list scrolls, and Tab reaches every control
+  covers: {settings.models.available: ['flow:many']}
+  given: {engine: {models: [{id: many-00, name: Many-00 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-01, name: Many-01 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-02, name: Many-02 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-03, name: Many-03 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-04, name: Many-04 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-05, name: Many-05 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-06, name: Many-06 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-07, name: Many-07 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-08, name: Many-08 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-09, name: Many-09 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-10, name: Many-10 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-11, name: Many-11 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-12, name: Many-12 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-13, name: Many-13 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-14, name: Many-14 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-15, name: Many-15 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-16, name: Many-16 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-17, name: Many-17 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-18, name: Many-18 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-19, name: Many-19 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-20, name: Many-20 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-21, name: Many-21 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-22, name: Many-22 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-23, name: Many-23 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-24, name: Many-24 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-25, name: Many-25 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-26, name: Many-26 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-27, name: Many-27 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-28, name: Many-28 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-29, name: Many-29 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-30, name: Many-30 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-31, name: Many-31 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-32, name: Many-32 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-33, name: Many-33 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-34, name: Many-34 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}, {id: many-35, name: Many-35 model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}]}}
+  steps:
+  - open: settings/models/available
+  - expect: {count: {starts: settings.models.available.many-, least: 36}}
+  - scroll_through: settings.window
+  - tab_through: settings.window
+- id: models.remove-dialog.starts-on-cancel
+  title: 'Models, settings.models.remove-dialog: opens with the focus on Cancel, as what it does cannot be undone'
+  covers: {settings.models.remove-dialog: [open]}
+  known: {why: 'A dialog opens with the focus on itself, so a question about losing something does not start on Cancel.', fails: 'focused: Button Some("Cancel") at'}
+  steps:
+  - open: settings/models/installed
+  - act: {click: settings.models.installed.small.remove}
+  - wait: {until: present, target: settings.models.remove-dialog}
+  - expect: {focused: settings.models.remove-dialog.cancel}
+- id: models.remove-dialog.gives-focus-back
+  title: 'Models, settings.models.remove-dialog: Escape gives the focus back to what opened it'
+  covers: {settings.models.remove-dialog: [escape]}
+  steps:
+  - open: settings/models/installed
+  - act: {focus: settings.models.installed.small.remove}
+  - key: space
+  - wait: {until: present, target: settings.models.remove-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.models.remove-dialog}
+  - expect: {focused: settings.models.installed.small.remove}
+- id: models.remove-provider-dialog.starts-on-cancel
+  title: 'Models, settings.models.remove-provider-dialog: opens with the focus on Cancel, as what it does cannot be undone'
+  covers: {settings.models.remove-provider-dialog: [open]}
+  known: {why: 'A dialog opens with the focus on itself, so a question about losing something does not start on Cancel.', fails: 'focused: Button Some("Cancel") at'}
+  steps:
+  - open: settings/models/providers
+  - act: {click: settings.models.providers.lab.remove}
+  - wait: {until: present, target: settings.models.remove-provider-dialog}
+  - expect: {focused: settings.models.remove-provider-dialog.cancel}
+- id: models.remove-provider-dialog.gives-focus-back
+  title: 'Models, settings.models.remove-provider-dialog: Escape gives the focus back to what opened it'
+  covers: {settings.models.remove-provider-dialog: [escape]}
+  steps:
+  - open: settings/models/providers
+  - act: {focus: settings.models.providers.lab.remove}
+  - key: space
+  - wait: {until: present, target: settings.models.remove-provider-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.models.remove-provider-dialog}
+  - expect: {focused: settings.models.providers.lab.remove}

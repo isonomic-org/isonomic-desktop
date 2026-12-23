@@ -1,0 +1,302 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: models
+stories:
+- id: models.flow.state-badges
+  title: 'Each state of an installed model has its word: Ready, Idle, Loading, Degraded, and Unknown for one this build does not know'
+  covers: {'settings.models.installed.{model}': ['flow:state-badges']}
+  given: {engine: {models: [{id: warm, name: Warm model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: ready, about: About it., publisher: Lab, fits: true}, {id: cold, name: Cold model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: stopped, about: About it., publisher: Lab, fits: true}, {id: coming, name: Coming model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: starting, about: About it., publisher: Lab, fits: true}, {id: ill, name: Ill model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: degraded, about: About it., publisher: Lab, fits: true}, {id: new, name: New model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: hibernating, about: About it., publisher: Lab, fits: true}]}}
+  steps:
+  - open: settings/models/installed
+  - expect: {text: {target: settings.models.installed.warm, contains: Ready}}
+  - expect: {text: {target: settings.models.installed.cold, contains: Idle}}
+  - expect: {text: {target: settings.models.installed.coming, contains: Loading}}
+  - expect: {text: {target: settings.models.installed.ill, contains: Degraded}}
+  - expect: {text: {target: settings.models.installed.new, contains: Unknown}}
+  - open: settings/models/available
+  - expect: {absent: [settings.models.available.warm, settings.models.available.new]}
+- id: models.flow.recommended-labels
+  title: Recommended and Not recommended follow what the engine says of the model, and the reason shows on hover
+  covers: {'settings.models.available.{model}': ['flow:recommended-labels']}
+  steps:
+  - open: settings/models/available
+  - expect: {text: {target: settings.models.available.spare.fit, contains: Recommended}}
+  - expect: {text: {target: settings.models.available.large.fit, contains: Not recommended}}
+  - act: {hover: settings.models.available.large.fit}
+  - pass: 1
+  - expect: {present: {text: Needs more memory}}
+- id: models.flow.recommended-follows-hardware
+  title: 'The labels follow what the engine says of the model on this computer: when it says that the model fits, the label changes'
+  covers: {'settings.models.available.{model}': ['flow:recommended-follows-hardware']}
+  given: {engine: {models: [{id: middle, name: Middle model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: false, fit_reason: Needs more memory than this computer has.}]}}
+  steps:
+  - open: settings/models/available
+  - expect: {text: {target: settings.models.available.middle.fit, contains: Not recommended}}
+  - engine: {models: [{id: middle, name: Middle model, capabilities: [chat], remote: false, recommended: true, size_bytes: 1000000000, license: Open, state: not_installed, about: About it., publisher: Lab, fits: true}]}
+  - engine: stop
+  - engine: start
+  - open: settings/general
+  - open: settings/models/available
+  - wait: {until: idle}
+  - expect: {text: {target: settings.models.available.middle.fit, contains: Recommended}}
+  - expect: {text: {target: settings.models.available.middle.fit, lacks: Not recommended}}
+- id: models.flow.download
+  title: 'Download: the row shows the bytes received; at the end the model is in Installed and gone from Available'
+  covers: {'settings.models.available.{model}.download': ['flow:download']}
+  steps:
+  - open: settings/models/available
+  - act: {click: settings.models.available.spare.download}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.cancel}
+  - fake: {download: spare, to: {received_bytes: 1200000000, total_bytes: 3000000000}}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.models, contains: 1.2 GB of 3.0 GB}}
+  - fake: {download: spare, to: {received_bytes: 3000000000, total_bytes: 3000000000}}
+  - fake: {download: spare, to: {outcome: installed}}
+  - wait: {until: idle}
+  - expect: {absent: settings.models.available.spare}
+  - open: settings/models/installed
+  - expect: {present: settings.models.installed.spare}
+  backend:
+  - call: {name: models.download, times: 1, with: {model: spare}}
+  - call: {name: models.catalogue, least: 2}
+- id: models.flow.download-progress-unknown-total
+  title: 'Total size unknown: the bytes are shown without a percent'
+  covers: {'settings.models.available.{model}.progress': ['flow:download-progress-unknown-total']}
+  steps:
+  - open: settings/models/available
+  - act: {click: settings.models.available.spare.download}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.cancel}
+  - fake: {download: spare, to: {received_bytes: 300000000}}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.models, contains: 300 MB}}
+  - expect: {text: {target: settings.models, lacks: ['%', ' of 3.0']}}
+- id: models.flow.download-double-press
+  title: A second press on Download while it runs makes no second call
+  covers: {'settings.models.available.{model}.download': ['flow:download-double-press']}
+  known: {why: 'The second press of a double click lands on Cancel, which takes the place of Download, and stops the download.', fails: 'present: settings.models.available.spare.cancel is not on show'}
+  steps:
+  - open: settings/models/available
+  - act: {double: settings.models.available.spare.download}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.cancel}
+  backend:
+  - call: {name: models.download, times: 1}
+- id: models.flow.download-two-at-once
+  title: 'Two models download at once: each row shows its own progress and each ends on its own'
+  covers: {settings.models.available: ['flow:download-two-at-once']}
+  steps:
+  - open: settings/models/available
+  - act: {click: settings.models.available.spare.download}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.cancel}
+  - act: {click: settings.models.available.large.download}
+  - wait: {until: idle}
+  - fake: {download: spare, to: {received_bytes: 1500000000, total_bytes: 3000000000}}
+  - fake: {download: large, to: {received_bytes: 4000000000, total_bytes: 40000000000}}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.models, contains: 1.5 GB of 3.0 GB}}
+  - expect: {text: {target: settings.models, contains: 4.0 GB of 40.0 GB}}
+  - fake: {download: spare, to: {outcome: installed}}
+  - wait: {until: idle}
+  - expect: {absent: settings.models.available.spare, present: settings.models.available.large.cancel}
+  - fake: {download: large, to: {outcome: installed}}
+  - wait: {until: idle}
+  - expect: {absent: settings.models.available.large}
+  backend:
+  - call: {name: models.download, times: 2}
+- id: models.flow.download-leave-page
+  title: 'Leave Models during a download and come back: the progress has moved on, and no second download is asked for'
+  covers: {'settings.models.available.{model}.download': ['flow:download-leave-page']}
+  steps:
+  - open: settings/models/available
+  - act: {click: settings.models.available.spare.download}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.cancel}
+  - open: settings/general
+  - fake: {download: spare, to: {received_bytes: 2100000000, total_bytes: 3000000000}}
+  - open: settings/models/available
+  - expect: {text: {target: settings.models, contains: 2.1 GB of 3.0 GB}}
+  backend:
+  - call: {name: models.download, times: 1}
+- id: models.flow.pause
+  title: Pause a download and keep what was received
+  covers: {'settings.models.available.{model}.cancel': ['flow:pause']}
+  blocked: 'Not built: a download can be cancelled but not paused; pausing waits for the engine.'
+- id: models.flow.cancel
+  title: Cancel stops the download; the row offers Download again; the model is not installed
+  covers: {'settings.models.available.{model}.cancel': ['flow:cancel']}
+  steps:
+  - open: settings/models/available
+  - act: {click: settings.models.available.spare.download}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.cancel}
+  - act: {click: settings.models.available.spare.cancel}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.download, absent: settings.models.available.spare.cancel}
+  - open: settings/models/installed
+  - expect: {absent: settings.models.installed.spare}
+  backend:
+  - call: {name: models.download_cancel, times: 1, with: {model: spare}}
+  - call: {name: models.catalogue, least: 2}
+- id: models.flow.cancel-refused
+  title: 'The engine refuses the cancel: its words are on the page and the download goes on'
+  covers: {'settings.models.available.{model}.cancel': ['flow:cancel-refused']}
+  steps:
+  - fake: {fail: models.download_cancel, with: The download is being checked.}
+  - open: settings/models/available
+  - act: {click: settings.models.available.spare.download}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.cancel}
+  - act: {click: settings.models.available.spare.cancel}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.cancel}
+  - expect: {text: {target: settings.models, contains: The download is being checked.}}
+- id: models.flow.network-drop
+  title: 'The connection is lost during a download: the engine''s reason is shown and Download is offered again, which works'
+  covers: {'settings.models.available.{model}.download': ['flow:network-drop']}
+  steps:
+  - open: settings/models/available
+  - act: {click: settings.models.available.spare.download}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.cancel}
+  - fake: {download: spare, to: {received_bytes: 1200000000, total_bytes: 3000000000}}
+  - fake: {download: spare, to: {lost: The connection was lost.}}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.download}
+  - expect: {text: {target: settings.models, contains: The connection was lost.}}
+  - act: {click: settings.models.available.spare.download}
+  - wait: {until: idle}
+  - fake: {download: spare, to: {outcome: installed}}
+  - wait: {until: idle}
+  - expect: {absent: settings.models.available.spare}
+  backend:
+  - call: {name: models.download, times: 2}
+- id: models.flow.checksum-fail
+  title: 'The downloaded file fails its check: the engine''s words are shown and the model is not installed'
+  covers: {'settings.models.available.{model}.download': ['flow:checksum-fail']}
+  steps:
+  - open: settings/models/available
+  - act: {click: settings.models.available.spare.download}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.cancel}
+  - fake: {download: spare, to: {outcome: failed, error: {code: internal, message: The file did not match its checksum.}}}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.download}
+  - expect: {text: {target: settings.models, contains: The file did not match its checksum.}}
+  - open: settings/models/installed
+  - expect: {absent: settings.models.installed.spare}
+  backend:
+  - call: {name: models.catalogue, least: 2}
+- id: models.flow.failed-without-words
+  title: 'Outcome Failed with no message: the row says "The download failed." (never blank)'
+  covers: {'settings.models.available.{model}.download': ['flow:failed-without-words']}
+  steps:
+  - open: settings/models/available
+  - act: {click: settings.models.available.spare.download}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.cancel}
+  - fake: {download: spare, to: {outcome: failed}}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.download}
+  - expect: {text: {target: settings.models, contains: The download failed.}}
+- id: models.flow.out-of-disk
+  title: 'Not enough free disk: the download fails with the engine''s words, nothing is installed, and Capsule & storage still shows the disk'
+  covers: {'settings.models.available.{model}.download': ['flow:out-of-disk']}
+  steps:
+  - open: settings/models/available
+  - act: {click: settings.models.available.spare.download}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.spare.cancel}
+  - fake: {download: spare, to: {outcome: failed, error: {code: internal, message: There is not enough free space on this disk.}}}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.models, contains: There is not enough free space on this disk.}}
+  - open: settings/models/installed
+  - expect: {absent: settings.models.installed.spare}
+  - open: settings/storage
+  - expect: {text: {target: settings.storage.disk, contains: GB free of}}
+- id: models.flow.not-enough-ram
+  title: A model that does not fit is labelled Not recommended and can still be downloaded; once installed it says Degraded when the engine does, not Ready
+  covers: {'settings.models.available.{model}': ['flow:not-enough-ram']}
+  steps:
+  - open: settings/models/available
+  - expect: {text: {target: settings.models.available.large.fit, contains: Not recommended}}
+  - act: {click: settings.models.available.large.download}
+  - wait: {until: idle}
+  - fake: {download: large, to: {outcome: installed}}
+  - wait: {until: idle}
+  - engine: {models: [{id: large, name: Large model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: degraded, about: About it., publisher: Lab, fits: false}]}
+  - open: settings/general
+  - engine: stop
+  - engine: start
+  - open: settings/models/installed
+  - wait: {until: idle}
+  - expect: {text: {target: settings.models.installed.large, contains: Degraded}}
+  - expect: {text: {target: settings.models.installed.large, lacks: Ready}}
+- id: models.flow.unload-idle
+  title: 'Unload idle models: the row is off and says Not available yet'
+  covers: {settings.models.unload-idle: ['flow:unload-idle']}
+  tags: [not-available]
+  steps:
+  - open: settings/models/defaults
+  - expect: {disabled: settings.models.unload-idle}
+  - expect: {text: {target: settings.models.unload-idle, contains: Not available yet}}
+  - act: {click: settings.models.unload-idle}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.flow.switch-default
+  title: 'Choose the default model for Chat: off on the model, which says why on hover, and off on Defaults'
+  covers: {settings.models.default-chat: ['flow:switch-default']}
+  tags: [not-available]
+  steps:
+  - open: settings/models/installed
+  - expect: {disabled: settings.models.installed.medium.default-for}
+  - act: {hover: settings.models.installed.medium.default-for}
+  - pass: 1
+  - expect: {present: {text: the engine picks}}
+  - open: settings/models/defaults
+  - expect: {disabled: settings.models.default-chat}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.flow.remove
+  title: Remove asks first and says that the model can be downloaded again; Escape keeps it; Confirm removes it, and it is back under Available
+  covers: {'settings.models.installed.{model}.remove': ['flow:remove']}
+  steps:
+  - open: settings/models/installed
+  - act: {click: settings.models.installed.small.remove}
+  - wait: {until: present, target: settings.models.remove-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: You can download it again later.}}
+  - key: escape
+  - wait: {until: absent, target: settings.models.remove-dialog}
+  - expect: {present: settings.models.installed.small}
+  - act: {click: settings.models.installed.small.remove}
+  - wait: {until: present, target: settings.models.remove-dialog}
+  - act: {click: settings.models.remove-dialog.confirm}
+  - wait: {until: absent, target: settings.models.remove-dialog}
+  - wait: {until: idle}
+  - expect: {absent: settings.models.installed.small}
+  - open: settings/models/available
+  - expect: {present: settings.models.available.small.download}
+  backend:
+  - call: {name: models.remove, times: 1, with: {id: small}}
+  - call: {name: models.catalogue, least: 2}
+- id: models.flow.delete-while-in-use-refused
+  title: 'The engine refuses to remove a model in use: its words are on the page and the model stays'
+  covers: {'settings.models.installed.{model}.remove': ['flow:delete-while-in-use-refused']}
+  steps:
+  - fake: {fail: models.remove, with: A chat is using this model.}
+  - open: settings/models/installed
+  - act: {click: settings.models.installed.small.remove}
+  - wait: {until: present, target: settings.models.remove-dialog}
+  - act: {click: settings.models.remove-dialog.confirm}
+  - wait: {until: absent, target: settings.models.remove-dialog}
+  - wait: {until: idle}
+  - expect: {present: settings.models.installed.small}
+  - expect: {text: {target: settings.models, contains: A chat is using this model.}}
+  backend:
+  - call: {name: models.remove, times: 1}

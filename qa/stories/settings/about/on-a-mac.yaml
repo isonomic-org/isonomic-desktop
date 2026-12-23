@@ -1,0 +1,68 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: about
+stories:
+- id: about.versions.copy
+  title: 'About, settings.about.versions.copy: press Copy'
+  covers: {settings.about.versions.copy: [rest, hover, pressed, focused, disabled]}
+  layer: l2
+  steps:
+  - open: settings/about
+  - wait: {until: present, target: settings.about.versions.copy}
+  - expect: {role: {target: settings.about.versions.copy, is: Button}, named: settings.about.versions.copy}
+  - act: {hover: settings.about.versions.copy}
+  - shot: hover
+  - act: {press: settings.about.versions.copy}
+  - shot: pressed
+  - act: {release: settings.about.versions.copy}
+  - wait: {until: idle}
+  - act: {focus: settings.about.versions.copy}
+  - wait: {until: focused, target: settings.about.versions.copy}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: about.update-status
+  title: 'About, settings.about.update-status: read up-to-date, downloading, ready'
+  covers: {settings.about.update-status: [loading, known, unknown]}
+  layer: l2
+  steps:
+  - open: settings/about
+  - wait: {until: present, target: settings.about.update-status}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.about.update-status, not_empty: true}}
+  - shot: known
+- id: about.x.screen-reader-system
+  title: 'About: the system accessibility tree lists the same roles and names as the port (a screen reader says what the port says)'
+  covers: {settings.about: [screen-reader-system]}
+  layer: l3
+  steps:
+  - open: settings/about
+  - tree_equal: {port: settings.about, system: ax_probe}
+- id: about.x.restart-persistence
+  title: 'About: change every setting on the page that keeps a value, quit, relaunch: each keeps its value and Settings is where the app says it should be'
+  covers: {settings.about: [restart-persistence]}
+  layer: l2
+  steps:
+  - open: settings/about
+  - change_every: {within: settings.about, kinds: [switch, choice, field]}
+  - snapshot_values: before
+  - restart: app
+  - open: settings/about
+  - snapshot_values: after
+  - expect: {equal: [before, after]}
+  backend:
+  - store: {every_changed_field: kept}
+- id: about.flow.update-ready
+  title: 'Fake update feed: status goes up to date, downloading, ready; "Restart to update" appears only when ready; pressing it relaunches into the new version'
+  covers: {settings.about.restart-to-update: ['flow:update-ready']}
+  layer: l2
+  steps:
+  - open: settings/about
+  - expect: {absent: settings.about.restart-to-update}
+  - update_feed: offer 9.9.9
+  - wait: {until: present, target: settings.about.restart-to-update, limit: 120000}
+  - act: {click: settings.about.restart-to-update}
+  - wait_relaunch: true
+  - open: settings/about
+  - expect: {text: {target: settings.about.versions, contains: 9.9.9}}

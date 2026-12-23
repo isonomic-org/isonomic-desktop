@@ -12,8 +12,10 @@ publish.workspace = true
 example-app = ["dep:hello-app"]
 # The check build `cargo xtask bundle --check-build` makes for the full
 # self-check: Isonomic UI's test support (driving controls by their ids,
-# rendering the window to an image) and PNG writing. Never in a release.
-check-build = ["ui/test-support", "dep:image"]
+# rendering the window to an image), its automation port and PNG writing.
+# Never in a release: the port refuses to compile without debug assertions,
+# which only the `check-build` profile keeps on in an optimised build.
+check-build = ["ui/automation", "dep:image"]
 
 [dependencies]
 hello-app = { workspace = true, optional = true }

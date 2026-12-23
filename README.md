@@ -44,7 +44,7 @@ It builds the window and the sibling engine repo in release mode for both archit
 
 ## Release builds
 
-The `release` workflow (nightly on `main`, Actions > release > Run workflow, or a tag `v<version>`) builds the downloads on the registered machines: the Mac disk image (`cargo xtask release`), and the Linux and Windows archives (`packaging/ci/package.sh`). Every build goes to a private store and nowhere else. The `publish` workflow copies one build to the release store and signs its update manifest, once the release owner approves the run. The engine a build ships is isonomic-capsule at the commit in `CAPSULE_REF`. `.github/workflows/release.yml` and `publish.yml` list the settings they read.
+The `release` workflow (nightly on `main`, Actions > release > Run workflow, or a tag `v<version>`) builds the downloads on the registered machines: the Mac disk image (`cargo xtask release`), and the Linux and Windows archives (`packaging/ci/package.sh`). A run started by hand builds the Mac download, and the others when ticked. Every build goes to a private store and nowhere else. The `publish` workflow copies one build to the release store and signs its update manifest, once the release owner approves the run; it refuses a Mac download that is not signed and notarized, and any build that would not read that channel or trust the signing key. Publishing replaces the channel's whole manifest, so once a channel has Linux downloads, tick `linux` too. The variable `ISONOMIC_MAC_MACHINE` set to `hosted` builds the Mac download on a fresh hosted Mac instead of the registered one. The engine a build ships is isonomic-capsule at the commit in `CAPSULE_REF`. `.github/workflows/release.yml` and `publish.yml` list the settings they read.
 
 ## Updates
 
@@ -58,6 +58,10 @@ cargo xtask report --no-build    # use the app already in dist/
 ```
 
 It starts the app's engine against a scratch Capsule, waits for healthy, force-kills PostgreSQL and times the recovery, asks for an ordered shutdown, checks that nothing is left running, and prints one block to paste back (also saved to `dist/report.txt`). The window's own part of the gate (the rail, the light, Quit) is checked by eye. On Linux it runs the engine repo's release build instead, for everything except the app.
+
+## Test Settings
+
+`cargo test -p shell --test settings_stories` runs every Settings story headless; the pull request checks run it too. `qa/stories/README.md` says how to run a few of them and how one is written. `cargo xtask bundle --check-build` makes the app that UI tests drive: when `ISONOMIC_UI_AUTOMATION_SOCKET` names a socket, it lists and works the window's controls over it. No release build has that port: it does not compile into one.
 
 ## Test against the real engine
 

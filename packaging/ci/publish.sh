@@ -33,7 +33,10 @@
 #   updates/<channel>.json.sig   the Ed25519 signature of that file's bytes,
 #                                in hex
 # Only what a manifest names is published, and only after it is checked
-# against its SHA-256: any other file in the build stays private. The update
+# against its SHA-256: any other file in the build stays private. A download
+# whose app would not read this channel's manifest or trust this key is
+# refused, since it could never update itself, and so is a Mac download that
+# is not signed and notarized. The update
 # manifest carries those hashes, so the one signature covers every download.
 # It goes up after its signature; a reader that finds the two disagreeing
 # reads both again.
@@ -112,6 +115,12 @@ for manifest in "$files"/*.json; do
   actual=$(sha256sum "$files/$file" | cut -d' ' -f1)
   [ "$actual" = "$hash" ] || fail "$file has SHA-256 $actual and $name says $hash"
   [ "$(cat "$files/$file.sha256" 2> /dev/null)" = "$hash  $file" ] || fail "$file.sha256 is missing or differs from $name"
+  [ "$(field "$manifest" update_key)" = "$public_hex" ] \
+    || fail "$name was built with another update key or none, so it would never take an update signed with this one: build it with ISONOMIC_UPDATE_KEY=$public_hex"
+  [[ $(field "$manifest" update_url) =~ ^https://[^/]+/updates/$channel\.json$ ]] \
+    || fail "$name was not built to read the $channel channel: build it with ISONOMIC_UPDATE_URL=https://<download address>/updates/$channel.json"
+  jq -e '(has("minimum_macos") | not) or (.signed == "developer-id" and .notarized == true)' "$manifest" > /dev/null \
+    || fail "$name is a Mac download that is not signed and notarized, so macOS would stop it"
   [ ! -e "$checked/$file" ] || fail "$name names $file, which another manifest names too"
   mv "$files/$file" "$files/$file.sha256" "$manifest" "$checked/"
   # The feed entry a window reads: the manifest, with where the download

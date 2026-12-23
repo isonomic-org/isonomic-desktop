@@ -1,0 +1,161 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: apps
+stories:
+- id: apps.x.light
+  title: 'Apps: whole page in light'
+  covers: {settings.apps: [light]}
+  tags: [visual]
+  steps:
+  - window: {theme: light}
+  - open: settings/apps
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.apps, theme: light}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+  - expect: {contrast: settings.apps}
+- id: apps.x.dark
+  title: 'Apps: whole page in dark'
+  covers: {settings.apps: [dark]}
+  tags: [visual]
+  steps:
+  - window: {theme: dark}
+  - open: settings/apps
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.apps, theme: dark}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+  - expect: {contrast: settings.apps}
+- id: apps.x.narrow
+  title: 'Apps: whole page in narrow'
+  covers: {settings.apps: [narrow]}
+  tags: [visual]
+  steps:
+  - window: {size: [900, 700]}
+  - open: settings/apps
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.apps, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.apps}}
+- id: apps.x.wide
+  title: 'Apps: whole page in wide'
+  covers: {settings.apps: [wide]}
+  tags: [visual]
+  steps:
+  - window: {size: [1920, 1200]}
+  - open: settings/apps
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.apps, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.apps}}
+- id: apps.x.large-text
+  title: 'Apps: whole page in large-text'
+  covers: {settings.apps: [large-text]}
+  tags: [visual]
+  steps:
+  - window: {text_size: 24}
+  - open: settings/apps
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.apps}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: apps.x.reduced-motion
+  title: 'Apps: nothing moves by itself in reduced motion'
+  covers: {settings.apps: [reduced-motion]}
+  tags: [visual]
+  steps:
+  - window: {reduce_motion: true}
+  - open: settings/apps
+  - expect: {still: true}
+- id: apps.x.keyboard-only
+  title: 'Apps: every control reached with Tab, in reading order, no trap'
+  covers: {settings.apps: [keyboard-only]}
+  tags: [a11y]
+  steps:
+  - open: settings/apps
+  - tab_through: settings.window
+  - key: shift-tab
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: apps.x.screen-reader-names
+  title: 'Apps: every node with a role has a name; switches say on/off; disabled rows say why'
+  covers: {settings.apps: [screen-reader-names]}
+  tags: [a11y]
+  steps:
+  - open: settings/apps
+  - expect: {all_named: settings.window, names_differ: settings.window, values_said: settings.window, off_rows_say_why: settings.window}
+- id: apps.x.no-sign-up-password-or-fee
+  title: 'Apps: text search of the whole tree finds no "Sign up", "Password", "Session" or fee wording'
+  covers: {settings.apps: [no-sign-up-password-or-fee]}
+  steps:
+  - open: settings/apps
+  - expect: {lacks_words: [Sign up, Password, Session, fee]}
+- id: apps.x.sub-app.light
+  title: 'Apps: sub-page apps/app in light'
+  covers: {settings.apps: [sub-app.light]}
+  tags: [visual]
+  steps:
+  - window: {theme: light}
+  - open: {route: settings/apps/app, of: com.isonomic.chat}
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: light}
+  - expect: {contrast: settings}
+- id: apps.x.sub-app.dark
+  title: 'Apps: sub-page apps/app in dark'
+  covers: {settings.apps: [sub-app.dark]}
+  tags: [visual]
+  steps:
+  - window: {theme: dark}
+  - open: {route: settings/apps/app, of: com.isonomic.chat}
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: dark}
+  - expect: {contrast: settings}
+- id: apps.x.sub-app.narrow
+  title: 'Apps: sub-page apps/app in narrow'
+  covers: {settings.apps: [sub-app.narrow]}
+  tags: [visual]
+  steps:
+  - window: {size: [900, 700]}
+  - open: {route: settings/apps/app, of: com.isonomic.chat}
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: resizable-panel-1, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}}
+- id: apps.x.sub-app.wide
+  title: 'Apps: sub-page apps/app in wide'
+  covers: {settings.apps: [sub-app.wide]}
+  tags: [visual]
+  steps:
+  - window: {size: [1920, 1200]}
+  - open: {route: settings/apps/app, of: com.isonomic.chat}
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: resizable-panel-1, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}}
+- id: apps.x.sub-app.large-text
+  title: 'Apps: sub-page apps/app in large-text'
+  covers: {settings.apps: [sub-app.large-text]}
+  tags: [visual]
+  steps:
+  - window: {text_size: 24}
+  - open: {route: settings/apps/app, of: com.isonomic.chat}
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}
+- id: apps.x.sub-app.reduced-motion
+  title: 'Apps: nothing moves by itself in reduced motion, on app'
+  covers: {settings.apps: [sub-app.reduced-motion]}
+  tags: [visual]
+  steps:
+  - window: {reduce_motion: true}
+  - open: {route: settings/apps/app, of: com.isonomic.chat}
+  - expect: {still: true}
+- id: apps.x.sub-app.keyboard-only
+  title: 'Apps: sub-page apps/app: Tab reaches every control; Back goes to its page'
+  covers: {settings.apps: [sub-app.keyboard-only]}
+  tags: [a11y]
+  steps:
+  - open: {route: settings/apps/app, of: com.isonomic.chat}
+  - tab_through: settings.window
+  - act: {click: {role: Button, name: Back}}
+  - wait: {until: idle}
+  - expect: {route: settings/apps}

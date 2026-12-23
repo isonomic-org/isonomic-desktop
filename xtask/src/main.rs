@@ -59,6 +59,7 @@ mod gate;
 mod macho;
 #[cfg(unix)]
 mod procs;
+mod profile;
 #[cfg(all(test, unix))]
 mod qa_plan;
 mod release;

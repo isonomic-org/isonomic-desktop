@@ -1,0 +1,207 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: connectors
+stories:
+- id: connectors.connected.tracker.sign-in
+  title: 'Connectors, settings.connectors.connected.tracker.sign-in: press Sign in'
+  covers: {'settings.connectors.connected.{connection}.sign-in': [rest, hover, pressed, focused, disabled]}
+  layer: l3
+  steps:
+  - open: settings/connectors/connected
+  - wait: {until: present, target: settings.connectors.connected.tracker.sign-in}
+  - expect: {role: {target: settings.connectors.connected.tracker.sign-in, is: Button}, named: settings.connectors.connected.tracker.sign-in}
+  - act: {hover: settings.connectors.connected.tracker.sign-in}
+  - shot: hover
+  - act: {press: settings.connectors.connected.tracker.sign-in}
+  - shot: pressed
+  - act: {release: settings.connectors.connected.tracker.sign-in}
+  - wait: {until: idle}
+  - act: {focus: settings.connectors.connected.tracker.sign-in}
+  - wait: {until: focused, target: settings.connectors.connected.tracker.sign-in}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: connectors.x.screen-reader-system
+  title: 'Connectors: the system accessibility tree lists the same roles and names as the port (a screen reader says what the port says)'
+  covers: {settings.connectors: [screen-reader-system]}
+  layer: l3
+  steps:
+  - open: settings/connectors
+  - tree_equal: {port: settings.connectors, system: ax_probe}
+- id: connectors.x.restart-persistence
+  title: 'Connectors: change every setting on the page that keeps a value, quit, relaunch: each keeps its value and Settings is where the app says it should be'
+  covers: {settings.connectors: [restart-persistence]}
+  layer: l2
+  steps:
+  - open: settings/connectors
+  - change_every: {within: settings.connectors, kinds: [switch, choice, field]}
+  - snapshot_values: before
+  - restart: app
+  - open: settings/connectors
+  - snapshot_values: after
+  - expect: {equal: [before, after]}
+  backend:
+  - store: {every_changed_field: kept}
+- id: connectors.x.engine-returns
+  title: 'Connectors: engine comes back while the page is open: banner goes, lists are read without leaving the page'
+  covers: {settings.connectors: [engine-returns]}
+  layer: l2
+  steps:
+  - engine: stop
+  - open: settings/connectors
+  - wait: {until: present, target: settings.connectors.offline}
+  - engine: start
+  - wait: {until: absent, target: settings.connectors.offline, limit: 30000}
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: connectors.x.engine-killed-mid-visit
+  title: 'Connectors: engine killed while the page is shown: page goes offline within one frame of the link noticing, no stale spinner, no crash'
+  covers: {settings.connectors: [engine-killed-mid-visit]}
+  layer: l2
+  steps:
+  - open: settings/connectors
+  - wait: {until: idle}
+  - engine: kill
+  - wait: {until: present, target: settings.connectors.offline, limit: 15000}
+  - expect: {alive: true}
+  - shot: killed
+- id: connectors.flow.browser-sign-in-real-page
+  title: On the Mac, Sign in opens the default browser at the fake sign-in service; completing it there turns the row to ready
+  covers: {'settings.connectors.connected.{connection}.sign-in': ['flow:browser-sign-in-real-page']}
+  layer: l3
+  steps:
+  - open: settings/connectors/connected
+  - act: {click: settings.connectors.connected.notes.sign-in}
+  - system: {expect_browser_url_prefix: 'http://127.0.0.1:'}
+  - fake_signin: approve
+  - wait: {until: absent, target: settings.connectors.connected.notes.sign-in, limit: 30000}
+  backend:
+  - engine: {connections.list: {contains: {id: notes, state: ready}}}
+- id: connectors.flow.custom-local-real
+  title: 'On the Mac with the real engine: the story''s own local tool server is added, becomes ready, and its three tools are listed on its sub-page'
+  covers: {settings.connectors.connection.tools: ['flow:custom-local-real']}
+  layer: l2
+  steps:
+  - open: settings/connectors/custom
+  - act: {click: settings.connectors.custom.add-local}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - type: '{fixture:tool-server/local}'
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: absent, target: settings.connectors.add-dialog, limit: 20000}
+  - open: settings/connectors/connected
+  - act: {click: {text: story-tools}}
+  - wait: {until: present, target: settings.connectors.connection.tools, limit: 20000}
+  - expect: {count: {within: settings.connectors.connection.tools, role: ListItem, equals: 3}}
+  backend:
+  - engine: {connections.list: {contains: {name: story-tools, state: ready}}}
+  - engine: {connections.tools: {count: 3}}
+  - process: {running: story-tools}
+- id: connectors.flow.custom-local-command-missing
+  title: 'Real engine: a command that does not exist is refused with the engine''s words and nothing is added'
+  covers: {settings.connectors.add-dialog.refused: ['flow:custom-local-command-missing']}
+  layer: l2
+  steps:
+  - open: settings/connectors/custom
+  - act: {click: settings.connectors.custom.add-local}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - type: /no/such/binary
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: present, target: settings.connectors.add-dialog.refused, limit: 20000}
+  backend:
+  - engine: {connections.list: {count: 0}}
+- id: connectors.flow.custom-local-server-dies
+  title: 'Real engine: the local tool server is killed after it was ready; the row goes to the error state through the event and says why'
+  covers: {'settings.connectors.connected.{connection}': ['flow:custom-local-server-dies']}
+  layer: l2
+  steps:
+  - open: settings/connectors/connected
+  - wait: {until: present, target: {text: story-tools}}
+  - process: {kill: story-tools}
+  - wait: {until: present, target: {text: Error}, limit: 30000}
+  backend:
+  - engine: {connections.list: {contains: {name: story-tools, state: error}}}
+- id: connectors.flow.remove-forgets-secret
+  title: 'Real engine: after Remove the token is gone from the key store and the server is no longer contacted'
+  covers: {settings.connectors.connection.remove: ['flow:remove-forgets-secret']}
+  layer: l2
+  steps:
+  - open: settings/connectors/connected
+  - act: {click: {text: story-tools}}
+  - act: {click: settings.connectors.connection.remove}
+  - act: {click: {role: Button, name: Remove}}
+  - wait: {until: absent, target: {text: story-tools}, limit: 20000}
+  backend:
+  - keystore: {absent: connection secret for story-tools}
+  - process: {not_running: story-tools}
+  - fake_server_requests_after: 0
+- id: connectors.flow.engine-restart-keeps
+  title: 'Real engine: add two connections (one token, one local), restart the engine from the Engine page, come back: both are listed with the same ids and states, tools still listed, the token is not asked for again'
+  covers: {settings.connectors.connected: ['flow:engine-restart-keeps']}
+  layer: l2
+  steps:
+  - open: settings/connectors/connected
+  - snapshot_values: before
+  - open: settings/engine
+  - act: {click: settings.engine.restart.button}
+  - act: {click: settings.engine.restart-dialog.confirm}
+  - wait: {until: present, target: settings.engine.services.offline, limit: 15000}
+  - wait: {until: absent, target: settings.engine.services.offline, limit: 60000}
+  - open: settings/connectors/connected
+  - wait: {until: present, target: {text: story-tools}, limit: 30000}
+  - snapshot_values: after
+  - expect: {equal: [before, after]}
+  backend:
+  - engine: {connections.list: {same_as: before}}
+- id: connectors.flow.app-restart-keeps
+  title: 'Quit and relaunch the app: connections are the same; the page follows events again (a state change after relaunch still shows)'
+  covers: {settings.connectors.connected: ['flow:app-restart-keeps']}
+  layer: l2
+  steps:
+  - open: settings/connectors/connected
+  - snapshot_values: before
+  - restart: app
+  - open: settings/connectors/connected
+  - snapshot_values: after
+  - expect: {equal: [before, after]}
+  - process: {kill: story-tools}
+  - wait: {until: present, target: {text: Error}, limit: 30000}
+- id: connectors.flow.engine-restart-loses-pending-sign-in
+  title: 'Real engine: a browser sign-in under way when the engine restarts is not silently lost: after the restart the row still says it needs sign-in and Sign in starts a new one'
+  covers: {'settings.connectors.connected.{connection}.sign-in': ['flow:engine-restart-loses-pending-sign-in']}
+  layer: l2
+  steps:
+  - open: settings/connectors/connected
+  - act: {click: settings.connectors.connected.notes.sign-in}
+  - engine: restart
+  - wait: {until: present, target: settings.connectors.connected.notes.sign-in, limit: 60000}
+  - act: {click: settings.connectors.connected.notes.sign-in}
+  - wait: {until: idle}
+  backend:
+  - engine: {connections.list: {contains: {id: notes, state: needs-sign-in}}}
+- id: connectors.flow.offline-network
+  title: 'Computer has no network (engine running): adding a remote server fails with the engine''s words, a local server still works, existing remote connections go to the error state and recover when the network returns'
+  covers: {settings.connectors.connected: ['flow:offline-network']}
+  layer: l2
+  steps:
+  - network: 'off'
+  - open: settings/connectors/catalog
+  - act: {click: settings.connectors.catalog.notes.connect}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.connectors.catalog.notes, not_empty: true}, enabled: settings.connectors.catalog.notes.connect}
+  - network: 'on'
+  - open: settings/connectors/connected
+  - wait: {until: absent, target: {text: Error}, limit: 60000}
+- id: connectors.flow.chat-uses-connection
+  title: 'End to end with the real engine: after the local tool server is connected, a Chat turn (stub model that calls its tool) asks for approval and runs the tool; after Remove the same turn has no such tool'
+  covers: {settings.connectors.connected: ['flow:chat-uses-connection']}
+  layer: l2
+  steps:
+  - open: settings/connectors/connected
+  - wait: {until: present, target: {text: story-tools}}
+  - chat: {send: use story-tools echo, expect: tool-call echo}
+  - open: settings/connectors/connected
+  - act: {click: {text: story-tools}}
+  - act: {click: settings.connectors.connection.remove}
+  - act: {click: {role: Button, name: Remove}}
+  - chat: {send: use story-tools echo, expect: no-such-tool}

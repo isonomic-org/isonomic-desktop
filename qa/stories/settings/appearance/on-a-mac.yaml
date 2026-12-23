@@ -1,0 +1,50 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: appearance
+stories:
+- id: appearance.x.screen-reader-system
+  title: 'Appearance: the system accessibility tree lists the same roles and names as the port (a screen reader says what the port says)'
+  covers: {settings.appearance: [screen-reader-system]}
+  layer: l3
+  steps:
+  - open: settings/appearance
+  - tree_equal: {port: settings.appearance, system: ax_probe}
+- id: appearance.x.restart-persistence
+  title: 'Appearance: change every setting on the page that keeps a value, quit, relaunch: each keeps its value and Settings is where the app says it should be'
+  covers: {settings.appearance: [restart-persistence]}
+  layer: l2
+  steps:
+  - open: settings/appearance
+  - change_every: {within: settings.appearance, kinds: [switch, choice, field]}
+  - snapshot_values: before
+  - restart: app
+  - open: settings/appearance
+  - snapshot_values: after
+  - expect: {equal: [before, after]}
+  backend:
+  - store: {every_changed_field: kept}
+- id: appearance.flow.mode-no-flash-on-start
+  title: 'Kept mode Dark with a light system: the first frame after relaunch is dark'
+  covers: {settings.appearance.mode: ['flow:mode-no-flash-on-start']}
+  layer: l2
+  steps:
+  - open: settings/appearance
+  - act: {click: {role: RadioButton, name: Dark}}
+  - restart: app
+  - first_frame: {theme: dark}
+  backend:
+  - store: {field: appearance.mode, equals: dark}
+- id: appearance.flow.match-system
+  title: 'Match system: changing the Mac between light and dark changes the app while it runs'
+  covers: {settings.appearance.mode: ['flow:match-system']}
+  layer: l3
+  steps:
+  - open: settings/appearance
+  - act: {click: {role: RadioButton, name: Match system}}
+  - system: {appearance: dark}
+  - wait: {until: idle}
+  - expect: {window_theme: dark}
+  - system: {appearance: light}
+  - wait: {until: idle}
+  - expect: {window_theme: light}

@@ -1,0 +1,326 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: privacy
+stories:
+- id: privacy.x.light
+  title: 'Privacy & permissions: whole page in light'
+  covers: {settings.privacy: [light]}
+  tags: [visual]
+  steps:
+  - window: {theme: light}
+  - open: settings/privacy
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.privacy, theme: light}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+  - expect: {contrast: settings.privacy}
+- id: privacy.x.dark
+  title: 'Privacy & permissions: whole page in dark'
+  covers: {settings.privacy: [dark]}
+  tags: [visual]
+  steps:
+  - window: {theme: dark}
+  - open: settings/privacy
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.privacy, theme: dark}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+  - expect: {contrast: settings.privacy}
+- id: privacy.x.narrow
+  title: 'Privacy & permissions: whole page in narrow'
+  covers: {settings.privacy: [narrow]}
+  tags: [visual]
+  known: {why: The choices for problem reports run past the side of a small window., fails: 'inside_the_window: 1: Tab Some("Never send")'}
+  steps:
+  - window: {size: [900, 700]}
+  - open: settings/privacy
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.privacy, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.privacy}}
+- id: privacy.x.wide
+  title: 'Privacy & permissions: whole page in wide'
+  covers: {settings.privacy: [wide]}
+  tags: [visual]
+  steps:
+  - window: {size: [1920, 1200]}
+  - open: settings/privacy
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: settings.privacy, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.privacy}}
+- id: privacy.x.large-text
+  title: 'Privacy & permissions: whole page in large-text'
+  covers: {settings.privacy: [large-text]}
+  tags: [visual]
+  steps:
+  - window: {text_size: 24}
+  - open: settings/privacy
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings.privacy}
+  - scroll_through: settings.window
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: privacy.x.reduced-motion
+  title: 'Privacy & permissions: what moves otherwise keeps still in reduced motion'
+  covers: {settings.privacy: [reduced-motion]}
+  tags: [visual]
+  steps:
+  - open: settings/privacy
+  - wait: {until: idle}
+  - act: {click: settings.privacy.clear-approvals}
+  - expect: {moves: true}
+  - restart: null
+  - window: {reduce_motion: true}
+  - open: settings/privacy
+  - wait: {until: idle}
+  - act: {click: settings.privacy.clear-approvals}
+  - expect: {still: true}
+- id: privacy.x.keyboard-only
+  title: 'Privacy & permissions: every control reached with Tab, in reading order, no trap'
+  covers: {settings.privacy: [keyboard-only]}
+  tags: [a11y]
+  steps:
+  - open: settings/privacy
+  - tab_through: settings.window
+  - key: shift-tab
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: privacy.x.screen-reader-names
+  title: 'Privacy & permissions: every node with a role has a name; switches say on/off; disabled rows say why'
+  covers: {settings.privacy: [screen-reader-names]}
+  tags: [a11y]
+  steps:
+  - open: settings/privacy
+  - expect: {all_named: settings.window, names_differ: settings.window, values_said: settings.window, off_rows_say_why: settings.window}
+- id: privacy.x.no-sign-up-password-or-fee
+  title: 'Privacy & permissions: text search of the whole tree finds no "Sign up", "Password", "Session" or fee wording'
+  covers: {settings.privacy: [no-sign-up-password-or-fee]}
+  steps:
+  - open: settings/privacy
+  - expect: {lacks_words: [Sign up, Password, Session, fee]}
+- id: privacy.x.engine-offline
+  title: 'Privacy & permissions: engine not running: banner with "The engine is not running." and Open Engine; the page asks the engine nothing'
+  covers: {settings.privacy: [engine-offline]}
+  steps:
+  - engine: stop
+  - open: settings/privacy
+  - wait: {until: present, target: settings.privacy.offline}
+  - expect: {present: settings.privacy.offline.alert}
+  - expect: {text: {target: settings.privacy.offline, contains: The engine is not running.}}
+  - act: {click: settings.privacy.offline.open-engine}
+  - wait: {until: idle}
+  - expect: {route: settings/engine}
+  backend:
+  - engine_calls: none
+- id: privacy.x.engine-too-old
+  title: 'Privacy & permissions: engine reachable but lacks a call: the row says "This needs an engine update." and nothing spins for ever'
+  covers: {settings.privacy: [engine-too-old]}
+  steps:
+  - fake: {too_old: true}
+  - open: settings/privacy
+  - wait: {until: idle}
+  - expect: {alive: true, no_spinner: true}
+  - expect: {text: {target: settings.privacy, contains: engine update}}
+- id: privacy.x.sub-app.light
+  title: 'Privacy & permissions: sub-page privacy/app in light'
+  covers: {settings.privacy: [sub-app.light]}
+  tags: [visual]
+  steps:
+  - window: {theme: light}
+  - open: {route: settings/privacy/app, of: com.isonomic.chat}
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: light}
+  - expect: {contrast: settings}
+- id: privacy.x.sub-app.dark
+  title: 'Privacy & permissions: sub-page privacy/app in dark'
+  covers: {settings.privacy: [sub-app.dark]}
+  tags: [visual]
+  steps:
+  - window: {theme: dark}
+  - open: {route: settings/privacy/app, of: com.isonomic.chat}
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: dark}
+  - expect: {contrast: settings}
+- id: privacy.x.sub-app.narrow
+  title: 'Privacy & permissions: sub-page privacy/app in narrow'
+  covers: {settings.privacy: [sub-app.narrow]}
+  tags: [visual]
+  steps:
+  - window: {size: [900, 700]}
+  - open: {route: settings/privacy/app, of: com.isonomic.chat}
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: resizable-panel-1, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}}
+- id: privacy.x.sub-app.wide
+  title: 'Privacy & permissions: sub-page privacy/app in wide'
+  covers: {settings.privacy: [sub-app.wide]}
+  tags: [visual]
+  steps:
+  - window: {size: [1920, 1200]}
+  - open: {route: settings/privacy/app, of: com.isonomic.chat}
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: resizable-panel-1, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}}
+- id: privacy.x.sub-app.large-text
+  title: 'Privacy & permissions: sub-page privacy/app in large-text'
+  covers: {settings.privacy: [sub-app.large-text]}
+  tags: [visual]
+  steps:
+  - window: {text_size: 24}
+  - open: {route: settings/privacy/app, of: com.isonomic.chat}
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}
+- id: privacy.x.sub-app.reduced-motion
+  title: 'Privacy & permissions: nothing moves by itself in reduced motion, on app'
+  covers: {settings.privacy: [sub-app.reduced-motion]}
+  tags: [visual]
+  steps:
+  - window: {reduce_motion: true}
+  - open: {route: settings/privacy/app, of: com.isonomic.chat}
+  - expect: {still: true}
+- id: privacy.x.sub-app.keyboard-only
+  title: 'Privacy & permissions: sub-page privacy/app: Tab reaches every control; Back goes to its page'
+  covers: {settings.privacy: [sub-app.keyboard-only]}
+  tags: [a11y]
+  steps:
+  - open: {route: settings/privacy/app, of: com.isonomic.chat}
+  - tab_through: settings.window
+  - act: {click: {role: Button, name: Back}}
+  - wait: {until: idle}
+  - expect: {route: settings/privacy}
+- id: privacy.x.sub-reports.light
+  title: 'Privacy & permissions: sub-page privacy/reports in light'
+  covers: {settings.privacy: [sub-reports.light]}
+  tags: [visual]
+  steps:
+  - window: {theme: light}
+  - open: settings/privacy/reports
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: light}
+  - expect: {contrast: settings}
+- id: privacy.x.sub-reports.dark
+  title: 'Privacy & permissions: sub-page privacy/reports in dark'
+  covers: {settings.privacy: [sub-reports.dark]}
+  tags: [visual]
+  steps:
+  - window: {theme: dark}
+  - open: settings/privacy/reports
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: dark}
+  - expect: {contrast: settings}
+- id: privacy.x.sub-reports.narrow
+  title: 'Privacy & permissions: sub-page privacy/reports in narrow'
+  covers: {settings.privacy: [sub-reports.narrow]}
+  tags: [visual]
+  steps:
+  - window: {size: [900, 700]}
+  - open: settings/privacy/reports
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: resizable-panel-1, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}}
+- id: privacy.x.sub-reports.wide
+  title: 'Privacy & permissions: sub-page privacy/reports in wide'
+  covers: {settings.privacy: [sub-reports.wide]}
+  tags: [visual]
+  steps:
+  - window: {size: [1920, 1200]}
+  - open: settings/privacy/reports
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: resizable-panel-1, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}}
+- id: privacy.x.sub-reports.large-text
+  title: 'Privacy & permissions: sub-page privacy/reports in large-text'
+  covers: {settings.privacy: [sub-reports.large-text]}
+  tags: [visual]
+  steps:
+  - window: {text_size: 24}
+  - open: settings/privacy/reports
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}
+- id: privacy.x.sub-reports.reduced-motion
+  title: 'Privacy & permissions: nothing moves by itself in reduced motion, on reports'
+  covers: {settings.privacy: [sub-reports.reduced-motion]}
+  tags: [visual]
+  steps:
+  - window: {reduce_motion: true}
+  - open: settings/privacy/reports
+  - expect: {still: true}
+- id: privacy.x.sub-reports.keyboard-only
+  title: 'Privacy & permissions: sub-page privacy/reports: Tab reaches every control; Back goes to its page'
+  covers: {settings.privacy: [sub-reports.keyboard-only]}
+  tags: [a11y]
+  steps:
+  - open: settings/privacy/reports
+  - tab_through: settings.window
+  - act: {click: {role: Button, name: Back}}
+  - wait: {until: idle}
+  - expect: {route: settings/privacy}
+- id: privacy.x.sub-analytics-sent.light
+  title: 'Privacy & permissions: sub-page privacy/analytics-sent in light'
+  covers: {settings.privacy: [sub-analytics-sent.light]}
+  tags: [visual]
+  steps:
+  - window: {theme: light}
+  - open: settings/privacy/analytics-sent
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: light}
+  - expect: {contrast: settings}
+- id: privacy.x.sub-analytics-sent.dark
+  title: 'Privacy & permissions: sub-page privacy/analytics-sent in dark'
+  covers: {settings.privacy: [sub-analytics-sent.dark]}
+  tags: [visual]
+  steps:
+  - window: {theme: dark}
+  - open: settings/privacy/analytics-sent
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: dark}
+  - expect: {contrast: settings}
+- id: privacy.x.sub-analytics-sent.narrow
+  title: 'Privacy & permissions: sub-page privacy/analytics-sent in narrow'
+  covers: {settings.privacy: [sub-analytics-sent.narrow]}
+  tags: [visual]
+  steps:
+  - window: {size: [900, 700]}
+  - open: settings/privacy/analytics-sent
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: resizable-panel-1, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}}
+- id: privacy.x.sub-analytics-sent.wide
+  title: 'Privacy & permissions: sub-page privacy/analytics-sent in wide'
+  covers: {settings.privacy: [sub-analytics-sent.wide]}
+  tags: [visual]
+  steps:
+  - window: {size: [1920, 1200]}
+  - open: settings/privacy/analytics-sent
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: resizable-panel-1, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}}
+- id: privacy.x.sub-analytics-sent.large-text
+  title: 'Privacy & permissions: sub-page privacy/analytics-sent in large-text'
+  covers: {settings.privacy: [sub-analytics-sent.large-text]}
+  tags: [visual]
+  steps:
+  - window: {text_size: 24}
+  - open: settings/privacy/analytics-sent
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}
+- id: privacy.x.sub-analytics-sent.reduced-motion
+  title: 'Privacy & permissions: nothing moves by itself in reduced motion, on analytics-sent'
+  covers: {settings.privacy: [sub-analytics-sent.reduced-motion]}
+  tags: [visual]
+  steps:
+  - window: {reduce_motion: true}
+  - open: settings/privacy/analytics-sent
+  - expect: {still: true}
+- id: privacy.x.sub-analytics-sent.keyboard-only
+  title: 'Privacy & permissions: sub-page privacy/analytics-sent: Tab reaches every control; Back goes to its page'
+  covers: {settings.privacy: [sub-analytics-sent.keyboard-only]}
+  tags: [a11y]
+  steps:
+  - open: settings/privacy/analytics-sent
+  - tab_through: settings.window
+  - act: {click: {role: Button, name: Back}}
+  - wait: {until: idle}
+  - expect: {route: settings/privacy}

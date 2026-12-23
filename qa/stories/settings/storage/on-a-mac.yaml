@@ -1,0 +1,145 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: storage
+stories:
+- id: storage.disk
+  title: 'Capsule & storage, settings.storage.disk: read free and total'
+  covers: {settings.storage.disk: [loading, known, unknown]}
+  layer: l2
+  steps:
+  - open: settings/storage
+  - wait: {until: present, target: settings.storage.disk}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.storage.disk, not_empty: true}}
+  - shot: known
+- id: storage.models
+  title: 'Capsule & storage, settings.storage.models: read the models figure'
+  covers: {settings.storage.models: [loading, known, unknown]}
+  layer: l2
+  steps:
+  - open: settings/storage
+  - wait: {until: present, target: settings.storage.models}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.storage.models, not_empty: true}}
+  - shot: known
+- id: storage.capsule-folder.show
+  title: 'Capsule & storage, settings.storage.capsule-folder.show: press Show'
+  covers: {settings.storage.capsule-folder.show: [rest, hover, pressed, focused, disabled]}
+  layer: l3
+  steps:
+  - open: settings/storage
+  - wait: {until: present, target: settings.storage.capsule-folder.show}
+  - expect: {role: {target: settings.storage.capsule-folder.show, is: Button}, named: settings.storage.capsule-folder.show}
+  - act: {hover: settings.storage.capsule-folder.show}
+  - shot: hover
+  - act: {press: settings.storage.capsule-folder.show}
+  - shot: pressed
+  - act: {release: settings.storage.capsule-folder.show}
+  - wait: {until: idle}
+  - act: {focus: settings.storage.capsule-folder.show}
+  - wait: {until: focused, target: settings.storage.capsule-folder.show}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: storage.delete-all
+  title: 'Capsule & storage, settings.storage.delete-all: read the row (off: no engine can delete everything yet)'
+  covers: {settings.storage.delete-all: [rest, hover, pressed, focused, disabled]}
+  layer: l2
+  steps:
+  - open: settings/storage
+  - wait: {until: present, target: settings.storage.delete-all}
+  - expect: {role: {target: settings.storage.delete-all, is: Button}, named: settings.storage.delete-all}
+  - act: {hover: settings.storage.delete-all}
+  - shot: hover
+  - act: {press: settings.storage.delete-all}
+  - shot: pressed
+  - act: {release: settings.storage.delete-all}
+  - wait: {until: idle}
+  - act: {focus: settings.storage.delete-all}
+  - wait: {until: focused, target: settings.storage.delete-all}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: storage.unused-models.local-3-2.remove
+  title: 'Capsule & storage, settings.storage.unused-models.local-3-2.remove: press Remove, confirm'
+  covers: {'settings.storage.unused-models.{model}.remove': [rest, hover, pressed, focused, disabled]}
+  layer: l2
+  steps:
+  - open: settings/storage/unused-models
+  - wait: {until: present, target: settings.storage.unused-models.local-3-2.remove}
+  - expect: {role: {target: settings.storage.unused-models.local-3-2.remove, is: Button}, named: settings.storage.unused-models.local-3-2.remove}
+  - act: {hover: settings.storage.unused-models.local-3-2.remove}
+  - shot: hover
+  - act: {press: settings.storage.unused-models.local-3-2.remove}
+  - shot: pressed
+  - act: {release: settings.storage.unused-models.local-3-2.remove}
+  - wait: {until: idle}
+  - act: {focus: settings.storage.unused-models.local-3-2.remove}
+  - wait: {until: focused, target: settings.storage.unused-models.local-3-2.remove}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: storage.x.screen-reader-system
+  title: 'Capsule & storage: the system accessibility tree lists the same roles and names as the port (a screen reader says what the port says)'
+  covers: {settings.storage: [screen-reader-system]}
+  layer: l3
+  steps:
+  - open: settings/storage
+  - tree_equal: {port: settings.storage, system: ax_probe}
+- id: storage.x.restart-persistence
+  title: 'Capsule & storage: change every setting on the page that keeps a value, quit, relaunch: each keeps its value and Settings is where the app says it should be'
+  covers: {settings.storage: [restart-persistence]}
+  layer: l2
+  steps:
+  - open: settings/storage
+  - change_every: {within: settings.storage, kinds: [switch, choice, field]}
+  - snapshot_values: before
+  - restart: app
+  - open: settings/storage
+  - snapshot_values: after
+  - expect: {equal: [before, after]}
+  backend:
+  - store: {every_changed_field: kept}
+- id: storage.x.engine-returns
+  title: 'Capsule & storage: engine comes back while the page is open: banner goes, lists are read without leaving the page'
+  covers: {settings.storage: [engine-returns]}
+  layer: l2
+  steps:
+  - engine: stop
+  - open: settings/storage
+  - wait: {until: present, target: settings.storage.offline}
+  - engine: start
+  - wait: {until: absent, target: settings.storage.offline, limit: 30000}
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: storage.x.engine-killed-mid-visit
+  title: 'Capsule & storage: engine killed while the page is shown: page goes offline within one frame of the link noticing, no stale spinner, no crash'
+  covers: {settings.storage: [engine-killed-mid-visit]}
+  layer: l2
+  steps:
+  - open: settings/storage
+  - wait: {until: idle}
+  - engine: kill
+  - wait: {until: present, target: settings.storage.offline, limit: 15000}
+  - expect: {alive: true}
+  - shot: killed
+- id: storage.flow.figures-real
+  title: 'Real engine: disk free and total match the system''s own figures within 1%; the models figure equals the sum of the model files'
+  covers: {settings.storage.disk: ['flow:figures-real']}
+  layer: l2
+  steps:
+  - open: settings/storage
+  - wait: {until: idle}
+  - shot: figures
+  backend:
+  - disk: {ui_matches_statfs_within: 1%}
+  - fs: {ui_models_figure_matches_folder_size_within: 1%}
+- id: storage.flow.show-in-finder
+  title: Show reveals the Capsule folder in Finder
+  covers: {settings.storage.capsule-folder.show: ['flow:show-in-finder']}
+  layer: l3
+  steps:
+  - open: settings/storage
+  - act: {click: settings.storage.capsule-folder.show}
+  - system: {frontmost_app: Finder, selected_path: '{fixture:capsule}'}

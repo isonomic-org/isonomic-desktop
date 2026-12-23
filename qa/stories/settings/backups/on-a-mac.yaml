@@ -1,0 +1,49 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: backups
+stories:
+- id: backups.x.screen-reader-system
+  title: 'Backups: the system accessibility tree lists the same roles and names as the port (a screen reader says what the port says)'
+  covers: {settings.backups: [screen-reader-system]}
+  layer: l3
+  steps:
+  - open: settings/backups
+  - tree_equal: {port: settings.backups, system: ax_probe}
+- id: backups.x.restart-persistence
+  title: 'Backups: change every setting on the page that keeps a value, quit, relaunch: each keeps its value and Settings is where the app says it should be'
+  covers: {settings.backups: [restart-persistence]}
+  layer: l2
+  steps:
+  - open: settings/backups
+  - change_every: {within: settings.backups, kinds: [switch, choice, field]}
+  - snapshot_values: before
+  - restart: app
+  - open: settings/backups
+  - snapshot_values: after
+  - expect: {equal: [before, after]}
+  backend:
+  - store: {every_changed_field: kept}
+- id: backups.x.engine-returns
+  title: 'Backups: engine comes back while the page is open: banner goes, lists are read without leaving the page'
+  covers: {settings.backups: [engine-returns]}
+  layer: l2
+  steps:
+  - engine: stop
+  - open: settings/backups
+  - wait: {until: present, target: settings.backups.offline}
+  - engine: start
+  - wait: {until: absent, target: settings.backups.offline, limit: 30000}
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: backups.x.engine-killed-mid-visit
+  title: 'Backups: engine killed while the page is shown: page goes offline within one frame of the link noticing, no stale spinner, no crash'
+  covers: {settings.backups: [engine-killed-mid-visit]}
+  layer: l2
+  steps:
+  - open: settings/backups
+  - wait: {until: idle}
+  - engine: kill
+  - wait: {until: present, target: settings.backups.offline, limit: 15000}
+  - expect: {alive: true}
+  - shot: killed

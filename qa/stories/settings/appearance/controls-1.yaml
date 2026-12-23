@@ -1,0 +1,355 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: appearance
+stories:
+- id: appearance
+  title: 'Appearance, settings.appearance: open from the sidebar; every section is drawn'
+  covers: {settings.appearance: [light]}
+  steps:
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Appearance}}
+  - wait: {until: idle}
+  - expect: {present: settings.appearance}
+  - expect: {text: {target: settings.appearance, contains: [Theme, Text, Motion, Contrast, Reset]}}
+  - expect: {all_named: settings.window}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: appearance.mode
+  title: 'Appearance, settings.appearance.mode: what it does on press and arrow keys; kept when the window opens again'
+  covers: {settings.appearance.mode: [rest, focused, each-value]}
+  steps:
+  - open: settings/appearance
+  - act: {click: {role: Tab, name: Dark}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Dark}, store: {appearance.mode: dark}, theme: dark}
+  - restart: null
+  - open: settings/appearance
+  - expect: {selected: {role: Tab, name: Dark}, theme: dark}
+  - act: {focus: {role: Tab, name: Dark}}
+  - key: left
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Light}, theme: light}
+- id: appearance.mode@light
+  title: 'Appearance: settings.appearance.mode in state "light"'
+  covers: {settings.appearance.mode: [light]}
+  steps:
+  - open: settings/appearance
+  - act: {click: {role: Tab, name: Dark}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Dark}, store: {appearance.mode: dark}}
+  - act: {click: {role: Tab, name: Light}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Light}, store: {appearance.mode: light}, theme: light}
+- id: appearance.mode@dark
+  title: 'Appearance: settings.appearance.mode in state "dark"'
+  covers: {settings.appearance.mode: [dark]}
+  steps:
+  - open: settings/appearance
+  - act: {click: {role: Tab, name: Dark}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Dark}, store: {appearance.mode: dark}, theme: dark}
+- id: appearance.mode@match-system
+  title: 'Appearance: settings.appearance.mode in state "match-system"'
+  covers: {settings.appearance.mode: [match-system]}
+  steps:
+  - open: settings/appearance
+  - act: {click: {role: Tab, name: Dark}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Dark}, store: {appearance.mode: dark}}
+  - act: {click: {role: Tab, name: Match system}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Match system}, store: {appearance.mode: system}}
+- id: appearance.mode.segments
+  title: 'Appearance, settings.appearance.mode.segments: what it does on press and arrow keys; kept when the window opens again'
+  covers: {settings.appearance.mode.segments: [rest, focused, each-value]}
+  steps:
+  - open: settings/appearance
+  - act: {click: {role: Tab, name: Dark}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Dark}, store: {appearance.mode: dark}, theme: dark}
+  - restart: null
+  - open: settings/appearance
+  - expect: {selected: {role: Tab, name: Dark}, theme: dark}
+  - act: {focus: {role: Tab, name: Dark}}
+  - key: left
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Light}, theme: light}
+- id: appearance.accent
+  title: 'Appearance, settings.appearance.accent: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.appearance.accent: [hover, disabled]}
+  tags: [later]
+  steps:
+  - open: settings/appearance
+  - expect: {present: settings.appearance.accent, disabled: settings.appearance.accent, text: {target: settings.appearance.accent, contains: Later}}
+  - act: {hover: settings.appearance.accent}
+  - pass: 1
+  - expect: {present: settings.appearance.accent.why, changed: {target: settings.appearance, state: text}}
+  - act: {click: settings.appearance.accent}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: appearance.accent@not-available
+  title: 'Appearance: settings.appearance.accent in state "not-available"'
+  covers: {settings.appearance.accent: [not-available]}
+  tags: [later]
+  steps:
+  - open: settings/appearance
+  - expect: {disabled: settings.appearance.accent}
+  - expect: {text: {target: settings.appearance.accent, contains: Later}}
+  - act: {click: settings.appearance.accent}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: appearance.text-size
+  title: 'Appearance, settings.appearance.text-size: what it does on press, arrow keys and Enter; kept when the window opens again'
+  covers: {settings.appearance.text-size: [rest, focused, open, each-value]}
+  steps:
+  - open: settings/appearance
+  - act: {click: {role: Button, name: 'Interface text size: Default'}}
+  - wait: {until: idle}
+  - expect: {present: [{role: MenuItem, name: Small}, {role: MenuItem, name: Default}, {role: MenuItem, name: Large}, {role: MenuItem, name: Larger}]}
+  - act: {click: {role: MenuItem, name: Large}}
+  - wait: {until: idle}
+  - expect: {present: {role: Button, name: 'Interface text size: Large'}, changed: {target: settings.appearance, state: text}}
+  - restart: null
+  - open: settings/appearance
+  - expect: {present: {role: Button, name: 'Interface text size: Large'}}
+  - act: {focus: {role: Button, name: 'Interface text size: Large'}}
+  - key: enter
+  - wait: {until: idle}
+  - key: down
+  - key: down
+  - key: enter
+  - wait: {until: idle}
+  - expect: {present: {role: Button, name: 'Interface text size: Default'}}
+- id: appearance.reduce-motion
+  title: 'Appearance, settings.appearance.reduce-motion: what it does on press and Space; kept when the window opens again'
+  covers: {settings.appearance.reduce-motion: [rest, pressed, focused, 'on', 'off']}
+  steps:
+  - open: settings/appearance
+  - expect: {'off': {role: Switch, name: Reduce motion}}
+  - act: {click: {role: Switch, name: Reduce motion}}
+  - wait: {until: idle}
+  - expect: {'on': {role: Switch, name: Reduce motion}}
+  - expect: {store: {appearance.reduce_motion: true}}
+  - restart: null
+  - open: settings/appearance
+  - expect: {'on': {role: Switch, name: Reduce motion}}
+  - act: {focus: {role: Switch, name: Reduce motion}}
+  - wait: {until: focused, target: {role: Switch, name: Reduce motion}}
+  - key: space
+  - wait: {until: idle}
+  - expect: {'off': {role: Switch, name: Reduce motion}}
+  backend:
+  - store: {appearance.reduce_motion: false}
+  - engine_calls: reads
+- id: appearance.reduce-motion@follows-system
+  title: 'Appearance: settings.appearance.reduce-motion in state "follows-system"'
+  covers: {settings.appearance.reduce-motion: [follows-system]}
+  steps:
+  - open: settings/appearance
+  - expect: {'off': {role: Switch, name: Reduce motion}, store_lacks: [appearance.reduce_motion]}
+  - expect: {text: {target: settings.appearance, contains: follows the computer’s setting}}
+- id: appearance.increase-contrast
+  title: 'Appearance, settings.appearance.increase-contrast: off, says "Not available yet"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.appearance.increase-contrast: [hover, pressed, disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/appearance
+  - expect: {present: settings.appearance.increase-contrast, disabled: settings.appearance.increase-contrast, text: {target: settings.appearance.increase-contrast, contains: Not available yet}}
+  - act: {hover: settings.appearance.increase-contrast}
+  - pass: 1
+  - expect: {present: settings.appearance.increase-contrast.why, changed: {target: settings.appearance, state: text}}
+  - act: {click: settings.appearance.increase-contrast}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: appearance.increase-contrast@not-available
+  title: 'Appearance: settings.appearance.increase-contrast in state "not-available"'
+  covers: {settings.appearance.increase-contrast: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/appearance
+  - expect: {present: settings.appearance.increase-contrast, disabled: settings.appearance.increase-contrast, text: {target: settings.appearance.increase-contrast, contains: Not available yet}}
+  - act: {click: settings.appearance.increase-contrast}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: appearance.reset
+  title: 'Appearance, settings.appearance.reset: what it does on hover, press, Enter and Space'
+  covers: {settings.appearance.reset: [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/appearance
+  - expect: {role: {target: settings.appearance.reset.button, is: Button}, named: settings.appearance.reset.button, enabled: settings.appearance.reset.button}
+  - act: {hover: settings.appearance.reset.button}
+  - act: {click: settings.appearance.reset.button}
+  - wait: {until: idle}
+  - expect: {present: settings.appearance.reset-dialog}
+  - act: {click: settings.appearance.reset-dialog.cancel}
+  - wait: {until: absent, target: settings.appearance.reset-dialog}
+  - act: {focus: settings.appearance.reset.button}
+  - wait: {until: focused, target: settings.appearance.reset.button}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {present: settings.appearance.reset-dialog}
+  - act: {click: settings.appearance.reset-dialog.cancel}
+  - wait: {until: absent, target: settings.appearance.reset-dialog}
+  - act: {focus: settings.appearance.reset.button}
+  - wait: {until: focused, target: settings.appearance.reset.button}
+  - key: space
+  - wait: {until: idle}
+  - expect: {present: settings.appearance.reset-dialog}
+- id: appearance.reset.button
+  title: 'Appearance, settings.appearance.reset.button: press by pointer, Enter, Space'
+  covers: {settings.appearance.reset.button: [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/appearance
+  - expect: {role: {target: settings.appearance.reset.button, is: Button}, named: settings.appearance.reset.button, enabled: settings.appearance.reset.button}
+  - act: {hover: settings.appearance.reset.button}
+  - act: {click: settings.appearance.reset.button}
+  - wait: {until: idle}
+  - expect: {present: settings.appearance.reset-dialog}
+  - act: {click: settings.appearance.reset-dialog.cancel}
+  - wait: {until: absent, target: settings.appearance.reset-dialog}
+  - act: {focus: settings.appearance.reset.button}
+  - wait: {until: focused, target: settings.appearance.reset.button}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {present: settings.appearance.reset-dialog}
+  - act: {click: settings.appearance.reset-dialog.cancel}
+  - wait: {until: absent, target: settings.appearance.reset-dialog}
+  - act: {focus: settings.appearance.reset.button}
+  - wait: {until: focused, target: settings.appearance.reset.button}
+  - key: space
+  - wait: {until: idle}
+  - expect: {present: settings.appearance.reset-dialog}
+- id: appearance.reset-dialog
+  title: 'Appearance, settings.appearance.reset-dialog: open, Escape, Canceldialog names what is reset'
+  covers: {settings.appearance.reset-dialog: [open, cancel, escape]}
+  steps:
+  - open: settings/appearance
+  - act: {click: settings.appearance.reset.button}
+  - wait: {until: present, target: settings.appearance.reset-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: ['Reset appearance?', 'Mode, text size and motion go back to their defaults.']}}
+  - key: escape
+  - wait: {until: absent, target: settings.appearance.reset-dialog}
+  - act: {click: settings.appearance.reset.button}
+  - wait: {until: present, target: settings.appearance.reset-dialog}
+  - act: {click: settings.appearance.reset-dialog.cancel}
+  - wait: {until: absent, target: settings.appearance.reset-dialog}
+  backend:
+  - engine_calls: reads
+- id: appearance.reset-dialog@named
+  title: 'Appearance: settings.appearance.reset-dialog in state "named"'
+  covers: {settings.appearance.reset-dialog: [named]}
+  known: {why: A dialog has no name for a screen reader., fails: 'named: Dialog None at window-backdrop/root/dialog-instance-0/dialog/dialog-0 has no name'}
+  steps:
+  - open: settings/appearance
+  - act: {click: settings.appearance.reset.button}
+  - wait: {until: present, target: settings.appearance.reset-dialog}
+  - expect: {named: {role: Dialog}}
+- id: appearance.reset-dialog.cancel
+  title: 'Appearance, settings.appearance.reset-dialog.cancel: hover, press by pointer, focus, Enter and Space'
+  covers: {settings.appearance.reset-dialog.cancel: [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/appearance
+  - act: {click: {role: Tab, name: Dark}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Dark}, store: {appearance.mode: dark}}
+  - act: {click: settings.appearance.reset.button}
+  - wait: {until: present, target: settings.appearance.reset-dialog}
+  - expect: {role: {target: settings.appearance.reset-dialog.cancel, is: Button}, named: settings.appearance.reset-dialog.cancel, enabled: settings.appearance.reset-dialog.cancel}
+  - act: {hover: settings.appearance.reset-dialog.cancel}
+  - act: {click: settings.appearance.reset-dialog.cancel}
+  - wait: {until: idle}
+  - expect: {absent: settings.appearance.reset-dialog, store: {appearance.mode: dark}}
+  - act: {click: settings.appearance.reset.button}
+  - wait: {until: present, target: settings.appearance.reset-dialog}
+  - act: {focus: settings.appearance.reset-dialog.cancel}
+  - wait: {until: focused, target: settings.appearance.reset-dialog.cancel}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {absent: settings.appearance.reset-dialog, store: {appearance.mode: dark}}
+  - act: {click: settings.appearance.reset.button}
+  - wait: {until: present, target: settings.appearance.reset-dialog}
+  - act: {focus: settings.appearance.reset-dialog.cancel}
+  - wait: {until: focused, target: settings.appearance.reset-dialog.cancel}
+  - key: space
+  - wait: {until: idle}
+  - expect: {absent: settings.appearance.reset-dialog, store: {appearance.mode: dark}}
+- id: appearance.reset-dialog.confirm
+  title: 'Appearance, settings.appearance.reset-dialog.confirm: hover, press by pointer'
+  covers: {settings.appearance.reset-dialog.confirm: [rest, hover, pressed]}
+  steps:
+  - open: settings/appearance
+  - act: {click: {role: Tab, name: Dark}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Dark}, store: {appearance.mode: dark}}
+  - act: {click: settings.appearance.reset.button}
+  - wait: {until: present, target: settings.appearance.reset-dialog}
+  - expect: {role: {target: settings.appearance.reset-dialog.confirm, is: Button}, named: settings.appearance.reset-dialog.confirm, enabled: settings.appearance.reset-dialog.confirm}
+  - act: {hover: settings.appearance.reset-dialog.confirm}
+  - act: {click: settings.appearance.reset-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {absent: settings.appearance.reset-dialog, selected: {role: Tab, name: Match system}, store_lacks: [appearance.mode]}
+- id: appearance.code-font
+  title: 'Appearance, settings.appearance.code-font: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.appearance.code-font: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/appearance
+  - expect: {present: settings.appearance.code-font, disabled: settings.appearance.code-font, text: {target: settings.appearance.code-font, contains: Later}}
+  - act: {hover: settings.appearance.code-font}
+  - pass: 1
+  - expect: {present: settings.appearance.code-font.why, changed: {target: settings.appearance, state: text}}
+  - act: {click: settings.appearance.code-font}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: appearance.code-text-size
+  title: 'Appearance, settings.appearance.code-text-size: off, says "Later"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.appearance.code-text-size: [drawn]}
+  tags: [later]
+  steps:
+  - open: settings/appearance
+  - expect: {present: settings.appearance.code-text-size, disabled: settings.appearance.code-text-size, text: {target: settings.appearance.code-text-size, contains: Later}}
+  - act: {hover: settings.appearance.code-text-size}
+  - pass: 1
+  - expect: {present: settings.appearance.code-text-size.why, changed: {target: settings.appearance, state: text}}
+  - act: {click: settings.appearance.code-text-size}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: appearance.flow.mode-applies-everywhere
+  title: 'Pick Dark: the page, its dialog and the next page are dark, and the dialog can be read; pick Light: both pages are light'
+  covers: {settings.appearance.mode: ['flow:mode-applies-everywhere']}
+  steps:
+  - open: settings/appearance
+  - act: {click: {role: Tab, name: Dark}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Dark}, store: {appearance.mode: dark}, theme: dark}
+  - act: {click: settings.appearance.reset.button}
+  - wait: {until: present, target: settings.appearance.reset-dialog}
+  - expect: {contrast: {role: Dialog}}
+  - key: escape
+  - wait: {until: absent, target: settings.appearance.reset-dialog}
+  - open: settings/general
+  - expect: {theme: dark}
+  - open: settings/appearance
+  - act: {click: {role: Tab, name: Light}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Light}, store: {appearance.mode: light}, theme: light}
+  - open: settings/general
+  - expect: {theme: light}

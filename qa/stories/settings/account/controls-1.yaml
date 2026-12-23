@@ -1,0 +1,371 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: account
+stories:
+- id: account
+  title: 'Account, settings.account: open from the sidebar; every section is drawn'
+  covers: {settings.account: [light]}
+  steps:
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Account}}
+  - wait: {until: idle}
+  - expect: {present: settings.account}
+  - expect: {text: {target: settings.account, contains: [Sign in, Profile, This computer’s identity, Recovery kit, Danger zone]}}
+  - expect: {all_named: settings.window}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: account@signed-out
+  title: 'Account: settings.account in state "signed-out"'
+  covers: {settings.account: [signed-out]}
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.sign-in, absent: [settings.account.address, settings.account.sign-out, settings.account.export]}
+- id: account@signed-in
+  title: 'Account: settings.account in state "signed-in"'
+  covers: {settings.account: [signed-in]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - expect: {present: [settings.account.address, settings.account.chain-status, settings.account.sign-out, settings.account.export], absent: settings.account.sign-in}
+  - expect: {text: {target: settings.account, contains: [Sign-in methods, Computers, Your data]}}
+- id: account@not-on-the-chain-yet
+  title: 'Account: settings.account in state "not-on-the-chain-yet"'
+  covers: {settings.account: [not-on-the-chain-yet]}
+  given: {account: {signed_in: email, chain: not-on-the-chain-yet}}
+  steps:
+  - open: settings/account
+  - expect: {text: {target: settings.account.chain-status, contains: Not on the chain yet}}
+- id: account@on-the-chain
+  title: 'Account: settings.account in state "on-the-chain"'
+  covers: {settings.account: [on-the-chain]}
+  given: {account: {signed_in: email, chain: on-the-chain}}
+  steps:
+  - open: settings/account
+  - expect: {text: {target: settings.account.chain-status, contains: On the chain}}
+- id: account@checking
+  title: 'Account: settings.account in state "checking"'
+  covers: {settings.account: [checking]}
+  given: {account: {signed_in: email, chain: checking}}
+  steps:
+  - open: settings/account
+  - expect: {text: {target: settings.account.chain-status, contains: Checking}}
+- id: account@fork-found
+  title: 'Account: settings.account in state "fork-found"'
+  covers: {settings.account: [fork-found]}
+  given: {account: {signed_in: email, chain: fork-found}}
+  steps:
+  - open: settings/account
+  - expect: {text: {target: settings.account.chain-status, contains: Fork found}}
+  - expect: {text: {target: settings.account.fork-found, contains: Two different changes to your account were found on the chain.}}
+- id: account.sign-in
+  title: 'Account, settings.account.sign-in: read only: what it says'
+  covers: {settings.account.sign-in: [known]}
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.sign-in}
+  - expect: {text: {target: settings.account.sign-in, contains: [Sign in to Isonomic, Everything on this computer works without an account.]}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: account.sign-in.email
+  title: 'Account, settings.account.sign-in.email: what it does on hover, press, Enter, Space and Escape'
+  covers: {settings.account.sign-in.email: [rest, hover, pressed, focused]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - expect: {role: {target: settings.account.sign-in.email, is: Button}, named: settings.account.sign-in.email, enabled: settings.account.sign-in.email}
+  - act: {hover: settings.account.sign-in.email}
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.account.email-dialog}
+  - act: {focus: settings.account.sign-in.email}
+  - wait: {until: focused, target: settings.account.sign-in.email}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.account.email-dialog}
+  - act: {focus: settings.account.sign-in.email}
+  - wait: {until: focused, target: settings.account.sign-in.email}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog}
+- id: account.sign-in.email@not-available
+  title: 'Account: settings.account.sign-in.email in state "not-available"'
+  covers: {settings.account.sign-in.email: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.sign-in.email, disabled: settings.account.sign-in.email, text: {target: settings.account.sign-in.email, contains: Continue with email}}
+  - expect: {text: {target: settings.account.sign-in.note, contains: Sign-in is not available in this build yet.}}
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: idle}
+  - expect: {absent: settings.account.email-dialog}
+- id: account.sign-in.wallet
+  title: 'Account, settings.account.sign-in.wallet: what it does on hover, press, Enter, Space and Escape'
+  covers: {settings.account.sign-in.wallet: [rest, hover, pressed, focused]}
+  given: {account: {signed_in: null, wallet: [waiting, waiting, waiting, waiting, waiting, waiting, waiting, waiting, waiting]}}
+  steps:
+  - open: settings/account
+  - expect: {role: {target: settings.account.sign-in.wallet, is: Button}, named: settings.account.sign-in.wallet, enabled: settings.account.sign-in.wallet}
+  - act: {hover: settings.account.sign-in.wallet}
+  - act: {click: settings.account.sign-in.wallet}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.wallet-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.account.wallet-dialog}
+  - act: {focus: settings.account.sign-in.wallet}
+  - wait: {until: focused, target: settings.account.sign-in.wallet}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.wallet-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.account.wallet-dialog}
+  - act: {focus: settings.account.sign-in.wallet}
+  - wait: {until: focused, target: settings.account.sign-in.wallet}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.wallet-dialog}
+- id: account.sign-in.wallet@not-available
+  title: 'Account: settings.account.sign-in.wallet in state "not-available"'
+  covers: {settings.account.sign-in.wallet: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.sign-in.wallet, disabled: settings.account.sign-in.wallet, text: {target: settings.account.sign-in.wallet, contains: Connect a wallet}}
+  - expect: {text: {target: settings.account.sign-in.note, contains: Sign-in is not available in this build yet.}}
+  - act: {click: settings.account.sign-in.wallet}
+  - wait: {until: idle}
+  - expect: {absent: settings.account.wallet-dialog}
+- id: account.sign-in.note
+  title: 'Account, settings.account.sign-in.note: read only: what it says'
+  covers: {settings.account.sign-in.note: [known]}
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.sign-in.note}
+  - expect: {text: {target: settings.account.sign-in.note, contains: Sign-in is not available in this build yet.}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: account.display-name
+  title: 'Account, settings.account.display-name: what it does on press and type; kept when the window opens again'
+  covers: {settings.account.display-name: [rest, focused, empty, filled]}
+  steps:
+  - open: settings/account
+  - expect: {value: {target: {role: TextInput, name: Display name}, equals: ''}}
+  - act: {click: {role: TextInput, name: Display name}}
+  - wait: {until: focused, target: {role: TextInput, name: Display name}}
+  - type: '  Robin  '
+  - key: tab
+  - wait: {until: idle}
+  - restart: null
+  - open: settings/account
+  - expect: {value: {target: {role: TextInput, name: Display name}, equals: Robin}}
+  - act: {click: {role: TextInput, name: Display name}}
+  - key: cmd-a
+  - key: backspace
+  - key: tab
+  - wait: {until: idle}
+  - expect: {value: {target: {role: TextInput, name: Display name}, equals: ''}}
+  backend:
+  - store: {account.display_name: ''}
+  - engine_calls: reads
+- id: account.local-id
+  title: 'Account, settings.account.local-id: what it says'
+  covers: {settings.account.local-id: [known]}
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.local-id}
+  - expect: {text: {target: settings.account.local-id, contains: test-capsule-0001}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: account.local-id@no-engine
+  title: 'Account: settings.account.local-id in state "no-engine"'
+  covers: {settings.account.local-id: [no-engine]}
+  given: {engine: null}
+  steps:
+  - open: settings/account
+  - expect: {disabled: settings.account.local-id}
+  - expect: {text: {target: settings.account.local-id, contains: Not available yet}}
+- id: account.local-id@failed
+  title: 'Account: settings.account.local-id in state "failed"'
+  covers: {settings.account.local-id: [failed]}
+  steps:
+  - fake: {fail: identity.get, with: The engine could not answer.}
+  - open: settings/account
+  - expect: {text: {target: settings.account.local-id, contains: The engine could not answer.}}
+  - expect: {present: settings.account.local-id.retry}
+- id: account.local-id.retry
+  title: 'Account, settings.account.local-id.retry: hover, press by pointer, focus, Enter'
+  covers: {settings.account.local-id.retry: [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/general
+  - fake: {fail: identity.get, with: The engine could not answer.}
+  - open: settings/account
+  - expect: {named: settings.account.local-id.retry}
+  - act: {hover: settings.account.local-id.retry}
+  - act: {click: settings.account.local-id.retry}
+  - wait: {until: idle}
+  - expect: {present: settings.account.local-id.retry}
+  - fake: {answer: identity.get}
+  - act: {focus: settings.account.local-id.retry}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {absent: settings.account.local-id.retry}
+  - expect: {text: {target: settings.account.local-id, contains: test-capsule-0001}}
+- id: account.recovery-kit
+  title: 'Account, settings.account.recovery-kit: read only: what it says'
+  covers: {settings.account.recovery-kit: [known]}
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.recovery-kit}
+  - expect: {text: {target: settings.account.recovery-kit, contains: Not saved}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: account.recovery-kit@no-engine
+  title: 'Account: settings.account.recovery-kit in state "no-engine"'
+  covers: {settings.account.recovery-kit: [no-engine]}
+  given: {engine: null}
+  steps:
+  - open: settings/account
+  - expect: {disabled: settings.account.recovery-kit}
+  - expect: {text: {target: settings.account.recovery-kit, contains: Not available yet}}
+- id: account.recovery-kit.status
+  title: 'Account, settings.account.recovery-kit.status: what it says'
+  covers: {settings.account.recovery-kit.status: [known]}
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.recovery-kit.status}
+  - expect: {text: {target: settings.account.recovery-kit.status, contains: Not saved}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: account.recovery-kit.status@checking
+  title: 'Account: settings.account.recovery-kit.status in state "checking"'
+  covers: {settings.account.recovery-kit.status: [checking]}
+  steps:
+  - fake: {hold: identity.kit_status}
+  - open: settings/account
+  - expect: {text: {target: settings.account.recovery-kit.status, contains: Checking}}
+  - fake: {release: identity.kit_status}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.recovery-kit.status, contains: Not saved}}
+- id: account.recovery-kit.status@saved
+  title: 'Account: settings.account.recovery-kit.status in state "saved"'
+  covers: {settings.account.recovery-kit.status: [saved]}
+  given: {engine: {kit_status: {saved_at: 1796256000}}}
+  steps:
+  - open: settings/account
+  - expect: {text: {target: settings.account.recovery-kit.status, contains: Saved}}
+  - expect: {text: {target: settings.account, contains: 'Saved Dec 3, 2026'}}
+- id: account.recovery-kit.status@not-saved
+  title: 'Account: settings.account.recovery-kit.status in state "not-saved"'
+  covers: {settings.account.recovery-kit.status: [not-saved]}
+  steps:
+  - open: settings/account
+  - expect: {text: {target: settings.account.recovery-kit.status, contains: Not saved}}
+  - expect: {text: {target: settings.account, contains: Not saved yet}}
+- id: account.recovery-kit.status@shown-not-confirmed
+  title: 'Account: settings.account.recovery-kit.status in state "shown-not-confirmed"'
+  covers: {settings.account.recovery-kit.status: [shown-not-confirmed]}
+  given: {engine: {kit_status: {exported_at: 1796256000}}}
+  steps:
+  - open: settings/account
+  - expect: {text: {target: settings.account.recovery-kit.status, contains: Not saved}}
+  - expect: {text: {target: settings.account, contains: 'Shown Dec 3, 2026; not yet confirmed as saved'}}
+- id: account.recovery-kit.save
+  title: 'Account, settings.account.recovery-kit.save: what it does on hover, press, Enter and Space'
+  covers: {settings.account.recovery-kit.save: [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/account
+  - expect: {role: {target: settings.account.recovery-kit.save, is: Button}, named: settings.account.recovery-kit.save, enabled: settings.account.recovery-kit.save}
+  - act: {hover: settings.account.recovery-kit.save}
+  - act: {click: settings.account.recovery-kit.save}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.kit-dialog.words}
+  - act: {click: settings.account.kit-dialog.cancel}
+  - wait: {until: present, target: settings.account.kit-dialog.leaving}
+  - act: {click: settings.account.kit-dialog.leave}
+  - wait: {until: absent, target: settings.account.kit-dialog}
+  - act: {focus: settings.account.recovery-kit.save}
+  - wait: {until: focused, target: settings.account.recovery-kit.save}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.kit-dialog.words}
+  - act: {click: settings.account.kit-dialog.cancel}
+  - wait: {until: present, target: settings.account.kit-dialog.leaving}
+  - act: {click: settings.account.kit-dialog.leave}
+  - wait: {until: absent, target: settings.account.kit-dialog}
+  - act: {focus: settings.account.recovery-kit.save}
+  - wait: {until: focused, target: settings.account.recovery-kit.save}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.kit-dialog.words}
+- id: account.recovery-kit.restore
+  title: 'Account, settings.account.recovery-kit.restore: what it does on hover, press, Enter, Space and Escape'
+  covers: {settings.account.recovery-kit.restore: [rest, hover, pressed, focused]}
+  steps:
+  - open: settings/account
+  - expect: {role: {target: settings.account.recovery-kit.restore, is: Button}, named: settings.account.recovery-kit.restore, enabled: settings.account.recovery-kit.restore}
+  - act: {hover: settings.account.recovery-kit.restore}
+  - act: {click: settings.account.recovery-kit.restore}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.restore-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.account.restore-dialog}
+  - act: {focus: settings.account.recovery-kit.restore}
+  - wait: {until: focused, target: settings.account.recovery-kit.restore}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.restore-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.account.restore-dialog}
+  - act: {focus: settings.account.recovery-kit.restore}
+  - wait: {until: focused, target: settings.account.recovery-kit.restore}
+  - key: space
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.restore-dialog}
+- id: account.no-password-note
+  title: 'Account, settings.account.no-password-note: shown when it applies'
+  covers: {settings.account.no-password-note: [drawn]}
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.no-password-note}
+  - expect: {text: {target: settings.account.no-password-note, contains: [There is no password., the account cannot be recovered]}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: account.erase-identity
+  title: 'Account, settings.account.erase-identity: off, says "Not available yet"; its reason shows on hover; pressing it does nothing'
+  covers: {settings.account.erase-identity: [hover, pressed, disabled]}
+  tags: [not-available]
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.erase-identity, disabled: settings.account.erase-identity, text: {target: settings.account.erase-identity, contains: Not available yet}}
+  - act: {hover: settings.account.erase-identity}
+  - pass: 1
+  - expect: {present: settings.account.erase-identity.why, changed: {target: settings.account, state: text}}
+  - act: {click: settings.account.erase-identity}
+  - wait: {until: idle}
+  - expect: {alive: true}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: account.erase-identity@not-available
+  title: 'Account: settings.account.erase-identity in state "not-available"'
+  covers: {settings.account.erase-identity: [not-available]}
+  tags: [not-available]
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.erase-identity, disabled: settings.account.erase-identity, text: {target: settings.account.erase-identity, contains: Not available yet}}
+  - act: {click: settings.account.erase-identity}
+  - wait: {until: idle}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0

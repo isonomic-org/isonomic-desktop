@@ -1,0 +1,152 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: connectors
+stories:
+- id: connectors.flow.list-error-retry
+  title: 'The connections cannot be read: the engine''s words are shown, and Retry reads them again'
+  covers: {settings.connectors.connected.error.retry: ['flow:list-error-retry']}
+  steps:
+  - fake: {fail: connections.list, once: true, with: The engine could not answer.}
+  - open: settings/connectors/connected
+  - wait: {until: present, target: settings.connectors.connected.error}
+  - expect: {text: {target: settings.connectors.connected.error, contains: The engine could not answer.}}
+  - act: {click: settings.connectors.connected.error.retry}
+  - wait: {until: idle}
+  - expect: {present: settings.connectors.connected.tracker, absent: settings.connectors.connected.error}
+  backend:
+  - call: {name: connections.list, times: 2}
+- id: connectors.flow.empty-to-catalog
+  title: 'No connections: the empty panel offers Open Catalog, which opens the Catalog tab'
+  covers: {settings.connectors.connected.browse: ['flow:empty-to-catalog']}
+  given: {engine: {connections: []}}
+  steps:
+  - open: settings/connectors/connected
+  - wait: {until: present, target: settings.connectors.connected.empty}
+  - act: {click: settings.connectors.connected.browse}
+  - wait: {until: idle}
+  - expect: {present: settings.connectors.catalog, route: settings/connectors/catalog}
+- id: connectors.flow.offline-engine
+  title: 'Engine not running: Connect and Add by address are off and open nothing; the catalog is still listed and searched'
+  covers: {'settings.{page}.offline': ['flow:offline-engine']}
+  steps:
+  - engine: stop
+  - open: settings/connectors/catalog
+  - wait: {until: present, target: settings.connectors.offline}
+  - expect: {disabled: [settings.connectors.catalog.$token-1.connect, settings.connectors.catalog.$browser-1.connect], present: settings.connectors.catalog.$soon-1.why}
+  - act: {click: settings.connectors.catalog.$token-1.connect}
+  - wait: {until: idle}
+  - expect: {absent: settings.connectors.add-dialog}
+  - act: {click: {role: TextInput, name: Search the catalog}}
+  - type: $soon-1.name
+  - wait: {until: idle}
+  - expect: {present: settings.connectors.catalog.$soon-1, absent: settings.connectors.catalog.$token-1}
+  - open: settings/connectors/custom
+  - expect: {disabled: settings.connectors.custom.add-remote}
+  backend:
+  - engine_calls: none
+- id: connectors.flow.only-this-device-paused
+  title: '"Only this device" on: remote connections are shown as paused, local ones still work'
+  covers: {settings.connectors.connected: ['flow:only-this-device-paused']}
+  blocked: 'Not drawn: there is no switch that keeps this computer to itself, so nothing is paused by it.'
+- id: connectors.flow.search-and-filter
+  title: Search the catalog by name, with no match, and cleared; pick a category; search inside it
+  covers: {settings.connectors.catalog.search: ['flow:search-and-filter']}
+  steps:
+  - open: settings/connectors/catalog
+  - act: {click: {role: TextInput, name: Search the catalog}}
+  - type: $token-1.name
+  - wait: {until: idle}
+  - expect: {present: settings.connectors.catalog.$token-1, absent: settings.connectors.catalog.$soon-1}
+  - key: cmd-a
+  - type: zzzz
+  - wait: {until: idle}
+  - expect: {present: settings.connectors.catalog.empty}
+  - key: cmd-a
+  - key: backspace
+  - wait: {until: idle}
+  - expect: {present: [settings.connectors.catalog.$token-1, settings.connectors.catalog.$soon-1]}
+  - act: {click: {role: Button, name: 'Category: All integrations'}}
+  - wait: {until: present, target: {role: Menu}}
+  - act: {click: {role: MenuItem, name: Design}}
+  - wait: {until: idle}
+  - expect: {absent: settings.connectors.catalog.$token-1, present: settings.connectors.catalog.$open-1}
+  - act: {click: {role: TextInput, name: Search the catalog}}
+  - type: $token-1.name
+  - wait: {until: idle}
+  - expect: {present: settings.connectors.catalog.empty}
+  backend:
+  - engine_calls: reads
+- id: connectors.flow.secret-never-shown
+  title: A typed token is not on show, and is in no setting, no file and not in the port’s own log
+  covers: {settings.connectors.add-dialog: ['flow:secret-never-shown']}
+  steps:
+  - open: settings/connectors/catalog
+  - act: {click: settings.connectors.catalog.$token-1.connect}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: {role: PasswordInput, name: Access token}}
+  - wait: {until: focused, target: {role: PasswordInput, name: Access token}}
+  - key: cmd-a
+  - type: secret-canary-7731
+  - wait: {until: idle}
+  - expect: {text: {target: settings.window, lacks: secret-canary}}
+  - act: {click: settings.connectors.add-dialog.confirm}
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  backend:
+  - secret_absent: secret-canary-7731
+- id: connectors.add-dialog.confirm.twice
+  title: Add pressed twice quickly adds one connection
+  covers: {settings.connectors.add-dialog.confirm: [pressed]}
+  steps:
+  - open: settings/connectors/custom
+  - act: {click: settings.connectors.custom.add-remote}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - act: {click: {role: TextInput, name: Address}}
+  - wait: {until: focused, target: {role: TextInput, name: Address}}
+  - key: cmd-a
+  - type: https://tools.example.test/mcp
+  - act: {double: settings.connectors.add-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {absent: settings.connectors.add-dialog}
+  backend:
+  - call: {name: connections.add, times: 1}
+- id: connectors.flow.token-field-first
+  title: The token dialog opens with the token field ready to type in
+  covers: {settings.connectors.add-dialog: [open]}
+  known: {why: 'A dialog opens with the focus on itself, so the first field has to be clicked before typing.', fails: 'focused: PasswordInput Some("Access token") at'}
+  steps:
+  - open: settings/connectors/catalog
+  - act: {click: settings.connectors.catalog.$token-1.connect}
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - expect: {focused: {role: PasswordInput, name: Access token}}
+- id: connectors.flow.focus-returns
+  title: Escape closes the token dialog and the focus is back on Connect
+  covers: {settings.connectors.add-dialog: [escape]}
+  steps:
+  - open: settings/connectors/catalog
+  - act: {focus: settings.connectors.catalog.$token-1.connect}
+  - key: enter
+  - wait: {until: present, target: settings.connectors.add-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.connectors.add-dialog}
+  - expect: {focused: settings.connectors.catalog.$token-1.connect}
+- id: connectors.remove-dialog.starts-on-cancel
+  title: 'Connectors, settings.connectors.remove-dialog: opens with the focus on Cancel, as what it does cannot be undone'
+  covers: {settings.connectors.remove-dialog: [open]}
+  known: {why: 'A dialog opens with the focus on itself, so a question about losing something does not start on Cancel.', fails: 'focused: Button Some("Cancel") at'}
+  steps:
+  - open: {route: settings/connectors/connection, of: tracker}
+  - act: {click: settings.connectors.connection.remove}
+  - wait: {until: present, target: settings.connectors.remove-dialog}
+  - expect: {focused: settings.connectors.remove-dialog.cancel}
+- id: connectors.remove-dialog.gives-focus-back
+  title: 'Connectors, settings.connectors.remove-dialog: Escape gives the focus back to what opened it'
+  covers: {settings.connectors.remove-dialog: [escape]}
+  steps:
+  - open: {route: settings/connectors/connection, of: tracker}
+  - act: {focus: settings.connectors.connection.remove}
+  - key: space
+  - wait: {until: present, target: settings.connectors.remove-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.connectors.remove-dialog}
+  - expect: {focused: settings.connectors.connection.remove}
