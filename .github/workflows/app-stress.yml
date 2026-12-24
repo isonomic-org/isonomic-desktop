@@ -4,9 +4,9 @@
 # What the running app costs and whether it lasts: 50 starts and quits, the
 # time a page takes, the window left alone, and a long session
 # (crates/shell/tests/stress.rs). The run's summary has the measures, and
-# its artifact `perf.tsv`. A measure a fifth worse than in the newest
-# run on main whose measures were right on that machine, or over its limit,
-# fails the run.
+# its artifact `perf.tsv`. A measure with a limit of its own fails the
+# run over that; any other when it is a fifth worse than in the newest run on
+# main whose measures were right on that machine.
 #
 # When it runs
 # - weekly, on Sunday at 06:00 UTC;
@@ -107,7 +107,7 @@ jobs:
           # The newest run whose measures were right on this machine, whatever
           # became of the other machines.
           runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow app-stress.yml --branch main \
-            --status completed --limit 20 --json databaseId --jq '.[].databaseId' || true)
+            --status completed --limit 20 --json databaseId --jq '.[].databaseId')
           for run in $runs; do
             if gh run download "$run" --repo "$GITHUB_REPOSITORY" \
               --name "perf-right-${{ matrix.os }}" --dir "$RUNNER_TEMP/before"; then
@@ -132,6 +132,7 @@ jobs:
         with:
           name: perf-right-${{ matrix.os }}
           path: isonomic-desktop/target/qa/perf.tsv
+          overwrite: true
           retention-days: 90
       - name: The measures, in the summary
         if: always() && matrix.os != 'macos-15-intel'
@@ -144,6 +145,7 @@ jobs:
         with:
           name: perf-${{ matrix.os }}
           path: isonomic-desktop/target/qa/perf.tsv
+          overwrite: true
           retention-days: 90
           if-no-files-found: ignore
 

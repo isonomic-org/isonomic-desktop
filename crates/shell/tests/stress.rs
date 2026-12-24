@@ -9,8 +9,8 @@
 //! (`qa/stories/README.md`).
 //!
 //! Each measure is a line of `target/qa/perf.tsv`, beside its ratio to the
-//! run `ISONOMIC_PERF_BEFORE` names. A measure a fifth worse than that, or
-//! over its own limit, fails the run.
+//! run `ISONOMIC_PERF_BEFORE` names. A measure with a limit of its own fails
+//! the run over that; any other when it is a fifth worse than before.
 #![cfg(unix)]
 
 #[path = "settings_stories/own_engine.rs"]
