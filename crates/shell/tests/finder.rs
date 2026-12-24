@@ -342,6 +342,11 @@ fn other_names_and_sections_find_a_settings_page(cx: &mut TestAppContext) {
     h.type_in(cx, "snapshots");
     h.keys(cx, "enter");
     assert_eq!(h.state(cx).1, "settings/backups");
+    // A section of a page with tabs, on its own tab.
+    h.find(cx);
+    h.type_in(cx, "providers");
+    h.keys(cx, "enter");
+    assert_eq!(h.state(cx).1, "settings/models/providers");
 }
 
 #[ui::test]
@@ -400,6 +405,19 @@ fn a_letter_and_enter_at_once_open_what_the_letter_found(cx: &mut TestAppContext
     cx.simulate_keystrokes(h.window, "v o i enter");
     cx.run_until_parked();
     assert_eq!(h.selected(cx), "com.isonomic.voice");
+}
+
+#[ui::test]
+fn a_click_beside_the_field_leaves_the_cursor_in_it(cx: &mut TestAppContext) {
+    let h = open(cx, true);
+    h.find(cx);
+    h.type_in(cx, "zeb");
+    h.click(cx, "finder-nothing");
+    h.type_in(cx, "ra");
+    let typed = h.shell.read_with(cx, |shell, cx| {
+        shell.finder().unwrap().read(cx).typed().to_owned()
+    });
+    assert_eq!(typed, "zebra");
 }
 
 #[ui::test]

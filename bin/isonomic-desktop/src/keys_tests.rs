@@ -261,7 +261,7 @@ fn the_search_boxs_key_closes_it_again(cx: &mut TestAppContext) {
     let keys = Keys::new(cx);
     keys.press(cx, KEY);
     assert_eq!(keys.dialog(cx).as_deref(), Some(DIALOG));
-    // A click beside the words takes the focus from the field.
+    // A click beside the words leaves the cursor in the field.
     keys.press(cx, "a");
     cx.update_window(keys.window, |_, window, cx| {
         let field = window.focused(cx);
@@ -270,6 +270,7 @@ fn the_search_boxs_key_closes_it_again(cx: &mut TestAppContext) {
         assert_ne!(window.focused(cx), field);
     })
     .unwrap();
+    cx.run_until_parked();
     keys.press(cx, KEY);
     assert_eq!(keys.dialog(cx), None);
     keys.press(cx, KEY);

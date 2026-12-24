@@ -71,7 +71,7 @@ pub fn on_shell_keys(
     serve::<GetModel>(
         window,
         shell,
-        |s, w, cx| s.show_settings_page("models", w, cx),
+        |s, w, cx| s.show_settings_tab("models", Some(1), w, cx),
         cx,
     );
     serve::<UseLight>(window, shell, |s, _, cx| s.use_mode(Mode::Light, cx), cx);

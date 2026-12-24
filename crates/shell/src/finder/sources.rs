@@ -124,28 +124,33 @@ fn apps(shell: &Shell) -> Vec<Item> {
 }
 
 /// Each page, and each section of it that has a name of its own. A section
-/// opens its page.
+/// opens its page, on the tab it is on.
 fn settings() -> Vec<Item> {
     let mut found = Vec::new();
     for page in nav::pages() {
-        let row = |candidate, note: &'static str| Item {
+        let row = |candidate, note: &'static str, tab| Item {
             candidate,
             kind: Kind::Setting,
             icon: page.icon.into(),
             note: note.into(),
             keys: None,
             suggested: false,
-            target: Target::Page(page.key),
+            target: Target::Page(page.key, tab),
         };
         let words = WORDS.iter().find(|(key, _)| *key == page.key);
         let words = words.map_or(&[][..], |(_, words)| words);
         found.push(row(
             item("setting", page.key, page.title, words),
             "Settings",
+            None,
         ));
-        for title in page.sections.iter().filter(|title| **title != page.title) {
+        for (at, title) in page.sections.iter().enumerate() {
+            if *title == page.title {
+                continue;
+            }
+            let tab = page.on_tab.get(at).copied().flatten();
             let id = format!("{}/{}", page.key, slug(title));
-            found.push(row(item("setting", id, *title, &[]), page.title));
+            found.push(row(item("setting", id, *title, &[]), page.title, tab));
         }
     }
     found

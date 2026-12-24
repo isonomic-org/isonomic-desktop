@@ -15,8 +15,8 @@ use ui::component::theme::ActiveTheme as _;
 use ui::component::{Icon, IndexPath, Sizable as _};
 use ui::{
     div, tokens, App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, FontWeight,
-    HighlightStyle, InteractiveElement as _, IntoElement, Keystroke, ParentElement as _, Render,
-    SharedString, Styled as _, StyledText, TestSupportExt as _, Window,
+    HighlightStyle, InteractiveElement as _, IntoElement, Keystroke, MouseButton,
+    ParentElement as _, Render, SharedString, Styled as _, StyledText, TestSupportExt as _, Window,
 };
 
 use super::open::Target;
@@ -69,6 +69,11 @@ impl Finder {
         self.list.update(cx, |list, cx| list.focus(window, cx));
     }
 
+    /// What is typed.
+    pub fn typed(&self) -> &str {
+        &self.typed
+    }
+
     /// What is listed, as it is read: each heading with the titles under it.
     pub fn listed(&self) -> Vec<(Option<&'static str>, Vec<String>)> {
         let title = |row: &Row| self.items[row.item].candidate.title.clone();
@@ -90,8 +95,6 @@ impl Finder {
     /// Serve one of the box's own keys, which the library's list lacks.
     pub(super) fn key(&mut self, key: BoxKey, window: &mut Window, cx: &mut Context<Self>) {
         let mut send = |action: Box<dyn ui::Action>| {
-            // A click beside the field leaves the list out of the focus.
-            self.list.update(cx, |list, cx| list.focus(window, cx));
             window.dispatch_action(action, cx);
         };
         match key {
@@ -248,6 +251,16 @@ impl Render for Finder {
             .id("finder")
             .test_support()
             .track_focus(&self.focus)
+            // A click beside the field leaves the cursor in it.
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|_, _, window, cx| {
+                    let finder = cx.entity();
+                    window.defer(cx, move |window, cx| {
+                        finder.update(cx, |finder, cx| finder.focus_field(window, cx))
+                    });
+                }),
+            )
             .w_full()
             .child(list)
     }

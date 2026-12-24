@@ -12,8 +12,8 @@ use crate::Shell;
 pub enum Target {
     /// The tab with this id: an app, or the place of one.
     Tab(SharedString),
-    /// The Settings page with this key.
-    Page(&'static str),
+    /// The Settings page with this key, on this tab of it.
+    Page(&'static str, Option<usize>),
     Command(Box<dyn Action>),
 }
 
@@ -21,7 +21,7 @@ impl Clone for Target {
     fn clone(&self) -> Self {
         match self {
             Self::Tab(id) => Self::Tab(id.clone()),
-            Self::Page(key) => Self::Page(key),
+            Self::Page(key, tab) => Self::Page(key, *tab),
             Self::Command(action) => Self::Command(action.boxed_clone()),
         }
     }
@@ -47,8 +47,8 @@ impl Shell {
                     self.tabs[index].focus.focus(window, cx);
                 }
             }
-            Target::Page(key) => {
-                self.show_settings_page(key, window, cx);
+            Target::Page(key, tab) => {
+                self.show_settings_tab(key, tab, window, cx);
                 if let Some(settings) = self.settings() {
                     settings.read(cx).take_focus().focus(window, cx);
                 }
