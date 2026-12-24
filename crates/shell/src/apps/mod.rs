@@ -13,6 +13,9 @@
 //! its own to do can be built when the window opens instead
 //! ([`AppTab::load_at_start`]).
 //!
+//! An app can have several tabs. Each builds the app again
+//! ([`AppTab::another`]), so no two share a view; they share the token.
+//!
 //! The hardware profile caps how many apps stay loaded ([`loaded_cap`]).
 //! Past the cap the shell unloads the least recently used: the app's
 //! `on_unload` runs, its view is dropped, and the next open builds it
@@ -21,6 +24,8 @@
 mod lineup;
 mod links;
 
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use isonomic_app::{AppContext, Attention, LoadedApp, Registration, SettingsStore, WindowRequests};
@@ -107,8 +112,8 @@ pub struct AppTab {
     state: AppState,
     attention: Attention,
     /// The app's client, once the engine has granted its token. Kept
-    /// across an unload.
-    client: Option<AppClient>,
+    /// across an unload, and shared by every tab of the app.
+    client: Rc<RefCell<Option<AppClient>>>,
     /// Deep links that arrived before the app was built.
     pending_links: Vec<String>,
     /// Being built without its tab being opened.
@@ -125,11 +130,24 @@ impl AppTab {
             host,
             state: AppState::Closed,
             attention: Attention::None,
-            client: None,
+            client: Rc::default(),
             pending_links: Vec::new(),
             behind: false,
             folders: None,
         }
+    }
+
+    /// Another tab of the same app, not opened yet: a view of its own, on
+    /// the token the app has.
+    pub fn another(&self) -> Self {
+        Self {
+            client: Rc::clone(&self.client),
+            ..Self::new(self.registration.clone(), self.host.clone())
+        }
+    }
+
+    fn granted(&self) -> Option<AppClient> {
+        self.client.borrow().clone()
     }
 
     pub fn registration(&self) -> &Registration {
@@ -170,13 +188,16 @@ impl AppTab {
                 let asked = tab.update_in(cx, |tab, window, cx| {
                     // Unless the person's own ask is on its way.
                     tab.behind |= !matches!(tab.state, AppState::Granting);
-                    tab.client.is_none().then(|| tab.ask(window, cx))
+                    tab.granted().is_none().then(|| tab.ask(window, cx))
                 });
                 let Ok(Some(asked)) = asked else {
                     return; // built once already, or the tab is gone
                 };
                 asked.await;
-                if !matches!(tab.read_with(cx, |tab, _| tab.client.is_none()), Ok(true)) {
+                if !matches!(
+                    tab.read_with(cx, |tab, _| tab.granted().is_none()),
+                    Ok(true)
+                ) {
                     return;
                 }
                 cx.background_executor().timer(pause).await;
@@ -192,7 +213,7 @@ impl AppTab {
         if !matches!(self.state, AppState::Closed | AppState::Failed(_)) {
             return Task::ready(());
         }
-        if let Some(client) = self.client.clone() {
+        if let Some(client) = self.granted() {
             self.open(client, window, cx);
             return Task::ready(());
         }
@@ -271,7 +292,7 @@ impl AppTab {
     }
 
     fn open(&mut self, client: AppClient, window: &mut Window, cx: &mut Context<Self>) {
-        self.client = Some(client.clone());
+        *self.client.borrow_mut() = Some(client.clone());
         let id = self.registration.manifest().id.clone();
         let (mut context, attention) =
             AppContext::new(&id, client, Arc::clone(&self.host.settings));

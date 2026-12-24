@@ -42,7 +42,7 @@ impl Render for Shell {
         // A rail button that takes keyboard focus is scrolled into view,
         // which GPUI and Isonomic UI don't do on their own.
         let focused = self
-            .tabs
+            .listed
             .iter()
             .position(|tab| tab.focus.is_focused(window));
         if focused.is_some() && focused != self.rail_followed {
@@ -54,15 +54,12 @@ impl Render for Shell {
         self.rail_followed = focused;
         let theme = cx.theme();
         let rail_items: Vec<_> = self
-            .tabs
+            .listed
             .iter()
             .enumerate()
             .map(|(index, tab)| {
-                let selected = index == self.selected;
-                let attention = tab
-                    .app
-                    .as_ref()
-                    .map_or(Attention::None, |app| app.read(cx).attention());
+                let selected = index == self.open[self.selected].of;
+                let attention = self.attention(index, cx);
                 // An icon-only button, named by its tooltip; the tab order
                 // follows the rail.
                 // The design's collapsed rail: 28 px ghost icon buttons.
@@ -74,9 +71,10 @@ impl Render for Shell {
                     .tooltip(tab.title.clone())
                     .accessibility_label(tab.title.clone())
                     .track_focus(&tab.focus)
-                    .on_click(
-                        cx.listener(move |shell, _, window, cx| shell.select(index, window, cx)),
-                    );
+                    .on_click(cx.listener(move |shell, _, window, cx| {
+                        let at = shell.tab_of(index, cx);
+                        shell.select(at, window, cx)
+                    }));
                 button = match catalog_icon(&tab.icon) {
                     Some(icon) => button.icon(Icon::from(icon)),
                     // No such icon: the app's initial stands in.
