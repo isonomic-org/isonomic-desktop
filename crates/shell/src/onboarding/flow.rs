@@ -339,6 +339,17 @@ impl Onboarding {
         self.finishing.is_some()
     }
 
+    /// Count the "Setting up your workspace" screen's motion as played,
+    /// as a test wants it, and to nothing more: the window is handed over
+    /// only once the setup itself is done. False where the screen isn't up.
+    pub fn skip_setting_up(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.finishing.is_some() {
+            self.setup_shown = true;
+            self.arrive(cx);
+        }
+        self.finishing.is_some()
+    }
+
     /// Jump past whatever the later steps are waiting on or moving
     /// through, as a test wants it.
     pub fn skip_flow(&mut self, cx: &mut Context<Self>) {

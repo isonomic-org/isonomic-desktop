@@ -1,0 +1,6 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# The main window at Home: the rail, the engine's services, and no app.
+from: defaults
+window: whole

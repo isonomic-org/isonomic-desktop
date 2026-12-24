@@ -253,6 +253,7 @@ impl Onboarding {
             .child(
                 div()
                     .id("onboarding-disclosure")
+                    .test_support()
                     .absolute()
                     .left_0()
                     .top(px(disclosure_top))

@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 use shell::menubar::LoginToggle;
 use shell::settings::account_fake::{Scripted, TEST_WALLET};
 use shell::settings::account_port::{
-    AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn,
+    AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn, SignInWith,
     WalletStatus, WebPage,
 };
 use shell::settings::engine::Answer;
@@ -183,6 +183,25 @@ impl AccountPort for Account {
         }
         self.call("account.device_remove", json!({"id": id}), |a| {
             a.remove_device(id)
+        })
+    }
+
+    fn web_sign_in_begin(&self, with: SignInWith) -> Answer<WebPage> {
+        let how = json!({"with": format!("{with:?}").to_lowercase()});
+        self.call("account.web_sign_in_begin", how, move |a| {
+            a.web_sign_in_begin(with)
+        })
+    }
+
+    fn web_sign_in_finish(&self, id: String) -> Answer<AccountInfo> {
+        self.call("account.web_sign_in_finish", json!({"id": id}), |a| {
+            a.web_sign_in_finish(id)
+        })
+    }
+
+    fn web_cancel(&self, id: String) -> Answer<()> {
+        self.call("account.web_cancel", json!({"id": id}), |a| {
+            a.web_cancel(id)
         })
     }
 

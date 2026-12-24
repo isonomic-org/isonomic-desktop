@@ -4,7 +4,9 @@
 //! The search box as it is drawn while it is open: the library's command
 //! list, with the rows the window chose and in its order.
 
-use find::{Habits, ItemKey};
+use std::time::Duration;
+
+use find::{Habits, Here, ItemKey};
 use ui::base::actions::{Confirm, SelectDown, SelectUp};
 use ui::base::h_flex;
 use ui::component::command::{Command, CommandGroup, CommandItem, CommandState};
@@ -20,7 +22,7 @@ use ui::{
 use super::memory::now;
 use super::open::Chosen;
 use super::rows::{self, By, Row, Section};
-use super::sources::Item;
+use super::sources::{Item, APP};
 use super::BoxKey;
 use crate::view::catalog_icon;
 
@@ -36,7 +38,18 @@ pub struct Finder {
     /// from its field.
     pub(super) focus: FocusHandle,
     list: Entity<CommandState>,
+    /// Everything there is to find, the apps' sessions last.
     items: Vec<Item>,
+    /// How many of them are not sessions.
+    fixed: usize,
+    /// Sessions that came while the person was moving through the rows:
+    /// listed from the next letter on, so that no row moves under them.
+    late: Option<Vec<Item>>,
+    /// The engine has not answered yet.
+    asking: bool,
+    /// The engine did not answer.
+    away: bool,
+    here: Here,
     on_screen: ItemKey,
     /// What was opened last, newest first.
     recent: Vec<ItemKey>,
@@ -59,7 +72,14 @@ impl Finder {
         let mut finder = Self {
             focus: cx.focus_handle(),
             list: cx.new(|cx| CommandState::new(window, cx)),
+            fixed: items.len(),
             items,
+            late: None,
+            asking: false,
+            away: false,
+            here: Here {
+                app: (on_screen.source == APP).then(|| on_screen.id.clone()),
+            },
             on_screen,
             recent,
             habits,
@@ -80,6 +100,11 @@ impl Finder {
         &self.typed
     }
 
+    /// Whether the engine has still to answer which chats there are.
+    pub fn is_asking(&self) -> bool {
+        self.asking
+    }
+
     /// What is listed, as it is read: each heading with the titles under it.
     pub fn listed(&self) -> Vec<(Option<&'static str>, Vec<String>)> {
         let title = |row: &Row| self.items[row.item].candidate.title.clone();
@@ -89,11 +114,55 @@ impl Finder {
             .collect()
     }
 
+    /// The engine was asked for the sessions. `known` are those from before.
+    pub(super) fn asked(&mut self, known: Vec<Item>, window: &mut Window, cx: &mut Context<Self>) {
+        self.asking = true;
+        self.list_sessions(known, cx);
+        cx.spawn_in(window, async move |finder, cx| {
+            cx.background_executor().timer(SLOW).await;
+            let _ = finder.update_in(cx, |finder, window, cx| {
+                if finder.asking {
+                    let list = finder.list.clone();
+                    list.update(cx, |list, cx| list.set_loading(true, window, cx));
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// The engine answered with `sessions`, or is `away`.
+    pub(super) fn answered(
+        &mut self,
+        sessions: Vec<Item>,
+        away: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        (self.asking, self.away) = (false, away);
+        self.list
+            .update(cx, |list, cx| list.set_loading(false, window, cx));
+        let at = self.list.read(cx).selected_index();
+        if at.is_some_and(|at| at != IndexPath::default()) {
+            self.late = Some(sessions);
+            cx.notify();
+        } else {
+            self.list_sessions(sessions, cx);
+        }
+    }
+
+    fn list_sessions(&mut self, sessions: Vec<Item>, cx: &mut Context<Self>) {
+        self.items.truncate(self.fixed);
+        self.items.extend(sessions);
+        self.look();
+        cx.notify();
+    }
+
     fn look(&mut self) {
         let by = By {
             habits: &self.habits,
             recent: &self.recent,
             on_screen: &self.on_screen,
+            here: &self.here,
             now: now(),
         };
         self.sections = rows::sections(&self.items, &self.typed, &by);
@@ -205,8 +274,12 @@ impl Finder {
     }
 
     fn nothing(&self, cx: &App) -> impl IntoElement {
+        // Nobody knows yet.
+        if self.asking {
+            return div();
+        }
         let typed = self.typed.trim();
-        div()
+        let nothing = div()
             .id("finder-nothing")
             .test_support()
             .py_6()
@@ -214,9 +287,15 @@ impl Finder {
             .text_center()
             .text_sm()
             .text_color(cx.theme().muted_foreground)
-            .child(format!("Nothing called \u{201c}{typed}\u{201d}."))
+            .child(format!("Nothing called \u{201c}{typed}\u{201d}."));
+        div().child(nothing)
     }
 }
+
+/// Said while the engine cannot be reached.
+const AWAY: &str = "Chats come back when the engine does.";
+/// How long an answer may take before the box says that it waits.
+const SLOW: Duration = Duration::from_millis(200);
 
 /// The key that opens the first row. The next has the next digit.
 #[cfg(target_os = "macos")]
@@ -257,7 +336,10 @@ impl Render for Finder {
                     let typed = SharedString::from(typed.to_owned());
                     let _ = finder.update(cx, |finder, cx| {
                         finder.typed = typed;
-                        finder.look();
+                        match finder.late.take() {
+                            Some(sessions) => finder.list_sessions(sessions, cx),
+                            None => finder.look(),
+                        }
                         cx.notify();
                     });
                 }
@@ -277,7 +359,10 @@ impl Render for Finder {
                     div().children(finder.map(|finder| finder.read(cx).nothing(cx)))
                 }
             })
-            .footer(|_, _, cx| foot(cx));
+            .footer({
+                let away = self.away;
+                move |_, _, cx| foot(away, cx)
+            });
         for group in groups {
             list = list.group(group);
         }
@@ -300,8 +385,9 @@ impl Render for Finder {
     }
 }
 
-/// The line under the list: what Enter does, and the one sign to know.
-fn foot(cx: &App) -> impl IntoElement {
+/// The line under the list: what Enter does, or that chats are missing;
+/// and the one sign to know.
+fn foot(away: bool, cx: &App) -> impl IntoElement {
     let hint = |keys: &'static str, text: &'static str| {
         h_flex()
             .gap_1()
@@ -318,6 +404,14 @@ fn foot(cx: &App) -> impl IntoElement {
         .border_color(cx.theme().border)
         .text_xs()
         .text_color(cx.theme().muted_foreground)
-        .child(hint("enter", "Open"))
+        .child(if away {
+            div()
+                .id("finder-away")
+                .test_support()
+                .child(AWAY)
+                .into_any_element()
+        } else {
+            hint("enter", "Open").into_any_element()
+        })
         .child(hint(">", "Commands only"))
 }

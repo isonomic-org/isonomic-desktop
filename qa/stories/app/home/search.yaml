@@ -1,0 +1,52 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: search
+fixture: main-window
+stories:
+- id: search.none
+  title: Home's search button opens the search box, words that nothing answers are said back, and Escape closes it
+  covers: {home-search: [rest], home-search-button: [pressed], finder: [open], finder-nothing: [known]}
+  steps:
+  - open: home
+  - expect: {absent: finder}
+  - act: {click: home-search-button}
+  - wait: {until: present, target: finder}
+  - expect: {absent: finder-nothing}
+  - type: zebra
+  - expect: {text: {target: finder-nothing, contains: zebra}}
+  - key: [backspace, backspace, backspace, backspace, backspace]
+  - expect: {absent: finder-nothing, present: finder}
+  - key: escape
+  - expect: {absent: finder, present: home}
+- id: search.hit
+  title: Part of an app's name finds it, and Enter opens it
+  covers: {finder: [chosen]}
+  given: {tabs: [hello]}
+  steps:
+  - open: home
+  - act: {click: home-search-button}
+  - wait: {until: present, target: finder}
+  - type: hell
+  - expect: {absent: finder-nothing}
+  - key: enter
+  - expect: {absent: [home, finder], present: app-com.isonomic.hello}
+- id: search.app-from-the-rail
+  title: An app's own button on the rail opens it
+  covers: {rail-com.isonomic.hello: [pressed]}
+  given: {tabs: [hello]}
+  steps:
+  - open: home
+  - act: {click: {role: Button, name: Hello}}
+  - expect: {absent: home, present: app-com.isonomic.hello}
+- id: search.long
+  title: A line far longer than the box, emoji and right-to-left words do no harm
+  covers: {finder: [worst-text]}
+  tags: [break-it]
+  steps:
+  - window: {size: [720, 600]}
+  - open: home
+  - act: {click: home-search-button}
+  - wait: {until: present, target: finder}
+  - type: 'مرحبا بالعالم 👩‍👩‍👧‍👦 שלום wordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordword'
+  - expect: {present: finder-nothing, inside_the_window: finder, no_overlap: finder}

@@ -141,6 +141,13 @@ impl Real {
     /// a long list draws only the part of it that is in view. Leaves it at
     /// its end when the target is nowhere in it.
     pub fn seek(&mut self, target: &Target) -> Result<(), String> {
+        // A page's own row is in the sidebar, which scrolls by itself.
+        let aside = target.role.as_deref() == Some("TreeItem");
+        self.seek_in(target, |node| !aside || node.role == "TreeItem")
+    }
+
+    /// [`Self::seek`], with the wheel over one of the things `over` names.
+    fn seek_in(&mut self, target: &Target, over: impl Fn(&Node) -> bool) -> Result<(), String> {
         let mut tree = self.tree()?;
         if tree.present(target) {
             return Ok(());
@@ -152,7 +159,7 @@ impl Real {
                 (x + w / 2. - width / 2.).hypot(y + h / 2. - height / 2.)
             };
             let shown = tree.nodes.iter();
-            let shown = shown.filter(|node| node.is("visible") == Some(true));
+            let shown = shown.filter(|node| node.is("visible") == Some(true) && over(node));
             let nearest = shown.min_by(|a, b| away(a).total_cmp(&away(b)));
             nearest.map(|node| node.path.clone())
         };
@@ -212,10 +219,16 @@ impl Real {
         };
         let page = nav::find(page).ok_or(format!("Settings has no page {page:?}"))?;
         let tree = self.tree()?;
-        let item = Target::parse(&json!({"role": "TreeItem", "name": page.title}))?;
-        if !tree.present(&item) {
+        let pages = json!({"role": "TreeItem"});
+        if !tree.present(&Target::parse(&pages)?) {
             self.press_named("Button", GEAR)?;
+            let ready =
+                json!({"call": "wait", "until": "present", "target": pages, "limit": 15000});
+            self.app()?.call(&ready)?;
         }
+        // On a small screen the sidebar draws only the pages in view.
+        let item = Target::parse(&json!({"role": "TreeItem", "name": page.title}))?;
+        self.seek(&item)?;
         self.press_named("TreeItem", page.title)?;
         if let Some(wanted) = tab {
             let tab = page.tabs.iter().find(|tab| pages::slug(tab) == wanted);
