@@ -10,7 +10,7 @@ mod in_the_app;
 
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use app_driver::{App, Home};
 use engine_link::{ENGINE_BIN_NAME, ENV_ENGINE_BIN};
@@ -18,9 +18,11 @@ use in_the_app::failed;
 use in_the_app::own_engine::OwnEngine;
 
 /// How many seconds the slow engine takes to begin.
-const SLOW: u32 = 8;
+const SLOW: u32 = 20;
 /// By when it would have come up, had nobody stopped it.
-const COMES_UP: Duration = Duration::from_secs(25);
+const COMES_UP: Duration = Duration::from_secs(40);
+/// By when the app has started it.
+const BEGINS: Duration = Duration::from_secs(10);
 
 #[test]
 #[ignore = "takes the check build ISONOMIC_APP names"]
@@ -29,7 +31,13 @@ fn quit_stops_an_engine_that_is_still_starting() {
     let folder = tempfile::tempdir().expect("a folder");
     let slow = folder.path().join("slow-engine");
     let engine = program.with_file_name(ENGINE_BIN_NAME);
-    let script = format!("#!/bin/sh\nsleep {SLOW}\nexec '{}'\n", engine.display());
+    let (begun, went_on) = (folder.path().join("begun"), folder.path().join("went-on"));
+    let script = format!(
+        "#!/bin/sh\ntouch '{}'\nsleep {SLOW}\ntouch '{}'\nexec '{}'\n",
+        begun.display(),
+        went_on.display(),
+        engine.display()
+    );
     std::fs::write(&slow, script).expect("a slow engine");
     let runs = std::fs::Permissions::from_mode(0o755);
     std::fs::set_permissions(&slow, runs).expect("one that runs");
@@ -37,7 +45,21 @@ fn quit_stops_an_engine_that_is_still_starting() {
     let home = home.with(ENV_ENGINE_BIN, &slow.display().to_string());
     let engine = OwnEngine::of(&home.capsule()).expect("its engine");
     let walk = || -> Result<(), String> {
-        App::start(&program, &home)?.quit()?;
+        let app = App::start(&program, &home)?;
+        let asked = Instant::now();
+        while !begun.exists() {
+            if asked.elapsed() > BEGINS {
+                return Err("the app never started its engine".into());
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let status = app.quit()?;
+        if !status.success() {
+            return Err(format!("the app ended with {status}"));
+        }
+        if went_on.exists() {
+            return Err("the engine was past its slow start before the app had quit".into());
+        }
         engine.stays_away(COMES_UP)
     };
     if let Err(why) = walk() {
