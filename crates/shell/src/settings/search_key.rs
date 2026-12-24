@@ -37,10 +37,16 @@ impl Settings {
         self.search_key = None;
     }
 
+    /// Put the focus at the start of Settings: Tab goes to the search field
+    /// from there.
+    pub fn focus_start(&self, window: &mut Window, cx: &mut Context<Self>) {
+        self.before_search.focus(window, cx);
+    }
+
     /// Put the focus in the sidebar's search field. The library keeps the
     /// field to itself, so it is reached from just before it.
     fn focus_search(&self, window: &mut Window, cx: &mut Context<Self>) {
-        self.before_search.focus(window, cx);
+        self.focus_start(window, cx);
         window.focus_next(cx);
     }
 }

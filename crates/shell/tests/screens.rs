@@ -165,6 +165,79 @@ fn the_rail_is_reachable_by_keyboard(cx: &mut TestAppContext) {
     assert_eq!(selected, "com.isonomic.test-alpha");
 }
 
+/// A window with Settings on `page`, and the focus on the last control of
+/// that page: back from the first button of the rail comes round to it.
+fn on_a_page(cx: &mut TestAppContext, page: &str) -> Harness {
+    let h = open(cx, 1, 600.);
+    h.shell.update(cx, |shell, cx| {
+        shell.offer_settings(Arc::new(MemorySettings::default()), cx)
+    });
+    cx.update_window(h.window, |_, window, cx| {
+        h.shell.update(cx, |shell, cx| {
+            shell.show_settings_page(page, window, cx);
+            shell.focus_rail(window, cx);
+        });
+    })
+    .unwrap();
+    press(cx, &h, "shift-tab");
+    h
+}
+
+/// What Tab, then typing in the field it goes to, shows.
+fn tab_and_search(cx: &mut TestAppContext, h: &Harness) -> String {
+    cx.simulate_keystrokes(h.window, "tab d i c t i o n a r y");
+    cx.run_until_parked();
+    cx.update_window(h.window, |_, window, cx| {
+        Shell::report_state(&h.shell, window, cx).route
+    })
+    .unwrap()
+}
+
+#[ui::test]
+fn tab_goes_on_from_the_search_field_when_the_page_with_the_focus_goes(cx: &mut TestAppContext) {
+    let h = on_a_page(cx, "general");
+    cx.update_window(h.window, |_, window, cx| {
+        h.shell
+            .update(cx, |s, cx| s.show_settings_page("models", window, cx));
+    })
+    .unwrap();
+    assert_eq!(tab_and_search(cx, &h), "settings/dictionary");
+}
+
+#[ui::test]
+fn tab_goes_on_when_a_row_takes_its_handle_with_it(cx: &mut TestAppContext) {
+    let h = on_a_page(cx, "about");
+    // Back past the rows that open nothing, to one that opens a page.
+    let opened = (0..6).any(|_| {
+        press(cx, &h, "shift-tab enter");
+        h.shell.read_with(cx, |shell, cx| {
+            let settings = shell.settings().unwrap().read(cx);
+            !settings.selection().read(cx).sub_pages().is_empty()
+        })
+    });
+    assert!(opened);
+    assert_eq!(tab_and_search(cx, &h), "settings/dictionary");
+}
+
+#[ui::test]
+fn tab_goes_on_from_the_rail_when_an_app_takes_the_place_of_settings(cx: &mut TestAppContext) {
+    let h = on_a_page(cx, "general");
+    cx.update_window(h.window, |_, window, cx| {
+        h.shell.update(cx, |shell, cx| {
+            shell.open_app("com.isonomic.test-alpha", window, cx);
+        });
+        window.render_frame(cx);
+    })
+    .unwrap();
+    // On from the app's button, so back is Home's.
+    cx.simulate_keystrokes(h.window, "shift-tab");
+    cx.update_window(h.window, |_, window, cx| {
+        let home = h.shell.read(cx).rail_focus("home").unwrap();
+        assert!(home.is_focused(window));
+    })
+    .unwrap();
+}
+
 #[ui::test]
 fn every_screen_draws_in_both_themes(cx: &mut TestAppContext) {
     let h = open(cx, 1, 600.);

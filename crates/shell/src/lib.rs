@@ -18,6 +18,7 @@ pub mod dialog_keys;
 pub mod downloads;
 pub mod finder;
 pub mod first_run;
+mod focus;
 pub mod folders;
 pub mod home;
 pub mod install;
@@ -95,6 +96,8 @@ pub struct Shell {
     rail_scroll: ScrollHandle,
     /// The rail button last scrolled into view because it had focus.
     rail_followed: Option<usize>,
+    /// Keeps Tab going when what had the focus is gone (`focus`).
+    tab: focus::Slot,
     /// Shown in place of the tabs until it finishes.
     first_run: Option<Entity<FirstRun>>,
     /// A model an app asked for, shown in place of the tab on screen.
@@ -152,6 +155,7 @@ impl Shell {
             on_tab: None,
             rail_scroll: ScrollHandle::new(),
             rail_followed: None,
+            tab: Default::default(),
             first_run: None,
             install: None,
             cap: None,
