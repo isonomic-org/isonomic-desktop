@@ -11,6 +11,7 @@
 //! report is kept on this Mac and nothing leaves it. Every disk call goes
 //! through [`Kept`] on the background executor.
 
+pub(crate) mod by_hand;
 mod deliver;
 mod notice;
 mod setting;
@@ -53,6 +54,8 @@ pub struct ProblemReports {
     names: HashMap<String, String>,
     /// Writes reports apps hand the window, with this process's build.
     writer: Option<Arc<reports::panic::Context>>,
+    /// A report the person described is being written.
+    writing: bool,
 }
 
 impl ProblemReports {
@@ -82,6 +85,7 @@ impl ProblemReports {
             include_id: false,
             names: HashMap::new(),
             writer: None,
+            writing: false,
         }
     }
 
@@ -144,8 +148,8 @@ impl ProblemReports {
     /// oldest not yet asked, keep them all (Send automatically, with
     /// nowhere to send), or delete them (Never send).
     pub fn review(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.current.is_some() {
-            return; // a notice is already on screen; the next follows it
+        if self.current.is_some() || self.writing {
+            return; // a notice is on screen or about to be; the next follows it
         }
         let kept = Arc::clone(&self.kept);
         // Until the setting has loaded, read it here: a review at launch
@@ -162,6 +166,9 @@ impl ProblemReports {
                         .pending()
                         .into_iter()
                         .filter(|r| !skip.contains(&r.path))
+                        // One the person wrote is never sent or deleted
+                        // for them: only their own answer does that.
+                        .filter(|r| mode == Mode::Ask || !by_hand::is_by_hand(&r.document))
                         .map(|r| {
                             let id = kept.report_id(&r);
                             (r, id)
@@ -187,7 +194,8 @@ impl ProblemReports {
                     let body = kept::outgoing(&report, Some(&id), None);
                     this.deliver(report, body, id, false, window, cx);
                 }
-                let Some((report, id)) = next.filter(|_| this.current.is_none()) else {
+                let Some((report, id)) = next.filter(|_| this.current.is_none() && !this.writing)
+                else {
                     return;
                 };
                 (this.current, this.current_id) = (Some(report), id);
@@ -246,6 +254,14 @@ impl ProblemReports {
         .detach();
     }
 
+    /// What the notice says the report on screen is for.
+    fn purpose(&self) -> &'static str {
+        match &self.current {
+            Some(report) if by_hand::is_by_hand(&report.document) => PURPOSE_BY_HAND,
+            _ => PURPOSE,
+        }
+    }
+
     /// The notice's title, for the report on screen.
     pub fn title(&self) -> String {
         let Some(report) = &self.current else {
@@ -258,6 +274,9 @@ impl ProblemReports {
 /// A notice's title for `document`, written by the window or the engine.
 fn title_for(document: &serde_json::Value, names: &HashMap<String, String>) -> String {
     let id = document["component"]["id"].as_str().unwrap_or("window");
+    if by_hand::is_by_hand(document) {
+        return "Your problem report".into();
+    }
     match (document["kind"].as_str(), id) {
         (Some("service_failed"), _) => {
             let name = document["service"]["name"].as_str().unwrap_or("");
@@ -283,10 +302,11 @@ fn title_for(document: &serde_json::Value, names: &HashMap<String, String>) -> S
 }
 
 /// What a person calls a bundled service.
-fn service_name(name: &str) -> String {
+pub(crate) fn service_name(name: &str) -> String {
     match name {
         "postgres" => "The database".into(),
-        "valkey" => "The cache".into(),
+        "valkey" | "cache" => "The cache".into(),
+        "qdrant" | "vector" => "The search index".into(),
         "" => "A background service".into(),
         other => format!("The {other} service"),
     }
@@ -295,6 +315,9 @@ fn service_name(name: &str) -> String {
 /// What the notice says a report is for, and where it is.
 pub const PURPOSE: &str = "A problem report helps fix what went wrong. It has no conversations, \
 prompts or files, and you can see exactly what it holds.";
+/// The same, for a report the person described.
+pub const PURPOSE_BY_HAND: &str = "Your description goes with the version, the system and the \
+window\u{2019}s last log lines. You can see exactly what the report holds.";
 pub const KEPT_HERE: &str = "This report is kept on this Mac. Nothing leaves it.";
 pub const SEND_OR_KEEP: &str = "Send it to help fix this, or keep it on this Mac.";
 pub const ID_LABEL: &str = "Include my Isonomic ID so you can contact me about this report";

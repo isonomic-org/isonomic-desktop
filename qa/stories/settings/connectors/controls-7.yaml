@@ -148,3 +148,12 @@ stories:
   - key: escape
   - wait: {until: absent, target: settings.connectors.remove-dialog}
   - expect: {focused: settings.connectors.connection.remove}
+- id: connectors.flow.catalog-says-the-state
+  title: An entry whose server can't be reached says Failed and why in the catalog, not Connected
+  covers: {'settings.connectors.catalog.{connector}': ['flow:catalog-says-the-state']}
+  given: {engine: {connections: [{id: one, name: One, key: $token-1, server: {kind: remote, url: 'https://one.example/mcp'}, state: failed, error: It could not be reached., tools: 0}]}}
+  steps:
+  - open: settings/connectors/catalog
+  - expect: {text: {target: settings.connectors.catalog.$token-1, contains: Failed}}
+  - expect: {text: {target: settings.connectors, contains: It could not be reached.}}
+  - expect: {absent: settings.connectors.catalog.$token-1.connect}

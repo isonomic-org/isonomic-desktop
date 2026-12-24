@@ -29,7 +29,7 @@ use engine_link::settings::FileSettings;
 use engine_link::{EngineLink, LinkConfig};
 use futures::StreamExt as _;
 use isonomic_app::SettingsStore;
-use parts::{app_crates, first_party, notices, report_sender, AtLogin, CapsuleSettings};
+use parts::{app_crates, first_party, notices, report_sender, AtLogin, CapsuleSettings, Starts};
 use setup::FirstRunSetup;
 use shell::apps::{lineup, AppHost, LINEUP};
 use shell::finder::SettingsSearch;
@@ -162,6 +162,9 @@ fn main() {
         test_version::serve(&size_root, cx);
         let client = link.client().clone();
 
+        // Also when the system ends the app: the Dock's Quit, logging out.
+        lifecycle::stop_engine_at_exit(client.clone(), Arc::new(Starts(link)), cx);
+
         commands::bind_keys(cx);
         let quit_client = client.clone();
         let quit_guard = Arc::clone(&guard);
@@ -293,6 +296,7 @@ fn main() {
                             cx,
                         );
                     }
+                    shell.send_notices(profile_client.live(), window, cx);
                     if check.is_none() && !translocated {
                         updates::start(&size_root, link.client().clone(), guard.clone(), cx);
                     }

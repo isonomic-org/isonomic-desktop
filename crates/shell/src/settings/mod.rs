@@ -29,6 +29,7 @@ pub mod dialogs;
 pub mod dictionary;
 pub mod dictionary_ops;
 pub mod engine;
+mod files_ops;
 pub mod host;
 pub mod icons;
 pub mod ids;
@@ -71,6 +72,7 @@ use pages::{EngineOps, LoginRow, PageInputs};
 use storage_ops::StorageData;
 
 pub use model::{APP, KEY};
+pub use models_ops::DownloadEnded;
 
 /// The heading over the apps' pages.
 pub const APPS: &str = "Apps";
@@ -90,6 +92,7 @@ pub struct Settings {
     live: Live,
     /// Actions on the engine under way.
     ops: EngineOps,
+    files: files_ops::FilesOps,
     /// The login item, where this copy has one.
     login: Option<Arc<dyn LoginToggle>>,
     login_row: Option<LoginRow>,
@@ -236,6 +239,7 @@ impl Settings {
             connected: first.connected,
             live: first,
             ops: EngineOps::default(),
+            files: files_ops::FilesOps::default(),
             login: None,
             login_row: None,
             about: AboutInputs::default(),
@@ -365,6 +369,11 @@ impl Settings {
         }
     }
 
+    /// What About was last given.
+    pub fn about(&self) -> &AboutInputs {
+        &self.about
+    }
+
     /// What About shows from the window: updates and the acknowledgements.
     pub fn set_about(&mut self, about: AboutInputs, cx: &mut Context<Self>) {
         self.about = about;
@@ -470,6 +479,7 @@ impl Render for Settings {
             kit: self.kit.clone(),
             left_out: self.left_out,
             ops: self.ops.clone(),
+            files: self.files_row(cx),
             login: self.login_row.clone(),
             about: self.about.clone(),
             models: self.models.clone(),

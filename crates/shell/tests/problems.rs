@@ -95,6 +95,18 @@ fn title(cx: &mut TestAppContext, reports: &Entity<ProblemReports>) -> String {
     reports.read_with(cx, |r, _| r.title())
 }
 
+fn writer(capsule: &std::path::Path) -> Arc<reports::panic::Context> {
+    Arc::new(reports::panic::Context {
+        store: Store::in_capsule(capsule),
+        build: reports::Build::default(),
+        system: std::sync::Mutex::new(reports::System::default()),
+        home: Some("/Users/someone".into()),
+        apps: Vec::new(),
+        tab: std::sync::Mutex::new(None),
+        started: std::time::Instant::now(),
+    })
+}
+
 #[ui::test]
 fn a_kept_crash_is_asked_about_and_dont_send_deletes_it(cx: &mut TestAppContext) {
     let capsule = tempfile::tempdir().unwrap();
@@ -250,15 +262,7 @@ fn a_problem_an_app_reports_is_written_and_asked_about(cx: &mut TestAppContext) 
     use isonomic_app::{Problem, WindowRequest, WindowRequests as _};
     let capsule = tempfile::tempdir().unwrap();
     let (window, reports, shell) = open(cx, capsule.path());
-    let writer = Arc::new(reports::panic::Context {
-        store: Store::in_capsule(capsule.path()),
-        build: reports::Build::default(),
-        system: std::sync::Mutex::new(reports::System::default()),
-        home: Some("/Users/someone".into()),
-        apps: Vec::new(),
-        tab: std::sync::Mutex::new(None),
-        started: std::time::Instant::now(),
-    });
+    let writer = writer(capsule.path());
     reports.update(cx, |r, _| r.write_with(writer));
     // The app's request goes through the window's queue, as from an app.
     let (requests, queued) = shell::install::requests();

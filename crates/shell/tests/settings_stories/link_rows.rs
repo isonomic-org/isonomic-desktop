@@ -3,7 +3,7 @@
 
 //! The library's link rows do not say when they have the focus, so
 //! `tab_through` can only count their stops. This presses Enter on each
-//! such stop of About and checks that all five link rows act. That is the
+//! such stop of About and checks that all six link rows act. That is the
 //! check that they are Tab stops: the count alone has room to spare.
 
 use std::collections::BTreeSet;
@@ -56,9 +56,13 @@ fn about_s_links_open_from_the_keyboard() {
         }
         world.press(&["enter"]).unwrap();
         let tree = world.tree().unwrap();
-        // Acknowledgements opens a window of the app's, which the story's
-        // world counts.
-        if world.pressed.load(Ordering::SeqCst) > 0 {
+        // Acknowledgements and Report a problem open something of the
+        // window's, which the story's world counts.
+        let reported = world.reported.load(Ordering::SeqCst);
+        if reported > 0 {
+            opened.insert("report-problem");
+        }
+        if world.pressed.load(Ordering::SeqCst) > reported {
             opened.insert("acknowledgements");
         }
         for page in PAGES {
@@ -67,7 +71,7 @@ fn about_s_links_open_from_the_keyboard() {
                 opened.insert(page);
             }
         }
-        if opened.len() == PAGES.len() + 1 {
+        if opened.len() == PAGES.len() + 2 {
             return;
         }
     }

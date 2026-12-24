@@ -337,7 +337,7 @@ impl Settings {
 
     pub fn sign_out_deletes(&mut self, delete_data: bool, cx: &mut Context<Self>) {
         if let Some(flow) = &mut self.account.sign_out {
-            flow.delete_data = delete_data;
+            flow.delete_data = delete_data && self.account.serves.delete_data;
             cx.notify();
         }
     }
@@ -445,7 +445,7 @@ impl Settings {
             let done = call.await;
             let _ = view.update(cx, |view, cx| {
                 view.account.busy = None;
-                view.account.failed = done.err();
+                view.account.failed = done.err().map(|why| (name, why));
                 view.load_account(cx);
                 cx.notify();
             });
@@ -463,10 +463,8 @@ impl Settings {
         self.account.busy = Some("export");
         self.account.failed = None;
         cx.notify();
-        let asked = cx.prompt_for_new_path(
-            &super::account_ops::documents(),
-            Some("Isonomic Account.json"),
-        );
+        let folder = super::files_ops::save_folder(&self.model, cx);
+        let asked = cx.prompt_for_new_path(&folder, Some("Isonomic Account.json"));
         cx.spawn(async move |view, cx| {
             let path = match asked.await {
                 Ok(Ok(Some(path))) => Some(path),
@@ -496,7 +494,7 @@ impl Settings {
                 view.account.busy = None;
                 match said {
                     Some(Ok(at)) => view.account.exported = Some(at),
-                    Some(Err(why)) => view.account.failed = Some(why),
+                    Some(Err(why)) => view.account.failed = Some(("export", why)),
                     None => {}
                 }
                 cx.notify();
