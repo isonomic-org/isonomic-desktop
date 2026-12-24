@@ -6,8 +6,8 @@
 //! recovery kit, saved and restored over the engine's identity calls. An
 //! account is local only, or an account on the chain reached through a
 //! wallet or a managed email sign-in; signing in goes through the account
-//! port, which every real build answers "not available yet", so the
-//! sign-in buttons are drawn disabled with a note. Signed in, the
+//! port, and with an engine that has no account calls the sign-in buttons
+//! are drawn disabled with a note. Signed in, the
 //! account's own rows replace the sign-in card (`account_signed_in`).
 //!
 //! The kit's status row says whether the current kit was saved and when

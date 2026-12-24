@@ -124,6 +124,16 @@ pub enum EmailSignedIn {
     Joined,
 }
 
+impl EmailSignedIn {
+    /// What it did, going by how many computers the account has now.
+    pub fn among(computers: usize) -> Self {
+        match computers {
+            0 | 1 => Self::NewAccount,
+            _ => Self::Joined,
+        }
+    }
+}
+
 /// Where connecting a wallet stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WalletStatus {

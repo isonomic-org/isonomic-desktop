@@ -1,8 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A scripted stand-in for the account calls the engine does not have
-//! yet, so every sign-in dialog can be opened and walked through in tests
+//! A scripted stand-in for the engine's account calls, so every sign-in dialog can be opened and walked through in tests
 //! and in a debug build. Only made-up test data: no real account, kit or
 //! identity. Not compiled into a release build.
 //!

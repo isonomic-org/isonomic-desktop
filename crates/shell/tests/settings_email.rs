@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use isonomic_app::MemorySettings;
 use shell::settings::account_fake::Scripted;
-use shell::settings::account_port::EmailSignedIn;
+use shell::settings::account_port::{AccountPort as _, EmailSignedIn};
 use shell::settings::dialogs::account::{self, Which};
 use shell::settings::Settings;
 use ui::test::TestWindowExt as _;
@@ -105,4 +105,18 @@ fn a_lost_answer_is_settled_by_the_account(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(done(cx, &view), Some(Some(EmailSignedIn::NewAccount)));
     assert!(view.read_with(cx, |v, _| v.account().signed_in().is_some()));
+}
+
+#[ui::test]
+fn a_sign_in_that_ends_after_its_failure_was_said_is_shown(cx: &mut TestAppContext) {
+    let port = Arc::new(Scripted::default());
+    let (_, view) = at_the_code(cx, &port);
+    view.update(cx, |v, cx| v.verify_code("000000", cx));
+    cx.run_until_parked();
+    assert_eq!(done(cx, &view), Some(None));
+    // The engine finishes on its own, and tells of the change.
+    drop(port.email_verify("person@example.com".into(), RIGHT.into()));
+    view.update(cx, |v, cx| v.load_account(cx));
+    cx.run_until_parked();
+    assert_eq!(done(cx, &view), Some(Some(EmailSignedIn::NewAccount)));
 }

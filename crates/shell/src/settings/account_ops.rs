@@ -14,7 +14,7 @@ use futures::StreamExt as _;
 use isonomic_proto::identity::{KitRestore, RecoveryKit, RecoveryWords};
 use ui::{Context, PathPromptOptions};
 
-use super::account_port::AccountPort;
+use super::account_port::{AccountPort, EmailSignedIn};
 use super::data::Loaded;
 use super::data_account::{checked_words, KitFlow, RestoreFlow};
 use super::Settings;
@@ -87,6 +87,7 @@ impl Settings {
                 if view.account.ask == ask {
                     view.read_offers();
                     view.account.account = Loaded::from(got);
+                    view.settle_email();
                     view.account.computers = Loaded::from(devices);
                     cx.notify();
                 }
@@ -108,6 +109,19 @@ impl Settings {
             });
         })
         .detach();
+    }
+
+    /// A code whose check seemed to fail signed this computer in after
+    /// all: the dialog that still shows the failure says so.
+    fn settle_email(&mut self) {
+        let Some(computers) = self.account.signed_in().map(|a| a.computers) else {
+            return;
+        };
+        if let Some(flow) = &mut self.account.email {
+            if flow.code_error.take().is_some() {
+                flow.done = Some(EmailSignedIn::among(computers));
+            }
+        }
     }
 
     /// "Save recovery kit": the engine makes the kit and it is shown once.

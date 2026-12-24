@@ -17,7 +17,7 @@ use futures::stream::BoxStream;
 use futures::StreamExt as _;
 use isonomic_client::{AccountCalls, Client, ClientError};
 use isonomic_proto::account::{self as wire, Anchor, EmailOutcome, OneTimeCode, SignInMethod};
-use isonomic_proto::ErrorCode;
+use isonomic_proto::{ErrorCode, WireError};
 
 use super::account_port::{
     AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn, SignInWith,
@@ -337,16 +337,19 @@ impl AccountPort for EngineAccounts {
     }
 
     fn sign_out(&self, delete_data: bool) -> Answer<()> {
-        let done = self
-            .ask(move |_, calls| async move { Ok(calls.sign_out(!delete_data).await.map(drop)) });
-        Box::pin(async move {
-            match done.await? {
-                // It asks for a recovery kit, which this version leaves out.
-                Err(ClientError::Engine(wire)) if wire.code == ErrorCode::AccountRefused => {
-                    Err(ONLY_COMPUTER.to_owned())
-                }
-                other => other.map_err(said),
-            }
+        self.ask(move |_, calls| async move {
+            let refused = match calls.sign_out(!delete_data).await {
+                Err(ClientError::Engine(wire)) if wire.code == ErrorCode::AccountRefused => wire,
+                done => return done.map(drop),
+            };
+            // An only computer is asked for a recovery kit, which this
+            // version leaves out.
+            let only = matches!(read(&calls).await, Ok(Some(account)) if account.computers <= 1);
+            let message = match only {
+                true => ONLY_COMPUTER.to_owned(),
+                false => refused.message,
+            };
+            Err(ClientError::Engine(WireError::new(refused.code, message)))
         })
     }
 

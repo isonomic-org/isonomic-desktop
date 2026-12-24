@@ -329,6 +329,9 @@ fn only_this_device(inputs: &PageInputs) -> SettingItem {
             SettingField::render(move |_, _, _| div().id(id.clone()).test_support().child(word));
         SettingItem::new(title, field).description(why)
     };
+    if inputs.engine.is_none() {
+        return states::not_available(id, title, "This window was opened without the engine.");
+    }
     let on = match &inputs.models.only_here {
         Loaded::Ready(on) => *on,
         Loaded::Waiting => return unread("Checking\u{2026}", "The engine keeps this.".into()),

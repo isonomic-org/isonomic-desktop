@@ -252,6 +252,10 @@ fn an_only_computer_that_cannot_sign_out_says_so_and_stays_signed_in() {
     assert_eq!(said, Err(ONLY_COMPUTER.to_owned()));
     assert!(rig.wait(rig.accounts.get()).unwrap().is_some());
     assert!(rig.service().sign_outs().is_empty());
+    // Refused for another reason: the engine's words.
+    let rig = Rig::new();
+    let why = "This computer is not signed in.";
+    assert_eq!(rig.wait(rig.accounts.sign_out(false)), Err(why.to_owned()));
 }
 
 #[test]

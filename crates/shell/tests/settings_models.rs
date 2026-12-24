@@ -13,7 +13,7 @@
 
 extern crate ui as gpui;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures::future::BoxFuture;
@@ -28,6 +28,7 @@ use isonomic_proto::providers::{AddProvider, ModelProvider};
 use isonomic_proto::HardwareProfile;
 use isonomic_testkit::{DownloadStep, Gate, TestEngine};
 use shell::logs::LogSource;
+use shell::settings::account_port::AccountPort;
 use shell::settings::data::Loaded;
 use shell::settings::dialogs::{add_connection, add_provider};
 use shell::settings::engine::{Answer, SettingsEngine};
@@ -344,6 +345,24 @@ fn only_this_device_is_the_engines_and_can_be_turned_back_on(cx: &mut TestAppCon
     h.view.update(cx, |v, cx| v.set_only_here(true, cx));
     cx.run_until_parked();
     assert!(on(cx) && !online());
+
+    // Turned elsewhere, it is read again.
+    let (turned, told) = futures::channel::mpsc::unbounded();
+    let port = Arc::new(Told(Mutex::new(Some(told))));
+    h.view.update(cx, |v, cx| v.set_account_port(port, cx));
+    h.engine.models().set_remote_enabled(true);
+    turned.unbounded_send(()).unwrap();
+    cx.run_until_parked();
+    assert!(!on(cx));
+}
+
+/// An account port that tells of a change when the test says so.
+struct Told(Mutex<Option<futures::channel::mpsc::UnboundedReceiver<()>>>);
+
+impl AccountPort for Told {
+    fn changes(&self) -> BoxStream<'static, ()> {
+        self.0.lock().unwrap().take().expect("asked once").boxed()
+    }
 }
 
 #[ui::test]

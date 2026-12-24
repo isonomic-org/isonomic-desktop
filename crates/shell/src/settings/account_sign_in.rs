@@ -150,8 +150,7 @@ impl Settings {
                         return;
                     };
                     match read.await {
-                        Ok(Some(account)) if account.computers > 1 => Ok(EmailSignedIn::Joined),
-                        Ok(Some(_)) => Ok(EmailSignedIn::NewAccount),
+                        Ok(Some(account)) => Ok(EmailSignedIn::among(account.computers)),
                         _ => Err(why),
                     }
                 }

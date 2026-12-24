@@ -49,6 +49,11 @@ impl Settings {
             let answer = online.await.map(|online| !online);
             let _ = view.update(cx, |view, cx| {
                 if view.models.only_here_ask == ask {
+                    let was = view.models.only_here.ready().copied();
+                    if answer.as_ref().is_ok_and(|now| was != Some(*now)) {
+                        // It turned since: what could not be changed was.
+                        view.models.only_here_failed = None;
+                    }
                     view.models.only_here = Loaded::from(answer);
                     cx.notify();
                 }
@@ -65,17 +70,18 @@ impl Settings {
         };
         self.models.only_here = Loaded::Ready(on);
         self.models.only_here_failed = None;
+        // A read under way would show what it was before.
         self.models.only_here_ask += 1;
-        let ask = self.models.only_here_ask;
         cx.notify();
         let set = engine.set_remote(!on);
         cx.spawn(async move |view, cx| {
             let set = set.await;
             let _ = view.update(cx, |view, cx| {
-                if view.models.only_here_ask == ask {
-                    view.models.only_here_failed = set.err();
-                    view.read_only_here(cx);
+                if let Err(why) = set {
+                    view.models.only_here = Loaded::Ready(!on);
+                    view.models.only_here_failed = Some(why);
                 }
+                view.read_only_here(cx);
             });
         })
         .detach();
