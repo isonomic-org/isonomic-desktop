@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel]
+        os: [macos-15]
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -40,6 +40,6 @@ jobs:
       - name: Setup and Settings
         run: |
           if [ "$RUNNER_OS" = Linux ]; then export ANSWER=1; fi
-          run=(python3 isonomic-desktop/qa/trial/walk.py)
+          run=(python3 isonomic-desktop/qa/trial/walk2.py)
           if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run -a -s "-screen 0 1920x1200x24" "${run[@]}"); fi
           "${run[@]}"
