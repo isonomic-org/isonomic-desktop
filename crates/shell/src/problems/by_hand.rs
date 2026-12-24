@@ -32,6 +32,9 @@ const WORDS: &str = "description";
 const MESSAGE: &str = "A problem the person described";
 
 const EMPTY: &str = "Say what went wrong first.";
+/// Far under what a receiver takes.
+const MOST: usize = 5000;
+const TOO_LONG: &str = "Keep it under 5,000 characters.";
 const NOT_SAVED: &str = "The report could not be saved. Try again.";
 
 /// Whether the person wrote `document` themselves.
@@ -70,6 +73,9 @@ fn with_apostrophes(words: &str) -> String {
 struct Words {
     text: Entity<TextareaState>,
     refused: Option<&'static str>,
+    /// The dialog was closed. Its form outlives it by the closing's
+    /// movement, so this is what says it was cancelled.
+    closed: bool,
 }
 
 impl ProblemReports {
@@ -93,8 +99,6 @@ impl ProblemReports {
         self.writing = true;
         let mut report = Report::new(Kind::AppError, Component::Window, MESSAGE);
         report.extra.insert(WORDS.into(), json!(lines(words)));
-        // Only the dialog keeps the form: once it is closed, it is gone.
-        let form = form.downgrade();
         let kept = Arc::clone(&self.kept);
         cx.spawn_in(window, async move |this, cx| {
             let written = cx
@@ -107,15 +111,12 @@ impl ProblemReports {
                 .await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.writing = false;
-                let Some(form) = form.upgrade() else {
-                    // Cancelled meanwhile: nothing is kept.
-                    if let Some((report, _)) = written {
-                        let kept = Arc::clone(&this.kept);
-                        cx.background_spawn(async move { kept.discard(&report) })
-                            .detach();
-                    }
-                    return;
-                };
+                if form.read(cx).closed {
+                    // Cancelled meanwhile: it is deleted before the
+                    // others are looked at.
+                    this.current = written.map(|(report, _)| report);
+                    return this.dont_send(window, cx);
+                }
                 let Some((report, id)) = written else {
                     reports::log::line("report by hand not saved");
                     return form.update(cx, |form, cx| {
@@ -141,6 +142,7 @@ pub(crate) fn open(reports: Entity<ProblemReports>, window: &mut Window, cx: &mu
     let form = cx.new(|_| Words {
         text,
         refused: None,
+        closed: false,
     });
     let keys = DialogKeys::new(cx);
     let drawn = keys.clone();
@@ -151,7 +153,7 @@ pub(crate) fn open(reports: Entity<ProblemReports>, window: &mut Window, cx: &mu
                 .label("What went wrong?")
                 .description(
                     "Say what you did and what happened, and leave out anything private. \
-                     You see the whole report before anything is sent.",
+                     You can see the whole report before you send it.",
                 )
                 .child(Textarea::new(&state.text)),
         );
@@ -161,12 +163,18 @@ pub(crate) fn open(reports: Entity<ProblemReports>, window: &mut Window, cx: &mu
                 .test_support()
                 .child(Alert::error("refused", why))
         });
+        let (closed, cancelled) = (form.clone(), form.clone());
         let (form, reports) = (form.clone(), reports.clone());
         let next = Rc::new(move |window: &mut Window, cx: &mut App| {
             let words = form.read(cx).text.read(cx).value().trim().to_string();
-            if words.is_empty() {
+            let refused = match words.chars().count() {
+                0 => Some(EMPTY),
+                n if n > MOST => Some(TOO_LONG),
+                _ => None,
+            };
+            if refused.is_some() {
                 return form.update(cx, |form, cx| {
-                    form.refused = Some(EMPTY);
+                    form.refused = refused;
                     cx.notify();
                 });
             }
@@ -174,7 +182,11 @@ pub(crate) fn open(reports: Entity<ProblemReports>, window: &mut Window, cx: &mu
             reports.update(cx, |r, cx| r.write_by_hand(&words, form, window, cx));
         });
         drawn.dress(
-            dialog.title("Report a problem").centered(),
+            dialog
+                .title("Report a problem")
+                .centered()
+                // Esc and the corner's button; Cancel says it itself.
+                .on_close(move |_, _, cx| closed.update(cx, |form, _| form.closed = true)),
             div()
                 .id("report-by-hand")
                 .test_support()
@@ -184,7 +196,10 @@ pub(crate) fn open(reports: Entity<ProblemReports>, window: &mut Window, cx: &mu
                 .child(
                     Button::new("report-by-hand-cancel")
                         .label("Cancel")
-                        .on_click(|_, window, cx| window.close_dialog(cx)),
+                        .on_click(move |_, window, cx| {
+                            cancelled.update(cx, |form, _| form.closed = true);
+                            window.close_dialog(cx);
+                        }),
                 )
                 .child(
                     Button::new("report-by-hand-next")

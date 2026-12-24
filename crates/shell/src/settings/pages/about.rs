@@ -7,8 +7,8 @@
 //!
 //! Terms and the privacy policy ship with placeholder text, marked as
 //! such, until the real text is given. What has no way to work yet (a
-//! check started by hand, turning automatic checks off, a report started
-//! by hand, the documentation's address) says so and why.
+//! check started by hand, turning automatic checks off, the
+//! documentation's address) says so and why.
 
 use std::rc::Rc;
 
@@ -236,7 +236,7 @@ fn acknowledgements(about: &AboutInputs) -> SettingItem {
 fn report_problem(about: &AboutInputs) -> SettingItem {
     match about.report.clone() {
         Some(open) => SettingItem::link("Report a problem", move |window, cx| open(window, cx))
-            .description("Say what went wrong. You see the report before anything is sent.")
+            .description("Say what went wrong. You can see the report before you send it.")
             .keywords(["Report a problem", "Help"]),
         None => states::not_available(
             ids::control(PAGE, "report-problem"),

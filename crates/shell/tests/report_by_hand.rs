@@ -238,6 +238,21 @@ fn sending_automatically_leaves_a_described_problem_to_the_person(cx: &mut TestA
     click(cx, window, "report-keep");
     draw(cx, window);
     assert_eq!(sent.load(Ordering::SeqCst), 0, "kept, so not sent");
+    // The next launch does not send it either.
+    let (again, later, _) = open(cx, capsule.path());
+    let sender = Arc::new(Counted(sent.clone()));
+    later.update(cx, |r, cx| {
+        r.send_with(sender, "reports.example.com".into(), cx)
+    });
+    keep_report(capsule.path(), "panic", 1);
+    cx.update_window(again, |_, window, cx| {
+        later.update(cx, |r, cx| r.review(window, cx))
+    })
+    .unwrap();
+    draw(cx, again);
+    assert_eq!(sent.load(Ordering::SeqCst), 1, "only the other one");
+    assert_eq!(Kept::in_capsule(capsule.path()).pending().len(), 1);
+    sent.store(0, Ordering::SeqCst);
 
     start_by_hand(cx, window, &shell);
     type_in(cx, window, "It is still empty");
@@ -247,4 +262,23 @@ fn sending_automatically_leaves_a_described_problem_to_the_person(cx: &mut TestA
     draw(cx, window);
     assert_eq!(sent.load(Ordering::SeqCst), 1);
     assert_eq!(Kept::in_capsule(capsule.path()).pending().len(), 1);
+}
+
+#[ui::test]
+fn a_report_cancelled_while_it_is_written_is_not_kept(cx: &mut TestAppContext) {
+    let capsule = tempfile::tempdir().unwrap();
+    let (window, reports, shell) = open(cx, capsule.path());
+    reports.update(cx, |r, _| r.write_with(writer(capsule.path())));
+    start_by_hand(cx, window, &shell);
+    type_in(cx, window, "The list is empty");
+    // Both presses land before the write has had a turn.
+    cx.update_window(window, |_, window, cx| {
+        window.click("report-by-hand-next", cx);
+        window.click("report-by-hand-cancel", cx);
+    })
+    .unwrap();
+    draw(cx, window);
+    draw(cx, window);
+    assert!(!shown(cx, window, "report-notice"));
+    assert!(Kept::in_capsule(capsule.path()).pending().is_empty());
 }
