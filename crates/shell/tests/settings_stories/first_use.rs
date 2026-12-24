@@ -180,5 +180,9 @@ pub fn play_out(view: &mut Onboarding, cx: &mut Context<Onboarding>) {
     view.skip_terms(cx);
     view.skip_signing(cx);
     view.skip_sign_in(cx);
-    view.skip_flow(cx);
+    // The last screen is only played: `skip_flow` would hand the window over
+    // whether or not its button or its setup did.
+    if !view.skip_setting_up(cx) {
+        view.skip_flow(cx);
+    }
 }

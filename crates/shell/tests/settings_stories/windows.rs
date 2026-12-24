@@ -191,6 +191,14 @@ impl World {
         Ok(())
     }
 
+    /// Has the first-use window said that the main one is to take over?
+    pub fn first_use_over(&mut self) -> Result<bool, String> {
+        match &self.opened()?.view {
+            View::FirstUse(_, done) => Ok(done.get()),
+            _ => Err("only the first-use window hands over".into()),
+        }
+    }
+
     /// Set the state of updates, as the updater does: `click_failed` says
     /// that the problem answers a click.
     pub fn update_status(&mut self, with: &Value) -> Result<(), String> {
