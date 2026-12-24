@@ -56,7 +56,8 @@ jobs:
       matrix:
         # Not 26.04 yet: the engine's database needs libxml2.so.2, which that
         # one no longer has.
-        os: [macos-15, macos-26, ubuntu-24.04]
+        # macos-15-intel is an Intel Mac; the other two are Apple Silicon.
+        os: [macos-15, macos-15-intel, macos-26, ubuntu-24.04]
     defaults:
       run:
         shell: bash
