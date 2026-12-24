@@ -130,7 +130,7 @@ stories:
   - open: first-use
   - act: {click: onboarding-recover-link}
   - expect:
-      present: [recover, recover-spends, {text: Recover your account}, {text: 0 of 24 words}]
+      present: [recover, recover-choose, recover-spends, {text: Recover your account}, {text: 0 of 24 words}]
       disabled: recover-restore
       all_named: recover
       no_overlap: recover

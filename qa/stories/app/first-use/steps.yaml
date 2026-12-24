@@ -11,6 +11,7 @@ stories:
   - open: first-use/id
   - expect:
       present: {text: 'isonomic:7Q4K-M2XD-9PLV'}
+      enabled: onboarding-next
       all_named: onboarding-created
       no_overlap: onboarding-created
       no_cut_text: onboarding-created
@@ -64,9 +65,9 @@ stories:
   - type: zzzz
   - expect: {absent: [onboarding-switch-16, onboarding-switch-17], present: {text: Nothing matches “zzzz”.}}
   - key: cmd-a
-  - type: smollm
-  - expect: {present: {text: SmolLM3 3B}, absent: [onboarding-switch-16, onboarding-switch-17]}
-  - key: [backspace, backspace, backspace, backspace, backspace, backspace]
+  - type: training data
+  - expect: {present: {text: 'Fully open, training data included.'}, absent: [onboarding-switch-16, onboarding-switch-17]}
+  - key: [cmd-a, backspace]
   - expect: {present: [onboarding-switch-16, onboarding-switch-17]}
 - id: steps.models.tabs
   title: A tab shows only its kind of model
@@ -121,6 +122,7 @@ stories:
   - open: first-use/integrations
   - expect:
       present: [onboarding-links, onboarding-connect-0, onboarding-tabs-1]
+      selected: {within: onboarding-tabs-1, role: Tab, name: All integrations}
       inside_the_window: onboarding-links
       no_cut_text: onboarding-links
       contrast: onboarding-links
@@ -153,8 +155,8 @@ stories:
   - type: zzzz
   - expect: {absent: onboarding-connect-0, present: {text: Nothing matches “zzzz”.}}
   - key: cmd-a
-  - type: onedrive
-  - expect: {present: {text: OneDrive}, absent: {text: Microsoft Teams}}
+  - type: $browser-1.name
+  - expect: {present: {text: $browser-1.name}, absent: {text: $browser-2.name}}
 - id: steps.finish
   title: The last step's one switch, and what it is handed over as
   covers: {onboarding-finish: [open], onboarding-switch-48: ['off', 'on']}
@@ -200,8 +202,10 @@ stories:
   - act: {click: onboarding-next}
   - wait: {until: idle}
   - expect: {present: [onboarding-setting-up, onboarding-leave-downloading, {text: 1.0 GB of 2.0 GB}], no_cut_text: onboarding-setting-up}
-  - act: {click: onboarding-leave-downloading}
   - play_out: null
+  - expect: {present: onboarding-setting-up, first_use_over: false}
+  - act: {click: onboarding-leave-downloading}
+  - expect: {first_use_over: true}
   - open: home
   - expect: {present: [rail, home]}
   - fake: {release: setup.download}
