@@ -28,6 +28,7 @@ pub(crate) fn catalog_icon(name: &str) -> Option<ui::assets::IconName> {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.keep_focus(window, cx);
         if let Some(first_run) = &self.first_run {
             return div().id("shell").size_full().child(first_run.clone());
         }

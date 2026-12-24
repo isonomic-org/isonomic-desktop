@@ -165,6 +165,58 @@ fn the_rail_is_reachable_by_keyboard(cx: &mut TestAppContext) {
     assert_eq!(selected, "com.isonomic.test-alpha");
 }
 
+/// Settings on General, with the focus on the last control of that page:
+/// back from the first button of the rail comes round to it.
+fn in_settings(cx: &mut TestAppContext, h: &Harness) {
+    cx.update_window(h.window, |_, window, cx| {
+        h.shell.update(cx, |shell, cx| {
+            shell.show_settings_page("general", window, cx);
+            shell.focus_rail(window, cx);
+        });
+    })
+    .unwrap();
+    press(cx, h, "shift-tab");
+}
+
+#[ui::test]
+fn the_keyboard_goes_on_when_the_page_with_the_focus_is_put_away(cx: &mut TestAppContext) {
+    let h = open(cx, 1, 600.);
+    h.shell.update(cx, |shell, cx| {
+        shell.offer_settings(Arc::new(MemorySettings::default()), cx)
+    });
+    let route = |cx: &mut TestAppContext| {
+        cx.update_window(h.window, |_, window, cx| {
+            Shell::report_state(&h.shell, window, cx).route
+        })
+        .unwrap()
+    };
+    // Another page of Settings: on from its start, the search field.
+    in_settings(cx, &h);
+    cx.update_window(h.window, |_, window, cx| {
+        h.shell
+            .update(cx, |s, cx| s.show_settings_page("models", window, cx));
+    })
+    .unwrap();
+    press(cx, &h, "tab");
+    cx.simulate_keystrokes(h.window, "d i c t i o n a r y");
+    cx.run_until_parked();
+    assert_eq!(route(cx), "settings/dictionary");
+    press(cx, &h, "cmd-a backspace");
+
+    // A tab in the place of Settings: on from its button in the rail.
+    in_settings(cx, &h);
+    cx.update_window(h.window, |_, window, cx| {
+        h.shell.update(cx, |shell, cx| {
+            shell.open_app("com.isonomic.test-alpha", window, cx);
+        });
+        window.render_frame(cx);
+        let shell = h.shell.read(cx);
+        let button = shell.rail_focus("com.isonomic.test-alpha").unwrap();
+        assert!(button.is_focused(window));
+    })
+    .unwrap();
+}
+
 #[ui::test]
 fn every_screen_draws_in_both_themes(cx: &mut TestAppContext) {
     let h = open(cx, 1, 600.);
