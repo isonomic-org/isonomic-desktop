@@ -37,8 +37,10 @@ impl Shell {
         let key = cx.intercept_keystrokes(move |event, window, cx| {
             let held = event.keystroke.modifiers;
             let tab = event.keystroke.key == "tab" && !(held.control || held.alt || held.platform);
-            // A dialog sees to its own (`dialog_keys`).
-            if !tab || window.window_handle() != ours || window.has_active_dialog(cx) {
+            // Never behind a drawer or a dialog, which sees to its own
+            // (`dialog_keys`).
+            let covered = window.has_active_dialog(cx) || window.has_active_drawer(cx);
+            if !tab || window.window_handle() != ours || covered {
                 return;
             }
             let went = shell.update(cx, |shell, cx| shell.tab_on(held.shift, window, cx));

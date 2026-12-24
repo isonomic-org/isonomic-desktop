@@ -197,8 +197,7 @@ fn the_keyboard_goes_on_when_the_page_with_the_focus_is_put_away(cx: &mut TestAp
             .update(cx, |s, cx| s.show_settings_page("models", window, cx));
     })
     .unwrap();
-    press(cx, &h, "tab");
-    cx.simulate_keystrokes(h.window, "d i c t i o n a r y");
+    cx.simulate_keystrokes(h.window, "tab d i c t i o n a r y");
     cx.run_until_parked();
     assert_eq!(route(cx), "settings/dictionary");
     press(cx, &h, "cmd-a backspace");
@@ -213,7 +212,7 @@ fn the_keyboard_goes_on_when_the_page_with_the_focus_is_put_away(cx: &mut TestAp
     })
     .unwrap();
     assert_eq!(route(cx), "tab/com.isonomic.test-alpha");
-    press(cx, &h, "shift-tab");
+    cx.simulate_keystrokes(h.window, "shift-tab");
     cx.update_window(h.window, |_, window, cx| {
         let home = h.shell.read(cx).rail_focus("home").unwrap();
         assert!(home.is_focused(window));
