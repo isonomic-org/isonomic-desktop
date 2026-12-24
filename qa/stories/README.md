@@ -85,7 +85,7 @@ A target is an id, or a map of `role`, `name`, `text` and `within`. `text` is wh
 | `window` | theme, size, text size, reduced motion |
 | `engine` | `stop`, `start`, or what it holds from now on |
 | `fake` | `hold`, `release`, `fail`, `answer` a call; a download's or a connection's next event. `fail: settings.save` refuses saving the window's own settings, as a full disk would |
-| `model` | what Chat's model does next: `{says: words}`, `{hangs: true}` until it is stopped, or `{missing: id}` to take it off the computer, with `refuses: words` for a download that fails |
+| `model` | what Chat's model does next: `{says: words}`, `{hangs: true}` until it is stopped, or `{missing: id}` to take it off the computer, with `refuses: words` for a download that fails; script replies after the download |
 | `pick` | answers the file picker |
 | `forget_url` | puts an empty page in the place of the last one opened, so that opening the same page again is seen |
 | `play_out` | lets first use's motion end, which runs on the system's clock; `resend-wait` ends the wait for another code |

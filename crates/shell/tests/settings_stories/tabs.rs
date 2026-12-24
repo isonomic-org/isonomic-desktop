@@ -10,6 +10,7 @@ use std::sync::Arc;
 use hello_app::Hello;
 use isonomic_app::{register, MemorySettings};
 use isonomic_chat::Chat;
+use isonomic_proto::models::ModelInfo;
 use isonomic_proto::{ErrorCode, WireError};
 use isonomic_testkit::{DownloadStep, TestEngine};
 use serde_json::Value;
@@ -74,6 +75,22 @@ impl Tabs {
     pub fn model(&self, with: &Value) -> Result<(), String> {
         only(with, "model", &["says", "hangs", "missing", "refuses"])?;
         let (agents, models) = (self.engine.agents(), self.engine.models());
+        // The names Chat's presets give a model by. The real engine takes
+        // them as its own choice of one; this one looks for models so called.
+        // They count as installed, so `missing` comes before any `says`.
+        let own_choice = ["local:default", "local:smallest"];
+        if with["missing"].is_null() {
+            for id in own_choice {
+                models.add(ModelInfo {
+                    id: id.into(),
+                    name: id.into(),
+                    context_length: Some(8_192),
+                    capabilities: vec!["chat".into()],
+                    remote: false,
+                    recommended: false,
+                });
+            }
+        }
         match (&with["says"], &with["hangs"], &with["missing"]) {
             (Value::String(words), Value::Null, Value::Null) => agents.reply(words),
             (Value::Null, Value::Bool(true), Value::Null) => {
