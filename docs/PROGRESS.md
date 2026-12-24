@@ -26,7 +26,7 @@ Where the window stands: a summary, newest state only.
 
 ## Verified
 
-Both suites below have run only on Linux arm64, on the current pins (the engine at 97dbf0b). The Milestone 0 gate and the first universal disk image were checked on the Intel Mac.
+Both suites below have run only on Linux arm64, on earlier pins (the engine at 97dbf0b). The Milestone 0 gate and the first universal disk image were checked on the Intel Mac.
 
 - **Feature tests against the real engine**: all 216 checks pass, the SDK's conformance checks and the connector rows on the internet included; none is known to fail. Those 216 choose no catalogue entry; the entries below were run in the models suite on its own. The conformance checks install the smallest embeddings model first, as they need one. Five catalogue entries were run: two chat models, a reasoning one among them, pass download, answer, Chat turn, Stop, Continue and removal; the embeddings model downloads and embeds; a third chat model passes up to its Chat turn (the run was stopped there); the smallest chat model answers the Chat turn's sum wrongly, which the models suite lists as known, by model id. A Chat turn once did not start on one entry and passed when run again.
 - **The window against the whole real stack**: services, onboarding to Chat and memory across a restart all pass; the custom connector row passes end to end, and every other row installs or reaches its sign-in page. A long-term memory store outside a conversation is not in the engine yet. The catalogue suite was not run again.
