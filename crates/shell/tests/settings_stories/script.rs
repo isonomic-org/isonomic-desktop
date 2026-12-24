@@ -46,6 +46,8 @@ const CALLS: &[&str] = &[
     "models.provider_add",
     "models.provider_remove",
     "models.providers",
+    "models.remote",
+    "models.remote_state",
     "models.remove",
     "permissions.grant",
     "permissions.list",

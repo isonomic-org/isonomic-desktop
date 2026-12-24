@@ -54,7 +54,7 @@ fn the_catalogue_says_which_models_fit_and_why() {
     assert_eq!(embed.pill(), "Not recommended");
     assert_eq!(
         embed.reason(),
-        "This computer's 16 GB of memory can't run it."
+        "It needs about 32 GB of memory, and this computer has 16 GB free."
     );
     // The tabs are the kinds the catalogue has.
     assert_eq!(catalog.tabs(), ["All models", "Chat", "Embeddings"]);

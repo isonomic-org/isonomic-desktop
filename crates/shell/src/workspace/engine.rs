@@ -27,13 +27,16 @@ impl EngineWorkspace {
     }
 }
 
+/// Said when the engine doesn't know a call.
+pub const OLDER_ENGINE: &str =
+    "This copy of Isonomic\u{2019}s engine is older than its window. Update Isonomic and try again.";
+
 /// An error in the words the person reads. The engine's own are shown as
 /// written.
 pub fn said(error: ClientError) -> String {
     match error {
         ClientError::Engine(wire) if wire.code == ErrorCode::UnknownMethod => {
-            "This copy of Isonomic\u{2019}s engine is older than its window. Update Isonomic and try again."
-                .to_owned()
+            OLDER_ENGINE.to_owned()
         }
         ClientError::Engine(wire) => wire.message,
         ClientError::Disconnected => {

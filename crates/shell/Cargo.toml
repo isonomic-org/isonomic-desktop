@@ -12,6 +12,8 @@ publish.workspace = true
 test-sign-in = []
 
 [dependencies]
+find.workspace = true
+getrandom.workspace = true
 isonomic-app.workspace = true
 reports.workspace = true
 serde_json.workspace = true

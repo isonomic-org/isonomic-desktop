@@ -4,7 +4,7 @@
 # A Capsule in ordinary use: the engine runs and holds a little of
 # everything. The other fixtures say only what they change.
 engine:
-  identity: test-capsule-0001
+  identity: did:iso:3f9c0a7e1b2d4c5f8e6a7b9c0d1e2f3a3f9c0a7e1b2d4c5f8e6a7b9c0d1e2f3a
   version: 0.9.0
   services:
   - {name: models, tier: 1, state: healthy, restart_count: 0, last_healthy_unix: 1796255000}
@@ -14,6 +14,8 @@ engine:
   words: [amber, birch, cedar, delta, ember, frost, grove, haven, inlet, jetty, knoll, lemon, maple, north, olive, plum, quartz, river, stone, tulip, umber, violet, willow, yarrow]
   kit: made for these stories
   kit_status: {saved_at: null, exported_at: null}
+  # Whether online models may be used; null for an engine that can't say.
+  remote: null
   sign_in_url: https://sign-in.example/start
   models:
   - {id: small, name: Small model, capabilities: [chat], remote: false, recommended: true, size_bytes: 2000000000, license: Open, state: ready, about: Quick answers., publisher: Lab, fits: true, fit_reason: Fits this computer.}

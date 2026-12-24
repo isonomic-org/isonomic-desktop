@@ -47,7 +47,7 @@ stories:
   - open: settings/account
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog}
-  - expect: {text: {target: settings.account.wallet-dialog.refused, contains: 'Sign in with email, then link this wallet.'}}
+  - expect: {text: {target: settings.account.wallet-dialog.refused, contains: account is on another computer.}}
   - expect: {absent: settings.account.wallet-dialog.again}
 - id: account.wallet-dialog@done
   title: 'Account: settings.account.wallet-dialog in state "done"'

@@ -12,8 +12,7 @@ use std::sync::{Arc, Mutex};
 
 use futures::future::BoxFuture;
 use isonomic_app::{
-    register, App, AppContext, Capabilities, Manifest, MemorySettings, Registration, SearchHit,
-    SettingsStore,
+    register, App, AppContext, Capabilities, Manifest, MemorySettings, Registration, SettingsStore,
 };
 use isonomic_client::Live;
 use isonomic_testkit::TestEngine;
@@ -67,14 +66,6 @@ macro_rules! probe {
             fn open_link(&mut self, url: &str) -> bool {
                 LINKS.lock().unwrap().push(url.to_owned());
                 true
-            }
-            fn search(&mut self, q: &str) -> Vec<SearchHit> {
-                let name = stringify!($name);
-                vec![SearchHit {
-                    title: format!("{name}: {q}"),
-                    detail: None,
-                    link: format!("isonomic://{}/{q}", $id.rsplit('.').next().unwrap()),
-                }]
             }
             fn on_unload(&mut self) {
                 $unloads
@@ -421,44 +412,6 @@ fn a_link_from_one_app_opens_in_the_others_tab(cx: &mut TestAppContext) {
     // Home is no app, and a stranger has no tab.
     assert!(!follow(cx, "isonomic://home"));
     assert!(!follow(cx, "isonomic://gone/1"));
-}
-
-/// Search asks every loaded app, each hit opens in the app it names, and a
-/// closed app is not asked.
-#[ui::test]
-fn search_reaches_across_the_open_apps(cx: &mut TestAppContext) {
-    let h = open(
-        cx,
-        vec![register::<Extra>(), register::<Docs>()],
-        &settings(),
-    );
-    for id in [DOCS, EXTRA, VOICE] {
-        h.rail(cx, id);
-    }
-    h.built(cx, DOCS);
-    h.built(cx, EXTRA);
-    let search = |cx: &mut TestAppContext| -> Vec<(String, String)> {
-        h.shell.update(cx, |shell, cx| {
-            shell
-                .search("plan", cx)
-                .into_iter()
-                .map(|(_, hit)| (hit.title, hit.link))
-                .collect()
-        })
-    };
-    let hits = search(cx);
-    let titles: Vec<&str> = hits.iter().map(|(title, _)| title.as_str()).collect();
-    assert_eq!(titles, ["Docs: plan", "Extra: plan"]);
-    let opened = cx
-        .update_window(h.window, |_, window, cx| {
-            h.shell
-                .update(cx, |shell, cx| shell.open_link(&hits[0].1, window, cx))
-        })
-        .unwrap();
-    assert!(opened);
-    assert_eq!(h.selected(cx), DOCS);
-    h.click(cx, format!("tab-close-{DOCS}"));
-    assert_eq!(search(cx).len(), 1);
 }
 
 /// With two apps kept loaded, closing one to show an unloaded one leaves
