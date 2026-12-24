@@ -115,3 +115,14 @@ stories:
   - wait: {until: absent, target: settings.account.email-dialog}
   backend:
   - call: {name: account.leave_only_this_device, times: 0}
+- id: account.local-id.smallest
+  title: 'Account: in the smallest window the whole ID is copied by a press on Copy, which stays inside the window'
+  covers: {settings.account.local-id: [known], settings.account.local-id.copy: [rest, pressed]}
+  steps:
+  - window: {size: [720, 600]}
+  - open: settings/account
+  - scroll_through: {in: settings.account, expect: {inside_the_window: true, no_overlap: settings.window}}
+  - act: {click: settings.account.local-id.copy}
+  - wait: {until: idle}
+  backend:
+  - clipboard: {contains: 'did:iso:3f9c0a7e1b2d4c5f8e6a7b9c0d1e2f3a3f9c0a7e1b2d4c5f8e6a7b9c0d1e2f3a'}
