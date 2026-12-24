@@ -156,7 +156,7 @@ stories:
   - expect: {absent: onboarding-connect-0, present: {text: Nothing matches “zzzz”.}}
   - key: cmd-a
   - type: $browser-1.name
-  - expect: {present: {text: $browser-1.name}, absent: {text: $browser-2.name}}
+  - expect: {present: {text: $browser-1.about}, absent: {text: $browser-2.about}}
 - id: steps.finish
   title: The last step's one switch, and what it is handed over as
   covers: {onboarding-finish: [open], onboarding-switch-48: ['off', 'on']}
