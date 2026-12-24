@@ -25,6 +25,22 @@ pub fn text(value: &Value) -> String {
     value.as_str().unwrap_or_default().to_string()
 }
 
+/// The state of updates as a fixture or a step writes it.
+pub fn status(has: &Value) -> Result<UpdateStatus, String> {
+    Ok(UpdateStatus {
+        stage: match has["stage"].as_str() {
+            Some("available") => UpdateStage::Available,
+            Some("ready") => UpdateStage::Ready,
+            Some("relaunching") => UpdateStage::Relaunching,
+            None | Some("none") => UpdateStage::None,
+            Some(odd) => return Err(format!("an update has no stage {odd:?}")),
+        },
+        version: text(&has["version"]),
+        problem: has["problem"].as_str().map(str::to_string),
+        ..UpdateStatus::default()
+    })
+}
+
 impl World {
     pub fn apps(&self) -> Vec<InstalledApp> {
         let list = self.fixture["apps"].as_array().into_iter().flatten();
@@ -48,21 +64,10 @@ impl World {
 
     pub fn about(&self) -> AboutInputs {
         let has = &self.fixture["updates"];
-        let stage = match has["stage"].as_str() {
-            Some("available") => UpdateStage::Available,
-            Some("ready") => UpdateStage::Ready,
-            Some("relaunching") => UpdateStage::Relaunching,
-            _ => UpdateStage::None,
-        };
         let (pressed, relaunched) = (Arc::clone(&self.pressed), Arc::clone(&self.relaunched));
         AboutInputs {
             updates_on: has.is_object(),
-            status: UpdateStatus {
-                stage,
-                version: text(&has["version"]),
-                problem: has["problem"].as_str().map(str::to_string),
-                ..UpdateStatus::default()
-            },
+            status: status(has).expect("a stage an update can be at"),
             relaunch: Some(Rc::new(move |_, _| {
                 relaunched.fetch_add(1, Ordering::Relaxed);
             })),

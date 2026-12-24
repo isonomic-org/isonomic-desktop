@@ -1,8 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The window a story runs in: Settings on its own, or the whole window
-//! where the story needs the rail, over the stand-ins its fixture fills.
+//! The window a story runs in ([`crate::windows`]), over the stand-ins its
+//! fixture fills.
 //! Everything a story does to it goes through the automation port, the way
 //! a test of the running app does it.
 
@@ -11,31 +11,23 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures::FutureExt as _;
-use isonomic_app::SettingsStore;
-use reports::kept::Kept;
 use serde_json::{json, Value};
-use shell::logs::LogSource;
-use shell::menubar::LoginToggle;
-use shell::settings::account_port::{AccountPort, Unavailable};
-use shell::settings::engine::SettingsEngine;
-use shell::settings::{model, nav, Settings};
-use shell::Shell;
+use shell::settings::Settings;
 use ui::automation::Port;
 use ui::{
-    px, size, AnyWindowHandle, AppContext as _, AsyncApp, Bounds, Entity, KeyDownEvent, KeyUpEvent,
-    Keystroke, PlatformInput, Point, WindowBounds, WindowOptions,
+    AnyWindowHandle, AppContext as _, AsyncApp, Entity, KeyDownEvent, KeyUpEvent, Keystroke,
+    PlatformInput,
 };
 
 use crate::engine::Engine;
+use crate::first_use::FirstUse;
 use crate::given::text;
 use crate::host::Host;
 use crate::in_app::Real;
 use crate::stand_ins::{Account, Login, Store};
+use crate::tabs::Tabs;
 use crate::tree::{Target, Tree};
-
-/// Tall enough that a whole page is drawn without scrolling, unless a
-/// story sets a size of its own.
-const TALL: (f32, f32) = (1376., 4000.);
+use crate::windows::View;
 
 /// One frame, for waits that follow frames.
 const FRAME: Duration = Duration::from_millis(50);
@@ -47,6 +39,10 @@ pub struct World {
     cx: Option<AsyncApp>,
     pub engine: Option<Arc<Engine>>,
     pub account: Option<Arc<Account>>,
+    /// What answers the first-use window.
+    pub first_use: Option<Arc<FirstUse>>,
+    /// The apps mounted beside Home.
+    pub tabs: Option<Tabs>,
     pub store: Arc<Store>,
     pub login: Option<Arc<Login>>,
     pub capsule: tempfile::TempDir,
@@ -54,18 +50,13 @@ pub struct World {
     pub pressed: Arc<AtomicUsize>,
     pub relaunched: Arc<AtomicUsize>,
     pub fixture: Value,
-    open: Option<Open>,
+    pub open: Option<Open>,
 }
 
-struct Open {
-    window: AnyWindowHandle,
-    view: View,
+pub struct Open {
+    pub window: AnyWindowHandle,
+    pub view: View,
     port: Port,
-}
-
-enum View {
-    Settings(Entity<Settings>),
-    Window(Entity<Shell>),
 }
 
 impl World {
@@ -77,6 +68,14 @@ impl World {
         let account = match &fixture["account"] {
             Value::Null => None,
             has => Some(Account::new(has)?),
+        };
+        let first_use = match &fixture["first_use"] {
+            Value::Null => None,
+            has => Some(FirstUse::new(has, account.clone())?),
+        };
+        let tabs = match &fixture["tabs"] {
+            Value::Null => None,
+            names => Some(Tabs::new(names)?),
         };
         let login = match &fixture["login"] {
             Value::Null => None,
@@ -108,6 +107,8 @@ impl World {
             real,
             engine,
             account,
+            first_use,
+            tabs,
             store: Store::holding(&fixture["store"]),
             login,
             capsule,
@@ -119,112 +120,36 @@ impl World {
     }
 
     /// The context of the window opened here.
-    fn here(&self) -> Result<AsyncApp, String> {
+    pub fn here(&self) -> Result<AsyncApp, String> {
         self.cx
             .clone()
             .ok_or_else(|| "the window is the app's own".into())
     }
 
     /// Open the window, if it is not open yet.
-    fn opened(&mut self) -> Result<&mut Open, String> {
+    pub fn opened(&mut self) -> Result<&mut Open, String> {
         if self.open.is_none() {
-            let whole = self.fixture["window"] == "whole";
-            let (window, view) = if whole {
-                self.whole_window()?
-            } else {
-                self.settings_window()?
+            let (window, view) = match self.fixture["window"].as_str() {
+                None if !self.fixture["window"].is_null() => {
+                    return Err("`window` is a word".into());
+                }
+                Some("whole") => self.whole_window()?,
+                Some("first-use") => self.first_use_window()?,
+                None => self.settings_window()?,
+                Some(odd) => return Err(format!("there is no window {odd:?}")),
             };
-            let log = self.capsule.path().join("port.jsonl");
-            let port = Port::new(window, &log)?;
-            self.open = Some(Open { window, view, port });
-            self.settle();
+            self.show(window, view)?;
         }
         self.open.as_mut().ok_or_else(|| "no window".to_string())
     }
 
-    fn options() -> WindowOptions {
-        WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(Bounds {
-                origin: Point::default(),
-                size: size(px(TALL.0), px(TALL.1)),
-            })),
-            ..Default::default()
-        }
-    }
-
-    fn settings_window(&mut self) -> Result<(AnyWindowHandle, View), String> {
-        let engine = self
-            .engine
-            .clone()
-            .map(|engine| engine as Arc<dyn SettingsEngine>);
-        let store: Arc<dyn SettingsStore> = self.store.clone();
-        let account: Arc<dyn AccountPort> = match &self.account {
-            Some(account) => account.clone(),
-            None => Arc::new(Unavailable),
-        };
-        let login = self
-            .login
-            .clone()
-            .map(|login| login as Arc<dyn LoginToggle>);
-        let (apps, shortcuts, about) = (self.apps(), self.shortcuts(), self.about());
-        let kept = Arc::new(Kept::in_capsule(self.capsule.path()));
-        let capsule = self.capsule.path().to_path_buf();
-        let failures = self.store.failures();
-        let (window, view) = self
-            .here()?
-            .update(|cx| {
-                ui::init(cx);
-                ui::open_window(Self::options(), cx, |_, cx| {
-                    cx.new(|cx| {
-                        let mut view = Settings::new(store, engine, cx);
-                        view.set_account_port(account, cx);
-                        view.show_left_out(cx);
-                        if let Some(login) = login {
-                            view.use_login(login, cx);
-                        }
-                        view.set_shortcuts(shortcuts, cx);
-                        view.use_reports(kept, cx);
-                        view.set_capsule(capsule, cx);
-                        view.set_about(about, cx);
-                        view.set_apps(apps, cx);
-                        view.refresh(cx);
-                        model::follow_failures(view.model().clone(), failures, cx);
-                        view
-                    })
-                })
-            })
-            .map_err(|e| e.to_string())?;
-        Ok((window, View::Settings(view)))
-    }
-
-    fn whole_window(&mut self) -> Result<(AnyWindowHandle, View), String> {
-        let engine = self
-            .engine
-            .clone()
-            .ok_or("the whole window needs an engine")?;
-        let store: Arc<dyn SettingsStore> = self.store.clone();
-        let shortcuts = self.shortcuts();
-        let failures = self.store.failures();
-        let capsule = self.capsule.path().to_path_buf();
-        let (window, shell) = self
-            .here()?
-            .update(|cx| {
-                ui::init(cx);
-                ui::open_window(Self::options(), cx, |_, cx| {
-                    cx.new(|cx| {
-                        let logs: Arc<dyn LogSource> = engine.clone();
-                        let mut shell = Shell::new(engine.live(), logs, cx);
-                        shell.offer_settings(store, cx);
-                        shell.offer_settings_engine(engine);
-                        shell.offer_settings_shortcuts(shortcuts);
-                        shell.offer_settings_capsule(capsule);
-                        shell.follow_save_failures(failures, cx);
-                        shell
-                    })
-                })
-            })
-            .map_err(|e| e.to_string())?;
-        Ok((window, View::Window(shell)))
+    /// From now on the story works `window`.
+    pub fn show(&mut self, window: AnyWindowHandle, view: View) -> Result<(), String> {
+        let log = self.capsule.path().join("port.jsonl");
+        let port = Port::new(window, &log)?;
+        self.open = Some(Open { window, view, port });
+        self.settle();
+        Ok(())
     }
 
     /// Let everything that can happen now happen.
@@ -234,6 +159,10 @@ impl World {
 
     /// Let `time` pass on the window's own clock.
     pub fn pass(&mut self, time: Duration) {
+        // The apps' engine answers from threads of its own.
+        if self.tabs.is_some() {
+            std::thread::sleep(Duration::from_millis(5));
+        }
         self.host.advance(time);
         self.settle();
     }
@@ -262,90 +191,8 @@ impl World {
                 let found = shell.read_with(&self.here()?, |shell, _| shell.settings().cloned());
                 found.ok_or_else(|| "Settings is not on show".to_string())
             }
+            View::FirstUse(..) => Err("first use has no Settings".into()),
         }
-    }
-
-    /// Go to `route`: `settings/<page>`, with a tab or a sub-page after it.
-    /// `of` names the connection or app a sub-page is about.
-    pub fn go(&mut self, route: &str, of: Option<&str>) -> Result<(), String> {
-        if let Some(real) = &mut self.real {
-            return real.go(route);
-        }
-        let mut parts = route.split('/');
-        if parts.next() != Some("settings") {
-            return Err(format!("no route {route:?}"));
-        }
-        let page = parts.next().ok_or("a route names a page")?.to_string();
-        let more = parts.next().map(str::to_string);
-        self.opened()?;
-        if let Some(Open {
-            window,
-            view: View::Window(shell),
-            ..
-        }) = &self.open
-        {
-            let (window, shell) = (*window, shell.clone());
-            self.here()?
-                .update_window(window, |_, window, cx| {
-                    shell.update(cx, |shell, cx| {
-                        // The app starts with the focus on the rail.
-                        shell.focus_rail(window, cx);
-                        shell.show_settings(window, cx)
-                    })
-                })
-                .map_err(|e| e.to_string())?;
-            self.settle();
-        }
-        let view = self.view()?;
-        if !view.update(&mut self.here()?, |view, cx| view.open(&page, cx)) {
-            return Err(format!("Settings has no page {page:?}"));
-        }
-        self.settle();
-        let Some(more) = more else {
-            return Ok(());
-        };
-        let place = nav::pages().position(|p| p.key == page).unwrap_or_default();
-        let tabs = nav::find(&page).map(|page| page.tabs).unwrap_or_default();
-        let tab = tabs
-            .iter()
-            .position(|tab| shell::settings::pages::slug(tab) == more);
-        if let Some(tab) = tab {
-            view.update(&mut self.here()?, |view, cx| {
-                let selection = view.selection().clone();
-                selection.update(cx, |selection, cx| selection.select_tab(place, tab, cx))
-            });
-            self.settle();
-            return Ok(());
-        }
-        // A sub-page opens over its page, once that is drawn.
-        self.tree()?;
-        let of = of.map(str::to_string);
-        view.update(&mut self.here()?, |view, cx| {
-            match (page.as_str(), more.as_str(), of) {
-                ("connectors", "connection", Some(id)) => view.open_connection(id, cx),
-                ("privacy", "app", Some(id)) => view.open_app_permissions(id, cx),
-                ("apps", "app", Some(id)) => view.open_installed_app(id, cx),
-                (page, "app" | "connection", None) => {
-                    return Err(format!("{page}/{more} needs `of`"));
-                }
-                (page, more, _) => {
-                    let key = match (page, more) {
-                        ("storage", "unused-models") => {
-                            view.open_unused_models(cx);
-                            return Ok(());
-                        }
-                        _ => format!("{page}/{more}"),
-                    };
-                    let selection = view.selection().clone();
-                    selection.update(cx, |selection, cx| {
-                        selection.open_sub_page(ui::SharedString::from(key), cx)
-                    });
-                }
-            }
-            Ok(())
-        })?;
-        self.settle();
-        Ok(())
     }
 
     /// One call to the automation port, by its own names.
@@ -511,8 +358,10 @@ impl World {
     pub fn calls(&self) -> String {
         let engine = self.engine.iter().flat_map(|e| e.script.calls());
         let account = self.account.iter().flat_map(|a| a.script.calls());
+        let first_use = self.first_use.iter().flat_map(|f| f.script.calls());
         let lines = engine
             .chain(account)
+            .chain(first_use)
             .map(|call| format!("{} {}\n", call.name, call.with));
         let calls: String = lines.collect();
         format!("{calls}\nstore: {}", self.store.values())

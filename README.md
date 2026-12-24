@@ -40,7 +40,7 @@ cargo xtask bundle               # dist/Isonomic.app, Intel + Apple Silicon
 cargo xtask bundle --host-only   # this Mac's architecture only, faster
 ```
 
-It builds the window and the sibling engine repo in release mode for both architectures, fuses each pair with `lipo`, copies both PostgreSQL trees (fetched and verified by the engine repo's `cargo xtask fetch-sidecars`), writes `Info.plist` (`com.isonomic.desktop`) and signs everything ad hoc. Cross-building needs both targets: `rustup target add x86_64-apple-darwin aarch64-apple-darwin`.
+It builds the window and the sibling engine repo in release mode for both architectures, fuses each pair with `lipo`, copies both PostgreSQL trees (fetched and verified by the engine repo's `cargo xtask fetch-sidecars`), writes `Info.plist` (`com.isonomic.desktop`), with the reasons an added app gives for the microphone and speech recognition (`crates/more-apps/usage.txt`, none here), and signs everything ad hoc. Cross-building needs both targets: `rustup target add x86_64-apple-darwin aarch64-apple-darwin`.
 
 ## Release builds
 
@@ -59,9 +59,9 @@ cargo xtask report --no-build    # use the app already in dist/
 
 It starts the app's engine against a scratch Capsule, waits for healthy, force-kills PostgreSQL and times the recovery, asks for an ordered shutdown, checks that nothing is left running, and prints one block to paste back (also saved to `dist/report.txt`). The window's own part of the gate (the rail, the light, Quit) is checked by eye. On Linux it runs the engine repo's release build instead, for everything except the app.
 
-## Test Settings
+## Test the window
 
-`cargo test -p shell --test settings_stories` runs every Settings story headless; the pull request checks run it too. `qa/stories/README.md` says how to run a few of them and how one is written. `cargo xtask bundle --check-build` makes the app that UI tests drive: when `ISONOMIC_UI_AUTOMATION_SOCKET` names a socket, it lists and works the window's controls over it. No release build has that port: it does not compile into one.
+`cargo test -p shell --test settings_stories` runs every story headless, of Settings and of the windows around it; the pull request checks run it too. `qa/stories/README.md` says how to run a few of them and how one is written. `cargo xtask bundle --check-build` makes the app that UI tests drive: when `ISONOMIC_UI_AUTOMATION_SOCKET` names a socket, it lists and works the window's controls over it. No release build has that port: it does not compile into one.
 
 ## Test against the real engine
 

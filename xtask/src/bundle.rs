@@ -360,7 +360,8 @@ fn assemble(
     let icon = crate::release::icon(desktop, &contents.join("Resources"))?;
     let build = crate::release::build_number(desktop);
     println!("version {} (build {build})", env!("CARGO_PKG_VERSION"));
-    let plist = info_plist(env!("CARGO_PKG_VERSION"), &build, icon);
+    let added = crate::added::plist_lines(desktop)?;
+    let plist = info_plist(env!("CARGO_PKG_VERSION"), &build, icon, &added);
     std::fs::write(contents.join("Info.plist"), plist).map_err(|e| format!("Info.plist: {e}"))
 }
 
@@ -385,7 +386,7 @@ pub fn fuse(slices: &[PathBuf], out: &Path) -> Result<(), String> {
     )
 }
 
-pub fn info_plist(version: &str, build: &str, icon: bool) -> String {
+pub fn info_plist(version: &str, build: &str, icon: bool, added: &str) -> String {
     let entries = [
         ("CFBundleDevelopmentRegion", "en"),
         ("CFBundleDisplayName", APP_NAME),
@@ -409,6 +410,7 @@ pub fn info_plist(version: &str, build: &str, icon: bool) -> String {
         ));
     }
     body.push_str("  <key>NSHighResolutionCapable</key>\n  <true/>\n");
+    body.push_str(added);
     // Deep links: macOS opens isonomic:// URLs in this app.
     body.push_str(&format!(
         "  <key>CFBundleURLTypes</key>\n  <array>\n    <dict>\n      \
@@ -502,10 +504,10 @@ mod tests {
 
     #[test]
     fn plist_names_the_window_and_the_isonomic_id() {
-        let plist = info_plist("1.2.3", "42", true);
+        let plist = info_plist("1.2.3", "42", true, "");
         assert!(plist.contains("<key>CFBundleVersion</key>\n  <string>42</string>"));
         assert!(plist.contains("<key>CFBundleIconFile</key>\n  <string>AppIcon</string>"));
-        assert!(!info_plist("1.2.3", "42", false).contains("CFBundleIconFile"));
+        assert!(!info_plist("1.2.3", "42", false, "").contains("CFBundleIconFile"));
         assert!(plist
             .contains("<key>CFBundleIdentifier</key>\n  <string>com.isonomic.desktop</string>"));
         assert!(

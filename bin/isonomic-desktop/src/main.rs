@@ -51,6 +51,7 @@ ui::actions!(
         Find,
         KeyboardShortcuts,
         GetModel,
+        NewChat,
         UseLight,
         UseDark,
         MatchSystem,
@@ -212,6 +213,7 @@ fn main() {
             let host_client = client.clone();
             let profile_client = client.clone();
             let data_client = client.clone();
+            let search_client = client.clone();
             let (window, shell) = ui::open_window(options, cx, |window, cx| {
                 lifecycle::hide_on_close(window, cx);
                 cx.new(|cx| {
@@ -263,6 +265,7 @@ fn main() {
                         shell.mount_lineup(lineup(&LINEUP, first_party()), &host, cx);
                         shell.keep_tabs_in(Arc::new(SettingsTabs(Arc::clone(&settings))), cx);
                     }
+                    shell.find_sessions(search_client.agents(), commands::session_link);
                     shell.keep_search_in(Arc::new(SettingsSearch(Arc::clone(&settings))));
                     if let Some(kept) = kept.clone() {
                         shell.watch_reports(kept, cx);
@@ -366,7 +369,7 @@ fn main() {
                 .detach();
             });
             commands::on_shell_keys(window, &shell, cx);
-            shell.update(cx, |shell, _| shell.offer_commands(commands::commands()));
+            shell.update(cx, |shell, _| commands::offer(shell));
             // What the engine said at start that the person should see.
             let notice_shell = shell.clone();
             let notice_client = client.clone();

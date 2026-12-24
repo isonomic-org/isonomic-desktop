@@ -157,6 +157,7 @@ impl Shell {
     /// Forget everything that was opened. Saved at once.
     pub fn forget_recent(&mut self) {
         self.finder.memory.recent.clear();
+        self.finder.place_changes();
         self.save_search();
     }
 

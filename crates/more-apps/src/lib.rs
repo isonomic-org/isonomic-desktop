@@ -7,6 +7,9 @@
 //! A build that has more puts its own crate in this folder first, with the
 //! same package name and these two functions. The window asks for nothing
 //! else, and an app named in the shell's `LINEUP` takes its place there.
+//! An app that asks for the microphone or for speech recognition brings
+//! `usage.txt` beside this crate's `Cargo.toml`; the bundle takes its
+//! sentences (`xtask/src/added.rs`).
 //!
 //! ```ignore
 //! use isonomic_app::{App as _, Registration};

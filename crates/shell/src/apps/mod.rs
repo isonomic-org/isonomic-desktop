@@ -179,8 +179,11 @@ impl AppTab {
         match &self.state {
             AppState::Open(app) => {
                 if let Err(error) = reports::panic::contain(|| app.open_link(url, cx)) {
-                    self.stopped(error, cx);
+                    return self.stopped(error, cx);
                 }
+                // An app may open its links as it draws.
+                let view = app.view().entity_id();
+                ui::App::notify(cx, view);
             }
             _ => keep_link(&mut self.pending_links, url),
         }
