@@ -5289,8 +5289,19 @@ dependencies = [
 name = "more-apps"
 version = "0.9.0"
 dependencies = [
+ "desktop-ui",
+ "engine-link",
+ "futures",
  "isonomic-app",
+ "isonomic-chat",
+ "isonomic-client",
+ "isonomic-proto",
+ "isonomic-testkit",
  "reports",
+ "serde_json",
+ "shell",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]

@@ -4,35 +4,14 @@
 //! The apps a build adds from outside this repository. Here there are none,
 //! so a checkout builds with nothing but the repositories it pins.
 //!
-//! A build that has more puts its own crate in this folder first, with the
-//! same package name and these three functions. The window asks for nothing
-//! else, and an app named in the shell's `LINEUP` takes its place there.
-//! An app that asks for the microphone or for speech recognition brings
-//! `usage.txt` beside this crate's `Cargo.toml`; the bundle takes its
-//! sentences (`xtask/src/added.rs`).
-//!
-//! ```ignore
-//! use isonomic_app::{App as _, Registration};
-//! use reports::panic::AppCrate;
-//!
-//! pub fn apps() -> Vec<Registration> {
-//!     vec![isonomic_app::register::<notes::Notes>()]
-//! }
-//!
-//! pub fn app_crates() -> Vec<AppCrate> {
-//!     let notes = notes::Notes::manifest();
-//!     vec![AppCrate {
-//!         prefix: reports::panic::crate_of::<notes::Notes>(),
-//!         id: notes.id,
-//!         version: notes.version,
-//!     }]
-//! }
-//!
-//! // Notes sends reminders, so it runs before its tab is first opened.
-//! pub fn at_start() -> Vec<String> {
-//!     vec![notes::Notes::manifest().id]
-//! }
-//! ```
+//! An app lives in its own repository. `cargo xtask with-apps` builds the
+//! window with the apps a list outside this repository names: in a clone of
+//! its own it writes this file and `Cargo.toml` with them, and `usage.txt`,
+//! which says why macOS is asked for the microphone or for speech
+//! recognition (`xtask/src/added.rs`). The window asks for these three
+//! functions and nothing else, and an app named in the shell's `LINEUP`
+//! takes its place there. The tests beside this file try whatever apps
+//! there are.
 
 use isonomic_app::Registration;
 use reports::panic::AppCrate;

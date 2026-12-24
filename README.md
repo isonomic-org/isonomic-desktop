@@ -40,7 +40,24 @@ cargo xtask bundle               # dist/Isonomic.app, Intel + Apple Silicon
 cargo xtask bundle --host-only   # this Mac's architecture only, faster
 ```
 
-It builds the window and the sibling engine repo in release mode for both architectures, fuses each pair with `lipo`, copies both PostgreSQL trees (fetched and verified by the engine repo's `cargo xtask fetch-sidecars`), writes `Info.plist` (`com.isonomic.desktop`), with the reasons an added app gives for the microphone and speech recognition (`crates/more-apps/usage.txt`, none here), and signs everything ad hoc. Cross-building needs both targets: `rustup target add x86_64-apple-darwin aarch64-apple-darwin`.
+It builds the window and the sibling engine repo in release mode for both architectures, fuses each pair with `lipo`, copies both PostgreSQL trees (fetched and verified by the engine repo's `cargo xtask fetch-sidecars`), writes `Info.plist` (`com.isonomic.desktop`), with the reasons an added app gives for the microphone and speech recognition, and signs everything ad hoc. Cross-building needs both targets: `rustup target add x86_64-apple-darwin aarch64-apple-darwin`.
+
+## Build with more apps
+
+An app is a crate in its own repository, compiled into the window. A list kept outside this repository names the ones to add:
+
+```json
+{ "apps": [ { "repository": "notes", "commit": "<full commit>",
+              "crate": "crates/notes", "type": "notes::Notes" } ] }
+```
+
+```
+cargo xtask with-apps <list> <work folder>             # on a Mac: the disk image, Intel + Apple Silicon
+cargo xtask with-apps <list> <work folder> --prepare   # everything but the build
+cargo test --locked -p more-apps                       # in <work folder>/isonomic-desktop: each app opens
+```
+
+The step clones this repository at its commit into the work folder, checks out what it pins and each app at its commit beside it, with the access your git has, and writes the clone's `crates/more-apps`. The clone cannot be pushed, and the step refuses a list or a work folder inside this checkout and does not run in a workflow. The image is in `<work folder>/isonomic-desktop/dist/release`. `xtask/src/added_apps.rs` has the rest of the list's form: building an app as the window opens, Mac features, and why macOS is asked for the microphone. The versions of what the apps need are kept beside the list, in a file of the same name with `.lock`.
 
 ## Release builds
 
