@@ -37,6 +37,7 @@ stories:
   steps:
   - open: home
   - updates: {stage: ready, version: 9.9.9}
+  - tab_through: {in: shell, from: rail-button-home}
   - act: {focus: rail-button-update}
   - key: enter
   backend:
@@ -67,7 +68,7 @@ stories:
   steps:
   - open: home
   - updates: {stage: ready, version: 9.9.9, problem: The update could not be put in place because the disk is full. Make some room and press Relaunch to update again.}
-  - expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: shell, all_named: shell}
+  - expect: {present: [rail-update, home-notice, {text: Update not installed}], no_overlap: shell, inside_the_window: shell, no_cut_text: shell, all_named: shell}
 - id: updates.contrast.light
   title: What went wrong with an update stands out in the light theme
   covers: {home-notice: [light]}

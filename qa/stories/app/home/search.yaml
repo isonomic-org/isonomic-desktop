@@ -29,7 +29,7 @@ stories:
   - act: {click: search-hits}
   - expect: {absent: home, present: app-com.isonomic.hello}
 - id: search.long
-  title: Four hundred letters, emoji and right-to-left words do no harm
+  title: A line far longer than the box, emoji and right-to-left words do no harm
   covers: {home-search: [worst-text]}
   tags: [break-it]
   steps:

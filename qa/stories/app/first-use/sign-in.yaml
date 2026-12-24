@@ -191,7 +191,7 @@ stories:
   title: The code's boxes are a field a screen reader can find
   covers: {onboarding-email-code: [named]}
   tags: [a11y]
-  known: {why: 'The six boxes for the code are not in the accessibility tree at all', fails: 'count: {"within":"onboarding-email-code","role":"TextInput","is":1} finds 0'}
+  blocked: "Not here: the library's code field is named for a screen reader, but it is not on the list of controls a headless run reads"
   steps:
   - open: first-use/sign-in
   - act: {click: onboarding-email}
