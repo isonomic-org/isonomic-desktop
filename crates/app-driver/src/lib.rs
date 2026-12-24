@@ -126,6 +126,37 @@ pub struct App {
 impl App {
     /// Start `program` in `home` and wait until its port answers.
     pub fn start(program: &Path, home: &Home) -> Result<Self, String> {
+        Self::start_as(program, home, |_| Ok(()))
+    }
+
+    /// [`Self::start`] on a computer so busy that the app stands still for
+    /// `held` as it starts: from when `begun`, a file it writes, is there.
+    #[cfg(unix)]
+    pub fn start_held(
+        program: &Path,
+        home: &Home,
+        begun: &Path,
+        held: Duration,
+    ) -> Result<Self, String> {
+        Self::start_as(program, home, |id| {
+            let started = Instant::now();
+            while !begun.exists() {
+                if started.elapsed() > STARTS_IN {
+                    return Err(format!("{} did not come", begun.display()));
+                }
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            signal("STOP", id)?;
+            std::thread::sleep(held);
+            signal("CONT", id)
+        })
+    }
+
+    fn start_as(
+        program: &Path,
+        home: &Home,
+        begins: impl FnOnce(u32) -> Result<(), String>,
+    ) -> Result<Self, String> {
         let socket = home.folder.path().join("port.sock");
         let output = std::fs::OpenOptions::new()
             .create(true)
@@ -145,7 +176,8 @@ impl App {
             .stderr(errors)
             .spawn()
             .map_err(|e| format!("{}: {e}", program.display()))?;
-        let connected = connect(&mut child, &socket, started);
+        let begun = begins(child.id());
+        let connected = begun.and_then(|()| connect(&mut child, &socket, started));
         let (asks, answers) = match connected {
             Ok(both) => both,
             Err(why) => {
@@ -258,6 +290,17 @@ impl Drop for App {
             let _ = self.child.kill();
             let _ = self.child.wait();
         }
+    }
+}
+
+#[cfg(unix)]
+fn signal(name: &str, id: u32) -> Result<(), String> {
+    let sent = Command::new("kill")
+        .args([format!("-{name}"), id.to_string()])
+        .status();
+    match sent {
+        Ok(status) if status.success() => Ok(()),
+        other => Err(format!("kill -{name} {id}: {other:?}")),
     }
 }
 

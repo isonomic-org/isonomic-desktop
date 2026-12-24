@@ -5,7 +5,8 @@
 # its real window and plays the stories tagged `smoke` in it, over the
 # automation port (qa/stories/README.md). Then it goes through first use, from
 # the first screen to Chat, quits and starts again. A quit before the engine
-# answers comes after it.
+# answers comes after it, and a start on a busy computer: the first press on
+# the window still works.
 #
 # When it runs
 # - nightly at 04:00 UTC;
@@ -134,7 +135,7 @@ jobs:
         # Also when a story failed: this one says something else.
         if: ${{ !cancelled() && env.ISONOMIC_APP != '' && inputs.stories == '' && !inputs.test_version }}
         run: |
-          run=(cargo test -p shell --all-features --no-fail-fast --test first_use_in_the_app --test quit_in_the_app -- --ignored --nocapture)
+          run=(cargo test -p shell --all-features --no-fail-fast --test first_use_in_the_app --test quit_in_the_app --test slow_start_in_the_app -- --ignored --nocapture)
           if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run -a -s "-screen 0 1920x1200x24" "${run[@]}"); fi
           "${run[@]}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
