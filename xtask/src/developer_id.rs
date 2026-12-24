@@ -48,6 +48,7 @@ pub fn app_plan(
     identity: &str,
     code: &[PathBuf],
     entitlements: &Path,
+    window_entitlements: &Path,
 ) -> Vec<Vec<String>> {
     let text = |path: &Path| path.to_string_lossy().to_string();
     let macos = app.join("Contents/MacOS");
@@ -62,7 +63,7 @@ pub fn app_plan(
         call
     };
     let with_entitlements =
-        |target: &Path| hardened(&["--entitlements".into(), text(entitlements), text(target)]);
+        |file: &Path, target: &Path| hardened(&["--entitlements".into(), text(file), text(target)]);
 
     let nested: Vec<String> = code
         .iter()
@@ -70,8 +71,8 @@ pub fn app_plan(
         .map(|file| text(file))
         .collect();
     let mut plan: Vec<Vec<String>> = nested.chunks(CHUNK).map(hardened).collect();
-    plan.push(with_entitlements(&engine));
-    plan.push(with_entitlements(app));
+    plan.push(with_entitlements(entitlements, &engine));
+    plan.push(with_entitlements(window_entitlements, app));
     plan.push(vec![
         "--verify".into(),
         "--strict".into(),
@@ -84,9 +85,19 @@ pub fn app_plan(
 /// Sign the built app with `identity`, replacing its ad-hoc signature.
 pub fn sign_app(app: &Path, identity: &str) -> Result<(), String> {
     let entitlements = util::desktop_root().join(ENTITLEMENTS);
+    let read = |file: &Path| {
+        std::fs::read_to_string(file).map_err(|error| format!("{}: {error}", file.display()))
+    };
+    let window = crate::added::entitlements(
+        &read(&entitlements)?,
+        &read(&app.join("Contents/Info.plist"))?,
+    )?;
+    let window_file = app.with_extension("entitlements");
+    std::fs::write(&window_file, window)
+        .map_err(|error| format!("{}: {error}", window_file.display()))?;
     let mut code = Vec::new();
     crate::bundle::collect_mach_o(&app.join("Contents"), &mut code);
-    for call in app_plan(app, identity, &code, &entitlements) {
+    for call in app_plan(app, identity, &code, &entitlements, &window_file) {
         util::run_quiet(
             Command::new("codesign").args(&call),
             "signing the app with the Developer ID",
@@ -186,6 +197,7 @@ mod tests {
             "Developer ID Application: I (T)",
             &code,
             Path::new("/e"),
+            Path::new("/w"),
         );
         assert_eq!(plan.len(), 4);
 
@@ -209,9 +221,9 @@ mod tests {
                 ]
             );
         }
-        for call in &plan[1..3] {
+        for (call, file) in plan[1..3].iter().zip(["/e", "/w"]) {
             let at = call.iter().position(|p| p == "--entitlements").unwrap();
-            assert_eq!(call[at + 1], "/e");
+            assert_eq!(call[at + 1], file);
         }
         assert_eq!(plan[3][0], "--verify");
         assert!(util::desktop_root().join(ENTITLEMENTS).is_file());
@@ -223,7 +235,7 @@ mod tests {
         let code: Vec<PathBuf> = (0..CHUNK + 1)
             .map(|n| app.join(format!("Contents/Resources/sidecars/db/lib/{n}.dylib")))
             .collect();
-        let plan = app_plan(app, "id", &code, Path::new("/e"));
+        let plan = app_plan(app, "id", &code, Path::new("/e"), Path::new("/w"));
         // Two calls of nested code, the engine, the app, the check.
         assert_eq!(plan.len(), 5);
         assert_eq!(plan[1].len(), 6 + 1);
