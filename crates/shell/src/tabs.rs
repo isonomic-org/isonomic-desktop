@@ -22,7 +22,7 @@ use ui::base::h_flex;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::key_hint::KeyHint;
 use ui::component::tab::{Tab as StripTab, TabBar};
-use ui::component::{Icon, Sizable as _, WindowExt as _};
+use ui::component::{Disableable as _, Icon, Sizable as _, WindowExt as _};
 use ui::{
     div, AppContext as _, Context, InteractiveElement as _, IntoElement, Keystroke,
     ParentElement as _, SharedString, Styled as _, TestSupportExt as _, Window,
@@ -278,6 +278,7 @@ impl Shell {
             .icon(Icon::from(ui::assets::IconName::Search))
             .tooltip(format!("Search ({})", key.unwrap_or_default()))
             .accessibility_label("Search")
+            .disabled(!self.can_search())
             .on_click(cx.listener(|shell, _, window, cx| shell.open_finder(window, cx)));
         let search = h_flex()
             .h_full()

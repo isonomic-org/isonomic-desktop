@@ -174,10 +174,16 @@ impl Shell {
             && focus.contains_focused(window, cx)
     }
 
+    /// Whether the search box may open: not during first run or a model
+    /// install.
+    pub(crate) fn can_search(&self) -> bool {
+        self.first_run.is_none() && self.install.is_none()
+    }
+
     /// Open the search box, empty. Not during first run or a model install,
     /// nor over a dialog: those are answered first.
     pub fn open_finder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.first_run.is_some() || self.install.is_some() || window.has_active_dialog(cx) {
+        if !self.can_search() || window.has_active_dialog(cx) {
             return;
         }
         let items = sources::all(self);
