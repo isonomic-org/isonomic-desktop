@@ -129,7 +129,7 @@ pub fn bind_keys(cx: &mut ui::App) {
         KeyBinding::new(NEXT_TAB_KEY, NextTab, None),
         KeyBinding::new(PREVIOUS_TAB_KEY, PreviousTab, None),
         KeyBinding::new(CLOSE_TAB_KEY, CloseTab, None),
-        KeyBinding::new(FIND_KEY, Find, None),
+        KeyBinding::new(shell::finder::KEY, Find, None),
     ]);
 }
 
@@ -162,12 +162,26 @@ pub fn on_shell_keys(
     serve::<PreviousTab>(window, shell, |s, w, cx| s.step_tab(true, w, cx), cx);
     serve::<CloseTab>(window, shell, |s, w, cx| s.close_shown_tab(w, cx), cx);
     serve::<OpenSettings>(window, shell, |s, w, cx| s.show_settings(w, cx), cx);
-    serve::<Find>(window, shell, |s, w, cx| s.open_finder(w, cx), cx);
+    serve::<Find>(window, shell, |s, w, cx| s.toggle_finder(w, cx), cx);
+    // An app that has the focus may bind the search box's key too, and its
+    // binding would win: the window takes the key before any binding.
+    let shell = shell.clone();
+    cx.intercept_keystrokes(move |event, on, cx| {
+        if on.window_handle() != window || !shell.read(cx).takes_key(&event.keystroke) {
+            return;
+        }
+        cx.stop_propagation();
+        let shell = shell.clone();
+        on.defer(cx, move |window, cx| {
+            shell.update(cx, |shell, cx| shell.toggle_finder(window, cx))
+        });
+    })
+    .detach();
 }
 
 /// The keys `bind_keys` binds, as Keyboard shortcuts lists them.
 pub fn shortcuts() -> Vec<Shortcut> {
-    let find = ("Search apps, settings and commands", FIND_KEY);
+    let find = ("Search apps, settings and commands", shell::finder::KEY);
     let commands = commands();
     let keyed = commands.iter().filter_map(|c| Some((c.name, c.keys?)));
     std::iter::once(find)
@@ -241,12 +255,6 @@ pub const PREVIOUS_TAB_KEY: &str = "ctrl-shift-tab";
 pub const CLOSE_TAB_KEY: &str = "cmd-shift-w";
 #[cfg(not(target_os = "macos"))]
 pub const CLOSE_TAB_KEY: &str = "ctrl-shift-w";
-
-/// The key that opens the search box. Not Cmd-K, which is Chat's.
-#[cfg(target_os = "macos")]
-pub const FIND_KEY: &str = "cmd-shift-k";
-#[cfg(not(target_os = "macos"))]
-pub const FIND_KEY: &str = "ctrl-shift-k";
 
 /// The key that opens Settings.
 #[cfg(target_os = "macos")]

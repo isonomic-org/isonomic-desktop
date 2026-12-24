@@ -13,8 +13,9 @@
 use ui::component::{Size, WindowExt as _};
 use ui::extra::command_palette::{CommandPalette, PaletteCommand, PaletteEvent};
 use ui::{
-    div, tokens, Action, AppContext as _, Context, Focusable as _, InteractiveElement as _,
-    ParentElement as _, SharedString, Styled as _, Subscription, TestSupportExt as _, Window,
+    div, tokens, Action, AppContext as _, Context, FocusHandle, Focusable as _,
+    InteractiveElement as _, Keystroke, ParentElement as _, SharedString, Styled as _,
+    Subscription, TestSupportExt as _, Window,
 };
 
 use crate::settings::nav;
@@ -23,6 +24,12 @@ use crate::Shell;
 
 /// The name checks know the box's dialog by.
 pub const DIALOG: &str = "finder";
+
+/// The key that opens the box and closes it again, on every screen.
+#[cfg(target_os = "macos")]
+pub const KEY: &str = "cmd-k";
+#[cfg(not(target_os = "macos"))]
+pub const KEY: &str = "ctrl-k";
 
 /// Something the window can do from anywhere.
 pub struct Command {
@@ -43,6 +50,9 @@ enum Row {
 
 /// The box while it is open.
 struct Finder {
+    /// Everything in the box: what is clicked in it may take the focus
+    /// from its field.
+    focus: FocusHandle,
     rows: Vec<Row>,
     _events: Subscription,
 }
@@ -58,6 +68,32 @@ impl Shell {
     /// List `commands` in the search box.
     pub fn offer_commands(&mut self, commands: Vec<Command>) {
         self.finder.commands = commands;
+    }
+
+    /// Whether `key` is the box's, whatever has the focus: an app may bind
+    /// the same key for itself, and the window's comes first.
+    pub fn takes_key(&self, key: &Keystroke) -> bool {
+        Keystroke::parse(KEY).is_ok_and(|own| own.key == key.key && own.modifiers == key.modifiers)
+    }
+
+    /// Close the search box, or open it.
+    pub fn toggle_finder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.finder_in_front(window, cx) {
+            window.close_dialog(cx);
+        } else {
+            self.open_finder(window, cx);
+        }
+    }
+
+    /// Whether the box is open with no other dialog over it: a newer one
+    /// has the focus.
+    fn finder_in_front(&self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(finder) = &self.finder.open else {
+            return false;
+        };
+        window.has_active_dialog(cx)
+            && self.dialog_name().is_some_and(|name| name == DIALOG)
+            && finder.focus.contains_focused(window, cx)
     }
 
     /// Open the search box. Not during first run or a model install, nor
@@ -84,6 +120,8 @@ impl Shell {
             }
         });
         let shown = palette.clone();
+        let focus = cx.focus_handle();
+        let within = focus.clone();
         self.open_named_dialog(DIALOG, window, cx, move |dialog, _, _| {
             dialog
                 .w(tokens::finder_width())
@@ -95,12 +133,14 @@ impl Shell {
                     div()
                         .id("finder")
                         .test_support()
+                        .track_focus(&within)
                         .w_full()
                         .child(shown.clone()),
                 )
         });
         palette.focus_handle(cx).focus(window, cx);
         self.finder.open = Some(Finder {
+            focus,
             rows,
             _events: events,
         });
