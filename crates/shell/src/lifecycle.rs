@@ -31,6 +31,9 @@ pub const SAVE_WAIT: Duration = Duration::from_millis(500);
 /// working again, and between the ticks of a countdown it shows.
 pub const ASK_AGAIN: Duration = Duration::from_secs(1);
 
+/// The longest wait where each failed try waits longer than the last.
+pub const ASK_AGAIN_MOST: Duration = Duration::from_secs(60);
+
 /// How long one step of signing in with a code waits. Checking a code is
 /// two or three calls, and whoever asked gives up after half a minute: the
 /// steps end before that, so none is left running unseen.
