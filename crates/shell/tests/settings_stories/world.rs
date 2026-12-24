@@ -48,6 +48,8 @@ pub struct World {
     pub capsule: tempfile::TempDir,
     /// How often something the window hands Settings was pressed.
     pub pressed: Arc<AtomicUsize>,
+    /// How often of those it was Report a problem.
+    pub reported: Arc<AtomicUsize>,
     pub relaunched: Arc<AtomicUsize>,
     pub fixture: Value,
     pub open: Option<Open>,
@@ -113,6 +115,7 @@ impl World {
             login,
             capsule,
             pressed: Arc::default(),
+            reported: Arc::default(),
             relaunched: Arc::default(),
             fixture,
             open: None,

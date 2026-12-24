@@ -39,25 +39,32 @@ pub(crate) fn is_by_hand(document: &Value) -> bool {
     document.get(WORDS).is_some()
 }
 
-/// `words` as the report's lines. The scrubber removes what stands between
-/// two straight quotes, so an apostrophe inside a word is written as the
-/// curly one: "didn't … can't" would lose everything between them.
+/// What follows an apostrophe in "didn't", "it's", "we're" and the like.
+const ENDINGS: [&str; 7] = ["t", "s", "re", "ve", "ll", "d", "m"];
+
+/// `words` as the report's lines, scrubbed as one text first, so what is
+/// quoted over several lines goes too; each line is scrubbed again when
+/// the report is written.
 fn lines(words: &str) -> Vec<String> {
-    let chars: Vec<char> = words.chars().collect();
-    let letter = |at: Option<usize>| {
-        at.and_then(|at| chars.get(at))
-            .is_some_and(|c| c.is_alphabetic())
-    };
-    let words: String = chars
-        .iter()
-        .enumerate()
-        .map(|(at, c)| match c {
-            '\'' if letter(at.checked_sub(1)) && letter(Some(at + 1)) => '\u{2019}',
-            c => *c,
-        })
-        .collect();
+    let words = reports::scrub::line(&with_apostrophes(words), None);
     let lines = words.lines().map(str::trim_end);
     lines.map(str::to_string).collect()
+}
+
+/// `words` with the apostrophes of short forms written curly. The scrubber
+/// removes what stands between two straight ones, so "didn't … can't"
+/// would lose everything between them.
+fn with_apostrophes(words: &str) -> String {
+    let mut out = String::with_capacity(words.len());
+    for (at, c) in words.char_indices() {
+        let after = &words[at + c.len_utf8()..];
+        let end = after.find(|c: char| !c.is_alphanumeric());
+        let short = c == '\''
+            && out.ends_with(char::is_alphabetic)
+            && ENDINGS.contains(&&after[..end.unwrap_or(after.len())]);
+        out.push(if short { '\u{2019}' } else { c });
+    }
+    out
 }
 
 struct Words {
@@ -86,6 +93,8 @@ impl ProblemReports {
         self.writing = true;
         let mut report = Report::new(Kind::AppError, Component::Window, MESSAGE);
         report.extra.insert(WORDS.into(), json!(lines(words)));
+        // Only the dialog keeps the form: once it is closed, it is gone.
+        let form = form.downgrade();
         let kept = Arc::clone(&self.kept);
         cx.spawn_in(window, async move |this, cx| {
             let written = cx
@@ -98,6 +107,15 @@ impl ProblemReports {
                 .await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.writing = false;
+                let Some(form) = form.upgrade() else {
+                    // Cancelled meanwhile: nothing is kept.
+                    if let Some((report, _)) = written {
+                        let kept = Arc::clone(&this.kept);
+                        cx.background_spawn(async move { kept.discard(&report) })
+                            .detach();
+                    }
+                    return;
+                };
                 let Some((report, id)) = written else {
                     reports::log::line("report by hand not saved");
                     return form.update(cx, |form, cx| {
@@ -132,8 +150,8 @@ pub(crate) fn open(reports: Entity<ProblemReports>, window: &mut Window, cx: &mu
             field()
                 .label("What went wrong?")
                 .description(
-                    "Say what you did and what happened. You see the whole report before \
-                     anything is sent.",
+                    "Say what you did and what happened, and leave out anything private. \
+                     You see the whole report before anything is sent.",
                 )
                 .child(Textarea::new(&state.text)),
         );
@@ -186,12 +204,14 @@ mod tests {
     use super::lines;
 
     #[test]
-    fn an_apostrophe_in_a_word_is_not_taken_for_a_quote() {
-        let said = "It didn't open.\nI can't say 'why'.  ";
-        let kept = lines(said);
+    fn short_forms_keep_their_words_and_quotes_lose_theirs() {
+        let said = "It didn't open.\nI can't say why.  ";
         assert_eq!(
-            kept,
-            ["It didn\u{2019}t open.", "I can\u{2019}t say 'why'."]
+            lines(said),
+            ["It didn\u{2019}t open.", "I can\u{2019}t say why."]
         );
+        for said in ["key'hunter2'", "it said \"my\nhunter2\nplan\" twice"] {
+            assert!(!lines(said).concat().contains("hunter2"), "{said}");
+        }
     }
 }

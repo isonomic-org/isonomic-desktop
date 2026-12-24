@@ -194,7 +194,8 @@ impl ProblemReports {
                     let body = kept::outgoing(&report, Some(&id), None);
                     this.deliver(report, body, id, false, window, cx);
                 }
-                let Some((report, id)) = next.filter(|_| this.current.is_none()) else {
+                let Some((report, id)) = next.filter(|_| this.current.is_none() && !this.writing)
+                else {
                     return;
                 };
                 (this.current, this.current_id) = (Some(report), id);
@@ -253,6 +254,14 @@ impl ProblemReports {
         .detach();
     }
 
+    /// What the notice says the report on screen is for.
+    fn purpose(&self) -> &'static str {
+        match &self.current {
+            Some(report) if by_hand::is_by_hand(&report.document) => PURPOSE_BY_HAND,
+            _ => PURPOSE,
+        }
+    }
+
     /// The notice's title, for the report on screen.
     pub fn title(&self) -> String {
         let Some(report) = &self.current else {
@@ -306,6 +315,9 @@ pub(crate) fn service_name(name: &str) -> String {
 /// What the notice says a report is for, and where it is.
 pub const PURPOSE: &str = "A problem report helps fix what went wrong. It has no conversations, \
 prompts or files, and you can see exactly what it holds.";
+/// The same, for a report the person described.
+pub const PURPOSE_BY_HAND: &str = "Your description goes with the version, the system and the \
+window\u{2019}s last log lines. You can see exactly what the report holds.";
 pub const KEPT_HERE: &str = "This report is kept on this Mac. Nothing leaves it.";
 pub const SEND_OR_KEEP: &str = "Send it to help fix this, or keep it on this Mac.";
 pub const ID_LABEL: &str = "Include my Isonomic ID so you can contact me about this report";

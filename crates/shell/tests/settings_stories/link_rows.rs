@@ -57,9 +57,13 @@ fn about_s_links_open_from_the_keyboard() {
         world.press(&["enter"]).unwrap();
         let tree = world.tree().unwrap();
         // Acknowledgements and Report a problem open something of the
-        // window's, which the story's world counts; each is one stop.
-        if world.pressed.load(Ordering::SeqCst) == 2 {
-            opened.insert("acknowledgements and report-problem");
+        // window's, which the story's world counts.
+        let reported = world.reported.load(Ordering::SeqCst);
+        if reported > 0 {
+            opened.insert("report-problem");
+        }
+        if world.pressed.load(Ordering::SeqCst) > reported {
+            opened.insert("acknowledgements");
         }
         for page in PAGES {
             let shown = format!("settings.about.{page}.page");
@@ -67,7 +71,7 @@ fn about_s_links_open_from_the_keyboard() {
                 opened.insert(page);
             }
         }
-        if opened.len() == PAGES.len() + 1 {
+        if opened.len() == PAGES.len() + 2 {
             return;
         }
     }

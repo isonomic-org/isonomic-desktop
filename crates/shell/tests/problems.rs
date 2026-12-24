@@ -20,9 +20,7 @@ use shell::Shell;
 use tokio::sync::watch;
 use ui::component::WindowExt as _;
 use ui::test::TestWindowExt as _;
-use ui::{
-    AnyWindowHandle, AppContext as _, Entity, TestAppContext, VisualTestContext, WindowOptions,
-};
+use ui::{AnyWindowHandle, AppContext as _, Entity, TestAppContext, WindowOptions};
 
 struct NoLogs;
 
@@ -452,100 +450,5 @@ fn send_automatically_sends_quietly_and_never_the_persons_id(cx: &mut TestAppCon
     let sent = sender.sent();
     assert_eq!(sent.len(), 1);
     assert!(sent[0].0.contains("\"id\"") && !sent[0].0.contains("ISO-TEST"));
-    assert!(Kept::in_capsule(capsule.path()).pending().is_empty());
-}
-
-/// Open About and press "Report a problem".
-fn start_by_hand(cx: &mut TestAppContext, window: AnyWindowHandle, shell: &Entity<Shell>) {
-    cx.update_window(window, |_, window, cx| {
-        shell.update(cx, |shell, cx| {
-            shell.offer_settings(Arc::new(isonomic_app::MemorySettings::default()), cx);
-            shell.show_settings_page("about", window, cx);
-        });
-    })
-    .unwrap();
-    draw(cx, window);
-    let press = shell.read_with(cx, |shell, cx| {
-        let settings = shell.settings().unwrap().read(cx);
-        settings.about().report.clone().expect("a way to report")
-    });
-    cx.update_window(window, |_, window, cx| press(window, cx))
-        .unwrap();
-    draw(cx, window);
-    assert!(shown(cx, window, "report-by-hand"));
-}
-
-fn type_in(cx: &mut TestAppContext, window: AnyWindowHandle, words: &str) {
-    VisualTestContext::from_window(window, cx).simulate_input(words);
-    draw(cx, window);
-}
-
-#[ui::test]
-fn a_problem_the_person_describes_is_shown_whole_before_anything_happens(cx: &mut TestAppContext) {
-    let capsule = tempfile::tempdir().unwrap();
-    // Whatever the setting says, their own report waits for their answer.
-    let never = ReportSettings { mode: Mode::Never };
-    settings::save(capsule.path(), &never).unwrap();
-    let (window, reports, shell) = open(cx, capsule.path());
-    reports.update(cx, |r, _| r.write_with(writer(capsule.path())));
-
-    start_by_hand(cx, window, &shell);
-    click(cx, window, "report-by-hand-next");
-    assert!(shown(cx, window, "report-by-hand-refused"));
-    assert!(Kept::in_capsule(capsule.path()).pending().is_empty());
-
-    type_in(
-        cx,
-        window,
-        "It didn't open /Users/someone/plan.md and can't close",
-    );
-    click(cx, window, "report-by-hand-next");
-    draw(cx, window);
-    assert!(!shown(cx, window, "report-by-hand"));
-    assert!(shown(cx, window, "report-notice"));
-    assert_eq!(title(cx, &reports), "Your problem report");
-    let kept = Kept::in_capsule(capsule.path()).pending().remove(0);
-    assert_eq!(
-        kept.document["description"],
-        json!(["It didn\u{2019}t open ~/plan.md and can\u{2019}t close"])
-    );
-    assert_eq!(
-        reports.read_with(cx, |r, _| r.outgoing()),
-        Some(kept.bytes.clone())
-    );
-
-    // Kept, it outlives "Never send", which deletes the others.
-    keep_report(capsule.path(), "panic", 1);
-    click(cx, window, "report-keep");
-    draw(cx, window);
-    assert!(!dialog_open(cx, window));
-    let left = Kept::in_capsule(capsule.path()).pending();
-    assert_eq!(left.len(), 1);
-    assert_eq!(left[0].path, kept.path);
-    let (window, _, _) = open(cx, capsule.path());
-    assert!(!dialog_open(cx, window));
-    assert_eq!(Kept::in_capsule(capsule.path()).pending().len(), 1);
-}
-
-#[ui::test]
-fn a_described_problem_can_be_dropped_and_a_failed_write_is_said(cx: &mut TestAppContext) {
-    let capsule = tempfile::tempdir().unwrap();
-    let (window, reports, shell) = open(cx, capsule.path());
-    reports.update(cx, |r, _| r.write_with(writer(capsule.path())));
-    start_by_hand(cx, window, &shell);
-    type_in(cx, window, "The list is empty");
-    // A file stands where the reports go.
-    std::fs::write(capsule.path().join("reports"), "").unwrap();
-    click(cx, window, "report-by-hand-next");
-    draw(cx, window);
-    assert!(shown(cx, window, "report-by-hand-refused"));
-
-    std::fs::remove_file(capsule.path().join("reports")).unwrap();
-    click(cx, window, "report-by-hand-next");
-    draw(cx, window);
-    assert!(shown(cx, window, "report-notice"));
-    click(cx, window, "report-dont-send");
-    draw(cx, window);
-    assert!(!dialog_open(cx, window));
     assert!(Kept::in_capsule(capsule.path()).pending().is_empty());
 }

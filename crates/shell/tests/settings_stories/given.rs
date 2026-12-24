@@ -13,7 +13,6 @@ use shell::settings::app_pages::InstalledApp;
 use shell::settings::data_privacy::Shortcut;
 use shell::settings::pages::about::AboutInputs;
 use shell::updates::{UpdateStage, UpdateStatus};
-use ui::{App, Window};
 
 use crate::world::World;
 
@@ -68,20 +67,21 @@ impl World {
     pub fn about(&self) -> AboutInputs {
         let has = &self.fixture["updates"];
         let relaunched = Arc::clone(&self.relaunched);
-        let press = || {
-            let pressed = Arc::clone(&self.pressed);
-            Rc::new(move |_: &mut Window, _: &mut App| {
-                pressed.fetch_add(1, Ordering::Relaxed);
-            })
-        };
+        let (opened, pressed) = (Arc::clone(&self.pressed), Arc::clone(&self.pressed));
+        let reported = Arc::clone(&self.reported);
         AboutInputs {
             updates_on: has.is_object(),
             status: status(has).expect("a stage an update can be at"),
             relaunch: Some(Rc::new(move |_, _| {
                 relaunched.fetch_add(1, Ordering::Relaxed);
             })),
-            acknowledgements: Some(press()),
-            report: Some(press()),
+            acknowledgements: Some(Rc::new(move |_, _| {
+                opened.fetch_add(1, Ordering::Relaxed);
+            })),
+            report: Some(Rc::new(move |_, _| {
+                pressed.fetch_add(1, Ordering::Relaxed);
+                reported.fetch_add(1, Ordering::Relaxed);
+            })),
         }
     }
 }
