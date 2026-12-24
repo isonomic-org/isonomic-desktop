@@ -9,7 +9,7 @@
 #[path = "settings_stories/own_engine.rs"]
 mod own_engine;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use app_driver::{App, Home};
@@ -68,7 +68,13 @@ fn press(app: &mut App, (step, id): (&str, &str)) -> Result<(), String> {
 
 /// Turn off every model that is on, so the test downloads nothing.
 fn no_models(app: &mut App) -> Result<(), String> {
-    let on = |node: &Value| node["role"] == "Switch" && node["state"]["checked"] == true;
+    let switch = |node: &Value| node["role"] == "Switch";
+    let on = |node: &Value| switch(node) && node["state"]["checked"] == true;
+    // The list comes after the step does, with some of them on.
+    until("the list of models", || {
+        let tree = app.call(&json!({"call": "tree"}))?;
+        Ok(first(&tree["nodes"], &switch).is_some())
+    })?;
     for _ in 0..20 {
         let tree = app.call(&json!({"call": "tree"}))?;
         let Some(switch) = first(&tree["nodes"], &on) else {
@@ -146,6 +152,11 @@ fn a_new_person_gets_to_chat_and_is_known_the_next_time() {
     };
     if let Err(why) = walk() {
         let output = std::fs::read_to_string(home.output()).unwrap_or_default();
+        // Where the stories keep theirs.
+        let logs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/settings-stories");
+        if let Err(e) = home.keep_logs(&logs.join("first-use")) {
+            println!("its logs could not be kept: {e}");
+        }
         panic!("{why}\n{output}");
     }
 }

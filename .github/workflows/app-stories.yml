@@ -111,7 +111,7 @@ jobs:
           "${run[@]}"
       - name: First use, in the app
         # Also when a story failed: this one says something else.
-        if: ${{ !cancelled() && inputs.stories == '' }}
+        if: ${{ !cancelled() && env.ISONOMIC_APP != '' && inputs.stories == '' }}
         run: |
           run=(cargo test -p shell --all-features --test first_use_in_the_app -- --ignored --nocapture)
           if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run -a -s "-screen 0 1920x1200x24" "${run[@]}"); fi
