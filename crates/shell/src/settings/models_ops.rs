@@ -72,11 +72,16 @@ impl Settings {
         self.models.only_here_failed = None;
         // A read under way would show what it was before.
         self.models.only_here_ask += 1;
+        self.models.only_here_set += 1;
+        let asked = self.models.only_here_set;
         cx.notify();
         let set = engine.set_remote(!on);
         cx.spawn(async move |view, cx| {
             let set = set.await;
             let _ = view.update(cx, |view, cx| {
+                if view.models.only_here_set != asked {
+                    return;
+                }
                 if let Err(why) = set {
                     view.models.only_here = Loaded::Ready(!on);
                     view.models.only_here_failed = Some(why);

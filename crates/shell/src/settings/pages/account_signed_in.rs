@@ -216,8 +216,9 @@ fn computers(account: &AccountInfo, inputs: &PageInputs) -> SettingItem {
         },
     );
     let count = match account.computers {
-        1 => "1 computer in this account".to_string(),
-        n => format!("{n} computers in this account"),
+        None => "This computer is in this account".to_string(),
+        Some(1) => "1 computer in this account".to_string(),
+        Some(n) => format!("{n} computers in this account"),
     };
     SettingItem::new(count, SettingField::render(move |_, _, _| open())).keywords([
         "Computers",

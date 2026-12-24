@@ -30,6 +30,9 @@ pub const FIRST: &str = "name";
 /// Said under the list's one row while the account's list is not there.
 pub const ONE_ROW: &str = "Other computers show here once you sign in on them.";
 
+/// Said there when the engine can't list a signed-in account's computers.
+pub const NOT_LISTED: &str = "Other computers in this account can\u{2019}t be shown yet.";
+
 /// The rows of the section `title`, or `None` when it is not this page's.
 pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     let later = |name: &str, title: &'static str| {
@@ -153,10 +156,15 @@ fn computers(inputs: &PageInputs) -> Vec<SettingItem> {
         .into_iter()
         .map(|computer| computer_row(computer, only, inputs))
         .collect();
-    if inputs.account.signed_in().is_none() {
+    let note = match (inputs.account.signed_in(), &inputs.account.computers) {
+        (None, _) => Some(ONE_ROW),
+        (Some(_), Loaded::Failed(_)) => Some(NOT_LISTED),
+        _ => None,
+    };
+    if let Some(note) = note {
         rows.push(
-            SettingItem::render(|_, _, _| {
-                states::findable(ids::control(PAGE, "computers"), ui::div().child(ONE_ROW))
+            SettingItem::render(move |_, _, _| {
+                states::findable(ids::control(PAGE, "computers"), ui::div().child(note))
             })
             .keywords(["Computers in this account", "Devices & sync"]),
         );

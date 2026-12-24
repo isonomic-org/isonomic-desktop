@@ -188,6 +188,7 @@ fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mu
             EmailSignedIn::NewAccount => {
                 "You\u{2019}re signed in. Your account is not on the chain yet."
             }
+            EmailSignedIn::SignedIn => "You\u{2019}re signed in.",
             EmailSignedIn::Joined => "You\u{2019}re signed in. Your other computers were told.",
         };
         return (
@@ -390,7 +391,7 @@ fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, cx: &mut App) -> Sh
     let mut body = v_flex()
         .gap_3()
         .w_full()
-        .child(leaving(data.signed_in().map_or(1, |a| a.computers)))
+        .child(leaving(data.signed_in().and_then(|a| a.computers)))
         .child(choice("keep-data", "Keep my data on this computer", false))
         .child(choice(
             "delete-data",

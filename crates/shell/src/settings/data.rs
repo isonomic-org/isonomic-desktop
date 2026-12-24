@@ -74,6 +74,8 @@ pub struct ModelsData {
     /// changed; and why the last change failed.
     pub only_here: Loaded<bool>,
     pub only_here_ask: u64,
+    /// Counts what was asked of the setting: only the last says how it went.
+    pub only_here_set: u64,
     pub only_here_failed: Option<String>,
     /// Downloads this window follows, by model id.
     pub downloads: BTreeMap<String, Progress>,

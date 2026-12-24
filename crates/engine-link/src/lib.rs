@@ -149,16 +149,13 @@ pub fn launching_connector(
             } else {
                 // One started from here is not stopped: a copy with an
                 // engine older than its window would start and stop it for
-                // ever. Given time to listen for the window too, it is said.
-                let ours = *last_launch.lock().expect("launch lock");
+                // ever. It is said instead.
+                let ours = last_launch.lock().expect("launch lock").is_some();
                 let older = match (&apps, ours) {
-                    (Some(apps), None) => older::stop(apps).await,
-                    (Some(apps), Some(at)) if at.elapsed() >= relaunch_after => {
-                        if apps().await.is_ok() {
-                            problems.report(older::MISMATCHED.to_owned());
-                            return result;
-                        }
-                        Older::Absent
+                    (Some(apps), false) => older::stop(apps).await,
+                    (Some(apps), true) if older::runs(apps).await => {
+                        problems.report(older::MISMATCHED.to_owned());
+                        return result;
                     }
                     _ => Older::Absent,
                 };

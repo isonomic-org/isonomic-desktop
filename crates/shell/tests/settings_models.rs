@@ -346,6 +346,20 @@ fn only_this_device_is_the_engines_and_can_be_turned_back_on(cx: &mut TestAppCon
     cx.run_until_parked();
     assert!(on(cx) && !online());
 
+    // A failure overtaken by a newer choice is not shown.
+    let refused =
+        isonomic_proto::WireError::new(isonomic_proto::ErrorCode::Internal, "The disk is full.");
+    h.engine.fail_next("models.remote", refused);
+    h.view.update(cx, |v, cx| {
+        v.set_only_here(false, cx);
+        v.set_only_here(true, cx);
+    });
+    cx.run_until_parked();
+    let failed = h
+        .view
+        .read_with(cx, |v, _| v.models_data().only_here_failed.clone());
+    assert!(on(cx) && failed.is_none(), "{failed:?}");
+
     // Turned elsewhere, it is read again.
     let (turned, told) = futures::channel::mpsc::unbounded();
     let port = Arc::new(Told(Mutex::new(Some(told))));

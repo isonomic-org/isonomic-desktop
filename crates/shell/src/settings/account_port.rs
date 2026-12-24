@@ -68,11 +68,12 @@ impl ChainStatus {
     }
 }
 
-/// What signing out does, for an account on `computers` of them.
-pub fn leaving(computers: usize) -> &'static str {
+/// What signing out does, for an account on `computers` of them, or when
+/// that is not known.
+pub fn leaving(computers: Option<usize>) -> &'static str {
     match computers {
-        0 | 1 => "This computer leaves your account. Sign in again to come back to it.",
-        _ => "This computer leaves your account. Your other computers stay signed in.",
+        Some(2..) => "This computer leaves your account. Your other computers stay signed in.",
+        _ => "This computer leaves your account. Sign in again to come back to it.",
     }
 }
 
@@ -98,8 +99,8 @@ pub struct AccountInfo {
     pub chain: ChainStatus,
     pub email: Option<String>,
     pub wallet: Option<String>,
-    /// How many computers the account has.
-    pub computers: usize,
+    /// How many computers the account has, where the engine says.
+    pub computers: Option<usize>,
 }
 
 /// A computer in the account.
@@ -122,14 +123,17 @@ pub enum EmailSignedIn {
     NewAccount,
     /// The email already had an account; this computer joined it.
     Joined,
+    /// One of the two, and it is not known which.
+    SignedIn,
 }
 
 impl EmailSignedIn {
     /// What it did, going by how many computers the account has now.
-    pub fn among(computers: usize) -> Self {
+    pub fn among(computers: Option<usize>) -> Self {
         match computers {
-            0 | 1 => Self::NewAccount,
-            _ => Self::Joined,
+            Some(2..) => Self::Joined,
+            Some(_) => Self::NewAccount,
+            None => Self::SignedIn,
         }
     }
 }

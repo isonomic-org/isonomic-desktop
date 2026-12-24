@@ -150,6 +150,41 @@ async fn an_engine_of_today_is_not_stopped_from_the_apps_socket() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn an_engine_of_today_that_is_slow_to_listen_for_the_window_is_not_called_older() {
+    let window = TestEngine::new();
+    window.go_offline();
+    let apps = TestEngine::new();
+    let launches = Arc::new(AtomicU32::new(0));
+    let launcher = {
+        let launches = Arc::clone(&launches);
+        move || {
+            launches.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+    };
+    let problems = Problems::default();
+    let connector = launching_connector(
+        window.connector(),
+        Some(apps.app_connector()),
+        Arc::new(launcher),
+        Duration::from_millis(20),
+        problems.clone(),
+    );
+    let _link = EngineLink::with_connector(connector, fast()).unwrap();
+    // Looked at again and again since the first start.
+    let looked = async {
+        while launches.load(Ordering::SeqCst) < 3 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(5), looked)
+        .await
+        .unwrap();
+    assert_eq!(problems.current(), None);
+    assert!(!apps.shutdown_requested());
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn an_engine_older_than_its_own_window_is_not_started_and_stopped_for_ever() {
     let window = TestEngine::new();
     window.go_offline();

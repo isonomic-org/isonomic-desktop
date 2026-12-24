@@ -25,11 +25,7 @@ const RIGHT: &str = "123456";
 const CANCEL: &str = "settings.account.email-dialog.cancel";
 const DIFFERENT: &str = "settings.account.email-dialog.different";
 
-/// Settings with the email dialog open and a code sent.
-fn at_the_code(
-    cx: &mut TestAppContext,
-    port: &Arc<Scripted>,
-) -> (AnyWindowHandle, Entity<Settings>) {
+fn settings(cx: &mut TestAppContext, port: &Arc<Scripted>) -> (AnyWindowHandle, Entity<Settings>) {
     let (window, view) = cx.update(|cx| {
         ui::init(cx);
         ui::open_window(WindowOptions::default(), cx, |_, cx| {
@@ -39,6 +35,15 @@ fn at_the_code(
     });
     view.update(cx, |view, cx| view.set_account_port(port.clone(), cx));
     cx.run_until_parked();
+    (window, view)
+}
+
+/// Settings with the email dialog open and a code sent.
+fn at_the_code(
+    cx: &mut TestAppContext,
+    port: &Arc<Scripted>,
+) -> (AnyWindowHandle, Entity<Settings>) {
+    let (window, view) = settings(cx, port);
     let shown = view.downgrade();
     cx.update_window(window, |_, window, cx| {
         account::open(shown, Which::Email, window, cx)
@@ -119,4 +124,24 @@ fn a_sign_in_that_ends_after_its_failure_was_said_is_shown(cx: &mut TestAppConte
     view.update(cx, |v, cx| v.load_account(cx));
     cx.run_until_parked();
     assert_eq!(done(cx, &view), Some(Some(EmailSignedIn::NewAccount)));
+}
+
+#[ui::test]
+fn computers_the_engine_does_not_list_are_not_counted(cx: &mut TestAppContext) {
+    const NOTE: &str = "settings.devices.computers";
+    let noted = |cx: &mut TestAppContext, port: Scripted| {
+        let (window, view) = settings(cx, &Arc::new(port));
+        view.update(cx, |view, cx| view.open("devices", cx));
+        cx.run_until_parked();
+        let noted = cx
+            .update_window(window, |_, window, cx| {
+                window.render_frame(cx);
+                window.try_find(NOTE).is_some()
+            })
+            .unwrap();
+        cx.run_until_parked();
+        noted
+    };
+    assert!(noted(cx, Scripted::signed_in().unlisted()));
+    assert!(!noted(cx, Scripted::signed_in()));
 }

@@ -38,13 +38,34 @@ pub enum Older {
     Stuck,
 }
 
+/// Is it an older engine that answers on `apps`? One of today tells
+/// nobody there how the engine is.
+pub async fn runs(apps: &Connector) -> bool {
+    if apps().await.is_err() {
+        return false;
+    }
+    let client = on(apps);
+    let asked = async {
+        let mut live = client.live();
+        let _ = live.wait_for(|live| live.connected).await;
+        client.status().await.is_ok()
+    };
+    tokio::time::timeout(ANSWERS_WITHIN, asked)
+        .await
+        .unwrap_or(false)
+}
+
+fn on(apps: &Connector) -> Client {
+    let options = Options::for_app("isonomic-desktop");
+    Client::start(&tokio::runtime::Handle::current(), apps.clone(), options)
+}
+
 /// Ask an older engine on `apps`, the apps' socket, to stop, if one is there.
 pub async fn stop(apps: &Connector) -> Older {
     if apps().await.is_err() {
         return Older::Absent;
     }
-    let options = Options::for_app("isonomic-desktop");
-    let client = Client::start(&tokio::runtime::Handle::current(), apps.clone(), options);
+    let client = on(apps);
     let asked = async {
         let mut live = client.live();
         let _ = live.wait_for(|live| live.connected).await;

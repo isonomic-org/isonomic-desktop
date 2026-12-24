@@ -104,6 +104,12 @@ fn finding_out_what_is_offered_sends_and_changes_nothing() {
     rig.wait(rig.accounts.get()).unwrap();
     assert_eq!(rig.service().open_pages().len(), 1, "{}", page.url);
     assert!(rig.service().emails().is_empty());
+    // A code that was sent still works after the account is read.
+    rig.wait(rig.accounts.wallet_cancel(page.id)).unwrap();
+    rig.wait(rig.accounts.email_begin(PERSON.into())).unwrap();
+    rig.wait(rig.accounts.get()).unwrap();
+    let right = rig.accounts.email_verify(PERSON.into(), RIGHT.into());
+    assert_eq!(rig.wait(right), Ok(EmailSignedIn::NewAccount));
 }
 
 #[test]
@@ -122,7 +128,7 @@ fn an_engine_that_lists_no_computers_still_shows_the_account() {
     let unknown = WireError::new(ErrorCode::UnknownMethod, "no such method");
     rig.engine.fail_next("account.devices", unknown.clone());
     let account = rig.wait(rig.accounts.get()).unwrap().expect("signed in");
-    assert_eq!(account.computers, 1);
+    assert_eq!(account.computers, None);
     rig.engine.fail_next("account.export", unknown);
     assert_eq!(rig.wait(rig.accounts.export()), Err(NOT_YET.to_owned()));
 }
@@ -147,7 +153,7 @@ fn an_email_makes_an_account_from_this_computer() {
     assert_eq!(account.kind, AccountKind::Device);
     assert_eq!(account.email.as_deref(), Some(PERSON));
     assert_eq!(account.chain, ChainStatus::NotOnChainYet);
-    assert_eq!(account.computers, 1);
+    assert_eq!(account.computers, Some(1));
     let computers = rig.wait(accounts.devices()).unwrap();
     assert!(computers.len() == 1 && computers[0].this);
     assert_eq!(
@@ -168,7 +174,16 @@ fn an_email_with_an_account_is_joined() {
     let done = rig.wait(rig.accounts.email_verify(PERSON.into(), RIGHT.into()));
     assert_eq!(done, Ok(EmailSignedIn::Joined));
     let account = rig.wait(rig.accounts.get()).unwrap().unwrap();
-    assert_eq!((account.address.as_str(), account.computers), (EXISTING, 2));
+    assert_eq!(
+        (account.address.as_str(), account.computers),
+        (EXISTING, Some(2))
+    );
+    // Nor is a number made up where the engine doesn't list them.
+    let unknown = WireError::new(ErrorCode::UnknownMethod, "no such method");
+    rig.engine.fail_next("account.devices", unknown);
+    let account = rig.wait(rig.accounts.get()).unwrap().unwrap();
+    assert_eq!(account.computers, None);
+    assert_eq!(EmailSignedIn::among(None), EmailSignedIn::SignedIn);
 }
 
 #[test]

@@ -349,7 +349,9 @@ impl Settings {
         let Some(account) = self.account.signed_in().filter(|_| self.left_out) else {
             return false;
         };
-        account.kind == AccountKind::Device && account.computers <= 1 && !self.recovery_kit_saved()
+        account.kind == AccountKind::Device
+            && account.computers.is_none_or(|n| n <= 1)
+            && !self.recovery_kit_saved()
     }
 
     /// The engine said this identity's recovery kit is saved.

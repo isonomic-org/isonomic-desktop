@@ -122,9 +122,9 @@ async fn read(calls: &AccountCalls) -> Result<Option<AccountInfo>, ClientError> 
     }
     let methods = calls.methods().await?;
     let computers = match calls.devices().await {
-        Ok(devices) => devices.len(),
-        // It doesn't list them yet. This one is in the account.
-        Err(ClientError::Engine(wire)) if wire.code == ErrorCode::UnknownMethod => 1,
+        Ok(devices) => Some(devices.len()),
+        // It doesn't list them yet.
+        Err(ClientError::Engine(wire)) if wire.code == ErrorCode::UnknownMethod => None,
         Err(error) => return Err(error),
     };
     Ok(Some(AccountInfo {
@@ -291,7 +291,8 @@ impl AccountPort for EngineAccounts {
                 chain: chain(done.account.anchor),
                 wallet: (done.method == SignInMethod::Wallet).then_some(done.wallet),
                 email: done.email,
-                computers: 1,
+                // The wallet may have an account on others already.
+                computers: None,
             }))
         })
     }
@@ -378,7 +379,7 @@ impl AccountPort for EngineAccounts {
             // which this version leaves out. Deleting the data is refused
             // for reasons of its own.
             let only = !delete_data
-                && matches!(read(&calls).await, Ok(Some(account)) if account.computers <= 1);
+                && matches!(read(&calls).await, Ok(Some(account)) if account.computers.is_some_and(|n| n <= 1));
             let message = match only {
                 true => ONLY_COMPUTER.to_owned(),
                 false => refused.message,

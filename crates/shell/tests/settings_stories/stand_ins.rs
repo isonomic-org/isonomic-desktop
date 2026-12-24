@@ -156,7 +156,7 @@ impl AccountPort for Account {
             Box::pin(async move {
                 let mut account = held.await?;
                 if let Some(account) = &mut account {
-                    account.computers = count.unwrap_or(account.computers);
+                    account.computers = count.or(account.computers);
                     account.wallet = account.wallet.take().or(linked);
                 }
                 Ok(account)
