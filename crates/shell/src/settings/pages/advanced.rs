@@ -41,7 +41,7 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     let items = match title {
         "Developer" => vec![
             SettingItem::render(|_, _, _| {
-                states::findable(ids::control(PAGE, FIRST), Alert::warning("note", NOTE))
+                states::findable(ids::control(PAGE, FIRST), Alert::new("note", NOTE))
             })
             .keywords(["Advanced", "Developer"]),
             switch(

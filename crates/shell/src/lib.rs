@@ -14,6 +14,7 @@ pub mod apps;
 pub mod connectors;
 pub mod data;
 pub mod data_store;
+pub mod dialog_keys;
 pub mod downloads;
 pub mod finder;
 pub mod first_run;
@@ -447,6 +448,7 @@ impl Shell {
     fn select(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         // Choosing a tab puts Settings away.
         if std::mem::take(&mut self.settings.shown) {
+            self.settings_hidden(cx);
             cx.notify();
         }
         self.bring(index, window, cx);
