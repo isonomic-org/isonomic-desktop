@@ -198,10 +198,10 @@ impl Shell {
         let Some(cap) = self.cap else {
             return;
         };
-        let loaded: Vec<usize> = self
-            .recent
-            .iter()
-            .copied()
+        // An app built behind the others, its tab never opened, goes first.
+        let unopened = (0..self.tabs.len()).filter(|index| !self.recent.contains(index));
+        let loaded: Vec<usize> = unopened
+            .chain(self.recent.iter().copied())
             .filter(|&index| self.loaded(index, cx))
             .collect();
         let excess = loaded.len().saturating_sub(cap);
