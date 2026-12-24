@@ -81,6 +81,18 @@ impl Model {
     }
 }
 
+/// An amount of memory as a person is told it: whole gigabytes.
+pub fn whole_gb(bytes: u64) -> u64 {
+    (bytes + (1 << 29)) >> 30
+}
+
+/// Whether `has` is the memory asked for. A computer sold with 16 GB can
+/// say a little less, because its system keeps some back, so the two are
+/// compared in the whole gigabytes both are shown in.
+pub fn has_memory(has: u64, needs: u64) -> bool {
+    whole_gb(has) >= whole_gb(needs)
+}
+
 /// Has this Mac the memory local models need?
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Memory {
@@ -152,6 +164,15 @@ pub trait Workspace: Send + Sync + 'static {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn memory_is_compared_as_it_is_shown() {
+        let floor = 16 << 30;
+        assert!(has_memory(floor, floor));
+        assert!(has_memory(floor - (400 << 20), floor));
+        assert!(!has_memory(floor - (600 << 20), floor));
+        assert!(!has_memory(8 << 30, floor));
+    }
 
     fn model(kind: &str, fits: bool) -> Model {
         Model {
