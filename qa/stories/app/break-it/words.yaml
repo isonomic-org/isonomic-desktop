@@ -4,7 +4,7 @@
 page: break-it-words
 stories:
 - id: break-it.words.dictionary
-  title: A dictionary word with right-to-left letters, a picture, a character of no width and no end is kept as typed and stays in its row
+  title: A dictionary word with right-to-left letters, a picture, a character of no width and no end is kept as typed, and the page stays whole
   covers: {settings.dictionary: [worst-text]}
   tags: [break-it]
   steps:
@@ -36,7 +36,7 @@ stories:
   - open: settings/account
   - expect: {inside_the_window: settings.window, no_overlap: settings.window, value: {target: {role: TextInput, name: Display name}, equals: "שלום🧳\u200bWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"}}
 - id: break-it.words.searches
-  title: The worst words in each search field find nothing, and the page stays whole
+  title: The worst words in each search field of Settings find nothing, and the page stays whole
   covers: {settings.window: [worst-text]}
   tags: [break-it]
   steps:

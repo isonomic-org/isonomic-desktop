@@ -131,7 +131,7 @@ stories:
       from: [1440, 900]
       to: [720, 600]
       by: 120
-      expect: {whole_in_window: settings.models.available.spare.cancel, drawn: settings.models.available.spare.progress, no_cut_text: settings.models.available.spare, text: {target: settings.models, contains: 1.5 GB of 3.0 GB}}
+      expect: {whole_in_window: settings.models.available.spare, drawn: settings.models.available.spare.progress, no_cut_text: settings.models.available.spare, text: {target: settings.models, contains: 1.5 GB of 3.0 GB}}
   - fake: {download: spare, to: {outcome: installed}}
   - wait: {until: absent, target: settings.models.available.spare.cancel}
   backend:
@@ -149,7 +149,7 @@ stories:
   - wait: {until: idle}
   - window: {size: [720, 600], text_size: 20}
   - wait: {until: idle}
-  - expect: {whole_in_window: settings.models.available.spare.cancel, drawn: settings.models.available.spare.progress, no_cut_text: settings.models.available.spare, text: {target: settings.models, contains: 1.5 GB of 3.0 GB}}
+  - expect: {whole_in_window: settings.models.available.spare, drawn: settings.models.available.spare.progress, no_cut_text: settings.models.available.spare, text: {target: settings.models, contains: 1.5 GB of 3.0 GB}}
 - id: break-it.sizes.code
   title: The text grows and the window shrinks between the email and its code, and signing in goes on
   covers: {onboarding-email-code: [resized]}

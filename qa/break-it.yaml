@@ -9,14 +9,14 @@
 B01:
   what: Every button pressed twice at once
   stories: [break-it.double.*, models.flow.download-double-press, connectors.flow.sign-in-double-press, connectors.flow.token-double-confirm]
-  not_here: The buttons in most dialogs, of first use, Home and Chat are not tried. General, Keyboard shortcuts, Notifications, Devices, Memory, Skills and Backups have no button of their own.
+  not_here: The buttons in most dialogs, of first use, Home and Chat are not tried. General, Keyboard shortcuts, Notifications, Devices, Memory, Skills and Backups have no button of their own. Nor are the buttons of sub-pages, of the sidebar, or the one that shows the Capsule folder.
 B02:
   what: Many presses, one after another
   stories: [break-it.rail.fifty, break-it.switch.fifty]
 B03:
   what: Enter and Escape in every dialog
   stories: ['*-dialog', '*dialog.gives-focus-back', account.*-dialog.result-escape, dictionary.flow.enter-saves, engine.flow.enter-on-restart]
-  not_here: Enter is tried in a few dialogs only.
+  not_here: Enter is tried in a few dialogs only, and Escape only in those of Settings.
 B04:
   what: The keyboard alone
   stories: ['*.x.keyboard-only', '*.x.sub-*.keyboard-only', first-use.*keyboard, sign-in.keyboard, home.rail.keyboard, chat.keyboard]
@@ -61,10 +61,10 @@ B15:
 B16:
   what: A folder, a key store or a notification the system refuses
   stories: ['general.start-at-login@system-refused', 'dictionary.import@unreadable']
-  not_here: A locked key store and a refused notification ask for the system's own prompt.
+  not_here: A folder the system refuses is not tried. A locked key store and a refused notification ask for the system's own prompt.
 B17:
   what: The same thing changed in two places at once
-  not_here: Only one window can change the window's settings, and only it keeps them.
+  not_here: The menu bar and General both switch Start at login, and a window with no screen has no menu bar.
 B19:
   what: The look changed under an open dialog
   stories: [break-it.look.dialog]
@@ -76,7 +76,7 @@ B21:
   not_here: Needs the running app.
 B22:
   what: Settings that are damaged, old or cannot be written
-  stories: [break-it.store.damaged]
+  stories: [break-it.store.damaged, shared.save-failed]
   not_here: An older Capsule and one that is read-only need a real engine. A settings file that is no settings file at all needs a real disk.
 B23:
   what: The clock set back, or another time zone
