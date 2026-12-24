@@ -70,8 +70,8 @@ pub fn start_over(root: &Path) -> io::Result<()> {
 }
 
 /// Move the Capsule at `root` aside if it was asked to start over, once no
-/// engine runs in it. One that has not ended `within` this long keeps it,
-/// and the next start asks again.
+/// engine runs in it. One that has not ended `within` this long keeps it:
+/// then the old account opens, and the person asks again.
 fn set_aside(root: &Path, within: Duration) -> io::Result<()> {
     if !root.join(START_OVER).exists() {
         return Ok(());
@@ -79,6 +79,8 @@ fn set_aside(root: &Path, within: Duration) -> io::Result<()> {
     let asked = Instant::now();
     while in_use(root)? {
         if asked.elapsed() >= within {
+            // A later start must not do it unasked.
+            std::fs::remove_file(root.join(START_OVER))?;
             return Err(io::Error::other("its engine is still running"));
         }
         std::thread::sleep(Duration::from_millis(100));
@@ -225,7 +227,8 @@ mod tests {
         assert_eq!(unsafe { libc::flock(engine.as_raw_fd(), libc::LOCK_EX) }, 0);
         start_over(&root).unwrap();
         assert!(set_aside(&root, Duration::from_millis(200)).is_err());
-        assert!(root.join(START_OVER).exists());
+        assert!(root.exists() && !root.join(START_OVER).exists());
+        start_over(&root).unwrap();
         drop(engine);
         set_aside(&root, Duration::ZERO).unwrap();
         assert!(!root.exists());

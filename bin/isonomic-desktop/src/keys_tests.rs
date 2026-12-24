@@ -513,6 +513,16 @@ fn starting_over_asks_first_and_then_quits(cx: &mut TestAppContext) {
         assert_eq!(quits.load(Ordering::SeqCst), times, "{button}");
         assert_eq!(marker.exists(), times == 1, "{button}");
     }
+    // In first use there is no window to ask in yet.
+    std::fs::remove_file(&marker).unwrap();
+    *open.borrow_mut() = None;
+    cx.update_window(keys.window, |_, window, cx| {
+        window.dispatch_action(Box::new(StartOver), cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    assert_eq!(quits.load(Ordering::SeqCst), 2);
+    assert!(marker.exists());
 }
 
 #[ui::test]

@@ -14,6 +14,6 @@ It is not signed with an Apple developer identity, so macOS stops it the first t
 - **Email:** use a test address that ends in `.test`, such as `ana@home.test`. No mail is sent: the window shows the code.
 - **Wallet:** the page opens in your default browser, so the wallet has to be in that browser. It asks for one signature, with no fee.
 
-The app keeps one account at a time. To try another, or to see the first start again, choose **Start Over with Another Test Account** in the **Isonomic** menu at the top of the screen, then open the app again. Nothing is deleted: what was there stays in a folder beside the new one. Models have to be downloaded again.
+The app keeps one account at a time. To try another, or to see the first start again, choose **Start Over with Another Test Account** in the **Isonomic Test** menu at the top of the screen, then open the app again. Nothing is deleted: what was there stays in a folder beside the new one. Models have to be downloaded again.
 
 Never use your own email address.

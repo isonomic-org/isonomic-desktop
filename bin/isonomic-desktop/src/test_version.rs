@@ -22,7 +22,7 @@ pub const START_OVER: &str = "Start Over with Another Test Account\u{2026}";
 
 /// Serve [`StartOver`] over the Capsule at `root`: once it is confirmed in
 /// `window`, `quit` runs, and the next start is a first one. Nothing is
-/// deleted. Before `window` is open there is nothing to start over from.
+/// deleted. Before `window` is open, in first use, it doesn't ask.
 pub fn serve_start_over(
     root: &Path,
     window: &QuitWindow,
@@ -31,17 +31,16 @@ pub fn serve_start_over(
 ) {
     let (root, window, quit) = (root.to_owned(), window.clone(), Rc::new(quit));
     cx.on_action(move |_: &StartOver, cx| {
+        let (root, quit) = (root.clone(), Rc::clone(&quit));
+        let start_over = move |cx: &mut App| match engine_link::test_version::start_over(&root) {
+            Ok(()) => quit(cx),
+            Err(error) => reports::log::line(&format!("not starting over: {error}")),
+        };
         let Some(target) = *window.borrow() else {
+            start_over(cx);
             return;
         };
-        let (root, quit) = (root.clone(), Rc::clone(&quit));
-        let start_over = move |_: &mut Window, cx: &mut App| {
-            match engine_link::test_version::start_over(&root) {
-                Ok(()) => quit(cx),
-                Err(error) => reports::log::line(&format!("not starting over: {error}")),
-            }
-        };
-        let start_over = Rc::new(start_over);
+        let start_over = Rc::new(move |_: &mut Window, cx: &mut App| start_over(cx));
         shell::lifecycle::show(cx);
         // The menu still holds the window while this is served.
         cx.defer(move |cx| {
