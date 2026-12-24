@@ -10,7 +10,7 @@ engine:
   - {name: models, tier: 1, state: healthy, restart_count: 0, last_healthy_unix: 1796255000}
   - {name: memory, tier: 1, state: healthy, restart_count: 0, last_healthy_unix: 1796255000}
   log: [The service started., It is ready.]
-  profile: {profile: standard, total_memory_bytes: 16000000000, available_memory_bytes: 9000000000}
+  profile: {profile: standard, total_memory_bytes: 17179869184, available_memory_bytes: 9663676416}
   words: [amber, birch, cedar, delta, ember, frost, grove, haven, inlet, jetty, knoll, lemon, maple, north, olive, plum, quartz, river, stone, tulip, umber, violet, willow, yarrow]
   kit: made for these stories
   kit_status: {saved_at: null, exported_at: null}
