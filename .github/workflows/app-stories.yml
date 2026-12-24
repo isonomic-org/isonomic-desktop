@@ -116,6 +116,12 @@ jobs:
           run=(cargo test -p shell --all-features --test first_use_in_the_app -- --ignored --nocapture)
           if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run -a -s "-screen 0 1920x1200x24" "${run[@]}"); fi
           "${run[@]}"
+      - name: What the app and engine said where it failed
+        if: failure()
+        run: |
+          for log in $(find target/settings-stories -type f \( -name '*.txt' -o -name '*.log' -o -name '*.jsonl' \) ! -name port.jsonl | head -8); do
+            echo "== $log"; tail -n 40 "$log" | cut -c1-400
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

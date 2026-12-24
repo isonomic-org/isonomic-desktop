@@ -39,6 +39,14 @@ Typing into a field that a page keeps as it is typed, such as Display name, does
 
 `.github/workflows/app-stories.yml` runs them every night on GitHub's macOS and Linux machines; the run's summary has the table, and its artifact what a failed story left: a picture of the window, the port's log and the app's. `crates/app-driver` starts and works the app, and is not tied to Settings or to this app's window.
 
+## How long it takes, and whether it lasts
+
+```
+cargo test -p shell --all-features --test stress -- --ignored --nocapture
+```
+
+This starts and quits the same app again and again, turns pages, leaves it alone, then works it without a pause. Open files and the work done while left alone are those of the window's own process, not of the engine's; the engine's memory is that of all its processes together. Set `ISONOMIC_APP` as above; `ISONOMIC_STRESS_STARTS` (10) and `ISONOMIC_STRESS_MINUTES` (5) set how much. It writes `target/qa/perf.tsv`: `measure`, `size` (how many times, or for how many seconds), `value` in the unit the measure names, and `ratio` to the run `ISONOMIC_PERF_BEFORE` names. A measure with a limit of its own fails over that limit, any other when it is a fifth worse than that run. `.github/workflows/app-stress.yml` runs it every Sunday, with the smoke stories on an Intel Mac and a start of the window on Windows.
+
 ## Layers
 
 | Layer | Runs | Over |
