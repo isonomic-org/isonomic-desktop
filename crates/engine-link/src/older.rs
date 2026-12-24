@@ -22,6 +22,11 @@ const ANSWERS_WITHIN: Duration = Duration::from_secs(3);
 pub const STUCK: &str =
     "An older version of Isonomic\u{2019}s engine is still running. Restart your computer to finish updating.";
 
+/// Said when the engine this window itself started is an older one: stopping
+/// it would only start it again.
+pub const MISMATCHED: &str =
+    "This copy of Isonomic\u{2019}s engine is older than its window. Reinstall Isonomic.";
+
 /// What was found on the apps' socket.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Older {

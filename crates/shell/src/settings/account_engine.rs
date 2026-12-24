@@ -31,6 +31,9 @@ use crate::workspace::engine::{connected, said};
 /// address than it was sent to.
 const NO_CODE: &str = "That code has expired. Send a new one.";
 
+/// A sign-in no engine ever began.
+const NEVER_BEGUN: &str = "never-begun";
+
 /// Said when the engine won't sign out an account's only computer.
 pub const ONLY_COMPUTER: &str =
     "Signing out isn\u{2019}t available yet on the only computer in an account. Nothing was changed.";
@@ -76,6 +79,19 @@ impl EngineAccounts {
         }
     }
 
+    /// Which ways to sign in this engine serves. It may keep the account
+    /// and serve neither, so each is asked something that sends nothing
+    /// and changes nothing: about a sign-in that was never begun.
+    async fn learn(&self, calls: &AccountCalls) {
+        let code = OneTimeCode::new("000000".to_owned());
+        if let Some(emails) = knows(&calls.email_verify(NEVER_BEGUN, code).await) {
+            self.offers.accounts.store(emails, Ordering::Relaxed);
+        }
+        if let Some(pages) = knows(&calls.sign_in_cancel(NEVER_BEGUN).await) {
+            self.offers.pages.store(pages, Ordering::Relaxed);
+        }
+    }
+
     /// `call` once the engine is reachable, its error in words.
     fn ask<T, F>(&self, call: impl FnOnce(Self, AccountCalls) -> F + Send + 'static) -> Answer<T>
     where
@@ -86,7 +102,13 @@ impl EngineAccounts {
         Box::pin(async move {
             connected(&this.client).await;
             let calls = this.client.account();
-            call(this, calls).await.map_err(said)
+            call(this, calls).await.map_err(|error| match error {
+                // It keeps accounts, and does not do this with them yet.
+                ClientError::Engine(wire) if wire.code == ErrorCode::UnknownMethod => {
+                    NOT_YET.to_owned()
+                }
+                other => said(other),
+            })
         })
     }
 }
@@ -99,7 +121,12 @@ async fn read(calls: &AccountCalls) -> Result<Option<AccountInfo>, ClientError> 
         return Ok(None);
     }
     let methods = calls.methods().await?;
-    let computers = calls.devices().await?.len();
+    let computers = match calls.devices().await {
+        Ok(devices) => devices.len(),
+        // It doesn't list them yet. This one is in the account.
+        Err(ClientError::Engine(wire)) if wire.code == ErrorCode::UnknownMethod => 1,
+        Err(error) => return Err(error),
+    };
     Ok(Some(AccountInfo {
         address: account.address,
         kind: match account.kind {
@@ -155,7 +182,15 @@ impl AccountPort for EngineAccounts {
         let client = self.client.clone();
         Box::pin(async move {
             connected(&client).await;
-            client.models().remote().await.map(|on| !on).map_err(said)
+            match client.models().remote().await {
+                Ok(remote) => Ok(!remote),
+                // It has no such setting to turn off. One started that way
+                // refuses to sign in, and says why.
+                Err(ClientError::Engine(wire)) if wire.code == ErrorCode::UnknownMethod => {
+                    Ok(false)
+                }
+                Err(error) => Err(said(error)),
+            }
         })
     }
 
@@ -175,16 +210,13 @@ impl AccountPort for EngineAccounts {
             connected(&this.client).await;
             let calls = this.client.account();
             let read = read(&calls).await;
-            if let Some(known) = knows(&read) {
-                this.offers.accounts.store(known, Ordering::Relaxed);
-                if !known {
+            match knows(&read) {
+                Some(true) => this.learn(&calls).await,
+                Some(false) => {
+                    this.offers.accounts.store(false, Ordering::Relaxed);
                     return Err(NOT_YET.to_owned());
                 }
-                // It reads the account and changes nothing, and came with
-                // signing in on our page.
-                if let Some(pages) = knows(&calls.passkey().await) {
-                    this.offers.pages.store(pages, Ordering::Relaxed);
-                }
+                None => {}
             }
             read.map_err(said)
         })
@@ -342,9 +374,11 @@ impl AccountPort for EngineAccounts {
                 Err(ClientError::Engine(wire)) if wire.code == ErrorCode::AccountRefused => wire,
                 done => return done.map(drop),
             };
-            // An only computer is asked for a recovery kit, which this
-            // version leaves out.
-            let only = matches!(read(&calls).await, Ok(Some(account)) if account.computers <= 1);
+            // An email account's only computer is asked for a recovery kit,
+            // which this version leaves out. Deleting the data is refused
+            // for reasons of its own.
+            let only = !delete_data
+                && matches!(read(&calls).await, Ok(Some(account)) if account.computers <= 1);
             let message = match only {
                 true => ONLY_COMPUTER.to_owned(),
                 false => refused.message,

@@ -79,11 +79,52 @@ fn an_older_engine_offers_no_way_to_sign_in() {
     rig.engine.fail_next("account.get", unknown());
     assert_eq!(rig.wait(rig.accounts.get()), Err(NOT_YET.to_owned()));
     assert!(!rig.accounts.available() && !rig.accounts.offers_wallet());
-    // One from before signing in on our page.
+    // One that keeps the account and signs nobody in.
     let rig = Rig::new();
-    rig.engine.fail_next("account.passkey", unknown());
+    rig.engine.fail_next("account.email_verify", unknown());
+    rig.engine.fail_next("account.sign_in_cancel", unknown());
+    assert_eq!(rig.wait(rig.accounts.get()), Ok(None));
+    assert!(!rig.accounts.available() && !rig.accounts.offers_wallet());
+    // One that signs in with an email only.
+    let rig = Rig::new();
+    rig.engine.fail_next("account.sign_in_cancel", unknown());
     assert_eq!(rig.wait(rig.accounts.get()), Ok(None));
     assert!(rig.accounts.available() && !rig.accounts.offers_wallet());
+}
+
+#[test]
+fn finding_out_what_is_offered_sends_and_changes_nothing() {
+    // Also while "Only this device" is on, and while a page is open.
+    let rig = Rig::only_here();
+    assert_eq!(rig.wait(rig.accounts.get()), Ok(None));
+    assert!(rig.accounts.available() && rig.accounts.offers_wallet());
+    rig.engine.models().set_remote_enabled(true);
+    rig.service().hold_pages(true);
+    let page = rig.wait(rig.accounts.wallet_begin()).unwrap();
+    rig.wait(rig.accounts.get()).unwrap();
+    assert_eq!(rig.service().open_pages().len(), 1, "{}", page.url);
+    assert!(rig.service().emails().is_empty());
+}
+
+#[test]
+fn an_engine_without_only_this_device_has_nothing_to_turn_off() {
+    let rig = Rig::new();
+    let unknown = WireError::new(ErrorCode::UnknownMethod, "no such method");
+    rig.engine.fail_next("models.remote_state", unknown);
+    assert_eq!(rig.wait(rig.accounts.only_this_device()), Ok(false));
+}
+
+#[test]
+fn an_engine_that_lists_no_computers_still_shows_the_account() {
+    let rig = Rig::new();
+    let page = rig.wait(rig.accounts.wallet_begin()).unwrap();
+    rig.wait(rig.accounts.wallet_status(page.id)).unwrap();
+    let unknown = WireError::new(ErrorCode::UnknownMethod, "no such method");
+    rig.engine.fail_next("account.devices", unknown.clone());
+    let account = rig.wait(rig.accounts.get()).unwrap().expect("signed in");
+    assert_eq!(account.computers, 1);
+    rig.engine.fail_next("account.export", unknown);
+    assert_eq!(rig.wait(rig.accounts.export()), Err(NOT_YET.to_owned()));
 }
 
 #[test]
@@ -248,8 +289,13 @@ fn an_only_computer_that_cannot_sign_out_says_so_and_stays_signed_in() {
     rig.wait(rig.accounts.email_begin(PERSON.into())).unwrap();
     rig.wait(rig.accounts.email_verify(PERSON.into(), RIGHT.into()))
         .unwrap();
-    let said = rig.wait(rig.accounts.sign_out(true));
+    let said = rig.wait(rig.accounts.sign_out(false));
     assert_eq!(said, Err(ONLY_COMPUTER.to_owned()));
+    // What an engine says of deleting the data is shown as written.
+    let why = "This version can't delete your data here yet.";
+    let refused = WireError::new(ErrorCode::AccountRefused, why);
+    rig.engine.fail_next("account.sign_out", refused);
+    assert_eq!(rig.wait(rig.accounts.sign_out(true)), Err(why.to_owned()));
     assert!(rig.wait(rig.accounts.get()).unwrap().is_some());
     assert!(rig.service().sign_outs().is_empty());
     // Refused for another reason: the engine's words.

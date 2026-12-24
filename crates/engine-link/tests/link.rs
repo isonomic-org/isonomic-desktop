@@ -150,6 +150,45 @@ async fn an_engine_of_today_is_not_stopped_from_the_apps_socket() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn an_engine_older_than_its_own_window_is_not_started_and_stopped_for_ever() {
+    let window = TestEngine::new();
+    window.go_offline();
+    // The one this copy starts listens for apps only.
+    let older = TestEngine::new();
+    older.go_offline();
+    let launches = Arc::new(AtomicU32::new(0));
+    let launcher = {
+        let (older, launches) = (older.clone(), Arc::clone(&launches));
+        move || {
+            launches.fetch_add(1, Ordering::SeqCst);
+            older.go_online();
+            Ok(())
+        }
+    };
+    let problems = Problems::default();
+    let connector = launching_connector(
+        window.connector(),
+        Some(older.connector()),
+        Arc::new(launcher),
+        Duration::from_millis(50),
+        problems.clone(),
+    );
+    let _link = EngineLink::with_connector(connector, fast()).unwrap();
+    let mut said = problems.watch();
+    tokio::time::timeout(Duration::from_secs(5), said.wait_for(|said| said.is_some()))
+        .await
+        .expect("nothing was said")
+        .unwrap();
+    assert_eq!(
+        problems.current().as_deref(),
+        Some(engine_link::older::MISMATCHED)
+    );
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(!older.shutdown_requested());
+    assert_eq!(launches.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn an_older_engine_that_never_answers_is_said() {
     let engine = TestEngine::new();
     engine.go_offline();
