@@ -2,25 +2,40 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 page: break-it
-# Each story opens a window for every button. A page on its own is tried with
-# its name in `on`. The button that shows the Capsule folder is left out: the
-# windows these stories run in have no file browser to show it in.
+# Each story opens a window for every button that can be pressed on the pages
+# as they first show. The sidebar's own buttons are left out, and a page with
+# no button of its own fails. So is the button that shows the Capsule folder:
+# the windows these stories run in have no file browser to show it in.
 stories:
 - id: break-it.double.a
-  title: 'Pressed twice at once, no button on General, Appearance, Keyboard shortcuts, Notifications, Account and Devices asks for the same thing twice'
+  title: 'Pressed twice at once, no button of Models and Compute asks the engine or the account for the same thing twice'
   covers: {settings.window: [pressed-twice]}
   tags: [break-it]
   steps:
-  - double_every: {in: settings.window, on: [settings/general, settings/appearance, settings/keyboard-shortcuts, settings/notifications, settings/account, settings/devices]}
+  - double_every: {in: settings.window, on: [settings/models/installed, settings/models/available, settings/compute], but: [settings-sidebar]}
 - id: break-it.double.b
-  title: 'Pressed twice at once, no button on Models, Compute, Memory, Skills, Dictionary and Connectors asks for the same thing twice'
+  title: 'Pressed twice at once, no button of Dictionary and Connectors asks the engine or the account for the same thing twice'
   covers: {settings.window: [pressed-twice]}
   tags: [break-it]
   steps:
-  - double_every: {in: settings.window, on: [settings/models/installed, settings/models/available, settings/compute, settings/memory, settings/skills, settings/dictionary, settings/connectors, settings/connectors/catalog]}
+  - double_every: {in: settings.window, on: [settings/dictionary, settings/connectors, settings/connectors/catalog], but: [settings-sidebar]}
 - id: break-it.double.c
-  title: 'Pressed twice at once, no button on Privacy, Storage, Backups, Apps, Engine, Advanced and About asks for the same thing twice'
+  title: 'Pressed twice at once, no button of Privacy, Storage, Apps, Engine, Advanced, Appearance and About asks the engine or the account for the same thing twice'
   covers: {settings.window: [pressed-twice]}
   tags: [break-it]
   steps:
-  - double_every: {in: settings.window, on: [settings/privacy, settings/storage, settings/backups, settings/apps, settings/engine, settings/advanced, settings/about], but: [settings.storage.capsule-folder.show]}
+  - double_every: {in: settings.window, on: [settings/privacy, settings/storage, settings/apps, settings/engine, settings/advanced, settings/appearance, settings/about], but: [settings-sidebar, settings.storage.capsule-folder.show]}
+- id: break-it.double.account
+  title: 'Pressed twice at once, no button of Account, signed in, asks the engine or the account for the same thing twice'
+  covers: {settings.window: [pressed-twice]}
+  given: {account: {signed_in: email}}
+  tags: [break-it]
+  steps:
+  - double_every: {in: settings.window, on: [settings/account], but: [settings-sidebar]}
+- id: break-it.double.signed-out
+  title: 'Pressed twice at once, no button of Account, signed out, asks the engine or the account for the same thing twice'
+  covers: {settings.window: [pressed-twice]}
+  given: {account: {}}
+  tags: [break-it]
+  steps:
+  - double_every: {in: settings.window, on: [settings/account], but: [settings-sidebar]}

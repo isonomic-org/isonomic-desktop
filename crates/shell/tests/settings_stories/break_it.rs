@@ -13,7 +13,7 @@ use ui::ClipboardItem;
 use crate::behind::acts;
 use crate::script::Call;
 use crate::steps::Run;
-use crate::story::{only, read, root};
+use crate::story::{only, read, root, HERE};
 use crate::tree::Target;
 use crate::world::World;
 
@@ -69,13 +69,20 @@ fn fresh(run: &mut Run, route: &str) -> Result<(), String> {
 
 fn double_one(run: &mut Run, route: &str, path: &str) -> Result<(), String> {
     fresh(run, route)?;
-    let before = acts(run).len();
+    let before = acts(run);
     let double = json!({"call": "act", "action": "double", "target": {"path": path}});
     run.world.call(double)?;
     run.world.idle(RESTS_IN)?;
     run.world.look()?;
-    let made = acts(run).split_off(before);
+    // The engine's calls are listed before the account's, whichever came
+    // first, so the ones made by now are taken out one for one.
     let same = |a: &Call, b: &Call| a.name == b.name && a.with == b.with;
+    let mut made = acts(run);
+    for old in &before {
+        if let Some(at) = made.iter().position(|call| same(call, old)) {
+            made.remove(at);
+        }
+    }
     let twice = |n: &usize| made[..*n].iter().any(|one| same(one, &made[*n]));
     match (0..made.len()).find(twice) {
         Some(n) => Err(format!("{} was asked twice", made[n].name)),
@@ -113,21 +120,25 @@ fn every_way_to_break_it_is_tried_or_says_why_not() {
     let stories = crate::stories();
     let runs: Vec<&str> = stories
         .iter()
-        .filter(|story| story.blocked.is_none())
+        .filter(|story| story.blocked.is_none() && story.layer == HERE)
         .map(|story| story.id.as_str())
         .collect();
     let mut wrong = Vec::new();
     for (row, says) in rows {
+        wrong.extend(only(says, row, &["what", "stories", "not_here"]).err());
         let named = says["stories"].as_array();
-        let named = named.into_iter().flatten().filter_map(Value::as_str);
-        let gone = named.filter(|wanted| !runs.iter().any(|id| fits(wanted, id)));
-        wrong.extend(gone.map(|wanted| format!("{row}: no story that runs is {wanted}")));
-        if ["stories", "also", "not_here"]
-            .iter()
-            .all(|key| says[key].is_null())
-        {
+        let named: Vec<&str> = named
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect();
+        if named.is_empty() && says["not_here"].as_str().is_none() {
             wrong.push(format!("{row}: nothing tries it"));
         }
+        let gone = named
+            .iter()
+            .filter(|wanted| !runs.iter().any(|id| fits(wanted, id)));
+        wrong.extend(gone.map(|wanted| format!("{row}: no story that runs is {wanted}")));
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

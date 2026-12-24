@@ -2,28 +2,30 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # Ways a person, or their computer, can upset the window, and what tries each.
-# `stories` are ids; `*` stands for any words. `also` names another run that
-# tries it. `not_here` says what no story tries, and why. A test checks that
-# every row has one of the three and that its stories exist.
+# `stories` are ids; `*` stands for any words. `not_here` says what no story
+# tries, and why. A test checks that every row has one of the two and that its
+# stories exist and run without a screen.
 
 B01:
   what: Every button pressed twice at once
   stories: [break-it.double.*, models.flow.download-double-press, connectors.flow.sign-in-double-press, connectors.flow.token-double-confirm]
+  not_here: The buttons in most dialogs, of first use, Home and Chat are not tried. General, Keyboard shortcuts, Notifications, Devices, Memory, Skills and Backups have no button of their own.
 B02:
   what: Many presses, one after another
-  stories: [break-it.rail.fifty, break-it.switch.fifty, home.engine.flapping]
+  stories: [break-it.rail.fifty, break-it.switch.fifty]
 B03:
   what: Enter and Escape in every dialog
-  stories: ['*dialog.gives-focus-back', account.*-dialog.result-escape, dictionary.flow.enter-saves, engine.flow.enter-on-restart]
+  stories: ['*-dialog', '*dialog.gives-focus-back', account.*-dialog.result-escape, dictionary.flow.enter-saves, engine.flow.enter-on-restart]
+  not_here: Enter is tried in a few dialogs only.
 B04:
   what: The keyboard alone
   stories: ['*.x.keyboard-only', '*.x.sub-*.keyboard-only', first-use.*keyboard, sign-in.keyboard, home.rail.keyboard, chat.keyboard]
 B05:
   what: Words that are composed before they are committed
-  not_here: A window with no screen has no input method. It is tried by hand.
+  not_here: A window with no screen has no input method. It is in the charter on the worst text.
 B06:
   what: Right-to-left letters, pictures, characters of no width and words with no end
-  stories: [break-it.words.*, sign-in.email.words, search.long, 'chat.long@*']
+  stories: [break-it.words.*, search.long, 'chat.long@*']
 B07:
   what: Far more text pasted than anyone writes
   stories: [break-it.paste.*]
@@ -43,7 +45,8 @@ B11:
   not_here: A free test computer cannot be put to sleep and woken.
 B12:
   what: No network, or one that comes and goes
-  stories: [sign-in.email.offline, sign-in.email.silent, models.flow.offline-network, connectors.flow.offline-network, updates.problem]
+  stories: [sign-in.email.offline, sign-in.email.silent, models.flow.network-drop, updates.problem]
+  not_here: A real network taken away and given back needs the running app.
 B13:
   what: The engine gone, slow or silent
   stories: ['*.x.engine-offline', home.engine.*, break-it.engine.slow]
@@ -61,7 +64,7 @@ B16:
   not_here: A locked key store and a refused notification ask for the system's own prompt.
 B17:
   what: The same thing changed in two places at once
-  not_here: Only one window can change a setting, and the engine keeps none of them.
+  not_here: Only one window can change the window's settings, and only it keeps them.
 B19:
   what: The look changed under an open dialog
   stories: [break-it.look.dialog]
@@ -70,11 +73,11 @@ B20:
   not_here: The stories close the window, never the program. Needs the running app.
 B21:
   what: Started and quit again and again
-  also: The weekly stress run.
+  not_here: Needs the running app.
 B22:
   what: Settings that are damaged, old or cannot be written
   stories: [break-it.store.damaged]
-  not_here: An older Capsule and one that is read-only need a real engine.
+  not_here: An older Capsule and one that is read-only need a real engine. A settings file that is no settings file at all needs a real disk.
 B23:
   what: The clock set back, or another time zone
   not_here: The stories cannot move the system's clock.
@@ -83,10 +86,10 @@ B24:
   not_here: Needs the running app.
 B26:
   what: Tokens and recovery words kept out of sight
-  stories: [connectors.flow.secret-never-shown, first-use.recover.words, sign-in.email.words]
+  stories: [connectors.flow.secret-never-shown, account.restore-dialog.words-hidden, account.flow.recovery-kit-save]
 B27:
   what: Trouble in signing in
   stories: [sign-in.email.code-wrong, sign-in.email.code-expired, sign-in.email.offline, sign-in.wallet.refused, sign-in.wallet.service-down, sign-in.only-here*]
 B30:
   what: Hours of use
-  also: The weekly stress run, for as long as it is told to.
+  not_here: Needs the running app.

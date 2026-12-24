@@ -17,7 +17,7 @@ stories:
   - expect: {theme: dark, contrast: settings.dictionary.entry-dialog, whole_in_window: settings.dictionary.entry-dialog}
   - window: {theme: light}
   - expect: {theme: light, contrast: settings.dictionary.entry-dialog, whole_in_window: settings.dictionary.entry-dialog}
-  - window: {text_size: 20, reduce_motion: true}
+  - window: {size: [720, 600], text_size: 20, reduce_motion: true}
   - expect:
       whole_in_window: settings.dictionary.entry-dialog
       no_overlap: settings.dictionary.entry-dialog
@@ -31,6 +31,7 @@ stories:
   - fake: {hold: models.catalogue}
   - open: settings/models/installed
   - pass: 5
+  - expect: {absent: settings.models.installed.small}
   - open: settings/appearance
   - expect: {present: settings.appearance}
   - open: settings/storage
@@ -117,7 +118,7 @@ stories:
   - act: {click: rail-button-settings}
   - wait: {until: present, target: settings.window}
 - id: break-it.sizes.download
-  title: The window is made small and wide again while a model downloads, and the download, its numbers and its Cancel stay whole
+  title: The window is made small and wide again while a model downloads, and its bar, its numbers and its Cancel stay whole
   covers: {settings.window: [resized-in-a-download]}
   tags: [break-it]
   steps:
@@ -130,14 +131,14 @@ stories:
       from: [1440, 900]
       to: [720, 600]
       by: 120
-      expect: {whole_in_window: settings.models.available.spare.cancel, text: {target: settings.models, contains: 1.5 GB of 3.0 GB}}
+      expect: {whole_in_window: settings.models.available.spare.cancel, drawn: settings.models.available.spare.progress, no_cut_text: settings.models.available.spare, text: {target: settings.models, contains: 1.5 GB of 3.0 GB}}
   - fake: {download: spare, to: {outcome: installed}}
   - wait: {until: absent, target: settings.models.available.spare.cancel}
   backend:
   - call: {name: models.download, times: 1}
   - call: {name: models.download_cancel, times: 0}
 - id: break-it.sizes.download.large-text
-  title: In the smallest window, with the text made larger while a model downloads, its numbers and its Cancel stay whole
+  title: In the smallest window, with the text made larger while a model downloads, its bar, its numbers and its Cancel stay whole
   covers: {settings.window: [text-larger-in-a-download]}
   tags: [break-it]
   steps:
@@ -148,7 +149,7 @@ stories:
   - wait: {until: idle}
   - window: {size: [720, 600], text_size: 20}
   - wait: {until: idle}
-  - expect: {whole_in_window: settings.models.available.spare.cancel, text: {target: settings.models, contains: 1.5 GB of 3.0 GB}}
+  - expect: {whole_in_window: settings.models.available.spare.cancel, drawn: settings.models.available.spare.progress, no_cut_text: settings.models.available.spare, text: {target: settings.models, contains: 1.5 GB of 3.0 GB}}
 - id: break-it.sizes.code
   title: The text grows and the window shrinks between the email and its code, and signing in goes on
   covers: {onboarding-email-code: [resized]}
@@ -175,6 +176,7 @@ stories:
   tags: [break-it]
   steps:
   - open: settings/privacy
+  - expect: {'off': {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
   - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
   - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
   - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}

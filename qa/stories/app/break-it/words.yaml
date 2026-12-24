@@ -20,6 +20,7 @@ stories:
   - expect: {inside_the_window: settings.window, no_overlap: settings.window, present: settings.dictionary.word-2, text: {target: settings.dictionary.count, contains: '3 of'}}
   backend:
   - store_writes: 1
+  - store: {dictionary.words: [{word: Isonomic, sounds_like: iso nomic}, {word: Capsule}, {word: "שלום🧳\u200bWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"}]}
 - id: break-it.words.name
   title: A display name with right-to-left letters, pictures and no spaces is kept as typed
   covers: {settings.account.display-name: [worst-text]}
@@ -54,6 +55,11 @@ stories:
   - act: {click: {role: TextInput, name: Search models}}
   - type: "שלום🧳\u200b(*[\\"
   - expect: {absent: settings.models.available.spare, no_overlap: settings.window, inside_the_window: settings.window}
+  - open: settings/dictionary
+  - expect: {present: settings.dictionary.word-0}
+  - act: {click: {role: TextInput, name: Search words}}
+  - type: "שלום🧳\u200b(*[\\\\"
+  - expect: {absent: settings.dictionary.word-0, no_overlap: settings.window, inside_the_window: settings.window}
   - act: {click: {role: TextInput, name: Search...}}
   - type: "שלום🧳\u200b(*[\\"
   - expect: {absent: {role: TreeItem, name: General}}
@@ -94,6 +100,7 @@ stories:
   - wait: {until: present, target: settings.account.email-dialog}
   - act: {click: {role: TextInput, name: name@example.com}}
   - paste: {text: 'word@', times: 200000}
+  - expect: {text: {target: settings.account.email-dialog, contains: 'word@word@'}}
   - key: enter
   - wait: {until: idle}
   - expect: {present: settings.account.email-dialog}

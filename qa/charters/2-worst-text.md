@@ -5,6 +5,7 @@
 ## Try
 
 - Right-to-left words, pictures, characters of no width, a word of 500 letters, only spaces, only line ends, a tab.
+- Words composed with an input method, left half way, then committed.
 - The same into names, addresses, tokens, codes, recovery words and every search.
 - Paste a megabyte. Paste a picture. Paste a file's name.
 - Put a web address where a name goes, and a token where an address goes.
