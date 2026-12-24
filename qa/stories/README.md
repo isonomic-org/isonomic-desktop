@@ -39,7 +39,7 @@ Typing into a field that a page keeps as it is typed, such as Display name, does
 cargo test -p shell --all-features --test stress -- --ignored --nocapture
 ```
 
-This starts and quits the same app again and again, turns pages, leaves it alone, then works it without a pause. Open files and the work done while left alone are those of the window's own process, not of the engine's. Set `ISONOMIC_APP` as above; `ISONOMIC_STRESS_STARTS` (10) and `ISONOMIC_STRESS_MINUTES` (5) set how much. It writes `target/qa/perf.tsv`: `measure`, `size` (how many times, or for how many seconds), `value` in the unit the measure names, and `ratio` to the run `ISONOMIC_PERF_BEFORE` names. A measure a fifth worse than that run, or over a limit of its own, fails. `.github/workflows/app-stress.yml` runs it every Sunday, with the smoke stories on an Intel Mac and a start of the window on Windows.
+This starts and quits the same app again and again, turns pages, leaves it alone, then works it without a pause. Open files and the work done while left alone are those of the window's own process, not of the engine's; the engine's memory is that of all its processes together. Set `ISONOMIC_APP` as above; `ISONOMIC_STRESS_STARTS` (10) and `ISONOMIC_STRESS_MINUTES` (5) set how much. It writes `target/qa/perf.tsv`: `measure`, `size` (how many times, or for how many seconds), `value` in the unit the measure names, and `ratio` to the run `ISONOMIC_PERF_BEFORE` names. A measure a fifth worse than that run, or over a limit of its own, fails. `.github/workflows/app-stress.yml` runs it every Sunday, with the smoke stories on an Intel Mac and a start of the window on Windows.
 
 ## Layers
 
