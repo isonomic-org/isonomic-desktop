@@ -19,7 +19,7 @@ stories:
   steps:
   - open: settings/account
   - expect: {present: settings.account.address}
-  - expect: {text: {target: settings.account.address, contains: test-account-0001}}
+  - expect: {text: {target: settings.account.address, contains: test-account-000…-address}}
   backend:
   - engine_calls: reads
   - store_writes: 0
