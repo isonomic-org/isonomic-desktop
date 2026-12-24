@@ -105,6 +105,24 @@ impl OwnEngine {
         }
     }
 
+    /// Watch for `long` that no engine answers here: one that was still
+    /// starting as its app quit would come up only now.
+    #[allow(dead_code)]
+    pub fn stays_away(&self, long: Duration) -> Result<(), String> {
+        let came = self.within(long, async {
+            let connect = self.config.engine_connector();
+            while connect().await.is_err() {
+                tokio::time::sleep(TRY_AGAIN).await;
+            }
+        });
+        // Stops the one that came, and says so.
+        self.ends()?;
+        match came {
+            true => Err("an engine came up after its app had quit".into()),
+            false => Ok(()),
+        }
+    }
+
     /// Whether an engine holds this Capsule. One that was killed does not.
     fn locked(&self) -> bool {
         let lock = self.config.socket.with_file_name(LOCK);

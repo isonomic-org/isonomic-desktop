@@ -68,7 +68,7 @@ stories:
   covers: {settings.compute.memory: [known], settings.compute.disk: [known], settings.compute.this-device.badge: [known]}
   steps:
   - open: settings/compute
-  - expect: {text: {target: settings.compute.memory, contains: 16.0 GB · 9.0 GB free}}
+  - expect: {text: {target: settings.compute.memory, contains: 16 GB · 9 GB free}}
   - expect: {text: {target: settings.compute.disk, contains: free of}}
   - expect: {text: {target: settings.compute.this-device.badge, contains: This device}}
 - id: compute.memory@reading
@@ -80,7 +80,7 @@ stories:
   - expect: {text: {target: settings.compute.memory, contains: Reading}}
   - fake: {release: system.profile}
   - wait: {until: idle}
-  - expect: {text: {target: settings.compute.memory, contains: 16.0 GB · 9.0 GB free}}
+  - expect: {text: {target: settings.compute.memory, contains: 16 GB · 9 GB free}}
   - restart: null
   - fake: {fail: system.profile, with: The engine could not answer.}
   - open: settings/compute
