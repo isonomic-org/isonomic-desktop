@@ -12,11 +12,22 @@ use ui::{Action, AppContext as _, KeyBinding, Menu, MenuItem};
 
 use crate::{
     Acknowledgements, CloseTab, Find, ForgetHabits, ForgetRecent, GetModel, Hide,
-    KeyboardShortcuts, MatchSystem, NextTab, OpenSettings, PreviousTab, Quit, UseDark, UseLight,
+    KeyboardShortcuts, MatchSystem, NewChat, NextTab, OpenSettings, PreviousTab, Quit, UseDark,
+    UseLight,
 };
 
 /// What the search box is called where it can be opened from.
-const SEARCH: &str = "Search apps, settings and commands";
+const SEARCH: &str = "Search apps, chats, settings and commands";
+
+/// The link to an empty chat.
+const NEW_CHAT: &str = "isonomic://chat/new";
+
+/// The link that opens a session of `app`; none for an app without such
+/// links.
+pub fn session_link(app: &str, session: &str) -> Option<String> {
+    use isonomic_app::App as _;
+    (app == isonomic_chat::Chat::manifest().id).then(|| format!("isonomic://chat/s/{session}"))
+}
 
 /// The window's keys: Quit, Hide, Settings (Cmd-, on the Mac, Ctrl-,
 /// elsewhere), the open tabs' and the search box's.
@@ -62,6 +73,14 @@ pub fn on_shell_keys(
     serve::<CloseTab>(window, shell, |s, w, cx| s.close_shown_tab(w, cx), cx);
     serve::<OpenSettings>(window, shell, |s, w, cx| s.show_settings(w, cx), cx);
     serve::<Find>(window, shell, |s, w, cx| s.toggle_finder(w, cx), cx);
+    serve::<NewChat>(
+        window,
+        shell,
+        |s, w, cx| {
+            s.go_to_link(NEW_CHAT, w, cx);
+        },
+        cx,
+    );
     serve::<KeyboardShortcuts>(
         window,
         shell,
@@ -147,6 +166,10 @@ pub fn commands() -> Vec<Command> {
                 ),
             ),
         ),
+        Command {
+            suggested: true,
+            ..plain("New chat", "chat", &["ask", "prompt"], Box::new(NewChat))
+        },
         in_settings(
             true,
             plain(
@@ -215,6 +238,17 @@ pub fn commands() -> Vec<Command> {
             plain("Quit Isonomic", "power", &["exit"], Box::new(Quit)),
         ),
     ]
+}
+
+/// List them in the search box of `shell`, once its apps are on the rail:
+/// a new chat needs Chat.
+pub fn offer(shell: &mut shell::Shell) {
+    use isonomic_app::App as _;
+    let mut commands = commands();
+    if shell.app(&isonomic_chat::Chat::manifest().id).is_none() {
+        commands.retain(|command| !command.action.partial_eq(&NewChat));
+    }
+    shell.offer_commands(commands);
 }
 
 /// The app menu: these commands, by their names in the table.
