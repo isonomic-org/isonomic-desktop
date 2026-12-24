@@ -30,7 +30,7 @@ use crate::folders::{self, Folders};
 use crate::lifecycle::{ASK_AGAIN, ASK_AGAIN_MOST};
 use crate::user_input::UserInput;
 pub(crate) use lineup::Placeholder;
-pub use lineup::{lineup, Entry, Place, LINEUP};
+pub use lineup::{lineup, place_of, Entry, Place, LINEUP};
 use links::keep_link;
 pub use links::{link_label, link_segment, link_target, LINK_MAX, PENDING_LINKS_MAX};
 use tokio::sync::watch;

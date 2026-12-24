@@ -161,7 +161,7 @@ stories:
   steps:
   - open: settings/connectors/connected
   - expect: {present: settings.connectors.connected.empty}
-  - expect: {text: {target: settings.connectors.connected.empty, contains: [Nothing connected yet, Connect a service from the catalog.]}}
+  - expect: {text: {target: settings.connectors.connected.empty, contains: [Nothing connected yet, Connect a tool and your apps can use it when you ask.]}}
   backend:
   - engine_calls: reads
   - store_writes: 0

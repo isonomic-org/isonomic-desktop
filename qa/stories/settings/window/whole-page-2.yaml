@@ -228,15 +228,15 @@ stories:
   - key: cmd-a
   - type: Update apps automatically
   - wait: {until: idle}
-  - expect: {present: {role: TreeItem, name: Apps}}
+  - expect: {present: {role: TreeItem, name: Installed apps}}
   - key: cmd-a
   - type: Open files with
   - wait: {until: idle}
-  - expect: {present: {role: TreeItem, name: Apps}}
+  - expect: {present: {role: TreeItem, name: Installed apps}}
   - key: cmd-a
   - type: Remove an app
   - wait: {until: idle}
-  - expect: {present: {role: TreeItem, name: Apps}}
+  - expect: {present: {role: TreeItem, name: Installed apps}}
   - key: cmd-a
   - type: Clear all remembered approvals
   - wait: {until: idle}

@@ -28,6 +28,7 @@ use isonomic_testkit::TestEngine;
 use shell::apps::{AppHost, AppState};
 use shell::folders::Folders;
 use shell::logs::LogSource;
+use shell::state::ReportState as _;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::component::WindowExt as _;
@@ -138,6 +139,7 @@ fn open(cx: &mut TestAppContext, host: AppHost) -> (AnyWindowHandle, Entity<Shel
         ui::open_window(options, cx, |_, cx| {
             cx.new(|cx| {
                 let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                shell.offer_settings(Arc::new(MemorySettings::default()), cx);
                 shell.mount(register::<FilesApp>(), host.clone(), cx);
                 shell.mount(register::<Hello>(), host, cx);
                 shell
@@ -401,4 +403,56 @@ fn the_bar_opens_while_the_first_list_is_still_coming(cx: &mut TestAppContext) {
 
     wait_until(cx, &folders, |f| !f.is_busy() && f.count() == Some(0));
     assert!(!shown(cx, window, "folders-bar-reading"));
+}
+
+#[ui::test]
+fn a_folder_linked_in_settings_shows_in_the_bar(cx: &mut TestAppContext) {
+    let engine = engine();
+    let (window, shell) = open(cx, engine.host.clone());
+    let folders = opened(cx, window, &shell);
+    cx.update_window(window, |_, window, cx| {
+        shell.update(cx, |shell, cx| shell.show_settings(window, cx))
+    })
+    .unwrap();
+    // As the app's page there links one.
+    let design = engine.engine.permissions().scratch_root().join("Design");
+    let client = engine.engine.client_on(engine._runtime.handle());
+    let grant = shell::folders::link_grant(FILES_APP, &design);
+    let linked = engine
+        ._runtime
+        .block_on(async { client.permissions().grant(grant).await });
+    linked.expect("linked");
+    assert_eq!(folders.read_with(cx, |f, _| f.count()), Some(0));
+
+    click(cx, window, &format!("rail-{FILES_APP}"));
+    wait_until(cx, &folders, |f| !f.is_busy() && f.count() == Some(1));
+}
+
+#[ui::test]
+fn the_app_s_settings_page_is_found_and_opened_by_search(cx: &mut TestAppContext) {
+    let engine = engine();
+    let (window, shell) = open(cx, engine.host.clone());
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        shell.update(cx, |shell, cx| shell.open_finder(window, cx));
+        window.render_frame(cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.simulate_keystrokes(window, "f o l d e r s space c h e c k space s");
+    cx.run_until_parked();
+    let listed = shell.read_with(cx, |shell, cx| shell.finder().unwrap().read(cx).listed());
+    let titles: Vec<String> = listed.into_iter().flat_map(|(_, titles)| titles).collect();
+    assert_eq!(titles[0], "Folders check settings");
+    // Hello can be given nothing, so it has no page.
+    assert!(!titles.iter().any(|title| title == "Hello settings"));
+    cx.simulate_keystrokes(window, "enter");
+    cx.run_until_parked();
+    let route = cx
+        .update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            Shell::report_state(&shell, window, cx).route
+        })
+        .unwrap();
+    assert_eq!(route, format!("settings/app/{FILES_APP}"));
 }

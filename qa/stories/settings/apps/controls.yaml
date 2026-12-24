@@ -8,7 +8,7 @@ stories:
   covers: {settings.apps: [light]}
   steps:
   - open: settings/general
-  - act: {click: {role: TreeItem, name: Apps}}
+  - act: {click: {role: TreeItem, name: Installed apps}}
   - wait: {until: idle}
   - expect: {present: settings.apps}
   - expect: {text: {target: settings.apps, contains: [Installed, Updates, Open files with, Store]}}
@@ -35,27 +35,27 @@ stories:
   - act: {hover: settings.apps.com-isonomic-chat}
   - act: {click: settings.apps.com-isonomic-chat}
   - wait: {until: idle}
-  - expect: {route: settings/apps/app}
+  - expect: {route: settings/app/com.isonomic.chat}
   - open: settings/apps
   - act: {focus: settings.apps.com-isonomic-chat}
   - wait: {until: focused, target: settings.apps.com-isonomic-chat}
   - key: enter
   - wait: {until: idle}
-  - expect: {route: settings/apps/app}
+  - expect: {route: settings/app/com.isonomic.chat}
   - open: settings/apps
   - act: {focus: settings.apps.com-isonomic-chat}
   - wait: {until: focused, target: settings.apps.com-isonomic-chat}
   - key: space
   - wait: {until: idle}
-  - expect: {route: settings/apps/app}
-- id: apps.chat@opens-sub-page
-  title: 'Apps: settings.apps.chat in state "opens-sub-page"'
-  covers: {'settings.apps.{app}': [opens-sub-page]}
+  - expect: {route: settings/app/com.isonomic.chat}
+- id: apps.chat@opens-app-page
+  title: 'Apps: settings.apps.chat in state "opens-app-page"'
+  covers: {'settings.apps.{app}': [opens-app-page]}
   steps:
   - open: settings/apps
   - act: {click: settings.apps.com-isonomic-chat}
   - wait: {until: idle}
-  - expect: {route: settings/apps/app, present: settings.apps.app.about}
+  - expect: {route: settings/app/com.isonomic.chat, present: settings.app.com-isonomic-chat.folders}
 - id: apps.chat.drag
   title: 'Apps, settings.apps.chat.drag: hover, focus, press by pointer, Enter and Space'
   covers: {'settings.apps.{app}.drag': [rest, hover, pressed, focused, disabled]}
@@ -64,115 +64,6 @@ stories:
   title: 'Apps: settings.apps.chat.drag in state "reordered"'
   covers: {'settings.apps.{app}.drag': [reordered]}
   blocked: 'Not built: the apps cannot be put in another order yet.'
-- id: apps.app.page
-  title: 'Apps, settings.apps.app#page: open; every section is drawn'
-  covers: {settings.apps.app: [light]}
-  steps:
-  - open: {route: settings/apps/app, of: com.isonomic.chat}
-  - expect: {route: settings/apps/app, all_named: settings.window}
-  - expect: {text: {target: settings.apps, contains: [Chat, About, Settings and permissions, Storage]}}
-  backend:
-  - engine_calls: reads
-- id: apps.app.loading
-  title: 'Apps, settings.apps.app.loading: read only: check loading, known and unknown wording'
-  covers: {settings.apps.app.loading: [loading, known, unknown]}
-  blocked: 'Not here: an app is opened from the list, so its page always has it.'
-- id: apps.app.about
-  title: 'Apps, settings.apps.app.about: read only: what it says'
-  covers: {settings.apps.app.about: [known]}
-  steps:
-  - open: {route: settings/apps/app, of: com.isonomic.chat}
-  - expect: {present: settings.apps.app.about}
-  - expect: {text: {target: settings.apps.app.about, contains: [Version, 1.0.0, Isonomic]}}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
-- id: apps.app.open-settings
-  title: 'Apps, settings.apps.app.open-settings: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.apps.app.open-settings: [hover, pressed, disabled]}
-  tags: [not-available]
-  steps:
-  - open: {route: settings/apps/app, of: com.isonomic.chat}
-  - expect: {present: settings.apps.app.open-settings, disabled: settings.apps.app.open-settings, text: {target: settings.apps.app.open-settings, contains: Not available yet}}
-  - act: {hover: settings.apps.app.open-settings}
-  - pass: 1
-  - expect: {present: settings.apps.app.open-settings.why, changed: {target: settings.apps, state: text}}
-  - act: {click: settings.apps.app.open-settings}
-  - wait: {until: idle}
-  - expect: {alive: true}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
-- id: apps.app.open-settings@not-available
-  title: 'Apps: settings.apps.app.open-settings in state "not-available"'
-  covers: {settings.apps.app.open-settings: [not-available]}
-  tags: [not-available]
-  steps:
-  - open: {route: settings/apps/app, of: com.isonomic.chat}
-  - expect: {present: settings.apps.app.open-settings, disabled: settings.apps.app.open-settings, text: {target: settings.apps.app.open-settings, contains: Not available yet}}
-  - act: {click: settings.apps.app.open-settings}
-  - wait: {until: idle}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
-- id: apps.app.permissions
-  title: 'Apps, settings.apps.app.permissions: what it does on hover, press, Enter and Space'
-  covers: {settings.apps.app.permissions: [rest, hover, pressed, focused]}
-  steps:
-  - open: {route: settings/apps/app, of: com.isonomic.chat}
-  - expect: {role: {target: settings.apps.app.permissions, is: Button}, named: settings.apps.app.permissions, enabled: settings.apps.app.permissions}
-  - act: {hover: settings.apps.app.permissions}
-  - act: {click: settings.apps.app.permissions}
-  - wait: {until: idle}
-  - expect: {route: settings/privacy/app}
-  - open: {route: settings/apps/app, of: com.isonomic.chat}
-  - act: {focus: settings.apps.app.permissions}
-  - wait: {until: focused, target: settings.apps.app.permissions}
-  - key: enter
-  - wait: {until: idle}
-  - expect: {route: settings/privacy/app}
-  - open: {route: settings/apps/app, of: com.isonomic.chat}
-  - act: {focus: settings.apps.app.permissions}
-  - wait: {until: focused, target: settings.apps.app.permissions}
-  - key: space
-  - wait: {until: idle}
-  - expect: {route: settings/privacy/app}
-- id: apps.app.permissions@opens-privacy-app
-  title: 'Apps: settings.apps.app.permissions in state "opens-privacy-app"'
-  covers: {settings.apps.app.permissions: [opens-privacy-app]}
-  steps:
-  - open: {route: settings/apps/app, of: com.isonomic.chat}
-  - act: {click: settings.apps.app.permissions}
-  - wait: {until: idle}
-  - expect: {route: settings/privacy/app}
-- id: apps.app.storage
-  title: 'Apps, settings.apps.app.storage: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.apps.app.storage: [disabled]}
-  tags: [not-available]
-  steps:
-  - open: {route: settings/apps/app, of: com.isonomic.chat}
-  - expect: {present: settings.apps.app.storage, disabled: settings.apps.app.storage, text: {target: settings.apps.app.storage, contains: Not available yet}}
-  - act: {hover: settings.apps.app.storage}
-  - pass: 1
-  - expect: {present: settings.apps.app.storage.why, changed: {target: settings.apps, state: text}}
-  - act: {click: settings.apps.app.storage}
-  - wait: {until: idle}
-  - expect: {alive: true}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
-- id: apps.app.storage@not-available
-  title: 'Apps: settings.apps.app.storage in state "not-available"'
-  covers: {settings.apps.app.storage: [not-available]}
-  tags: [not-available]
-  steps:
-  - open: {route: settings/apps/app, of: com.isonomic.chat}
-  - expect: {present: settings.apps.app.storage, disabled: settings.apps.app.storage, text: {target: settings.apps.app.storage, contains: Not available yet}}
-  - act: {click: settings.apps.app.storage}
-  - wait: {until: idle}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
 - id: apps.update-automatically
   title: 'Apps, settings.apps.update-automatically: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.apps.update-automatically: [drawn]}

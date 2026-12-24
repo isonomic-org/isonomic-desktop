@@ -8,8 +8,9 @@ use find::{Candidate, ItemKey};
 use ui::{App, SharedString};
 
 use super::open::Target;
-use crate::settings::nav;
+use crate::settings::app_pages::{self, InstalledApp};
 use crate::settings::pages::slug;
+use crate::settings::{nav, APPS};
 use crate::Shell;
 
 /// What sort of thing an [`Item`] is.
@@ -91,6 +92,10 @@ fn page_key(page: &str) -> ItemKey {
 
 /// What is opened with `key`: the page, for a section of one.
 pub(super) fn whole(key: ItemKey) -> ItemKey {
+    // The slash in the key of an app's page is not a section's.
+    if app_pages::app_of(&key.id).is_some() {
+        return key;
+    }
     match key.id.split_once('/') {
         Some((page, _)) if key.source == SETTING => page_key(page),
         _ => key,
@@ -99,10 +104,13 @@ pub(super) fn whole(key: ItemKey) -> ItemKey {
 
 /// Everything there is to find now: the apps in rail order, Settings where
 /// it is offered, then the window's commands.
-pub(super) fn all(shell: &Shell) -> Vec<Item> {
+pub(super) fn all(shell: &Shell, cx: &App) -> Vec<Item> {
     let mut all = apps(shell);
     if shell.settings.offered() {
         all.extend(settings());
+        if let Some(list) = shell.settings.apps() {
+            all.extend(list.read(cx).paged().map(app_settings));
+        }
     }
     all.extend(commands(shell));
     all
@@ -111,7 +119,7 @@ pub(super) fn all(shell: &Shell) -> Vec<Item> {
 /// What is on screen behind the box.
 pub(crate) fn on_screen(shell: &Shell, cx: &App) -> ItemKey {
     match shell.settings() {
-        Some(settings) => page_key(settings.read(cx).page(cx)),
+        Some(settings) => page_key(&settings.read(cx).page_key(cx)),
         None => app_key(shell.selected_tab()),
     }
 }
@@ -150,7 +158,7 @@ fn settings() -> Vec<Item> {
             note: note.into(),
             keys: None,
             suggested: false,
-            target: Target::Page(page.key, tab),
+            target: Target::Page(page.key.into(), tab),
         };
         let words = WORDS.iter().find(|(key, _)| *key == page.key);
         let words = words.map_or(&[][..], |(_, words)| words);
@@ -169,6 +177,20 @@ fn settings() -> Vec<Item> {
         }
     }
     found
+}
+
+/// The page of `app`, by the app's name.
+fn app_settings(app: &InstalledApp) -> Item {
+    let title = format!("{} settings", app.name);
+    Item {
+        candidate: item(SETTING, app.key(), title, &["folders", "web access"]),
+        kind: Kind::Setting,
+        icon: app.icon.clone().into(),
+        note: APPS.into(),
+        keys: None,
+        suggested: false,
+        target: Target::Page(app.key().into(), None),
+    }
 }
 
 fn commands(shell: &Shell) -> Vec<Item> {

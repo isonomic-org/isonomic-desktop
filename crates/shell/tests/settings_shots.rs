@@ -3,7 +3,8 @@
 
 //! Pictures of Settings, one for each page and each tab of a page, in the
 //! light and the dark theme, 1480 points wide and from the top, to set
-//! beside the design. `ISONOMIC_SETTINGS_SHOTS` names the folder they go in and
+//! beside the design; and the page of each of two apps, also in the smallest
+//! window. `ISONOMIC_SETTINGS_SHOTS` names the folder they go in and
 //! `ISONOMIC_SETTINGS_SHOTS_ONLY` keeps the pages whose key holds its text; without
 //! a folder, or without a headless renderer, nothing is taken.
 
@@ -14,6 +15,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use isonomic_app::MemorySettings;
+use shell::settings::app_pages::{key, InstalledApp};
+use shell::settings::engine::SettingsEngine;
 use shell::settings::{nav, Settings};
 use ui::component::theme::{Theme, ThemeMode};
 use ui::test::TestWindowExt as _;
@@ -21,6 +24,25 @@ use ui::{
     px, size, AnyWindowHandle, AppContext as _, Bounds, Entity, HeadlessAppContext, Point,
     WindowBounds, WindowOptions,
 };
+
+#[path = "support/settings_fake.rs"]
+#[allow(dead_code, reason = "shared with the other Settings tests")]
+mod fake;
+
+/// The app the settings under test have, and an invented one.
+fn apps() -> Vec<InstalledApp> {
+    let app = |id: &str, name: &str, icon: &str, kits: &[&str]| InstalledApp {
+        id: id.into(),
+        name: name.into(),
+        version: "1.0.0".into(),
+        icon: icon.into(),
+        kits: kits.iter().map(|kit| (*kit).into()).collect(),
+    };
+    vec![
+        app(fake::APP, "Chat", "chat", &["files", "web"]),
+        app("com.example.notes", "Notes", "notebook", &["files"]),
+    ]
+}
 
 struct Shots {
     cx: HeadlessAppContext,
@@ -67,6 +89,50 @@ impl Shots {
             folder,
             taken: 0,
         })
+    }
+
+    /// Each app's page, wide and in the smallest window, in both themes.
+    fn app_pages(&mut self, wanted: &dyn Fn(&str) -> bool) {
+        let (_kept, live) = fake::connected();
+        let engine: Arc<dyn SettingsEngine> = Arc::new(fake::Fake {
+            live,
+            lists: fake::Lists::Filled,
+        });
+        for (width, height) in [(1480., 968.), (720., 600.)] {
+            let options = WindowOptions {
+                focus: false,
+                show: false,
+                window_bounds: Some(WindowBounds::Windowed(Bounds {
+                    origin: Point::default(),
+                    size: size(px(width), px(height)),
+                })),
+                ..Default::default()
+            };
+            let engine = Arc::clone(&engine);
+            let opened = self.cx.update(|cx| {
+                ui::open_window(options, cx, |_, cx| {
+                    cx.new(|cx| {
+                        let store = Arc::new(MemorySettings::default());
+                        let mut view = Settings::new(store, Some(engine), cx);
+                        view.set_apps(apps(), cx);
+                        view
+                    })
+                })
+            });
+            let (window, view) = opened.expect("a window opens");
+            (self.window, self.view) = (window, view.clone());
+            for (mode, theme) in [(ThemeMode::Light, "light"), (ThemeMode::Dark, "dark")] {
+                self.cx.update(|cx| Theme::change(mode, None, cx));
+                let pages = [key(fake::APP), key("com.example.notes"), "privacy".into()];
+                for page in pages.iter().filter(|page| wanted(page)) {
+                    let opened = self
+                        .cx
+                        .update(|cx| view.update(cx, |view, cx| view.open(page, cx)));
+                    assert!(opened, "{page}");
+                    self.shot(&format!("{}-{width}-{theme}", page.replace('/', "-")));
+                }
+            }
+        }
     }
 
     fn shot(&mut self, name: &str) {
@@ -129,5 +195,6 @@ fn main() {
             }
         }
     }
+    shots.app_pages(&wanted);
     eprintln!("{} pictures", shots.taken);
 }

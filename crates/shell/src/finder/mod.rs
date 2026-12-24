@@ -204,7 +204,7 @@ impl Shell {
         if !self.can_search() || window.has_active_dialog(cx) {
             return;
         }
-        let items = sources::all(self);
+        let items = sources::all(self, cx);
         // However it came on screen: a page of Settings can be opened there.
         let here = on_screen(self, cx);
         self.note_opened(here.clone(), cx);

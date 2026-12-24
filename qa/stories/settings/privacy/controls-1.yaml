@@ -11,7 +11,7 @@ stories:
   - act: {click: {role: TreeItem, name: Privacy & permissions}}
   - wait: {until: idle}
   - expect: {present: settings.privacy}
-  - expect: {text: {target: settings.privacy, contains: [Summary, By app, Remembered approvals, Your account, Problem reports, Usage analytics, Activity]}}
+  - expect: {text: {target: settings.privacy, contains: [Summary, What each app can reach, Remembered approvals, Your account, Problem reports, Usage analytics, Activity]}}
   - expect: {all_named: settings.window}
   backend:
   - engine_calls: reads
@@ -56,9 +56,9 @@ stories:
   - act: {click: settings.privacy.summary.only-this-device}
   - wait: {until: idle}
   - expect: {present: settings.models}
-- id: privacy.by-app
-  title: 'Privacy & permissions, settings.privacy.by-app: what it lists'
-  covers: {settings.privacy.by-app: [many]}
+- id: privacy.what-each-app-can-reach
+  title: 'Privacy & permissions, settings.privacy.what-each-app-can-reach: what it lists'
+  covers: {settings.privacy.what-each-app-can-reach: [many]}
   steps:
   - open: settings/privacy
   - expect: {present: settings.privacy}
@@ -75,27 +75,27 @@ stories:
   - act: {hover: settings.privacy.app.com-isonomic-chat}
   - act: {click: settings.privacy.app.com-isonomic-chat}
   - wait: {until: idle}
-  - expect: {route: settings/privacy/app}
+  - expect: {route: settings/app/com.isonomic.chat}
   - open: settings/privacy
   - act: {focus: settings.privacy.app.com-isonomic-chat}
   - wait: {until: focused, target: settings.privacy.app.com-isonomic-chat}
   - key: enter
   - wait: {until: idle}
-  - expect: {route: settings/privacy/app}
+  - expect: {route: settings/app/com.isonomic.chat}
   - open: settings/privacy
   - act: {focus: settings.privacy.app.com-isonomic-chat}
   - wait: {until: focused, target: settings.privacy.app.com-isonomic-chat}
   - key: space
   - wait: {until: idle}
-  - expect: {route: settings/privacy/app}
-- id: privacy.app.chat@opens-sub-page
-  title: 'Privacy & permissions: settings.privacy.app.com-isonomic-chat in state "opens-sub-page"'
-  covers: {'settings.privacy.app.{app}': [opens-sub-page]}
+  - expect: {route: settings/app/com.isonomic.chat}
+- id: privacy.app.chat@opens-app-page
+  title: 'Privacy & permissions: settings.privacy.app.com-isonomic-chat in state "opens-app-page"'
+  covers: {'settings.privacy.app.{app}': [opens-app-page]}
   steps:
   - open: settings/privacy
   - act: {click: settings.privacy.app.com-isonomic-chat}
   - wait: {until: idle}
-  - expect: {route: settings/privacy/app, present: settings.privacy.app.folders}
+  - expect: {route: settings/app/com.isonomic.chat, present: settings.app.com-isonomic-chat.folders}
 - id: privacy.app.chat@loading
   title: 'Privacy & permissions: settings.privacy.app.com-isonomic-chat in state "loading"'
   covers: {'settings.privacy.app.{app}': [loading]}
@@ -183,7 +183,7 @@ stories:
   - open: settings/privacy
   - act: {click: settings.privacy.clear-approvals}
   - wait: {until: present, target: settings.privacy.clear-approvals-dialog}
-  - expect: {text: {target: {role: Dialog}, contains: ['Clear all remembered approvals?', Every app asks again before it does what you had allowed.]}}
+  - expect: {text: {target: {role: Dialog}, contains: ['Clear all remembered approvals?', Your apps ask again the next time they need something you allowed before.]}}
   - key: escape
   - wait: {until: absent, target: settings.privacy.clear-approvals-dialog}
   - act: {click: settings.privacy.clear-approvals}

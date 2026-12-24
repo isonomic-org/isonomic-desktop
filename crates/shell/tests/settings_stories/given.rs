@@ -9,7 +9,8 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use serde_json::Value;
-use shell::settings::data_privacy::{InstalledApp, Shortcut};
+use shell::settings::app_pages::InstalledApp;
+use shell::settings::data_privacy::Shortcut;
 use shell::settings::pages::about::AboutInputs;
 use shell::updates::{UpdateStage, UpdateStatus};
 
@@ -48,6 +49,7 @@ impl World {
             id: text(&app["id"]),
             name: text(&app["name"]),
             version: text(&app["version"]),
+            icon: "chat".into(),
             kits: strings(&app["kits"]),
         })
         .collect()

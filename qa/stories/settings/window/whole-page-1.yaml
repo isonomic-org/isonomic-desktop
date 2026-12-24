@@ -82,9 +82,9 @@ stories:
   - wait: {until: present, target: settings.dictionary}
   - expect: {selected: {role: TreeItem, name: Dictionary}}
   - expect: {text: {target: settings.dictionary, contains: Dictionary}}
-  - act: {click: {role: TreeItem, name: Apps}}
+  - act: {click: {role: TreeItem, name: Installed apps}}
   - wait: {until: present, target: settings.apps}
-  - expect: {selected: {role: TreeItem, name: Apps}}
+  - expect: {selected: {role: TreeItem, name: Installed apps}}
   - expect: {text: {target: settings.apps, contains: Apps}}
   - act: {click: {role: TreeItem, name: Privacy & permissions}}
   - wait: {until: present, target: settings.privacy}

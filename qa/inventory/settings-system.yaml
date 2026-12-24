@@ -1,8 +1,8 @@
 # Copyright 2026 Anud Inc.
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Settings, version 1, continued: Privacy & permissions, Apps, Engine,
-# Advanced and About. The rules are in settings.yaml; the checks read
+# Settings, version 1, continued: Privacy & permissions, Installed
+# apps, the page of each app, Engine, Advanced and About. The rules are in settings.yaml; the checks read
 # every file as one.
 
 screens:
@@ -11,12 +11,12 @@ screens:
     status: built
     engine: true
     rows: own
-    sections: [summary, by-app, remembered-approvals, your-account, screen-and-sound, problem-reports, usage-analytics, activity]
+    sections: [summary, what-each-app-can-reach, remembered-approvals, your-account, screen-and-sound, problem-reports, usage-analytics, activity]
     controls:
       - {id: summary, kind: banner, status: built}
       - {id: summary.only-this-device, kind: pressable, status: built, states: [opens-models]}
-      - {id: by-app, kind: list, status: built, states: [empty]}
-      - {id: "app.{app}", kind: pressable, status: built, states: [opens-sub-page, loading]}
+      - {id: what-each-app-can-reach, kind: list, status: built, states: [empty]}
+      - {id: "app.{app}", kind: pressable, status: built, states: [opens-app-page, loading]}
       - {id: "app.{app}.retry", kind: pressable, status: built, note: "in place of Open when the app could not be read"}
       - {id: clear-approvals, kind: pressable, status: built, states: [busy, failed]}
       - {id: clear-approvals-dialog, kind: dialog}
@@ -32,23 +32,6 @@ screens:
       - {id: analytics-sent, kind: pressable, status: built, states: [opens-sub-page]}
       - {id: open-activity, kind: pressable, status: built, states: [not-available]}
     sub-pages:
-      app:
-        id: settings.privacy.app
-        status: built
-        rows: own
-        controls:
-          - {id: loading, kind: value}
-          - {id: error, kind: banner, status: built, states: [offline, failed]}
-          - {id: error.retry, kind: pressable, status: built}
-          - {id: failed, kind: banner}
-          - {id: folders, kind: list, status: built, states: [empty, unreachable]}
-          - {id: link-folder, kind: pressable, status: built, states: [picker, no-files-kit]}
-          - {id: "folders.{folder}.unlink", kind: pressable, status: built}
-          - {id: web, kind: switch, status: kit, states: [not-asked, on, off, not-named]}
-          - {id: approvals, kind: list, status: built, states: [empty]}
-          - {id: "approvals.{approval}.revoke", kind: pressable}
-          - {id: manifest, kind: list, status: built}
-        later: [other-tool-kits]
       reports:
         id: settings.privacy.reports-kept
         controls:
@@ -73,18 +56,26 @@ screens:
     sections: [installed, updates, open-files-with, store]
     controls:
       - {id: installed, kind: list, status: built, states: [empty]}
-      - {id: "{app}", kind: pressable, status: built, states: [opens-sub-page]}
+      - {id: "{app}", kind: pressable, status: built, states: [opens-app-page], note: "only for an app that has a page"}
       - {id: "{app}.drag", kind: pressable, states: [reordered], note: "hidden while one app is on the rail"}
-    sub-pages:
-      app:
-        id: settings.apps.app
-        controls:
-          - {id: loading, kind: value}
-          - {id: about, kind: value, status: built}
-          - {id: open-settings, kind: pressable, status: built, states: [not-available]}
-          - {id: permissions, kind: pressable, status: built, states: [opens-privacy-app]}
-          - {id: storage, kind: value, status: built, states: [not-available]}
     later: [update-automatically, updates-available, open-files-with, app-catalog, remove-app]
+
+  # One page for each app there is, under Apps; no app is named.
+  app:
+    id: "settings.app.{app}"
+    status: built
+    rows: own
+    controls:
+      - {id: loading, kind: value}
+      - {id: error, kind: banner, status: built, states: [offline, failed]}
+      - {id: error.retry, kind: pressable, status: built}
+      - {id: failed, kind: banner}
+      - {id: folders, kind: list, status: built, states: [empty, unreachable], note: "only for an app that names the files kit"}
+      - {id: link-folder, kind: pressable, status: built, states: [picker]}
+      - {id: "folders.{folder}.unlink", kind: pressable, status: built}
+      - {id: web, kind: switch, status: kit, states: [not-asked, on, off], note: "only for an app that names the web kit"}
+      - {id: approvals, kind: list, status: built, states: [empty]}
+      - {id: "approvals.{approval}.revoke", kind: pressable}
 
   engine:
     id: settings.engine
