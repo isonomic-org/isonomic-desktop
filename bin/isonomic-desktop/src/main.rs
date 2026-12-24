@@ -29,7 +29,7 @@ use engine_link::settings::FileSettings;
 use engine_link::{EngineLink, LinkConfig};
 use futures::StreamExt as _;
 use isonomic_app::SettingsStore;
-use parts::{app_crates, first_party, notices, report_sender, AtLogin, CapsuleSettings};
+use parts::{app_crates, first_party, notices, report_sender, AtLogin, CapsuleSettings, Starts};
 use setup::FirstRunSetup;
 use shell::apps::{lineup, AppHost, LINEUP};
 use shell::finder::SettingsSearch;
@@ -161,6 +161,9 @@ fn main() {
         #[cfg(all(unix, feature = "test-sign-in"))]
         test_version::serve(&size_root, cx);
         let client = link.client().clone();
+
+        // Also when the system ends the app: the Dock's Quit, logging out.
+        lifecycle::stop_engine_at_exit(client.clone(), Arc::new(Starts(link)), cx);
 
         commands::bind_keys(cx);
         let quit_client = client.clone();

@@ -21,6 +21,7 @@ pub mod older;
 pub mod problems;
 pub mod settings;
 pub mod setup;
+pub mod starts;
 #[cfg(all(unix, feature = "test-sign-in"))]
 pub mod test_version;
 
@@ -35,6 +36,7 @@ use isonomic_client::{Client, Connector, Options};
 use isonomic_proto::locate;
 use older::Older;
 use problems::Problems;
+use starts::Starts;
 
 /// Path of the engine binary, when it is not next to the window binary.
 pub const ENV_ENGINE_BIN: &str = "ISONOMIC_ENGINE_BIN";
@@ -46,6 +48,10 @@ pub const RELAUNCH_AFTER: Duration = Duration::from_secs(10);
 /// Starts the engine. The real one spawns the binary; tests script it.
 pub trait Launcher: Send + Sync + 'static {
     fn launch(&self) -> io::Result<()>;
+
+    /// Tell the engine it started, if one still runs, to stop in order.
+    /// For an engine that can't be asked over its socket yet.
+    fn stop(&self) {}
 }
 
 impl<F: Fn() -> io::Result<()> + Send + Sync + 'static> Launcher for F {
@@ -65,6 +71,8 @@ pub struct EngineBinary {
     pub log: Option<PathBuf>,
     /// Told when the engine can't start or exits with a failure.
     pub problems: Problems,
+    /// The process started last, for as long as it runs.
+    pub running: Arc<Mutex<Option<u32>>>,
 }
 
 impl Launcher for EngineBinary {
@@ -96,17 +104,36 @@ impl Launcher for EngineBinary {
             self.problems
                 .report(problems::not_started(&self.path, error));
         })?;
+        let id = child.id();
+        *self.running.lock().expect("engine process lock") = Some(id);
         // Reap it if it exits while the window is still alive, and say why
         // when it failed.
         let (problems, log) = (self.problems.clone(), self.log.clone());
+        let running = Arc::clone(&self.running);
         std::thread::spawn(move || {
-            if let Ok(status) = child.wait() {
+            let ended = child.wait();
+            let mut running = running.lock().expect("engine process lock");
+            if *running == Some(id) {
+                *running = None;
+            }
+            drop(running);
+            if let Ok(status) = ended {
                 if !status.success() {
                     problems.report(problems::exited(&status, log.as_deref()));
                 }
             }
         });
         Ok(())
+    }
+
+    /// The engine takes the signal as a request to stop in order, also
+    /// while it is still starting.
+    fn stop(&self) {
+        #[cfg(unix)]
+        if let Some(id) = *self.running.lock().expect("engine process lock") {
+            // SAFETY: kill only sends a signal, to a child of this process.
+            unsafe { libc::kill(id as libc::pid_t, libc::SIGTERM) };
+        }
     }
 }
 
@@ -123,6 +150,13 @@ impl Launcher for AgentFirst {
             Ok(true) => Ok(()),
             _ => self.binary.launch(),
         }
+    }
+
+    fn stop(&self) {
+        if let Err(error) = self.agent.stop() {
+            eprintln!("[isonomic-desktop] the engine's login agent: {error}");
+        }
+        self.binary.stop();
     }
 }
 
@@ -359,6 +393,8 @@ pub fn translocated(exe: &std::path::Path) -> bool {
 pub struct EngineLink {
     client: Client,
     problems: Problems,
+    /// `None` when the link never starts an engine.
+    starts: Option<Arc<Starts>>,
     runtime: Option<tokio::runtime::Runtime>,
 }
 
@@ -378,6 +414,7 @@ impl EngineLink {
         let problems = Problems::default();
         let mut connector = config.engine_connector();
         let apps = config.apps_connector();
+        let mut starts = None;
         if let Some(path) = config.engine {
             let binary = EngineBinary {
                 path,
@@ -386,11 +423,14 @@ impl EngineLink {
                 // standard error.
                 log: Some(config.root.join("logs").join("engine.stderr")),
                 problems: problems.clone(),
+                running: Arc::default(),
             };
             let launcher: Arc<dyn Launcher> = match agent {
                 Some(agent) => Arc::new(AgentFirst { agent, binary }),
                 None => Arc::new(binary),
             };
+            let launcher = Arc::new(Starts::new(launcher));
+            starts = Some(Arc::clone(&launcher));
             connector = launching_connector(
                 connector,
                 Some(apps),
@@ -401,6 +441,7 @@ impl EngineLink {
         }
         let mut link = Self::with_connector(connector, Options::new(config.client_name))?;
         link.problems = problems;
+        link.starts = starts;
         Ok(link)
     }
 
@@ -415,12 +456,31 @@ impl EngineLink {
         Ok(Self {
             client,
             problems: Problems::default(),
+            starts: None,
             runtime: Some(runtime),
         })
     }
 
     pub fn client(&self) -> &Client {
         &self.client
+    }
+
+    /// Start no engine from now on: the window is quitting. Without this
+    /// the engine that is asked to stop is taken for a missing one, and
+    /// another is started.
+    pub fn start_no_more(&self) {
+        if let Some(starts) = &self.starts {
+            starts.no_more();
+        }
+    }
+
+    /// Start no engine from now on, and tell the one this link started to
+    /// stop, for a quit that comes before it answers. Blocks: call it off
+    /// the foreground thread.
+    pub fn stop_started(&self) {
+        if let Some(starts) = &self.starts {
+            starts.stop_started();
+        }
     }
 
     /// Why the engine can't be reached, in plain words; `None` once

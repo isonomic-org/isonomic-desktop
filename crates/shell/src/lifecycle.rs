@@ -9,8 +9,13 @@
 //! - Quit asks the engine to stop every service in order, waits until it
 //!   has and until the last changes to settings are saved
 //!   ([`before_quit`]), then ends the window process.
+//! - The system's own quit (the Dock's Quit, logging out, shutting down)
+//!   ends the window process within moments: the engine is asked to stop
+//!   on the way out, and stops on its own ([`stop_engine_at_exit`]).
 
+use std::future::Future;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 use futures::future::{join, select, Either};
@@ -101,6 +106,61 @@ pub fn show(cx: &mut App) {
     }
 }
 
+/// The engines the window's link starts, as a quit needs them.
+pub trait EngineStarts: Send + Sync + 'static {
+    /// Start no engine from now on. Returns at once.
+    fn no_more(&self);
+    /// Tell an engine that was started and can't be asked over its
+    /// connection to stop. Blocks: called off the foreground thread.
+    fn stop_started(&self);
+}
+
+struct Starts(Arc<dyn EngineStarts>);
+
+impl Global for Starts {}
+
+/// Make every end of the window end the engine too: however the app is
+/// made to quit, the engine is asked to stop before the process goes, and
+/// no other is started behind it. The framework leaves a fifth of a second
+/// for this, enough to ask and not to wait: the engine is its own process
+/// and stops in order after the window.
+pub fn stop_engine_at_exit(client: Client, starts: Arc<dyn EngineStarts>, cx: &mut App) {
+    cx.set_global(Starts(starts));
+    cx.on_app_quit(move |cx| {
+        start_no_more(cx);
+        let stopping = ask_to_stop(client.clone(), cx);
+        async move {
+            stopping.await;
+        }
+    })
+    .detach();
+}
+
+/// The window is quitting: its link starts no engine from now on.
+fn start_no_more(cx: &App) {
+    if let Some(starts) = cx.try_global::<Starts>() {
+        starts.0.no_more();
+    }
+}
+
+/// Ask the engine to stop: over the connection, or, where there is none
+/// (it is still starting), as the link that started it can. Whether it
+/// was asked over the connection, which it then drops.
+fn ask_to_stop(client: Client, cx: &App) -> impl Future<Output = bool> + 'static {
+    let starts = cx.try_global::<Starts>().map(|it| Arc::clone(&it.0));
+    let background = cx.background_executor().clone();
+    async move {
+        let connected = client.live().borrow().connected;
+        if connected && client.shutdown().await.is_ok() {
+            return true;
+        }
+        if let Some(starts) = starts {
+            background.spawn(async move { starts.stop_started() }).await;
+        }
+        false
+    }
+}
+
 /// Starts what a quit waits for besides the engine.
 type Wait = Rc<dyn Fn(&mut App) -> Task<()>>;
 
@@ -129,6 +189,7 @@ fn before_quitting(cx: &mut App) -> Task<()> {
 /// Stop the engine in order, then quit. Returns at once; the work runs on
 /// GPUI's foreground executor and never blocks it.
 pub fn quit(client: Client, cx: &mut App) {
+    start_no_more(cx);
     let saved = before_quitting(cx);
     cx.spawn(async move |cx: &mut AsyncApp| {
         join(stop_engine(&client, cx), saved).await;
@@ -165,9 +226,11 @@ async fn stop_for_relaunch(client: &Client, cx: &mut AsyncApp) {
         let timer = cx.background_executor().timer(QUIT_WAIT);
         let came = Box::pin(live.wait_for(|view| view.connected));
         if let Either::Right(_) | Either::Left((Err(_), _)) = select(came, timer).await {
+            cx.update(|cx| start_no_more(cx));
             return;
         }
     }
+    cx.update(|cx| start_no_more(cx));
     while live.borrow().connected {
         // One wait covers the request and the stop: an engine that
         // never answers is asked again like one that never stops.
@@ -203,10 +266,12 @@ async fn logged(text: String, cx: &mut AsyncApp) {
 }
 
 /// Ask the engine to shut down and wait until it has dropped the
-/// connection, or `QUIT_WAIT` passes. Nothing to do if it is not connected.
+/// connection, or `QUIT_WAIT` passes. One that is not connected is not
+/// waited for.
 async fn stop_engine(client: &Client, cx: &mut AsyncApp) {
     let mut live = client.live();
-    if !live.borrow().connected || client.shutdown().await.is_err() {
+    let asked = cx.update(|cx| ask_to_stop(client.clone(), cx));
+    if !asked.await {
         return;
     }
     let timer = cx.background_executor().timer(QUIT_WAIT);
