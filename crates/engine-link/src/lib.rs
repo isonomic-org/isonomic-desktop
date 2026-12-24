@@ -147,6 +147,7 @@ pub fn launching_connector(
     let started = Arc::new(AtomicBool::new(false));
     Arc::new(move || {
         let attempt = inner();
+        let inner = Arc::clone(&inner);
         let launcher = Arc::clone(&launcher);
         let last_launch = Arc::clone(&last_launch);
         let started = Arc::clone(&started);
@@ -154,7 +155,14 @@ pub fn launching_connector(
         let problems = problems.clone();
         let apps = apps.clone();
         Box::pin(async move {
-            let result = attempt.await;
+            let mut result = attempt.await;
+            // An engine opens the apps' socket just before the window's, and
+            // is not an older one for being seen in between.
+            if let (Err(_), Some(apps)) = (&result, &apps) {
+                if apps().await.is_ok() {
+                    result = inner().await;
+                }
+            }
             if result.is_ok() {
                 started.store(false, Ordering::SeqCst);
                 *silent.lock().expect("silent lock") = None;

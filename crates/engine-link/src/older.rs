@@ -6,8 +6,8 @@
 //! The window has a socket of its own, and an engine from before it listens
 //! only on the one for apps. While such an engine runs, a new one can't
 //! start, so it is asked to stop, in order, as Quit asks it to. An engine
-//! of today refuses that on the apps' socket, so one that is only starting
-//! is left alone.
+//! of today may do that on the apps' socket too, so the window tries its own
+//! socket once more before it asks here.
 
 use std::time::Duration;
 
@@ -47,8 +47,8 @@ pub enum Older {
     Silent,
 }
 
-/// What answers on `apps`, asked to do nothing. An engine of today tells
-/// nobody there how it is.
+/// What answers on `apps`, asked to do nothing. An engine that refuses to
+/// say there how it is, is not an older one.
 pub async fn look(apps: &Connector) -> Older {
     if apps().await.is_err() {
         return Older::Absent;

@@ -5,6 +5,7 @@
 //! running, does not start it twice, and finds the socket where the engine
 //! binds it.
 
+use std::io;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
@@ -147,6 +148,43 @@ async fn an_engine_of_today_is_not_stopped_from_the_apps_socket() {
     connected(&link).await;
     assert!(!starting.shutdown_requested());
     assert_eq!(launches.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_engine_seen_between_its_two_sockets_is_not_stopped() {
+    // It takes the window's calls on either socket, and opens the window's
+    // just after the first attempt.
+    let engine = TestEngine::new();
+    let (window, attempts) = (engine.connector(), Arc::new(AtomicU32::new(0)));
+    let opening: Connector = {
+        let attempts = Arc::clone(&attempts);
+        Arc::new(move || {
+            if attempts.fetch_add(1, Ordering::SeqCst) == 0 {
+                return Box::pin(async { Err(io::ErrorKind::NotFound.into()) });
+            }
+            window()
+        })
+    };
+    let launches = Arc::new(AtomicU32::new(0));
+    let launcher = {
+        let launches = Arc::clone(&launches);
+        move || {
+            launches.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+    };
+    let connector = launching_connector(
+        opening,
+        Some(engine.connector()),
+        Arc::new(launcher),
+        Duration::from_secs(3600),
+        Problems::default(),
+    );
+    let link = EngineLink::with_connector(connector, fast()).unwrap();
+    connected(&link).await;
+    assert!(!engine.shutdown_requested());
+    assert_eq!(launches.load(Ordering::SeqCst), 0);
+    assert_eq!(attempts.load(Ordering::SeqCst), 2);
 }
 
 #[tokio::test(flavor = "multi_thread")]
