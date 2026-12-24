@@ -23,6 +23,7 @@ stories:
   - type: '000000'
   - wait: {until: idle}
   - expect: {text: {target: settings.account.email-dialog.code-error, contains: That code is not right.}}
+  - expect: {text: {target: settings.account.email-dialog, contains: That didn’t work.}}
   - expect: {present: settings.account.email-dialog.code}
 - id: account.email-dialog@code-expired
   title: 'Account: settings.account.email-dialog in state "code-expired"'

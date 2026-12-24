@@ -61,7 +61,7 @@ screens:
       - {id: restore-dialog, kind: dialog, status: built, states: [word-not-on-list, checksum-wrong, not-this-kit, replace-unused, refused]}
       - {id: "restore-dialog.{part}", kind: pressable, status: built, note: "file, file-name, problem, replace-unused, refused, restore, cancel, closed, close"}
       - {id: sign-out-dialog, kind: dialog, status: built, states: [keep-data, delete-data, kit-guard]}
-      - {id: "sign-out-dialog.{part}", kind: pressable, status: built, note: "keep-data, delete-data, kit-guard, save-kit, confirm, cancel, result, close"}
+      - {id: "sign-out-dialog.{part}", kind: pressable, status: built, note: "keep-data, delete-data, keeps-data, kit-guard, save-kit, confirm, cancel, result, close"}
       - {id: close-dialog, kind: typed-dialog, status: built}
       - {id: "close-dialog.{part}", kind: pressable, status: built, note: "typed, delete-data, cancelled, result, close"}
       - {id: erase-dialog, kind: typed-dialog}
