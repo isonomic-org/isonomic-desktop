@@ -18,6 +18,8 @@ pub(crate) enum Kind {
     App,
     Setting,
     Command,
+    /// A session of an app: a chat.
+    Session,
 }
 
 /// Something the box can show.
@@ -35,6 +37,8 @@ pub(crate) struct Item {
     pub target: Target,
 }
 
+/// The source of an app.
+pub(super) const APP: &str = "app";
 /// The source of a page or section of Settings.
 const SETTING: &str = "setting";
 
@@ -77,7 +81,7 @@ fn item(
 
 /// The key of the app or place with `id`.
 pub(crate) fn app_key(id: &str) -> ItemKey {
-    ItemKey::new("app", id)
+    ItemKey::new(APP, id)
 }
 
 /// The key of the Settings page called `page`.
@@ -117,7 +121,7 @@ fn apps(shell: &Shell) -> Vec<Item> {
     let listed = shell.tabs.iter().enumerate().map(|(at, tab)| Item {
         candidate: Candidate {
             key: app_key(&tab.id),
-            ..item("app", "", tab.title.as_ref(), &[])
+            ..item(APP, "", tab.title.as_ref(), &[])
         },
         kind: Kind::App,
         icon: tab.icon.clone(),

@@ -42,6 +42,8 @@ pub(super) struct By<'a> {
     pub recent: &'a [ItemKey],
     /// What is on screen behind the box.
     pub on_screen: &'a ItemKey,
+    /// The app on screen.
+    pub here: &'a Here,
     pub now: Millis,
 }
 
@@ -116,7 +118,7 @@ fn best(items: &[Item], typed: &str, by: &By<'_>, wanted: impl Fn(&Item) -> bool
             found.push((item.candidate.clone(), fits));
         }
     }
-    let mut ranked = rank(&query, found, by.habits, &Here::default(), by.now);
+    let mut ranked = rank(&query, found, by.habits, by.here, by.now);
     let here = ranked
         .iter()
         .position(|row| row.candidate.key == *by.on_screen);

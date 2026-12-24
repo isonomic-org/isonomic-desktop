@@ -45,6 +45,7 @@
 //! The engine repo must be cloned next to this one (`../isonomic-capsule`),
 //! like the SDK (`../isonomic-sdk`).
 
+mod added;
 mod bundle;
 #[cfg(all(test, unix))]
 mod check_script;
