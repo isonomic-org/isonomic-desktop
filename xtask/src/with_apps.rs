@@ -209,7 +209,9 @@ fn ours(folder: &Path, written: &[&str]) -> Result<(), String> {
         return refuse("is at another commit than this step left it at");
     }
     let not_written: Vec<String> = written.iter().map(|p| format!(":(exclude){p}")).collect();
-    let mut args = vec!["status", "--porcelain", "--", "."];
+    // The Finder leaves .DS_Store where a person has only looked.
+    let finder = ":(exclude,glob)**/.DS_Store";
+    let mut args = vec!["status", "--porcelain", "--", ".", finder];
     args.extend(not_written.iter().map(String::as_str));
     match output("git", &args, Some(folder)) {
         Some(changes) if changes.is_empty() => Ok(()),
@@ -403,7 +405,9 @@ mod tests {
         let app = dir.path().join("app");
         let to_two = || fetch(&app, from.to_str().unwrap(), &two);
         fetch(&app, from.to_str().unwrap(), &one).unwrap();
-        // A new file, then a commit of theirs.
+        // Looked at in the Finder; then a new file, and a commit of theirs.
+        std::fs::write(app.join(MORE_APPS).join(".DS_Store"), "").unwrap();
+        ours(&app, &[]).unwrap();
         std::fs::write(app.join("mine"), "").unwrap();
         assert!(to_two().is_err());
         assert!(app.join("mine").exists());

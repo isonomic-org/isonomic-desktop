@@ -94,7 +94,7 @@ fn one(value: &Value) -> Result<AddedApp, String> {
     if OURS.iter().any(|ours| ours.eq_ignore_ascii_case(name)) {
         return Err(format!("{name} is part of the window already"));
     }
-    let commit = plain("commit", "")?;
+    let commit = plain("commit", "")?.to_ascii_lowercase();
     if commit.len() != 40 || !commit.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(wrong("commit"));
     }
