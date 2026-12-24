@@ -40,6 +40,18 @@ pub(super) struct Chosen {
 }
 
 impl Shell {
+    /// Open a link the person chose in the window. The focus leaves the
+    /// field it was in, with what is typed there, and the app puts the
+    /// cursor where it belongs once it is there. `false` if no app on the
+    /// rail opens it.
+    pub fn go_to_link(&mut self, link: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let opened = self.open_link(link, window, cx);
+        if opened {
+            self.tabs[self.selected].focus.focus(window, cx);
+        }
+        opened
+    }
+
     /// Close the box and go where `chosen` says. Closing gives the focus
     /// back to the screen that is left, so what is shown takes it after.
     pub(super) fn go(&mut self, chosen: Chosen, window: &mut Window, cx: &mut Context<Self>) {
@@ -68,9 +80,7 @@ impl Shell {
                 }
             }
             Target::Link(link) => {
-                // The app puts the cursor where it belongs once it is there.
-                if self.open_link(&link, window, cx) {
-                    self.tabs[self.selected].focus.focus(window, cx);
+                if self.go_to_link(&link, window, cx) {
                     self.note_opened(chosen.key.clone(), cx);
                     self.finder.sessions.shown = Some(chosen.key);
                 }

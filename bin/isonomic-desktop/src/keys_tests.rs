@@ -394,6 +394,8 @@ fn a_chat_is_opened_by_its_title_and_a_new_one_by_its_command(cx: &mut TestAppCo
         let _ = keys.dialog(cx);
         chat.read_with(cx, |chat, _| *chat.route() == there)
     });
+    // Words not sent yet stay with their chat.
+    keys.press(cx, "w");
     keys.press(cx, KEY);
     for key in "n e w space c h a t enter".split(' ') {
         keys.press(cx, key);

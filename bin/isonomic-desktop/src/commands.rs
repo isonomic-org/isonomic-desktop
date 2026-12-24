@@ -77,7 +77,7 @@ pub fn on_shell_keys(
         window,
         shell,
         |s, w, cx| {
-            s.open_link(NEW_CHAT, w, cx);
+            s.go_to_link(NEW_CHAT, w, cx);
         },
         cx,
     );

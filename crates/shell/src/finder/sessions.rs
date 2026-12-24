@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use find::{Candidate, ItemKey, Millis};
 use isonomic_client::{Agents, ClientError};
 use isonomic_proto::agents::{ListSessions, SessionSummary};
-use ui::{Context, Window};
+use ui::{AppContext as _, Context, Window};
 
 use super::open::Target;
 use super::sources::{Item, Kind};
@@ -43,10 +43,14 @@ pub(super) struct Sessions {
     source: Option<(Agents, SessionLink)>,
     /// What the engine said last.
     kept: Vec<Session>,
-    /// An app was on screen since the engine was asked: its answer is for
-    /// the open box only.
+    /// How often the engine was asked. Only its answer to the last ask is
+    /// kept: one that took longer than the next is older.
+    asks: u64,
+    /// Another app was on screen since the last ask: its answer is for the
+    /// open box only.
     passed: bool,
-    /// The session opened from the box last, until another tab is shown.
+    /// The session opened from the box last, until another tab or
+    /// another link is.
     pub shown: Option<ItemKey>,
 }
 
@@ -56,6 +60,20 @@ impl Sessions {
     pub fn drop_app(&mut self, app: &str) {
         self.kept.retain(|session| session.app != app);
         self.passed = true;
+    }
+
+    /// The engine is asked now: the number of this ask.
+    fn ask(&mut self) -> u64 {
+        self.passed = false;
+        self.asks += 1;
+        self.asks
+    }
+
+    /// Keep what the engine said to `ask`, unless it may be over.
+    fn keep(&mut self, ask: u64, found: Vec<Session>) {
+        if self.asks == ask && !self.passed {
+            self.kept = found;
+        }
     }
 }
 
@@ -176,18 +194,17 @@ impl Shell {
         };
         let on_screen = self.selected_tab().to_owned();
         self.finder.sessions.drop_app(&on_screen);
-        self.finder.sessions.passed = false;
+        let ask = self.finder.sessions.ask();
         let known = self.session_items(&self.finder.sessions.kept, super::memory::now());
         finder.update(cx, |finder, cx| finder.asked(known, window, cx));
         cx.spawn_in(window, async move |shell, cx| {
-            let answer = read(agents).await.map(named);
+            let answer = cx.background_spawn(async move { read(agents).await.map(named) });
+            let answer = answer.await;
             let _ = shell.update_in(cx, |shell, window, cx| {
                 let away = answer.is_err();
                 let sessions = answer.unwrap_or_default();
                 let items = shell.session_items(&sessions, super::memory::now());
-                if !shell.finder.sessions.passed {
-                    shell.finder.sessions.kept = sessions;
-                }
+                shell.finder.sessions.keep(ask, sessions);
                 // A box opened since has asked for itself.
                 if shell.finder() == Some(&finder) {
                     finder.update(cx, |finder, cx| finder.answered(items, away, window, cx));
@@ -233,6 +250,23 @@ mod tests {
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].title, "Launch plan");
         assert_eq!(found[0].changed, 9);
+    }
+
+    #[test]
+    fn only_the_answer_to_the_last_ask_is_kept() {
+        let old = || named(vec![session("a", Some("Deleted since"), None, 5)]);
+        let mut sessions = Sessions::default();
+        let (first, second) = (sessions.ask(), sessions.ask());
+        sessions.keep(second, Vec::new());
+        sessions.keep(first, old());
+        assert!(sessions.kept.is_empty());
+        let third = sessions.ask();
+        sessions.drop_app("com.isonomic.docs");
+        sessions.keep(third, old());
+        assert!(sessions.kept.is_empty());
+        let fourth = sessions.ask();
+        sessions.keep(fourth, old());
+        assert_eq!(sessions.kept, old());
     }
 
     #[test]

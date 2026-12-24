@@ -389,6 +389,7 @@ impl Shell {
         let Some(index) = found else {
             return false;
         };
+        self.finder.place_changes();
         if let Some(app) = self.tabs[index].app.clone() {
             app.update(cx, |app, cx| app.open_link(url, cx));
         }

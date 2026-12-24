@@ -121,6 +121,11 @@ impl Slot {
     pub(crate) fn tab_changes(&mut self, from: &str, to: &str) {
         self.sessions.drop_app(from);
         self.sessions.drop_app(to);
+        self.place_changes();
+    }
+
+    /// A link takes the app it names to another place.
+    pub(crate) fn place_changes(&mut self) {
         self.sessions.shown = None;
     }
 }
