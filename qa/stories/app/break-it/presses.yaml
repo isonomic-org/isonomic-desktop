@@ -1,0 +1,41 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: break-it
+# Each story opens a window for every button that can be pressed on the pages
+# as they first show. The buttons of sub-pages and the sidebar's own are left out, and a page with
+# no button on the first view of its own fails. So is the button that shows the Capsule folder:
+# the windows these stories run in have no file browser to show it in.
+stories:
+- id: break-it.double.a
+  title: 'Pressed twice at once, no button on the first view of Models and Compute asks the engine or the account for the same thing twice'
+  covers: {settings.window: [pressed-twice]}
+  tags: [break-it]
+  steps:
+  - double_every: {in: settings.window, on: [settings/models/installed, settings/models/available, settings/compute], but: [settings-sidebar]}
+- id: break-it.double.b
+  title: 'Pressed twice at once, no button on the first view of Dictionary and Connectors asks the engine or the account for the same thing twice'
+  covers: {settings.window: [pressed-twice]}
+  tags: [break-it]
+  steps:
+  - double_every: {in: settings.window, on: [settings/dictionary, settings/connectors, settings/connectors/catalog], but: [settings-sidebar]}
+- id: break-it.double.c
+  title: 'Pressed twice at once, no button on the first view of Privacy, Storage, Apps, Engine, Advanced, Appearance and About asks the engine or the account for the same thing twice'
+  covers: {settings.window: [pressed-twice]}
+  tags: [break-it]
+  steps:
+  - double_every: {in: settings.window, on: [settings/privacy, settings/storage, settings/apps, settings/engine, settings/advanced, settings/appearance, settings/about], but: [settings-sidebar, settings.storage.capsule-folder.show]}
+- id: break-it.double.account
+  title: 'Pressed twice at once, no button on the first view of Account, signed in, asks the engine or the account for the same thing twice'
+  covers: {settings.window: [pressed-twice]}
+  given: {account: {signed_in: email}}
+  tags: [break-it]
+  steps:
+  - double_every: {in: settings.window, on: [settings/account], but: [settings-sidebar]}
+- id: break-it.double.signed-out
+  title: 'Pressed twice at once, no button on the first view of Account, signed out, asks the engine or the account for the same thing twice'
+  covers: {settings.window: [pressed-twice]}
+  given: {account: {}}
+  tags: [break-it]
+  steps:
+  - double_every: {in: settings.window, on: [settings/account], but: [settings-sidebar]}

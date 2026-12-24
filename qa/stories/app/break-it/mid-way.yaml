@@ -1,0 +1,237 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: break-it-mid-way
+stories:
+- id: break-it.look.dialog
+  title: The theme and the text size change under an open dialog, which stays whole, readable and keeps what was typed
+  covers: {settings.dictionary.entry-dialog: [look-changed]}
+  tags: [break-it]
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.add}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - act: {click: {role: TextInput, name: Word}}
+  - type: Kept
+  - window: {theme: dark}
+  - expect: {theme: dark, contrast: settings.dictionary.entry-dialog, whole_in_window: settings.dictionary.entry-dialog}
+  - window: {theme: light}
+  - expect: {theme: light, contrast: settings.dictionary.entry-dialog, whole_in_window: settings.dictionary.entry-dialog}
+  - window: {size: [720, 600], text_size: 20, reduce_motion: true}
+  - expect:
+      whole_in_window: settings.dictionary.entry-dialog
+      no_overlap: settings.dictionary.entry-dialog
+      no_cut_text: settings.dictionary.entry-dialog
+      value: {target: {role: TextInput, name: Word}, equals: Kept}
+- id: break-it.engine.slow
+  title: While the engine takes its time over the models, other pages still open
+  covers: {settings.window: [engine-slow]}
+  tags: [break-it]
+  steps:
+  - fake: {hold: models.catalogue}
+  - open: settings/models/installed
+  - pass: 5
+  - expect: {absent: settings.models.installed.small}
+  - open: settings/appearance
+  - expect: {present: settings.appearance}
+  - open: settings/storage
+  - expect: {present: settings.storage}
+  - fake: {release: models.catalogue}
+  - open: settings/models/installed
+  - wait: {until: present, target: settings.models.installed.small}
+- id: break-it.store.damaged
+  title: Settings of the wrong kind on the disk are passed over, and a choice can be made again
+  covers: {settings.window: [damaged-store]}
+  given: {store: {appearance.mode: 17, dictionary.words: not a list, privacy.analytics: 'yes'}}
+  tags: [break-it]
+  steps:
+  - open: settings/dictionary
+  - expect: {present: settings.dictionary.add, absent: settings.dictionary.word-0}
+  - open: settings/privacy
+  - expect: {'off': {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - open: settings/appearance
+  - expect: {selected: {role: Tab, name: Match system}}
+  - act: {click: {role: Tab, name: Dark}}
+  - wait: {until: idle}
+  - expect: {selected: {role: Tab, name: Dark}, theme: dark}
+  backend:
+  - store: {appearance.mode: dark, privacy.analytics: true}
+- id: break-it.rail.fifty
+  title: Fifty presses on the rail, one after another, end where the last one points
+  covers: {rail-button-settings: [pressed-fifty-times]}
+  given: {window: whole}
+  tags: [break-it]
+  steps:
+  - open: home
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - act: {click: rail-button-settings}
+  - act: {click: rail-button-home}
+  - expect: {present: services, absent: settings.window}
+  - act: {click: rail-button-settings}
+  - wait: {until: present, target: settings.window}
+- id: break-it.sizes.download
+  title: The window is made small and wide again while a model downloads, and its bar, its numbers and its Cancel stay whole
+  covers: {settings.window: [resized-in-a-download]}
+  tags: [break-it]
+  steps:
+  - open: settings/models/available
+  - act: {click: settings.models.available.spare.download}
+  - wait: {until: present, target: settings.models.available.spare.cancel}
+  - fake: {download: spare, to: {received_bytes: 1500000000, total_bytes: 3000000000}}
+  - wait: {until: idle}
+  - resize_through:
+      from: [1440, 900]
+      to: [720, 600]
+      by: 120
+      expect: {whole_in_window: settings.models.available.spare, drawn: settings.models.available.spare.progress, no_cut_text: settings.models.available.spare, text: {target: settings.models, contains: 1.5 GB of 3.0 GB}}
+  - fake: {download: spare, to: {outcome: installed}}
+  - wait: {until: absent, target: settings.models.available.spare.cancel}
+  backend:
+  - call: {name: models.download, times: 1}
+  - call: {name: models.download_cancel, times: 0}
+- id: break-it.sizes.download.large-text
+  title: In the smallest window, with the text made larger while a model downloads, its bar, its numbers and its Cancel stay whole
+  covers: {settings.window: [text-larger-in-a-download]}
+  tags: [break-it]
+  steps:
+  - open: settings/models/available
+  - act: {click: settings.models.available.spare.download}
+  - wait: {until: present, target: settings.models.available.spare.cancel}
+  - fake: {download: spare, to: {received_bytes: 1500000000, total_bytes: 3000000000}}
+  - wait: {until: idle}
+  - window: {size: [720, 600], text_size: 20}
+  - wait: {until: idle}
+  - expect: {whole_in_window: settings.models.available.spare, drawn: settings.models.available.spare.progress, no_cut_text: settings.models.available.spare, text: {target: settings.models, contains: 1.5 GB of 3.0 GB}}
+- id: break-it.sizes.code
+  title: The text grows and the window shrinks between the email and its code, and signing in goes on
+  covers: {onboarding-email-code: [resized]}
+  fixture: first-use
+  tags: [break-it]
+  steps:
+  - open: first-use/sign-in
+  - act: {click: onboarding-email}
+  - type: person@example.com
+  - key: enter
+  - wait: {until: present, target: onboarding-email-code}
+  - type: '123'
+  - window: {size: [720, 600], text_size: 20}
+  - wait: {until: idle}
+  - expect: {present: onboarding-email-code}
+  - type: '456'
+  - play_out: null
+  - expect: {present: onboarding-created}
+  backend:
+  - call: {name: account.email_verify, times: 1}
+- id: break-it.switch.fifty
+  title: Fifty presses on a switch leave it as it was, on the page and on the disk
+  covers: {settings.privacy.analytics: [pressed-fifty-times]}
+  tags: [break-it]
+  steps:
+  - open: settings/privacy
+  - expect: {'off': {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - expect: {'on': {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - wait: {until: idle}
+  - expect: {'off': {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  - restart: null
+  - open: settings/privacy
+  - expect: {'off': {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
+  backend:
+  - store: {privacy.analytics: false}
