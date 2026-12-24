@@ -270,7 +270,7 @@ fn dialog() -> ui::SharedString {
 }
 
 #[ui::test]
-fn save_dialogs_open_in_the_folder_chosen_on_general(cx: &mut TestAppContext) {
+fn diagnostics_and_words_are_saved_in_the_folder_chosen_on_general(cx: &mut TestAppContext) {
     let h = open(cx);
     let work = tempfile::tempdir().unwrap();
     let opened_in = |cx: &mut TestAppContext| {
@@ -299,6 +299,13 @@ fn save_dialogs_open_in_the_folder_chosen_on_general(cx: &mut TestAppContext) {
     assert_eq!(opened_in(cx), work.path());
     pick(cx, None);
     assert_eq!(opened_in(cx), work.path(), "cancelling keeps the choice");
+    h.view.update(cx, |view, cx| view.export_words(cx));
+    cx.run_until_parked();
+    cx.simulate_new_path_selection(|folder| {
+        assert_eq!(folder, work.path());
+        None
+    });
+    cx.run_until_parked();
 
     h.view.update(cx, |view, cx| view.reset_all(cx));
     assert_eq!(Some(opened_in(cx)), home);

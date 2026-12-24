@@ -128,11 +128,12 @@ fn files_folder(inputs: &PageInputs) -> SettingItem {
                 }),
         )
     });
-    let line = match (&inputs.files.failed, &inputs.files.folder) {
-        (Some(why), _) => why.clone(),
-        (None, Some(folder)) => format!("{folder}. Apps still choose their own."),
-        (None, None) => "Your home folder. Apps still choose their own.".into(),
+    let folder = inputs.files.folder.as_deref().unwrap_or("Your home folder");
+    let more = match &inputs.files.failed {
+        Some(why) => why.as_str(),
+        None => "Apps still choose their own.",
     };
+    let line = format!("{folder}. {more}");
     SettingItem::new("Where files are saved", field)
         .description(SharedString::from(line))
         .keywords(["Where files are saved", "Folder", "General"])

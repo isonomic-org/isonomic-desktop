@@ -81,7 +81,7 @@ stories:
   - wait: {until: idle}
   - expect: {absent: {role: Menu}, store_writes: 0}
 - id: general.files-folder
-  title: A folder chosen in the picker is kept once, and another can be chosen after a restart
+  title: A folder chosen is still the one after a restart (choosing it again saves nothing), and another can take its place
   covers: {settings.general.files-folder: [rest], settings.general.files-folder.change: ['flow:choose']}
   given: {system: true}
   steps:
@@ -92,11 +92,17 @@ stories:
   - pick: {file: Work}
   - wait: {until: idle}
   - expect: {enabled: settings.general.files-folder.change}
+  - expect: {store_writes: 1}
   - restart: true
   - open: settings/general
-  - expect: {enabled: settings.general.files-folder.change}
-  backend:
-  - store_writes: 1
+  - act: {click: settings.general.files-folder.change}
+  - pick: {file: Work}
+  - wait: {until: idle}
+  - expect: {store_writes: 1}
+  - act: {click: settings.general.files-folder.change}
+  - pick: {file: Other}
+  - wait: {until: idle}
+  - expect: {store_writes: 2}
 - id: general.files-folder.change
   title: 'General, settings.general.files-folder.change: hover, press by pointer, focus and Enter; cancelling the picker changes nothing'
   covers: {settings.general.files-folder.change: [rest, hover, pressed, focused, disabled]}
