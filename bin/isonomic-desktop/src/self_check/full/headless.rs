@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use futures::future::BoxFuture;
 use isonomic_app::{register, MemorySettings};
 use isonomic_client::Live;
+use isonomic_proto::models::ModelInfo;
 use isonomic_testkit::TestEngine;
 use shell::apps::{AppHost, AppState};
 use shell::logs::LogSource;
@@ -99,6 +100,18 @@ pub(super) fn mount(
         .build()
         .unwrap();
     let engine = runtime.block_on(async { TestEngine::new() });
+    // The test engine looks for the models its own `chat` preset names once
+    // Chat derives a preset from it. A real engine chooses them itself.
+    for id in ["local:default", "local:smallest"] {
+        engine.models().add(ModelInfo {
+            id: id.into(),
+            name: id.into(),
+            context_length: Some(8_192),
+            capabilities: vec!["chat".into()],
+            remote: false,
+            recommended: false,
+        });
+    }
     let host = AppHost::new(
         engine.client_on(runtime.handle()),
         Arc::new(MemorySettings::default()),
