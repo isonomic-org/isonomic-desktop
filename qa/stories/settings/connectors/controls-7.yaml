@@ -154,5 +154,6 @@ stories:
   given: {engine: {connections: [{id: one, name: One, key: $token-1, server: {kind: remote, url: 'https://one.example/mcp'}, state: failed, error: It could not be reached., tools: 0}]}}
   steps:
   - open: settings/connectors/catalog
-  - expect: {text: {target: settings.connectors, contains: [Failed, It could not be reached.]}}
+  - expect: {text: {target: settings.connectors.catalog.$token-1, contains: Failed}}
+  - expect: {text: {target: settings.connectors, contains: It could not be reached.}}
   - expect: {absent: settings.connectors.catalog.$token-1.connect}
