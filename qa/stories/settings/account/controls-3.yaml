@@ -131,7 +131,7 @@ stories:
   - expect: {absent: settings.account.email-dialog.save-kit}
   - act: {click: settings.account.email-dialog.close}
   - wait: {until: absent, target: settings.account.email-dialog}
-  - expect: {text: {target: settings.account.address, contains: test-account-0001}}
+  - expect: {text: {target: settings.account.address, contains: test-account-000…-address}}
 - id: account.email-dialog@joined
   title: 'Account: settings.account.email-dialog in state "joined"'
   covers: {settings.account.email-dialog: [joined]}

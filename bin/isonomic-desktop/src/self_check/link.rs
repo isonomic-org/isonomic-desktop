@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! `ISONOMIC_SELF_CHECK=link`: the `isonomic://` link given at launch opens
-//! its app, and Chat receives it. In the full pass this is also the
+//! its app, and Chat goes to the place it names. In the full pass this is also the
 //! relaunch on the prompt run's Capsule (step 9).
 
 use std::time::Instant;
 
+use isonomic_chat::{Place, Route};
 use isonomic_client::Client;
-use shell::apps::{link_segment, link_target, AppState};
+use shell::apps::{link_segment, link_target, AppState, AppTab};
 use shell::Shell;
 use ui::{AnyWindowHandle, AsyncApp, Entity};
 
@@ -61,21 +62,44 @@ pub(super) async fn check(
     }
     say(started, &format!("{id} on screen"));
     if id == CHAT {
-        let got = cx.update(|cx| match tab.read(cx).state() {
-            AppState::Open(app) => app
-                .view()
-                .downcast::<isonomic_chat::Chat>()
-                .ok()
-                .map(|chat| chat.read(cx).opened().to_vec()),
-            _ => None,
-        });
-        if !got.unwrap_or_default().contains(&link) {
-            return Err("Chat didn't receive the link".into());
-        }
-        say(started, "Chat received the link");
+        went_there(&link, &tab, started, cx).await?;
     }
     if super::full::asked() {
         return super::full::flow::relaunch_step(window, &tab, client, started, cx).await;
     }
+    Ok(())
+}
+
+/// Chat goes to the place `link` names: the chat, the project, or home with
+/// the link's words in the composer.
+async fn went_there(
+    link: &str,
+    tab: &Entity<AppTab>,
+    started: Instant,
+    cx: &mut AsyncApp,
+) -> Result<(), String> {
+    let place = Place::of(link).ok_or("the link names no place in Chat")?;
+    let chat = cx
+        .update(|cx| match tab.read(cx).state() {
+            AppState::Open(app) => app
+                .view()
+                .downcast::<isonomic_chat::Chat>()
+                .ok()
+                .map(|chat| chat.read(cx).shell().clone()),
+            _ => None,
+        })
+        .ok_or("Chat's root view isn't Chat")?;
+    until(
+        cx,
+        &chat,
+        "Chat to go where the link says",
+        move |chat, cx| match &place {
+            Place::Chat(id) => *chat.route() == Route::Session(id.clone()),
+            Place::Project(id) => *chat.route() == Route::Project(id.clone()),
+            Place::New(text) => *chat.route() == Route::Home && chat.draft(cx) == text.as_str(),
+        },
+    )
+    .await?;
+    say(started, "Chat went where the link says");
     Ok(())
 }

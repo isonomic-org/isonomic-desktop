@@ -8,6 +8,7 @@
 extern crate ui as gpui;
 
 mod automation;
+mod commands;
 mod data_view;
 mod engine_notices;
 #[cfg(test)]
@@ -46,7 +47,12 @@ ui::actions!(
         NextTab,
         PreviousTab,
         CloseTab,
-        Find
+        Find,
+        KeyboardShortcuts,
+        GetModel,
+        UseLight,
+        UseDark,
+        MatchSystem
     ]
 );
 
@@ -146,7 +152,7 @@ fn main() {
         ui::init(cx);
         let client = link.client().clone();
 
-        parts::bind_keys(cx);
+        commands::bind_keys(cx);
         let quit_client = client.clone();
         let quit_guard = Arc::clone(&guard);
         let quit_settings = Arc::clone(&settings);
@@ -173,7 +179,7 @@ fn main() {
         });
         parts::keep_time(beat, Arc::clone(&guard), cx);
         cx.on_action(|_: &Hide, cx| cx.hide());
-        parts::set_menus(cx);
+        commands::set_menus(cx);
 
         // A new person meets the onboarding window first; the app's window
         // opens when they start. A self-check drives the app's window by
@@ -355,8 +361,8 @@ fn main() {
                 })
                 .detach();
             });
-            parts::on_shell_keys(window, &shell, cx);
-            shell.update(cx, |shell, _| shell.offer_commands(parts::commands()));
+            commands::on_shell_keys(window, &shell, cx);
+            shell.update(cx, |shell, _| shell.offer_commands(commands::commands()));
             // What the engine said at start that the person should see.
             let notice_shell = shell.clone();
             let notice_client = client.clone();

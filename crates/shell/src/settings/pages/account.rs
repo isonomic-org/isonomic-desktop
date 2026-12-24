@@ -315,7 +315,7 @@ fn local_id(inputs: &PageInputs) -> SettingItem {
             .gap_2()
             .child(states::findable(
                 id.clone(),
-                ui::div().child(identity.id.clone()),
+                ui::div().child(crate::first_run::shortened(&identity.id)),
             ))
             .child(
                 CopyButton::new(ids::part(&id, "copy"))
@@ -337,7 +337,7 @@ fn local_id(inputs: &PageInputs) -> SettingItem {
         }
     });
     SettingItem::new(title, field)
-        .description("This computer\u{2019}s own identity. Shown as the engine gives it.")
+        .description("This computer\u{2019}s own identity. Copy gives the whole of it.")
         .keywords([title, "identity", "Account"])
 }
 

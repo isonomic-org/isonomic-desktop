@@ -23,8 +23,10 @@ use super::account_port::{
 };
 use super::engine::Answer;
 
-/// The test account's address and wallet: made up, never a real one.
-pub const TEST_ADDRESS: &str = "test-account-0001";
+/// The test account's address and wallet: made up, never a real one. The
+/// address is as long as a real one.
+pub const TEST_ADDRESS: &str =
+    "test-account-0001-made-up-and-as-long-as-a-real-one-is-long-address";
 pub const TEST_WALLET: &str = "test-wallet-0001";
 /// The code every page shows.
 pub const TEST_CODE: &str = "TEST-CODE";

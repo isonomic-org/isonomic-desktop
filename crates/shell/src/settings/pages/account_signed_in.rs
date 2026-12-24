@@ -54,7 +54,7 @@ fn account_rows(account: &AccountInfo) -> Vec<SettingItem> {
                 .gap_2()
                 .child(states::findable(
                     id.clone(),
-                    ui::div().child(address.clone()),
+                    ui::div().child(crate::first_run::shortened(&address)),
                 ))
                 .child(
                     CopyButton::new(ids::part(&id, "copy"))
