@@ -52,7 +52,8 @@ pub const WINDOW_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub fn plain_name(service: &str) -> String {
     match service {
         "postgres" => "Database".into(),
-        "valkey" => "Cache".into(),
+        "valkey" | "cache" => "Cache".into(),
+        "qdrant" | "vector" => "Search index".into(),
         "models" | "llama" | "inference" => "Model server".into(),
         "storage" | "files" | "objects" => "File storage".into(),
         "connections" | "connectors" => "Connections".into(),

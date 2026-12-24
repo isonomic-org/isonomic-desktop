@@ -20,7 +20,7 @@ use ui::{ParentElement as _, SharedString, Styled as _};
 
 use super::super::data::Loaded;
 use super::super::{engine::NEEDS_UPDATE, ids, states};
-use super::models::{size_words, state_word, LOAD};
+use super::models::{memory_size, size_words, state_word, LOAD};
 use super::{devices, slug, storage, PageInputs};
 
 pub const PAGE: &str = "compute";
@@ -133,8 +133,8 @@ pub fn memory_words(inputs: &PageInputs) -> String {
         (None, _) => "Unknown: this needs the engine".into(),
         (_, Loaded::Ready(profile)) => format!(
             "{} \u{b7} {} free",
-            size_words(profile.total_memory_bytes),
-            size_words(profile.available_memory_bytes)
+            memory_size(profile.total_memory_bytes),
+            memory_size(profile.available_memory_bytes)
         ),
         (_, Loaded::Failed(why)) => why.clone(),
         (_, Loaded::Waiting) if inputs.offline => {

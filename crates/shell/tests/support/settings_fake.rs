@@ -120,8 +120,8 @@ impl SettingsEngine for Fake {
 
     fn profile(&self) -> Answer<HardwareProfile> {
         let profile: HardwareProfile = serde_json::from_value(json!({
-            "profile": "standard", "total_memory_bytes": 16_000_000_000u64,
-            "available_memory_bytes": 9_000_000_000u64,
+            "profile": "standard", "total_memory_bytes": 16u64 << 30,
+            "available_memory_bytes": 9u64 << 30,
         }))
         .expect("a profile");
         answer(self.lists, || profile.clone(), profile.clone())
