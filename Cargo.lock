@@ -8629,6 +8629,7 @@ name = "ui"
 version = "0.0.1"
 dependencies = [
  "isonomic-app",
+ "isonomic-ui",
  "views-gpui",
 ]
 
