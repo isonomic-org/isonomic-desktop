@@ -372,6 +372,19 @@ impl Settings {
         true
     }
 
+    /// Open the page called `key` on the tab at `tab`; without one, or
+    /// without that tab, on the tab it was left on.
+    pub fn open_on(&mut self, key: &str, tab: Option<usize>, cx: &mut Context<Self>) -> bool {
+        let there = nav::pages().find(|page| page.key == key);
+        if let (Some(ix), Some(tab)) = (nav::index(key), tab) {
+            if there.is_some_and(|page| tab < page.tabs.len()) {
+                self.selection
+                    .update(cx, |selection, cx| selection.select_tab(ix, tab, cx));
+            }
+        }
+        self.open(key, cx)
+    }
+
     /// The key of the page on show.
     pub fn page(&self, cx: &ui::App) -> &'static str {
         let ix = self.selection.read(cx).page_ix();
@@ -405,6 +418,14 @@ impl Settings {
     /// Whether the pages that need the engine say it is not running.
     pub fn offline(&self) -> bool {
         self.engine.is_some() && !self.connected
+    }
+}
+
+impl Settings {
+    /// Where the focus goes when the window shows Settings: before its
+    /// first control, so Tab reaches that next.
+    pub(crate) fn take_focus(&self) -> FocusHandle {
+        self.before_search.clone()
     }
 }
 

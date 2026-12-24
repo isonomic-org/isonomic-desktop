@@ -3,20 +3,15 @@
 
 //! The window's small parts that `main` wires together: the settings store
 //! over the Capsule, the app crates compiled in, the login switch, the
-//! licence notices, the problem-report sender, the key bindings, the launch
-//! timers and the menus.
+//! licence notices, the problem-report sender and the launch timers.
 
 use std::sync::Arc;
 
 use engine_link::agent::LoginAgent;
 use engine_link::settings::FileSettings;
 use isonomic_app::{Registration, SettingsStore};
-use shell::finder::Command;
 use shell::menubar::LoginToggle;
-use shell::settings::data_privacy::Shortcut;
-use ui::{Action, AppContext as _, KeyBinding, Menu, MenuItem};
-
-use crate::{Acknowledgements, CloseTab, Find, Hide, NextTab, OpenSettings, PreviousTab, Quit};
+use ui::AppContext as _;
 
 /// App settings in the Capsule, through the engine link.
 pub struct CapsuleSettings(pub FileSettings);
@@ -119,149 +114,6 @@ pub fn report_sender() -> Option<reports::send::HttpSender> {
     }
 }
 
-/// The window's keys: Quit, Hide, Settings (Cmd-, on the Mac, Ctrl-,
-/// elsewhere), the open tabs' and the search box's.
-pub fn bind_keys(cx: &mut ui::App) {
-    cx.bind_keys([
-        KeyBinding::new(QUIT_KEY, Quit, None),
-        KeyBinding::new(HIDE_KEY, Hide, None),
-        KeyBinding::new(SETTINGS_KEY, OpenSettings, None),
-        KeyBinding::new(NEXT_TAB_KEY, NextTab, None),
-        KeyBinding::new(PREVIOUS_TAB_KEY, PreviousTab, None),
-        KeyBinding::new(CLOSE_TAB_KEY, CloseTab, None),
-        KeyBinding::new(shell::finder::KEY, Find, None),
-    ]);
-}
-
-/// Serve the keys of the open tabs, the search box and Settings on `shell`,
-/// in `window`.
-pub fn on_shell_keys(
-    window: ui::AnyWindowHandle,
-    shell: &ui::Entity<shell::Shell>,
-    cx: &mut ui::App,
-) {
-    type Act = fn(&mut shell::Shell, &mut ui::Window, &mut ui::Context<shell::Shell>);
-    fn serve<A: ui::Action>(
-        window: ui::AnyWindowHandle,
-        shell: &ui::Entity<shell::Shell>,
-        act: Act,
-        cx: &mut ui::App,
-    ) {
-        let shell = shell.clone();
-        cx.on_action(move |_: &A, cx| {
-            let shell = shell.clone();
-            // After the key's own dispatch, which holds the window.
-            cx.defer(move |cx| {
-                let _ = cx.update_window(window, |_, window, cx| {
-                    shell.update(cx, |shell, cx| act(shell, window, cx))
-                });
-            });
-        });
-    }
-    serve::<NextTab>(window, shell, |s, w, cx| s.step_tab(false, w, cx), cx);
-    serve::<PreviousTab>(window, shell, |s, w, cx| s.step_tab(true, w, cx), cx);
-    serve::<CloseTab>(window, shell, |s, w, cx| s.close_shown_tab(w, cx), cx);
-    serve::<OpenSettings>(window, shell, |s, w, cx| s.show_settings(w, cx), cx);
-    serve::<Find>(window, shell, |s, w, cx| s.toggle_finder(w, cx), cx);
-    // An app that has the focus may bind the search box's key too, and its
-    // binding would win: the window takes the key before any binding.
-    let shell = shell.clone();
-    cx.intercept_keystrokes(move |event, on, cx| {
-        if on.window_handle() != window || !shell.read(cx).takes_key(&event.keystroke) {
-            return;
-        }
-        cx.stop_propagation();
-        let shell = shell.clone();
-        on.defer(cx, move |window, cx| {
-            shell.update(cx, |shell, cx| shell.toggle_finder(window, cx))
-        });
-    })
-    .detach();
-}
-
-/// The keys `bind_keys` binds, as Keyboard shortcuts lists them.
-pub fn shortcuts() -> Vec<Shortcut> {
-    let find = ("Search apps, settings and commands", shell::finder::KEY);
-    let commands = commands();
-    let keyed = commands.iter().filter_map(|c| Some((c.name, c.keys?)));
-    std::iter::once(find)
-        .chain(keyed)
-        .map(|(name, keys)| Shortcut {
-            name: name.into(),
-            keys: keys.into(),
-        })
-        .collect()
-}
-
-/// What the window can do from anywhere, as the search box lists it.
-pub fn commands() -> Vec<Command> {
-    let command = |name, icon, keys, action| Command {
-        name,
-        icon,
-        keys,
-        action,
-    };
-    vec![
-        command(
-            "Open Settings",
-            "settings",
-            Some(SETTINGS_KEY),
-            Box::new(OpenSettings),
-        ),
-        command(
-            "Next tab",
-            "arrow-right",
-            Some(NEXT_TAB_KEY),
-            Box::new(NextTab) as Box<dyn Action>,
-        ),
-        command(
-            "Previous tab",
-            "arrow-left",
-            Some(PREVIOUS_TAB_KEY),
-            Box::new(PreviousTab),
-        ),
-        command(
-            "Close the tab",
-            "close",
-            Some(CLOSE_TAB_KEY),
-            Box::new(CloseTab),
-        ),
-        command(
-            "Acknowledgements",
-            "document",
-            None,
-            Box::new(Acknowledgements),
-        ),
-        command(
-            "Hide the window",
-            "view-off",
-            Some(HIDE_KEY),
-            Box::new(Hide),
-        ),
-        command("Quit Isonomic", "power", Some(QUIT_KEY), Box::new(Quit)),
-    ]
-}
-
-/// The key that quits.
-pub const QUIT_KEY: &str = "cmd-q";
-/// The key that hides the window.
-pub const HIDE_KEY: &str = "cmd-w";
-
-/// The keys that show the open tab after and before the one on screen.
-pub const NEXT_TAB_KEY: &str = "ctrl-tab";
-pub const PREVIOUS_TAB_KEY: &str = "ctrl-shift-tab";
-/// The key that closes the tab on screen.
-#[cfg(target_os = "macos")]
-pub const CLOSE_TAB_KEY: &str = "cmd-shift-w";
-#[cfg(not(target_os = "macos"))]
-pub const CLOSE_TAB_KEY: &str = "ctrl-shift-w";
-
-/// The key that opens Settings.
-#[cfg(target_os = "macos")]
-pub const SETTINGS_KEY: &str = "cmd-,";
-#[cfg(not(target_os = "macos"))]
-pub const SETTINGS_KEY: &str = "ctrl-,";
-
 /// The watchdog's beat each second, from the foreground thread; and, once
 /// the launch has lasted long enough, a note that it was a good one.
 pub fn keep_time(
@@ -288,17 +140,6 @@ pub fn keep_time(
         survived.survived();
     })
     .detach();
-}
-
-/// The app menu.
-pub fn set_menus(cx: &mut ui::App) {
-    cx.set_menus([Menu::new("Isonomic").items([
-        MenuItem::action("Acknowledgements", Acknowledgements),
-        MenuItem::separator(),
-        MenuItem::action("Hide Isonomic", Hide),
-        MenuItem::separator(),
-        MenuItem::action("Quit Isonomic", Quit),
-    ])]);
 }
 
 /// Show the view document `ISONOMIC_PREVIEW_VIEW` names in the Preview tab:

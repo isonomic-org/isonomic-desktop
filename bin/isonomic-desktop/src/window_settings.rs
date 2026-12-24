@@ -68,7 +68,7 @@ pub fn offer(
 ) {
     shell.offer_settings(Arc::clone(store), cx);
     shell.offer_settings_engine(Arc::new(client));
-    shell.offer_settings_shortcuts(crate::parts::shortcuts());
+    shell.offer_settings_shortcuts(crate::commands::shortcuts());
     if let Some(kept) = kept {
         shell.offer_settings_reports(kept);
     }

@@ -101,6 +101,14 @@ impl Shell {
         self.settings.model.as_ref()
     }
 
+    /// Be light, dark or as the system is from now on, where Settings is
+    /// offered to keep the choice.
+    pub fn use_mode(&mut self, mode: ui::appearance::Mode, cx: &mut Context<Self>) {
+        if let Some(model) = &self.settings.model {
+            appearance::use_mode(model, mode, cx);
+        }
+    }
+
     /// Let Settings turn the login item on and off (General, Engine).
     pub fn offer_settings_login(&mut self, login: Arc<dyn LoginToggle>) {
         self.settings.login = Some(login);
@@ -215,9 +223,20 @@ impl Shell {
 
     /// Show Settings open on the page called `key`.
     pub fn show_settings_page(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_settings_tab(key, None, window, cx);
+    }
+
+    /// The same, on the page's tab at `tab`.
+    pub fn show_settings_tab(
+        &mut self,
+        key: &str,
+        tab: Option<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.show_settings(window, cx);
         if let Some(view) = self.settings.view.clone() {
-            view.update(cx, |view, cx| view.open(key, cx));
+            view.update(cx, |view, cx| view.open_on(key, tab, cx));
         }
     }
 

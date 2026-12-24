@@ -7550,6 +7550,7 @@ dependencies = [
  "desktop-ui",
  "device3d",
  "engine-link",
+ "find",
  "futures",
  "gethostname",
  "hello-app",
