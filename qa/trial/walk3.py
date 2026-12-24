@@ -26,6 +26,15 @@ def syslog(tag):
     print('     log %s' % tag); print('\n'.join(l[:330] for l in r.splitlines()[-25:]), flush=True)
 def is_open():
     subprocess.run('codesign -dv "%s" 2>&1 | head -8; /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "%s"' % (BUNDLE, BUNDLE), shell=True)
+def keep():
+    a = S.a; seen = []; end = time.time() + 6
+    while time.time() < end and (len(seen) < 4 or len(set(seen[-4:])) > 1): b = a.view('report-keep')['bounds']; seen.append((round(b['x']), round(b['y']))); time.sleep(.25)
+    print('     the button stood at', seen); a.click('report-keep')
+    try: a.gone('report-notice', 8)
+    except Exception: print('     a first press did nothing', flush=True); time.sleep(1); a.click('report-keep'); a.gone('report-notice', 8); raise RuntimeError('a second press was needed')
+def by_hand_slow():
+    src = w2[w2.index('def by_hand'):w2.index('def notify_buttons')].replace("a.click('report-keep'); a.gone('report-notice', 8)", "keep()")
+    g = globals(); exec(src, g); return g['by_hand']()
 def big():
     a = S.a; front(); go(a, 'Models'); tab('Available')
     m = next(n['id'] for n in a.nodes() if (n.get('id') or '').startswith('settings.models.available.') and 'moe' in n['id'] and n['id'].endswith('.download'))
@@ -35,7 +44,7 @@ def big():
     print('     ended', now()); time.sleep(3)
 def link_kept():
     a = S.a; front(); time.sleep(2)
-    if a.match('report-notice'): print('     the kept report is asked about again'); a.click('report-keep'); a.gone('report-notice', 8)
+    if a.match('report-notice'): print('     the kept report is asked about again'); keep()
     go(a, 'Chat'); a.wait(lambda n: (n.get('id') or '').endswith('.unlink'), 15)
 def logged(f, tag):
     def g(): r = f(); syslog(tag); return r
@@ -44,7 +53,7 @@ def login_off():
     open(C + '/settings/start-at-login-off', 'w'); plain(); time.sleep(10); assert not os.path.exists(AG), 'still there'; close()
 print(platform.platform(), 'capsule', C); step('the bundle', is_open)
 if step('setup to the models step', setup) and step('setup, models', setup_models) and step('setup to Chat', setup_end):
-    for name, f in (('Settings opens', gear), ('link a folder to Chat', link), ('report a problem by hand', by_hand), ('a long download is the first notice', logged(big, 'big')), ('first notice', logged(notice(False, 'first-notice'), 'first')), ('allow notices', allow), ('remove the model', model_off), ('a notice without content', logged(notice(False, 'notice-plain'), 'plain')), ('remove the model again', model_off), ('a notice with content', logged(notice(True, 'notice-content'), 'content')), ('press the notice', press_notice), ('quit', quit_), ('open again', again), ('the folder is still linked', link_kept), ('unlink it', unlink), ('quit again', quit_), ('start at login turns on', login_on), ('the login item starts the engine', login_starts), ('the window joins that engine', login_window), ('start at login turns off', login_off)):
+    for name, f in (('Settings opens', gear), ('link a folder to Chat', link), ('report a problem by hand', by_hand_slow), ('quit', quit_), ('open again', again), ('the folder is still linked', link_kept), ('unlink it', unlink), ('quit again', quit_)):
         step(name, f)
 if S.p and S.p.poll() is None: S.p.terminate()
 print('took %.0fs; bad: %s' % (time.time() - T0, BAD)); print(open(H + '/out').read()[-2500:])
