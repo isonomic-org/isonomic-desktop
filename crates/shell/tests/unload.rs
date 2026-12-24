@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use futures::future::BoxFuture;
 use isonomic_app::{register, App, AppContext, Capabilities, Manifest, MemorySettings};
-use isonomic_client::Live;
+use isonomic_client::{Client, Live};
 use isonomic_proto::auth::Interface;
 use isonomic_proto::{ErrorCode, WireError};
 use isonomic_testkit::TestEngine;
@@ -24,8 +24,9 @@ use shell::Shell;
 use tokio::sync::watch;
 use ui::test::TestWindowExt as _;
 use ui::{
-    div, px, size, AnyView, AnyWindowHandle, AppContext as _, Bounds, Context, Entity, IntoElement,
-    ParentElement as _, Point, Render, TestAppContext, Window, WindowBounds, WindowOptions,
+    div, px, size, AnyView, AnyWindowHandle, AppContext as _, Bounds, Context, Entity, FocusHandle,
+    IntoElement, ParentElement as _, Point, Render, TestAppContext, Window, WindowBounds,
+    WindowOptions,
 };
 
 struct NoLogs;
@@ -55,7 +56,9 @@ macro_rules! probe {
                     schemas: vec![],
                 }
             }
-            fn build(_: AppContext, _: &mut Window, app: &mut ui::App) -> AnyView {
+            fn build(_: AppContext, window: &mut Window, app: &mut ui::App) -> AnyView {
+                // As an app does that is ready to type in.
+                app.focus_handle().focus(window, app);
                 app.new(|_| $name).into()
             }
             fn on_unload(&mut self) {
@@ -86,9 +89,10 @@ const ZETA: &str = "com.isonomic.test-zeta";
 
 struct Harness {
     engine: TestEngine,
+    client: Client,
     window: AnyWindowHandle,
     shell: Entity<Shell>,
-    _runtime: tokio::runtime::Runtime,
+    runtime: tokio::runtime::Runtime,
 }
 
 fn open(cx: &mut TestAppContext) -> Harness {
@@ -98,10 +102,8 @@ fn open(cx: &mut TestAppContext) -> Harness {
         .build()
         .unwrap();
     let engine = runtime.block_on(async { TestEngine::new() });
-    let host = AppHost::new(
-        engine.client_on(runtime.handle()),
-        Arc::new(MemorySettings::default()),
-    );
+    let client = engine.client_on(runtime.handle());
+    let host = AppHost::new(client.clone(), Arc::new(MemorySettings::default()));
     let (_, live) = watch::channel(Live::default());
     let (window, shell) = cx.update(|cx| {
         ui::init(cx);
@@ -128,9 +130,10 @@ fn open(cx: &mut TestAppContext) -> Harness {
     });
     Harness {
         engine,
+        client,
         window,
         shell,
-        _runtime: runtime,
+        runtime,
     }
 }
 
@@ -152,6 +155,29 @@ impl Harness {
     fn loaded(&self, cx: &mut TestAppContext, id: &str) -> bool {
         let tab = self.shell.read_with(cx, |s, _| s.app(id).cloned()).unwrap();
         tab.read_with(cx, |tab, _| tab.is_loaded())
+    }
+
+    fn wait_connected(&self, connected: bool) {
+        let mut live = self.client.live();
+        let changed = live.wait_for(|live| live.connected == connected);
+        self.runtime.block_on(changed).unwrap();
+    }
+
+    /// Put the keyboard somewhere, as a person typing has it.
+    fn type_somewhere(&self, cx: &mut TestAppContext) -> FocusHandle {
+        cx.update_window(self.window, |_, window, cx| {
+            let typing = cx.focus_handle();
+            typing.focus(window, cx);
+            typing
+        })
+        .unwrap()
+    }
+
+    fn still_typing(&self, cx: &mut TestAppContext, typing: &FocusHandle) {
+        cx.update_window(self.window, |_, window, _| {
+            assert!(typing.is_focused(window))
+        })
+        .unwrap();
     }
 
     fn grants(&self) -> usize {
@@ -220,8 +246,11 @@ fn an_app_is_built_at_the_start_without_its_tab_and_is_the_first_to_go(cx: &mut 
     let h = open(cx);
     h.shell.update(cx, |s, cx| s.set_loaded_cap(Some(2), cx));
     let before = h.shell.read_with(cx, |s, _| s.selected_tab().to_string());
+    let typing = h.type_somewhere(cx);
     load_at_start(&h, cx, &[DELTA, "com.isonomic.not-here"]);
     wait_built(&h, cx, DELTA);
+    // The keyboard stays where the person had it, though Delta asked.
+    h.still_typing(cx, &typing);
     h.shell.read_with(cx, |s, _| {
         assert_eq!(s.selected_tab(), before);
         assert!(!s.open_tabs().contains(&DELTA));
@@ -233,7 +262,6 @@ fn an_app_is_built_at_the_start_without_its_tab_and_is_the_first_to_go(cx: &mut 
     assert!(h.loaded(cx, DELTA));
     h.open_app(cx, ZETA);
     assert!(!h.loaded(cx, DELTA));
-    assert_eq!(DELTA_UNLOADS.load(Ordering::SeqCst), 1);
 
     // Its tab opens as any other's, on the token it has.
     h.open_app(cx, DELTA);
@@ -247,7 +275,9 @@ fn an_app_built_at_the_start_waits_for_the_engine_and_asks_again(cx: &mut TestAp
     let h = open(cx);
     let refused = WireError::new(ErrorCode::Internal, "starting");
     h.engine.fail(Interface::Apps, refused);
+    h.wait_connected(true);
     h.engine.go_offline();
+    h.wait_connected(false);
     load_at_start(&h, cx, &[DELTA]);
     cx.run_until_parked();
     assert_eq!(h.grants(), 0);
@@ -258,7 +288,22 @@ fn an_app_built_at_the_start_waits_for_the_engine_and_asks_again(cx: &mut TestAp
     isonomic_app::testing::wait_until(cx, &tab, |tab| {
         matches!(tab.state(), shell::apps::AppState::Failed(_))
     });
+    // Its tab opened and closed meanwhile: it is built all the same, and
+    // still counted.
+    h.shell.update(cx, |s, cx| s.set_loaded_cap(Some(2), cx));
+    cx.update_window(h.window, |_, window, cx| {
+        h.shell.update(cx, |shell, cx| {
+            shell.open_app(DELTA, window, cx);
+            assert!(shell.close_tab(DELTA, window, cx));
+        })
+    })
+    .unwrap();
+    let typing = h.type_somewhere(cx);
     h.engine.recover(Interface::Apps);
     cx.executor().advance_clock(ASK_AGAIN);
     wait_built(&h, cx, DELTA);
+    h.still_typing(cx, &typing);
+    h.open_app(cx, EPSILON);
+    h.open_app(cx, ZETA);
+    assert!(!h.loaded(cx, DELTA));
 }

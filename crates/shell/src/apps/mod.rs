@@ -111,6 +111,8 @@ pub struct AppTab {
     client: Option<AppClient>,
     /// Deep links that arrived before the app was built.
     pending_links: Vec<String>,
+    /// Being built without its tab being opened.
+    behind: bool,
     /// The folders linked to the app, for an app offered the files kit.
     /// Made when the app first opens.
     folders: Option<ui::Entity<Folders>>,
@@ -125,6 +127,7 @@ impl AppTab {
             attention: Attention::None,
             client: None,
             pending_links: Vec::new(),
+            behind: false,
             folders: None,
         }
     }
@@ -150,19 +153,23 @@ impl AppTab {
     /// The tab was selected. The first time, grant the app's token, then
     /// build the app. Later calls do nothing; a failed grant is tried again.
     pub fn activate(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.behind = false;
         self.ask(window, cx).detach();
     }
 
     /// Build the app without its tab being opened: once the engine is
     /// connected, and again after a failed grant, waiting longer each time.
     /// It ends once the app has been built, by this or by the person; from
-    /// then on the app unloads and opens as any other.
+    /// then on the app unloads and opens as any other. The keyboard stays
+    /// where it is.
     pub(crate) fn load_at_start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let mut live = self.host.client.live();
         cx.spawn_in(window, async move |tab, cx| {
             let mut pause = ASK_AGAIN;
             while live.wait_for(|live| live.connected).await.is_ok() {
                 let asked = tab.update_in(cx, |tab, window, cx| {
+                    // Unless the person's own ask is on its way.
+                    tab.behind |= !matches!(tab.state, AppState::Granting);
                     tab.client.is_none().then(|| tab.ask(window, cx))
                 });
                 let Ok(Some(asked)) = asked else {
@@ -274,7 +281,16 @@ impl AppTab {
         // The shell's client mints, and only while the person acts here.
         context = context.with_user_actions(self.host.input.source(self.host.client.agents()));
         let registration = &self.registration;
-        let app = match reports::panic::contain(|| registration.open(context, window, cx)) {
+        let focused = window.focused(cx);
+        let built = reports::panic::contain(|| registration.open(context, window, cx));
+        if std::mem::take(&mut self.behind) {
+            // An app may take the keyboard as it is built; nobody opened it.
+            match focused {
+                Some(focused) => focused.focus(window, cx),
+                None => window.blur(cx),
+            }
+        }
+        let app = match built {
             Ok(app) => app,
             Err(error) => return self.stopped(error, cx),
         };
