@@ -114,7 +114,11 @@ pub fn check(run: &mut steps::Run, tree: &Tree, check: &str, with: &Value) -> Re
         }
         "drawn" => {
             let empty = |node: &&Node| node.bounds[2] < 1. || node.bounds[3] < 1.;
-            let found = shown(tree, &within?)?;
+            let within = within?;
+            let found = shown(tree, &within)?;
+            if found.is_empty() {
+                return Err(format!("{} is words, not a part", within.words()));
+            }
             listed(found.into_iter().filter(empty).map(Node::words).collect())
         }
         "inside_the_window" => {
