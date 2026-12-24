@@ -35,6 +35,9 @@ pub(crate) struct Item {
     pub target: Target,
 }
 
+/// The source of a page or section of Settings.
+const SETTING: &str = "setting";
+
 /// Other names of the pages of Settings, by the page's key.
 const WORDS: &[(&str, &[&str])] = &[
     ("general", &["preferences", "options", "start at login"]),
@@ -73,13 +76,21 @@ fn item(
 }
 
 /// The key of the app or place with `id`.
-fn app_key(id: &str) -> ItemKey {
+pub(crate) fn app_key(id: &str) -> ItemKey {
     ItemKey::new("app", id)
 }
 
 /// The key of the Settings page called `page`.
 fn page_key(page: &str) -> ItemKey {
-    ItemKey::new("setting", page)
+    ItemKey::new(SETTING, page)
+}
+
+/// What is opened with `key`: the page, for a section of one.
+pub(super) fn whole(key: ItemKey) -> ItemKey {
+    match key.id.split_once('/') {
+        Some((page, _)) if key.source == SETTING => page_key(page),
+        _ => key,
+    }
 }
 
 /// Everything there is to find now: the apps in rail order, Settings where
@@ -94,7 +105,7 @@ pub(super) fn all(shell: &Shell) -> Vec<Item> {
 }
 
 /// What is on screen behind the box.
-pub(super) fn on_screen(shell: &Shell, cx: &App) -> ItemKey {
+pub(crate) fn on_screen(shell: &Shell, cx: &App) -> ItemKey {
     match shell.settings() {
         Some(settings) => page_key(settings.read(cx).page(cx)),
         None => app_key(shell.selected_tab()),
@@ -140,7 +151,7 @@ fn settings() -> Vec<Item> {
         let words = WORDS.iter().find(|(key, _)| *key == page.key);
         let words = words.map_or(&[][..], |(_, words)| words);
         found.push(row(
-            item("setting", page.key, page.title, words),
+            item(SETTING, page.key, page.title, words),
             "Settings",
             None,
         ));
@@ -150,7 +161,7 @@ fn settings() -> Vec<Item> {
             }
             let tab = page.on_tab.get(at).copied().flatten();
             let id = format!("{}/{}", page.key, slug(title));
-            found.push(row(item("setting", id, *title, &[]), page.title, tab));
+            found.push(row(item(SETTING, id, *title, &[]), page.title, tab));
         }
     }
     found
