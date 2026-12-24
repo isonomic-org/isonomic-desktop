@@ -81,6 +81,11 @@ pub fn leaving(computers: Option<usize>) -> &'static str {
 pub const TEST_ACCOUNTS: &str =
     "This build is for test accounts only. Sign in with a test address, not your own.";
 
+/// Said in place of "We sent a code", in a build that sends no mail.
+pub fn no_mail(email: &str, code: &str) -> String {
+    format!("This test version sends no mail. The code for {email} is {code}.")
+}
+
 /// How the account was made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AccountKind {
@@ -286,6 +291,13 @@ pub trait AccountPort: Send + Sync {
     fn email_begin(&self, email: String) -> Answer<()> {
         let _ = email;
         not_yet()
+    }
+
+    /// The code sent to `email`, where this build has no mail to send it
+    /// by: the test version's, once `email_begin` answered.
+    fn code_to_show(&self, email: &str) -> Option<String> {
+        let _ = email;
+        None
     }
 
     /// Check the code sent to `email`.

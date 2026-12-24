@@ -396,6 +396,17 @@ fn nothing_is_published_that_does_not_check_out() {
         "is not version 0.9.0, build 225",
     );
     refused(
+        "test-version",
+        &|world, build| {
+            let name = file(build, "Isonomic-0.9.0-225.json");
+            let text = world.scratch.read(&name);
+            let test = text.replace("\"Isonomic\"", "\"Isonomic Test\"");
+            assert_ne!(test, text);
+            world.scratch.write(&name, &test);
+        },
+        "is not Isonomic's",
+    );
+    refused(
         "no-build",
         &|world, build| {
             std::fs::remove_dir_all(world.scratch.path(&format!("store/{BUILDS}/{build}")))

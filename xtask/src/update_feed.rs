@@ -188,7 +188,7 @@ mod tests {
             notarized: false,
             updates: None,
         };
-        let manifest = crate::dist::manifest("0.9.1", "231", &download);
+        let manifest = crate::dist::manifest("Isonomic", "0.9.1", "231", &download);
         std::fs::write(mac.join("Isonomic-0.9.1-231.json"), manifest).unwrap();
         // The Linux one, as the packaging script writes it.
         let manifest = format!(

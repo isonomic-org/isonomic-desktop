@@ -17,6 +17,8 @@ mod parts;
 mod problems;
 mod self_check;
 mod setup;
+#[cfg(all(unix, feature = "test-sign-in"))]
+mod test_version;
 mod updates;
 mod window_settings;
 mod window_size;
@@ -61,6 +63,8 @@ ui::actions!(
 );
 
 fn main() {
+    #[cfg(all(unix, feature = "test-sign-in"))]
+    test_version::use_own_capsule();
     let config = LinkConfig::from_environment().unwrap_or_else(|error| {
         eprintln!("[isonomic-desktop] fatal: {error}");
         std::process::exit(1);
@@ -154,6 +158,8 @@ fn main() {
     });
     app.run(move |cx| {
         ui::init(cx);
+        #[cfg(all(unix, feature = "test-sign-in"))]
+        test_version::serve(&size_root, cx);
         let client = link.client().clone();
 
         commands::bind_keys(cx);
@@ -168,18 +174,15 @@ fn main() {
             move |cx| window_settings::saved_in(&quit_saves, &quit_file, cx),
             cx,
         );
+        let quit = move |cx: &mut ui::App| {
+            // A clean quit is a good launch.
+            quit_guard.survived();
+            lifecycle::quit(quit_client.clone(), cx)
+        };
+        #[cfg(all(unix, feature = "test-sign-in"))]
+        test_version::serve_start_over(&size_root, &quit_window, quit.clone(), cx);
         cx.on_action(move |_: &Quit, cx| {
-            let (client, guard) = (quit_client.clone(), Arc::clone(&quit_guard));
-            window_settings::quit(
-                quit_settings.as_ref(),
-                &quit_window,
-                move |cx| {
-                    // A clean quit is a good launch.
-                    guard.survived();
-                    lifecycle::quit(client.clone(), cx)
-                },
-                cx,
-            )
+            window_settings::quit(quit_settings.as_ref(), &quit_window, quit.clone(), cx)
         });
         parts::keep_time(beat, Arc::clone(&guard), cx);
         cx.on_action(|_: &Hide, cx| cx.hide());

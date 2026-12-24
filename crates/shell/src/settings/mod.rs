@@ -41,6 +41,8 @@ pub mod privacy_ops;
 mod search_key;
 pub mod states;
 pub mod storage_ops;
+#[cfg(feature = "test-sign-in")]
+mod test_code;
 pub mod window_ops;
 
 use std::collections::HashMap;

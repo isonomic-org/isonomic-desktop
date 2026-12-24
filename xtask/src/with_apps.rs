@@ -50,6 +50,7 @@ pub struct Options {
     work: PathBuf,
     prepare: bool,
     sign: bool,
+    test_version: bool,
 }
 
 impl Options {
@@ -63,11 +64,13 @@ impl Options {
             work: work.into(),
             prepare: false,
             sign: false,
+            test_version: false,
         };
         for flag in flags {
             match flag.as_str() {
                 "--prepare" => options.prepare = true,
                 "--sign" => options.sign = true,
+                "--test-version" => options.test_version = true,
                 _ => return Err(format!("with-apps does not know {flag}")),
             }
         }
@@ -130,6 +133,9 @@ pub fn build(options: &Options) -> Result<(), String> {
     release.args(["xtask", "release"]);
     if options.sign {
         release.arg("--sign");
+    }
+    if options.test_version {
+        release.arg("--test-version");
     }
     run(&mut release, "cargo xtask release")
 }
@@ -348,6 +354,8 @@ mod tests {
     fn the_list_and_a_work_folder_are_asked_for() {
         assert!(args(&["apps.json", "/w", "--prepare"]).unwrap().prepare);
         assert!(args(&["apps.json", "/w", "--sign"]).unwrap().sign);
+        let test = args(&["apps.json", "/w", "--test-version"]).unwrap();
+        assert!(test.test_version && !args(&["apps.json", "/w"]).unwrap().test_version);
         assert!(args(&["apps.json"]).is_err());
         assert!(args(&["apps.json", "/w", "--upload"]).is_err());
         assert!(args(&["apps.json", "/w", "--sign", "--prepare"]).is_err());

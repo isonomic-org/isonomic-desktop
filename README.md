@@ -57,7 +57,11 @@ cargo xtask with-apps <list> <work folder> --prepare   # everything but the buil
 cargo test --locked -p more-apps                       # in <work folder>/isonomic-desktop: each app opens
 ```
 
-The step clones this repository at its commit into the work folder, checks out what it pins and each app at its commit beside it, with the access your git has, and writes the clone's `crates/more-apps`. The clone cannot be pushed, and the step refuses a list or a work folder inside this checkout and does not run in a workflow. It stops at a checkout there that somebody has worked in. The image is in `<work folder>/isonomic-desktop/dist/release`. `xtask/src/added_apps.rs` has the rest of the list's form: building an app as the window opens, Mac features, and why macOS is asked for the microphone. The versions of what the apps need are kept beside the list, in a file of the same name with `.lock`.
+The step clones this repository at its commit into the work folder, checks out what it pins and each app at its commit beside it, with the access your git has, and writes the clone's `crates/more-apps`. The clone cannot be pushed, and the step refuses a list or a work folder inside this checkout and does not run in a workflow. It stops at a checkout there that somebody has worked in. The image is in `<work folder>/isonomic-desktop/dist/release`. `xtask/src/added_apps.rs` has the rest of the list's form: building an app as the window opens, Mac features, and why macOS is asked for the microphone. The versions of what the apps need are kept beside the list, in a file of the same name with `.lock`. With `--test-version` it builds Isonomic Test instead, into `dist/test-version`.
+
+## The test version
+
+`cargo xtask release --test-version` builds Isonomic Test into `dist/test-version/`: the same app with email and wallet sign-in on, for test accounts, until the real sign-in service is there. It carries a stand-in for that service (`email-login-test`, from the `../isonomic-id` checkout) and runs it on this computer; no mail is sent, the window shows the code. It is an app of its own: its own name, identifier and Capsule folder (`Isonomic Test`, beside Isonomic's), no links, no login item, no updates. The release workflow never builds it and `publish` refuses it. Test addresses end in `.test`. `packaging/macos/first-open-test.md` goes with it. To play it on hosted machines, run the `app-stories` workflow with `test_version` ticked; the app is kept nowhere.
 
 ## Release builds
 

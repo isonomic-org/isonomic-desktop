@@ -89,7 +89,7 @@ mod tests {
     fn without_the_file_the_bundle_asks_for_nothing() {
         let empty = tempfile::tempdir().unwrap();
         assert_eq!(plist_lines(empty.path()), Ok(String::new()));
-        let plist = crate::bundle::info_plist("1.0.0", "1", false, "");
+        let plist = crate::edition::info_plist(&crate::edition::APP, "1.0.0", "1", false, "");
         assert!(!plist.contains("UsageDescription"));
         assert_eq!(entitlements(BASE, &plist).unwrap(), BASE);
     }
@@ -103,7 +103,7 @@ mod tests {
             "  <key>NSMicrophoneUsageDescription</key>\n  \
              <string>Hears &lt;you&gt; &amp; me = us.</string>\n"
         );
-        let plist = crate::bundle::info_plist("1.0.0", "1", false, &added);
+        let plist = crate::edition::info_plist(&crate::edition::APP, "1.0.0", "1", false, &added);
         assert!(plist.contains(&added));
         assert!(plist.trim_end().ends_with("</dict>\n</plist>"));
         let signed = entitlements(BASE, &plist).unwrap();
