@@ -409,8 +409,8 @@ fn hardware(inputs: &PageInputs) -> SettingItem {
         (_, Loaded::Ready(profile)) => format!(
             "{} profile \u{b7} {} memory, {} free",
             capitalised(&profile.profile),
-            size_words(profile.total_memory_bytes),
-            size_words(profile.available_memory_bytes),
+            memory_size(profile.total_memory_bytes),
+            memory_size(profile.available_memory_bytes),
         ),
         (_, Loaded::Failed(why)) => why.clone(),
         (_, Loaded::Waiting) => "Reading\u{2026}".to_string(),
@@ -430,6 +430,13 @@ fn capitalised(word: &str) -> String {
     }
 }
 
+/// An amount of memory in words. Memory is counted in powers of two, unlike
+/// disks and downloads, so a computer sold with 16 GB reads "16 GB".
+pub fn memory_size(bytes: u64) -> String {
+    let words = format!("{:.1}", bytes as f64 / (1u64 << 30) as f64);
+    format!("{} GB", words.strip_suffix(".0").unwrap_or(&words))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -439,6 +446,8 @@ mod tests {
         assert_eq!(size_words(4_200_000_000), "4.2 GB");
         assert_eq!(size_words(350_000_000), "350 MB");
         assert_eq!(size_words(10), "1 MB");
+        assert_eq!(memory_size(16 << 30), "16 GB");
+        assert_eq!(memory_size(3 << 29), "1.5 GB");
     }
 
     #[test]

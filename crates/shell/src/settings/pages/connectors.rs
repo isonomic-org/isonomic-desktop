@@ -265,14 +265,15 @@ fn catalog_filter(inputs: &PageInputs) -> SettingItem {
 }
 
 fn catalog_row(first: bool, connector: &'static Connector, inputs: &PageInputs) -> SettingItem {
-    let connected = inputs.connectors.from_catalogue(connector.key).is_some();
+    let connection = inputs.connectors.from_catalogue(connector.key);
+    let state = connection.map(|connection| state_word(connection.state));
     let adding = inputs.connectors.adding.contains(connector.key);
     let usable = inputs.engine.is_some() && !inputs.offline;
     let view = inputs.view.clone();
     let field = SettingField::render(move |_, window, cx| {
         let id = entry_id(connector.key);
-        let shown = if connected {
-            states::badge("connected", "Connected", Tone::Success, cx).into_any_element()
+        let shown = if let Some((word, tone)) = state {
+            states::badge("connected", word, tone, cx).into_any_element()
         } else if !connector.available {
             let badge = states::badge("coming-soon", "Coming soon", Tone::Neutral, cx);
             let note = states::why(
@@ -308,9 +309,12 @@ fn catalog_row(first: bool, connector: &'static Connector, inputs: &PageInputs) 
         .as_ref()
         .filter(|(key, _)| key == connector.key)
         .map(|(_, why)| why.clone());
+    let error = connection.and_then(|connection| connection.error.clone());
     SettingItem::new(connector.name, field)
         .description(SharedString::from(
-            failed.unwrap_or_else(|| connector.about.to_string()),
+            failed
+                .or(error)
+                .unwrap_or_else(|| connector.about.to_string()),
         ))
         .keywords([connector.name, connector.category, "Catalog"])
 }

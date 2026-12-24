@@ -265,9 +265,11 @@ fn display_name(inputs: &PageInputs) -> SettingItem {
     let (read, write) = (inputs.model.clone(), inputs.model.clone());
     let field = SettingField::input(
         move |cx| SharedString::from(read.read(cx).text(DISPLAY_NAME, "").to_string()),
+        // Kept as it is typed: the field shows what is kept, so a name
+        // trimmed here would lose the space before its next word.
         move |name, cx| {
             write.update(cx, |model, cx| {
-                model.set(DISPLAY_NAME, name.trim().to_string().into(), cx)
+                model.set(DISPLAY_NAME, name.to_string().into(), cx)
             })
         },
     );
@@ -289,7 +291,7 @@ fn picture(inputs: &PageInputs) -> SettingItem {
     );
     let field = SettingField::render(move |_, _, cx| {
         let model = model.read(cx);
-        let name = model.text(DISPLAY_NAME, "").to_string();
+        let name = model.text(DISPLAY_NAME, "").trim().to_string();
         let mut avatar = Avatar::new().name(name);
         if let Some(path) = model.value(PICTURE).and_then(|v| v.as_str()) {
             avatar = avatar.src(std::path::PathBuf::from(path));
