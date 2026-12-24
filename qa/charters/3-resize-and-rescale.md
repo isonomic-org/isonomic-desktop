@@ -1,6 +1,3 @@
-<!-- Copyright 2026 Anud Inc. -->
-<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-
 # Resizing with every dialog open
 
 **What must hold:** No size hides what a person needs, and nothing typed is lost on the way.

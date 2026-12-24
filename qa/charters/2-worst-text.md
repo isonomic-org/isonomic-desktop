@@ -1,6 +1,3 @@
-<!-- Copyright 2026 Anud Inc. -->
-<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-
 # The worst text in every field
 
 **What must hold:** Whatever is typed or pasted is kept as it is or refused in plain words.

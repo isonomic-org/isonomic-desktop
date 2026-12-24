@@ -1,6 +1,3 @@
-<!-- Copyright 2026 Anud Inc. -->
-<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-
 # Every Settings page with the keyboard alone
 
 **What must hold:** A person who cannot use a pointer reaches everything, always sees where they are, and is never stuck.

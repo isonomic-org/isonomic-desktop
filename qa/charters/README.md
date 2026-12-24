@@ -1,6 +1,3 @@
-<!-- Copyright 2026 Anud Inc. -->
-<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-
 # Charters
 
 What to try by hand where a story cannot say beforehand what will go wrong. One charter is one session.

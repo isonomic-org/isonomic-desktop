@@ -1,6 +1,3 @@
-<!-- Copyright 2026 Anud Inc. -->
-<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-
 # Breaking the download and the removal of a model
 
 **What must hold:** A download ends whole, or stops and says why. What is removed is gone, and nothing else is.

@@ -1,6 +1,3 @@
-<!-- Copyright 2026 Anud Inc. -->
-<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-
 # Trouble with the engine at every step of first use
 
 **What must hold:** A person setting up always knows what is wrong and can go on once it is right.

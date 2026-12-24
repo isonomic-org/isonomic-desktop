@@ -1,6 +1,3 @@
-<!-- Copyright 2026 Anud Inc. -->
-<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-
 # A first run with nothing set up, then every way to sign in
 
 **What must hold:** Whichever way in, a person ends at Home with what they chose, and nothing is lost by changing their mind.
