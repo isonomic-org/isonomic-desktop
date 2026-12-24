@@ -8,8 +8,10 @@ use find::{Candidate, ItemKey};
 use ui::{App, SharedString};
 
 use super::open::Target;
-use crate::settings::nav;
+use crate::settings::app_pages::{self, AppPage};
+use crate::settings::pages::app_page::row_name;
 use crate::settings::pages::slug;
+use crate::settings::{nav, APPS};
 use crate::Shell;
 
 /// What sort of thing an [`Item`] is.
@@ -91,7 +93,10 @@ fn page_key(page: &str) -> ItemKey {
 
 /// What is opened with `key`: the page, for a section of one.
 pub(super) fn whole(key: ItemKey) -> ItemKey {
-    match key.id.split_once('/') {
+    // An app's page has its app in its key (`app/<id>`), then the row.
+    let own = key.id.strip_prefix("app/").map(|rest| rest.split_once('/'));
+    match own.unwrap_or_else(|| key.id.split_once('/')) {
+        Some((app, _)) if key.source == SETTING && own.is_some() => page_key(&app_pages::key(app)),
         Some((page, _)) if key.source == SETTING => page_key(page),
         _ => key,
     }
@@ -99,10 +104,11 @@ pub(super) fn whole(key: ItemKey) -> ItemKey {
 
 /// Everything there is to find now: the apps in rail order, Settings where
 /// it is offered, then the window's commands.
-pub(super) fn all(shell: &Shell) -> Vec<Item> {
+pub(super) fn all(shell: &Shell, cx: &App) -> Vec<Item> {
     let mut all = apps(shell);
     if shell.settings.offered() {
         all.extend(settings());
+        all.extend(app_settings(&shell.app_pages(cx)));
     }
     all.extend(commands(shell));
     all
@@ -111,7 +117,7 @@ pub(super) fn all(shell: &Shell) -> Vec<Item> {
 /// What is on screen behind the box.
 pub(crate) fn on_screen(shell: &Shell, cx: &App) -> ItemKey {
     match shell.settings() {
-        Some(settings) => page_key(settings.read(cx).page(cx)),
+        Some(settings) => page_key(&settings.read(cx).page_key(cx)),
         None => app_key(shell.selected_tab()),
     }
 }
@@ -150,7 +156,7 @@ fn settings() -> Vec<Item> {
             note: note.into(),
             keys: None,
             suggested: false,
-            target: Target::Page(page.key, tab),
+            target: Target::Page(page.key.into(), tab),
         };
         let words = WORDS.iter().find(|(key, _)| *key == page.key);
         let words = words.map_or(&[][..], |(_, words)| words);
@@ -166,6 +172,37 @@ fn settings() -> Vec<Item> {
             let tab = page.on_tab.get(at).copied().flatten();
             let id = format!("{}/{}", page.key, slug(title));
             found.push(row(item(SETTING, id, *title, &[]), page.title, tab));
+        }
+    }
+    found
+}
+
+/// Each app's page and each row of it, whether or not the app is built.
+/// The rows that lead to a general page are left out: the page itself is
+/// found.
+fn app_settings(pages: &[AppPage]) -> Vec<Item> {
+    let mut found = Vec::new();
+    for app in pages {
+        let row = |candidate, note: String| Item {
+            candidate,
+            kind: Kind::Setting,
+            icon: app.icon.clone(),
+            note: note.into(),
+            keys: None,
+            suggested: false,
+            target: Target::Page(app.key().into(), None),
+        };
+        let title = format!("{} settings", app.name);
+        found.push(row(item(SETTING, app.key(), title, &[]), APPS.into()));
+        for group in app.page.iter().flat_map(|page| page.all_groups()) {
+            let place = format!("{APPS} / {} / {}", app.name, group.title);
+            let mut rows: Vec<_> = group.rows.iter().collect();
+            while let Some(one) = rows.pop() {
+                rows.extend(one.inner());
+                let id = format!("{}/{}", app.key(), slug(row_name(one)));
+                let words = one.setting().map_or(&[][..], |setting| setting.words());
+                found.push(row(item(SETTING, id, one.title(), words), place.clone()));
+            }
         }
     }
     found

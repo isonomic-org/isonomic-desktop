@@ -268,7 +268,8 @@ impl Shell {
     /// Serve apps' window requests from `queued` (see [`install::requests`]).
     /// Installing a model shows its download with the app's name; the app
     /// learns the outcome from the engine (`models.info`). A reported
-    /// problem is written as `app_error` and asked about.
+    /// problem is written as `app_error` and asked about. A page of Settings
+    /// is shown, the app's own or a general one.
     pub fn serve_requests(
         &mut self,
         mut queued: futures::channel::mpsc::UnboundedReceiver<(
@@ -284,6 +285,9 @@ impl Shell {
                 let served = shell.update(cx, |shell, cx| {
                     if let isonomic_app::WindowRequest::Report(problem) = request {
                         return shell.app_reported(&app, problem, cx);
+                    }
+                    if let isonomic_app::WindowRequest::OpenSettings { page } = &request {
+                        return shell.app_asked_for_settings(&app, page, cx);
                     }
                     if let isonomic_app::WindowRequest::InstallModel { model } = request {
                         let name = shell
@@ -352,6 +356,8 @@ impl Shell {
         let manifest = registration.manifest();
         let (id, title) = (manifest.id.clone(), manifest.name.clone());
         let icon = manifest.icon.clone();
+        // Its page in Settings works before the app is ever built.
+        registration.add_settings(cx);
         let app = apps::tab(registration, host, cx);
         // The rail redraws when the app asks for attention.
         cx.observe(&app, |_, _, cx| cx.notify()).detach();

@@ -13,7 +13,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures::Stream;
-use isonomic_app::SettingsStore;
+use isonomic_app::settings::{Keeper, LocalKeeper};
+use isonomic_app::{SettingsStore, OWN_PAGE};
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::{Selectable as _, Sizable as _};
 use ui::{
@@ -23,13 +24,14 @@ use ui::{
 
 use reports::kept::Kept;
 
+use super::app_pages::{key, AppPage, OpenLink};
 use super::data_privacy::{InstalledApp, Shortcut};
 use super::engine::SettingsEngine;
 use super::model::{self, ModelEvent, SaveFailed, SettingsModel};
 use super::pages::about::AboutInputs;
 use super::pages::appearance;
 use super::states::Action;
-use super::{icons, Settings};
+use super::{icons, nav, Settings};
 use crate::menubar::LoginToggle;
 use crate::Shell;
 
@@ -69,6 +71,7 @@ impl Slot {
 impl Shell {
     /// Put the gear on the rail: Settings will keep its values in `store`.
     /// The kept look (mode, text size, motion) is applied once it is read.
+    /// The apps' settings are kept there too, each in its own scope.
     pub fn offer_settings(&mut self, store: Arc<dyn SettingsStore>, cx: &mut Context<Self>) {
         let model = cx.new(|cx| SettingsModel::new(Arc::clone(&store), cx));
         cx.subscribe(&model, |_, model, event, cx| {
@@ -79,8 +82,15 @@ impl Shell {
         })
         .detach();
         self.settings.model = Some(model);
+        self.keep_app_settings_in(Rc::new(LocalKeeper::new(Arc::clone(&store))), cx);
         self.settings.store = Some(store);
         cx.notify();
+    }
+
+    /// Keep the apps' settings in `keeper` from now on: one that can say
+    /// that a change could not be kept, and why.
+    pub fn keep_app_settings_in(&mut self, keeper: Rc<dyn Keeper>, cx: &mut Context<Self>) {
+        isonomic_app::settings::init(keeper, cx);
     }
 
     /// Saves of the window's own settings that did not reach the disk:
@@ -167,6 +177,19 @@ impl Shell {
             .collect()
     }
 
+    /// The apps' own pages, in rail order.
+    pub(crate) fn app_pages(&self, cx: &ui::App) -> Vec<AppPage> {
+        let apps = self.tabs.iter().filter_map(|tab| tab.app.as_ref());
+        apps.filter_map(|app| {
+            let page = AppPage::of(app.read(cx).registration())?;
+            Some(AppPage {
+                tab: Some(app.clone()),
+                ..page
+            })
+        })
+        .collect()
+    }
+
     /// Let Settings ask `engine` for what the engine knows. Given before
     /// Settings is first shown.
     pub fn offer_settings_engine(&mut self, engine: Arc<dyn SettingsEngine>) {
@@ -176,6 +199,10 @@ impl Shell {
     /// Show Settings in the place of the tabs, where it has been offered,
     /// on the page it was left on (General the first time).
     pub fn show_settings(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        self.bring_settings(cx);
+    }
+
+    fn bring_settings(&mut self, cx: &mut Context<Self>) {
         let Some(store) = self.settings.store.clone() else {
             return;
         };
@@ -213,8 +240,18 @@ impl Shell {
             self.tell_settings_about(cx);
         }
         let installed = self.installed_apps(cx);
+        let shell = cx.entity().downgrade();
+        let open: OpenLink = Rc::new(move |link, window, cx| {
+            let _ = shell.update(cx, |shell, cx| shell.open_link(link, window, cx));
+        });
+        let pages = self.app_pages(cx).into_iter().map(|page| AppPage {
+            open_link: Some(Rc::clone(&open)),
+            ..page
+        });
+        let pages = pages.collect();
         view.update(cx, |view, cx| {
             view.set_apps(installed, cx);
+            view.set_app_pages(pages, cx);
             view.refresh(cx);
         });
         self.settings.shown = true;
@@ -237,6 +274,24 @@ impl Shell {
         self.show_settings(window, cx);
         if let Some(view) = self.settings.view.clone() {
             view.update(cx, |view, cx| view.open_on(key, tab, cx));
+        }
+    }
+
+    /// The app `app` asked for the Settings page `page`: its own when that
+    /// is [`OWN_PAGE`]. Nothing is shown when there is no such page.
+    pub(crate) fn app_asked_for_settings(&mut self, app: &str, page: &str, cx: &mut Context<Self>) {
+        let own = page == OWN_PAGE;
+        let there = match own {
+            true => self.app_pages(cx).iter().any(|page| page.id == app),
+            false => nav::find(page).is_some(),
+        };
+        if !there {
+            return;
+        }
+        self.bring_settings(cx);
+        let key = if own { key(app) } else { page.to_owned() };
+        if let Some(view) = self.settings.view.clone() {
+            view.update(cx, |view, cx| view.open(&key, cx));
         }
     }
 

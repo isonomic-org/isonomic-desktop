@@ -14,7 +14,7 @@ pub enum Target {
     /// The tab with this id: an app, or the place of one.
     Tab(SharedString),
     /// The Settings page with this key, on this tab of it.
-    Page(&'static str, Option<usize>),
+    Page(SharedString, Option<usize>),
     Command(Box<dyn Action>),
     /// The place in an app that this link names.
     Link(String),
@@ -24,7 +24,7 @@ impl Clone for Target {
     fn clone(&self) -> Self {
         match self {
             Self::Tab(id) => Self::Tab(id.clone()),
-            Self::Page(key, tab) => Self::Page(key, *tab),
+            Self::Page(key, tab) => Self::Page(key.clone(), *tab),
             Self::Command(action) => Self::Command(action.boxed_clone()),
             Self::Link(link) => Self::Link(link.clone()),
         }
@@ -74,7 +74,7 @@ impl Shell {
             }
             Target::Page(key, tab) => {
                 self.note_opened(chosen.key, cx);
-                self.show_settings_tab(key, tab, window, cx);
+                self.show_settings_tab(&key, tab, window, cx);
                 if let Some(settings) = self.settings() {
                     settings.read(cx).take_focus().focus(window, cx);
                 }

@@ -253,7 +253,7 @@ pub const SECTIONS: &[Section] = &[
         pages: &[
             page(
                 "apps",
-                "Apps",
+                "Installed apps",
                 "apps",
                 &["Installed", "Updates", "Open files with", "Store"],
                 false,

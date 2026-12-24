@@ -20,6 +20,7 @@
 
 mod lineup;
 mod links;
+mod page;
 
 use std::sync::Arc;
 
@@ -113,6 +114,8 @@ pub struct AppTab {
     pending_links: Vec<String>,
     /// Being built without its tab being opened.
     behind: bool,
+    /// What its page in Settings waits for or has read.
+    page: page::PageState,
     /// The folders linked to the app, for an app offered the files kit.
     /// Made when the app first opens.
     folders: Option<ui::Entity<Folders>>,
@@ -128,6 +131,7 @@ impl AppTab {
             client: None,
             pending_links: Vec::new(),
             behind: false,
+            page: page::PageState::default(),
             folders: None,
         }
     }
@@ -208,6 +212,7 @@ impl AppTab {
                 Ok(token) => tab.open(client.scoped(token), window, cx),
                 Err(error) => {
                     tab.state = AppState::Failed(error.to_string());
+                    tab.page.forget();
                     cx.notify();
                 }
             });
@@ -236,6 +241,7 @@ impl AppTab {
     fn stopped(&mut self, error: String, cx: &mut Context<Self>) {
         self.state = AppState::Failed(format!("It stopped working ({error})"));
         self.attention = Attention::None;
+        self.page.forget();
         cx.emit(Stopped);
         cx.notify();
     }
@@ -267,6 +273,7 @@ impl AppTab {
         self.unload(cx);
         self.state = AppState::Closed;
         self.pending_links.clear();
+        self.page.forget();
         cx.notify();
     }
 
@@ -308,6 +315,7 @@ impl AppTab {
             self.folders = Some(cx.new(|cx| Folders::new(&id, &name, client, cx)));
         }
         self.follow(attention, cx);
+        self.run_waiting_acts(window, cx);
         cx.notify();
     }
 

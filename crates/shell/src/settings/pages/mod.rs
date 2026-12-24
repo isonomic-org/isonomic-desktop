@@ -14,6 +14,8 @@ pub mod about;
 pub mod account;
 pub mod account_signed_in;
 pub mod advanced;
+pub mod app_fields;
+pub mod app_page;
 pub mod appearance;
 pub mod apps;
 pub mod backups;

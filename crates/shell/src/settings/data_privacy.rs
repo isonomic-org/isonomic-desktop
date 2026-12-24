@@ -16,6 +16,9 @@ use reports::store::Pending;
 
 use super::data::Loaded;
 
+/// The kit that may be given folders.
+pub const FILES_KIT: &str = "files";
+
 /// The kit whose switch is "Web access".
 pub const WEB_KIT: &str = "web";
 

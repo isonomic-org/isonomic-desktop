@@ -175,13 +175,14 @@ impl Settings {
     }
 
     /// Put every window setting back to its default, and apply the look
-    /// that gives. What the engine holds is not touched, nor the
+    /// that gives; and every app's, except what the person wrote there. What the engine holds is not touched, nor the
     /// person's own words in Dictionary.
     pub fn reset_all(&mut self, cx: &mut Context<Self>) {
         self.dictionary.removed = None;
         let model = self.model.clone();
         model.update(cx, |model, cx| model.reset_all(cx));
         advanced::after_reset(&model, cx);
+        self.reset_apps(cx);
     }
 
     /// Open Connectors on its Custom tab.

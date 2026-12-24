@@ -16,7 +16,9 @@
 //! setting back as it is on the disk and says so on
 //! [`FileSettings::failures`], so the window can show the reason and the
 //! old values. Every other setting is left as it is, logged, and tried
-//! again with its app's next change. [`FileSettings::wait_written`] waits, for a
+//! again with its app's next change. A change made with [`FileSettings::keep`]
+//! is answered: kept, or put back with the reason.
+//! [`FileSettings::wait_written`] waits, for a
 //! bounded time, until every change so far has been tried: for quitting.
 
 use std::collections::HashMap;
@@ -27,6 +29,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use futures::channel::mpsc::{unbounded, UnboundedReceiver, UnboundedSender};
+use futures::channel::oneshot;
 use serde_json::{Map, Value};
 
 /// Where app settings live, inside the Capsule.
@@ -60,6 +63,14 @@ pub struct WriteFailed {
     pub changes: u64,
 }
 
+/// A change whose maker waits for the answer: its key, the key's change
+/// count once it was made, and where the answer goes.
+struct Asked {
+    key: String,
+    changes: u64,
+    answer: oneshot::Sender<Result<(), String>>,
+}
+
 /// Changes sent to the writer and not yet tried.
 #[derive(Default)]
 struct Pending {
@@ -70,7 +81,7 @@ struct Pending {
 /// Settings for every app, persisted in the Capsule.
 pub struct FileSettings {
     kept: Arc<Mutex<Kept>>,
-    writes: Mutex<mpsc::Sender<String>>,
+    writes: Mutex<mpsc::Sender<(String, Option<Asked>)>>,
     pending: Arc<Pending>,
     failures: Mutex<Option<UnboundedReceiver<WriteFailed>>>,
 }
@@ -160,11 +171,11 @@ fn writer(
     dir: &Path,
     mut on_disk: Values,
     kept: &Mutex<Kept>,
-    asked: &mpsc::Receiver<String>,
+    asked: &mpsc::Receiver<(String, Option<Asked>)>,
     pending: &Pending,
     failed: &UnboundedSender<WriteFailed>,
 ) {
-    while let Ok(app) = asked.recv() {
+    while let Ok((app, waiting)) = asked.recv() {
         let taken = kept.lock().unwrap();
         let map = taken.values.get(&app).cloned().unwrap_or_default();
         let watched = taken.watched.clone().filter(|(of, _)| *of == app);
@@ -175,9 +186,21 @@ fn writer(
         match write(dir, &app, &map) {
             Ok(()) => {
                 on_disk.insert(app, map);
+                if let Some(asked) = waiting {
+                    let _ = asked.answer.send(Ok(()));
+                }
             }
             Err(error) => {
                 eprintln!("[isonomic-desktop] app settings for {app} not saved: {error}");
+                if let Some(asked) = waiting {
+                    let restored = on_disk.get(&app).cloned().unwrap_or_default();
+                    // As it is on the disk already: nothing was lost.
+                    let same = map.get(&asked.key) == restored.get(&asked.key);
+                    let of = (app.clone(), asked.key);
+                    put_back(kept, &of, asked.changes, &map, &restored);
+                    let answer = if same { Ok(()) } else { Err(error.to_string()) };
+                    let _ = asked.answer.send(answer);
+                }
                 if let (Some(watched), Some(changes)) = (watched, changes) {
                     let restored = on_disk.get(&app).cloned().unwrap_or_default();
                     if put_back(kept, &watched, changes, &map, &restored) {
@@ -237,7 +260,7 @@ impl FileSettings {
             changes: HashMap::new(),
             watched: None,
         }));
-        let (writes, asked) = mpsc::channel::<String>();
+        let (writes, asked) = mpsc::channel();
         let (failed, failures) = unbounded();
         let pending = Arc::new(Pending::default());
         let (shared, counted) = (Arc::clone(&kept), Arc::clone(&pending));
@@ -295,6 +318,38 @@ impl FileSettings {
             .unwrap_or(0)
     }
 
+    /// Keep `value` as `app`'s setting `key`, or remove it (`None`), and
+    /// answer once that is on the disk. When it cannot be, the setting is
+    /// put back to what the disk holds, unless it changed again meanwhile,
+    /// and the answer is why, in the system's words.
+    pub fn keep(
+        &self,
+        app: &str,
+        key: &str,
+        value: Option<Value>,
+    ) -> oneshot::Receiver<Result<(), String>> {
+        let (answer, answered) = oneshot::channel();
+        let mut kept = self.kept.lock().unwrap();
+        let values = kept.values.entry(app.to_string()).or_default();
+        match value {
+            Some(value) => values.insert(key.to_string(), value),
+            None => values.remove(key),
+        };
+        let changes = kept
+            .changes
+            .entry((app.to_string(), key.to_string()))
+            .or_default();
+        *changes += 1;
+        let asked = Asked {
+            key: key.to_string(),
+            changes: *changes,
+            answer,
+        };
+        drop(kept);
+        self.ask(app, Some(asked));
+        answered
+    }
+
     pub fn set(&self, app: &str, key: &str, value: Value) {
         let mut kept = self.kept.lock().unwrap();
         kept.values
@@ -328,9 +383,13 @@ impl FileSettings {
     }
 
     fn save(&self, app: &str) {
+        self.ask(app, None);
+    }
+
+    fn ask(&self, app: &str, waiting: Option<Asked>) {
         let writes = self.writes.lock().unwrap();
         *self.pending.count.lock().unwrap() += 1;
-        if writes.send(app.to_string()).is_err() {
+        if writes.send((app.to_string(), waiting)).is_err() {
             // The writer is gone: nothing will be tried.
             *self.pending.count.lock().unwrap() -= 1;
         }
@@ -338,132 +397,5 @@ impl FileSettings {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    /// Wait for the writer: reopen until the file says what was set.
-    fn reopened_until(root: &Path, done: impl Fn(&FileSettings) -> bool) -> FileSettings {
-        for _ in 0..200 {
-            let settings = FileSettings::open(root).unwrap();
-            if done(&settings) {
-                return settings;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
-        panic!("the settings never reached the disk");
-    }
-
-    #[test]
-    fn settings_survive_a_reopen_and_stay_per_app() {
-        let capsule = tempfile::tempdir().unwrap();
-        let settings = FileSettings::open(capsule.path()).unwrap();
-        settings.set("com.isonomic.chat", "model", json!("chat-small"));
-        settings.set("com.isonomic.notes", "model", json!("other"));
-        assert_eq!(
-            settings.get("com.isonomic.chat", "model"),
-            Some(json!("chat-small"))
-        );
-
-        let again = reopened_until(capsule.path(), |s| {
-            s.get("com.isonomic.notes", "model").is_some()
-        });
-        assert_eq!(
-            again.get("com.isonomic.chat", "model"),
-            Some(json!("chat-small"))
-        );
-        assert_eq!(
-            again.get("com.isonomic.notes", "model"),
-            Some(json!("other"))
-        );
-
-        again.remove("com.isonomic.chat", "model");
-        let after = reopened_until(capsule.path(), |s| {
-            s.get("com.isonomic.chat", "model").is_none()
-        });
-        assert_eq!(
-            after.get("com.isonomic.notes", "model"),
-            Some(json!("other"))
-        );
-    }
-
-    #[test]
-    fn a_failed_write_puts_back_the_watched_setting_and_says_why() {
-        let capsule = tempfile::tempdir().unwrap();
-        let settings = FileSettings::open(capsule.path()).unwrap();
-        let mut failures = settings
-            .failures("isonomic", "settings")
-            .expect("the failures");
-        assert!(
-            settings.failures("isonomic", "settings").is_none(),
-            "given once"
-        );
-        settings.set("isonomic", "settings", json!("kept"));
-        assert!(settings.wait_written(Duration::from_secs(5)));
-
-        // The settings folder becomes a file: the next write fails.
-        let dir = capsule.path().join(APPS_DIR);
-        std::fs::remove_dir_all(&dir).unwrap();
-        std::fs::write(&dir, "in the way").unwrap();
-        settings.set("isonomic", "settings", json!("lost"));
-        assert!(settings.wait_written(Duration::from_secs(5)));
-        let failed = futures::executor::block_on(futures::StreamExt::next(&mut failures))
-            .expect("a failure");
-        assert_eq!(failed.app, "isonomic");
-        assert!(!failed.reason.is_empty());
-        assert_eq!(failed.restored.get("settings"), Some(&json!("kept")));
-        assert_eq!(failed.changes, settings.changes("isonomic", "settings"));
-        assert_eq!(failed.changes, 2);
-        assert_eq!(settings.get("isonomic", "settings"), Some(json!("kept")));
-
-        // Another setting of the same app, and another app's, are left as
-        // they are and not said, to be tried again.
-        settings.set("isonomic", "terms", json!("accepted"));
-        settings.set("com.isonomic.notes", "font", json!("serif"));
-        assert!(settings.wait_written(Duration::from_secs(5)));
-        assert_eq!(settings.get("isonomic", "terms"), Some(json!("accepted")));
-        assert_eq!(settings.get("isonomic", "settings"), Some(json!("kept")));
-        assert_eq!(
-            settings.get("com.isonomic.notes", "font"),
-            Some(json!("serif"))
-        );
-        assert!(failures.try_recv().is_err(), "nothing more said");
-    }
-
-    #[test]
-    fn waiting_for_writes_returns_once_they_are_tried() {
-        let capsule = tempfile::tempdir().unwrap();
-        let settings = FileSettings::open(capsule.path()).unwrap();
-        assert!(settings.wait_written(Duration::ZERO), "nothing to wait for");
-        for n in 0..20 {
-            settings.set("com.isonomic.chat", "n", json!(n));
-        }
-        assert!(settings.wait_written(Duration::from_secs(5)));
-        let again = FileSettings::open(capsule.path()).unwrap();
-        assert_eq!(again.get("com.isonomic.chat", "n"), Some(json!(19)));
-        assert!(!dir_has_temporary(&capsule.path().join(APPS_DIR)));
-    }
-
-    fn dir_has_temporary(dir: &Path) -> bool {
-        std::fs::read_dir(dir)
-            .unwrap()
-            .any(|e| e.unwrap().file_name().to_string_lossy().ends_with(".tmp"))
-    }
-
-    #[test]
-    fn unsafe_ids_and_bad_files_are_ignored() {
-        assert_eq!(
-            file_name("com.isonomic.chat").as_deref(),
-            Some("com.isonomic.chat.json")
-        );
-        for bad in ["", "../x", "a/b", ".hidden", "Upper"] {
-            assert_eq!(file_name(bad), None, "{bad}");
-        }
-        let capsule = tempfile::tempdir().unwrap();
-        let dir = capsule.path().join(APPS_DIR);
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("com.isonomic.chat.json"), "not json").unwrap();
-        let settings = FileSettings::open(capsule.path()).unwrap();
-        assert_eq!(settings.get("com.isonomic.chat", "model"), None);
-    }
-}
+#[path = "settings_tests.rs"]
+mod tests;

@@ -319,6 +319,11 @@ impl isonomic_app::WindowRequests for ShellRequests {
                 .queue
                 .unbounded_send((app.to_string(), request))
                 .is_ok(),
+            isonomic_app::WindowRequest::OpenSettings { ref page } => {
+                let there = page == isonomic_app::OWN_PAGE
+                    || crate::settings::nav::find(page).is_some();
+                there && request.allowed() && self.queue.unbounded_send((app.to_string(), request)).is_ok()
+            }
             // A kind this window does not handle yet.
             _ => false,
         }

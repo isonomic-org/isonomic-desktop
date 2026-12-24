@@ -141,7 +141,7 @@ impl Shell {
         }
         if let Some(settings) = self.settings() {
             let settings = settings.read(cx);
-            let key = settings.page(cx);
+            let key = settings.page_key(cx);
             return match settings.tab(cx) {
                 Some(tab) => format!("settings/{key}/{tab}"),
                 None => format!("settings/{key}"),
