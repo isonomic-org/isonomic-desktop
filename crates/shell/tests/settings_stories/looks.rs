@@ -366,6 +366,8 @@ pub fn tab_through(run: &mut steps::Run, with: &Value) -> Result<(), String> {
         .call(json!({"call": "act", "action": take, "target": {"path": first.clone()}}))?;
     let mut last: Option<String> = None;
     let mut round = false;
+    // Stops where nothing said it has the focus.
+    let mut silent = 0;
     for _ in 0..400 {
         run.world.press(&["tab"])?;
         let tree = run.world.tree()?;
@@ -388,6 +390,8 @@ pub fn tab_through(run: &mut steps::Run, with: &Value) -> Result<(), String> {
                 return Err(format!("Tab leaves it for {}", node.words()));
             }
             reached.push(node.clone());
+        } else {
+            silent += 1;
         }
         last = path;
     }
@@ -408,8 +412,16 @@ pub fn tab_through(run: &mut steps::Run, with: &Value) -> Result<(), String> {
                 .iter()
                 .any(|seen| seen.path == node.path || seen.path.starts_with(&own) || around(seen))
         })
-        .map(Node::words)
-        .collect();
+        .collect::<Vec<_>>();
+    // The library's link rows are stops that do not say whether they have
+    // the focus: each needs a stop of its own where nothing else did.
+    let (links, mut missed): (Vec<&Node>, Vec<&Node>) = missed
+        .into_iter()
+        .partition(|node| node.role == "Link" && node.is("focused").is_none());
+    if links.len() > silent {
+        missed.extend(links);
+    }
+    let missed = missed.into_iter().map(Node::words).collect();
     listed(missed).map_err(|e| format!("Tab does not reach {e}"))?;
     let inside: Vec<&Node> = reached
         .iter()

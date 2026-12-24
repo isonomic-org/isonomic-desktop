@@ -18,7 +18,8 @@ stories:
       no_cut_text: onboarding-sign-in
       contrast: onboarding-sign-in
   backend:
-  - call: {name: account.get, times: 1}
+  # Once as the window opens, to know which ways can be offered, and once here.
+  - call: {name: account.get, times: 2}
   - call: {name: setup.create_id, times: 0}
 - id: sign-in.keyboard
   title: Tab stays on the sign-in step
@@ -46,7 +47,7 @@ stories:
   given: {account: null}
   steps:
   - open: first-use/sign-in
-  - expect: {present: [onboarding-no-sign-in, onboarding-local]}
+  - expect: {present: onboarding-no-sign-in, enabled: onboarding-local, disabled: [onboarding-wallet, onboarding-email]}
   - act: {click: onboarding-local}
   - play_out: null
   - expect: {present: onboarding-created}
@@ -76,6 +77,9 @@ stories:
   - fake: {release: account.web_sign_in_finish}
   - play_out: null
   - expect: {present: onboarding-created, enabled: onboarding-next}
+  - act: {click: onboarding-back}
+  - play_out: null
+  - expect: {present: onboarding-signed-in, enabled: onboarding-carry-on}
   backend:
   - call: {name: account.web_sign_in_begin, with: {with: wallet}, times: 1}
   - call: {name: setup.create_id, times: 0}
@@ -191,7 +195,7 @@ stories:
   title: The code's boxes are a field a screen reader can find
   covers: {onboarding-email-code: [named]}
   tags: [a11y]
-  known: {why: 'The six boxes for the code are not in the accessibility tree at all', fails: 'count: {"within":"onboarding-email-code","role":"TextInput","is":1} finds 0'}
+  blocked: "Not here: the library's code field is named for a screen reader, but it is not on the list of controls a headless run reads"
   steps:
   - open: first-use/sign-in
   - act: {click: onboarding-email}

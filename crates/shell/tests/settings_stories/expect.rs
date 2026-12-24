@@ -175,6 +175,11 @@ fn one(run: &mut Run, check: &str, with: &Value) -> Result<(), String> {
             }
             Ok(())
         }
+        "first_use_over" => match run.world.first_use_over()? {
+            over if with == &json!(over) => Ok(()),
+            true => Err("first use handed over to the main window".into()),
+            false => Err("first use has not handed over to the main window".into()),
+        },
         "route" => {
             let wanted = with.as_str().ok_or("route is a route")?;
             let route = run.world.route()?;

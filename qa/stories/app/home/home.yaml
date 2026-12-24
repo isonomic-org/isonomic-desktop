@@ -7,11 +7,11 @@ stories:
 - id: home.sizes
   title: Home fits, says all it says in full, and lays nothing over anything
   sizes: all
-  covers: {home: [healthy], rail: [known], services: [listed], home-search: [empty]}
+  covers: {home: [healthy], rail: [known], services: [listed], home-search: [rest]}
   steps:
   - open: home
   - expect:
-      present: [rail, rail-button-home, rail-button-settings, home, home-search, services]
+      present: [rail, rail-button-home, rail-button-settings, home, home-search, services, aggregate-healthy]
       all_named: shell
       no_overlap: shell
       inside_the_window: shell

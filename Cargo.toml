@@ -8,6 +8,7 @@ members = [
     "crates/updates",
     "crates/device3d",
     "crates/more-apps",
+    "crates/find",
     "crates/app-driver",
     "bin/isonomic-desktop",
     "xtask",
@@ -21,7 +22,9 @@ license = "GPL-3.0-or-later"
 
 [workspace.dependencies]
 # Named by `ui` alone, to turn on its automation port in the check build.
-isonomic-ui = { path = "../isonomic-ui/crates/ui", default-features = false }
+# `bidi-direction`: Hebrew and Arabic paragraphs run right to left. It needs
+# the `gpui-pre` patch below.
+isonomic-ui = { path = "../isonomic-ui/crates/ui", default-features = false, features = ["bidi-direction"] }
 ui = { path = "crates/ui", package = "desktop-ui" }
 engine-link = { path = "crates/engine-link" }
 shell = { path = "crates/shell" }
@@ -30,6 +33,8 @@ updates = { path = "crates/updates" }
 device3d = { path = "crates/device3d" }
 # Apps a build adds from outside this repository. None here.
 more-apps = { path = "crates/more-apps" }
+# Matching and order for the search box.
+find = { path = "crates/find" }
 app-driver = { path = "crates/app-driver" }
 # The SDK is a sibling checkout (../isonomic-sdk). CI checks it out at the
 # commit in SDK_REF.
@@ -51,7 +56,9 @@ isonomic-chat = { path = "../isonomic-chat/crates/chat" }
 conversation-ui = { path = "../isonomic-chat/crates/conversation-ui" }
 # Chat's rule for a model's name, so first run names it as Chat does.
 conversation-model = { path = "../isonomic-chat/crates/conversation-model" }
-# The editor apps embed for documents, comments and composers.
+# The editor apps embed for documents, comments and composers. Chat names a
+# newer one and doesn't use it yet; move this pin before it does, since two
+# editors in one window would register the same actions.
 isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.9" }
 # Views: documents drawn as native components, for previews.
 views-gpui = { git = "https://github.com/isonomic-org/isonomic-views", tag = "v1.0.0-rc.6" }
@@ -75,6 +82,7 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 serde = "1"
 serde_json = "1"
 sha2 = "0.10"
+getrandom = "0.3"
 # The update feed's signature: the version the HTTPS client already builds.
 ring = "0.17"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
@@ -91,6 +99,11 @@ tempfile = "3"
 # The Settings inventory, read by its tests.
 yaml-rust2 = { version = "0.13", default-features = false }
 thiserror = "2"
+# Takes the accents off what the search box compares.
+unicode-normalization = "0.1"
+# Random input for the search box's matching: the version the lock already
+# builds.
+proptest = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "net", "time", "macros"] }
 
 # Isonomic UI's copy of GPUI's macros, which resolve GPUI paths through
@@ -98,6 +111,9 @@ tokio = { version = "1", features = ["rt-multi-thread", "sync", "net", "time", "
 # extra components need it.
 [patch.crates-io]
 gpui-pre-macros = { path = "../isonomic-ui/vendor/gpui-pre-macros" }
+# Its copy of GPUI itself, which wraps right-to-left paragraphs in reading
+# order.
+gpui-pre = { path = "../isonomic-ui/vendor/gpui-pre" }
 
 # The editor, Views and Grid take Isonomic UI from its repository; this build takes it from
 # the sibling checkout at UI_REF. Both have to be one copy: the library's

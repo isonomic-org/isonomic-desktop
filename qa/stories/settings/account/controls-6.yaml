@@ -87,7 +87,7 @@ stories:
   - open: settings/account
   - act: {click: settings.account.sign-out}
   - wait: {until: present, target: settings.account.sign-out-dialog}
-  - expect: {text: {target: {role: Dialog}, contains: [Sign out on this computer, Your other computers stay]}}
+  - expect: {text: {target: {role: Dialog}, contains: [Sign out on this computer, Sign in again to come back to it.]}}
   - key: escape
   - wait: {until: absent, target: settings.account.sign-out-dialog}
   - act: {click: settings.account.sign-out}
@@ -104,6 +104,15 @@ stories:
   - expect: {present: settings.account.sign-in}
   backend:
   - call: {name: account.sign_out, times: 1, with: {delete_data: false}}
+- id: account.sign-out-dialog.other-computers
+  title: 'Account: signing out says the other computers stay signed in'
+  covers: {settings.account.sign-out-dialog: [open]}
+  given: {account: {signed_in: email, computers: [{id: one, name: Study, this: true}, {id: two, name: Travel}]}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-out}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: [Your other computers stay signed in.]}}
 - id: account.sign-out-dialog@keep-data
   title: 'Account: settings.account.sign-out-dialog in state "keep-data"'
   covers: {settings.account.sign-out-dialog: [keep-data]}

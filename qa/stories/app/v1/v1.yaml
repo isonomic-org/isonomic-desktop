@@ -27,14 +27,14 @@ stories:
   - expect: {present: onboarding-finish}
   - act: {click: onboarding-next}
   - play_out: null
-  - model: {says: Pack light and leave early.}
-  - model: {says: One day in Lisbon}
   - open: home
   - act: {click: rail-com.isonomic.chat}
   - wait: {until: present, target: install-model}
   - act: {click: install-model}
   - wait: {until: present, target: install-download}
   - act: {click: install-download}
+  - model: {says: Pack light and leave early.}
+  - model: {says: One day in Lisbon}
   - wait: {until: present, target: composer}
   - act: {click: {role: MultilineTextInput, name: Message}}
   - type: Where should I go
@@ -84,14 +84,14 @@ stories:
   - expect: {present: onboarding-finish}
   - act: {click: onboarding-next}
   - play_out: null
-  - model: {says: Pack light and leave early.}
-  - model: {says: One day in Lisbon}
   - open: home
   - act: {click: rail-com.isonomic.chat}
   - wait: {until: present, target: install-model}
   - act: {click: install-model}
   - wait: {until: present, target: install-download}
   - act: {click: install-download}
+  - model: {says: Pack light and leave early.}
+  - model: {says: One day in Lisbon}
   - wait: {until: present, target: composer}
   - act: {click: {role: MultilineTextInput, name: Message}}
   - type: Where should I go
@@ -137,14 +137,14 @@ stories:
   - expect: {present: onboarding-finish}
   - act: {click: onboarding-next}
   - play_out: null
-  - model: {says: Pack light and leave early.}
-  - model: {says: One day in Lisbon}
   - open: home
   - act: {click: rail-com.isonomic.chat}
   - wait: {until: present, target: install-model}
   - act: {click: install-model}
   - wait: {until: present, target: install-download}
   - act: {click: install-download}
+  - model: {says: Pack light and leave early.}
+  - model: {says: One day in Lisbon}
   - wait: {until: present, target: composer}
   - act: {click: {role: MultilineTextInput, name: Message}}
   - type: Where should I go

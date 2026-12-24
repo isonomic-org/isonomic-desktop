@@ -6,7 +6,7 @@ fixture: first-use
 stories:
 - id: first-use.start
   title: The two ways to start, once the motion has ended
-  covers: {onboarding: [settled], onboarding-title: [known], onboarding-new-account: [rest], onboarding-recover-link: [rest], onboarding-laptop: [settled]}
+  covers: {onboarding: [settled], onboarding-title: [known], onboarding-new-account: [rest], onboarding-recover-link: [rest]}
   steps:
   - open: first-use
   - expect:
@@ -16,6 +16,13 @@ stories:
       inside_the_window: onboarding
       no_cut_text: onboarding
       contrast: onboarding
+- id: first-use.start.laptop
+  title: The laptop comes to rest beside the two ways to start
+  covers: {onboarding-laptop: [settled]}
+  blocked: 'Not here: a headless run does not wait for the 3D laptop, so it is not drawn'
+  steps:
+  - open: first-use
+  - expect: {present: onboarding-laptop}
 - id: first-use.start.names
   title: The two ways to start say what they do to a screen reader
   covers: {onboarding-new-account: [named], onboarding-recover-link: [named]}
@@ -48,7 +55,7 @@ stories:
   steps:
   - open: first-use/terms
   - expect:
-      present: [onboarding-stepper, onboarding-accept, onboarding-decline, {text: Before you continue}, {text: STEP 1}]
+      present: [onboarding-stepper, onboarding-disclosure, onboarding-accept, onboarding-decline, {text: Before you continue}, {text: STEP 1}]
       no_overlap: onboarding-terms
       no_cut_text: onboarding-terms
       contrast: onboarding-terms
@@ -123,7 +130,7 @@ stories:
   - open: first-use
   - act: {click: onboarding-recover-link}
   - expect:
-      present: [recover, recover-spends, {text: Recover your account}, {text: 0 of 24 words}]
+      present: [recover, recover-choose, recover-spends, {text: Recover your account}, {text: 0 of 24 words}]
       disabled: recover-restore
       all_named: recover
       no_overlap: recover

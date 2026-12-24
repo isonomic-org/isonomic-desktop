@@ -4,19 +4,20 @@
 //! Account's sign-in and account actions, all through the account port:
 //! signing in with an email code, connecting a wallet, signing out,
 //! closing the account, removing a sign-in method or a computer, and
-//! exporting the account's record. Every build without the engine's
-//! account calls answers "not available yet", and the buttons that lead
-//! here are disabled with a note.
+//! exporting the account's record. With an engine that has no
+//! account calls the buttons that lead here are disabled with a note.
 
+use std::sync::Arc;
 use std::time::Instant;
 
 use ui::{Context, PathPromptOptions};
 
-use super::account_port::{WalletStatus, WebPage, BAD_PAGE};
+use super::account_port::{EmailSignedIn, WalletStatus, WebPage, BAD_PAGE};
 use super::data::Loaded;
 use super::data_account::{well_formed, EmailFlow, SignOutFlow, WalletFlow};
 use super::engine::Answer;
 use super::Settings;
+use crate::onboarding::calls::in_time;
 
 /// Where the account's picture is kept, among the window's settings.
 pub const PICTURE: &str = "account.picture";
@@ -134,14 +135,27 @@ impl Settings {
             return;
         }
         flow.busy = true;
+        flow.checking = true;
         flow.code_error = None;
         cx.notify();
-        let checked = self
-            .account_port
-            .email_verify(flow.email.clone(), code.to_string());
+        let port = Arc::clone(&self.account_port);
+        let checked = in_time(port.email_verify(flow.email.clone(), code.to_string()), cx);
         let ask = self.account.flow_ask;
         cx.spawn(async move |view, cx| {
-            let checked = checked.await;
+            let checked = match checked.await {
+                Err(why) => {
+                    // An answer can be lost on its way: the account says.
+                    let read = view.update(cx, |_, cx| in_time(port.get(), cx));
+                    let Ok(read) = read else {
+                        return;
+                    };
+                    match read.await {
+                        Ok(Some(account)) => Ok(EmailSignedIn::among(account.computers)),
+                        _ => Err(why),
+                    }
+                }
+                done => done,
+            };
             let _ = view.update(cx, |view, cx| {
                 if view.account.flow_ask != ask {
                     // A sign-in that finished still shows on the page.
@@ -150,6 +164,7 @@ impl Settings {
                 }
                 if let Some(flow) = &mut view.account.email {
                     flow.busy = false;
+                    flow.checking = false;
                     match checked {
                         Ok(done) => flow.done = Some(done),
                         Err(why) => flow.code_error = Some(why),
@@ -334,7 +349,9 @@ impl Settings {
         let Some(account) = self.account.signed_in().filter(|_| self.left_out) else {
             return false;
         };
-        account.kind == AccountKind::Device && account.computers <= 1 && !self.recovery_kit_saved()
+        account.kind == AccountKind::Device
+            && account.computers.is_none_or(|n| n <= 1)
+            && !self.recovery_kit_saved()
     }
 
     /// The engine said this identity's recovery kit is saved.

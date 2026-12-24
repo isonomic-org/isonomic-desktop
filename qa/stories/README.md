@@ -85,7 +85,7 @@ A target is an id, or a map of `role`, `name`, `text` and `within`. `text` is wh
 | `window` | theme, size, text size, reduced motion |
 | `engine` | `stop`, `start`, or what it holds from now on |
 | `fake` | `hold`, `release`, `fail`, `answer` a call; a download's or a connection's next event. `fail: settings.save` refuses saving the window's own settings, as a full disk would |
-| `model` | what Chat's model does next: `{says: words}`, `{hangs: true}` until it is stopped, or `{missing: id}` to take it off the computer, with `refuses: words` for a download that fails |
+| `model` | what Chat's model does next: `{says: words}`, `{hangs: true}` until it is stopped, or `{missing: id}` to take it off the computer, with `refuses: words` for a download that fails; script replies after the download |
 | `pick` | answers the file picker |
 | `double_every` | `{on: [routes], in: id, but: [ids]}`: presses every button of those pages twice at once, each in a window of its own; it fails when something is asked for twice in the same words |
 | `paste` | `{text, times}`: puts the text, that many times over, on the clipboard and pastes it |
@@ -97,6 +97,8 @@ A target is an id, or a map of `role`, `name`, `text` and `within`. `text` is wh
 | `restart` | closes the window and opens it on the same settings |
 | `tab_through`, `scroll_through` | goes through all of a page. `scroll_through: {in, moves: true}` fails when there is nothing to scroll. `tab_through: {in, from}` starts from a control, and Tab may not leave `in` |
 | `scroll_through: {in, expect}` | the same, with the checks made at every stop; every control has to come into view |
+
+A link row does not say when it has the focus. `tab_through` only counts that as many stops say nothing as there are such rows, and other controls' stops can make up the number. `link_rows.rs` is what shows About's five are Tab stops: it presses Enter on each.
 
 ## Breaking it on purpose
 

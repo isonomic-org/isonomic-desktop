@@ -38,6 +38,8 @@ pub struct AccountData {
     pub sign_in: bool,
     /// Whether it can sign in with a wallet too.
     pub by_wallet: bool,
+    /// Whether an account can be closed from here.
+    pub closes: bool,
     /// An account action under way, by name.
     pub busy: Option<&'static str>,
     /// The last account action that failed, in its own words.
@@ -134,6 +136,9 @@ pub struct EmailFlow {
     /// When a code was last sent to any address: Resend waits from it.
     pub last_sent: Option<Instant>,
     pub busy: bool,
+    /// A code is being checked. It can't be taken back, so the dialog stays
+    /// until it is answered.
+    pub checking: bool,
     /// The service's words about the address or the network.
     pub error: Option<String>,
     /// Why the code was not taken.

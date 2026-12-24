@@ -38,6 +38,7 @@ fn chain(name: &str) -> Result<ChainStatus, String> {
         "on-the-chain" => ChainStatus::OnChain,
         "checking" => ChainStatus::Checking,
         "fork-found" => ChainStatus::ForkFound,
+        "paused" => ChainStatus::Paused,
         other => return Err(format!("no chain status {other:?}")),
     })
 }
@@ -47,7 +48,9 @@ fn wallet(name: &str) -> Result<WalletStatus, String> {
         "waiting" => WalletStatus::Waiting,
         "declined" => WalletStatus::Declined,
         "no-answer" => WalletStatus::NoAnswer,
-        "refused" => WalletStatus::Refused,
+        "refused" => {
+            WalletStatus::Refused("This wallet\u{2019}s account is on another computer.".into())
+        }
         "done" => WalletStatus::Done(TEST_WALLET.into()),
         other => return Err(format!("no wallet status {other:?}")),
     })
@@ -56,9 +59,10 @@ fn wallet(name: &str) -> Result<WalletStatus, String> {
 impl Account {
     /// The service as a fixture's `account` writes it: `signed_in` is
     /// `email`, `wallet` or absent, with `chain`, `wallet` (the answers a
-    /// wallet gives, or `none` where no wallet is offered), `computers`,
-    /// `linked_wallet` for an email account that a wallet also signs in to,
-    /// and `only_this_device` where that setting is on.
+    /// wallet gives, or `none` where no wallet is offered), `computers`
+    /// (or `none` where the engine doesn't list them), `linked_wallet` for
+    /// an email account that a wallet also signs in to, and
+    /// `only_this_device` where that setting is on.
     pub fn new(has: &Value) -> Result<Arc<Self>, String> {
         let known = [
             "signed_in",
@@ -78,6 +82,10 @@ impl Account {
         };
         let inner = match has["only_this_device"].as_bool() {
             Some(true) => inner.only_here(),
+            _ => inner,
+        };
+        let inner = match has["computers"].as_str() {
+            Some("none") => inner.unlisted(),
             _ => inner,
         };
         let answers: Vec<WalletStatus> = has["wallet"]
@@ -153,7 +161,7 @@ impl AccountPort for Account {
             Box::pin(async move {
                 let mut account = held.await?;
                 if let Some(account) = &mut account {
-                    account.computers = count.unwrap_or(account.computers);
+                    account.computers = count.or(account.computers);
                     account.wallet = account.wallet.take().or(linked);
                 }
                 Ok(account)
@@ -238,6 +246,10 @@ impl AccountPort for Account {
     fn sign_out(&self, delete_data: bool) -> Answer<()> {
         let with = json!({"delete_data": delete_data});
         self.call("account.sign_out", with, move |a| a.sign_out(delete_data))
+    }
+
+    fn closes(&self) -> bool {
+        self.inner.closes()
     }
 
     fn close(&self, delete_data: bool) -> Answer<()> {

@@ -131,7 +131,7 @@ stories:
   - expect: {absent: settings.account.email-dialog.save-kit}
   - act: {click: settings.account.email-dialog.close}
   - wait: {until: absent, target: settings.account.email-dialog}
-  - expect: {text: {target: settings.account.address, contains: test-account-0001}}
+  - expect: {text: {target: settings.account.address, contains: test-account-000…-address}}
 - id: account.email-dialog@joined
   title: 'Account: settings.account.email-dialog in state "joined"'
   covers: {settings.account.email-dialog: [joined]}
@@ -151,7 +151,7 @@ stories:
   - act: {click: settings.account.email-dialog.code}
   - type: '123456'
   - wait: {until: idle}
-  - expect: {text: {target: settings.account.email-dialog.signed-in, contains: Your other computers were told.}}
+  - expect: {text: {target: settings.account.email-dialog.signed-in, contains: This computer is in your account.}}
   - act: {click: settings.account.email-dialog.close}
   - wait: {until: absent, target: settings.account.email-dialog}
   - expect: {text: {target: settings.account, contains: 2 computers in this account}}

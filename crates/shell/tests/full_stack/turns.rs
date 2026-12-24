@@ -92,6 +92,9 @@ pub async fn open(app: &AppClient, model: Option<&str>) -> Result<Session, Strin
             title: None,
             location_opt_in: false,
             model: model.map(str::to_owned),
+            project: None,
+            components: None,
+            batch: false,
         })
         .await
         .map_err(|e| format!("sessions.create: {e}"))?;

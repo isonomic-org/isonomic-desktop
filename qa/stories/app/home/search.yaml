@@ -5,36 +5,48 @@ page: search
 fixture: main-window
 stories:
 - id: search.none
-  title: Words that nothing answers are said back, and emptying the field clears them
-  covers: {home-search: [filled], search-none: [known]}
+  title: Home's search button opens the search box, words that nothing answers are said back, and Escape closes it
+  covers: {home-search: [rest], home-search-button: [pressed], finder: [open], finder-nothing: [known]}
   steps:
   - open: home
-  - act: {click: {role: TextInput, name: Search your apps}}
+  - expect: {absent: finder}
+  - act: {click: home-search-button}
+  - wait: {until: present, target: finder}
+  - expect: {absent: finder-nothing}
   - type: zebra
-  - expect: {present: search-none, text: {target: search-none, contains: zebra}}
+  - expect: {text: {target: finder-nothing, contains: zebra}}
   - key: [backspace, backspace, backspace, backspace, backspace]
-  - expect: {absent: [search-none, search-hits]}
+  - expect: {absent: finder-nothing, present: finder}
+  - key: escape
+  - expect: {absent: finder, present: home}
 - id: search.hit
-  title: An open app answers the search, and picking a hit opens that app
-  covers: {search-hits: [one], search-hit-0: [pressed], rail-com.isonomic.hello: [pressed]}
+  title: Part of an app's name finds it, and Enter opens it
+  covers: {finder: [chosen]}
+  given: {tabs: [hello]}
+  steps:
+  - open: home
+  - act: {click: home-search-button}
+  - wait: {until: present, target: finder}
+  - type: hell
+  - expect: {absent: finder-nothing}
+  - key: enter
+  - expect: {absent: [home, finder], present: app-com.isonomic.hello}
+- id: search.app-from-the-rail
+  title: An app's own button on the rail opens it
+  covers: {rail-com.isonomic.hello: [pressed]}
   given: {tabs: [hello]}
   steps:
   - open: home
   - act: {click: {role: Button, name: Hello}}
-  - wait: {until: present, target: {text: Done}}
-  - open: home
-  - act: {click: {role: TextInput, name: Search your apps}}
-  - type: small
-  - expect: {present: search-hits, absent: search-none}
-  - act: {click: search-hits}
   - expect: {absent: home, present: app-com.isonomic.hello}
 - id: search.long
-  title: Four hundred letters, emoji and right-to-left words do no harm
-  covers: {home-search: [worst-text]}
+  title: A line far longer than the box, emoji and right-to-left words do no harm
+  covers: {finder: [worst-text]}
   tags: [break-it]
   steps:
   - window: {size: [720, 600]}
   - open: home
-  - act: {click: {role: TextInput, name: Search your apps}}
+  - act: {click: home-search-button}
+  - wait: {until: present, target: finder}
   - type: 'مرحبا بالعالم 👩‍👩‍👧‍👦 שלום wordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordword'
-  - expect: {present: search-none, inside_the_window: shell, no_overlap: shell}
+  - expect: {present: finder-nothing, inside_the_window: finder, no_overlap: finder}
