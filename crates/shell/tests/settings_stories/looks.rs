@@ -112,6 +112,11 @@ pub fn check(run: &mut steps::Run, tree: &Tree, check: &str, with: &Value) -> Re
             let found = controls(tree, &within?)?;
             listed(found.into_iter().filter(silent).map(Node::words).collect())
         }
+        "drawn" => {
+            let empty = |node: &&Node| node.bounds[2] < 1. || node.bounds[3] < 1.;
+            let found = shown(tree, &within?)?;
+            listed(found.into_iter().filter(empty).map(Node::words).collect())
+        }
         "inside_the_window" => {
             let (width, _) = size(run)?;
             let out = |b: &[f64; 4]| b[0] < -0.5 || b[0] + b[2] > width + 0.5;
