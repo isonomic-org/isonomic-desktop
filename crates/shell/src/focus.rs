@@ -15,8 +15,8 @@ use crate::Shell;
 #[derive(Default)]
 pub(crate) struct Slot {
     /// What had the focus as it left the screen, until it is back; and what
-    /// hears that it is.
-    gone: Option<(FocusHandle, Subscription)>,
+    /// hears that it is. Some controls take their handle with them.
+    gone: Option<(Option<FocusHandle>, Option<Subscription>)>,
     listening: Vec<Subscription>,
 }
 
@@ -27,17 +27,18 @@ impl Shell {
             return;
         }
         let lost = cx.on_focus_lost(window, |shell, window, cx| {
-            shell.tab.gone = window.focused(cx).map(|handle| {
-                let back = cx.on_focus_in(&handle, window, |shell, _, _| shell.tab.gone = None);
-                (handle, back)
-            });
+            let gone = window.focused(cx);
+            let back = gone
+                .as_ref()
+                .map(|handle| cx.on_focus_in(handle, window, |shell, _, _| shell.tab.gone = None));
+            shell.tab.gone = Some((gone, back));
         });
         let ours = window.window_handle();
         let shell = cx.weak_entity();
         let key = cx.intercept_keystrokes(move |event, window, cx| {
             let held = event.keystroke.modifiers;
             let tab = event.keystroke.key == "tab" && !(held.control || held.alt || held.platform);
-            // Never behind a drawer or a dialog, which sees to its own
+            // Never behind a drawer or a dialog; dialogs see to their own
             // (`dialog_keys`).
             let covered = window.has_active_dialog(cx) || window.has_active_drawer(cx);
             if !tab || window.window_handle() != ours || covered {
@@ -57,7 +58,7 @@ impl Shell {
             return false;
         };
         // Something else can have taken the focus since.
-        if window.focused(cx) != Some(gone) {
+        if window.focused(cx) != gone {
             return false;
         }
         self.focus_start(window, cx);
