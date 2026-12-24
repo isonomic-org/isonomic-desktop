@@ -19,26 +19,26 @@ stories:
 - id: notifications.system-off
   title: 'Notifications, settings.notifications.system-off: check when it is shown and hidden; alert banners are announced'
   covers: {settings.notifications.system-off: [drawn]}
-  blocked: 'Not built: Isonomic sends no notifications yet, so there is no system setting to compare with.'
+  blocked: 'Not built: whether the system lets the window notify is not read.'
 - id: notifications.system-off@shown
   title: 'Notifications: settings.notifications.system-off in state "shown"'
   covers: {settings.notifications.system-off: [shown]}
-  blocked: 'Not built: Isonomic sends no notifications yet, so there is no system setting to compare with.'
+  blocked: 'Not built: whether the system lets the window notify is not read.'
 - id: notifications.system-off@hidden
   title: 'Notifications: settings.notifications.system-off in state "hidden"'
   covers: {settings.notifications.system-off: [hidden]}
-  blocked: 'Not built: Isonomic sends no notifications yet, so there is no system setting to compare with.'
+  blocked: 'Not built: whether the system lets the window notify is not read.'
 - id: notifications.system-off.open
   title: 'Notifications, settings.notifications.system-off.open: hover, focus, press by pointer, Enter and Space'
   covers: {settings.notifications.system-off.open: [rest, hover, pressed, focused, disabled]}
-  blocked: 'Not built: Isonomic sends no notifications yet, so there is no system setting to compare with.'
+  blocked: 'Not built: whether the system lets the window notify is not read.'
 - id: notifications.not-sent-yet
   title: 'Notifications, settings.notifications.not-sent-yet: what it says'
   covers: {settings.notifications.not-sent-yet: [drawn]}
   steps:
   - open: settings/notifications
   - expect: {present: settings.notifications.not-sent-yet}
-  - expect: {text: {target: settings.notifications.not-sent-yet, contains: Isonomic does not send notifications yet. Your choices are saved.}}
+  - expect: {text: {target: settings.notifications.not-sent-yet, contains: 'Approvals, backups, account changes, the sound and the badge come later.'}}
   backend:
   - engine_calls: reads
   - store_writes: 0

@@ -145,6 +145,9 @@ pub fn written_at(report: &Pending) -> Option<u64> {
 
 /// What a kept report is about, in words.
 pub fn report_kind(report: &Pending) -> String {
+    if crate::problems::by_hand::is_by_hand(&report.document) {
+        return "A problem you described".to_string();
+    }
     match report.document["kind"].as_str() {
         Some("panic") => "Isonomic stopped".to_string(),
         Some("hang") => "Isonomic stopped responding".to_string(),

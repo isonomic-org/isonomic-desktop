@@ -18,7 +18,7 @@ use ui::{
 
 use crate::dialog_keys::buttons;
 
-use super::{ProblemReports, ID_LABEL, KEPT_HERE, PURPOSE, SEND_OR_KEEP};
+use super::{ProblemReports, ID_LABEL, KEPT_HERE, SEND_OR_KEEP};
 
 /// Open the notice for the report `reports` is on.
 pub(super) fn open(reports: Entity<ProblemReports>, window: &mut Window, cx: &mut App) {
@@ -57,7 +57,7 @@ pub(super) fn open(reports: Entity<ProblemReports>, window: &mut Window, cx: &mu
                     .id("report-notice")
                     .test_support()
                     .gap_3()
-                    .child(PURPOSE)
+                    .child(state.purpose())
                     .child(div().text_color(muted).child(where_it_goes))
                     .children(checkbox),
             )

@@ -296,6 +296,7 @@ fn main() {
                             cx,
                         );
                     }
+                    shell.send_notices(profile_client.live(), window, cx);
                     if check.is_none() && !translocated {
                         updates::start(&size_root, link.client().clone(), guard.clone(), cx);
                     }

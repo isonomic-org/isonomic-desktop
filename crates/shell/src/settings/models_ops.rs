@@ -11,10 +11,21 @@
 use futures::StreamExt as _;
 use isonomic_proto::models::DownloadOutcome;
 use isonomic_proto::providers::AddProvider;
-use ui::{Context, Task};
+use ui::{Context, EventEmitter, Task};
 
 use super::data::{Loaded, Progress};
 use super::Settings;
+
+/// A download followed here ended without being cancelled.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DownloadEnded {
+    pub model: String,
+    /// The model's name, as the catalogue has it.
+    pub name: String,
+    pub failed: bool,
+}
+
+impl EventEmitter<DownloadEnded> for Settings {}
 
 impl Settings {
     /// Ask the engine for everything the Models page shows.
@@ -148,7 +159,7 @@ impl Settings {
         let mut events = engine.download(&model);
         let id = model.clone();
         let task = cx.spawn(async move |view, cx| {
-            let mut failed = None;
+            let (mut failed, mut installed) = (None, false);
             while let Some(event) = events.next().await {
                 let event = match event {
                     Ok(event) => event,
@@ -164,6 +175,7 @@ impl Settings {
                             |error| error.message,
                         ));
                     }
+                    installed = outcome == DownloadOutcome::Installed;
                     break;
                 }
                 let progress = Progress {
@@ -185,6 +197,13 @@ impl Settings {
             let _ = view.update(cx, |view, cx| {
                 view.downloads.remove(&id);
                 view.models.downloads.remove(&id);
+                if installed || failed.is_some() {
+                    cx.emit(DownloadEnded {
+                        name: view.model_name(&id),
+                        model: id.clone(),
+                        failed: failed.is_some(),
+                    });
+                }
                 if let Some(why) = failed {
                     view.models.download_failed.insert(id.clone(), why);
                 }
@@ -193,6 +212,16 @@ impl Settings {
             });
         });
         self.downloads.insert(model, task);
+    }
+
+    /// What the catalogue calls `model`, or its id while it isn't read.
+    fn model_name(&self, model: &str) -> String {
+        let entries = match &self.models.catalogue {
+            Loaded::Ready(entries) => entries.as_slice(),
+            _ => &[],
+        };
+        let entry = entries.iter().find(|entry| entry.detail.info.id == model);
+        entry.map_or_else(|| model.to_string(), |entry| entry.detail.info.name.clone())
     }
 
     /// Stop `model`'s download. Cancel waits for the engine's answer; a

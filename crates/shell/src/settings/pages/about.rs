@@ -7,8 +7,8 @@
 //!
 //! Terms and the privacy policy ship with placeholder text, marked as
 //! such, until the real text is given. What has no way to work yet (a
-//! check started by hand, turning automatic checks off, a report started
-//! by hand, the documentation's address) says so and why.
+//! check started by hand, turning automatic checks off, the
+//! documentation's address) says so and why.
 
 use std::rc::Rc;
 
@@ -70,6 +70,8 @@ pub struct AboutInputs {
     pub relaunch: Option<Action>,
     /// Opens the acknowledgements.
     pub acknowledgements: Option<Action>,
+    /// Starts a problem report the person describes.
+    pub report: Option<Action>,
 }
 
 /// The status line and its word.
@@ -140,13 +142,7 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
             acknowledgements(&inputs.about),
         ],
         "Help" => vec![
-            // Reports are made when something goes wrong; starting one by
-            // hand needs a way in the report flow.
-            states::not_available(
-                ids::control(PAGE, "report-problem"),
-                "Report a problem",
-                "Reports are made for you when something goes wrong. Starting one yourself comes in an update.",
-            ),
+            report_problem(&inputs.about),
             states::not_available(
                 ids::control(PAGE, "documentation"),
                 "Open documentation",
@@ -233,6 +229,19 @@ fn acknowledgements(about: &AboutInputs) -> SettingItem {
             ids::control(PAGE, "acknowledgements"),
             "Acknowledgements",
             "This window was opened without them.",
+        ),
+    }
+}
+
+fn report_problem(about: &AboutInputs) -> SettingItem {
+    match about.report.clone() {
+        Some(open) => SettingItem::link("Report a problem", move |window, cx| open(window, cx))
+            .description("Say what went wrong. You can see the report before you send it.")
+            .keywords(["Report a problem", "Help"]),
+        None => states::not_available(
+            ids::control(PAGE, "report-problem"),
+            "Report a problem",
+            "This window was opened without a place to keep reports.",
         ),
     }
 }

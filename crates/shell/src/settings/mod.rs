@@ -72,6 +72,7 @@ use pages::{EngineOps, LoginRow, PageInputs};
 use storage_ops::StorageData;
 
 pub use model::{APP, KEY};
+pub use models_ops::DownloadEnded;
 
 /// The heading over the apps' pages.
 pub const APPS: &str = "Apps";
@@ -366,6 +367,11 @@ impl Settings {
             pages::privacy::PAGE if !self.privacy.asked => self.load_privacy(cx),
             _ => {}
         }
+    }
+
+    /// What About was last given.
+    pub fn about(&self) -> &AboutInputs {
+        &self.about
     }
 
     /// What About shows from the window: updates and the acknowledgements.
