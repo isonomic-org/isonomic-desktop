@@ -263,6 +263,7 @@ fn main() {
                         });
                     } else {
                         shell.mount_lineup(lineup(&LINEUP, first_party()), &host, cx);
+                        shell.load_at_start(&more_apps::at_start(), window, cx);
                         shell.keep_tabs_in(Arc::new(SettingsTabs(Arc::clone(&settings))), cx);
                     }
                     shell.find_sessions(search_client.agents(), commands::session_link);
