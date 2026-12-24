@@ -358,6 +358,10 @@ fn an_app_that_waits_is_told_when_more_waits_and_opens_when_pressed(cx: &mut Tes
     ask(cx, Attention::None);
     ask(cx, Attention::Dot);
     assert_eq!(told(cx)[2..], [notes("Something is new.")]);
+    h.switch(cx, "notify.show_content", false);
+    ask(cx, Attention::None);
+    ask(cx, Attention::Dot);
+    assert_eq!(told(cx)[3..], [notes(NO_CONTENT)]);
 
     cx.update_window(h.window, |_, window, cx| {
         h.shell.update(cx, |shell, cx| {
