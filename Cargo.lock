@@ -1121,6 +1121,7 @@ name = "conversation-model"
 version = "0.0.1"
 dependencies = [
  "harness-core",
+ "log",
  "serde_json",
 ]
 
@@ -1133,7 +1134,10 @@ dependencies = [
  "futures",
  "isonomic-client",
  "isonomic-proto",
+ "log",
+ "serde",
  "serde_json",
+ "toml_edit 0.25.19+spec-1.1.0",
 ]
 
 [[package]]
@@ -1143,6 +1147,7 @@ dependencies = [
  "conversation-host",
  "conversation-model",
  "futures",
+ "log",
  "serde",
  "serde_json",
  "ui 0.0.1",
@@ -1534,12 +1539,14 @@ dependencies = [
 name = "desktop-ui"
 version = "0.9.0"
 dependencies = [
+ "gpui-pre-platform",
+ "gpui-pre-wgpu",
  "grid-core",
  "grid-formats",
  "grid-gpui",
  "grid-interact",
  "isonomic-app",
- "isonomic-editor",
+ "isonomic-editor 1.0.0-rc.9",
  "isonomic-ui",
  "views-gpui",
 ]
@@ -1709,9 +1716,20 @@ name = "editor-blocks"
 version = "1.0.0-rc.9"
 source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.9#9be61811851ded13b8b17bf5895a4349e8483713"
 dependencies = [
- "editor-commands",
- "editor-formats",
- "editor-model",
+ "editor-commands 1.0.0-rc.9",
+ "editor-formats 1.0.0-rc.9",
+ "editor-model 1.0.0-rc.9",
+ "serde_json",
+]
+
+[[package]]
+name = "editor-blocks"
+version = "1.0.0"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=df84658bd725d5c35c03cb18d0a1a3c474192194#df84658bd725d5c35c03cb18d0a1a3c474192194"
+dependencies = [
+ "editor-commands 1.0.0",
+ "editor-formats 1.0.0",
+ "editor-model 1.0.0",
  "serde_json",
 ]
 
@@ -1720,7 +1738,15 @@ name = "editor-commands"
 version = "1.0.0-rc.9"
 source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.9#9be61811851ded13b8b17bf5895a4349e8483713"
 dependencies = [
- "editor-model",
+ "editor-model 1.0.0-rc.9",
+]
+
+[[package]]
+name = "editor-commands"
+version = "1.0.0"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=df84658bd725d5c35c03cb18d0a1a3c474192194#df84658bd725d5c35c03cb18d0a1a3c474192194"
+dependencies = [
+ "editor-model 1.0.0",
 ]
 
 [[package]]
@@ -1728,7 +1754,16 @@ name = "editor-formats"
 version = "1.0.0-rc.9"
 source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.9#9be61811851ded13b8b17bf5895a4349e8483713"
 dependencies = [
- "editor-model",
+ "editor-model 1.0.0-rc.9",
+ "serde_json",
+]
+
+[[package]]
+name = "editor-formats"
+version = "1.0.0"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=df84658bd725d5c35c03cb18d0a1a3c474192194#df84658bd725d5c35c03cb18d0a1a3c474192194"
+dependencies = [
+ "editor-model 1.0.0",
  "serde_json",
 ]
 
@@ -1737,12 +1772,25 @@ name = "editor-gpui"
 version = "1.0.0-rc.9"
 source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.9#9be61811851ded13b8b17bf5895a4349e8483713"
 dependencies = [
- "editor-blocks",
- "editor-commands",
- "editor-formats",
- "editor-model",
- "editor-store",
+ "editor-blocks 1.0.0-rc.9",
+ "editor-commands 1.0.0-rc.9",
+ "editor-formats 1.0.0-rc.9",
+ "editor-model 1.0.0-rc.9",
+ "editor-store 1.0.0-rc.9",
  "ui 1.0.0-rc.9",
+]
+
+[[package]]
+name = "editor-gpui"
+version = "1.0.0"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=df84658bd725d5c35c03cb18d0a1a3c474192194#df84658bd725d5c35c03cb18d0a1a3c474192194"
+dependencies = [
+ "editor-blocks 1.0.0",
+ "editor-commands 1.0.0",
+ "editor-formats 1.0.0",
+ "editor-model 1.0.0",
+ "editor-store 1.0.0",
+ "ui 1.0.0",
 ]
 
 [[package]]
@@ -1755,11 +1803,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "editor-model"
+version = "1.0.0"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=df84658bd725d5c35c03cb18d0a1a3c474192194#df84658bd725d5c35c03cb18d0a1a3c474192194"
+dependencies = [
+ "serde",
+ "unicode-segmentation",
+]
+
+[[package]]
 name = "editor-store"
 version = "1.0.0-rc.9"
 source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.9#9be61811851ded13b8b17bf5895a4349e8483713"
 dependencies = [
- "editor-model",
+ "editor-model 1.0.0-rc.9",
+ "loro",
+ "loro-common",
+ "loro-delta",
+ "loro-internal",
+ "loro-kv-store",
+]
+
+[[package]]
+name = "editor-store"
+version = "1.0.0"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=df84658bd725d5c35c03cb18d0a1a3c474192194#df84658bd725d5c35c03cb18d0a1a3c474192194"
+dependencies = [
+ "editor-model 1.0.0",
  "loro",
  "loro-common",
  "loro-delta",
@@ -2058,6 +2128,16 @@ dependencies = [
  "libc",
  "thiserror 1.0.69",
  "winapi",
+]
+
+[[package]]
+name = "find"
+version = "0.9.0"
+dependencies = [
+ "proptest",
+ "serde_json",
+ "sha2 0.10.9",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -2851,8 +2931,6 @@ dependencies = [
 [[package]]
 name = "gpui-pre"
 version = "0.3.12"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "29db89613527079737f53752eab27fb65c9a7dd94979256c65a0e590c9fd34d8"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -2909,6 +2987,7 @@ dependencies = [
  "taffy",
  "thiserror 2.0.21",
  "ttf-parser",
+ "unicode-bidi",
  "unicode-segmentation",
  "url",
  "usvg 0.46.0",
@@ -3471,7 +3550,7 @@ dependencies = [
 [[package]]
 name = "harness-compact"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-harness.git?rev=25a19d8957bd171787e95c71a704c09173d62a73#25a19d8957bd171787e95c71a704c09173d62a73"
+source = "git+https://github.com/isonomic-org/isonomic-harness.git?rev=beefcdaa307e5efe2dd3bc5c8de37084f3010b19#beefcdaa307e5efe2dd3bc5c8de37084f3010b19"
 dependencies = [
  "harness-core",
  "harness-log",
@@ -3480,7 +3559,7 @@ dependencies = [
 [[package]]
 name = "harness-core"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-harness.git?rev=25a19d8957bd171787e95c71a704c09173d62a73#25a19d8957bd171787e95c71a704c09173d62a73"
+source = "git+https://github.com/isonomic-org/isonomic-harness.git?rev=beefcdaa307e5efe2dd3bc5c8de37084f3010b19#beefcdaa307e5efe2dd3bc5c8de37084f3010b19"
 dependencies = [
  "serde",
 ]
@@ -3488,22 +3567,24 @@ dependencies = [
 [[package]]
 name = "harness-host"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-harness.git?rev=25a19d8957bd171787e95c71a704c09173d62a73#25a19d8957bd171787e95c71a704c09173d62a73"
+source = "git+https://github.com/isonomic-org/isonomic-harness.git?rev=beefcdaa307e5efe2dd3bc5c8de37084f3010b19#beefcdaa307e5efe2dd3bc5c8de37084f3010b19"
 dependencies = [
  "harness-core",
  "harness-log",
  "harness-loop",
+ "harness-memory",
  "harness-policy",
  "harness-preset",
  "harness-skills",
  "harness-toolkit",
  "harness-tools",
+ "serde_json",
 ]
 
 [[package]]
 name = "harness-log"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-harness.git?rev=25a19d8957bd171787e95c71a704c09173d62a73#25a19d8957bd171787e95c71a704c09173d62a73"
+source = "git+https://github.com/isonomic-org/isonomic-harness.git?rev=beefcdaa307e5efe2dd3bc5c8de37084f3010b19#beefcdaa307e5efe2dd3bc5c8de37084f3010b19"
 dependencies = [
  "harness-core",
  "serde",
@@ -3513,7 +3594,7 @@ dependencies = [
 [[package]]
 name = "harness-loop"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-harness.git?rev=25a19d8957bd171787e95c71a704c09173d62a73#25a19d8957bd171787e95c71a704c09173d62a73"
+source = "git+https://github.com/isonomic-org/isonomic-harness.git?rev=beefcdaa307e5efe2dd3bc5c8de37084f3010b19#beefcdaa307e5efe2dd3bc5c8de37084f3010b19"
 dependencies = [
  "harness-compact",
  "harness-core",
@@ -3525,17 +3606,27 @@ dependencies = [
 ]
 
 [[package]]
-name = "harness-policy"
+name = "harness-memory"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-harness.git?rev=25a19d8957bd171787e95c71a704c09173d62a73#25a19d8957bd171787e95c71a704c09173d62a73"
+source = "git+https://github.com/isonomic-org/isonomic-harness.git?rev=beefcdaa307e5efe2dd3bc5c8de37084f3010b19#beefcdaa307e5efe2dd3bc5c8de37084f3010b19"
 dependencies = [
  "harness-core",
+ "harness-tools",
+]
+
+[[package]]
+name = "harness-policy"
+version = "0.1.0"
+source = "git+https://github.com/isonomic-org/isonomic-harness.git?rev=beefcdaa307e5efe2dd3bc5c8de37084f3010b19#beefcdaa307e5efe2dd3bc5c8de37084f3010b19"
+dependencies = [
+ "harness-core",
+ "harness-memory",
 ]
 
 [[package]]
 name = "harness-preset"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-harness.git?rev=25a19d8957bd171787e95c71a704c09173d62a73#25a19d8957bd171787e95c71a704c09173d62a73"
+source = "git+https://github.com/isonomic-org/isonomic-harness.git?rev=beefcdaa307e5efe2dd3bc5c8de37084f3010b19#beefcdaa307e5efe2dd3bc5c8de37084f3010b19"
 dependencies = [
  "harness-core",
  "harness-policy",
@@ -3546,7 +3637,7 @@ dependencies = [
 [[package]]
 name = "harness-skills"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-harness.git?rev=25a19d8957bd171787e95c71a704c09173d62a73#25a19d8957bd171787e95c71a704c09173d62a73"
+source = "git+https://github.com/isonomic-org/isonomic-harness.git?rev=beefcdaa307e5efe2dd3bc5c8de37084f3010b19#beefcdaa307e5efe2dd3bc5c8de37084f3010b19"
 dependencies = [
  "harness-core",
  "harness-tools",
@@ -3555,7 +3646,7 @@ dependencies = [
 [[package]]
 name = "harness-toolkit"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-harness.git?rev=25a19d8957bd171787e95c71a704c09173d62a73#25a19d8957bd171787e95c71a704c09173d62a73"
+source = "git+https://github.com/isonomic-org/isonomic-harness.git?rev=beefcdaa307e5efe2dd3bc5c8de37084f3010b19#beefcdaa307e5efe2dd3bc5c8de37084f3010b19"
 dependencies = [
  "harness-core",
  "harness-tools",
@@ -3565,7 +3656,7 @@ dependencies = [
 [[package]]
 name = "harness-tools"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-harness.git?rev=25a19d8957bd171787e95c71a704c09173d62a73#25a19d8957bd171787e95c71a704c09173d62a73"
+source = "git+https://github.com/isonomic-org/isonomic-harness.git?rev=beefcdaa307e5efe2dd3bc5c8de37084f3010b19#beefcdaa307e5efe2dd3bc5c8de37084f3010b19"
 dependencies = [
  "harness-core",
 ]
@@ -4219,11 +4310,13 @@ dependencies = [
  "conversation-model",
  "conversation-sdk",
  "conversation-ui",
+ "form_urlencoded",
  "futures",
  "isonomic-app",
  "isonomic-client",
- "isonomic-editor",
+ "isonomic-editor 1.0.0",
  "isonomic-proto",
+ "toml_edit 0.25.19+spec-1.1.0",
  "ui 0.0.1",
 ]
 
@@ -4278,12 +4371,25 @@ name = "isonomic-editor"
 version = "1.0.0-rc.9"
 source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.9#9be61811851ded13b8b17bf5895a4349e8483713"
 dependencies = [
- "editor-blocks",
- "editor-commands",
- "editor-formats",
- "editor-gpui",
- "editor-model",
+ "editor-blocks 1.0.0-rc.9",
+ "editor-commands 1.0.0-rc.9",
+ "editor-formats 1.0.0-rc.9",
+ "editor-gpui 1.0.0-rc.9",
+ "editor-model 1.0.0-rc.9",
  "ui 1.0.0-rc.9",
+]
+
+[[package]]
+name = "isonomic-editor"
+version = "1.0.0"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=df84658bd725d5c35c03cb18d0a1a3c474192194#df84658bd725d5c35c03cb18d0a1a3c474192194"
+dependencies = [
+ "editor-blocks 1.0.0",
+ "editor-commands 1.0.0",
+ "editor-formats 1.0.0",
+ "editor-gpui 1.0.0",
+ "editor-model 1.0.0",
+ "ui 1.0.0",
 ]
 
 [[package]]
@@ -4310,6 +4416,8 @@ name = "isonomic-testkit"
 version = "0.0.1"
 dependencies = [
  "harness-host",
+ "harness-preset",
+ "harness-skills",
  "harness-toolkit",
  "isonomic-client",
  "isonomic-proto",
@@ -4392,6 +4500,7 @@ dependencies = [
  "smol",
  "sys-locale",
  "tracing",
+ "unicode-bidi",
  "unicode-linebreak",
  "unicode-segmentation",
  "web-time",
@@ -7540,8 +7649,10 @@ dependencies = [
  "desktop-ui",
  "device3d",
  "engine-link",
+ "find",
  "futures",
  "gethostname",
+ "getrandom 0.3.4",
  "hello-app",
  "image",
  "isonomic-app",
@@ -8330,6 +8441,7 @@ dependencies = [
  "indexmap",
  "toml_datetime 1.1.3+spec-1.1.0",
  "toml_parser",
+ "toml_writer",
  "winnow 1.0.5",
 ]
 
@@ -8544,6 +8656,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ui"
+version = "1.0.0"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=df84658bd725d5c35c03cb18d0a1a3c474192194#df84658bd725d5c35c03cb18d0a1a3c474192194"
+dependencies = [
+ "isonomic-ui",
+]
+
+[[package]]
 name = "unarray"
 version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8590,6 +8710,15 @@ name = "unicode-linebreak"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3b09c83c3c29d37506a3e260c08c03743a6bb66a9cd432c6934ab501a190571f"
+
+[[package]]
+name = "unicode-normalization"
+version = "0.1.26"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
+dependencies = [
+ "tinyvec",
+]
 
 [[package]]
 name = "unicode-properties"

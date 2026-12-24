@@ -23,6 +23,7 @@ use isonomic_proto::models::DownloadProgress;
 
 use super::backend::{kept, off_thread, Account, Answer, Backend, Catalog, Choices, Restored};
 use crate::menubar::LoginToggle;
+use crate::settings::account_engine::EngineAccounts;
 use crate::settings::account_port::{self, AccountPort};
 use crate::workspace::engine::{connected, said, EngineWorkspace};
 use crate::workspace::Workspace;
@@ -52,11 +53,13 @@ impl EngineBackend {
     ) -> Self {
         Self {
             workspace: EngineWorkspace::new(client.clone()),
+            accounts: account_port::for_this_build(|| {
+                Arc::new(EngineAccounts::new(client.clone()))
+            }),
             client,
             settings,
             login,
             set_up: None,
-            accounts: account_port::for_this_build(),
         }
     }
 

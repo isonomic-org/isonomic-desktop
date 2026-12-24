@@ -10,21 +10,27 @@ use std::sync::Arc;
 
 use futures::future::BoxFuture;
 use futures::stream::BoxStream;
-use isonomic_app::MemorySettings;
+use isonomic_app::{MemorySettings, Registration};
+use isonomic_chat::ChatShell;
 use isonomic_client::Live;
 use isonomic_testkit::TestEngine;
-use shell::apps::{lineup, AppHost, LINEUP};
+use shell::apps::{lineup, AppHost, AppState, LINEUP};
+use shell::finder::{DIALOG, KEY};
 use shell::install::ModelSource;
 use shell::logs::LogSource;
+use shell::state::ReportState as _;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::component::WindowExt as _;
 use ui::test::TestWindowExt as _;
-use ui::{AnyWindowHandle, AppContext as _, Entity, SharedString, TestAppContext, WindowOptions};
+use ui::{
+    point, px, AnyWindowHandle, AppContext as _, Entity, Focusable as _, SharedString,
+    TestAppContext, WindowOptions,
+};
 
-use crate::parts::{
-    bind_keys, commands, on_shell_keys, CLOSE_TAB_KEY, FIND_KEY, NEXT_TAB_KEY, PREVIOUS_TAB_KEY,
-    QUIT_KEY, SETTINGS_KEY,
+use crate::commands::{
+    bind_keys, commands, on_shell_keys, CLOSE_TAB_KEY, NEXT_TAB_KEY, PREVIOUS_TAB_KEY, QUIT_KEY,
+    SETTINGS_KEY,
 };
 use crate::window_settings::{ask_to_quit, closed};
 use crate::Quit;
@@ -68,6 +74,11 @@ struct Keys {
 impl Keys {
     /// A window with Agent and Docs open, Docs on screen.
     fn new(cx: &mut TestAppContext) -> Self {
+        Self::with(Vec::new(), cx)
+    }
+
+    /// The same, with `apps` in place of their placeholders.
+    fn with(apps: Vec<Registration>, cx: &mut TestAppContext) -> Self {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(1)
             .enable_all()
@@ -84,7 +95,7 @@ impl Keys {
             let (window, shell) = ui::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|cx| {
                     let mut shell = Shell::new(live, Arc::new(Idle), cx);
-                    shell.mount_lineup(lineup(&LINEUP, Vec::new()), &host, cx);
+                    shell.mount_lineup(lineup(&LINEUP, apps), &host, cx);
                     shell.offer_settings(Arc::new(MemorySettings::default()), cx);
                     shell.offer_commands(commands());
                     shell
@@ -125,6 +136,53 @@ impl Keys {
             let id = shell.selected_tab().trim_start_matches("com.isonomic.");
             (id.to_owned(), shell.open_tabs().len())
         })
+    }
+
+    /// The name of the dialog on show.
+    fn dialog(&self, cx: &mut TestAppContext) -> Option<String> {
+        cx.update_window(self.window, |_, window, cx| {
+            window.render_frame(cx);
+            Shell::report_state(&self.shell, window, cx).dialog
+        })
+        .unwrap()
+    }
+
+    /// Open Chat's tab; its shell once it is built.
+    fn chat(&self, cx: &mut TestAppContext) -> Entity<ChatShell> {
+        cx.executor().allow_parking();
+        cx.update_window(self.window, |_, window, cx| {
+            self.shell.update(cx, |shell, cx| {
+                assert!(shell.open_app("com.isonomic.chat", window, cx));
+            });
+        })
+        .unwrap();
+        let tab = self
+            .shell
+            .read_with(cx, |shell, _| shell.app("com.isonomic.chat").cloned())
+            .expect("Chat is on the rail");
+        for _ in 0..500 {
+            cx.run_until_parked();
+            let view = tab.read_with(cx, |tab, _| match tab.state() {
+                AppState::Open(app) => app.view().downcast::<isonomic_chat::Chat>().ok(),
+                _ => None,
+            });
+            if let Some(chat) = view {
+                return chat.read_with(cx, |chat, _| chat.shell().clone());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("Chat did not open");
+    }
+
+    /// The box's key opens the window's box, not Chat's own search, and
+    /// Escape puts it away.
+    fn opens_over_chat(&self, chat: &Entity<ChatShell>, cx: &mut TestAppContext) {
+        assert_eq!(self.dialog(cx), None);
+        self.press(cx, KEY);
+        assert_eq!(self.dialog(cx).as_deref(), Some(DIALOG));
+        assert!(!chat.read_with(cx, |chat, _| chat.is_searching()));
+        self.press(cx, "escape");
+        assert_eq!(self.dialog(cx), None);
     }
 
     fn nothing_moves(&self, cx: &mut TestAppContext) {
@@ -191,11 +249,119 @@ fn the_search_box_opens_by_its_key_and_runs_the_windows_commands(cx: &mut TestAp
         window.open_drawer(cx, |drawer, _, _| drawer.title("Folders"));
     })
     .unwrap();
-    keys.press(cx, FIND_KEY);
+    keys.press(cx, KEY);
     for key in "c l o s e space t h e enter".split(' ') {
         keys.press(cx, key);
     }
     assert_eq!(keys.now(cx), ("agent".into(), 2));
+}
+
+#[ui::test]
+fn the_search_boxs_key_closes_it_again(cx: &mut TestAppContext) {
+    let keys = Keys::new(cx);
+    keys.press(cx, KEY);
+    assert_eq!(keys.dialog(cx).as_deref(), Some(DIALOG));
+    // A click beside the words leaves the cursor in the field.
+    keys.press(cx, "a");
+    cx.update_window(keys.window, |_, window, cx| {
+        let field = window.focused(cx);
+        window.click_at("finder", point(px(12.), px(12.)), cx);
+        window.render_frame(cx);
+        assert_ne!(window.focused(cx), field);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    keys.press(cx, KEY);
+    assert_eq!(keys.dialog(cx), None);
+    keys.press(cx, KEY);
+    assert_eq!(keys.dialog(cx).as_deref(), Some(DIALOG));
+    // A question over the box is answered first.
+    ask(&keys, cx);
+    keys.press(cx, KEY);
+    keys.press(cx, "escape");
+    assert_eq!(keys.dialog(cx).as_deref(), Some(DIALOG), "the box is under");
+    keys.press(cx, KEY);
+    assert_eq!(keys.dialog(cx), None);
+}
+
+#[ui::test]
+fn the_search_boxs_key_does_nothing_over_a_dialog_or_an_install(cx: &mut TestAppContext) {
+    let keys = Keys::new(cx);
+    ask(&keys, cx);
+    keys.press(cx, KEY);
+    assert_eq!(keys.dialog(cx).as_deref(), Some("dialog"));
+    keys.press(cx, "escape");
+    let _answer = keys.shell.update(cx, |shell, cx| {
+        shell.install_model("a-model".into(), "Docs".into(), Arc::new(Idle), cx)
+    });
+    keys.press(cx, KEY);
+    assert_eq!(keys.dialog(cx), None);
+}
+
+#[ui::test]
+fn the_boxs_other_keys_and_the_look_commands_work_from_the_keyboard(cx: &mut TestAppContext) {
+    let keys = Keys::new(cx);
+    keys.press(cx, KEY);
+    for key in "> d a r k".split(' ') {
+        keys.press(cx, key);
+    }
+    let first = if cfg!(target_os = "macos") {
+        "cmd-1"
+    } else {
+        "ctrl-1"
+    };
+    keys.press(cx, first);
+    assert_eq!(keys.dialog(cx), None);
+    let mode = keys.shell.read_with(cx, |shell, cx| {
+        let model = shell.settings_model().unwrap().read(cx);
+        model.text("appearance.mode", "").to_owned()
+    });
+    assert_eq!(mode, "dark");
+    keys.press(cx, KEY);
+    for key in "h o t k e y s enter".split(' ') {
+        keys.press(cx, key);
+    }
+    let page = keys.shell.read_with(cx, |shell, cx| {
+        shell.settings().map(|s| s.read(cx).page(cx))
+    });
+    assert_eq!(
+        page.map(|page| page.to_string()).as_deref(),
+        Some("keyboard-shortcuts")
+    );
+}
+
+/// Open a dialog with no name, as a question before quitting is.
+fn ask(keys: &Keys, cx: &mut TestAppContext) {
+    cx.update_window(keys.window, |_, window, cx| {
+        window.open_dialog(cx, |dialog, _, _| dialog.title("A question"));
+        window.render_frame(cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+}
+
+#[ui::test]
+fn the_window_takes_the_search_boxs_key_from_the_app_in_front(cx: &mut TestAppContext) {
+    let keys = Keys::with(vec![isonomic_app::register::<isonomic_chat::Chat>()], cx);
+    let chat = keys.chat(cx);
+    // The cursor in the message box, with half a word typed.
+    cx.update_window(keys.window, |_, window, cx| {
+        chat.update(cx, |chat, cx| chat.new_chat(window, cx));
+    })
+    .unwrap();
+    for key in "h a l".split(' ') {
+        keys.press(cx, key);
+    }
+    keys.opens_over_chat(&chat, cx);
+    keys.press(cx, "f");
+    assert_eq!(chat.read_with(cx, |chat, cx| chat.draft(cx)), "half");
+    // Then the focus on Chat itself, where its own key is bound.
+    cx.update_window(keys.window, |_, window, cx| {
+        let focus = chat.read(cx).focus_handle(cx);
+        window.focus(&focus, cx);
+    })
+    .unwrap();
+    keys.opens_over_chat(&chat, cx);
 }
 
 #[ui::test]

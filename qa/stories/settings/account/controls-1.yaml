@@ -52,6 +52,13 @@ stories:
   steps:
   - open: settings/account
   - expect: {text: {target: settings.account.chain-status, contains: Checking}}
+- id: account@paused
+  title: 'Account: settings.account in state "paused"'
+  covers: {settings.account: [paused]}
+  given: {account: {signed_in: email, chain: paused}}
+  steps:
+  - open: settings/account
+  - expect: {text: {target: settings.account.chain-status, contains: Paused}}
 - id: account@fork-found
   title: 'Account: settings.account in state "fork-found"'
   covers: {settings.account: [fork-found]}
@@ -182,7 +189,7 @@ stories:
   steps:
   - open: settings/account
   - expect: {present: settings.account.local-id}
-  - expect: {text: {target: settings.account.local-id, contains: test-capsule-0001}}
+  - expect: {text: {target: settings.account.local-id, contains: did:iso:3f9c0a7e…0d1e2f3a}}
   backend:
   - engine_calls: reads
   - store_writes: 0
@@ -219,7 +226,7 @@ stories:
   - key: enter
   - wait: {until: idle}
   - expect: {absent: settings.account.local-id.retry}
-  - expect: {text: {target: settings.account.local-id, contains: test-capsule-0001}}
+  - expect: {text: {target: settings.account.local-id, contains: did:iso:3f9c0a7e…0d1e2f3a}}
 - id: account.recovery-kit
   title: 'Account, settings.account.recovery-kit: read only: what it says'
   covers: {settings.account.recovery-kit: [known]}

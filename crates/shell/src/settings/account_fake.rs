@@ -1,10 +1,10 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A scripted stand-in for the account calls the engine does not have
-//! yet, so every sign-in dialog can be opened and walked through in tests
-//! and in a debug build. Only made-up test data: no real account, kit or
-//! identity. Not compiled into a release build.
+//! A scripted stand-in for the engine's account calls, so every sign-in
+//! dialog can be opened and walked through in tests and in a debug build.
+//! Only made-up test data: no real account, kit or identity. Not compiled
+//! into a release build.
 //!
 //! Its script: any email signs in with any code but `000000` (wrong) and
 //! `111111` (expired); an address with `offline` in it cannot reach the
@@ -23,8 +23,10 @@ use super::account_port::{
 };
 use super::engine::Answer;
 
-/// The test account's address and wallet: made up, never a real one.
-pub const TEST_ADDRESS: &str = "test-account-0001";
+/// The test account's address and wallet: made up, never a real one. The
+/// address is as long as a real one.
+pub const TEST_ADDRESS: &str =
+    "test-account-0001-made-up-and-as-long-as-a-real-one-is-long-address";
 pub const TEST_WALLET: &str = "test-wallet-0001";
 /// The code every page shows.
 pub const TEST_CODE: &str = "TEST-CODE";
@@ -85,6 +87,14 @@ impl Scripted {
         account.chain = chain;
         scripted.state.lock().unwrap().account = Some(account);
         scripted
+    }
+
+    /// Signed in, on an engine that doesn't list an account's computers.
+    pub fn unlisted(self) -> Self {
+        if let Some(account) = &mut self.state.lock().unwrap().account {
+            account.computers = None;
+        }
+        self
     }
 
     /// The wallet answers with `statuses`, one a call, then is done.
@@ -241,7 +251,7 @@ fn account(kind: AccountKind) -> AccountInfo {
         chain: ChainStatus::NotOnChainYet,
         email: (kind == AccountKind::Device).then(|| "person@example.com".into()),
         wallet: (kind == AccountKind::Wallet).then(|| TEST_WALLET.into()),
-        computers: 1,
+        computers: Some(1),
     }
 }
 
@@ -289,7 +299,10 @@ impl AccountPort for Scripted {
             let Some(account) = &state.account else {
                 return Ok(Vec::new());
             };
-            Ok((0..account.computers.max(1))
+            let Some(computers) = account.computers else {
+                return Err(super::account_port::NOT_YET.into());
+            };
+            Ok((0..computers.max(1))
                 .map(|n| AccountComputer {
                     id: format!("test-computer-{n}"),
                     name: format!("Test computer {}", n + 1),
@@ -306,7 +319,7 @@ impl AccountPort for Scripted {
     fn remove_device(&self, id: String) -> Answer<()> {
         self.answer(&format!("remove_device {id}"), |state| {
             if let Some(account) = &mut state.account {
-                account.computers = account.computers.saturating_sub(1).max(1);
+                account.computers = account.computers.map(|n| n.saturating_sub(1).max(1));
             }
             Ok(())
         })
@@ -379,7 +392,7 @@ impl AccountPort for Scripted {
                 account.email = Some(email.clone());
                 let joined = email.starts_with("joined");
                 if joined {
-                    account.computers = 2;
+                    account.computers = Some(2);
                 }
                 state.account = (!state.unfinished).then_some(account);
                 Ok(if joined {
@@ -446,6 +459,10 @@ impl AccountPort for Scripted {
             state.account = None;
             Ok(())
         })
+    }
+
+    fn closes(&self) -> bool {
+        true
     }
 
     fn close(&self, delete_data: bool) -> Answer<()> {

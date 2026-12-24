@@ -1,20 +1,19 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What Account's sign-in dialogs need and the engine does not offer yet.
-//! This is the window's own seam, not an engine interface: the engine has
-//! the identity calls and nothing for accounts, and no call is made up
-//! here. Every real build answers through `Unavailable`, so the sign-in
-//! buttons are drawn disabled with a note. When the engine gains the
-//! calls, an implementation over its client replaces `Unavailable` and
-//! the names marked provisional below take the engine's names; the
-//! dialogs do not change.
+//! What Account's sign-in dialogs and setup's sign-in step ask about
+//! accounts. This is the window's own seam, not an engine interface: a
+//! build answers through `account_engine`, over the engine's calls. Until
+//! an engine answers that it has them, the sign-in buttons are drawn
+//! disabled with a note. What the engine can't do yet says so.
 //!
 //! A scripted stand-in (`account_fake`) answers in tests, and in a debug
 //! build started with `ISONOMIC_SETTINGS_FAKE_ACCOUNT` set. A release
 //! build does not contain it.
 
 use std::sync::Arc;
+
+use futures::stream::BoxStream;
 
 use super::engine::Answer;
 
@@ -39,6 +38,8 @@ pub enum ChainStatus {
     OnChain,
     Checking,
     ForkFound,
+    /// "Only this device" is on: the chain is not asked.
+    Paused,
 }
 
 impl ChainStatus {
@@ -49,6 +50,7 @@ impl ChainStatus {
             Self::OnChain => "On the chain",
             Self::Checking => "Checking",
             Self::ForkFound => "Fork found",
+            Self::Paused => "Paused",
         }
     }
 
@@ -61,9 +63,23 @@ impl ChainStatus {
             Self::OnChain => "Your account's address and keys are recorded on the chain.",
             Self::Checking => "Asking the chain where your account stands.",
             Self::ForkFound => "Two different changes to your account were found on the chain.",
+            Self::Paused => "\u{201c}Only this device\u{201d} is on, so the chain is not asked.",
         }
     }
 }
+
+/// What signing out does, for an account on `computers` of them, or when
+/// that is not known.
+pub fn leaving(computers: Option<usize>) -> &'static str {
+    match computers {
+        Some(2..) => "This computer leaves your account. Your other computers stay signed in.",
+        _ => "This computer leaves your account. Sign in again to come back to it.",
+    }
+}
+
+/// Under the sign-in buttons where they can be used.
+pub const TEST_ACCOUNTS: &str =
+    "This build is for test accounts only. Sign in with a test address, not your own.";
 
 /// How the account was made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,8 +99,8 @@ pub struct AccountInfo {
     pub chain: ChainStatus,
     pub email: Option<String>,
     pub wallet: Option<String>,
-    /// How many computers the account has.
-    pub computers: usize,
+    /// How many computers the account has, where the engine says.
+    pub computers: Option<usize>,
 }
 
 /// A computer in the account.
@@ -107,6 +123,19 @@ pub enum EmailSignedIn {
     NewAccount,
     /// The email already had an account; this computer joined it.
     Joined,
+    /// One of the two, and it is not known which.
+    SignedIn,
+}
+
+impl EmailSignedIn {
+    /// What it did, going by how many computers the account has now.
+    pub fn among(computers: Option<usize>) -> Self {
+        match computers {
+            Some(2..) => Self::Joined,
+            Some(_) => Self::NewAccount,
+            None => Self::SignedIn,
+        }
+    }
 }
 
 /// Where connecting a wallet stands.
@@ -118,8 +147,8 @@ pub enum WalletStatus {
     Declined,
     /// The wallet did not answer in time.
     NoAnswer,
-    /// The address is proved, and could not become the account.
-    Refused,
+    /// The address is proved, and could not become the account: why.
+    Refused(String),
     /// The account is the wallet's address.
     Done(String),
 }
@@ -181,7 +210,8 @@ fn own_page(rest: &str) -> bool {
 /// What Account's dialogs ask for. Every method answers "not available
 /// yet" unless an implementation says otherwise.
 pub trait AccountPort: Send + Sync {
-    /// Whether signing in can be offered at all.
+    /// Whether signing in can be offered at all. It may be known only once
+    /// `get` answered, so ask again then; so with `offers_wallet`.
     fn available(&self) -> bool {
         false
     }
@@ -207,6 +237,11 @@ pub trait AccountPort: Send + Sync {
         not_yet()
     }
 
+    /// Something about the account changed: read it again.
+    fn changes(&self) -> BoxStream<'static, ()> {
+        Box::pin(futures::stream::pending())
+    }
+
     /// The computers in the account.
     fn devices(&self) -> Answer<Vec<AccountComputer>> {
         not_yet()
@@ -226,8 +261,6 @@ pub trait AccountPort: Send + Sync {
         let _ = id;
         not_yet()
     }
-
-    // Provisional names, to be replaced by the engine's names.
 
     /// Start signing in on our web page: the page to open.
     fn web_sign_in_begin(&self, with: SignInWith) -> Answer<WebPage> {
@@ -303,6 +336,11 @@ pub trait AccountPort: Send + Sync {
         not_yet()
     }
 
+    /// Whether an account can be closed from here.
+    fn closes(&self) -> bool {
+        false
+    }
+
     /// Close the account for good.
     fn close(&self, delete_data: bool) -> Answer<()> {
         let _ = delete_data;
@@ -320,20 +358,19 @@ fn not_yet<T: Send + 'static>() -> Answer<T> {
     Box::pin(async { Err(NOT_YET.to_string()) })
 }
 
-/// Every real build: nothing about accounts can be asked yet.
+/// Nothing about accounts can be asked: with no engine, say.
 pub struct Unavailable;
 
 impl AccountPort for Unavailable {}
 
 /// The port this build answers with: the scripted stand-in in a debug
-/// build started with `ISONOMIC_SETTINGS_FAKE_ACCOUNT`, `Unavailable`
-/// otherwise.
-pub fn for_this_build() -> Arc<dyn AccountPort> {
+/// build started with `ISONOMIC_SETTINGS_FAKE_ACCOUNT`, `real` otherwise.
+pub fn for_this_build(real: impl FnOnce() -> Arc<dyn AccountPort>) -> Arc<dyn AccountPort> {
     #[cfg(debug_assertions)]
     if std::env::var_os("ISONOMIC_SETTINGS_FAKE_ACCOUNT").is_some() {
         return Arc::new(super::account_fake::Scripted::default());
     }
-    Arc::new(Unavailable)
+    real()
 }
 
 #[cfg(test)]

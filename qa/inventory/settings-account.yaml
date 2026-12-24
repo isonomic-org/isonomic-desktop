@@ -15,7 +15,7 @@ screens:
     status: built
     engine: true
     rows: own
-    states: [signed-out, signed-in, not-on-the-chain-yet, on-the-chain, checking, fork-found]
+    states: [signed-out, signed-in, not-on-the-chain-yet, on-the-chain, checking, paused, fork-found]
     sections: [sign-in, account, sign-in-methods, computers, your-data, profile, this-computer-s-identity, recovery-kit, danger-zone]
     controls:
       - {id: sign-in, kind: value, status: built, note: "the sign-in card, signed out only"}
@@ -78,7 +78,7 @@ screens:
       - {id: kind, kind: value, status: built}
       - {id: fingerprint, kind: value, status: built, states: [not-available]}
       - {id: key-store, kind: value, status: built, states: [not-available]}
-      - {id: computers, kind: list, status: built, note: "the line under this computer's row while not signed in"}
+      - {id: computers, kind: list, status: built, note: "the line under this computer's row while not signed in, or while the account's other computers can't be shown"}
       - {id: "computers.{computer}", kind: value, status: built, states: [this-computer-badge, waiting-for-chain]}
       - {id: "computers.{computer}.remove", kind: pressable, status: built, states: [not-available, only-computer-guard]}
       - {id: remove-dialog, kind: typed-dialog, status: built}

@@ -31,7 +31,6 @@ pub mod menubar;
 pub mod onboarding;
 pub mod preview;
 pub mod problems;
-pub mod search;
 pub mod settings;
 pub mod state;
 pub mod tabs;
@@ -137,8 +136,8 @@ impl Shell {
         logs: Arc<dyn LogSource>,
         cx: &mut Context<Self>,
     ) -> Self {
-        let found = search::Search::new(cx.entity().downgrade());
-        let home = cx.new(|cx| HomeTab::new(live, logs, cx).with_search(cx.new(|_| found)));
+        let shell = cx.entity().downgrade();
+        let home = cx.new(|cx| HomeTab::new(live, logs, cx).with_search_in(shell));
         Self {
             home: home.clone(),
             tabs: vec![Tab {
@@ -427,23 +426,6 @@ impl Shell {
         true
     }
 
-    /// Search every loaded app, in rail order. Each hit names its app.
-    /// Unloaded apps are not asked.
-    pub fn search(
-        &self,
-        q: &str,
-        cx: &mut Context<Self>,
-    ) -> Vec<(SharedString, isonomic_app::SearchHit)> {
-        let mut hits = Vec::new();
-        for tab in &self.tabs {
-            if let Some(app) = &tab.app {
-                let found = app.update(cx, |app, cx| app.search(q, cx));
-                hits.extend(found.into_iter().map(|hit| (tab.id.clone(), hit)));
-            }
-        }
-        hits
-    }
-
     /// The tab of the app with `id`, if it is mounted.
     pub fn app(&self, id: &str) -> Option<&Entity<AppTab>> {
         self.tabs.iter().find(|tab| tab.id == id)?.app.as_ref()
@@ -451,11 +433,17 @@ impl Shell {
 
     fn select(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         // Choosing a tab puts Settings away.
-        if std::mem::take(&mut self.settings.shown) {
+        if self.settings.shown {
+            self.note_opened(finder::on_screen(self, cx), cx);
+            self.settings.shown = false;
             self.settings_hidden(cx);
             cx.notify();
         }
         self.bring(index, window, cx);
+        // Also when it was the one behind Settings.
+        if let Some(tab) = self.tabs.get(index) {
+            self.note_opened(finder::app_key(&tab.id), cx);
+        }
     }
 
     /// Make the tab at `index` the selected one, opening it if it is not.
@@ -477,8 +465,6 @@ impl Shell {
             self.recent.retain(|&i| i != index);
             self.recent.push(index);
             self.enforce_cap(cx);
-        } else if index == 0 {
-            self.home.update(cx, |home, cx| home.shown(cx));
         }
         cx.notify();
     }

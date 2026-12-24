@@ -124,7 +124,7 @@ impl Shell {
     }
 
     /// The name of the newest named dialog still open.
-    fn dialog_name(&self) -> Option<&SharedString> {
+    pub(crate) fn dialog_name(&self) -> Option<&SharedString> {
         self.dialogs
             .iter()
             .rev()

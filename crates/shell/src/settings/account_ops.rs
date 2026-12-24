@@ -10,10 +10,11 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use futures::StreamExt as _;
 use isonomic_proto::identity::{KitRestore, RecoveryKit, RecoveryWords};
 use ui::{Context, PathPromptOptions};
 
-use super::account_port::AccountPort;
+use super::account_port::{AccountPort, EmailSignedIn};
 use super::data::Loaded;
 use super::data_account::{checked_words, KitFlow, RestoreFlow};
 use super::Settings;
@@ -22,10 +23,38 @@ use crate::onboarding::calls::{write_kit_file, KIT_FILE};
 impl Settings {
     /// Answer account questions through `port`: the scripted one in tests.
     pub fn set_account_port(&mut self, port: Arc<dyn AccountPort>, cx: &mut Context<Self>) {
-        self.account.sign_in = port.available();
-        self.account.by_wallet = port.offers_wallet();
-        self.account_port = port;
+        self.take_port(port, cx);
         self.load_account(cx);
+    }
+
+    /// Ask `port` from now on, and read the account again when it says
+    /// that something changed while a page shows it.
+    pub(super) fn take_port(&mut self, port: Arc<dyn AccountPort>, cx: &mut Context<Self>) {
+        let mut changes = port.changes();
+        self.account_port = port;
+        self.read_offers();
+        self.account_changes = Some(cx.spawn(async move |view, cx| {
+            while changes.next().await.is_some() {
+                let read = view.update(cx, |view, cx| {
+                    if view.account.asked {
+                        view.load_account(cx);
+                    }
+                    if view.models.asked {
+                        view.read_only_here(cx);
+                    }
+                });
+                if read.is_err() {
+                    return;
+                }
+            }
+        }));
+    }
+
+    /// Which ways to sign in can be offered, as far as the port knows.
+    fn read_offers(&mut self) {
+        self.account.sign_in = self.account_port.available();
+        self.account.by_wallet = self.account_port.offers_wallet();
+        self.account.closes = self.account_port.closes();
     }
 
     /// Draw what this version leaves out: saving and restoring a recovery
@@ -56,7 +85,9 @@ impl Settings {
             let (got, devices) = (got.await, devices.await);
             let _ = view.update(cx, |view, cx| {
                 if view.account.ask == ask {
+                    view.read_offers();
                     view.account.account = Loaded::from(got);
+                    view.settle_email();
                     view.account.computers = Loaded::from(devices);
                     cx.notify();
                 }
@@ -78,6 +109,19 @@ impl Settings {
             });
         })
         .detach();
+    }
+
+    /// A code whose check seemed to fail signed this computer in after
+    /// all: the dialog that still shows the failure says so.
+    fn settle_email(&mut self) {
+        let Some(computers) = self.account.signed_in().map(|a| a.computers) else {
+            return;
+        };
+        if let Some(flow) = &mut self.account.email {
+            if flow.code_error.take().is_some() {
+                flow.done = Some(EmailSignedIn::among(computers));
+            }
+        }
     }
 
     /// "Save recovery kit": the engine makes the kit and it is shown once.

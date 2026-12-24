@@ -89,7 +89,10 @@ impl Parts {
                 _ => false,
             },
             Which::Wallet => data.wallet.as_ref().is_some_and(|flow| {
-                !matches!(flow.status, WalletStatus::Done(_) | WalletStatus::Refused)
+                !matches!(
+                    flow.status,
+                    WalletStatus::Done(_) | WalletStatus::Refused(_)
+                )
             }),
             Which::SignOut => data.sign_out.is_some(),
             _ => self.confirmed.lock().unwrap().is_none(),

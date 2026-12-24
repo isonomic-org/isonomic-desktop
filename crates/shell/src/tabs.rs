@@ -20,11 +20,12 @@ use isonomic_app::SettingsStore;
 use serde_json::{json, Value};
 use ui::base::h_flex;
 use ui::component::button::{Button, ButtonVariants as _};
+use ui::component::key_hint::KeyHint;
 use ui::component::tab::{Tab as StripTab, TabBar};
-use ui::component::{Icon, Sizable as _, WindowExt as _};
+use ui::component::{Disableable as _, Icon, Sizable as _, WindowExt as _};
 use ui::{
-    div, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, Styled as _, TestSupportExt as _, Window,
+    div, AppContext as _, Context, InteractiveElement as _, IntoElement, Keystroke,
+    ParentElement as _, SharedString, Styled as _, TestSupportExt as _, Window,
 };
 
 use crate::apps::{Entry, Place, Placeholder};
@@ -270,6 +271,20 @@ impl Shell {
                     shell.select(index, window, cx);
                 }
             }));
+        let key = Keystroke::parse(crate::finder::KEY).map(|key| KeyHint::format(&key));
+        let search = Button::new("strip-search-button")
+            .ghost()
+            .small()
+            .icon(Icon::from(ui::assets::IconName::Search))
+            .tooltip(format!("Search ({})", key.unwrap_or_default()))
+            .accessibility_label("Search")
+            .disabled(!self.can_search())
+            .on_click(cx.listener(|shell, _, window, cx| shell.open_finder(window, cx)));
+        let search = h_flex()
+            .h_full()
+            .px_2()
+            .items_center()
+            .child(div().id("strip-search").test_support().child(search));
         // Settings stands in for every tab.
         let at = self.open.iter().position(|&i| i == self.selected);
         if let Some(at) = at.filter(|_| !self.settings.shown) {
@@ -280,7 +295,7 @@ impl Shell {
             .test_support()
             .w_full()
             .flex_shrink_0()
-            .child(bar)
+            .child(bar.suffix(search))
     }
 }
 

@@ -203,6 +203,7 @@ async fn direct(shell: &Client, id: &str) -> Result<String, String> {
         temperature: Some(0.0),
         max_tokens: Some(512),
         reasoning: Some(false),
+        project: None,
     };
     let mut stream = shell
         .models()
