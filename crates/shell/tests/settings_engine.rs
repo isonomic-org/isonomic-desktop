@@ -268,3 +268,38 @@ fn the_engine_going_away_ends_a_kit_ask_still_waiting(cx: &mut TestAppContext) {
 fn dialog() -> ui::SharedString {
     ids::control(page::PAGE, "restart-dialog")
 }
+
+#[ui::test]
+fn save_dialogs_open_in_the_folder_chosen_on_general(cx: &mut TestAppContext) {
+    let h = open(cx);
+    let work = tempfile::tempdir().unwrap();
+    let opened_in = |cx: &mut TestAppContext| {
+        h.view.update(cx, |view, cx| view.collect_diagnostics(cx));
+        cx.run_until_parked();
+        let seen = std::cell::RefCell::new(None);
+        cx.simulate_new_path_selection(|folder| {
+            *seen.borrow_mut() = Some(folder.to_path_buf());
+            None
+        });
+        cx.run_until_parked();
+        seen.into_inner().expect("a save dialog opened")
+    };
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+    assert_eq!(Some(opened_in(cx)), home);
+
+    let pick = |cx: &mut TestAppContext, answer: Option<std::path::PathBuf>| {
+        h.view.update(cx, |view, cx| view.choose_files_folder(cx));
+        cx.simulate_path_prompt_response(|asked| {
+            assert!(asked.directories && !asked.files && !asked.multiple);
+            answer.map(|path| vec![path])
+        });
+        cx.run_until_parked();
+    };
+    pick(cx, Some(work.path().to_path_buf()));
+    assert_eq!(opened_in(cx), work.path());
+    pick(cx, None);
+    assert_eq!(opened_in(cx), work.path(), "cancelling keeps the choice");
+
+    h.view.update(cx, |view, cx| view.reset_all(cx));
+    assert_eq!(Some(opened_in(cx)), home);
+}

@@ -25,6 +25,8 @@ pub const START_AT_LOGIN: &str = "general.start_at_login";
 pub const MENU_BAR: &str = "general.menu_bar";
 pub const KEEP_RUNNING: &str = "general.keep_running";
 pub const CONFIRM_QUIT: &str = "general.confirm_quit";
+/// The folder save dialogs open in; not set, the home folder.
+pub const FILES_FOLDER: &str = "general.files_folder";
 
 /// The defaults of the switches above.
 pub const MENU_BAR_DEFAULT: bool = true;
@@ -32,7 +34,13 @@ pub const KEEP_RUNNING_DEFAULT: bool = true;
 pub const CONFIRM_QUIT_DEFAULT: bool = false;
 
 /// Every field General keeps.
-pub const FIELDS: [&str; 4] = [START_AT_LOGIN, MENU_BAR, KEEP_RUNNING, CONFIRM_QUIT];
+pub const FIELDS: [&str; 5] = [
+    START_AT_LOGIN,
+    MENU_BAR,
+    KEEP_RUNNING,
+    CONFIRM_QUIT,
+    FILES_FOLDER,
+];
 
 /// The control first on the page, for tests.
 pub const FIRST: &str = "start-at-login";
@@ -91,13 +99,7 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
                 "Comes in a later version.",
             ),
         ],
-        // No app reads a save folder from the window yet, so choosing one
-        // would change nothing.
-        "Files" => vec![states::not_available(
-            ids::control(PAGE, "files-folder"),
-            "Where apps save files",
-            "Apps can\u{2019}t use a chosen folder yet. This needs an engine update.",
-        )],
+        "Files" => vec![files_folder(inputs)],
         "Power" => vec![states::later(
             ids::control(PAGE, "keep-awake"),
             "Keep this computer awake while a task runs",
@@ -106,6 +108,34 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
         _ => return None,
     };
     Some(items)
+}
+
+/// The folder the window's save dialogs open in, and Change.
+fn files_folder(inputs: &PageInputs) -> SettingItem {
+    let id = ids::control(PAGE, "files-folder");
+    let (view, picking) = (inputs.view.clone(), inputs.files.picking);
+    let field = SettingField::render(move |_, _, _| {
+        let view = view.clone();
+        states::findable(
+            id.clone(),
+            Button::new(ids::part(&id, "change"))
+                .label("Change\u{2026}")
+                .small()
+                .outline()
+                .disabled(picking)
+                .on_click(move |_, _, cx| {
+                    let _ = view.update(cx, |view, cx| view.choose_files_folder(cx));
+                }),
+        )
+    });
+    let line = match (&inputs.files.failed, &inputs.files.folder) {
+        (Some(why), _) => why.clone(),
+        (None, Some(folder)) => format!("{folder}. Apps still choose their own."),
+        (None, None) => "Your home folder. Apps still choose their own.".into(),
+    };
+    SettingItem::new("Where files are saved", field)
+        .description(SharedString::from(line))
+        .keywords(["Where files are saved", "Folder", "General"])
 }
 
 /// Start at login, on the system's login item. Shown on General and on

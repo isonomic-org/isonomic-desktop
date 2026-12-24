@@ -78,8 +78,8 @@ screens:
       - {id: confirm-quit, kind: switch, status: kit}
       - {id: open-on, kind: choice, status: built, states: [not-available]}
       - {id: language, kind: choice, status: kit, states: [read-only]}
-      - {id: files-folder, kind: value, status: built, states: [not-available]}
-      - {id: files-folder.change, kind: pressable}
+      - {id: files-folder, kind: value, status: built, states: [failed]}
+      - {id: files-folder.change, kind: pressable, status: built}
     later: [apps-kept-loaded, time-format, first-day-of-week, keep-awake]
 
   appearance:
