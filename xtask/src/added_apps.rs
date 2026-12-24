@@ -63,7 +63,10 @@ pub fn parse(text: &str) -> Result<Vec<AddedApp>, String> {
     let apps: Vec<AddedApp> = apps.iter().map(one).collect::<Result<_, _>>()?;
     for (at, app) in apps.iter().enumerate() {
         let name = &app.repository;
-        if apps[..at].iter().any(|other| other.repository == *name) {
+        if apps[..at]
+            .iter()
+            .any(|other| other.repository.eq_ignore_ascii_case(name))
+        {
             return Err(format!("{name} is in the list twice"));
         }
     }
@@ -87,7 +90,8 @@ fn one(value: &Value) -> Result<AddedApp, String> {
             .ok_or_else(|| wrong(key))
     };
     let repository = plain("repository", "-_")?;
-    if OURS.contains(&name) {
+    // A Mac's disk takes both spellings for one folder.
+    if OURS.iter().any(|ours| ours.eq_ignore_ascii_case(name)) {
         return Err(format!("{name} is part of the window already"));
     }
     let commit = plain("commit", "")?;
@@ -304,7 +308,7 @@ mod tests {
     fn a_list_with_something_wrong_is_refused() {
         for (from, to) in [
             ("\"maps\"", "\"notes\""),
-            ("\"maps\"", "\"isonomic-sdk\""),
+            ("\"maps\"", "\"Isonomic-SDK\""),
             ("\"maps\"", "\"../maps\""),
             ("7654", "765"),
             ("7654", "765g"),

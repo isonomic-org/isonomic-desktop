@@ -57,7 +57,7 @@ cargo xtask with-apps <list> <work folder> --prepare   # everything but the buil
 cargo test --locked -p more-apps                       # in <work folder>/isonomic-desktop: each app opens
 ```
 
-The step clones this repository at its commit into the work folder, checks out what it pins and each app at its commit beside it, with the access your git has, and writes the clone's `crates/more-apps`. The clone cannot be pushed, and the step refuses a list or a work folder inside this checkout and does not run in a workflow. The image is in `<work folder>/isonomic-desktop/dist/release`. `xtask/src/added_apps.rs` has the rest of the list's form: building an app as the window opens, Mac features, and why macOS is asked for the microphone. The versions of what the apps need are kept beside the list, in a file of the same name with `.lock`.
+The step clones this repository at its commit into the work folder, checks out what it pins and each app at its commit beside it, with the access your git has, and writes the clone's `crates/more-apps`. The clone cannot be pushed, and the step refuses a list or a work folder inside this checkout and does not run in a workflow. It stops at a checkout there that somebody has worked in. The image is in `<work folder>/isonomic-desktop/dist/release`. `xtask/src/added_apps.rs` has the rest of the list's form: building an app as the window opens, Mac features, and why macOS is asked for the microphone. The versions of what the apps need are kept beside the list, in a file of the same name with `.lock`.
 
 ## Release builds
 

@@ -14,6 +14,9 @@
 //! - the step refuses to run in a workflow, whose logs and downloads anyone
 //!   can read here.
 //!
+//! A checkout in the work folder with somebody's work in it is left alone:
+//! the step stops and says so.
+//!
 //! Git fetches with whatever access the person already has. The list
 //! ([`added_apps`](crate::added_apps) has its form) may have a lock file
 //! beside it, the same name with `.lock`: the versions of what the apps
@@ -28,9 +31,17 @@ use crate::added_apps;
 use crate::util::{cargo, desktop_root, output, run, run_quiet};
 
 const HOME: &str = "https://github.com/isonomic-org";
-/// Marks a work folder as this step's own.
+/// Marks a work folder as this step's own and, in a checkout's `.git`,
+/// holds the commit the step left it at.
 const MARK: &str = ".isonomic-with-apps";
 const MORE_APPS: &str = "crates/more-apps";
+/// What the step changes in its clone of this repository.
+const WRITTEN: [&str; 4] = [
+    "Cargo.lock",
+    "crates/more-apps/Cargo.toml",
+    "crates/more-apps/src/lib.rs",
+    "crates/more-apps/usage.txt",
+];
 /// The pins an app shares with the window.
 const PINS: [&str; 3] = ["SDK_REF", "UI_REF", "CHAT_REF"];
 
@@ -75,6 +86,12 @@ pub fn build(options: &Options) -> Result<(), String> {
     }
     let here = canonical(&desktop_root())?;
     let list = outside(&here, &canonical(&options.list)?)?;
+    if list
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("lock"))
+    {
+        return Err("the list is named .lock, the name of the file made beside it".into());
+    }
     let text = std::fs::read_to_string(&list).map_err(|e| format!("{}: {e}", list.display()))?;
     let apps = added_apps::parse(&text)?;
     let work = work_folder(&here, &options.work)?;
@@ -108,6 +125,8 @@ pub fn build(options: &Options) -> Result<(), String> {
         return Ok(());
     }
     let mut release = cargo(&desktop);
+    // One shared with this checkout could run this checkout's xtask there.
+    release.env_remove("CARGO_TARGET_DIR");
     release.args(["xtask", "release"]);
     if options.sign {
         release.arg("--sign");
@@ -134,10 +153,18 @@ fn outside(here: &Path, path: &Path) -> Result<PathBuf, String> {
 /// The work folder: new, empty, or one this step made.
 fn work_folder(here: &Path, work: &Path) -> Result<PathBuf, String> {
     let failed = |e: std::io::Error| format!("{}: {e}", work.display());
-    let absolute = std::path::absolute(work).map_err(failed)?;
-    outside(here, &absolute)?;
-    std::fs::create_dir_all(&absolute).map_err(failed)?;
-    let work = outside(here, &canonical(&absolute)?)?;
+    // Where it really is, `..` and links followed, before anything is made.
+    let real = match (work.exists(), work.file_name()) {
+        (false, Some(name)) => {
+            let parent = work.parent().filter(|p| !p.as_os_str().is_empty());
+            canonical(parent.unwrap_or(Path::new(".")))?.join(name)
+        }
+        _ => canonical(work)?,
+    };
+    let work = outside(here, &real)?;
+    if !work.exists() {
+        std::fs::create_dir(&work).map_err(failed)?;
+    }
     let mark = work.join(MARK);
     if !mark.exists() && std::fs::read_dir(&work).map_err(failed)?.next().is_some() {
         return Err(format!(
@@ -154,18 +181,62 @@ fn git(folder: &Path, args: &[&str]) -> Result<(), String> {
     run_quiet(Command::new("git").args(args).current_dir(folder), &what)
 }
 
+/// `Ok` when `folder` is not there yet, or is a checkout this step made
+/// that nobody has worked in since; `written` is what the step itself wrote.
+fn ours(folder: &Path, written: &[&str]) -> Result<(), String> {
+    let refuse = |why: &str| {
+        let folder = folder.display();
+        Err(format!(
+            "{folder} {why}: move it away. Nothing was changed."
+        ))
+    };
+    if folder.is_symlink() {
+        return refuse("is a link, not a checkout this step made");
+    }
+    if !folder.exists() {
+        return Ok(());
+    }
+    let Ok(left_at) = std::fs::read_to_string(folder.join(".git").join(MARK)) else {
+        return refuse("is not a checkout this step made");
+    };
+    // Empty when the first fetch failed: there was no commit yet.
+    let head = output(
+        "git",
+        &["rev-parse", "-q", "--verify", "HEAD"],
+        Some(folder),
+    );
+    if head.unwrap_or_default() != left_at.trim() {
+        return refuse("is at another commit than this step left it at");
+    }
+    let not_written: Vec<String> = written.iter().map(|p| format!(":(exclude){p}")).collect();
+    let mut args = vec!["status", "--porcelain", "--", "."];
+    args.extend(not_written.iter().map(String::as_str));
+    match output("git", &args, Some(folder)) {
+        Some(changes) if changes.is_empty() => Ok(()),
+        _ => refuse("has changes of somebody's in it"),
+    }
+}
+
+fn mark(folder: &Path, commit: &str) -> Result<(), String> {
+    let mark = folder.join(".git").join(MARK);
+    std::fs::write(&mark, commit).map_err(|e| format!("{}: {e}", mark.display()))
+}
+
 /// This repository at its commit, with its whole history: the build number
 /// is the count of commits. What the last run wrote there is put back.
 fn clone_this(here: &Path, desktop: &Path) -> Result<(), String> {
+    ours(desktop, &WRITTEN)?;
     let head = output("git", &["rev-parse", "HEAD"], Some(here))
         .ok_or("this repository is not a git checkout")?;
     if output("git", &["status", "--porcelain"], Some(here)).is_some_and(|s| !s.is_empty()) {
         println!("what is not committed here is not in the build");
     }
     let from = here.to_str().ok_or("this folder's path is not text")?;
-    if !desktop.join(".git").exists() {
-        let to = desktop.to_str().ok_or("the work folder is not text")?;
-        git(here, &["clone", "-q", "--no-checkout", from, to])?;
+    if !desktop.exists() {
+        let to = desktop
+            .to_str()
+            .ok_or("the work folder's path is not text")?;
+        git(here, &["clone", "-q", from, to])?;
     }
     // Private code is built in it, so it must never be pushed.
     git(
@@ -174,25 +245,24 @@ fn clone_this(here: &Path, desktop: &Path) -> Result<(), String> {
     )?;
     git(desktop, &["fetch", "-q", from, "HEAD"])?;
     git(desktop, &["checkout", "-q", "--force", "--detach", &head])?;
-    git(desktop, &["clean", "-q", "-f", "-d", MORE_APPS])
+    git(desktop, &["clean", "-q", "-f", "--", WRITTEN[3]])?;
+    mark(desktop, &head)
 }
 
 /// The app at `commit`, in a checkout of this step's own.
 fn fetch(folder: &Path, from: &str, commit: &str) -> Result<(), String> {
-    if !folder.join(".git").exists() {
-        std::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+    ours(folder, &[])?;
+    if !folder.exists() {
+        std::fs::create_dir(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
         git(folder, &["init", "-q"])?;
+        mark(folder, "")?;
     }
-    let head = output(
-        "git",
-        &["rev-parse", "-q", "--verify", "HEAD"],
-        Some(folder),
-    );
-    if head.as_deref() != Some(commit) {
-        git(folder, &["fetch", "-q", "--depth", "1", from, commit])?;
+    if std::fs::read_to_string(folder.join(".git").join(MARK)).is_ok_and(|at| at == commit) {
+        return Ok(());
     }
-    git(folder, &["checkout", "-q", "--force", "--detach", commit])?;
-    git(folder, &["clean", "-q", "-f", "-d"])
+    git(folder, &["fetch", "-q", "--depth", "1", from, commit])?;
+    git(folder, &["checkout", "-q", "--detach", commit])?;
+    mark(folder, commit)
 }
 
 /// The app's own pin, where it has one and it is not the window's.
@@ -266,8 +336,14 @@ mod tests {
         let here = tempfile::tempdir().unwrap();
         let here = here.path().canonicalize().unwrap();
         assert!(outside(&here, &here.join("apps.json")).is_err());
-        assert!(work_folder(&here, &here.join("target/build")).is_err());
-        assert!(!here.join("target").exists());
+        assert!(work_folder(&here, &here.join("build")).is_err());
+        assert!(!here.join("build").exists());
+        // Beside it, by the way a person in it would write that.
+        let beside = tempfile::tempdir().unwrap();
+        let repository = beside.path().canonicalize().unwrap().join("here");
+        std::fs::create_dir(&repository).unwrap();
+        let work = work_folder(&repository, &repository.join("../work")).unwrap();
+        assert_eq!(work, repository.with_file_name("work"));
     }
 
     #[test]
@@ -291,6 +367,7 @@ mod tests {
         git(folder, &["init", "-q"]).unwrap();
         ["one", "two"].map(|text| {
             std::fs::write(folder.join(MORE_APPS).join("file"), text).unwrap();
+            std::fs::write(folder.join("Cargo.lock"), text).unwrap();
             git(folder, &["add", "-A"]).unwrap();
             let who = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
             let commit = ["commit", "-q", "--no-gpg-sign", "-m", text];
@@ -309,11 +386,35 @@ mod tests {
         for (commit, text) in [(&one, "one"), (&two, "two"), (&two, "two")] {
             fetch(&app, from.to_str().unwrap(), commit).unwrap();
             assert_eq!(file(), text);
-            // What a build left there is not in the next one.
-            std::fs::write(app.join(MORE_APPS).join("file"), "changed").unwrap();
         }
         let none = "0".repeat(40);
         assert!(fetch(&app, from.to_str().unwrap(), &none).is_err());
+        // The first fetch failing leaves a folder the next run can use.
+        let late = dir.path().join("late");
+        assert!(fetch(&late, from.to_str().unwrap(), &none).is_err());
+        fetch(&late, from.to_str().unwrap(), &one).unwrap();
+    }
+
+    #[test]
+    fn somebodys_work_in_a_checkout_is_left_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let from = dir.path().join("from");
+        let [one, two] = repository(&from);
+        let app = dir.path().join("app");
+        let to_two = || fetch(&app, from.to_str().unwrap(), &two);
+        fetch(&app, from.to_str().unwrap(), &one).unwrap();
+        // A new file, then a commit of theirs.
+        std::fs::write(app.join("mine"), "").unwrap();
+        assert!(to_two().is_err());
+        assert!(app.join("mine").exists());
+        let who = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
+        git(&app, &["add", "-A"]).unwrap();
+        let commit = ["commit", "-q", "--no-gpg-sign", "-m", "mine"];
+        git(&app, &[&who[..], &commit[..]].concat()).unwrap();
+        assert!(to_two().is_err());
+        // A checkout this step did not make.
+        assert!(fetch(&from, from.to_str().unwrap(), &one).is_err());
+        assert!(clone_this(&from, &app).is_err());
     }
 
     #[test]
@@ -322,8 +423,8 @@ mod tests {
         let (here, desktop) = (dir.path().join("here"), dir.path().join("clone"));
         let [_, two] = repository(&here);
         clone_this(&here, &desktop).unwrap();
-        std::fs::write(desktop.join(MORE_APPS).join("file"), "private").unwrap();
-        std::fs::write(desktop.join(MORE_APPS).join("more"), "private").unwrap();
+        std::fs::write(desktop.join("Cargo.lock"), "private").unwrap();
+        std::fs::write(desktop.join(WRITTEN[3]), "private").unwrap();
         clone_this(&here, &desktop).unwrap();
         let at = |args: &[&str]| output("git", args, Some(&desktop)).unwrap();
         assert_eq!(at(&["rev-parse", "HEAD"]), two);
