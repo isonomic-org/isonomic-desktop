@@ -30,7 +30,12 @@ use serde_json::{json, Value};
 use sheet::Sheet;
 
 /// Pages near the top of the sidebar, which every screen shows.
-const PAGES: [&str; 4] = ["Appearance", "Account", "Notifications", "General"];
+const PAGES: [&str; 4] = [
+    "Appearance",
+    "Keyboard shortcuts",
+    "Notifications",
+    "General",
+];
 /// The search field above them.
 const SEARCH: &str = "Search...";
 /// How often each page is opened for the time it takes.
@@ -78,9 +83,14 @@ impl Running {
     }
 
     fn press(&mut self, role: &str, name: &str) -> Result<(), String> {
+        let wanted = json!({"role": role, "name": name});
+        let comes = json!({"call": "wait", "until": "present", "target": wanted, "limit": 15000});
+        let came = self.app.call(&comes);
         let tree = self.app.call(&json!({"call": "tree"}))?;
-        let path = path_of(&tree["nodes"], role, name)
-            .ok_or_else(|| format!("{role} {name:?} is not on show"))?;
+        let path = path_of(&tree["nodes"], role, name).ok_or_else(|| {
+            let there = names(&tree["nodes"], role).join(", ");
+            format!("{role} {name:?} is not on show ({came:?}); there is: {there}")
+        })?;
         let target = json!({"path": path});
         self.app
             .call(&json!({"call": "act", "action": "click", "target": target}))?;
@@ -102,6 +112,16 @@ fn path_of(nodes: &Value, role: &str, name: &str) -> Option<Value> {
         }
         path_of(&node["children"], role, name)
     })
+}
+
+/// The names of every control with `role`.
+fn names(nodes: &Value, role: &str) -> Vec<String> {
+    let nodes = nodes.as_array().into_iter().flatten();
+    let one = |node: &Value| {
+        let own = (node["role"] == role).then(|| node["name"].to_string());
+        own.into_iter().chain(names(&node["children"], role))
+    };
+    nodes.flat_map(one).collect()
 }
 
 fn number(name: &str, otherwise: u64) -> u64 {
@@ -147,6 +167,8 @@ fn starts(sheet: &mut Sheet) -> Result<(), String> {
 
 fn pages(running: &mut Running, sheet: &mut Sheet) -> Result<(), String> {
     running.press("Button", "Settings")?;
+    let tree = running.app.call(&json!({"call": "tree"}))?;
+    println!("pages: {}", names(&tree["nodes"], "TreeItem").join(", "));
     let mut took = Vec::new();
     for _ in 0..TURNS {
         for page in PAGES {
