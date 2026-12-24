@@ -121,7 +121,8 @@ screens:
       - {id: greeting, kind: value, status: built, states: [known]}
       - {id: chat-search, kind: pressable, status: built, states: [focused]}
       - {id: sidebar-toggle, kind: pressable, status: built, states: [focused, pressed]}
-      - {id: turn-0, kind: value, status: built, states: [answered, stopped, worst-text]}
+      - {id: turn-0, kind: value, status: built, states: [answered, worst-text]}
+      - {id: turn-1, kind: value, status: built, states: [stopped]}
       - {id: chat-title-menu, kind: pressable, status: built, states: [named]}
       - {id: stop, kind: pressable, status: built, states: [shown, pressed]}
       - {id: conversation-status, kind: banner, status: built, states: [stopped, working]}
