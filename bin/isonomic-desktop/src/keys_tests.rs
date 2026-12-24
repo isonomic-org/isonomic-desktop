@@ -24,8 +24,8 @@ use tokio::sync::watch;
 use ui::component::WindowExt as _;
 use ui::test::TestWindowExt as _;
 use ui::{
-    AnyWindowHandle, AppContext as _, Entity, Focusable as _, SharedString, TestAppContext,
-    WindowOptions,
+    point, px, AnyWindowHandle, AppContext as _, Entity, Focusable as _, SharedString,
+    TestAppContext, WindowOptions,
 };
 
 use crate::parts::{
@@ -261,7 +261,15 @@ fn the_search_boxs_key_closes_it_again(cx: &mut TestAppContext) {
     let keys = Keys::new(cx);
     keys.press(cx, KEY);
     assert_eq!(keys.dialog(cx).as_deref(), Some(DIALOG));
+    // A click beside the words takes the focus from the field.
     keys.press(cx, "a");
+    cx.update_window(keys.window, |_, window, cx| {
+        let field = window.focused(cx);
+        window.click_at("finder", point(px(12.), px(12.)), cx);
+        window.render_frame(cx);
+        assert_ne!(window.focused(cx), field);
+    })
+    .unwrap();
     keys.press(cx, KEY);
     assert_eq!(keys.dialog(cx), None);
     keys.press(cx, KEY);

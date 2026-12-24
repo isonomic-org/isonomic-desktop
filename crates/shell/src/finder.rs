@@ -13,9 +13,9 @@
 use ui::component::{Size, WindowExt as _};
 use ui::extra::command_palette::{CommandPalette, PaletteCommand, PaletteEvent};
 use ui::{
-    div, tokens, Action, AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _,
-    Keystroke, ParentElement as _, SharedString, Styled as _, Subscription, TestSupportExt as _,
-    Window,
+    div, tokens, Action, AppContext as _, Context, FocusHandle, Focusable as _,
+    InteractiveElement as _, Keystroke, ParentElement as _, SharedString, Styled as _,
+    Subscription, TestSupportExt as _, Window,
 };
 
 use crate::settings::nav;
@@ -50,7 +50,9 @@ enum Row {
 
 /// The box while it is open.
 struct Finder {
-    palette: Entity<CommandPalette>,
+    /// Everything in the box: what is clicked in it may take the focus
+    /// from its field.
+    focus: FocusHandle,
     rows: Vec<Row>,
     _events: Subscription,
 }
@@ -91,7 +93,7 @@ impl Shell {
         };
         window.has_active_dialog(cx)
             && self.dialog_name().is_some_and(|name| name == DIALOG)
-            && finder.palette.focus_handle(cx).contains_focused(window, cx)
+            && finder.focus.contains_focused(window, cx)
     }
 
     /// Open the search box. Not during first run or a model install, nor
@@ -118,6 +120,8 @@ impl Shell {
             }
         });
         let shown = palette.clone();
+        let focus = cx.focus_handle();
+        let within = focus.clone();
         self.open_named_dialog(DIALOG, window, cx, move |dialog, _, _| {
             dialog
                 .w(tokens::finder_width())
@@ -129,13 +133,14 @@ impl Shell {
                     div()
                         .id("finder")
                         .test_support()
+                        .track_focus(&within)
                         .w_full()
                         .child(shown.clone()),
                 )
         });
         palette.focus_handle(cx).focus(window, cx);
         self.finder.open = Some(Finder {
-            palette,
+            focus,
             rows,
             _events: events,
         });
