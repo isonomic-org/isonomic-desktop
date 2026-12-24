@@ -316,7 +316,7 @@ fn one_of_each(lock: &str) -> Result<(), String> {
         if !seen.insert((name.to_string(), from.map(str::to_string))) {
             return Err(format!(
                 "two versions of {name} would be in the build, and the window could not start: \
-                 an app must move to the window's"
+                 whoever names the older one must move"
             ));
         }
     }
