@@ -50,6 +50,23 @@ fn only_the_strongest_are_remembered() {
 }
 
 #[test]
+fn a_new_choice_is_remembered_when_there_is_no_room() {
+    let mut habits = Habits::new([1; 32]);
+    for n in 0..300 {
+        for _ in 0..3 {
+            let name = format!("Thing {n}");
+            habits.choose(&Query::new(&name), &item(&name).key, NOW);
+        }
+    }
+    // Also when the clock went back.
+    let new = item("New").key;
+    habits.choose(&Query::new("new"), &new, NOW - DAY);
+    let kept = habits.to_value();
+    assert!(kept["uses"].to_string().contains("New"));
+    assert!(kept["choices"].to_string().contains("New"));
+}
+
+#[test]
 fn nothing_that_was_typed_is_kept() {
     let mut habits = Habits::new([1; 32]);
     let mut thing = item("Budget");

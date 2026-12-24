@@ -102,6 +102,14 @@ const CASES: &[(&str, &[&str], &[&str])] = &[
     ),
     ("26", &["Plan 2026"], &["Plan 2026"]),
     ("don't", &["Don't panic"], &["Don't panic"]),
+    (
+        "launch (draft)",
+        &["Launch plan (draft)"],
+        &["Launch plan (draft)"],
+    ),
+    ("launch 🚀", &["🚀 Launch"], &["🚀 Launch"]),
+    ("tm", &["Acme™"], &["Acme™"]),
+    ("lab", &["𝐋𝐚𝐛"], &["𝐋𝐚𝐛"]),
     // Other scripts.
     (
         "東京",
@@ -188,7 +196,7 @@ fn the_part_that_matches_is_known() {
 }
 
 #[test]
-fn other_names_find_a_thing_below_its_own() {
+fn a_whole_other_name_is_as_good_as_the_start_of_a_title() {
     let appearance = with_words("Appearance", &["dark mode", "theme"]);
     let there = || {
         vec![
@@ -227,6 +235,13 @@ fn other_names_find_a_thing_below_its_own() {
     assert_eq!(class("dark"), Class::WordStarts);
     assert_eq!(class("mode"), Class::OtherName);
     assert_eq!(class("appear"), Class::Prefix);
+}
+
+#[test]
+fn a_mark_in_the_middle_of_a_word_starts_no_word() {
+    let there = vec![item("ゴミ")];
+    let found = find("ミ", there, &Habits::new([0; 32]), &Here::default());
+    assert_eq!(found[0].found.class, Class::Inside);
 }
 
 #[test]

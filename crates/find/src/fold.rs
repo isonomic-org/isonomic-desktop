@@ -6,7 +6,7 @@
 
 use std::ops::Range;
 
-use unicode_normalization::UnicodeNormalization as _;
+use unicode_normalization::{char::is_combining_mark, UnicodeNormalization as _};
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Folded {
@@ -24,7 +24,8 @@ impl Folded {
                 folded.push(original.to_ascii_lowercase(), bytes);
                 continue;
             }
-            for letter in original.to_lowercase().nfkd() {
+            // Taken apart, a sign such as ™ may give capitals.
+            for letter in original.to_lowercase().nfkd().flat_map(char::to_lowercase) {
                 folded.push(letter, bytes.clone());
             }
         }
@@ -54,11 +55,16 @@ impl Folded {
         }
     }
 
-    /// Where words start.
+    /// Where words start: after a space, and at a letter or digit after
+    /// anything else, so that "plan" starts one in "launch-plan".
     pub fn starts(&self) -> impl Iterator<Item = usize> + '_ {
-        (0..self.letters.len()).filter(|&at| {
-            self.letters[at].is_alphanumeric()
-                && (at == 0 || !self.letters[at - 1].is_alphanumeric())
+        let in_word = |at: usize| {
+            let letter = self.letters[at];
+            letter.is_alphanumeric() || is_combining_mark(letter)
+        };
+        (0..self.letters.len()).filter(move |&at| {
+            let after_space = at == 0 || self.letters[at - 1] == ' ';
+            self.letters[at] != ' ' && (after_space || (in_word(at) && !in_word(at - 1)))
         })
     }
 
@@ -142,7 +148,7 @@ mod tests {
         let text = "Le Re\u{301}sumé";
         let folded = Folded::new(text);
         let at = folded.position(&['r', 'e', 's']).unwrap();
-        let bytes = folded.origin(vec![at..at + 3]);
+        let bytes = folded.origin(std::iter::once(at..at + 3).collect());
         assert_eq!(bytes.len(), 1);
         assert_eq!(&text[bytes[0].clone()], "Re\u{301}s");
     }

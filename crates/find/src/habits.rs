@@ -4,7 +4,8 @@
 //! What this person tends to choose, and what they chose for a text.
 //!
 //! No text that was typed and no title is held: an item is its key, and a
-//! text is a hash under a key of this person's own.
+//! text is a hash under a key of this person's own. That key is kept with
+//! the hashes, so whoever has both can still test a guess.
 
 use std::collections::HashMap;
 
@@ -49,7 +50,8 @@ pub struct Habits {
 }
 
 impl Habits {
-    /// None yet. `key` hides the texts, and has to be random.
+    /// None yet. `key` goes into the hashes of the texts, and has to be
+    /// random.
     pub fn new(key: [u8; 32]) -> Self {
         Self {
             key,
@@ -71,6 +73,7 @@ impl Habits {
             let weakest = self
                 .uses
                 .iter()
+                .filter(|(other, _)| *other != item)
                 .min_by(|a, b| a.1.now(now).total_cmp(&b.1.now(now)).then(a.0.cmp(b.0)));
             let weakest = weakest.map(|(item, _)| item.clone());
             weakest.and_then(|item| self.uses.remove(&item));
@@ -82,11 +85,13 @@ impl Habits {
             item: item.clone(),
             at: now,
         };
-        self.choices.insert(self.hash(query.letters()), choice);
+        let text = self.hash(query.letters());
+        self.choices.insert(text.clone(), choice);
         while self.choices.len() > MOST {
             let oldest = self
                 .choices
                 .iter()
+                .filter(|(other, _)| **other != text)
                 .min_by(|a, b| a.1.at.cmp(&b.1.at).then(a.0.cmp(b.0)));
             let oldest = oldest.map(|(text, _)| text.clone());
             oldest.and_then(|text| self.choices.remove(&text));
@@ -179,10 +184,16 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 fn unhex(text: &str) -> Option<[u8; 32]> {
-    let digits: Option<Vec<u32>> = text.chars().map(|digit| digit.to_digit(16)).collect();
-    let bytes: Vec<u8> = digits?
-        .chunks_exact(2)
-        .map(|pair| (pair[0] * 16 + pair[1]) as u8)
-        .collect();
-    (text.len() == 64).then(|| bytes.try_into().ok())?
+    let digits: Vec<u32> = text
+        .chars()
+        .map(|digit| digit.to_digit(16))
+        .collect::<Option<_>>()?;
+    let mut key = [0; 32];
+    if digits.len() != 2 * key.len() {
+        return None;
+    }
+    for (at, digit) in digits.into_iter().enumerate() {
+        key[at / 2] = key[at / 2] * 16 + digit as u8;
+    }
+    Some(key)
 }
