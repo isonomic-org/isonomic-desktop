@@ -153,10 +153,11 @@ impl Launcher for AgentFirst {
     }
 
     fn stop(&self) {
+        // First what takes no time: the window may be gone before the other.
+        self.binary.stop();
         if let Err(error) = self.agent.stop() {
             eprintln!("[isonomic-desktop] the engine's login agent: {error}");
         }
-        self.binary.stop();
     }
 }
 
