@@ -9,7 +9,7 @@
 use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::{json, Value};
 
@@ -57,6 +57,13 @@ impl Home {
         std::fs::write(settings.join("setup-done"), "")?;
         std::fs::write(settings.join("start-at-login-off"), "")?;
         Ok(home)
+    }
+
+    /// The same Capsule before anyone has set it up: the app opens on first
+    /// use.
+    pub fn not_set_up(self) -> io::Result<Self> {
+        std::fs::remove_file(self.capsule().join("settings/setup-done"))?;
+        Ok(self)
     }
 
     /// Start the app with `name` set to `value` as well.
@@ -107,6 +114,9 @@ type Answers = Box<dyn BufRead + Send>;
 /// A running app and the connection to its port.
 pub struct App {
     child: Child,
+    socket: PathBuf,
+    /// When the port that answers was opened.
+    opened: Option<SystemTime>,
     asks: Asks,
     answers: Answers,
     /// From the start of the process to the port's first answer.
@@ -146,6 +156,8 @@ impl App {
         };
         let mut app = Self {
             child,
+            opened: opened(&socket),
+            socket,
             asks,
             answers,
             started_in: Duration::ZERO,
@@ -171,6 +183,23 @@ impl App {
             Some(true) => Ok(answer["result"].take()),
             _ => Err(answer["error"].as_str().unwrap_or("refused").to_string()),
         }
+    }
+
+    /// Wait until the window being driven has given way to the next one,
+    /// which opens the port again, and drive that. First use ends so. The
+    /// old window is not asked: a call it can no longer answer is left
+    /// hanging.
+    pub fn next_window(&mut self) -> Result<(), String> {
+        let asked = Instant::now();
+        while opened(&self.socket).is_none_or(|at| Some(at) == self.opened) {
+            if asked.elapsed() > STARTS_IN {
+                return Err("the window is still the same one".into());
+            }
+            std::thread::sleep(LOOK_AGAIN);
+        }
+        self.opened = opened(&self.socket);
+        (self.asks, self.answers) = connect(&mut self.child, &self.socket, Instant::now())?;
+        self.call(&json!({"call": "hello"})).map(drop)
     }
 
     pub fn id(&self) -> u32 {
@@ -206,6 +235,10 @@ impl Drop for App {
             let _ = self.child.wait();
         }
     }
+}
+
+fn opened(socket: &Path) -> Option<SystemTime> {
+    std::fs::metadata(socket).and_then(|m| m.modified()).ok()
 }
 
 #[cfg(unix)]
