@@ -39,7 +39,7 @@ stories:
 - id: devices.computers.failed
   title: Computers that could not be read are said in the words of the engine
   covers: {settings.devices.computers: [failed]}
-  given: {account: {signed_in: email}}
+  given: {account: {signed_in: email, computers: none}}
   steps:
   - fake: {fail: account.devices, with: The key store is locked.}
   - open: settings/devices

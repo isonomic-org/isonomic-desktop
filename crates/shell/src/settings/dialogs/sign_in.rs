@@ -194,7 +194,7 @@ fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mu
                 "You\u{2019}re signed in. Your account is not on the chain yet."
             }
             EmailSignedIn::SignedIn => "You\u{2019}re signed in.",
-            EmailSignedIn::Joined => "You\u{2019}re signed in. This computer joined your account.",
+            EmailSignedIn::Joined => "You\u{2019}re signed in. This computer is in your account.",
         };
         return (
             title,

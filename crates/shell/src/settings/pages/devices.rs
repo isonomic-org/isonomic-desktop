@@ -14,7 +14,7 @@ use ui::component::setting::{SettingField, SettingItem};
 use ui::extra::common::Tone;
 use ui::{ParentElement as _, SharedString, Styled as _};
 
-use super::super::account_port::AccountComputer;
+use super::super::account_port::{AccountComputer, NOT_YET};
 use super::super::data::Loaded;
 use super::super::dialogs::account::Which;
 use super::super::{ids, states};
@@ -157,9 +157,7 @@ fn computers(inputs: &PageInputs) -> Vec<SettingItem> {
         .collect();
     let note = match (inputs.account.signed_in(), &inputs.account.computers) {
         (None, _) => Some(ONE_ROW.to_owned()),
-        (Some(account), Loaded::Failed(_)) if account.computers.is_none() => {
-            Some(NOT_LISTED.to_owned())
-        }
+        (Some(_), Loaded::Failed(why)) if why == NOT_YET => Some(NOT_LISTED.to_owned()),
         (Some(_), Loaded::Failed(why)) => Some(format!(
             "Other computers in this account could not be shown: {why}"
         )),

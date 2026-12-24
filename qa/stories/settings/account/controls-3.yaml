@@ -151,7 +151,7 @@ stories:
   - act: {click: settings.account.email-dialog.code}
   - type: '123456'
   - wait: {until: idle}
-  - expect: {text: {target: settings.account.email-dialog.signed-in, contains: This computer joined your account.}}
+  - expect: {text: {target: settings.account.email-dialog.signed-in, contains: This computer is in your account.}}
   - act: {click: settings.account.email-dialog.close}
   - wait: {until: absent, target: settings.account.email-dialog}
   - expect: {text: {target: settings.account, contains: 2 computers in this account}}

@@ -121,12 +121,9 @@ async fn read(calls: &AccountCalls) -> Result<Option<AccountInfo>, ClientError> 
         return Ok(None);
     }
     let methods = calls.methods().await?;
-    let computers = match calls.devices().await {
-        Ok(devices) => Some(devices.len()),
-        // It doesn't list them yet.
-        Err(ClientError::Engine(wire)) if wire.code == ErrorCode::UnknownMethod => None,
-        Err(error) => return Err(error),
-    };
+    // Not listed yet, or not this time: the person is signed in either way,
+    // and the list itself says why.
+    let computers = calls.devices().await.ok().map(|devices| devices.len());
     Ok(Some(AccountInfo {
         address: account.address,
         kind: match account.kind {

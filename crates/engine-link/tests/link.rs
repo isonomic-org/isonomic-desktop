@@ -223,74 +223,117 @@ async fn an_engine_older_than_its_own_window_is_not_started_and_stopped_for_ever
     assert_eq!(launches.load(Ordering::SeqCst), 1);
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn an_older_engine_that_never_answers_is_said() {
-    let engine = TestEngine::new();
-    engine.go_offline();
+/// An apps' socket that takes connections and answers none.
+fn silent() -> Connector {
     let kept = Arc::new(std::sync::Mutex::new(Vec::new()));
-    let silent: Connector = Arc::new(move || {
+    Arc::new(move || {
         let (ours, theirs) = tokio::io::duplex(1024);
         kept.lock().unwrap().push(theirs);
         Box::pin(async move { Ok(Box::new(ours) as _) })
-    });
+    })
+}
+
+/// `silent()`, there only once the launcher has run, or from the start.
+fn over_a_silent_one(
+    from_the_start: bool,
+    wait: Duration,
+) -> (EngineLink, Problems, Arc<AtomicU32>) {
+    let window = TestEngine::new();
+    window.go_offline();
+    let launches = Arc::new(AtomicU32::new(0));
+    let there = {
+        let (launches, silent) = (Arc::clone(&launches), silent());
+        Arc::new(move || {
+            if !from_the_start && launches.load(Ordering::SeqCst) == 0 {
+                return Box::pin(async { Err(std::io::ErrorKind::ConnectionRefused.into()) }) as _;
+            }
+            silent()
+        })
+    };
+    let launcher = {
+        let launches = Arc::clone(&launches);
+        move || {
+            launches.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+    };
     let problems = Problems::default();
-    let (_link, launches) = link_beside(&engine, silent, &problems);
-    let mut said = problems.watch();
-    // On the first attempt, which the client gives five seconds.
-    tokio::time::timeout(
-        Duration::from_millis(4500),
-        said.wait_for(|said| said.is_some()),
-    )
-    .await
-    .expect("nothing was said")
-    .unwrap();
-    assert_eq!(
-        problems.current().as_deref(),
-        Some(engine_link::older::STUCK)
+    let connector = launching_connector(
+        window.connector(),
+        Some(there),
+        Arc::new(launcher),
+        wait,
+        problems.clone(),
     );
-    assert_eq!(launches.load(Ordering::SeqCst), 0);
+    let link = EngineLink::with_connector(connector, fast()).unwrap();
+    (link, problems, launches)
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn an_engine_started_here_that_never_answers_is_said() {
+async fn an_engine_that_never_answers_is_said_whoever_started_it() {
+    let short = Duration::from_millis(20);
+    let runs = [
+        (over_a_silent_one(true, short), 0),
+        (over_a_silent_one(false, short), 1),
+    ];
+    for ((_link, problems, launches), started) in runs {
+        let mut said = problems.watch();
+        let said = said.wait_for(|said| said.is_some());
+        tokio::time::timeout(Duration::from_secs(12), said)
+            .await
+            .expect("nothing was said")
+            .unwrap();
+        let said = problems.current();
+        assert_eq!(said.as_deref(), Some(engine_link::older::SILENT));
+        // And no other is started beside it.
+        assert_eq!(launches.load(Ordering::SeqCst), started);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_engine_slow_to_start_is_waited_for() {
+    // Longer than an engine is asked, twice over, and nothing is said.
+    let (_link, problems, launches) = over_a_silent_one(false, Duration::from_secs(5));
+    tokio::time::sleep(Duration::from_secs(7)).await;
+    assert_eq!(problems.current(), None);
+    assert_eq!(launches.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_older_engine_found_once_the_window_was_answered_is_stopped() {
     let engine = TestEngine::new();
     engine.go_offline();
-    // Nothing is there until the first start.
-    let started = Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let kept = Arc::new(std::sync::Mutex::new(Vec::new()));
-    let silent: Connector = {
-        let started = Arc::clone(&started);
-        Arc::new(move || {
-            if !started.load(Ordering::SeqCst) {
-                return Box::pin(async { Err(std::io::ErrorKind::ConnectionRefused.into()) });
-            }
-            let (ours, theirs) = tokio::io::duplex(1024);
-            kept.lock().unwrap().push(theirs);
-            Box::pin(async move { Ok(Box::new(ours) as _) })
-        })
-    };
-    let launcher = move || {
-        started.store(true, Ordering::SeqCst);
-        Ok(())
+    let older = TestEngine::new();
+    older.go_offline();
+    let launcher = {
+        let engine = engine.clone();
+        move || {
+            engine.go_online();
+            Ok(())
+        }
     };
     let problems = Problems::default();
     let connector = launching_connector(
         engine.connector(),
-        Some(silent),
+        Some(older.connector()),
         Arc::new(launcher),
-        Duration::from_millis(20),
+        Duration::from_secs(3600),
         problems.clone(),
     );
-    let _link = EngineLink::with_connector(connector, fast()).unwrap();
-    let mut said = problems.watch();
-    tokio::time::timeout(Duration::from_secs(8), said.wait_for(|said| said.is_some()))
+    let link = EngineLink::with_connector(connector, fast()).unwrap();
+    connected(&link).await;
+    // The one started here goes, and an older copy's takes its place.
+    older.go_online();
+    engine.go_offline();
+    let stopped = async {
+        while !older.shutdown_requested() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(5), stopped)
         .await
-        .expect("nothing was said")
-        .unwrap();
-    assert_eq!(
-        problems.current().as_deref(),
-        Some(engine_link::older::STUCK)
-    );
+        .expect("it was not asked to stop");
+    assert_eq!(problems.current(), None);
 }
 
 /// An absolute path on this system: Windows wants a drive before the root.

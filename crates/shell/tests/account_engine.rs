@@ -129,6 +129,14 @@ fn an_engine_that_lists_no_computers_still_shows_the_account() {
     rig.engine.fail_next("account.devices", unknown.clone());
     let account = rig.wait(rig.accounts.get()).unwrap().expect("signed in");
     assert_eq!(account.computers, None);
+    // One that can't just now: still signed in, and the list says why.
+    let locked = WireError::new(ErrorCode::Internal, "The key store is locked.");
+    rig.engine.fail_next("account.devices", locked.clone());
+    let account = rig.wait(rig.accounts.get()).unwrap().expect("signed in");
+    assert_eq!(account.computers, None);
+    rig.engine.fail_next("account.devices", locked);
+    let listed = rig.wait(rig.accounts.devices());
+    assert!(listed.is_err_and(|why| why.contains("The key store is locked.")));
     rig.engine.fail_next("account.export", unknown);
     assert_eq!(rig.wait(rig.accounts.export()), Err(NOT_YET.to_owned()));
 }

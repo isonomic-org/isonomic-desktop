@@ -124,6 +124,10 @@ impl Launcher for AgentFirst {
     }
 }
 
+/// How long an engine may take connections and answer none before it is
+/// said, in waits before another start: a minute in the app.
+const STARTS_WITHIN: u32 = 6;
+
 /// Wrap a connector so that a failed attempt asks the launcher to start the
 /// engine, at most once per `relaunch_after`. The attempt itself still
 /// fails; the client's own reconnect loop picks the engine up once it
@@ -137,6 +141,8 @@ pub fn launching_connector(
     problems: Problems,
 ) -> Connector {
     let last_launch: Arc<Mutex<Option<Instant>>> = Arc::new(Mutex::new(None));
+    // Since when something on the apps' socket answers nobody.
+    let silent: Arc<Mutex<Option<Instant>>> = Arc::new(Mutex::new(None));
     // Whether an engine started here has yet to answer the window.
     let started = Arc::new(AtomicBool::new(false));
     Arc::new(move || {
@@ -144,12 +150,14 @@ pub fn launching_connector(
         let launcher = Arc::clone(&launcher);
         let last_launch = Arc::clone(&last_launch);
         let started = Arc::clone(&started);
+        let silent = Arc::clone(&silent);
         let problems = problems.clone();
         let apps = apps.clone();
         Box::pin(async move {
             let result = attempt.await;
             if result.is_ok() {
                 started.store(false, Ordering::SeqCst);
+                *silent.lock().expect("silent lock") = None;
                 problems.clear();
             } else {
                 // One started from here is not stopped: a copy with an
@@ -160,8 +168,20 @@ pub fn launching_connector(
                     Some(apps) => older::stop(apps).await,
                     None => Older::Absent,
                 };
+                if older != Older::Silent {
+                    *silent.lock().expect("silent lock") = None;
+                }
                 match older {
                     Older::Absent => {}
+                    Older::Silent => {
+                        // A first start takes a while to answer.
+                        let mut silent = silent.lock().expect("silent lock");
+                        let since = *silent.get_or_insert_with(Instant::now);
+                        if since.elapsed() >= relaunch_after * STARTS_WITHIN {
+                            problems.report(older::SILENT.to_owned());
+                        }
+                        return result;
+                    }
                     Older::Stopping => return result,
                     Older::Running => {
                         problems.report(older::MISMATCHED.to_owned());

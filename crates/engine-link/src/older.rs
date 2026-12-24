@@ -22,6 +22,10 @@ const ANSWERS_WITHIN: Duration = Duration::from_secs(3);
 pub const STUCK: &str =
     "An older version of Isonomic\u{2019}s engine is still running. Restart your computer to finish updating.";
 
+/// Said when an engine takes connections and has answered none for a while.
+pub const SILENT: &str =
+    "Isonomic\u{2019}s engine is running and doesn\u{2019}t answer. If this stays, restart your computer.";
+
 /// Said when the engine this window itself started is an older one: stopping
 /// it would only start it again.
 pub const MISMATCHED: &str =
@@ -36,8 +40,11 @@ pub enum Older {
     Running,
     /// An older engine, now stopping.
     Stopping,
-    /// Something answers there and can't be asked to stop.
+    /// An older engine that won't stop.
     Stuck,
+    /// Something takes connections there and answers none: an engine that
+    /// is still starting does, and so does one that hangs.
+    Silent,
 }
 
 /// What answers on `apps`, asked to do nothing. An engine of today tells
@@ -57,7 +64,7 @@ pub async fn look(apps: &Connector) -> Older {
         Ok(Err(ClientError::Engine(_))) => Older::Absent,
         // It went, or it says nothing.
         _ if apps().await.is_err() => Older::Absent,
-        _ => Older::Stuck,
+        _ => Older::Silent,
     }
 }
 
@@ -84,6 +91,7 @@ pub async fn stop(apps: &Connector) -> Older {
         }
         // It went as it was asked, before it answered.
         _ if apps().await.is_err() => Older::Stopping,
-        _ => Older::Stuck,
+        Ok(Err(_)) => Older::Stuck,
+        Err(_) => Older::Silent,
     }
 }
