@@ -89,7 +89,7 @@ A target is an id, or a map of `role`, `name`, `text` and `within`. `text` is wh
 | `tab_through`, `scroll_through` | goes through all of a page |
 | `scroll_through: {in, expect}` | the same, with the checks made at every stop; every control has to come into view |
 
-A link row does not say when it has the focus. `tab_through` asks for a stop that says nothing for each, and `link_rows.rs` presses Enter on About's to see them open.
+A link row does not say when it has the focus. `tab_through` only counts that as many stops say nothing as there are such rows, and other controls' stops can make up the number. `link_rows.rs` is what shows About's five are Tab stops: it presses Enter on each.
 
 ## A story that does not hold
 
