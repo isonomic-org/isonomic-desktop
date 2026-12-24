@@ -219,11 +219,4 @@ fn a_deep_link_opens_its_app_and_reaches_it_once_built(cx: &mut TestAppContext) 
         })
         .unwrap();
     assert!(!other);
-
-    // Search reaches loaded apps, and each hit names its app.
-    wait_until(cx, &hello, |hello| *hello.phase() == Phase::Done);
-    let hits = shell.update(cx, |shell, cx| shell.search("chat", cx));
-    assert_eq!(hits.len(), 1);
-    assert_eq!(hits[0].0.as_ref(), HELLO);
-    assert_eq!(hits[0].1.link, "isonomic://hello/models/chat-small");
 }

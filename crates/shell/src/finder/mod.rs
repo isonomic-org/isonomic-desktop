@@ -9,7 +9,7 @@
 //! says what fits a text and in which order ([`rows`]); it is drawn with
 //! Isonomic UI's command list ([`view`]) in a dialog, so the library puts
 //! it above everything and gives the focus back; and [`open`] goes where a
-//! row says. What apps hold is not in it yet: Home's field asks them.
+//! row says. What apps hold is not in it yet.
 
 mod memory;
 mod open;
@@ -18,6 +18,7 @@ mod sources;
 mod view;
 
 use ui::component::dialog::DialogEntrance;
+use ui::component::key_hint::KeyHint;
 use ui::component::WindowExt as _;
 use ui::{
     tokens, Action, AppContext as _, Context, Entity, Keystroke, ParentElement as _, Styled as _,
@@ -38,6 +39,14 @@ pub const DIALOG: &str = "finder";
 pub const KEY: &str = "cmd-k";
 #[cfg(not(target_os = "macos"))]
 pub const KEY: &str = "ctrl-k";
+
+/// What the box can find, said in its empty field and on Home's.
+pub(crate) const PLACEHOLDER: &str = "Search apps, settings and commands";
+
+/// The key that opens the box, drawn as a key.
+pub(crate) fn key_hint() -> Option<KeyHint> {
+    Keystroke::parse(KEY).ok().map(KeyHint::new)
+}
 
 /// Something the window can do from anywhere.
 pub struct Command {
@@ -165,10 +174,16 @@ impl Shell {
             && focus.contains_focused(window, cx)
     }
 
+    /// Whether the search box may open: not during first run or a model
+    /// install.
+    pub(crate) fn can_search(&self) -> bool {
+        self.first_run.is_none() && self.install.is_none()
+    }
+
     /// Open the search box, empty. Not during first run or a model install,
     /// nor over a dialog: those are answered first.
     pub fn open_finder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.first_run.is_some() || self.install.is_some() || window.has_active_dialog(cx) {
+        if !self.can_search() || window.has_active_dialog(cx) {
             return;
         }
         let items = sources::all(self);

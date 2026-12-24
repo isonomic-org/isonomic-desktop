@@ -526,6 +526,21 @@ fn the_tab_behind_settings_counts_as_opened_again(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
+fn closing_a_tab_does_not_count_its_neighbour_as_opened(cx: &mut TestAppContext) {
+    let h = open_with(cx, &Arc::new(Kept::default()));
+    for click in [
+        "rail-com.isonomic.docs",
+        "rail-com.isonomic.voice",
+        "tab-close-com.isonomic.voice",
+    ] {
+        h.click(cx, click);
+    }
+    h.click(cx, "rail-home");
+    h.find(cx);
+    assert_eq!(h.under(cx, "Recent"), ["Voice", "Docs"]);
+}
+
+#[ui::test]
 fn what_is_not_there_any_more_is_not_shown(cx: &mut TestAppContext) {
     let kept = Arc::new(Kept::default());
     kept.save(&serde_json::json!({
