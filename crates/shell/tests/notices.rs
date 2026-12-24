@@ -118,8 +118,6 @@ fn open(cx: &mut TestAppContext) -> Harness {
     });
     let (window, shell) = cx.update(|cx| {
         ui::init(cx);
-        // The test platform shows nothing for a program with no name.
-        cx.set_app_identity("com.example.window", "Isonomic");
         ui::open_window(WindowOptions::default(), cx, |window, cx| {
             cx.new(|cx| {
                 let mut shell = Shell::new(live.clone(), source.clone(), cx);
@@ -237,9 +235,12 @@ fn a_stopped_service_is_told_once_only_while_the_person_is_elsewhere(cx: &mut Te
     h.service(cx, ServiceState::Healthy);
     h.look_away(cx);
     h.service(cx, ServiceState::Degraded);
+    h.service(cx, ServiceState::Starting);
     h.service(cx, ServiceState::Degraded);
     assert_eq!(told(cx), [own("The database stopped working.")]);
 
+    h.service(cx, ServiceState::Starting);
+    assert_eq!(cx.delivered_system_notifications().len(), 1);
     h.service(cx, ServiceState::Healthy);
     assert_eq!(cx.delivered_system_notifications(), [], "taken back");
 
@@ -276,17 +277,24 @@ fn a_notice_says_only_whose_it_is_until_content_is_allowed(cx: &mut TestAppConte
 
 #[ui::test]
 fn a_download_is_told_when_it_ends_but_not_when_it_is_cancelled(cx: &mut TestAppContext) {
-    for (outcome, says) in [
-        (DownloadOutcome::Installed, Some("small is ready to use.")),
+    for (on, outcome, says) in [
+        (false, DownloadOutcome::Installed, None),
         (
+            true,
+            DownloadOutcome::Installed,
+            Some("small is ready to use."),
+        ),
+        (
+            true,
             DownloadOutcome::Failed,
             Some("small could not be downloaded."),
         ),
-        (DownloadOutcome::Cancelled, None),
+        (true, DownloadOutcome::Cancelled, None),
     ] {
         let before = told(cx).len();
         let h = open(cx);
         h.switch(cx, "notify.show_content", true);
+        h.switch(cx, "notify.downloads", on);
         cx.update_window(h.window, |_, window, cx| {
             h.shell.update(cx, |shell, cx| {
                 shell.show_settings(window, cx);
@@ -332,22 +340,20 @@ fn an_app_that_waits_is_told_when_more_waits_and_opens_when_pressed(cx: &mut Tes
     h.look_away(cx);
     ask(cx, Attention::Count(1));
     ask(cx, Attention::Count(3));
+    assert_eq!(cx.delivered_system_notifications().len(), 1);
     ask(cx, Attention::Count(2));
+    assert_eq!(cx.delivered_system_notifications(), [], "out of date");
     let notes = |says: &str| ("Notes".to_string(), says.to_string());
     let so_far = [
         notes("1 thing is waiting for you."),
         notes("3 things are waiting for you."),
     ];
     assert_eq!(told(cx), so_far);
-    ask(cx, Attention::None);
-    assert_eq!(cx.delivered_system_notifications(), []);
+    ask(cx, Attention::Count(0));
 
-    // Its own switch, and the one for what waits for a yes.
     h.switch(cx, "notify.app.com.example.notes", false);
     ask(cx, Attention::Dot);
     h.switch(cx, "notify.app.com.example.notes", true);
-    h.switch(cx, "notify.approvals", false);
-    ask(cx, Attention::Count(1));
     assert_eq!(told(cx), so_far);
     ask(cx, Attention::None);
     ask(cx, Attention::Dot);

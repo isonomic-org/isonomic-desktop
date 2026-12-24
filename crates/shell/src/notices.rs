@@ -11,13 +11,13 @@
 //! at the first one; a refusal is the system's to keep, and is not read
 //! back.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use isonomic_app::Attention;
 use isonomic_client::Live;
 use isonomic_proto::ServiceState;
 use tokio::sync::watch;
-use ui::{AnyWindowHandle, Context, Entity, SharedString, SystemNotification, Window};
+use ui::{Context, Entity, SharedString, SystemNotification, Window};
 
 use crate::apps::AppTab;
 use crate::problems::service_name;
@@ -31,8 +31,8 @@ pub const NO_CONTENT: &str = "Something needs a look.";
 
 /// Something to tell the person.
 struct Notice {
-    /// The switches it obeys on the Notifications page, all of them.
-    switches: Vec<String>,
+    /// The switch it obeys on the Notifications page.
+    switch: String,
     /// What pressing it opens, and what a newer notice replaces.
     tag: String,
     /// Which app it is from.
@@ -43,14 +43,16 @@ struct Notice {
 /// The window's hold on notices.
 #[derive(Default)]
 pub struct Slot {
-    /// The window they are about, once it sends any.
-    window: Option<AnyWindowHandle>,
+    /// Whether the window sends any.
+    on: bool,
     /// What each app last asked for.
     asked: HashMap<String, Attention>,
 }
 
 /// The window's own name on its notices.
 const WINDOW: &str = "Isonomic";
+/// What the systems that ask for one know the window by.
+const IDENTITY: &str = "com.isonomic.desktop";
 /// Tags of the window's own notices; an app's is `app:<id>`.
 const MODEL: &str = "model:";
 const SERVICE: &str = "service:";
@@ -68,7 +70,8 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         let (shell, handle) = (cx.weak_entity(), window.window_handle());
-        self.notices.window = Some(handle);
+        self.notices.on = true;
+        cx.set_app_identity(IDENTITY, WINDOW);
         cx.on_system_notification_response(move |pressed, cx| {
             let shell = shell.clone();
             cx.activate(true);
@@ -83,30 +86,29 @@ impl Shell {
     /// Say each service that stops, once, and take it back when it runs.
     fn follow_services(&mut self, mut live: watch::Receiver<Live>, cx: &mut Context<Self>) {
         cx.spawn(async move |shell, cx| {
-            let mut was: HashMap<String, ServiceState> = HashMap::new();
+            let mut stopped = HashSet::new();
             while live.changed().await.is_ok() {
                 let system = live.borrow_and_update().system.clone();
                 let Some(system) = system else { continue };
                 for service in system.services {
-                    let before = was.insert(service.name.clone(), service.state);
-                    if before == Some(service.state) {
-                        continue;
-                    }
-                    let told = shell.update(cx, |shell, cx| match service.state {
-                        ServiceState::Degraded => shell.tell(
-                            Notice {
-                                switches: vec![page::ENGINE.into()],
-                                tag: format!("{SERVICE}{}", service.name),
+                    let tag = format!("{SERVICE}{}", service.name);
+                    // One on its way back up has not recovered until it
+                    // runs.
+                    let told = match service.state {
+                        ServiceState::Degraded if stopped.insert(service.name.clone()) => {
+                            let notice = Notice {
+                                switch: page::ENGINE.into(),
+                                tag,
                                 from: WINDOW.into(),
                                 says: format!("{} stopped working.", service_name(&service.name)),
-                            },
-                            cx,
-                        ),
-                        ServiceState::Healthy if before == Some(ServiceState::Degraded) => {
-                            cx.dismiss_system_notification(&format!("{SERVICE}{}", service.name));
+                            };
+                            shell.update(cx, |shell, cx| shell.tell(notice, cx))
                         }
-                        _ => {}
-                    });
+                        ServiceState::Healthy if stopped.remove(&service.name) => {
+                            shell.update(cx, |_, cx| cx.dismiss_system_notification(&tag))
+                        }
+                        _ => continue,
+                    };
                     if told.is_err() {
                         return;
                     }
@@ -123,7 +125,7 @@ impl Shell {
             true => format!("{} could not be downloaded.", ended.name),
         };
         let notice = Notice {
-            switches: vec![page::DOWNLOADS.into()],
+            switch: page::DOWNLOADS.into(),
             tag: format!("{MODEL}{}", ended.model),
             from: WINDOW.into(),
             says,
@@ -134,7 +136,7 @@ impl Shell {
     /// The update `version` can be installed.
     pub(crate) fn tell_update_ready(&mut self, version: &str, cx: &mut Context<Self>) {
         let notice = Notice {
-            switches: vec![page::UPDATES.into()],
+            switch: page::UPDATES.into(),
             tag: UPDATE.into(),
             from: WINDOW.into(),
             says: format!("Isonomic {version} is ready to install."),
@@ -146,7 +148,10 @@ impl Shell {
     /// said only when it asks for more.
     pub(crate) fn attention_changed(&mut self, tab: &Entity<AppTab>, cx: &mut Context<Self>) {
         let app = tab.read(cx);
-        let now = app.attention();
+        let now = match app.attention() {
+            Attention::Count(0) => Attention::None,
+            now => now,
+        };
         let manifest = app.registration().manifest();
         let (id, name) = (manifest.id.clone(), manifest.name.clone());
         let before = self.notices.asked.insert(id.clone(), now);
@@ -156,21 +161,17 @@ impl Shell {
         }
         let tag = format!("{APP}{id}");
         let says = match (before, now) {
-            (_, Attention::None) => return cx.dismiss_system_notification(&tag),
             (Attention::None, Attention::Dot) => "Something is new.".to_string(),
-            (Attention::Count(had), Attention::Count(has)) if has <= had => return,
-            (_, Attention::Count(0)) => return,
+            // Less than before: what the last notice said is out of date.
+            (_, Attention::None | Attention::Dot) => return cx.dismiss_system_notification(&tag),
+            (Attention::Count(had), Attention::Count(has)) if has < had => {
+                return cx.dismiss_system_notification(&tag)
+            }
             (_, Attention::Count(1)) => "1 thing is waiting for you.".to_string(),
             (_, Attention::Count(n)) => format!("{n} things are waiting for you."),
-            _ => return,
         };
-        // A count is of what waits for the person's answer.
-        let mut switches = vec![app_field(&id)];
-        if matches!(now, Attention::Count(_)) {
-            switches.push(page::APPROVALS.into());
-        }
         let notice = Notice {
-            switches,
+            switch: app_field(&id),
             tag,
             from: name.into(),
             says,
@@ -178,19 +179,17 @@ impl Shell {
         self.tell(notice, cx);
     }
 
-    /// Hand `notice` to the system, unless the window is in front, its
+    /// Hand `notice` to the system, unless the person is in Isonomic, its
     /// switch is off, or the switches have not been read yet.
     fn tell(&mut self, notice: Notice, cx: &mut Context<Self>) {
-        let Some(window) = self.notices.window else {
-            return;
-        };
-        if in_front(window, cx) {
+        // Any of the app's own windows counts as looking at it.
+        if !self.notices.on || cx.active_window().is_some() {
             return;
         }
         let Some(model) = self.settings_model().map(|model| model.read(cx)) else {
             return;
         };
-        if !model.loaded() || !notice.switches.iter().all(|kind| model.flag(kind, true)) {
+        if !model.loaded() || !model.flag(&notice.switch, true) {
             return;
         }
         let body = match model.flag(page::SHOW_CONTENT, false) {
@@ -217,9 +216,4 @@ impl Shell {
             self.show_settings_page("about", window, cx);
         }
     }
-}
-
-/// Whether the person is looking at the window.
-fn in_front(window: AnyWindowHandle, cx: &ui::App) -> bool {
-    cx.active_window() == Some(window)
 }

@@ -34,8 +34,8 @@ pub fn app_field(id: &str) -> String {
 }
 
 /// Said at the top of the page while some of its switches wait.
-pub const NOT_SENT_YET: &str = "Isonomic notifies you while you are in another app. Backups, \
-account changes, the sound and the badge come later. Your choices are saved.";
+pub const NOT_SENT_YET: &str = "Isonomic notifies you while you are in another app. Approvals, \
+backups, account changes, the sound and the badge come later. Your choices are saved.";
 
 /// The control first on the page, for tests.
 pub const FIRST: &str = "not-sent-yet";
@@ -59,7 +59,7 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
             ),
             on(
                 "Downloads finished or failed",
-                "Models and updates.",
+                "Models you download in Settings.",
                 DOWNLOADS,
             ),
             on(
