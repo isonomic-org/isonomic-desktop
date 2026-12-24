@@ -370,3 +370,55 @@ stories:
   - act: {click: onboarding-local}
   - play_out: null
   - expect: {present: onboarding-created}
+- id: sign-in.only-here
+  title: Where "Only this device" is on, an email asks first, and keeping it on goes back with nothing sent
+  covers: {onboarding-only-here: [open], onboarding-only-here-keep: [rest, pressed], onboarding-only-here-off: [rest]}
+  given: {account: {only_this_device: true}}
+  steps:
+  - open: first-use/sign-in
+  - act: {click: onboarding-email}
+  - expect:
+      present: [onboarding-only-here, {text: “Only this device” is on}]
+      absent: [onboarding-email-address, onboarding-wallet, onboarding-email]
+      all_named: onboarding-only-here
+      no_overlap: onboarding-only-here
+      inside_the_window: onboarding-only-here
+      no_cut_text: onboarding-only-here
+      contrast: onboarding-only-here
+  - act: {click: onboarding-only-here-keep}
+  - expect: {absent: onboarding-only-here, enabled: [onboarding-wallet, onboarding-email, onboarding-local]}
+  backend:
+  - call: {name: account.leave_only_this_device, times: 0}
+  - call: {name: account.email_begin, times: 0}
+- id: sign-in.only-here.off
+  title: Turning "Only this device" off goes on to the wallet that was chosen
+  covers: {onboarding-only-here-off: [pressed]}
+  given: {account: {only_this_device: true}}
+  steps:
+  - open: first-use/sign-in
+  - act: {click: onboarding-wallet}
+  - expect: {present: onboarding-only-here}
+  - act: {click: onboarding-only-here-off}
+  - play_out: null
+  - expect: {absent: onboarding-only-here, present: [onboarding-created, {text: test-wallet-0001}]}
+  backend:
+  - call: {name: account.leave_only_this_device, times: 1}
+  - call: {name: account.web_sign_in_begin, with: {with: wallet}, times: 1}
+- id: sign-in.only-here.refused
+  title: When "Only this device" cannot be turned off the reason is said, nothing is sent, and staying local still works
+  covers: {onboarding-only-here: [refused]}
+  given: {account: {only_this_device: true}}
+  tags: [break-it]
+  steps:
+  - open: first-use/sign-in
+  - fake: {fail: account.leave_only_this_device, with: The setting could not be changed.}
+  - act: {click: onboarding-email}
+  - act: {click: onboarding-only-here-off}
+  - wait: {until: idle}
+  - expect: {present: [onboarding-only-here, {text: The setting could not be changed.}], absent: onboarding-email-address}
+  - act: {click: onboarding-only-here-keep}
+  - act: {click: onboarding-local}
+  - play_out: null
+  - expect: {present: [onboarding-created, {text: Your Isonomic ID}]}
+  backend:
+  - call: {name: account.email_begin, times: 0}
