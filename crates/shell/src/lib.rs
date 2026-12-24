@@ -452,6 +452,8 @@ impl Shell {
         if index == self.selected {
             return;
         }
+        let ids = [&self.tabs[self.selected].id, &self.tabs[index].id];
+        self.finder.tab_changes(ids[0], ids[1]);
         self.selected = index;
         if let Some(tell) = &self.on_tab {
             tell(&self.tabs[index].id);

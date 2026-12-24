@@ -9,11 +9,13 @@
 //! says what fits a text and in which order ([`rows`]); it is drawn with
 //! Isonomic UI's command list ([`view`]) in a dialog, so the library puts
 //! it above everything and gives the focus back; and [`open`] goes where a
-//! row says. What apps hold is not in it yet.
+//! row says. The apps' sessions are found by title ([`sessions`]); what else
+//! apps hold is not in it yet.
 
 mod memory;
 mod open;
 mod rows;
+mod sessions;
 mod sources;
 mod view;
 
@@ -27,6 +29,7 @@ use ui::{
 
 use crate::Shell;
 pub use memory::{SearchStore, SettingsSearch, SEARCH_KEY};
+pub use sessions::SessionLink;
 pub(crate) use sources::{app_key, on_screen};
 use view::Event;
 pub use view::Finder;
@@ -41,7 +44,7 @@ pub const KEY: &str = "cmd-k";
 pub const KEY: &str = "ctrl-k";
 
 /// What the box can find, said in its empty field and on Home's.
-pub(crate) const PLACEHOLDER: &str = "Search apps, settings and commands";
+pub(crate) const PLACEHOLDER: &str = "Search apps, chats, settings and commands";
 
 /// The key that opens the box, drawn as a key.
 pub(crate) fn key_hint() -> Option<KeyHint> {
@@ -109,7 +112,17 @@ impl BoxKey {
 pub(crate) struct Slot {
     commands: Vec<Command>,
     memory: memory::Memory,
+    sessions: sessions::Sessions,
     open: Option<(Entity<Finder>, Subscription)>,
+}
+
+impl Slot {
+    /// Another tab takes the place of the one on screen.
+    pub(crate) fn tab_changes(&mut self, from: &str, to: &str) {
+        self.sessions.drop_app(from);
+        self.sessions.drop_app(to);
+        self.sessions.shown = None;
+    }
 }
 
 impl Shell {
@@ -190,7 +203,13 @@ impl Shell {
         // However it came on screen: a page of Settings can be opened there.
         let here = on_screen(self, cx);
         self.note_opened(here.clone(), cx);
-        let recent = self.finder.memory.recent();
+        // It was opened after its app.
+        if let Some(shown) = self.finder.sessions.shown.clone() {
+            self.note_opened(shown, cx);
+        }
+        let mut recent = self.finder.memory.recent();
+        // It is on screen, as far as the window knows.
+        recent.retain(|key| self.finder.sessions.shown.as_ref() != Some(key));
         let habits = self.finder.memory.habits.clone();
         let finder = cx.new(|cx| Finder::new(items, here, recent, habits, window, cx));
         let events = cx.subscribe_in(&finder, window, |shell, _, event, window, cx| match event {
@@ -212,5 +231,6 @@ impl Shell {
         // The dialog takes the focus itself.
         finder.update(cx, |finder, cx| finder.focus_field(window, cx));
         self.finder.open = Some((finder, events));
+        self.ask_sessions(window, cx);
     }
 }

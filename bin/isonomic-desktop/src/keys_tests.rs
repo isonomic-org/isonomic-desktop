@@ -11,7 +11,7 @@ use std::sync::Arc;
 use futures::future::BoxFuture;
 use futures::stream::BoxStream;
 use isonomic_app::{MemorySettings, Registration};
-use isonomic_chat::ChatShell;
+use isonomic_chat::{ChatShell, Route};
 use isonomic_client::Live;
 use isonomic_testkit::TestEngine;
 use shell::apps::{lineup, AppHost, AppState, LINEUP};
@@ -29,8 +29,8 @@ use ui::{
 };
 
 use crate::commands::{
-    bind_keys, commands, on_shell_keys, CLOSE_TAB_KEY, NEXT_TAB_KEY, PREVIOUS_TAB_KEY, QUIT_KEY,
-    SETTINGS_KEY,
+    bind_keys, commands, offer, on_shell_keys, session_link, CLOSE_TAB_KEY, NEXT_TAB_KEY,
+    PREVIOUS_TAB_KEY, QUIT_KEY, SETTINGS_KEY,
 };
 use crate::window_settings::{ask_to_quit, closed};
 use crate::Quit;
@@ -67,8 +67,8 @@ impl ModelSource for Idle {
 struct Keys {
     window: AnyWindowHandle,
     shell: Entity<Shell>,
-    _engine: TestEngine,
-    _runtime: tokio::runtime::Runtime,
+    engine: TestEngine,
+    runtime: tokio::runtime::Runtime,
 }
 
 impl Keys {
@@ -79,16 +79,16 @@ impl Keys {
 
     /// The same, with `apps` in place of their placeholders.
     fn with(apps: Vec<Registration>, cx: &mut TestAppContext) -> Self {
+        // The engine answers the search box on a thread of its own.
+        cx.executor().allow_parking();
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(1)
             .enable_all()
             .build()
             .unwrap();
         let engine = runtime.block_on(async { TestEngine::new() });
-        let host = AppHost::new(
-            engine.client_on(runtime.handle()),
-            Arc::new(MemorySettings::default()),
-        );
+        let client = engine.client_on(runtime.handle());
+        let host = AppHost::new(client.clone(), Arc::new(MemorySettings::default()));
         let (_, live) = watch::channel(Live::default());
         let (window, shell) = cx.update(|cx| {
             ui::init(cx);
@@ -97,7 +97,8 @@ impl Keys {
                     let mut shell = Shell::new(live, Arc::new(Idle), cx);
                     shell.mount_lineup(lineup(&LINEUP, apps), &host, cx);
                     shell.offer_settings(Arc::new(MemorySettings::default()), cx);
-                    shell.offer_commands(commands());
+                    shell.find_sessions(client.agents(), session_link);
+                    offer(&mut shell);
                     shell
                 })
             })
@@ -109,8 +110,8 @@ impl Keys {
         let keys = Self {
             window,
             shell,
-            _engine: engine,
-            _runtime: runtime,
+            engine,
+            runtime,
         };
         for id in ["agent", "docs"] {
             cx.update_window(window, |_, window, cx| {
@@ -362,6 +363,70 @@ fn the_window_takes_the_search_boxs_key_from_the_app_in_front(cx: &mut TestAppCo
     })
     .unwrap();
     keys.opens_over_chat(&chat, cx);
+}
+
+#[ui::test]
+fn a_chat_is_opened_by_its_title_and_a_new_one_by_its_command(cx: &mut TestAppContext) {
+    use isonomic_app::App as _;
+    let keys = Keys::with(vec![isonomic_app::register::<isonomic_chat::Chat>()], cx);
+    let made = keys.runtime.block_on(async {
+        let client = keys.engine.client_on(keys.runtime.handle());
+        let app = client.scoped(keys.engine.grant(&isonomic_chat::Chat::manifest()));
+        let made = app.agents().create("test").await.unwrap();
+        app.agents().rename(&made, "Launch plan").await.unwrap();
+        made
+    });
+    cx.executor().allow_parking();
+    keys.press(cx, KEY);
+    for key in "l a u n".split(' ') {
+        keys.press(cx, key);
+    }
+    let finder = keys.shell.read_with(cx, |shell, _| shell.finder().cloned());
+    let finder = finder.expect("the box is open");
+    until(cx, |cx| {
+        finder.read_with(cx, |finder, _| !finder.is_asking())
+    });
+    keys.press(cx, "enter");
+    // Chat was not built before.
+    let chat = keys.chat(cx);
+    let there = Route::Session(made.as_str().to_owned().into());
+    until(cx, |cx| {
+        let _ = keys.dialog(cx);
+        chat.read_with(cx, |chat, _| *chat.route() == there)
+    });
+    keys.press(cx, KEY);
+    for key in "n e w space c h a t enter".split(' ') {
+        keys.press(cx, key);
+    }
+    until(cx, |cx| {
+        let _ = keys.dialog(cx);
+        chat.read_with(cx, |chat, _| *chat.route() != there)
+    });
+    // The cursor is in its composer.
+    keys.press(cx, "h");
+    assert_eq!(chat.read_with(cx, |chat, cx| chat.draft(cx)), "h");
+}
+
+/// Run the window until `done`: the engine answers on a thread.
+fn until(cx: &mut TestAppContext, done: impl Fn(&mut TestAppContext) -> bool) {
+    for _ in 0..500 {
+        cx.run_until_parked();
+        if done(cx) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("it did not come");
+}
+
+#[ui::test]
+fn without_chat_there_is_no_new_chat(cx: &mut TestAppContext) {
+    let keys = Keys::new(cx);
+    keys.press(cx, KEY);
+    let finder = keys.shell.read_with(cx, |shell, _| shell.finder().cloned());
+    let listed = finder.unwrap().read_with(cx, |finder, _| finder.listed());
+    let mut titles = listed.iter().flat_map(|(_, titles)| titles);
+    assert!(titles.all(|title| title != "New chat"));
 }
 
 #[ui::test]
