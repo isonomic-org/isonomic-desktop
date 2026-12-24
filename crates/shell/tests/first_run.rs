@@ -216,6 +216,16 @@ fn below_the_floor_first_run_cannot_finish(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |shell, _| shell.first_run().is_some()));
 }
 
+/// A computer sold with 16 GB whose system keeps some back.
+#[ui::test]
+fn a_little_under_the_floor_is_the_floor(cx: &mut TestAppContext) {
+    let setup = Scripted::new(vec![Ok(MEMORY_FLOOR_BYTES - (400 << 20))]);
+    let (window, _) = open(cx, setup);
+    cx.run_until_parked();
+
+    assert!(shown(cx, window, "memory-enough"));
+}
+
 #[ui::test]
 fn a_failed_check_can_be_tried_again(cx: &mut TestAppContext) {
     let setup = Scripted::new(vec![Err("engine not reachable".into()), Ok(16 << 30)]);

@@ -25,6 +25,8 @@ use isonomic_proto::models::{DownloadOutcome, DownloadProgress, Recommendation};
 use isonomic_proto::HardwareProfile;
 use ui::{AppContext as _, Context, EventEmitter};
 
+use crate::workspace::{has_memory, whole_gb};
+
 /// V1 runs local models only, and needs this much memory in the machine.
 pub const MEMORY_FLOOR_BYTES: u64 = 16 << 30;
 
@@ -143,7 +145,7 @@ pub struct FirstRun {
 impl EventEmitter<Finished> for FirstRun {}
 
 fn gib(bytes: u64) -> String {
-    format!("{:.0} GB", bytes as f64 / (1u64 << 30) as f64)
+    format!("{} GB", whole_gb(bytes))
 }
 
 impl FirstRun {
@@ -305,7 +307,9 @@ impl FirstRun {
             let answer = asked.await;
             let _ = view.update(cx, |view, cx| {
                 view.memory = match answer {
-                    Ok(p) if p.total_memory_bytes >= MEMORY_FLOOR_BYTES => Memory::Enough(p),
+                    Ok(p) if has_memory(p.total_memory_bytes, MEMORY_FLOOR_BYTES) => {
+                        Memory::Enough(p)
+                    }
                     Ok(p) => Memory::TooLittle(p),
                     Err(error) => Memory::Failed(error),
                 };

@@ -14,7 +14,7 @@ use isonomic_proto::connections::{AddConnection, Connection};
 use isonomic_proto::models::{CatalogueEntry, DownloadProgress, ModelDetail, ModelState};
 use isonomic_proto::ErrorCode;
 
-use super::{Answer, Catalog, Memory, Model, Workspace};
+use super::{has_memory, Answer, Catalog, Memory, Model, Workspace};
 
 #[derive(Clone)]
 pub struct EngineWorkspace {
@@ -105,6 +105,9 @@ impl Workspace for EngineWorkspace {
                 Err(ClientError::Engine(wire)) if wire.code == ErrorCode::InsufficientMemory => {
                     wire.memory
                         .as_ref()
+                        .filter(|refusal| {
+                            !has_memory(refusal.available_bytes, refusal.required_bytes)
+                        })
                         .map_or(Memory::Enough, |refusal| Memory::Short {
                             has: refusal.available_bytes,
                             needs: refusal.required_bytes,
