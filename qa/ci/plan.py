@@ -27,7 +27,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # Folders that hold one package each.
 PACKAGE_DIRS = ["crates/ui", "crates/engine-link", "crates/shell", "crates/reports",
-                "crates/device3d", "crates/more-apps", "bin/isonomic-desktop", "xtask"]
+                "crates/device3d", "crates/more-apps", "crates/find", "bin/isonomic-desktop",
+                "xtask"]
 # Files every package builds against, and the QA set-up itself.
 SHARED = re.compile(
     r"^(Cargo\.toml|Cargo\.lock|SDK_REF|CHAT_REF|UI_REF|rust-toolchain(\.toml)?|assets/.*"
