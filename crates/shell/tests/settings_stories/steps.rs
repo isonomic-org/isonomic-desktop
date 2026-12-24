@@ -17,7 +17,7 @@ use crate::script::{known, Script, TOO_OLD};
 use crate::story::only;
 use crate::tree::{Node, Target, Tree, CONTROLS};
 use crate::world::World;
-use crate::{expect, looks};
+use crate::{break_it, expect, looks};
 
 /// How long a wait lasts unless it says otherwise.
 const LIMIT: Duration = Duration::from_secs(5);
@@ -44,6 +44,8 @@ pub const VERBS: &[&str] = &[
     "engine",
     "fake",
     "pick",
+    "double_every",
+    "paste",
     "pass",
     "play_out",
     "resize_through",
@@ -155,6 +157,8 @@ impl Run {
             "engine" => self.engine(with),
             "fake" => list(with).iter().try_for_each(|one| self.fake(one)),
             "pick" => self.pick(with),
+            "double_every" => break_it::double_every(self, with),
+            "paste" => break_it::paste(self, with),
             "pass" => {
                 let seconds = with.as_f64().ok_or("pass takes seconds")?;
                 self.world.pass(Duration::from_secs_f64(seconds));

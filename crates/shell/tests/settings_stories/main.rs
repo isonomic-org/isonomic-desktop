@@ -16,6 +16,7 @@
 extern crate ui as gpui;
 
 mod behind;
+mod break_it;
 mod engine;
 mod expect;
 mod first_use;

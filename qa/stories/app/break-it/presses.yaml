@@ -1,0 +1,26 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: break-it
+# Each story opens a window for every button. A page on its own is tried with
+# its name in `on`. The button that shows the Capsule folder is left out: the
+# windows these stories run in have no file browser to show it in.
+stories:
+- id: break-it.double.a
+  title: 'Pressed twice at once, no button on General, Appearance, Keyboard shortcuts, Notifications, Account and Devices asks for the same thing twice'
+  covers: {settings.window: [pressed-twice]}
+  tags: [break-it]
+  steps:
+  - double_every: {in: settings.window, on: [settings/general, settings/appearance, settings/keyboard-shortcuts, settings/notifications, settings/account, settings/devices]}
+- id: break-it.double.b
+  title: 'Pressed twice at once, no button on Models, Compute, Memory, Skills, Dictionary and Connectors asks for the same thing twice'
+  covers: {settings.window: [pressed-twice]}
+  tags: [break-it]
+  steps:
+  - double_every: {in: settings.window, on: [settings/models/installed, settings/models/available, settings/compute, settings/memory, settings/skills, settings/dictionary, settings/connectors, settings/connectors/catalog]}
+- id: break-it.double.c
+  title: 'Pressed twice at once, no button on Privacy, Storage, Backups, Apps, Engine, Advanced and About asks for the same thing twice'
+  covers: {settings.window: [pressed-twice]}
+  tags: [break-it]
+  steps:
+  - double_every: {in: settings.window, on: [settings/privacy, settings/storage, settings/backups, settings/apps, settings/engine, settings/advanced, settings/about], but: [settings.storage.capsule-folder.show]}

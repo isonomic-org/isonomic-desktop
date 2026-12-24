@@ -1,0 +1,92 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Ways a person, or their computer, can upset the window, and what tries each.
+# `stories` are ids; `*` stands for any words. `also` names another run that
+# tries it. `not_here` says what no story tries, and why. A test checks that
+# every row has one of the three and that its stories exist.
+
+B01:
+  what: Every button pressed twice at once
+  stories: [break-it.double.*, models.flow.download-double-press, connectors.flow.sign-in-double-press, connectors.flow.token-double-confirm]
+B02:
+  what: Many presses, one after another
+  stories: [break-it.rail.fifty, break-it.switch.fifty, home.engine.flapping]
+B03:
+  what: Enter and Escape in every dialog
+  stories: ['*dialog.gives-focus-back', account.*-dialog.result-escape, dictionary.flow.enter-saves, engine.flow.enter-on-restart]
+B04:
+  what: The keyboard alone
+  stories: ['*.x.keyboard-only', '*.x.sub-*.keyboard-only', first-use.*keyboard, sign-in.keyboard, home.rail.keyboard, chat.keyboard]
+B05:
+  what: Words that are composed before they are committed
+  not_here: A window with no screen has no input method. It is tried by hand.
+B06:
+  what: Right-to-left letters, pictures, characters of no width and words with no end
+  stories: [break-it.words.*, sign-in.email.words, search.long, 'chat.long@*']
+B07:
+  what: Far more text pasted than anyone writes
+  stories: [break-it.paste.*]
+B08:
+  what: Odd files and folders
+  stories: [dictionary.import@unreadable, 'privacy.app.folders@unreachable', first-use.recover.not-a-kit]
+  not_here: A folder dragged onto the window, a loop of links and a folder of 5 GB are not tried.
+B09:
+  what: The window resized with something under way
+  stories: [break-it.sizes.download*, sizes.sweep.dialog]
+  not_here: An open menu is not tried.
+B10:
+  what: The size of the text changed half way
+  stories: [break-it.sizes.code]
+B11:
+  what: The computer sleeps and wakes
+  not_here: A free test computer cannot be put to sleep and woken.
+B12:
+  what: No network, or one that comes and goes
+  stories: [sign-in.email.offline, sign-in.email.silent, models.flow.offline-network, connectors.flow.offline-network, updates.problem]
+B13:
+  what: The engine gone, slow or silent
+  stories: ['*.x.engine-offline', home.engine.*, break-it.engine.slow]
+B14:
+  what: A model that is damaged, or removed while in use
+  stories: [models.flow.delete-while-in-use-refused, compute.picked-model-goes]
+  not_here: A damaged file needs a real engine with a real model.
+B15:
+  what: A full disk
+  stories: [chat.no-model.no-room]
+  not_here: A disk that fills up under a real engine is not tried.
+B16:
+  what: A folder, a key store or a notification the system refuses
+  stories: ['general.start-at-login@system-refused', 'dictionary.import@unreadable']
+  not_here: A locked key store and a refused notification ask for the system's own prompt.
+B17:
+  what: The same thing changed in two places at once
+  not_here: Only one window can change a setting, and the engine keeps none of them.
+B19:
+  what: The look changed under an open dialog
+  stories: [break-it.look.dialog]
+B20:
+  what: Closed by force in the middle of something
+  not_here: The stories close the window, never the program. Needs the running app.
+B21:
+  what: Started and quit again and again
+  also: The weekly stress run.
+B22:
+  what: Settings that are damaged, old or cannot be written
+  stories: [break-it.store.damaged]
+  not_here: An older Capsule and one that is read-only need a real engine.
+B23:
+  what: The clock set back, or another time zone
+  not_here: The stories cannot move the system's clock.
+B24:
+  what: A second copy started
+  not_here: Needs the running app.
+B26:
+  what: Tokens and recovery words kept out of sight
+  stories: [connectors.flow.secret-never-shown, first-use.recover.words, sign-in.email.words]
+B27:
+  what: Trouble in signing in
+  stories: [sign-in.email.code-wrong, sign-in.email.code-expired, sign-in.email.offline, sign-in.wallet.refused, sign-in.wallet.service-down, sign-in.only-here*]
+B30:
+  what: Hours of use
+  also: The weekly stress run, for as long as it is told to.
