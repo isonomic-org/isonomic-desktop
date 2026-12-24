@@ -1,0 +1,173 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# What a person does on the first day, from the first window to finding
+# the chat again: once for each way through the sign-in step.
+page: v1
+fixture: first-day
+stories:
+- id: v1.wallet
+  title: Sign in with a wallet, install a model, ask, stop a reply, close the window, open it and find the chat
+  covers: {onboarding: [whole-flow], app-com.isonomic.chat: [reopened]}
+  steps:
+  - open: first-use/sign-in
+  - model: {missing: chat-small}
+  - act: {click: onboarding-wallet}
+  - play_out: null
+  - expect: {present: {text: test-wallet-0001}}
+  - expect: {present: onboarding-created}
+  - act: {click: onboarding-next}
+  - play_out: null
+  - expect: {present: onboarding-models}
+  - act: {click: onboarding-next}
+  - play_out: null
+  - expect: {present: onboarding-links}
+  - act: {click: onboarding-next}
+  - play_out: null
+  - expect: {present: onboarding-finish}
+  - act: {click: onboarding-next}
+  - play_out: null
+  - open: home
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: install-model}
+  - act: {click: install-model}
+  - wait: {until: present, target: install-download}
+  - act: {click: install-download}
+  - model: {says: Pack light and leave early.}
+  - model: {says: One day in Lisbon}
+  - wait: {until: present, target: composer}
+  - act: {click: {role: MultilineTextInput, name: Message}}
+  - type: Where should I go
+  - key: enter
+  - wait: {until: present, target: {role: TreeItem, name: One day in Lisbon}}
+  - expect: {present: {text: Pack light and leave early., within: turn-0}}
+  - model: {hangs: true}
+  - act: {click: {role: MultilineTextInput, name: Message}}
+  - type: And then
+  - key: enter
+  - wait: {until: present, target: {role: Button, name: Stop}}
+  - act: {click: {role: Button, name: Stop}}
+  - wait: {until: present, target: {text: You stopped this response}}
+  - restart: null
+  - open: home
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: {role: TreeItem, name: One day in Lisbon}}
+  - act: {click: {role: TreeItem, name: One day in Lisbon}}
+  - wait: {until: present, target: {text: Pack light and leave early., within: turn-0}}
+  - expect: {present: [{text: Where should I go}, {text: And then}]}
+  backend:
+  - call: {name: setup.accept_terms, times: 1}
+  - call: {name: setup.finish, times: 1}
+  - call: {name: account.web_sign_in_begin, with: {with: wallet}, times: 1}
+  - call: {name: setup.create_id, times: 0}
+- id: v1.email
+  title: Sign in with an email, install a model, ask, stop a reply, close the window, open it and find the chat
+  covers: {onboarding: [whole-flow], app-com.isonomic.chat: [reopened]}
+  steps:
+  - open: first-use/sign-in
+  - model: {missing: chat-small}
+  - act: {click: onboarding-email}
+  - type: person@example.com
+  - act: {click: onboarding-email-continue}
+  - expect: {present: onboarding-email-code}
+  - type: '123456'
+  - play_out: null
+  - expect: {present: onboarding-created}
+  - act: {click: onboarding-next}
+  - play_out: null
+  - expect: {present: onboarding-models}
+  - act: {click: onboarding-next}
+  - play_out: null
+  - expect: {present: onboarding-links}
+  - act: {click: onboarding-next}
+  - play_out: null
+  - expect: {present: onboarding-finish}
+  - act: {click: onboarding-next}
+  - play_out: null
+  - open: home
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: install-model}
+  - act: {click: install-model}
+  - wait: {until: present, target: install-download}
+  - act: {click: install-download}
+  - model: {says: Pack light and leave early.}
+  - model: {says: One day in Lisbon}
+  - wait: {until: present, target: composer}
+  - act: {click: {role: MultilineTextInput, name: Message}}
+  - type: Where should I go
+  - key: enter
+  - wait: {until: present, target: {role: TreeItem, name: One day in Lisbon}}
+  - expect: {present: {text: Pack light and leave early., within: turn-0}}
+  - model: {hangs: true}
+  - act: {click: {role: MultilineTextInput, name: Message}}
+  - type: And then
+  - key: enter
+  - wait: {until: present, target: {role: Button, name: Stop}}
+  - act: {click: {role: Button, name: Stop}}
+  - wait: {until: present, target: {text: You stopped this response}}
+  - restart: null
+  - open: home
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: {role: TreeItem, name: One day in Lisbon}}
+  - act: {click: {role: TreeItem, name: One day in Lisbon}}
+  - wait: {until: present, target: {text: Pack light and leave early., within: turn-0}}
+  - expect: {present: [{text: Where should I go}, {text: And then}]}
+  backend:
+  - call: {name: setup.accept_terms, times: 1}
+  - call: {name: setup.finish, times: 1}
+  - call: {name: account.email_verify, with: {email: person@example.com, code: '123456'}, times: 1}
+  - call: {name: setup.create_id, times: 0}
+- id: v1.local
+  title: Stay on this computer only, install a model, ask, stop a reply, close the window, open it and find the chat
+  covers: {onboarding: [whole-flow], app-com.isonomic.chat: [reopened]}
+  steps:
+  - open: first-use/sign-in
+  - model: {missing: chat-small}
+  - act: {click: onboarding-local}
+  - play_out: null
+  - expect: {present: onboarding-created}
+  - act: {click: onboarding-next}
+  - play_out: null
+  - expect: {present: onboarding-models}
+  - act: {click: onboarding-next}
+  - play_out: null
+  - expect: {present: onboarding-links}
+  - act: {click: onboarding-next}
+  - play_out: null
+  - expect: {present: onboarding-finish}
+  - act: {click: onboarding-next}
+  - play_out: null
+  - open: home
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: install-model}
+  - act: {click: install-model}
+  - wait: {until: present, target: install-download}
+  - act: {click: install-download}
+  - model: {says: Pack light and leave early.}
+  - model: {says: One day in Lisbon}
+  - wait: {until: present, target: composer}
+  - act: {click: {role: MultilineTextInput, name: Message}}
+  - type: Where should I go
+  - key: enter
+  - wait: {until: present, target: {role: TreeItem, name: One day in Lisbon}}
+  - expect: {present: {text: Pack light and leave early., within: turn-0}}
+  - model: {hangs: true}
+  - act: {click: {role: MultilineTextInput, name: Message}}
+  - type: And then
+  - key: enter
+  - wait: {until: present, target: {role: Button, name: Stop}}
+  - act: {click: {role: Button, name: Stop}}
+  - wait: {until: present, target: {text: You stopped this response}}
+  - restart: null
+  - open: home
+  - act: {click: rail-com.isonomic.chat}
+  - wait: {until: present, target: {role: TreeItem, name: One day in Lisbon}}
+  - act: {click: {role: TreeItem, name: One day in Lisbon}}
+  - wait: {until: present, target: {text: Pack light and leave early., within: turn-0}}
+  - expect: {present: [{text: Where should I go}, {text: And then}]}
+  backend:
+  - call: {name: setup.accept_terms, times: 1}
+  - call: {name: setup.finish, times: 1}
+  - call: {name: setup.create_id, times: 1}
+  - call: {name: account.web_sign_in_begin, times: 0}
+  - call: {name: account.email_begin, times: 0}
