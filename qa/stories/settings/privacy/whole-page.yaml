@@ -33,7 +33,6 @@ stories:
   title: 'Privacy & permissions: whole page in narrow'
   covers: {settings.privacy: [narrow]}
   tags: [visual]
-  known: {why: The choices for problem reports run past the side of a small window., fails: 'inside_the_window: 1: Tab Some("Never send")'}
   steps:
   - window: {size: [900, 700]}
   - open: settings/privacy

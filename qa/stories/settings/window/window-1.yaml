@@ -92,7 +92,6 @@ stories:
 - id: shared.models.default-chat.why
   title: The reason a row is off can be read in full on hover
   covers: {'{row}.why': [drawn]}
-  known: {why: The note is cut off after the first line of its reason., fails: 'present: {"text":"needs an update to the updater"} is not on show'}
   steps:
   - open: settings/about
   - expect: {present: settings.about.check-now.why}
@@ -111,10 +110,14 @@ stories:
 - id: shared.models.default-chat.why@focus
   title: 'Settings window: settings.models.default-chat.why in state "focus"'
   covers: {'{row}.why': [focus]}
-  known: {why: 'A row that is off cannot be reached with the keyboard, so its reason is only shown to a pointer.', fails: settings.about.check-now holds no control}
   steps:
   - open: settings/about
-  - act: {focus: settings.about.check-now}
+  - expect: {absent: {text: needs an update to the updater}}
+  - act: {focus: settings.about.versions.copy}
+  - key: tab
+  - key: tab
+  - key: tab
+  - expect: {present: {text: needs an update to the updater}}
 - id: shared.models.installed.error.retry
   title: 'Settings window, settings.models.installed.error.retry: press by pointer'
   covers: {'{call}.retry': [pressed]}
@@ -250,7 +253,6 @@ stories:
 - id: sidebar.search@finds-section
   title: 'Settings window: settings.sidebar.search in state "finds-section"'
   covers: {settings.sidebar.search: [finds-section]}
-  known: {why: The search does not find a section by its title., fails: 'present: {"role":"TreeItem","name":"Notifications"} is not on show'}
   steps:
   - open: settings/general
   - act: {click: {role: TextInput, name: Search...}}
@@ -286,7 +288,6 @@ stories:
 - id: settings.key-cmd-f
   title: Command-F puts the focus in the search field
   covers: {settings: [drawn]}
-  known: {why: Command-F does nothing in Settings., fails: 'focused: TextInput Some("Search...") at'}
   steps:
   - open: settings/general
   - act: {click: {role: TreeItem, name: Models}}
@@ -296,7 +297,6 @@ stories:
 - id: settings.key-cmd-f@focuses-search
   title: 'Settings window: settings#key:cmd-f in state "focuses-search"'
   covers: {settings: [focuses-search]}
-  known: {why: Command-F does nothing in Settings., fails: 'focused: TextInput Some("Search...") at'}
   steps:
   - open: settings/models
   - act: {click: {role: TreeItem, name: Models}}

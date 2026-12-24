@@ -221,6 +221,13 @@ impl Shell {
         }
     }
 
+    /// Tell Settings that a tab took its place.
+    pub(crate) fn settings_hidden(&mut self, cx: &mut Context<Self>) {
+        if let Some(view) = &self.settings.view {
+            view.update(cx, |view, _| view.hidden());
+        }
+    }
+
     /// Settings, while it is on show.
     pub fn settings(&self) -> Option<&Entity<Settings>> {
         self.settings.view.as_ref().filter(|_| self.settings.shown)

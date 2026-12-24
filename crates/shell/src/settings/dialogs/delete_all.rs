@@ -5,14 +5,17 @@
 //! typed before the button turns on. What will happen is listed first.
 //! The page says how it went.
 
+use ui::base::v_flex;
+use ui::component::dialog::DialogFooter;
 use ui::component::WindowExt as _;
 use ui::extra::typed_confirm_dialog::{ConfirmEvent, TypedConfirmDialog};
 use ui::{
-    div, App, AppContext as _, Entity, InteractiveElement as _, ParentElement as _, SharedString,
-    TestSupportExt as _, WeakEntity, Window,
+    App, AppContext as _, Entity, Focusable as _, InteractiveElement as _, ParentElement as _,
+    SharedString, Styled as _, TestSupportExt as _, WeakEntity, Window,
 };
 
 use super::super::{ids, Settings};
+use crate::dialog_keys::{pressable, DialogKeys, Enter};
 
 /// The word typed to confirm.
 pub const WORD: &str = "DELETE";
@@ -37,15 +40,13 @@ pub fn open(
     cx: &mut App,
 ) -> Entity<TypedConfirmDialog> {
     let typed = cx.new(|cx| {
-        let mut dialog = TypedConfirmDialog::new(
+        TypedConfirmDialog::new(
             "Delete all data on this computer",
             WORD,
             "Delete all data",
             window,
             cx,
-        );
-        dialog.set_consequences(SAYS.iter().map(|s| SharedString::from(*s)).collect(), cx);
-        dialog
+        )
     });
     let window_handle = window.window_handle();
     cx.subscribe(&typed, move |_, event: &ConfirmEvent, cx| {
@@ -61,10 +62,24 @@ pub fn open(
     .detach();
     let id = id();
     let shown = typed.clone();
-    window.open_dialog(cx, move |dialog, _, _| {
-        dialog
-            .centered()
-            .child(div().id(id.clone()).test_support().child(shown.clone()))
+    let keys = DialogKeys::new(cx);
+    let drawn = keys.clone();
+    window.open_dialog(cx, move |dialog, _, cx| {
+        let body = pressable(shown.clone(), cx);
+        drawn.dress(
+            dialog.centered(),
+            v_flex()
+                .id(id.clone())
+                .test_support()
+                .gap_3()
+                .child(super::what_happens(&SAYS))
+                .child(body),
+            DialogFooter::new(),
+            Enter::Stays,
+            cx,
+        )
     });
+    // The word comes first: nothing is deleted before it is typed.
+    keys.start(Some(&typed.focus_handle(cx)), window, cx);
     typed
 }

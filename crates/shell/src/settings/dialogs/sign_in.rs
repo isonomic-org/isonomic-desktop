@@ -20,7 +20,7 @@ use ui::component::Disableable as _;
 use ui::extra::typed_confirm_dialog::{ConfirmEvent, TypedConfirmDialog};
 use ui::extra::verification_code_field::{CodeEvent, VerificationCodeField};
 use ui::{
-    div, App, AppContext as _, Entity, InteractiveElement as _, IntoElement as _,
+    div, App, AppContext as _, Entity, FocusHandle, InteractiveElement as _, IntoElement as _,
     ParentElement as _, SharedString, Styled as _, TestSupportExt as _, WeakEntity, Window,
 };
 
@@ -28,17 +28,21 @@ use super::super::account_port::{EmailSignedIn, SignInWith, WalletStatus, NO_SIG
 use super::super::data::Loaded;
 use super::super::data_account::{well_formed, AccountData, ONE_AT_A_TIME};
 use super::super::{ids, only_here, Settings};
+use crate::dialog_keys::pressable;
+
 use super::account::{action, closing, leave, line, on, open, Shown, Which};
 
 /// What these dialogs keep between frames.
 pub struct Parts {
-    email: Entity<InputState>,
-    code: Entity<VerificationCodeField>,
-    typed: Option<Entity<TypedConfirmDialog>>,
+    pub(super) email: Entity<InputState>,
+    pub(super) code: Entity<VerificationCodeField>,
+    pub(super) typed: Option<Entity<TypedConfirmDialog>>,
+    /// Sign out starts on Cancel.
+    pub(super) cancel: FocusHandle,
     /// Close account also deletes this computer's data.
     delete: Arc<AtomicBool>,
     /// What came of the typed confirmation.
-    confirmed: Arc<Mutex<Option<Typed>>>,
+    pub(super) confirmed: Arc<Mutex<Option<Typed>>>,
     /// What the code field was last told, so it is told once.
     told: Arc<Mutex<(Option<String>, Option<u32>)>>,
 }
@@ -74,7 +78,7 @@ impl Parts {
                 "Close your account?",
                 "CLOSE",
                 "Close account",
-                CLOSE_SAYS.iter().map(|s| SharedString::from(*s)).collect(),
+                Vec::new(),
                 window,
                 cx,
             )),
@@ -115,6 +119,7 @@ impl Parts {
             email,
             code,
             typed,
+            cancel: cx.focus_handle(),
             delete,
             confirmed,
             told: Arc::default(),
@@ -168,8 +173,8 @@ pub fn body(
     match which {
         Which::Email => email(view, data, parts, cx),
         Which::Wallet => wallet(view, data),
-        Which::SignOut => sign_out(view, data, cx),
-        _ => typed(which, view, data, parts),
+        Which::SignOut => sign_out(view, data, parts, cx),
+        _ => typed(which, view, data, parts, cx),
     }
 }
 
@@ -364,7 +369,7 @@ fn wallet(view: &WeakEntity<Settings>, data: &AccountData) -> Shown {
     (title, line(ids::part(&id, name), said), footer)
 }
 
-fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, cx: &mut App) -> Shown {
+fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mut App) -> Shown {
     let id = Which::SignOut.id();
     let title: SharedString = "Sign out on this computer".into();
     let Some(flow) = &data.sign_out else {
@@ -408,7 +413,7 @@ fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, cx: &mut App) -> Sh
     if flow.blocked {
         body = body.child(line(ids::part(&id, "blocked"), ONE_AT_A_TIME));
     }
-    let footer = DialogFooter::new().child(closing_button(view, &id));
+    let footer = DialogFooter::new().child(closing_button(view, &id).track_focus(&parts.cancel));
     let footer = if guard {
         body = body.child(line(
             ids::part(&id, "kit-guard"),
@@ -431,7 +436,13 @@ fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, cx: &mut App) -> Sh
     (title, body.into_any_element(), footer)
 }
 
-fn typed(which: &Which, view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts) -> Shown {
+fn typed(
+    which: &Which,
+    view: &WeakEntity<Settings>,
+    data: &AccountData,
+    parts: &Parts,
+    cx: &mut App,
+) -> Shown {
     let id = which.id();
     let title: SharedString = match which {
         Which::Close => "Close account".into(),
@@ -475,12 +486,15 @@ fn typed(which: &Which, view: &WeakEntity<Settings>, data: &AccountData, parts: 
         None => {}
     }
     let mut body = v_flex().gap_3().w_full();
+    if *which == Which::Close {
+        body = body.child(super::what_happens(&CLOSE_SAYS));
+    }
     if let Some(typed) = &parts.typed {
         body = body.child(
             div()
                 .id(ids::part(&id, "typed"))
                 .test_support()
-                .child(typed.clone()),
+                .child(pressable(typed.clone(), cx)),
         );
     }
     if *which == Which::Close {
@@ -500,7 +514,7 @@ fn typed(which: &Which, view: &WeakEntity<Settings>, data: &AccountData, parts: 
 
 /// What came of a typed confirmation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Typed {
+pub(super) enum Typed {
     Cancelled,
     /// Confirmed, but not sent: another account change was under way, or
     /// the change is not allowed.

@@ -6,7 +6,6 @@ stories:
 - id: engine.flow.enter-on-restart
   title: Enter on the Restart button of the question restarts the engine
   covers: {settings.engine.restart-dialog.confirm: [focused]}
-  known: {why: 'Enter closes a dialog without doing what its button says, and what was typed is lost.', fails: 'call: {"name":"system.shutdown","times":1} was made 0 times; system.shutdown with []'}
   steps:
   - open: settings/engine
   - act: {click: settings.engine.restart.button}
@@ -19,7 +18,6 @@ stories:
 - id: engine.restart-dialog.starts-on-cancel
   title: 'Engine, settings.engine.restart-dialog: opens with the focus on Cancel, as what it does cannot be undone'
   covers: {settings.engine.restart-dialog: [open]}
-  known: {why: 'A dialog opens with the focus on itself, so a question about losing something does not start on Cancel.', fails: 'focused: Button Some("Cancel") at'}
   steps:
   - open: settings/engine
   - act: {click: settings.engine.restart.button}
