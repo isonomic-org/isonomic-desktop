@@ -34,7 +34,8 @@ stories:
   steps:
   - open: first-use/models
   - expect:
-      present: [onboarding-models, onboarding-tabs-0, {role: TextInput, name: Search}]
+      present: [onboarding-models, onboarding-tabs-0, onboarding-learn-64, onboarding-list-1, {role: TextInput, name: Search}]
+      selected: {role: Tab, name: All models}
       'on': onboarding-switch-16
       'off': onboarding-switch-17
       no_overlap: onboarding-models
@@ -45,6 +46,7 @@ stories:
   - expect: {'on': onboarding-switch-17}
   - act: {click: onboarding-switch-16}
   - expect: {'off': onboarding-switch-16}
+  - scroll_through: {in: onboarding-list-1, moves: true}
 - id: steps.models.names
   title: Each model's switch says which model it is for
   covers: {onboarding-switch-16: [named], onboarding-learn-64: [named]}

@@ -11,7 +11,7 @@ stories:
   steps:
   - open: home
   - expect:
-      present: [rail, rail-button-home, rail-button-settings, home, home-search, services]
+      present: [rail, rail-button-home, rail-button-settings, home, home-search, services, aggregate-healthy]
       all_named: shell
       no_overlap: shell
       inside_the_window: shell
