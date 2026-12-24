@@ -272,6 +272,11 @@ pub fn set_menus(cx: &mut ui::App) {
         MenuItem::separator(),
         item(&Hide),
         MenuItem::separator(),
+        #[cfg(all(unix, feature = "test-sign-in"))]
+        MenuItem::action(
+            crate::test_version::START_OVER,
+            crate::test_version::StartOver,
+        ),
         item(&Quit),
     ])]);
 }

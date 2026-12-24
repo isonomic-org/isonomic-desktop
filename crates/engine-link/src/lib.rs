@@ -21,6 +21,8 @@ pub mod older;
 pub mod problems;
 pub mod settings;
 pub mod setup;
+#[cfg(all(unix, feature = "test-sign-in"))]
+pub mod test_version;
 
 use std::io;
 use std::path::PathBuf;
@@ -326,13 +328,21 @@ impl LinkConfig {
 
     /// The configuration for this process.
     pub fn from_environment() -> Result<Self, LinkError> {
-        Self::resolve(
+        let config = Self::resolve(
             std::env::var_os(locate::ENV_CAPSULE_DIR),
             std::env::var_os("HOME").map(PathBuf::from),
             std::env::var_os(ENV_ENGINE_BIN).map(PathBuf::from),
             std::env::current_exe().ok(),
             user_id(),
-        )
+        )?;
+        Ok(Self {
+            // The login agent has one name on a computer, and it is
+            // Isonomic's: the test version installs none.
+            launch_agents: config
+                .launch_agents
+                .filter(|_| !cfg!(feature = "test-sign-in")),
+            ..config
+        })
     }
 }
 

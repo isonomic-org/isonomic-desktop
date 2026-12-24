@@ -104,6 +104,8 @@ entries=$work/entries.json
 count=0
 for manifest in "$files"/*.json; do
   [ -f "$manifest" ] || continue
+  # The test version signs in with test accounts, and is another app.
+  [ "$(field "$manifest" name)" = Isonomic ] || fail "$(basename "$manifest") is not Isonomic's"
   file=$(field "$manifest" file)
   hash=$(field "$manifest" sha256)
   name=$(basename "$manifest")

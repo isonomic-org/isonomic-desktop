@@ -20,7 +20,8 @@ use ui::extra::verification_code_field::{CodeEvent, VerificationCodeField};
 use ui::onboarding::sign_in as design;
 use ui::{
     div, px, AnyElement, AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _,
-    IntoElement as _, MouseButton, ParentElement as _, Styled as _, TestSupportExt as _, Window,
+    IntoElement as _, MouseButton, ParentElement as _, Role, StatefulInteractiveElement as _,
+    Styled as _, TestSupportExt as _, Window,
 };
 
 use super::calls::in_time;
@@ -29,6 +30,7 @@ use super::sign_in_view::{mark, row};
 use super::steps::sign_in as words;
 use super::Onboarding;
 use crate::lifecycle::ASK_AGAIN;
+use crate::settings::account_port::no_mail;
 use crate::settings::data_account::{well_formed, EmailFlow};
 
 /// How many digits a code has.
@@ -305,7 +307,11 @@ impl Onboarding {
                     .disabled(self.checking_code())
                     .on_click(cx.listener(|view, _, window, cx| view.different_email(window, cx))),
             );
-            let about = format!("We sent a six-digit code to {}.", flow.email);
+            let shown = self.accounts.code_to_show(&flow.email);
+            let about = match &shown {
+                Some(code) => no_mail(&flow.email, code),
+                None => format!("We sent a six-digit code to {}.", flow.email),
+            };
             (
                 "onboarding-email-code",
                 about,
@@ -343,6 +349,8 @@ impl Onboarding {
         });
         card()
             .id(id)
+            .role(Role::Group)
+            .aria_label(about.clone())
             .test_support()
             .child(row(
                 true,

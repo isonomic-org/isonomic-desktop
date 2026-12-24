@@ -5,10 +5,13 @@
 //! the order of a release's steps.
 
 use super::*;
+use crate::edition::{APP, TEST};
 
 #[test]
 fn the_name_carries_the_version_and_build() {
-    assert_eq!(file_stem("0.0.1", "214"), "Isonomic-0.0.1-214");
+    assert_eq!(file_stem("Isonomic", "0.0.1", "214"), "Isonomic-0.0.1-214");
+    let test = file_stem(TEST.name, "0.0.1", "214");
+    assert_eq!(test, "Isonomic-Test-0.0.1-214");
 }
 
 #[test]
@@ -30,7 +33,7 @@ fn the_manifest_says_what_the_download_is() {
         notarized: false,
         updates: None,
     };
-    let text = manifest("0.0.1", "214", &download);
+    let text = manifest("Isonomic", "0.0.1", "214", &download);
     let value: serde_json::Value = serde_json::from_str(&text).unwrap();
     assert_eq!(value["version"], "0.0.1");
     assert_eq!(value["build"], "214");
@@ -49,7 +52,7 @@ fn the_manifest_says_what_the_download_is() {
     download.updates = Some(&updates);
     download.signed = "developer-id";
     download.notarized = true;
-    let text = manifest("0.0.1", "214", &download);
+    let text = manifest("Isonomic", "0.0.1", "214", &download);
     let value: serde_json::Value = serde_json::from_str(&text).unwrap();
     assert_eq!(value["signed"], "developer-id");
     assert_eq!(value["notarized"], true);
@@ -83,7 +86,7 @@ fn update_settings_the_app_would_not_take_stop_the_release() {
 
 #[test]
 fn the_first_open_note_names_the_steps() {
-    let note = std::fs::read_to_string(util::desktop_root().join(FIRST_OPEN)).unwrap();
+    let note = std::fs::read_to_string(util::desktop_root().join(APP.first_open)).unwrap();
     for step in [
         "Applications",
         "Privacy & Security",
@@ -164,6 +167,7 @@ impl Scratch {
         assemble(
             steps,
             &Release {
+                name: APP.name,
                 sign,
                 version: "0.0.1",
                 build: "214",

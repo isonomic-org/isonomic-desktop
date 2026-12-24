@@ -18,10 +18,13 @@
 //!     signed with the Developer ID in the keychain, and notarized when
 //!     ISONOMIC_NOTARY_PROFILE is set.
 //!
-//! cargo xtask with-apps <list> <work folder> [--prepare | --sign]
+//! cargo xtask with-apps <list> <work folder> [--test-version] [--prepare | --sign]
 //!     The same release with apps from other repositories in it, each at the
 //!     commit a list outside this repository names. With --prepare, all of
 //!     it but the build.
+//!
+//! `bundle`, `release` and `with-apps` take `--test-version`: Isonomic Test,
+//! which signs in with test accounts (`edition`). Never a download.
 //!
 //! cargo xtask update-feed <folder>... [--base-url <url>] [--out <folder>]
 //!     The update feed (`updates.json`) from the release manifests in the
@@ -60,6 +63,7 @@ mod ci_scripts;
 mod developer_id;
 mod dist;
 mod e2e;
+mod edition;
 // The engine gate signals and inspects processes the Unix way.
 #[cfg(unix)]
 mod gate;
@@ -81,10 +85,10 @@ mod with_apps;
 use std::process::ExitCode;
 
 const USAGE: &str = "usage:
-  cargo xtask bundle [--host-only] [--example-app] [--sign-dry-run] [--check-build]
+  cargo xtask bundle [--host-only] [--example-app] [--sign-dry-run] [--check-build] [--test-version]
   cargo xtask report [--host-only] [--no-build]
-  cargo xtask release [--sign]
-  cargo xtask with-apps <list> <work folder> [--prepare | --sign]
+  cargo xtask release [--sign] [--test-version]
+  cargo xtask with-apps <list> <work folder> [--test-version] [--prepare | --sign]
   cargo xtask update-feed <folder>... [--base-url <url>] [--out <folder>]
   cargo xtask update-key <file>
   cargo xtask e2e
@@ -100,11 +104,12 @@ fn main() -> ExitCode {
             example_app: flag("--example-app"),
             sign_dry_run: flag("--sign-dry-run"),
             check_build: flag("--check-build"),
+            edition: edition::Edition::of(flag("--test-version")),
         })
         .map(|built| built.print()),
         Some("e2e") => e2e::run(e2e::Suite::Link),
         Some("features") => e2e::run(e2e::Suite::Features),
-        Some("release") => dist::run(flag("--sign")),
+        Some("release") => dist::run(edition::Edition::of(flag("--test-version")), flag("--sign")),
         Some("with-apps") => {
             with_apps::Options::parse(&args[1..]).and_then(|o| with_apps::build(&o))
         }

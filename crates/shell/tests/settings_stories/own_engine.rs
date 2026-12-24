@@ -42,6 +42,20 @@ impl OwnEngine {
         })
     }
 
+    /// The email of the account it says this computer is signed in to. Only
+    /// the test version signs in.
+    #[allow(dead_code)]
+    pub fn account(&self) -> Result<Option<String>, String> {
+        let link = self.link()?;
+        let account = link.client().account();
+        let methods = async { account.methods().await };
+        self.runtime
+            .block_on(async { timeout(ANSWERS_IN, methods).await })
+            .map_err(|_| "the app's engine did not say who is signed in".to_owned())?
+            .map(|methods| methods.email)
+            .map_err(|e| e.to_string())
+    }
+
     /// Wait until it answers a connection.
     pub fn answers(&self) -> Result<(), String> {
         let link = self.link()?;
