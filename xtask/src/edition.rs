@@ -68,6 +68,16 @@ impl Edition {
         }
     }
 
+    /// Forget the update settings for the test version: they are compiled
+    /// into the window when set, and a test version that updated itself
+    /// would turn into the app people download.
+    pub fn keep_out_updates(&self) {
+        if self.test_sign_in {
+            std::env::remove_var(updates::ENV_URL);
+            std::env::remove_var(updates::ENV_KEY);
+        }
+    }
+
     pub fn app_path(&self) -> PathBuf {
         util::desktop_root()
             .join("dist")
@@ -162,11 +172,14 @@ mod tests {
         assert_eq!(Edition::of(false), &APP);
         assert_eq!((APP.test_sign_in, TEST.test_sign_in), (false, true));
         let root = util::desktop_root();
-        let window = std::fs::read_to_string(root.join("bin/isonomic-desktop/Cargo.toml")).unwrap();
-        assert!(
-            !window.contains("\ndefault ="),
-            "no feature is on by itself"
-        );
+        for part in ["bin/isonomic-desktop", "crates/shell", "crates/engine-link"] {
+            let manifest = std::fs::read_to_string(root.join(part).join("Cargo.toml")).unwrap();
+            let default = manifest
+                .lines()
+                .find(|line| line.starts_with("default ="))
+                .unwrap_or_default();
+            assert!(!default.contains(TEST_SIGN_IN), "{part}: {default}");
+        }
         for folder in [".github/workflows", "packaging/ci"] {
             for file in std::fs::read_dir(root.join(folder)).unwrap().flatten() {
                 let path = file.path();

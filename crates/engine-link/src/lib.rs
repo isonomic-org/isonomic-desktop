@@ -21,7 +21,7 @@ pub mod older;
 pub mod problems;
 pub mod settings;
 pub mod setup;
-#[cfg(feature = "test-sign-in")]
+#[cfg(all(unix, feature = "test-sign-in"))]
 pub mod test_version;
 
 use std::io;

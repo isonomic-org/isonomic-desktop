@@ -476,6 +476,45 @@ fn the_question_before_quitting_shows_when_a_key_asks_it(cx: &mut TestAppContext
     assert_eq!(quits.load(Ordering::SeqCst), 0);
 }
 
+/// From the menu, which holds the window: it asks, and only a yes marks the
+/// Capsule and quits.
+#[cfg(all(unix, feature = "test-sign-in"))]
+#[ui::test]
+fn starting_over_asks_first_and_then_quits(cx: &mut TestAppContext) {
+    use crate::test_version::{serve_start_over, StartOver};
+
+    let keys = Keys::new(cx);
+    let capsule = tempfile::tempdir().unwrap();
+    let marker = capsule.path().join("start-over");
+    let quits = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&quits);
+    let open = crate::window_settings::QuitWindow::default();
+    *open.borrow_mut() = Some(keys.window);
+    let quit = move |_: &mut ui::App| {
+        count.fetch_add(1, Ordering::SeqCst);
+    };
+    cx.update(|cx| serve_start_over(capsule.path(), &open, quit, cx));
+    for (button, times) in [("start-over.cancel", 0), ("start-over.confirm", 1)] {
+        cx.update_window(keys.window, |_, window, cx| {
+            window.activate_window();
+            window.dispatch_action(Box::new(StartOver), cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+        let asked = cx.update_window(keys.window, |_, window, cx| {
+            window.render_frame(cx);
+            window.has_active_dialog(cx)
+        });
+        assert!(asked.unwrap(), "no question was asked");
+        assert!(!marker.exists());
+        cx.update_window(keys.window, |_, window, cx| window.click(button, cx))
+            .unwrap();
+        cx.run_until_parked();
+        assert_eq!(quits.load(Ordering::SeqCst), times, "{button}");
+        assert_eq!(marker.exists(), times == 1, "{button}");
+    }
+}
+
 #[ui::test]
 fn closing_the_window_quits_when_it_is_not_kept_running(cx: &mut TestAppContext) {
     let keys = Keys::new(cx);

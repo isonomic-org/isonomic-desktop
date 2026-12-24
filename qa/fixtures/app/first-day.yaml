@@ -1,0 +1,7 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# A computer Isonomic has not been set up on, with Chat waiting behind
+# first use.
+from: first-use
+tabs: [chat]

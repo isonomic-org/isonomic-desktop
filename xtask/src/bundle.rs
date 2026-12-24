@@ -155,6 +155,7 @@ pub fn run(options: &Options) -> Result<Built, String> {
     if !cfg!(target_os = "macos") {
         return Err("cargo xtask bundle builds a macOS app: run it on a Mac".to_string());
     }
+    options.edition.keep_out_updates();
     let desktop = util::desktop_root();
     let capsule = util::capsule_root()?;
     let targets: Vec<String> = if options.host_only {

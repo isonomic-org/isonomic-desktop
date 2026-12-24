@@ -5,32 +5,64 @@
 //! sign-in service it runs (`engine_link::test_version`).
 
 use std::path::Path;
+use std::rc::Rc;
 
 use engine_link::test_version::{StandIn, PROGRAM};
-use ui::{App, AppContext as _};
+use shell::settings::dialogs::confirm;
+use ui::{App, AppContext as _, Window};
+
+use crate::window_settings::QuitWindow;
 
 pub use engine_link::test_version::use_own_capsule;
 
 ui::actions!(isonomic, [StartOver]);
 
-/// The app menu's item for [`StartOver`]. Nothing is deleted.
-pub const START_OVER: &str = "Quit and Start Over with Another Test Account";
+/// The app menu's item for [`StartOver`].
+pub const START_OVER: &str = "Start Over with Another Test Account\u{2026}";
 
-/// Serve [`StartOver`] over the Capsule at `root`: it quits, and the next
-/// start is a first one.
-fn serve_start_over(root: &Path, cx: &mut App) {
-    let root = root.to_owned();
-    cx.on_action(
-        move |_: &StartOver, cx| match engine_link::test_version::start_over(&root) {
-            Ok(()) => cx.dispatch_action(&crate::Quit),
-            Err(error) => reports::log::line(&format!("not starting over: {error}")),
-        },
-    );
+/// Serve [`StartOver`] over the Capsule at `root`: once it is confirmed in
+/// `window`, `quit` runs, and the next start is a first one. Nothing is
+/// deleted. Before `window` is open there is nothing to start over from.
+pub fn serve_start_over(
+    root: &Path,
+    window: &QuitWindow,
+    quit: impl Fn(&mut App) + 'static,
+    cx: &mut App,
+) {
+    let (root, window, quit) = (root.to_owned(), window.clone(), Rc::new(quit));
+    cx.on_action(move |_: &StartOver, cx| {
+        let Some(target) = *window.borrow() else {
+            return;
+        };
+        let (root, quit) = (root.clone(), Rc::clone(&quit));
+        let start_over = move |_: &mut Window, cx: &mut App| {
+            match engine_link::test_version::start_over(&root) {
+                Ok(()) => quit(cx),
+                Err(error) => reports::log::line(&format!("not starting over: {error}")),
+            }
+        };
+        let start_over = Rc::new(start_over);
+        shell::lifecycle::show(cx);
+        // The menu still holds the window while this is served.
+        cx.defer(move |cx| {
+            let _ = target.update(cx, |_, window, cx| {
+                confirm::open(
+                    "start-over".into(),
+                    "Start over with another test account?",
+                    "Isonomic Test quits. Open it again to sign in as someone else. \
+                     Nothing is deleted: what is here now is kept in a folder beside the new one.",
+                    "Quit and start over",
+                    start_over,
+                    window,
+                    cx,
+                )
+            });
+        });
+    });
 }
 
 /// Run the stand-in beside this program until the window quits.
 pub fn serve(root: &Path, cx: &mut App) {
-    serve_start_over(root, cx);
     let beside = std::env::current_exe().map(|window| window.with_file_name(PROGRAM));
     match beside.and_then(|program| StandIn::keep(program, root)) {
         Ok(kept) => cx

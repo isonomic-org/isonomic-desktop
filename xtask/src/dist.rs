@@ -149,12 +149,7 @@ impl Updates {
 pub fn run(edition: &'static Edition, sign: bool) -> Result<(), String> {
     let desktop = util::desktop_root();
     let out = desktop.join(edition.release_folder);
-    if edition.test_sign_in {
-        // Compiled into the window when set: a test version that updated
-        // itself would turn into the app people download.
-        std::env::remove_var(ENV_URL);
-        std::env::remove_var(ENV_KEY);
-    }
+    edition.keep_out_updates();
     let env = |name: &str| std::env::var(name).ok();
     let updates = Updates::read(env(ENV_URL), env(ENV_KEY))?;
     match &updates {

@@ -51,6 +51,7 @@ pub const VERBS: &[&str] = &[
     "tab_through",
     "scroll_through",
     "forget_url",
+    "model",
     "updates",
 ];
 
@@ -159,6 +160,10 @@ impl Run {
                 self.world.pass(Duration::from_secs_f64(seconds));
                 Ok(())
             }
+            "model" => match &self.world.tabs {
+                Some(tabs) => tabs.model(with),
+                None => Err("no app is mounted to ask a model".into()),
+            },
             "forget_url" => self.world.host.forget_url(),
             "play_out" => self.world.play_out(with),
             "updates" => self.world.update_status(with),

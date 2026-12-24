@@ -14,11 +14,13 @@
 //! account, so another test account starts over in a new one. The old one is
 //! set aside, not deleted.
 
-use std::io;
+use std::io::{self, Write as _};
+use std::os::fd::AsRawFd as _;
+use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Condvar, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use isonomic_proto::locate;
 
@@ -30,9 +32,16 @@ pub const PROGRAM: &str = "email-login-test";
 pub const FOLDER: &str = "test-sign-in";
 /// Its presence in the Capsule says to start over the next time.
 const START_OVER: &str = "start-over";
-/// How long after it ended it is started again. One left behind by a window
-/// that crashed holds its port, and serves the same folder.
+/// How long after it ended it is started again.
 const AGAIN_IN: Duration = Duration::from_secs(5);
+/// How long a start waits for the last engine to end before it sets that
+/// engine's Capsule aside.
+const ENDS_IN: Duration = Duration::from_secs(20);
+
+/// Runs the stand-in, `$0`, over its folder, `$1`, for as long as the window
+/// holds the other end of the input: a window that crashed leaves none
+/// behind. Either end ends the group both are in.
+const KEEPER: &str = r#"{ "$0" "$1"; kill 0; } & read -r _; kill 0"#;
 
 /// The test version's Capsule under `home`.
 pub fn capsule(home: &Path) -> Option<PathBuf> {
@@ -48,7 +57,7 @@ pub fn use_own_capsule() {
     }
     let home = std::env::var_os("HOME").map(PathBuf::from);
     if let Some(root) = home.as_deref().and_then(capsule) {
-        if let Err(error) = set_aside(&root) {
+        if let Err(error) = set_aside(&root, ENDS_IN) {
             eprintln!("[isonomic-desktop] not started over: {error}");
         }
         std::env::set_var(locate::ENV_CAPSULE_DIR, root);
@@ -60,14 +69,19 @@ pub fn start_over(root: &Path) -> io::Result<()> {
     std::fs::write(root.join(START_OVER), "")
 }
 
-/// Move the Capsule at `root` aside if it was asked to start over, unless
-/// an engine still runs in it: then it is asked again the next time.
-fn set_aside(root: &Path) -> io::Result<()> {
+/// Move the Capsule at `root` aside if it was asked to start over, once no
+/// engine runs in it. One that has not ended `within` this long keeps it,
+/// and the next start asks again.
+fn set_aside(root: &Path, within: Duration) -> io::Result<()> {
     if !root.join(START_OVER).exists() {
         return Ok(());
     }
-    if in_use(root) {
-        return Err(io::Error::other("its engine is still running"));
+    let asked = Instant::now();
+    while in_use(root)? {
+        if asked.elapsed() >= within {
+            return Err(io::Error::other("its engine is still running"));
+        }
+        std::thread::sleep(Duration::from_millis(100));
     }
     let aside = (1..)
         .map(|n| root.with_file_name(format!("{CAPSULE} (old {n})")))
@@ -77,14 +91,28 @@ fn set_aside(root: &Path) -> io::Result<()> {
     std::fs::remove_file(aside.join(START_OVER))
 }
 
-#[cfg(unix)]
-fn in_use(root: &Path) -> bool {
-    std::os::unix::net::UnixStream::connect(locate::window_socket(root, crate::user_id())).is_ok()
+/// The lock an engine holds from before it listens until after its services
+/// have stopped.
+fn lock_of(root: &Path) -> PathBuf {
+    locate::engine_socket(root, crate::user_id()).with_extension("lock")
 }
 
-#[cfg(not(unix))]
-fn in_use(_: &Path) -> bool {
-    false
+fn in_use(root: &Path) -> io::Result<bool> {
+    let lock = match std::fs::File::open(lock_of(root)) {
+        Ok(lock) => lock,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error),
+    };
+    // SAFETY: the descriptor is open for this call. The lock, where it is
+    // free, goes with it.
+    if unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0 {
+        return Ok(false);
+    }
+    let error = io::Error::last_os_error();
+    match error.kind() {
+        io::ErrorKind::WouldBlock => Ok(true),
+        _ => Err(error),
+    }
 }
 
 #[derive(Default)]
@@ -119,9 +147,11 @@ impl StandIn {
                 None => true,
             };
             if ended {
-                now.child = Command::new(program)
-                    .arg(folder)
-                    .stdin(Stdio::null())
+                now.child = Command::new("/bin/sh")
+                    .args(["-c", KEEPER])
+                    .args([program, folder])
+                    .process_group(0)
+                    .stdin(Stdio::piped())
                     // It prints the codes, which are for the window alone.
                     .stdout(Stdio::null())
                     .stderr(Stdio::null())
@@ -139,18 +169,19 @@ impl StandIn {
         now.stopped = true;
         if let Some(mut child) = now.child.take() {
             // Every answer is saved before it is sent, so nothing is lost.
-            let _ = child.kill();
+            if let Some(mut input) = child.stdin.take() {
+                let _ = input.write_all(b"\n");
+            }
             let _ = child.wait();
         }
         told.notify_all();
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
-    use std::time::Instant;
 
     #[test]
     fn its_capsule_is_beside_isonomics_and_not_the_same() {
@@ -168,10 +199,10 @@ mod tests {
         for account in ["ana", "ben"] {
             std::fs::create_dir(&root).unwrap();
             std::fs::write(root.join("account"), account).unwrap();
-            set_aside(&root).unwrap();
+            set_aside(&root, Duration::ZERO).unwrap();
             assert!(root.exists(), "not asked to");
             start_over(&root).unwrap();
-            set_aside(&root).unwrap();
+            set_aside(&root, Duration::ZERO).unwrap();
             assert!(!root.exists());
         }
         for (n, account) in [(1, "ana"), (2, "ben")] {
@@ -183,42 +214,85 @@ mod tests {
     }
 
     #[test]
-    fn a_capsule_whose_engine_runs_is_left_where_it_is() {
+    fn a_capsule_whose_engine_is_still_stopping_is_left_where_it_is() {
         let home = tempfile::tempdir().unwrap();
         let root = home.path().join(CAPSULE);
-        let socket = locate::window_socket(&root, crate::user_id());
-        std::fs::create_dir_all(socket.parent().unwrap()).unwrap();
-        let _engine = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+        std::fs::create_dir(&root).unwrap();
+        std::fs::create_dir_all(lock_of(&root).parent().unwrap()).unwrap();
+        // An engine that stops no longer listens; it still holds its lock.
+        let engine = std::fs::File::create(lock_of(&root)).unwrap();
+        // SAFETY: the descriptor is open for this call.
+        assert_eq!(unsafe { libc::flock(engine.as_raw_fd(), libc::LOCK_EX) }, 0);
         start_over(&root).unwrap();
-        assert!(set_aside(&root).is_err());
+        assert!(set_aside(&root, Duration::from_millis(200)).is_err());
         assert!(root.join(START_OVER).exists());
+        drop(engine);
+        set_aside(&root, Duration::ZERO).unwrap();
+        assert!(!root.exists());
+    }
+
+    /// A stand-in for the stand-in: it notes its process and its folder.
+    fn service(dir: &Path) -> PathBuf {
+        let program = dir.join("service");
+        let script = format!(
+            "#!/bin/sh\necho \"$$ $1\" > {0}.new\nmv {0}.new {0}\nexec sleep 60\n",
+            dir.join("pid").display()
+        );
+        std::fs::write(&program, script).unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700)).unwrap();
+        program
+    }
+
+    fn until(what: &str, done: impl Fn() -> bool) {
+        let asked = Instant::now();
+        while !done() {
+            assert!(asked.elapsed() < Duration::from_secs(20), "{what}");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    /// The process `service` runs as, and its folder, once it has started.
+    fn started(dir: &Path) -> (i32, PathBuf) {
+        let pid = dir.join("pid");
+        until("never started", || pid.exists());
+        let said = std::fs::read_to_string(&pid).unwrap();
+        std::fs::remove_file(&pid).unwrap();
+        let (id, folder) = said.trim().split_once(' ').unwrap();
+        (id.parse().unwrap(), folder.into())
+    }
+
+    fn alive(id: i32) -> bool {
+        // SAFETY: signal 0 only asks whether the process is there.
+        unsafe { libc::kill(id, 0) == 0 }
     }
 
     #[test]
     fn the_stand_in_runs_over_the_capsules_folder_until_it_is_stopped() {
         let dir = tempfile::tempdir().unwrap();
-        let program = dir.path().join("service");
-        let pid = dir.path().join("pid");
-        let script = format!(
-            "#!/bin/sh\necho \"$$ $1\" > {0}.new\nmv {0}.new {0}\nexec sleep 60\n",
-            pid.display()
-        );
-        std::fs::write(&program, script).unwrap();
-        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700)).unwrap();
-        let kept = StandIn::keep(program, dir.path()).unwrap();
-        let asked = Instant::now();
-        while !pid.exists() {
-            assert!(asked.elapsed() < Duration::from_secs(20), "never started");
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        let said = std::fs::read_to_string(&pid).unwrap();
-        let (id, folder) = said.trim().split_once(' ').unwrap();
-        assert_eq!(Path::new(folder), dir.path().join(FOLDER));
-        let id: i32 = id.parse().unwrap();
-        // SAFETY: signal 0 only asks whether the process is there.
-        let alive = || unsafe { libc::kill(id, 0) == 0 };
-        assert!(alive());
+        let kept = StandIn::keep(service(dir.path()), dir.path()).unwrap();
+        let (first, folder) = started(dir.path());
+        assert_eq!(folder, dir.path().join(FOLDER));
+        assert!(alive(first));
+        // SAFETY: it is the process this test started.
+        unsafe { libc::kill(first, libc::SIGKILL) };
+        let (second, _) = started(dir.path());
+        assert_ne!(first, second);
         kept.stop();
-        assert!(!alive());
+        until("still running", || !alive(second));
+    }
+
+    #[test]
+    fn a_window_that_is_gone_leaves_no_stand_in() {
+        let dir = tempfile::tempdir().unwrap();
+        let kept = StandIn::keep(service(dir.path()), dir.path()).unwrap();
+        let (id, _) = started(dir.path());
+        // A process that ends closes its end of the input, however it ends.
+        let input = {
+            let mut now = kept.0 .0.lock().unwrap();
+            now.stopped = true;
+            now.child.as_mut().unwrap().stdin.take()
+        };
+        drop(input);
+        until("left behind", || !alive(id));
     }
 }
