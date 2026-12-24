@@ -37,7 +37,7 @@ ISONOMIC_APP=... cargo test -p shell --all-features --test first_use_in_the_app 
 
 Typing into a field that a page keeps as it is typed, such as Display name, does not work over the port yet, so no story tagged `smoke` does it.
 
-`.github/workflows/app-stories.yml` runs them every night on GitHub's macOS and Linux machines; the run's summary has the table, and its artifact what a failed story left: a picture of the window, the port's log and the app's. `crates/app-driver` starts and works the app, and is not tied to Settings or to this app's window.
+`.github/workflows/app-stories.yml` runs them every night on GitHub's macOS (Apple Silicon and Intel) and Linux machines; the run's summary has the table, and its artifact what a failed story left: a picture of the window, the port's log and the app's. `crates/app-driver` starts and works the app, and is not tied to Settings or to this app's window.
 
 ## Layers
 
