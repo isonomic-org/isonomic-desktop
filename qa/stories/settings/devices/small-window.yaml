@@ -5,7 +5,7 @@ page: devices
 stories:
 - id: devices.flow.waiting-small-window
   title: In the smallest window a computer with a change waiting is whole
-  covers: {settings.devices.computers: ['flow:small-window']}
+  covers: {'settings.devices.computers.{computer}': ['flow:small-window']}
   given: {account: {signed_in: email, computers: [{id: one, name: Study, this: true, added_at: 1796256000, fingerprint: AA-1, waiting: true}]}}
   steps:
   - window: {size: [720, 600]}

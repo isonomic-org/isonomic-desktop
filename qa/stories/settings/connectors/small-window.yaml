@@ -4,7 +4,7 @@
 page: connectors
 stories:
 - id: connectors.flow.connected-small-window
-  title: In the smallest window, also with the largest text, all of a connection's row can be reached
+  title: In the smallest window, also with the largest text, a connection's buttons can be reached
   covers: {'settings.connectors.connected.{connection}.sign-in': ['flow:small-window']}
   steps:
   - window: {size: [720, 600]}
