@@ -9,6 +9,7 @@ use ui::{App, SharedString};
 
 use super::open::Target;
 use crate::settings::app_pages::{self, InstalledApp};
+use crate::settings::data_privacy::{FILES_KIT, WEB_KIT};
 use crate::settings::pages::slug;
 use crate::settings::{nav, APPS};
 use crate::Shell;
@@ -182,8 +183,11 @@ fn settings() -> Vec<Item> {
 /// The page of `app`, by the app's name.
 fn app_settings(app: &InstalledApp) -> Item {
     let title = format!("{} settings", app.name);
+    let mut words = vec!["approvals"];
+    words.extend(app.names_kit(FILES_KIT).then_some("folders"));
+    words.extend(app.names_kit(WEB_KIT).then_some("web access"));
     Item {
-        candidate: item(SETTING, app.key(), title, &["folders", "web access"]),
+        candidate: item(SETTING, app.key(), title, &words),
         kind: Kind::Setting,
         icon: app.icon.clone().into(),
         note: APPS.into(),

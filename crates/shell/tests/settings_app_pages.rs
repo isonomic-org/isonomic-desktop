@@ -8,6 +8,7 @@
 extern crate ui as gpui;
 
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use isonomic_app::MemorySettings;
 use isonomic_client::Live;
@@ -17,9 +18,9 @@ use shell::settings::pages::app_page::{part_id, screen};
 use shell::settings::{ids, nav, Settings};
 use tokio::sync::watch;
 use ui::base::test_support::texts;
-use ui::test::TestWindowExt as _;
+use ui::test::{TestQueryExt as _, TestWindowExt as _};
 use ui::{
-    px, size, AnyWindowHandle, AppContext as _, Bounds, Entity, Point, SharedString,
+    px, size, AnyWindowHandle, AppContext as _, Bounds, Entity, Point, Role, SharedString,
     TestAppContext, WindowBounds, WindowOptions,
 };
 
@@ -118,6 +119,28 @@ impl Harness {
             texts(window).iter().any(|said| said.text().contains(text))
         })
         .unwrap()
+    }
+
+    fn click_search(&self, cx: &mut TestAppContext) {
+        cx.update_window(self.window, |_, window, cx| {
+            window.render_frame(cx);
+            let field = window.find_all_by_role(Role::TextInput)[0].bounds();
+            let around = window.find(ids::AREA).bounds();
+            window.click_at(ids::AREA, field.center() - around.origin, cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+    }
+
+    /// How long the quickest of a few frames took.
+    fn frame(&self, cx: &mut TestAppContext) -> Duration {
+        let one = |cx: &mut TestAppContext| {
+            let started = Instant::now();
+            cx.update_window(self.window, |_, window, cx| window.render_frame(cx))
+                .unwrap();
+            started.elapsed()
+        };
+        (0..5).map(|_| one(cx)).min().expect("a frame")
     }
 
     fn change(
@@ -232,14 +255,62 @@ fn a_long_folder_line_leaves_unlink_in_the_smallest_window(cx: &mut TestAppConte
 }
 
 #[ui::test]
-fn a_thousand_apps_are_listed_and_opened(cx: &mut TestAppContext) {
-    let many = (0..1000).map(|n| {
-        let id = format!("com.example.app-{n}");
-        app(&id, &format!("App {n}"), &["files", "web"])
+fn what_a_gone_app_held_is_forgotten(cx: &mut TestAppContext) {
+    let both = vec![app(CHAT, "Chat", &["web"]), app(NOTES, "Notes", &["web"])];
+    let h = open(cx, both);
+    h.go(cx, "privacy");
+    let count = |cx: &mut TestAppContext| {
+        h.view
+            .read_with(cx, |view, _| view.privacy_data().remembered().len())
+    };
+    assert_eq!(count(cx), 2);
+    h.change(cx, |apps, cx| apps.remove(NOTES, cx));
+    assert_eq!(count(cx), 1);
+    // An answer that comes once its app has gone.
+    h.view.update(cx, |view, cx| {
+        view.read_held(CHAT.into(), cx);
+        view.set_apps(vec![], cx);
     });
-    let h = open(cx, many.collect());
-    h.go(cx, "app/com.example.app-999");
-    let started = std::time::Instant::now();
-    assert!(h.drawn(cx, part_id("com.example.app-999", "folders")));
-    eprintln!("two frames took {:?}", started.elapsed());
+    cx.run_until_parked();
+    assert_eq!(count(cx), 0);
+}
+
+#[ui::test]
+fn the_sidebar_s_search_finds_a_page_not_read_yet_and_reads_it(cx: &mut TestAppContext) {
+    let h = open(cx, vec![app(CHAT, "Chat", &["files", "web"])]);
+    h.click_search(cx);
+    cx.simulate_input(h.window, "linked folders");
+    for _ in 0..2 {
+        cx.run_until_parked();
+        cx.update_window(h.window, |_, window, cx| window.render_frame(cx))
+            .unwrap();
+    }
+    cx.run_until_parked();
+    assert_eq!(h.page(cx), key(CHAT));
+    assert!(h.drawn(cx, part_id(CHAT, "folders")));
+}
+
+#[ui::test]
+fn a_thousand_apps_are_listed_opened_and_searched(cx: &mut TestAppContext) {
+    let many = |n: usize| {
+        let app = |n| {
+            let (id, name) = (format!("com.example.app-{n}"), format!("App {n}"));
+            app(&id, &name, &["files", "web"])
+        };
+        (0..n).map(app).collect::<Vec<_>>()
+    };
+    let mut took = Vec::new();
+    for n in [2, 1000] {
+        let h = open(cx, many(n));
+        let last = format!("com.example.app-{}", n - 1);
+        let general = h.frame(cx);
+        h.go(cx, &key(&last));
+        assert!(h.drawn(cx, part_id(&last, "folders")));
+        h.click_search(cx);
+        cx.simulate_input(h.window, &format!("app {}", n - 1));
+        let searching = h.frame(cx);
+        assert_eq!(h.page(cx), key(&last));
+        took.push([general, searching]);
+    }
+    eprintln!("a frame of General and of a search, 2 then 1,000 apps: {took:?}");
 }

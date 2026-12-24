@@ -86,6 +86,11 @@ impl AppPages {
         self.apps.iter().filter(|app| app.has_page())
     }
 
+    /// Whether the app `id` is in the window.
+    pub fn has(&self, id: &str) -> bool {
+        self.apps.iter().any(|app| app.id == id)
+    }
+
     /// Put `app` in: in place of what it was, or last.
     pub fn add(&mut self, app: InstalledApp, cx: &mut Context<Self>) {
         match self.apps.iter_mut().find(|there| there.id == app.id) {
@@ -124,6 +129,8 @@ impl AppPages {
 pub(super) struct OnShow {
     /// The list as Settings last followed it.
     changes: u64,
+    /// Where the page on show was in the sidebar, when last noted.
+    page: usize,
     /// The app whose page is on show.
     app: Option<String>,
     /// What it holds was asked for since its page was shown.
@@ -190,6 +197,13 @@ impl Settings {
             return;
         }
         self.on_show.changes = changes;
+        // What a gone app held is forgotten, and an answer still on its
+        // way for it is dropped.
+        let list = self.app_list.read(cx);
+        self.privacy.held.retain(|app, _| list.has(app));
+        for (app, asks) in &mut self.privacy.asks {
+            *asks += u64::from(!list.has(app));
+        }
         self.privacy.asked = false;
         self.on_show.asked = false;
         let Some(app) = self.on_show.app.clone() else {
@@ -206,12 +220,27 @@ impl Settings {
     /// Note which app's page is on show. A refusal said on one page is not
     /// said on the next.
     pub(super) fn note_app_page(&mut self, cx: &mut Context<Self>) {
+        self.on_show.page = self.selection.read(cx).page_ix();
         let app = self.app_page(cx).map(|app| app.id.clone());
         if self.on_show.app != app {
             self.on_show.app = app;
             self.on_show.asked = false;
             self.privacy.failed = None;
         }
+    }
+
+    /// The sidebar's search moves to another page as it is drawn, and tells
+    /// nobody: look once the frame is over.
+    pub(super) fn notice_search(&self, cx: &mut Context<Self>) {
+        let view = cx.weak_entity();
+        cx.defer(move |cx| {
+            let _ = view.update(cx, |view, cx| {
+                if view.selection.read(cx).page_ix() != view.on_show.page {
+                    view.page_shown(cx);
+                    cx.notify();
+                }
+            });
+        });
     }
 
     /// Read what the app on show holds, once each time its page is shown.

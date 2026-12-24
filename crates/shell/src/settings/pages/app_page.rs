@@ -31,6 +31,10 @@ use super::{slug, PageInputs};
 /// What `Settings::page` says of any app's page.
 pub const PAGE: &str = "app";
 
+const FOLDERS: &str = "Linked folders";
+const WEB: &str = "Web access";
+const APPROVALS: &str = "Remembered approvals";
+
 /// The screen of the app `id`, as ids name it: `app.com-isonomic-chat`.
 pub fn screen(id: &str) -> String {
     format!("{PAGE}.{}", slug(id))
@@ -71,12 +75,12 @@ pub fn build(app: &InstalledApp, inputs: &PageInputs) -> SettingPage {
     let only_you = format!("Only you can change this. {} can\u{2019}t.", app.name);
     let mut access = Vec::new();
     if app.names_kit(FILES_KIT) {
-        access.push(("Linked folders", folders(app, held, inputs)));
+        access.push((FOLDERS, folders(app, held, inputs)));
     }
     if let Some(state) = web(held).filter(|_| app.names_kit(WEB_KIT)) {
-        access.push(("Web access", vec![web_access(app, state, inputs)]));
+        access.push((WEB, vec![web_access(app, state, inputs)]));
     }
-    access.push(("Remembered approvals", vec![approvals(app, held, inputs)]));
+    access.push((APPROVALS, vec![approvals(app, held, inputs)]));
     for (ix, (title, items)) in access.into_iter().enumerate() {
         let group = SettingGroup::new().title(title).items(items);
         groups.push(match ix {
@@ -85,6 +89,14 @@ pub fn build(app: &InstalledApp, inputs: &PageInputs) -> SettingPage {
         });
     }
     page.groups(groups)
+}
+
+/// The headings the page of `app` has once it is read.
+fn titles(app: &InstalledApp) -> impl Iterator<Item = SharedString> {
+    let folders = app.names_kit(FILES_KIT).then_some(FOLDERS);
+    let web = app.names_kit(WEB_KIT).then_some(WEB);
+    let all = folders.into_iter().chain(web).chain([APPROVALS]);
+    all.map(SharedString::from)
 }
 
 /// The words the search finds a row of `app` by, besides its own.
@@ -112,7 +124,8 @@ fn not_read(app: &InstalledApp, failed: Option<String>, inputs: &PageInputs) -> 
             None => states::loading(part_id(&app_id, "loading"), "Permissions").into_any_element(),
         }
     })
-    .keywords(words(app, "Permissions"))
+    // The search finds the page by what it will hold.
+    .keywords(words(app, "Permissions").into_iter().chain(titles(app)))
 }
 
 fn usable(inputs: &PageInputs) -> bool {
@@ -139,7 +152,7 @@ fn folders(app: &InstalledApp, held: &Permissions, inputs: &PageInputs) -> Vec<S
     });
     let link = SettingItem::new("Link a folder", link)
         .description("The app reads it without asking, and asks before each change.")
-        .keywords(words(app, "Linked folders"));
+        .keywords(words(app, FOLDERS));
     let list: Vec<LinkedFolder> = held.folders.clone();
     let (view, app_id) = (inputs.view.clone(), app.id.clone());
     let shown = SettingItem::render(move |_, _, _| {
@@ -185,7 +198,7 @@ fn folders(app: &InstalledApp, held: &Permissions, inputs: &PageInputs) -> Vec<S
         }
         states::findable(part_id(&app_id, "folders"), rows).into_any_element()
     });
-    vec![link, shown.keywords(words(app, "Linked folders"))]
+    vec![link, shown.keywords(words(app, FOLDERS))]
 }
 
 /// A folder's path, access and whether it can be reached now.
@@ -221,7 +234,7 @@ fn web_access(app: &InstalledApp, state: KitState, inputs: &PageInputs) -> Setti
     };
     SettingItem::new("Web access", field)
         .description(description)
-        .keywords(words(app, "Web access"))
+        .keywords(words(app, WEB))
         .disabled(waiting || !usable(inputs))
 }
 
@@ -285,5 +298,5 @@ fn approvals(app: &InstalledApp, held: &Permissions, inputs: &PageInputs) -> Set
         }
         states::findable(part_id(&app_id, "approvals"), rows).into_any_element()
     })
-    .keywords(words(app, "Remembered approvals"))
+    .keywords(words(app, APPROVALS))
 }

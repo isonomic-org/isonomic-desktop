@@ -457,6 +457,7 @@ impl Settings {
 impl Render for Settings {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.listen_for_search(cx);
+        self.notice_search(cx);
         let inputs = PageInputs {
             selection: self.selection.clone(),
             model: self.model.clone(),

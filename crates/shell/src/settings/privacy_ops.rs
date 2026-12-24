@@ -18,7 +18,7 @@ impl Settings {
     /// Read what every app holds.
     pub fn load_privacy(&mut self, cx: &mut Context<Self>) {
         self.privacy.asked = true;
-        let apps = self.app_list.read(cx).paged();
+        let apps = self.app_list.read(cx).apps().iter();
         let apps: Vec<String> = apps.map(|app| app.id.clone()).collect();
         for app in apps {
             self.read_held(app, cx);
@@ -75,6 +75,8 @@ impl Settings {
             let _ = view.update(cx, |view, cx| {
                 view.privacy.busy.remove(&picking);
                 match answer {
+                    // The app may have gone while the picker was open.
+                    Ok(Ok(Some(_))) if !view.app_list.read(cx).has(&app) => {}
                     Ok(Ok(Some(paths))) => {
                         if let Some(path) = paths.into_iter().next() {
                             view.link_folder(app, &path, cx);
