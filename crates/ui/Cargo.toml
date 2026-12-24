@@ -28,3 +28,15 @@ grid-core.workspace = true
 grid-formats.workspace = true
 grid-gpui.workspace = true
 grid-interact.workspace = true
+
+[[test]]
+name = "right_to_left"
+harness = false
+required-features = ["test-support"]
+
+# Each system's real text drawing, for the right-to-left test.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+gpui-pre-wgpu = "=0.3.12"
+
+[target.'cfg(not(target_os = "linux"))'.dev-dependencies]
+gpui-pre-platform = { version = "=0.3.12", features = ["font-kit"] }

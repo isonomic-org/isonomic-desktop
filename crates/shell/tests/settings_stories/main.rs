@@ -22,6 +22,7 @@ mod host;
 mod in_app;
 #[path = "../support/inventory.rs"]
 mod inventory;
+mod link_rows;
 mod looks;
 mod own_engine;
 mod paint;
