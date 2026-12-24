@@ -30,6 +30,7 @@ use isonomic_app::SettingsStore;
 use parts::{app_crates, first_party, notices, report_sender, AtLogin, CapsuleSettings};
 use setup::FirstRunSetup;
 use shell::apps::{lineup, AppHost, LINEUP};
+use shell::finder::SettingsSearch;
 use shell::menubar::LoginToggle;
 use shell::onboarding::backend::Backend;
 use shell::onboarding::engine::EngineBackend;
@@ -52,7 +53,9 @@ ui::actions!(
         GetModel,
         UseLight,
         UseDark,
-        MatchSystem
+        MatchSystem,
+        ForgetRecent,
+        ForgetHabits
     ]
 );
 
@@ -260,6 +263,7 @@ fn main() {
                         shell.mount_lineup(lineup(&LINEUP, first_party()), &host, cx);
                         shell.keep_tabs_in(Arc::new(SettingsTabs(Arc::clone(&settings))), cx);
                     }
+                    shell.keep_search_in(Arc::new(SettingsSearch(Arc::clone(&settings))));
                     if let Some(kept) = kept.clone() {
                         shell.watch_reports(kept, cx);
                         if let Some(reports) = shell.reports() {

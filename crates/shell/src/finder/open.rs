@@ -3,6 +3,7 @@
 
 //! What choosing a row of the search box does.
 
+use find::{ItemKey, Query};
 use ui::component::WindowExt as _;
 use ui::{Action, Context, SharedString, Window};
 
@@ -27,20 +28,29 @@ impl Clone for Target {
     }
 }
 
+/// A row that was chosen, and the text it was chosen for.
+#[derive(Clone)]
+pub(super) struct Chosen {
+    pub key: ItemKey,
+    pub query: Query,
+    pub target: Target,
+}
+
 impl Shell {
-    /// Close the box and go where `target` says. Closing gives the focus
+    /// Close the box and go where `chosen` says. Closing gives the focus
     /// back to the screen that is left, so what is shown takes it after.
-    pub(super) fn go(&mut self, target: Target, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn go(&mut self, chosen: Chosen, window: &mut Window, cx: &mut Context<Self>) {
         if self.finder.open.take().is_none() {
             return;
         }
+        self.note_chosen(&chosen.query, &chosen.key, cx);
         window.close_dialog(cx);
         // An open drawer shows what belongs to the screen being left, and
         // keeps the tabs' commands waiting.
         if window.has_active_drawer(cx) {
             window.close_drawer(cx);
         }
-        match target {
+        match chosen.target {
             Target::Tab(id) => {
                 if let Some(index) = self.tabs.iter().position(|tab| tab.id == id) {
                     self.select(index, window, cx);
@@ -48,6 +58,7 @@ impl Shell {
                 }
             }
             Target::Page(key, tab) => {
+                self.note_opened(chosen.key, cx);
                 self.show_settings_tab(key, tab, window, cx);
                 if let Some(settings) = self.settings() {
                     settings.read(cx).take_focus().focus(window, cx);

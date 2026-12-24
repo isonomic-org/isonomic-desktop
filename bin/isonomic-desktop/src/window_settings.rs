@@ -33,7 +33,7 @@ use shell::settings::pages::general::{
 };
 use shell::settings::{APP, KEY};
 use shell::Shell;
-use ui::{Action, AnyWindowHandle, App, Context, Entity, Task, Window};
+use ui::{Action, AnyWindowHandle, App, Context, Entity, Task, WeakEntity, Window};
 
 use crate::parts::{AtLogin, CapsuleSettings};
 
@@ -146,7 +146,7 @@ fn dispatch(action: &dyn Action, cx: &mut App) {
 
 /// The window's own settings once Settings is offered: every quit waits
 /// for them to be saved.
-pub type Saves = Rc<RefCell<Option<Entity<SettingsModel>>>>;
+pub type Saves = Rc<RefCell<Option<(Entity<SettingsModel>, WeakEntity<Shell>)>>>;
 
 /// Let every quit wait for `shell`'s settings, and show in Settings the
 /// saves of them that `failures` says did not reach the disk, unless a
@@ -158,9 +158,8 @@ pub fn watch_saves(
     saves: &Saves,
     cx: &mut Context<Shell>,
 ) {
-    saves
-        .borrow_mut()
-        .clone_from(&shell.settings_model().cloned());
+    let model = shell.settings_model().cloned();
+    *saves.borrow_mut() = model.map(|model| (model, cx.weak_entity()));
     let Some(failures) = failures else {
         return;
     };
@@ -215,10 +214,17 @@ pub fn saved(
 /// [`saved`] for the window's own settings in `saves` and the Capsule's
 /// app settings in `file`.
 pub fn saved_in(saves: &Saves, file: &Arc<CapsuleSettings>, cx: &mut App) -> Task<()> {
-    let flushed = saves
-        .borrow()
-        .as_ref()
-        .map(|model| model.read(cx).flushed());
+    let flushed = saves.borrow().clone().map(|(model, shell)| {
+        // In a task: the quit may come from the shell itself.
+        let search = cx.spawn(async move |cx| {
+            let _ = shell.update(cx, |shell, _| shell.flush_search());
+        });
+        let model = model.read(cx).flushed();
+        async move {
+            search.await;
+            model.await
+        }
+    });
     let file = Arc::clone(file);
     saved(flushed, move |left| file.wait_written(left), cx)
 }
@@ -259,7 +265,7 @@ mod tests {
         });
         cx.run_until_parked();
         model.update(cx, |model, cx| model.set(CONFIRM_QUIT, json!(true), cx));
-        let saves = Saves::new(RefCell::new(Some(model)));
+        let saves = Saves::new(RefCell::new(Some((model, WeakEntity::new_invalid()))));
         let task = cx.update(|cx| saved_in(&saves, &file, cx));
         let finished = done(cx, task);
         cx.run_until_parked();

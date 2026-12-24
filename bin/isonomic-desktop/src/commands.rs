@@ -11,8 +11,8 @@ use ui::appearance::Mode;
 use ui::{Action, AppContext as _, KeyBinding, Menu, MenuItem};
 
 use crate::{
-    Acknowledgements, CloseTab, Find, GetModel, Hide, KeyboardShortcuts, MatchSystem, NextTab,
-    OpenSettings, PreviousTab, Quit, UseDark, UseLight,
+    Acknowledgements, CloseTab, Find, ForgetHabits, ForgetRecent, GetModel, Hide,
+    KeyboardShortcuts, MatchSystem, NextTab, OpenSettings, PreviousTab, Quit, UseDark, UseLight,
 };
 
 /// What the search box is called where it can be opened from.
@@ -74,6 +74,8 @@ pub fn on_shell_keys(
         |s, w, cx| s.show_settings_tab("models", Some(1), w, cx),
         cx,
     );
+    serve::<ForgetRecent>(window, shell, |s, _, _| s.forget_recent(), cx);
+    serve::<ForgetHabits>(window, shell, |s, _, _| s.forget_habits(), cx);
     serve::<UseLight>(window, shell, |s, _, cx| s.use_mode(Mode::Light, cx), cx);
     serve::<UseDark>(window, shell, |s, _, cx| s.use_mode(Mode::Dark, cx), cx);
     serve::<MatchSystem>(window, shell, |s, _, cx| s.use_mode(Mode::System, cx), cx);
@@ -180,6 +182,18 @@ pub fn commands() -> Vec<Command> {
         keyed(
             CLOSE_TAB_KEY,
             plain("Close the tab", "close", &[], Box::new(CloseTab)),
+        ),
+        plain(
+            "Forget recent items",
+            "recently-viewed",
+            &["clear history"],
+            Box::new(ForgetRecent),
+        ),
+        plain(
+            "Forget what search has learned",
+            "erase",
+            &["reset search", "habits"],
+            Box::new(ForgetHabits),
         ),
         plain(
             "Acknowledgements",

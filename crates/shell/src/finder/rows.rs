@@ -12,8 +12,12 @@ use super::sources::{Item, Kind};
 
 /// The most rows shown for a typed text: one key opens each.
 pub(super) const MOST: usize = 9;
+/// The most things opened last that are shown.
+const RECENT: usize = 6;
 /// The most commands offered before anything is typed.
 const SUGGESTED: usize = 4;
+/// The heading of the things opened last.
+pub(super) const LAST_OPENED: &str = "Recent";
 /// Typed first, it lists commands only.
 const COMMANDS_ONLY: char = '>';
 
@@ -34,9 +38,17 @@ pub(super) struct Section {
 /// What the rows are chosen by, besides the text.
 pub(super) struct By<'a> {
     pub habits: &'a Habits,
+    /// What was opened last, newest first.
+    pub recent: &'a [ItemKey],
     /// What is on screen behind the box.
     pub on_screen: &'a ItemKey,
     pub now: Millis,
+}
+
+/// What is looked for with `typed`.
+pub(super) fn query(typed: &str) -> Query {
+    let typed = typed.trim_start();
+    Query::new(typed.strip_prefix(COMMANDS_ONLY).unwrap_or(typed))
 }
 
 /// The rows for `typed`. No section is empty.
@@ -49,6 +61,7 @@ pub(super) fn sections(items: &[Item], typed: &str, by: &By<'_>) -> Vec<Section>
         }
         Some(rest) => vec![best(items, rest, by, |item| item.kind == Kind::Command)],
         None if Query::new(typed).is_empty() => vec![
+            recent(items, by),
             listed("Apps", items, usize::MAX, |item| item.kind == Kind::App),
             listed("Suggested", items, SUGGESTED, |item| item.suggested),
         ],
@@ -58,6 +71,20 @@ pub(super) fn sections(items: &[Item], typed: &str, by: &By<'_>) -> Vec<Section>
         .into_iter()
         .filter(|section| !section.rows.is_empty())
         .collect()
+}
+
+/// What was opened last and is still there, but not what is on screen.
+fn recent(items: &[Item], by: &By<'_>) -> Section {
+    let there = by.recent.iter().filter(|key| *key != by.on_screen);
+    let there = there.filter_map(|key| items.iter().position(|item| item.candidate.key == *key));
+    let rows = there.take(RECENT).map(|item| Row {
+        item,
+        bold: Vec::new(),
+    });
+    Section {
+        heading: Some(LAST_OPENED),
+        rows: rows.collect(),
+    }
 }
 
 fn listed(
