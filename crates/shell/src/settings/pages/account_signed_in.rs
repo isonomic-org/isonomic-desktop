@@ -287,21 +287,26 @@ pub fn danger_zone(inputs: &PageInputs) -> Vec<SettingItem> {
         idle && closes,
         Which::Close,
     );
+    // Their dialogs can be closed before the answer, so the rows say why too.
+    let failed = |action: &str| {
+        let why = inputs.account.why_failed(action)?;
+        Some(SharedString::from(why.to_owned()))
+    };
     vec![
         SettingItem::new(
             "Sign out on this computer",
             SettingField::render(move |_, _, _| sign_out()),
         )
-        .description(leaving(account.computers))
+        .description(failed("sign-out").unwrap_or_else(|| leaving(account.computers).into()))
         .keywords(["Sign out", "Danger zone", "Account"]),
         SettingItem::new(
             "Close account",
             SettingField::render(move |_, _, _| close()),
         )
-        .description(match closes {
-            true => "Ends the account on every computer.".to_owned(),
-            false => format!("Ends the account on every computer. {NOT_YET}"),
-        })
+        .description(failed("close").unwrap_or_else(|| match closes {
+            true => "Ends the account on every computer.".into(),
+            false => format!("Ends the account on every computer. {NOT_YET}").into(),
+        }))
         .keywords(["Close account", "Danger zone", "Account"]),
     ]
 }

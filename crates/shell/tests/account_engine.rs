@@ -13,7 +13,8 @@ use isonomic_proto::{ErrorCode, WireError};
 use isonomic_testkit::{FakeAccount, TestEngine, ACCOUNT_CODE};
 use shell::settings::account_engine::{EngineAccounts, ONLY_COMPUTER};
 use shell::settings::account_port::{
-    AccountKind, AccountPort as _, ChainStatus, EmailSignedIn, SignInWith, WalletStatus, NOT_YET,
+    AccountKind, AccountPort as _, ChainStatus, EmailSignedIn, Serves, SignInWith, WalletStatus,
+    NOT_YET,
 };
 use tokio::runtime::Runtime;
 
@@ -137,11 +138,8 @@ fn an_engine_that_lists_no_computers_still_shows_the_account() {
     rig.engine.fail_next("account.devices", locked);
     let listed = rig.wait(rig.accounts.devices());
     assert!(listed.is_err_and(|why| why.contains("The key store is locked.")));
-    // An export this engine doesn't know is not offered; one it does is.
-    assert!(rig.accounts.serves().export);
-    rig.engine.fail_next("account.export", unknown.clone());
-    rig.wait(rig.accounts.get()).unwrap();
-    assert!(!rig.accounts.serves().export);
+    // What the pinned engine can't do is not offered.
+    assert_eq!(rig.accounts.serves(), Serves::default());
     rig.engine.fail_next("account.export", unknown);
     assert_eq!(rig.wait(rig.accounts.export()), Err(NOT_YET.to_owned()));
 }

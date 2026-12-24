@@ -182,3 +182,20 @@ stories:
   - act: {click: settings.account.email.remove-dialog.confirm}
   - wait: {until: idle}
   - expect: {text: {target: settings.account, contains: ['person@example.com. The service did not answer.', 'its sign-in methods, as one file']}}
+- id: account.sign-out.refused
+  title: 'Account: a sign-out refused after its dialog was closed says why in its own row, not in another'
+  covers: {settings.account.sign-out: [pressed]}
+  given: {account: {signed_in: wallet}}
+  steps:
+  - open: settings/account
+  - fake: {fail: account.sign_out, with: The key store is locked.}
+  - fake: {hold: account.sign_out}
+  - act: {click: settings.account.sign-out}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - act: {click: settings.account.sign-out-dialog.confirm}
+  - wait: {until: idle}
+  - key: escape
+  - wait: {until: absent, target: settings.account.sign-out-dialog}
+  - fake: {release: account.sign_out}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account, contains: ['Sign out… The key store is locked.', 'its sign-in methods, as one file']}}
