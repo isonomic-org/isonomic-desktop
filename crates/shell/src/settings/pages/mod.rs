@@ -52,6 +52,7 @@ use super::data_account::AccountData;
 use super::data_privacy::{PrivacyData, Shortcut};
 use super::dictionary_ops::DictionaryState;
 use super::engine::SettingsEngine;
+use super::files_ops::FilesOps;
 use super::icons;
 use super::ids;
 use super::model::SettingsModel;
@@ -81,6 +82,8 @@ pub struct PageInputs {
     pub left_out: bool,
     /// Actions on the engine under way, and how the last ones went.
     pub ops: EngineOps,
+    /// Choosing where files are saved.
+    pub files: FilesOps,
     /// Starting at login; `None` when this copy has no login item.
     pub login: Option<LoginRow>,
     /// What About shows from the window.
