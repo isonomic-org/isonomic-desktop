@@ -35,7 +35,7 @@ Both suites below have run only on Linux arm64, on the current pins (the engine 
 
 ## Pins
 
-`SDK_REF`, `CHAT_REF` and `CAPSULE_REF` name the SDK, Chat and engine commits a build uses. `UI_REF` names the Isonomic UI commit; for now it is newer than the SDK's own pin, which it overrides, because Chat, the editor, Views, Grid and Settings need it. Views and Grid are taken at release tags in `Cargo.toml`, as the editor is. The engine at `CAPSULE_REF` must build on the same SDK commit as the window; the release preparation refuses a build where they differ. The editor stays at the release Chat builds on (rc.9) until Chat moves to a newer one.
+`SDK_REF`, `CHAT_REF` and `CAPSULE_REF` name the SDK, Chat and engine commits a build uses. `UI_REF` names the Isonomic UI commit; it overrides the SDK's older pin for Chat, the editor, Views, Grid, Settings and right-to-left Hebrew and Arabic (the library's `bidi-direction` feature and GPUI copy). Views and Grid are taken at release tags in `Cargo.toml`, as the editor is. The release preparation refuses a `CAPSULE_REF` engine built on another SDK commit. The editor stays at the release Chat builds on (rc.9) until Chat moves to a newer one.
 
 ## Next, in order
 
