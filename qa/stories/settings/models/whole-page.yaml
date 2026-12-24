@@ -7,7 +7,6 @@ stories:
   title: 'Models: whole page in light'
   covers: {settings.models: [light]}
   tags: [visual]
-  known: {why: Some words are fainter on the light theme than 4.5 to 1., fails: 'contrast: 2: "Ready" at 4.1; "Idle" at 4.3'}
   steps:
   - window: {theme: light}
   - open: settings/models

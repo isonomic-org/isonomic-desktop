@@ -32,7 +32,6 @@ stories:
   title: 'Account, settings.account.email.remove-dialog: opens with the focus on Cancel, as what it does cannot be undone'
   covers: {settings.account.email.remove-dialog: [open]}
   given: {account: {signed_in: email}}
-  known: {why: 'A dialog opens with the focus on itself, so a question about losing something does not start on Cancel.', fails: 'focused: Button Some("Cancel") at'}
   steps:
   - open: settings/account
   - act: {click: settings.account.email.remove}
@@ -54,7 +53,6 @@ stories:
   title: 'Account, settings.account.wallet.unlink-dialog: opens with the focus on Cancel, as what it does cannot be undone'
   covers: {settings.account.wallet.unlink-dialog: [open]}
   given: {account: {signed_in: email, linked_wallet: test-wallet-0001}}
-  known: {why: 'A dialog opens with the focus on itself, so a question about losing something does not start on Cancel.', fails: 'focused: Button Some("Cancel") at'}
   steps:
   - open: settings/account
   - act: {click: settings.account.wallet.unlink}
@@ -76,7 +74,6 @@ stories:
   title: 'Account, settings.account.sign-out-dialog: opens with the focus on Cancel, as what it does cannot be undone'
   covers: {settings.account.sign-out-dialog: [open]}
   given: {account: {signed_in: email}, engine: {kit_status: {saved_at: 1796256000}}}
-  known: {why: 'A dialog opens with the focus on itself, so a question about losing something does not start on Cancel.', fails: 'focused: Button Some("Cancel") at'}
   steps:
   - open: settings/account
   - act: {click: settings.account.sign-out}
@@ -94,16 +91,18 @@ stories:
   - key: escape
   - wait: {until: absent, target: settings.account.sign-out-dialog}
   - expect: {focused: settings.account.sign-out}
-- id: account.close-dialog.starts-on-cancel
-  title: 'Account, settings.account.close-dialog: opens with the focus on Cancel, as what it does cannot be undone'
+- id: account.close-dialog.starts-in-its-field
+  title: 'Account, settings.account.close-dialog: opens in the field for its word, and Enter there does nothing before the word is typed'
   covers: {settings.account.close-dialog: [open]}
   given: {account: {signed_in: email}}
-  known: {why: 'A dialog opens with the focus on itself, so a question about losing something does not start on Cancel.', fails: 'focused: Button Some("Cancel") at'}
   steps:
   - open: settings/account
   - act: {click: settings.account.close}
   - wait: {until: present, target: settings.account.close-dialog}
-  - expect: {focused: {role: Button, name: Cancel}}
+  - expect: {focused: {role: TextInput, name: Type CLOSE}}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {present: settings.account.close-dialog.typed}
 - id: account.close-dialog.gives-focus-back
   title: 'Account, settings.account.close-dialog: Escape gives the focus back to what opened it'
   covers: {settings.account.close-dialog: [escape]}

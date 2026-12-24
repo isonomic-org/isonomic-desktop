@@ -19,7 +19,6 @@ use ui::component::setting::{
 };
 use ui::component::{Disableable as _, Sizable as _};
 use ui::extra::common::Tone;
-use ui::extra::status_badge::StatusBadge;
 use ui::{
     div, Entity, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
     Styled as _, TestSupportExt as _,
@@ -196,7 +195,7 @@ fn status(about: &AboutInputs) -> SettingItem {
     let ready = about.updates_on && about.status.stage == UpdateStage::Ready;
     let relaunching = about.status.stage == UpdateStage::Relaunching;
     let relaunch = about.relaunch.clone();
-    let field = SettingField::render(move |_, _, _| {
+    let field = SettingField::render(move |_, _, cx| {
         let button = ready.then(|| relaunch.clone()).flatten().map(|act| {
             Button::new(ids::control(PAGE, RELAUNCH))
                 .primary()
@@ -211,10 +210,12 @@ fn status(about: &AboutInputs) -> SettingItem {
             .test_support()
             .gap_2()
             .items_center()
-            .child(
-                StatusBadge::new(ids::part(&ids::control(PAGE, UPDATE_STATUS), "word"), word)
-                    .tone(tone),
-            )
+            .child(states::badge(
+                ids::part(&ids::control(PAGE, UPDATE_STATUS), "word"),
+                word,
+                tone,
+                cx,
+            ))
             .children(button)
             .into_any_element()
     });

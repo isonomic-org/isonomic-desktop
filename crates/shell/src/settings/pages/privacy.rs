@@ -19,6 +19,7 @@ use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::setting::{SettingField, SettingItem, SettingPage};
 use ui::component::{Disableable as _, Sizable as _};
 use ui::extra::segmented_switcher::{Segment, SegmentedSwitcher};
+use ui::Axis;
 use ui::{IntoElement, ParentElement as _, SharedString, Styled as _};
 
 use super::super::data::Loaded;
@@ -309,7 +310,9 @@ fn report_mode(inputs: &PageInputs) -> SettingItem {
                 .to_string()
         }
     };
+    // The choices stand under their words, so they fit a narrow window.
     SettingItem::new("Problem reports", field)
+        .layout(Axis::Vertical)
         .description(SharedString::from(description))
         .keywords(["Problem reports", "Privacy & permissions"])
 }

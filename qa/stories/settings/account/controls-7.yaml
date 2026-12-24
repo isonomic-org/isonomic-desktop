@@ -322,7 +322,6 @@ stories:
   title: Everything that closing the account does can be read in full before it is confirmed
   covers: {settings.account.close-dialog: [open]}
   given: {account: {signed_in: email}}
-  known: {why: What closing the account does is cut off at the end of its first line., fails: 'no_cut_text: 4: "The email address is deleted from the sign-in service and no "; "The address and the dates its keys changed stay on the chai"; "Data on this computer is not touched unless you choose to d"; "For a wallet account: the wallet keeps its address. Closing e"'}
   steps:
   - open: settings/account
   - act: {click: settings.account.close}

@@ -12,7 +12,6 @@
 use ui::base::{h_flex, v_flex};
 use ui::component::setting::{SettingField, SettingItem};
 use ui::extra::common::Tone;
-use ui::extra::status_badge::StatusBadge;
 use ui::{ParentElement as _, SharedString, Styled as _};
 
 use super::super::account_port::AccountComputer;
@@ -210,16 +209,18 @@ fn computer_row(computer: AccountComputer, only: bool, inputs: &PageInputs) -> S
         None
     };
     let left_out = inputs.left_out;
-    let field = SettingField::render(move |_, _, _| {
+    let field = SettingField::render(move |_, _, cx| {
         let mut row = h_flex().gap_2();
         if this {
-            row = row.child(StatusBadge::new("this", "This computer").tone(Tone::Info));
+            row = row.child(states::badge("this", "This computer", Tone::Info, cx));
         }
         if waiting {
-            row = row.child(
-                StatusBadge::new("waiting", "A change is waiting to reach the chain")
-                    .tone(Tone::Warning),
-            );
+            row = row.child(states::badge(
+                "waiting",
+                "A change is waiting to reach the chain",
+                Tone::Warning,
+                cx,
+            ));
         }
         if !left_out {
             return states::findable(id.clone(), row);

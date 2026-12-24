@@ -17,8 +17,6 @@ use ui::component::setting::{SettingField, SettingItem};
 use ui::component::switch::Switch;
 use ui::component::{Disableable as _, Sizable as _};
 use ui::extra::common::Tone;
-use ui::extra::explained_tooltip::ExplainedTooltip;
-use ui::extra::status_badge::StatusBadge;
 use ui::{
     div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Styled as _,
     TestSupportExt as _,
@@ -206,9 +204,10 @@ fn installed_row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> Se
     let usable = !inputs.offline;
     let view = inputs.view.clone();
     let shown = name.clone();
-    let field = SettingField::render(move |_, _, _| {
+    let field = SettingField::render(move |_, window, cx| {
         let (view, model, shown) = (view.clone(), model.clone(), shown.clone());
-        let default_for = ExplainedTooltip::new(
+        // G8: no call keeps model defaults yet.
+        let default_for = states::why(
             row_id("installed", &model, "default-for-why"),
             Button::new(row_id("installed", &model, "default-for"))
                 .label("Set as default")
@@ -216,9 +215,10 @@ fn installed_row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> Se
                 .ghost()
                 .disabled(true),
             "Set as default",
-        )
-        // G8: no call keeps model defaults yet.
-        .off_because(NO_DEFAULTS);
+            NO_DEFAULTS,
+            window,
+            cx,
+        );
         let row_id_of = row_id("installed", &model, "");
         let remove = Button::new(row_id("installed", &model, "remove"))
             .label("Remove")
@@ -244,7 +244,7 @@ fn installed_row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> Se
         let row = h_flex()
             .gap_2()
             .items_center()
-            .child(StatusBadge::new("state", word).tone(tone))
+            .child(states::badge("state", word, tone, cx))
             .child(default_for)
             .child(remove);
         let row = states::findable(row_id_of, row);
@@ -295,7 +295,12 @@ pub fn downloading(
                 .outline()
                 .loading(cancelling)
                 .disabled(cancelling)
-                .on_click(move |_, _, cx| {
+                .on_click(move |event, _, cx| {
+                    // Cancel takes the place of Download, so the second
+                    // press of a double click on Download lands here.
+                    if event.click_count() > 1 {
+                        return;
+                    }
                     let model = model.clone();
                     let _ = view.update(cx, |view, cx| view.cancel_download(model, cx));
                 }),
