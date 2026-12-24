@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Devices & sync, version 1: this computer, and the computers in the
-//! account. The account's list of computers is not in the engine yet
-//! (`account.devices`), so until this computer is signed in through the
-//! account port the list is one row, this computer, built from its
-//! identity and hardware. Its key's fingerprint and where the key is kept
+//! account. Until this computer is signed in, and with an engine that does
+//! not list the account's computers yet (`account.devices`), the list is
+//! one row, this computer, built from its identity and hardware. Its key's fingerprint and where the key is kept
 //! are "Not available yet". Pairing, sync, the network and the history
 //! come later and are drawn as such.
 

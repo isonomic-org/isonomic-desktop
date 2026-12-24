@@ -24,7 +24,7 @@ pub const STUCK: &str =
 
 /// Said when an engine takes connections and has answered none for a while.
 pub const SILENT: &str =
-    "Isonomic\u{2019}s engine is running and doesn\u{2019}t answer. If this stays, restart your computer.";
+    "Isonomic\u{2019}s engine doesn\u{2019}t answer. If this stays, restart your computer.";
 
 /// Said when the engine this window itself started is an older one: stopping
 /// it would only start it again.
@@ -91,7 +91,7 @@ pub async fn stop(apps: &Connector) -> Older {
         }
         // It went as it was asked, before it answered.
         _ if apps().await.is_err() => Older::Stopping,
-        Ok(Err(_)) => Older::Stuck,
-        Err(_) => Older::Silent,
+        Ok(Err(ClientError::Engine(_))) => Older::Stuck,
+        _ => Older::Silent,
     }
 }
