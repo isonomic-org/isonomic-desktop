@@ -95,6 +95,11 @@ pub mod tokens {
         px(600.)
     }
 
+    /// The least width of the bar that shows how far a download is.
+    pub fn download_bar_width() -> Pixels {
+        px(80.)
+    }
+
     /// Width of the window's search box.
     pub fn finder_width() -> Pixels {
         px(640.)
