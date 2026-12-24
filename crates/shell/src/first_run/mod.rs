@@ -474,3 +474,4 @@ fn size(bytes: u64) -> String {
 }
 
 mod view;
+pub(crate) use view::shortened;
