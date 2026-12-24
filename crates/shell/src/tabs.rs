@@ -94,6 +94,23 @@ impl Shell {
         }
     }
 
+    /// Build the apps in `ids` now, in the background, without opening a
+    /// tab: they have work to do whether or not the person looks at them.
+    /// Under the cap on loaded apps they are the first to go, and the cap
+    /// is next looked at when a tab is opened. An id not on the rail is
+    /// passed over.
+    pub fn load_at_start(&mut self, ids: &[String], window: &mut Window, cx: &mut Context<Self>) {
+        let named = |tab: &&Tab| ids.iter().any(|id| tab.id == id.as_str());
+        for app in self
+            .tabs
+            .iter()
+            .filter(named)
+            .filter_map(|t| t.app.as_ref())
+        {
+            app.update(cx, |app, cx| app.load_at_start(window, cx));
+        }
+    }
+
     /// Put a placeholder on the rail for an app this build does not have.
     pub fn hold_place(&mut self, place: Place, cx: &mut Context<Self>) {
         self.tabs.push(Tab {

@@ -9,7 +9,9 @@
 //! the engine for the app's token (`apps.grant`, from the app's own
 //! manifest), scopes a client to it and hands the app its context. From then
 //! on the tab draws the app's root view and the rail follows its attention
-//! signal. The shell never calls the engine for the app.
+//! signal. The shell never calls the engine for the app. An app with work of
+//! its own to do can be built when the window opens instead
+//! ([`AppTab::load_at_start`]).
 //!
 //! The hardware profile caps how many apps stay loaded ([`loaded_cap`]).
 //! Past the cap the shell unloads the least recently used: the app's
@@ -25,6 +27,7 @@ use isonomic_app::{AppContext, Attention, LoadedApp, Registration, SettingsStore
 use isonomic_client::{AppClient, Client};
 
 use crate::folders::{self, Folders};
+use crate::lifecycle::{ASK_AGAIN, ASK_AGAIN_MOST};
 use crate::user_input::UserInput;
 pub(crate) use lineup::Placeholder;
 pub use lineup::{lineup, Entry, Place, LINEUP};
@@ -38,7 +41,7 @@ use ui::component::theme::ActiveTheme as _;
 use ui::component::Sizable as _;
 use ui::{
     div, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _,
-    Render, SharedString, Styled as _, TestSupportExt as _, Window,
+    Render, SharedString, Styled as _, Task, TestSupportExt as _, Window,
 };
 
 /// How many apps stay loaded on a machine of `profile` (the engine
@@ -108,6 +111,8 @@ pub struct AppTab {
     client: Option<AppClient>,
     /// Deep links that arrived before the app was built.
     pending_links: Vec<String>,
+    /// Being built without its tab being opened.
+    behind: bool,
     /// The folders linked to the app, for an app offered the files kit.
     /// Made when the app first opens.
     folders: Option<ui::Entity<Folders>>,
@@ -122,6 +127,7 @@ impl AppTab {
             attention: Attention::None,
             client: None,
             pending_links: Vec::new(),
+            behind: false,
             folders: None,
         }
     }
@@ -147,12 +153,48 @@ impl AppTab {
     /// The tab was selected. The first time, grant the app's token, then
     /// build the app. Later calls do nothing; a failed grant is tried again.
     pub fn activate(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.behind = false;
+        self.ask(window, cx).detach();
+    }
+
+    /// Build the app without its tab being opened: once the engine is
+    /// connected, and again after a failed grant, waiting longer each time.
+    /// It ends once the app has been built, by this or by the person; from
+    /// then on the app unloads and opens as any other. The keyboard stays
+    /// where it is.
+    pub(crate) fn load_at_start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let mut live = self.host.client.live();
+        cx.spawn_in(window, async move |tab, cx| {
+            let mut pause = ASK_AGAIN;
+            while live.wait_for(|live| live.connected).await.is_ok() {
+                let asked = tab.update_in(cx, |tab, window, cx| {
+                    // Unless the person's own ask is on its way.
+                    tab.behind |= !matches!(tab.state, AppState::Granting);
+                    tab.client.is_none().then(|| tab.ask(window, cx))
+                });
+                let Ok(Some(asked)) = asked else {
+                    return; // built once already, or the tab is gone
+                };
+                asked.await;
+                if !matches!(tab.read_with(cx, |tab, _| tab.client.is_none()), Ok(true)) {
+                    return;
+                }
+                cx.background_executor().timer(pause).await;
+                pause = (pause * 2).min(ASK_AGAIN_MOST);
+            }
+        })
+        .detach();
+    }
+
+    /// Grant the token if there is none yet, and build the app. The task
+    /// ends once the engine has answered.
+    fn ask(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Task<()> {
         if !matches!(self.state, AppState::Closed | AppState::Failed(_)) {
-            return;
+            return Task::ready(());
         }
         if let Some(client) = self.client.clone() {
             self.open(client, window, cx);
-            return;
+            return Task::ready(());
         }
         self.state = AppState::Granting;
         cx.notify();
@@ -170,7 +212,6 @@ impl AppTab {
                 }
             });
         })
-        .detach();
     }
 
     /// Hand the app a deep link. An app that isn't built yet gets it once
@@ -240,7 +281,16 @@ impl AppTab {
         // The shell's client mints, and only while the person acts here.
         context = context.with_user_actions(self.host.input.source(self.host.client.agents()));
         let registration = &self.registration;
-        let app = match reports::panic::contain(|| registration.open(context, window, cx)) {
+        let focused = window.focused(cx);
+        let built = reports::panic::contain(|| registration.open(context, window, cx));
+        if std::mem::take(&mut self.behind) {
+            // An app may take the keyboard as it is built; nobody opened it.
+            match focused {
+                Some(focused) => focused.focus(window, cx),
+                None => window.blur(cx),
+            }
+        }
+        let app = match built {
             Ok(app) => app,
             Err(error) => return self.stopped(error, cx),
         };
