@@ -106,6 +106,7 @@ fn manifest() -> Manifest {
         capabilities: Capabilities {
             agents: Some(AgentsAccess {
                 kits: vec![FILES_KIT.into(), "web".into()],
+                ..Default::default()
             }),
             ..Default::default()
         },

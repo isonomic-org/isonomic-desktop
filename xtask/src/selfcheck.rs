@@ -7,8 +7,8 @@
 //! Runs the window inside `dist/Isonomic.app` twice, as its own instance
 //! with a fresh scratch Capsule, never through `open` or the URL scheme:
 //! first `ISONOMIC_SELF_CHECK=<prompt>` (first run, Chat, a turn, then stop
-//! and continue), then `ISONOMIC_SELF_CHECK=link` with `isonomic://chat/home`
-//! as a launch argument. The prompt run gets a fresh scratch Capsule, with
+//! and continue), then `ISONOMIC_SELF_CHECK=link` with [`LINK`] as a launch
+//! argument. The prompt run gets a fresh scratch Capsule, with
 //! the model files in `--models` linked or copied in. The link run is a
 //! second launch on that same Capsule: first run already done, and the ID
 //! made in the first run read again. That relaunch needs an engine that
@@ -29,7 +29,7 @@ use std::process::Command;
 use crate::{bundle, util};
 
 const DEFAULT_PROMPT: &str = "Plan one day in Lisbon";
-const LINK: &str = "isonomic://chat/home";
+const LINK: &str = "isonomic://chat/new?text=Plan%20a+trip";
 /// The engine's line when it keeps the ID's keys in memory (isonomic-capsule
 /// `identity::store_choice::MEMORY_NOTE`).
 pub const MEMORY_NOTE: &str = "keys kept in memory: scratch Capsule";

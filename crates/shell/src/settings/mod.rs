@@ -9,6 +9,7 @@
 //! (`engine`). The sidebar's map is `nav`, the shared states are
 //! `states`, and each page is built in `pages`.
 
+pub mod account_engine;
 #[cfg(debug_assertions)]
 pub mod account_fake;
 pub mod account_ops;
@@ -116,9 +117,9 @@ pub struct Settings {
     report_saving: Option<window_ops::Saving>,
     /// What Account and Devices & sync show, and Account's dialogs.
     account: AccountData,
-    /// What account questions are asked of: `Unavailable` in every real
-    /// build until the engine has account calls.
+    /// What account questions are asked of, and what follows its changes.
     account_port: Arc<dyn AccountPort>,
+    account_changes: Option<Task<()>>,
     /// Redrawing Resend's countdown, and following a wallet.
     email_tick: Option<Task<()>>,
     /// How many times connecting a wallet was started or let go: what
@@ -248,6 +249,7 @@ impl Settings {
                 ..AccountData::default()
             },
             account_port: std::sync::Arc::new(account_port::Unavailable),
+            account_changes: None,
             email_tick: None,
             wallet_ask: 0,
             dictionary: DictionaryState::default(),
@@ -255,7 +257,7 @@ impl Settings {
             compute: compute_ops::ComputeState::default(),
             _live: live,
         }
-        .with_build_port()
+        .with_build_port(cx)
     }
 
     /// Ask the engine again for what the pages show from it: each time
@@ -278,10 +280,15 @@ impl Settings {
     }
 
     /// The account port this build answers with.
-    fn with_build_port(mut self) -> Self {
-        self.account_port = account_port::for_this_build();
-        self.account.sign_in = self.account_port.available();
-        self.account.by_wallet = self.account_port.offers_wallet();
+    fn with_build_port(mut self, cx: &mut Context<Self>) -> Self {
+        let engine = self.engine.clone();
+        self.take_port(
+            account_port::for_this_build(|| match engine {
+                Some(engine) => engine.accounts(),
+                None => std::sync::Arc::new(account_port::Unavailable),
+            }),
+            cx,
+        );
         // The check build plays the stories of what is left out too. A
         // release build can't be asked to.
         #[cfg(debug_assertions)]

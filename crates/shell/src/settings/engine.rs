@@ -6,6 +6,8 @@
 //! engine. Only calls the client has are here; what it does not have yet
 //! is drawn "Not available yet" on its page, never guessed at.
 
+use std::sync::Arc;
+
 use futures::future::BoxFuture;
 use futures::stream::BoxStream;
 use isonomic_client::{Client, ConnectionStates, Live};
@@ -17,6 +19,8 @@ use isonomic_proto::providers::{AddProvider, ModelProvider};
 use isonomic_proto::HardwareProfile;
 use tokio::sync::watch;
 
+use super::account_engine::EngineAccounts;
+use super::account_port::{AccountPort, Unavailable};
 use crate::logs::LogSource;
 
 /// An answer that comes later, or the engine's words when it fails.
@@ -36,6 +40,11 @@ pub trait SettingsEngine: LogSource {
     /// services: a watch the client keeps, so a page follows it without
     /// asking.
     fn live(&self) -> watch::Receiver<Live>;
+
+    /// What answers for accounts.
+    fn accounts(&self) -> Arc<dyn AccountPort> {
+        Arc::new(Unavailable)
+    }
 
     /// Whether the recovery kit was saved, and when (`identity.kit_status`).
     fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>>;
@@ -70,6 +79,17 @@ pub trait SettingsEngine: LogSource {
     /// Stop the engine in order (`system.shutdown`). The window's link
     /// starts it again when it finds nothing listening.
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>>;
+
+    /// Whether online models may be used (`models.remote_state`): "Only
+    /// this device" is on while they may not.
+    fn remote(&self) -> Answer<bool> {
+        unanswered()
+    }
+
+    fn set_remote(&self, on: bool) -> Answer<()> {
+        let _ = on;
+        unanswered()
+    }
 
     /// Every model the engine offers, installed or not (`models.catalogue`).
     fn catalogue(&self) -> Answer<Vec<CatalogueEntry>> {
@@ -206,6 +226,10 @@ impl SettingsEngine for Client {
         Client::live(self)
     }
 
+    fn accounts(&self) -> Arc<dyn AccountPort> {
+        Arc::new(EngineAccounts::new(self.clone()))
+    }
+
     fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
         let client = self.clone();
         Box::pin(async move {
@@ -226,6 +250,17 @@ impl SettingsEngine for Client {
                 .await
                 .map_err(crate::workspace::engine::said)
         })
+    }
+
+    fn remote(&self) -> Answer<bool> {
+        ask(self, |c| async move { c.models().remote().await })
+    }
+
+    fn set_remote(&self, on: bool) -> Answer<()> {
+        ask(
+            self,
+            move |c| async move { c.models().set_remote(on).await },
+        )
     }
 
     fn identity(&self) -> Answer<Identity> {

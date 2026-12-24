@@ -22,7 +22,7 @@ use isonomic_proto::HardwareProfile;
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 use shell::logs::LogSource;
-use shell::settings::engine::{Answer, SettingsEngine};
+use shell::settings::engine::{Answer, SettingsEngine, NEEDS_UPDATE};
 use tokio::sync::watch;
 
 use crate::script::{Script, TOO_OLD};
@@ -34,6 +34,7 @@ pub const READS: &[&str] = &[
     "identity.kit_status",
     "models.catalogue",
     "models.providers",
+    "models.remote_state",
     "system.profile",
     "connections.list",
     "connections.tools",
@@ -52,6 +53,8 @@ pub const OPTIONAL: &[&str] = &[
     "models.download_cancel",
     "models.remove",
     "models.providers",
+    "models.remote",
+    "models.remote_state",
     "models.provider_add",
     "models.provider_remove",
     "system.profile",
@@ -80,6 +83,7 @@ const HOLDS: &[&str] = &[
     "permissions",
     "profile",
     "providers",
+    "remote",
     "services",
     "sign_in_url",
     "tools",
@@ -305,6 +309,23 @@ impl SettingsEngine for Engine {
 
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
         self.call("system.shutdown", Value::Null, |_| Ok(Value::Null))
+    }
+
+    /// A fixture that says nothing of it has an engine without the calls.
+    fn remote(&self) -> Answer<bool> {
+        self.call("models.remote_state", Value::Null, |has| {
+            has["remote"]
+                .as_bool()
+                .map(Value::Bool)
+                .ok_or(NEEDS_UPDATE.into())
+        })
+    }
+
+    fn set_remote(&self, on: bool) -> Answer<()> {
+        self.call("models.remote", json!({"on": on}), move |has| {
+            has["remote"] = json!(on);
+            Ok(Value::Null)
+        })
     }
 
     fn catalogue(&self) -> Answer<Vec<CatalogueEntry>> {

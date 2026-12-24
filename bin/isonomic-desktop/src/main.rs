@@ -349,7 +349,7 @@ fn main() {
                     let _ = live.wait_for(|live| live.connected).await;
                     let _ = cx.update_window(window, |_, window, cx| {
                         chat.update(cx, |shell, cx| {
-                            shell.open_link("isonomic://chat/home", window, cx);
+                            shell.open_link("isonomic://chat/new", window, cx);
                         })
                     });
                 })
