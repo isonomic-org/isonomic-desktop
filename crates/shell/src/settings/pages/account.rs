@@ -29,7 +29,6 @@ use ui::component::copy_button::CopyButton;
 use ui::component::setting::{SettingField, SettingItem};
 use ui::component::{Disableable as _, Sizable as _};
 use ui::extra::common::Tone;
-use ui::extra::status_badge::StatusBadge;
 use ui::{App, Context, IntoElement as _, ParentElement as _, SharedString, Styled as _, Window};
 
 use super::super::account_port::{NO_SIGN_IN, NO_WALLET};
@@ -350,8 +349,8 @@ fn recovery_kit(inputs: &PageInputs) -> Vec<SettingItem> {
         .keywords([ROW, "Account"])];
     };
     let about = row.about();
-    let field = SettingField::render(move |_, _, _| {
-        let badge = StatusBadge::new("badge", row.status()).tone(row.tone());
+    let field = SettingField::render(move |_, _, cx| {
+        let badge = states::badge("badge", row.status(), row.tone(), cx);
         let id = ids::section(PAGE, SECTION);
         states::findable(
             id.clone(),

@@ -35,7 +35,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: app-stress-${{ github.ref }}
+  group: app-stress-two-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -56,7 +56,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel, ubuntu-latest]
+        # Not 26.04 yet: the engine's database needs libxml2.so.2, which that
+        # one no longer has.
+        os: [macos-15, ubuntu-24.04]
     defaults:
       run:
         shell: bash
@@ -115,7 +117,7 @@ jobs:
         if: matrix.os != 'macos-15-intel'
         env:
           ISONOMIC_STRESS_STARTS: "50"
-          ISONOMIC_STRESS_MINUTES: ${{ '10' }}
+          ISONOMIC_STRESS_MINUTES: ${{ inputs.minutes || '30' }}
         run: |
           run=(cargo test -p shell --all-features --test stress the_app_lasts -- --ignored --nocapture)
           # Linux has no screen here: a virtual one, drawn in software.

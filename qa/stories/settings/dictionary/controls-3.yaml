@@ -117,7 +117,6 @@ stories:
 - id: dictionary.flow.enter-saves
   title: 'Type a word and press Enter: the word is kept, as Save keeps it'
   covers: {settings.dictionary.entry-dialog.save: [focused]}
-  known: {why: 'Enter closes a dialog without doing what its button says, and what was typed is lost.', fails: 'present: {"text":"Kept"} is not on show'}
   steps:
   - open: settings/dictionary
   - act: {click: settings.dictionary.add}
@@ -130,3 +129,18 @@ stories:
   - wait: {until: absent, target: settings.dictionary.entry-dialog}
   - wait: {until: idle}
   - expect: {present: {text: Kept}}
+- id: dictionary.paste-dialog.back-focus
+  title: 'Paste many: Back returns to the field with the focus in it, and Escape closes the dialog'
+  covers: {settings.dictionary.paste-dialog.back: [pressed]}
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.paste}
+  - wait: {until: present, target: settings.dictionary.paste-dialog}
+  - type: Kept
+  - act: {click: settings.dictionary.paste-dialog.confirm}
+  - wait: {until: present, target: settings.dictionary.paste-dialog.review}
+  - act: {click: settings.dictionary.paste-dialog.back}
+  - wait: {until: absent, target: settings.dictionary.paste-dialog.review}
+  - expect: {focused: {role: MultilineTextInput}}
+  - key: escape
+  - wait: {until: absent, target: settings.dictionary.paste-dialog}

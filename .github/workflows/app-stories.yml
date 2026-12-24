@@ -55,7 +55,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest]
+        # Not 26.04 yet: the engine's database needs libxml2.so.2, which that
+        # one no longer has.
+        os: [ubuntu-24.04]
     defaults:
       run:
         shell: bash
@@ -101,7 +103,7 @@ jobs:
         run: cargo test -p shell --all-features --test settings_stories --no-run
       - name: The stories, in the app
         env:
-          ISONOMIC_STORIES: general
+          ISONOMIC_STORIES: ${{ inputs.stories }}
         run: |
           if [ -n "$ISONOMIC_STORIES" ]; then export STORIES=$ISONOMIC_STORIES; fi
           run=(cargo test -p shell --all-features --test settings_stories the_smoke_stories_hold_in_the_app -- --ignored --nocapture)

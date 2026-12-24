@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! A change that removes or restarts something asks first: what will
-//! happen in one sentence, Cancel, and a button named by what it does.
+//! happen in one sentence, Cancel, and a button named by what it does. It
+//! starts on Cancel, and only the button itself does it.
 
 use std::rc::Rc;
 
@@ -16,6 +17,7 @@ use ui::{
 
 use super::super::ids;
 use super::super::states::Action;
+use crate::dialog_keys::{DialogKeys, Enter};
 
 /// Open the confirmation `id`: `title`, then `sentence`; `verb` does
 /// `act` and closes it, Cancel only closes it.
@@ -29,28 +31,32 @@ pub fn open(
     cx: &mut App,
 ) {
     let (title, sentence, verb) = (title.into(), sentence.into(), verb.into());
-    window.open_dialog(cx, move |dialog, _, _| {
+    let (keys, cancel) = (DialogKeys::new(cx), cx.focus_handle());
+    let (drawn, first) = (keys.clone(), cancel.clone());
+    window.open_dialog(cx, move |dialog, _, cx| {
         let act = Rc::clone(&act);
-        dialog
-            .title(title.clone())
-            .centered()
-            .child(div().id(id.clone()).test_support().child(sentence.clone()))
-            .footer(
-                DialogFooter::new()
-                    .child(
-                        Button::new(ids::part(&id, "cancel"))
-                            .label("Cancel")
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(
-                        Button::new(ids::part(&id, "confirm"))
-                            .primary()
-                            .label(verb.clone())
-                            .on_click(move |_, window, cx| {
-                                window.close_dialog(cx);
-                                act(window, cx);
-                            }),
-                    ),
-            )
+        drawn.dress(
+            dialog.title(title.clone()).centered(),
+            div().id(id.clone()).test_support().child(sentence.clone()),
+            DialogFooter::new()
+                .child(
+                    Button::new(ids::part(&id, "cancel"))
+                        .label("Cancel")
+                        .track_focus(&cancel)
+                        .on_click(|_, window, cx| window.close_dialog(cx)),
+                )
+                .child(
+                    Button::new(ids::part(&id, "confirm"))
+                        .primary()
+                        .label(verb.clone())
+                        .on_click(move |_, window, cx| {
+                            window.close_dialog(cx);
+                            act(window, cx);
+                        }),
+                ),
+            Enter::Stays,
+            cx,
+        )
     });
+    keys.start(Some(&first), window, cx);
 }
