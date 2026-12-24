@@ -212,6 +212,29 @@ fn own_page(rest: &str) -> bool {
     port_is_one && !path.is_empty()
 }
 
+/// What can be done with an account from here, besides signing in and out.
+/// A control for what is not served is drawn as not available, so nobody
+/// presses it, or answers a question, to be told so.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Serves {
+    pub remove_email: bool,
+    pub unlink_wallet: bool,
+    pub export: bool,
+    /// Signing out can also delete Isonomic's data on this computer.
+    pub delete_data: bool,
+    pub close: bool,
+}
+
+impl Serves {
+    pub const ALL: Self = Self {
+        remove_email: true,
+        unlink_wallet: true,
+        export: true,
+        delete_data: true,
+        close: true,
+    };
+}
+
 /// What Account's dialogs ask for. Every method answers "not available
 /// yet" unless an implementation says otherwise.
 pub trait AccountPort: Send + Sync {
@@ -224,6 +247,11 @@ pub trait AccountPort: Send + Sync {
     /// Whether connecting a wallet can be offered too.
     fn offers_wallet(&self) -> bool {
         false
+    }
+
+    /// What else can be done with an account. Known when `available` is.
+    fn serves(&self) -> Serves {
+        Serves::default()
     }
 
     /// Whether "Only this device" is on: the engine then sends nothing out,
@@ -346,11 +374,6 @@ pub trait AccountPort: Send + Sync {
     fn sign_out(&self, delete_data: bool) -> Answer<()> {
         let _ = delete_data;
         not_yet()
-    }
-
-    /// Whether an account can be closed from here.
-    fn closes(&self) -> bool {
-        false
     }
 
     /// Close the account for good.

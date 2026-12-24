@@ -110,6 +110,7 @@ fn account_rows(account: &AccountInfo) -> Vec<SettingItem> {
 
 fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
     let view = inputs.view.clone();
+    let serves = inputs.account.serves;
     let email = match &account.email {
         Some(address) => {
             // Changing it needs `account.email_change`, which the engine
@@ -118,7 +119,7 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
             let remove = button(
                 ids::control(PAGE, "email.remove"),
                 "Remove",
-                true,
+                serves.remove_email,
                 move |window, cx| {
                     let view = view.clone();
                     confirm::open(
@@ -140,9 +141,11 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
                     h_flex().gap_2().child(change()).child(remove())
                 }),
             )
-            .description(SharedString::from(format!(
-                "{address}. Changing it: {NOT_YET}"
-            )))
+            .description(match inputs.account.why_failed("email.remove") {
+                Some(why) => SharedString::from(format!("{address}. {why}")),
+                None if serves.remove_email => format!("{address}. Changing it: {NOT_YET}").into(),
+                None => format!("{address}. Changing or removing it: {NOT_YET}").into(),
+            })
         }
         None => {
             let add = opens(inputs, "email.add", "Add an email", false, Which::Email);
@@ -169,7 +172,7 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
             let unlink = button(
                 ids::control(PAGE, "wallet.unlink"),
                 "Unlink",
-                true,
+                serves.unlink_wallet,
                 move |window, cx| {
                     let view = view.clone();
                     confirm::open(
@@ -185,8 +188,13 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
                     )
                 },
             );
-            SettingItem::new("Wallet", SettingField::render(move |_, _, _| unlink()))
-                .description(SharedString::from(address.clone()))
+            SettingItem::new("Wallet", SettingField::render(move |_, _, _| unlink())).description(
+                match inputs.account.why_failed("wallet.unlink") {
+                    Some(why) => SharedString::from(format!("{address}. {why}")),
+                    None if serves.unlink_wallet => address.clone().into(),
+                    None => format!("{address}. Unlinking it: {NOT_YET}").into(),
+                },
+            )
         }
         (None, _) => {
             // Linking needs `account.wallet_link`, not the sign-in flow.
@@ -231,21 +239,22 @@ fn your_data(inputs: &PageInputs) -> Vec<SettingItem> {
     let export = button(
         ids::control(PAGE, "export"),
         "Export\u{2026}",
-        inputs.account.busy.is_none(),
+        inputs.account.serves.export && inputs.account.busy.is_none(),
         move |_, cx| {
             let _ = view.update(cx, |view, cx| view.export_account(cx));
         },
     );
-    let said = inputs
-        .account
-        .failed
-        .clone()
-        .or_else(|| inputs.account.exported.clone())
-        .unwrap_or_else(|| {
-            "The account record, its key history and its sign-in methods, as one file. \
-             No chats or files."
-                .into()
-        });
+    const WHAT: &str = "The account record, its key history and its sign-in methods, as one file. \
+                        No chats or files.";
+    let said = match (
+        inputs.account.why_failed("export"),
+        &inputs.account.exported,
+    ) {
+        (Some(why), _) => why.to_owned(),
+        (None, Some(at)) => at.clone(),
+        (None, None) if inputs.account.serves.export => WHAT.to_owned(),
+        (None, None) => format!("{WHAT} {NOT_YET}"),
+    };
     let later = |name: &str, title: &'static str| {
         states::later(ids::control(PAGE, name), title, "Comes in a later version.")
             .keywords([title, "Account"])
@@ -268,7 +277,7 @@ pub fn danger_zone(inputs: &PageInputs) -> Vec<SettingItem> {
     let Some(account) = inputs.account.signed_in() else {
         return Vec::new();
     };
-    let closes = inputs.account.closes;
+    let closes = inputs.account.serves.close;
     let idle = inputs.account.busy.is_none();
     let sign_out = opens(inputs, "sign-out", "Sign out\u{2026}", idle, Which::SignOut);
     let close = opens(
@@ -278,21 +287,26 @@ pub fn danger_zone(inputs: &PageInputs) -> Vec<SettingItem> {
         idle && closes,
         Which::Close,
     );
+    // Their dialogs can be closed before the answer, so the rows say why too.
+    let failed = |action: &str| {
+        let why = inputs.account.why_failed(action)?;
+        Some(SharedString::from(why.to_owned()))
+    };
     vec![
         SettingItem::new(
             "Sign out on this computer",
             SettingField::render(move |_, _, _| sign_out()),
         )
-        .description(leaving(account.computers))
+        .description(failed("sign-out").unwrap_or_else(|| leaving(account.computers).into()))
         .keywords(["Sign out", "Danger zone", "Account"]),
         SettingItem::new(
             "Close account",
             SettingField::render(move |_, _, _| close()),
         )
-        .description(match closes {
-            true => "Ends the account on every computer.".to_owned(),
-            false => format!("Ends the account on every computer. {NOT_YET}"),
-        })
+        .description(failed("close").unwrap_or_else(|| match closes {
+            true => "Ends the account on every computer.".into(),
+            false => format!("Ends the account on every computer. {NOT_YET}").into(),
+        }))
         .keywords(["Close account", "Danger zone", "Account"]),
     ]
 }

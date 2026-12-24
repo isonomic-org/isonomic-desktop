@@ -154,6 +154,11 @@ fn typed_dialog(
     })
 }
 
+/// Said at the code itself when it did not sign the person in.
+const CODE_FAILED: &str = "That didn\u{2019}t work.";
+/// Said where signing out can't delete the data on this computer.
+pub const KEEPS_DATA: &str = "Deleting the data on this computer isn\u{2019}t available yet.";
+
 const EMAIL_TITLE: &str = "Sign in with email";
 const WALLET_TITLE: &str = "Connect a wallet";
 
@@ -253,7 +258,9 @@ fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mu
     let mut told = parts.told.lock().unwrap();
     if told.0 != flow.code_error {
         told.0 = flow.code_error.clone();
-        let error = flow.code_error.clone().map(SharedString::from);
+        // The field has one line and cuts a longer reason off: the whole
+        // of it is said below.
+        let error = flow.code_error.as_ref().map(|_| CODE_FAILED.into());
         parts
             .code
             .update(cx, |field, cx| field.set_error(error, cx));
@@ -376,9 +383,9 @@ fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: 
     let id = Which::SignOut.id();
     let title: SharedString = "Sign out on this computer".into();
     let Some(flow) = &data.sign_out else {
-        let said = match (&data.busy, &data.failed) {
+        let said = match (&data.busy, data.why_failed("sign-out")) {
             (Some(_), _) => "Signing out\u{2026}".to_string(),
-            (None, Some(why)) => why.clone(),
+            (None, Some(why)) => why.to_string(),
             (None, None) => "This computer is signed out.".to_string(),
         };
         return (
@@ -394,6 +401,7 @@ fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: 
         Checkbox::new(ids::part(&id, name))
             .label(label)
             .checked(delete == on_delete)
+            .disabled(on_delete && !data.serves.delete_data)
             .on_click(move |_, _, cx| {
                 let _ = view.update(cx, |v, cx| v.sign_out_deletes(on_delete, cx));
             })
@@ -413,6 +421,9 @@ fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: 
     } else {
         "Chats, files, memory, models, connectors and backups stay and keep working."
     });
+    if !data.serves.delete_data {
+        body = body.child(line(ids::part(&id, "keeps-data"), KEEPS_DATA));
+    }
     if flow.blocked {
         body = body.child(line(ids::part(&id, "blocked"), ONE_AT_A_TIME));
     }
@@ -475,9 +486,13 @@ fn typed(
             )
         }
         Some(Typed::Started) => {
-            let said = match (&data.busy, &data.failed) {
+            let action = match which {
+                Which::Close => "close",
+                _ => "remove",
+            };
+            let said = match (&data.busy, data.why_failed(action)) {
                 (Some(_), _) => "Working\u{2026}".to_string(),
-                (None, Some(why)) => why.clone(),
+                (None, Some(why)) => why.to_string(),
                 (None, None) => "Done.".to_string(),
             };
             return (

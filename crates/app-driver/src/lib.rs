@@ -3,7 +3,7 @@
 
 //! Works a running app from a test: starts its check build in a scratch
 //! Capsule of its own, connects to its automation port, makes calls on it,
-//! and ends it by the keys a person quits with. It knows the port's lines and
+//! and ends it by the keys a person quits with, or as the system does. It knows the port's lines and
 //! nothing of any one app, so every app's stories can use it.
 
 use std::io::{self, BufRead, BufReader, Write};
@@ -243,9 +243,33 @@ impl App {
         self.end()
     }
 
+    /// Have the system end the app, as the Dock's Quit and logging out do,
+    /// and wait for it.
+    #[cfg(target_os = "macos")]
+    pub fn quit_by_system(mut self) -> Result<ExitStatus, String> {
+        // The app's own window hears nothing of this beforehand.
+        let ask = format!(
+            "ObjC.import('AppKit'); \
+             $.NSRunningApplication.runningApplicationWithProcessIdentifier({}).terminate",
+            self.id()
+        );
+        let asked = Command::new("/usr/bin/osascript")
+            .args(["-l", "JavaScript", "-e", &ask])
+            .output()
+            .map_err(|e| e.to_string())?;
+        if String::from_utf8_lossy(&asked.stdout).trim() != "true" {
+            return Err(format!("the system did not ask it to quit: {asked:?}"));
+        }
+        self.ended()
+    }
+
     fn end(&mut self) -> Result<ExitStatus, String> {
         // The port closes with the app, so this may never be answered.
         let _ = self.call(&json!({"call": "key", "keys": QUIT}));
+        self.ended()
+    }
+
+    fn ended(&mut self) -> Result<ExitStatus, String> {
         let asked = Instant::now();
         while asked.elapsed() < ENDS_IN {
             if let Some(status) = self.child.try_wait().map_err(|e| e.to_string())? {

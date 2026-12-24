@@ -32,7 +32,7 @@ cargo test -p shell --all-features --test settings_stories the_smoke_stories_hol
 First use has a test of its own there, from the first screen to Chat, staying local, and a second start:
 
 ```
-ISONOMIC_APP=... cargo test -p shell --all-features --test first_use_in_the_app -- --ignored --nocapture
+ISONOMIC_APP=... cargo test -p shell --all-features --test first_use_in_the_app --test quit_in_the_app -- --ignored --nocapture
 ```
 
 So has a start on a busy computer, where the app stands still for seven seconds as it begins: `--test slow_start_in_the_app`. The first press on the window has to work, with no problem report about the start in its way.

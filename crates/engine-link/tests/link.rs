@@ -433,6 +433,7 @@ fn an_engine_that_is_missing_or_dies_on_start_says_why() {
         path: dir.path().join("no-such-engine"),
         log: None,
         problems: problems.clone(),
+        running: Arc::default(),
     };
     assert!(missing.launch().is_err());
     let said = problems.current().unwrap();
@@ -467,6 +468,7 @@ fn an_engine_that_is_missing_or_dies_on_start_says_why() {
         path: script,
         log: Some(log.clone()),
         problems: problems.clone(),
+        running: Arc::default(),
     };
     let mut watch = problems.watch();
     watch.mark_unchanged();
