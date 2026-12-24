@@ -394,7 +394,8 @@ fn assemble(
     let icon = crate::release::icon(desktop, &contents.join("Resources"))?;
     let build = crate::release::build_number(desktop);
     println!("version {} (build {build})", env!("CARGO_PKG_VERSION"));
-    let plist = info_plist(edition, env!("CARGO_PKG_VERSION"), &build, icon);
+    let added = crate::added::plist_lines(desktop)?;
+    let plist = info_plist(edition, env!("CARGO_PKG_VERSION"), &build, icon, &added);
     std::fs::write(contents.join("Info.plist"), plist).map_err(|e| format!("Info.plist: {e}"))
 }
 

@@ -75,7 +75,13 @@ impl Edition {
     }
 }
 
-pub fn info_plist(edition: &Edition, version: &str, build: &str, icon: bool) -> String {
+pub fn info_plist(
+    edition: &Edition,
+    version: &str,
+    build: &str,
+    icon: bool,
+    added: &str,
+) -> String {
     let entries = [
         ("CFBundleDevelopmentRegion", "en"),
         ("CFBundleDisplayName", edition.name),
@@ -99,6 +105,7 @@ pub fn info_plist(edition: &Edition, version: &str, build: &str, icon: bool) -> 
         ));
     }
     body.push_str("  <key>NSHighResolutionCapable</key>\n  <true/>\n");
+    body.push_str(added);
     if edition.links {
         // Deep links: macOS opens isonomic:// URLs in this app.
         body.push_str(&format!(
@@ -123,10 +130,10 @@ mod tests {
 
     #[test]
     fn plist_names_the_window_and_the_isonomic_id() {
-        let plist = info_plist(&APP, "1.2.3", "42", true);
+        let plist = info_plist(&APP, "1.2.3", "42", true, "");
         assert!(plist.contains("<key>CFBundleVersion</key>\n  <string>42</string>"));
         assert!(plist.contains("<key>CFBundleIconFile</key>\n  <string>AppIcon</string>"));
-        assert!(!info_plist(&APP, "1.2.3", "42", false).contains("CFBundleIconFile"));
+        assert!(!info_plist(&APP, "1.2.3", "42", false, "").contains("CFBundleIconFile"));
         assert!(plist
             .contains("<key>CFBundleIdentifier</key>\n  <string>com.isonomic.desktop</string>"));
         assert!(
@@ -140,7 +147,7 @@ mod tests {
 
     #[test]
     fn the_test_version_is_another_app_and_takes_no_links() {
-        let plist = info_plist(&TEST, "1.2.3", "42", true);
+        let plist = info_plist(&TEST, "1.2.3", "42", true, "");
         assert!(plist.contains("<string>com.isonomic.desktop.test</string>"));
         assert!(plist.contains("<key>CFBundleName</key>\n  <string>Isonomic Test</string>"));
         assert!(!plist.contains("CFBundleURL"));
