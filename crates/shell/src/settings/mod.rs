@@ -408,6 +408,14 @@ impl Settings {
     }
 }
 
+impl Settings {
+    /// Where the focus goes when the window shows Settings: before its
+    /// first control, so Tab reaches that next.
+    pub(crate) fn take_focus(&self) -> FocusHandle {
+        self.before_search.clone()
+    }
+}
+
 impl Render for Settings {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.listen_for_search(cx);

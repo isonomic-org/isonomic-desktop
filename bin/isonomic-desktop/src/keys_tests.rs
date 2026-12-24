@@ -28,7 +28,7 @@ use ui::{
     TestAppContext, WindowOptions,
 };
 
-use crate::parts::{
+use crate::commands::{
     bind_keys, commands, on_shell_keys, CLOSE_TAB_KEY, NEXT_TAB_KEY, PREVIOUS_TAB_KEY, QUIT_KEY,
     SETTINGS_KEY,
 };
@@ -295,6 +295,38 @@ fn the_search_boxs_key_does_nothing_over_a_dialog_or_an_install(cx: &mut TestApp
     });
     keys.press(cx, KEY);
     assert_eq!(keys.dialog(cx), None);
+}
+
+#[ui::test]
+fn the_boxs_other_keys_and_the_look_commands_work_from_the_keyboard(cx: &mut TestAppContext) {
+    let keys = Keys::new(cx);
+    keys.press(cx, KEY);
+    for key in "> d a r k".split(' ') {
+        keys.press(cx, key);
+    }
+    let first = if cfg!(target_os = "macos") {
+        "cmd-1"
+    } else {
+        "ctrl-1"
+    };
+    keys.press(cx, first);
+    assert_eq!(keys.dialog(cx), None);
+    let mode = keys.shell.read_with(cx, |shell, cx| {
+        let model = shell.settings_model().unwrap().read(cx);
+        model.text("appearance.mode", "").to_owned()
+    });
+    assert_eq!(mode, "dark");
+    keys.press(cx, KEY);
+    for key in "h o t k e y s enter".split(' ') {
+        keys.press(cx, key);
+    }
+    let page = keys.shell.read_with(cx, |shell, cx| {
+        shell.settings().map(|s| s.read(cx).page(cx))
+    });
+    assert_eq!(
+        page.map(|page| page.to_string()).as_deref(),
+        Some("keyboard-shortcuts")
+    );
 }
 
 /// Open a dialog with no name, as a question before quitting is.

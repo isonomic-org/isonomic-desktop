@@ -1,0 +1,62 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! What choosing a row of the search box does.
+
+use ui::component::WindowExt as _;
+use ui::{Action, Context, SharedString, Window};
+
+use crate::Shell;
+
+/// What a row opens or runs.
+pub enum Target {
+    /// The tab with this id: an app, or the place of one.
+    Tab(SharedString),
+    /// The Settings page with this key.
+    Page(&'static str),
+    Command(Box<dyn Action>),
+}
+
+impl Clone for Target {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Tab(id) => Self::Tab(id.clone()),
+            Self::Page(key) => Self::Page(key),
+            Self::Command(action) => Self::Command(action.boxed_clone()),
+        }
+    }
+}
+
+impl Shell {
+    /// Close the box and go where `target` says. Closing gives the focus
+    /// back to the screen that is left, so what is shown takes it after.
+    pub(super) fn go(&mut self, target: Target, window: &mut Window, cx: &mut Context<Self>) {
+        if self.finder.open.take().is_none() {
+            return;
+        }
+        window.close_dialog(cx);
+        // An open drawer shows what belongs to the screen being left, and
+        // keeps the tabs' commands waiting.
+        if window.has_active_drawer(cx) {
+            window.close_drawer(cx);
+        }
+        match target {
+            Target::Tab(id) => {
+                if let Some(index) = self.tabs.iter().position(|tab| tab.id == id) {
+                    self.select(index, window, cx);
+                    self.tabs[index].focus.focus(window, cx);
+                }
+            }
+            Target::Page(key) => {
+                self.show_settings_page(key, window, cx);
+                if let Some(settings) = self.settings() {
+                    settings.read(cx).take_focus().focus(window, cx);
+                }
+            }
+            // As its key would, once this update is over.
+            Target::Command(action) => {
+                window.defer(cx, move |window, cx| window.dispatch_action(action, cx))
+            }
+        }
+    }
+}

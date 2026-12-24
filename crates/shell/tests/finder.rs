@@ -22,8 +22,8 @@ use tokio::sync::watch;
 use ui::component::WindowExt as _;
 use ui::test::TestWindowExt as _;
 use ui::{
-    px, size, AnyWindowHandle, AppContext as _, Bounds, Entity, Modifiers, Point, SharedString,
-    TestAppContext, WindowBounds, WindowOptions,
+    px, size, AnyWindowHandle, AppContext as _, Bounds, Entity, Keystroke, Modifiers, Point,
+    SharedString, TestAppContext, WindowBounds, WindowOptions,
 };
 
 ui::actions!(finder_test, [Ring]);
@@ -75,12 +75,19 @@ fn open(cx: &mut TestAppContext, settings: bool) -> Harness {
                 if settings {
                     shell.offer_settings(kept, cx);
                 }
-                shell.offer_commands(vec![Command {
-                    name: "Ring the bell",
+                let ring = |name, in_settings: bool| Command {
+                    name,
                     icon: "notification",
-                    keys: Some("cmd-shift-b"),
+                    keys: (!in_settings).then_some("cmd-shift-b"),
+                    words: &["chime"],
+                    suggested: in_settings,
+                    in_settings,
                     action: Box::new(Ring),
-                }]);
+                };
+                shell.offer_commands(vec![
+                    ring("Ring the bell", false),
+                    ring("Set the bell", true),
+                ]);
                 shell
             })
         })
@@ -130,6 +137,53 @@ impl Harness {
             })
             .unwrap();
         (state.dialog, state.route)
+    }
+
+    /// Press one of the box's own keys, as the window hands it over.
+    /// Whether it was the box's.
+    fn own(&self, cx: &mut TestAppContext, key: &'static str) -> bool {
+        let key = match key.strip_prefix("secondary-") {
+            Some(key) => Keystroke {
+                modifiers: cx.update(|cx| Modifiers::secondary_key(cx)),
+                key: key.into(),
+                key_char: None,
+            },
+            None => Keystroke::parse(key).unwrap(),
+        };
+        let taken = cx
+            .update_window(self.window, |_, window, cx| {
+                window.render_frame(cx);
+                self.shell.update(cx, |shell, cx| {
+                    let key = shell.box_key(&key, window, cx);
+                    key.map(|key| shell.press_box_key(key, window, cx))
+                        .is_some()
+                })
+            })
+            .unwrap();
+        cx.run_until_parked();
+        taken
+    }
+
+    /// The titles listed, under their headings.
+    fn listed(&self, cx: &mut TestAppContext) -> Vec<(Option<&'static str>, Vec<String>)> {
+        self.shell
+            .read_with(cx, |shell, cx| shell.finder().unwrap().read(cx).listed())
+    }
+
+    /// The titles of the one list a typed text gives.
+    fn best(&self, cx: &mut TestAppContext) -> Vec<String> {
+        self.listed(cx).into_iter().flat_map(|(_, t)| t).collect()
+    }
+
+    fn type_in(&self, cx: &mut TestAppContext, text: &str) {
+        for key in text.chars() {
+            let key = if key == ' ' {
+                "space".into()
+            } else {
+                key.to_string()
+            };
+            self.keys(cx, &key);
+        }
     }
 
     fn selected(&self, cx: &mut TestAppContext) -> String {
@@ -206,9 +260,16 @@ fn escape_and_a_click_outside_close_it_and_focus_goes_back(cx: &mut TestAppConte
     h.find(cx);
     assert_ne!(focused(cx), before);
     h.keys(cx, "v o i c e escape");
+    assert_eq!(
+        h.state(cx).0.as_deref(),
+        Some(DIALOG),
+        "the text goes first"
+    );
+    h.keys(cx, "escape");
     assert_eq!(h.state(cx), (None, "tab/com.isonomic.docs".into()));
     assert_eq!(focused(cx), before);
     h.find(cx);
+    assert_eq!(h.listed(cx)[0].0, Some("Apps"), "it opens empty");
     ui::VisualTestContext::from_window(h.window, cx)
         .simulate_click(Point::new(px(20.), px(700.)), Modifiers::default());
     cx.run_until_parked();
@@ -246,4 +307,112 @@ fn a_drawer_goes_with_the_screen_it_belongs_to(cx: &mut TestAppContext) {
     assert!(!cx
         .update_window(h.window, |_, window, cx| window.has_active_drawer(cx))
         .unwrap());
+}
+
+#[ui::test]
+fn before_anything_is_typed_it_lists_the_apps_and_a_few_commands(cx: &mut TestAppContext) {
+    let h = open(cx, true);
+    h.find(cx);
+    let titles = |titles: &[&str]| titles.iter().map(|t| t.to_string()).collect::<Vec<_>>();
+    let apps = titles(&["Home", "Chat", "Agent", "Docs", "Design", "Voice", "Studio"]);
+    let suggested = titles(&["Set the bell"]);
+    assert_eq!(
+        h.listed(cx),
+        [(Some("Apps"), apps), (Some("Suggested"), suggested)]
+    );
+}
+
+#[ui::test]
+fn other_names_and_sections_find_a_settings_page(cx: &mut TestAppContext) {
+    let h = open(cx, true);
+    h.find(cx);
+    h.type_in(cx, "dark mode");
+    assert_eq!(h.best(cx), ["Appearance"]);
+    h.keys(cx, "enter");
+    assert_eq!(h.state(cx).1, "settings/appearance");
+    // The focus is not left in the app behind Settings.
+    let on_rail = cx
+        .update_window(h.window, |_, window, cx| {
+            let shell = h.shell.read(cx);
+            shell.rail_focus("home").unwrap().is_focused(window)
+        })
+        .unwrap();
+    assert!(!on_rail);
+    h.find(cx);
+    h.type_in(cx, "snapshots");
+    h.keys(cx, "enter");
+    assert_eq!(h.state(cx).1, "settings/backups");
+}
+
+#[ui::test]
+fn a_sign_first_lists_commands_only(cx: &mut TestAppContext) {
+    let h = open(cx, false);
+    h.find(cx);
+    h.type_in(cx, ">");
+    // The other one needs Settings, which this window lacks.
+    let all = (Some("Commands"), vec!["Ring the bell".to_owned()]);
+    assert_eq!(h.listed(cx), [all]);
+    h.type_in(cx, "docs");
+    assert!(h.best(cx).is_empty());
+}
+
+#[ui::test]
+fn what_is_on_screen_comes_last(cx: &mut TestAppContext) {
+    let h = open(cx, true);
+    h.click(cx, "rail-com.isonomic.docs");
+    h.find(cx);
+    h.type_in(cx, "do");
+    let found = h.best(cx);
+    assert_eq!(found.last().map(String::as_str), Some("Docs"));
+    h.keys(cx, "escape");
+    h.type_in(cx, "a");
+    assert!(h.best(cx).len() <= 9);
+}
+
+#[ui::test]
+fn its_own_keys_move_open_and_go_no_further(cx: &mut TestAppContext) {
+    let h = open(cx, true);
+    for key in ["ctrl-n", "tab", "secondary-3"] {
+        assert!(!h.own(cx, key), "{key} is the app's while the box is shut");
+    }
+    // Down twice and up once: the second app.
+    h.find(cx);
+    assert!(h.own(cx, "ctrl-n") && h.own(cx, "ctrl-n") && h.own(cx, "ctrl-p"));
+    assert!(h.own(cx, "tab") && h.own(cx, "shift-tab"));
+    assert_eq!(h.state(cx).0.as_deref(), Some(DIALOG));
+    assert!(h.own(cx, "secondary-enter"));
+    assert_eq!(h.selected(cx), "com.isonomic.chat");
+    h.find(cx);
+    assert!(h.own(cx, "secondary-4"));
+    assert_eq!(h.selected(cx), "com.isonomic.docs");
+    assert_eq!(h.state(cx).0, None);
+    // A row that isn't there.
+    h.find(cx);
+    h.type_in(cx, "studio");
+    assert!(h.own(cx, "secondary-9"));
+    assert_eq!(h.state(cx).0.as_deref(), Some(DIALOG));
+}
+
+#[ui::test]
+fn a_letter_and_enter_at_once_open_what_the_letter_found(cx: &mut TestAppContext) {
+    let h = open(cx, true);
+    h.find(cx);
+    cx.simulate_keystrokes(h.window, "v o i enter");
+    cx.run_until_parked();
+    assert_eq!(h.selected(cx), "com.isonomic.voice");
+}
+
+#[ui::test]
+fn it_says_when_nothing_has_that_name(cx: &mut TestAppContext) {
+    let h = open(cx, true);
+    h.find(cx);
+    h.type_in(cx, "zebra");
+    assert!(h.listed(cx).is_empty());
+    let shown = cx
+        .update_window(h.window, |_, window, cx| {
+            window.render_frame(cx);
+            window.try_find("finder-nothing").is_some()
+        })
+        .unwrap();
+    assert!(shown);
 }

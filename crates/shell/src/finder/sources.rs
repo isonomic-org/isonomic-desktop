@@ -1,0 +1,189 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! What the search box can find: the apps on the rail, the pages and
+//! sections of Settings, and the window's commands.
+
+use find::{Candidate, ItemKey};
+use ui::{App, SharedString};
+
+use super::open::Target;
+use crate::settings::nav;
+use crate::settings::pages::slug;
+use crate::Shell;
+
+/// What sort of thing an [`Item`] is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Kind {
+    App,
+    Setting,
+    Command,
+}
+
+/// Something the box can show.
+pub(crate) struct Item {
+    pub candidate: Candidate,
+    pub kind: Kind,
+    /// The icon's name in the library's catalog.
+    pub icon: SharedString,
+    /// Said beside the title: where it belongs, or what it is.
+    pub note: SharedString,
+    /// A command's own key.
+    pub keys: Option<&'static str>,
+    /// Offered before anything is typed.
+    pub suggested: bool,
+    pub target: Target,
+}
+
+/// Other names of the pages of Settings, by the page's key.
+const WORDS: &[(&str, &[&str])] = &[
+    ("general", &["preferences", "options", "start at login"]),
+    (
+        "appearance",
+        &["dark mode", "light mode", "theme", "font size", "text size"],
+    ),
+    ("keyboard-shortcuts", &["hotkeys", "key bindings"]),
+    ("notifications", &["alerts", "badges"]),
+    ("account", &["sign in", "log in", "email", "wallet"]),
+    (
+        "models",
+        &["api key", "provider", "local ai", "download a model"],
+    ),
+    ("compute", &["gpu", "graphics", "speed"]),
+    ("connectors", &["integrations", "plugins"]),
+    ("privacy", &["security", "approvals"]),
+    ("storage", &["delete my data", "disk", "free space"]),
+    ("backups", &["snapshot", "restore"]),
+    ("about", &["version", "update", "licence", "license"]),
+];
+
+fn item(
+    source: &str,
+    id: impl Into<String>,
+    title: impl Into<String>,
+    words: &[&str],
+) -> Candidate {
+    Candidate {
+        key: ItemKey::new(source, id),
+        title: title.into(),
+        words: words.iter().map(|word| (*word).to_owned()).collect(),
+        home: None,
+        changed: None,
+    }
+}
+
+/// The key of the app or place with `id`.
+fn app_key(id: &str) -> ItemKey {
+    ItemKey::new("app", id)
+}
+
+/// The key of the Settings page called `page`.
+fn page_key(page: &str) -> ItemKey {
+    ItemKey::new("setting", page)
+}
+
+/// Everything there is to find now: the apps in rail order, Settings where
+/// it is offered, then the window's commands.
+pub(super) fn all(shell: &Shell) -> Vec<Item> {
+    let mut all = apps(shell);
+    if shell.settings.offered() {
+        all.extend(settings());
+    }
+    all.extend(commands(shell));
+    all
+}
+
+/// What is on screen behind the box.
+pub(super) fn on_screen(shell: &Shell, cx: &App) -> ItemKey {
+    match shell.settings() {
+        Some(settings) => page_key(settings.read(cx).page(cx)),
+        None => app_key(shell.selected_tab()),
+    }
+}
+
+/// The rail, so an app that only has its place here is in it too.
+fn apps(shell: &Shell) -> Vec<Item> {
+    let listed = shell.tabs.iter().enumerate().map(|(at, tab)| Item {
+        candidate: Candidate {
+            key: app_key(&tab.id),
+            ..item("app", "", tab.title.as_ref(), &[])
+        },
+        kind: Kind::App,
+        icon: tab.icon.clone(),
+        // Home is always open.
+        note: if at > 0 && shell.open.contains(&at) {
+            "Open".into()
+        } else {
+            "App".into()
+        },
+        keys: None,
+        suggested: false,
+        target: Target::Tab(tab.id.clone()),
+    });
+    listed.collect()
+}
+
+/// Each page, and each section of it that has a name of its own. A section
+/// opens its page.
+fn settings() -> Vec<Item> {
+    let mut found = Vec::new();
+    for page in nav::pages() {
+        let row = |candidate, note: &'static str| Item {
+            candidate,
+            kind: Kind::Setting,
+            icon: page.icon.into(),
+            note: note.into(),
+            keys: None,
+            suggested: false,
+            target: Target::Page(page.key),
+        };
+        let words = WORDS.iter().find(|(key, _)| *key == page.key);
+        let words = words.map_or(&[][..], |(_, words)| words);
+        found.push(row(
+            item("setting", page.key, page.title, words),
+            "Settings",
+        ));
+        for title in page.sections.iter().filter(|title| **title != page.title) {
+            let id = format!("{}/{}", page.key, slug(title));
+            found.push(row(item("setting", id, *title, &[]), page.title));
+        }
+    }
+    found
+}
+
+fn commands(shell: &Shell) -> Vec<Item> {
+    let offered = shell.settings.offered();
+    let commands = shell.finder.commands.iter();
+    let commands = commands.filter(|command| offered || !command.in_settings);
+    let listed = commands.map(|command| Item {
+        candidate: item("command", slug(command.name), command.name, command.words),
+        kind: Kind::Command,
+        icon: command.icon.into(),
+        note: "Command".into(),
+        keys: command.keys,
+        suggested: command.suggested,
+        target: Target::Command(command.action.boxed_clone()),
+    });
+    listed.collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn other_names_are_of_pages_there_are() {
+        for (key, _) in WORDS {
+            assert!(nav::pages().any(|page| page.key == *key), "no page {key}");
+        }
+    }
+
+    #[test]
+    fn no_two_rows_of_settings_have_one_key() {
+        let mut keys: Vec<_> = settings().into_iter().map(|i| i.candidate.key).collect();
+        let all = keys.len();
+        keys.sort();
+        keys.dedup();
+        assert_eq!(keys.len(), all);
+    }
+}
