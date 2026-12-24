@@ -273,7 +273,10 @@ pub fn downloading(
     };
     let cancelling = data.cancelling.contains(model);
     let model = model.to_string();
+    // In a narrow window Cancel goes under the numbers, not out of sight.
     h_flex()
+        .flex_wrap()
+        .justify_end()
         .gap_2()
         .items_center()
         .child(

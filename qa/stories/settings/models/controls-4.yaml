@@ -73,6 +73,20 @@ stories:
   - wait: {until: idle}
   - expect: {text: {target: settings.models, contains: 300 MB}}
   - expect: {text: {target: settings.models, lacks: ['%', ' of 3.0']}}
+- id: models.flow.download-narrow
+  title: In the smallest window, also with larger text, a download's numbers and its Cancel are whole
+  covers: {'settings.models.available.{model}.cancel': ['flow:download-narrow']}
+  steps:
+  - window: {size: [720, 600]}
+  - open: settings/models/available
+  - act: {click: settings.models.available.spare.download}
+  - wait: {until: present, target: settings.models.available.spare.cancel}
+  - fake: {download: spare, to: {received_bytes: 1500000000, total_bytes: 3000000000}}
+  - wait: {until: idle}
+  - expect: {inside_the_window: settings.models.available.spare, no_cut_text: settings.models.available.spare, text: {target: settings.models, contains: 1.5 GB of 3.0 GB}}
+  - window: {text_size: 20}
+  - wait: {until: idle}
+  - expect: {inside_the_window: settings.models.available.spare, no_cut_text: settings.models.available.spare, text: {target: settings.models, contains: 1.5 GB of 3.0 GB}}
 - id: models.flow.download-double-press
   title: A second press on Download while it runs makes no second call
   covers: {'settings.models.available.{model}.download': ['flow:download-double-press']}
