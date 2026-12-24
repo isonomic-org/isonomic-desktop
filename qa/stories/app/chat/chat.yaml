@@ -278,8 +278,8 @@ stories:
   - wait: {until: present, target: install-ready}
   - act: {click: install-not-now}
   - expect: {absent: [model-install, composer], present: {text: Install a model to start}}
-  # Long enough for chat.no-model.at-once not to matter here.
-  - pass: 70
+  # Well past the minute of chat.no-model.at-once: on a busy computer Chat misses some of the seconds.
+  - pass: 200
   - act: {click: install-model}
   - wait: {until: present, target: install-ready}
 - id: chat.no-model.at-once
