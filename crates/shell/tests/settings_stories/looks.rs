@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{json, Value};
 
+use crate::in_view::in_view;
 use crate::paint::Run;
 use crate::steps;
 use crate::story::only;
@@ -275,7 +276,7 @@ pub fn check(run: &mut steps::Run, tree: &Tree, check: &str, with: &Value) -> Re
             for (n, a) in shown.iter().enumerate() {
                 for b in &shown[n + 1..] {
                     let nested = a.inside(b) || b.inside(a);
-                    if !nested && over(&a.bounds, &b.bounds) {
+                    if !nested && over(&in_view(tree, a), &in_view(tree, b)) {
                         wrong.push(format!("{} and {}", a.words(), b.words()));
                     }
                 }
