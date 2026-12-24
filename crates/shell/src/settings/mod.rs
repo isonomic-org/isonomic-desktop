@@ -29,6 +29,7 @@ pub mod dialogs;
 pub mod dictionary;
 pub mod dictionary_ops;
 pub mod engine;
+mod files_ops;
 pub mod host;
 pub mod icons;
 pub mod ids;
@@ -91,6 +92,7 @@ pub struct Settings {
     live: Live,
     /// Actions on the engine under way.
     ops: EngineOps,
+    files: files_ops::FilesOps,
     /// The login item, where this copy has one.
     login: Option<Arc<dyn LoginToggle>>,
     login_row: Option<LoginRow>,
@@ -237,6 +239,7 @@ impl Settings {
             connected: first.connected,
             live: first,
             ops: EngineOps::default(),
+            files: files_ops::FilesOps::default(),
             login: None,
             login_row: None,
             about: AboutInputs::default(),
@@ -471,6 +474,7 @@ impl Render for Settings {
             kit: self.kit.clone(),
             left_out: self.left_out,
             ops: self.ops.clone(),
+            files: self.files_row(cx),
             login: self.login_row.clone(),
             about: self.about.clone(),
             models: self.models.clone(),
