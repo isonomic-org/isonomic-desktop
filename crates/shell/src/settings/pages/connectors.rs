@@ -13,8 +13,6 @@ use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::setting::{SettingField, SettingItem};
 use ui::component::{Disableable as _, Sizable as _};
 use ui::extra::common::Tone;
-use ui::extra::explained_tooltip::ExplainedTooltip;
-use ui::extra::status_badge::StatusBadge;
 use ui::{div, IntoElement, ParentElement as _, SharedString, Styled as _};
 
 use super::super::dialogs::add_connection::{self, Kind};
@@ -131,7 +129,7 @@ fn connected_row(first: bool, connection: &Connection, inputs: &PageInputs) -> S
     let signing = inputs.connectors.signing_in.contains(&id);
     let usable = !inputs.offline;
     let view = inputs.view.clone();
-    let field = SettingField::render(move |_, _, _| {
+    let field = SettingField::render(move |_, _, cx| {
         let sign_in = needs.then(|| {
             let (view, id) = (view.clone(), id.clone());
             Button::new(row_id(&id, "sign-in"))
@@ -159,7 +157,7 @@ fn connected_row(first: bool, connection: &Connection, inputs: &PageInputs) -> S
         let row = h_flex()
             .gap_2()
             .items_center()
-            .child(StatusBadge::new("state", word).tone(tone))
+            .child(states::badge("state", word, tone, cx))
             .children(sign_in)
             .child(open);
         if first {
@@ -268,23 +266,21 @@ fn catalog_row(first: bool, connector: &'static Connector, inputs: &PageInputs) 
     let adding = inputs.connectors.adding.contains(connector.key);
     let usable = inputs.engine.is_some() && !inputs.offline;
     let view = inputs.view.clone();
-    let field = SettingField::render(move |_, _, _| {
+    let field = SettingField::render(move |_, window, cx| {
         let id = entry_id(connector.key);
         let shown = if connected {
-            StatusBadge::new("connected", "Connected")
-                .tone(Tone::Success)
-                .into_any_element()
+            states::badge("connected", "Connected", Tone::Success, cx).into_any_element()
         } else if !connector.available {
-            states::findable(
-                ids::part(&id, "why"),
-                ExplainedTooltip::new(
-                    "why",
-                    StatusBadge::new("coming-soon", "Coming soon"),
-                    "Coming soon",
-                )
-                .off_because(COMING_SOON),
-            )
-            .into_any_element()
+            let badge = states::badge("coming-soon", "Coming soon", Tone::Neutral, cx);
+            let note = states::why(
+                ids::part(&id, "note"),
+                badge,
+                "Coming soon",
+                COMING_SOON,
+                window,
+                cx,
+            );
+            states::findable(ids::part(&id, "why"), note).into_any_element()
         } else {
             let view = view.clone();
             Button::new(ids::part(&id, "connect"))

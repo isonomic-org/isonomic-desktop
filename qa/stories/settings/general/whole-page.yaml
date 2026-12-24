@@ -7,7 +7,6 @@ stories:
   title: 'General: whole page in light'
   covers: {settings.general: [light]}
   tags: [visual]
-  known: {why: Some words are fainter on the light theme than 4.5 to 1., fails: 'contrast: 2: "Language" at 3.2; "More languages come later." at 2.0'}
   steps:
   - window: {theme: light}
   - open: settings/general
@@ -21,7 +20,6 @@ stories:
   title: 'General: whole page in dark'
   covers: {settings.general: [dark]}
   tags: [visual]
-  known: {why: The line that says why Language is off is fainter on the dark theme than 4.5 to 1., fails: 'contrast: 1: "More languages come later." at 2.3'}
   steps:
   - window: {theme: dark}
   - open: settings/general

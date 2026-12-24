@@ -7,6 +7,8 @@
 //! back in the engine's words. The key is a masked field, goes to the
 //! engine as the call's secret and nowhere else, and is never logged.
 
+use std::rc::Rc;
+
 use isonomic_proto::connections::ConnectionSecret;
 use isonomic_proto::providers::{AddProvider, ProviderFormat};
 use ui::component::alert::Alert;
@@ -17,12 +19,13 @@ use ui::component::input::{Input, InputState};
 use ui::component::radio::{Radio, RadioGroup};
 use ui::component::{Disableable as _, WindowExt as _};
 use ui::{
-    div, App, AppContext as _, Entity, InteractiveElement as _, ParentElement as _, SharedString,
-    TestSupportExt as _, WeakEntity, Window,
+    div, App, AppContext as _, Entity, Focusable as _, InteractiveElement as _, ParentElement as _,
+    SharedString, TestSupportExt as _, WeakEntity, Window,
 };
 
 use super::super::ids;
 use super::super::Settings;
+use crate::dialog_keys::{DialogKeys, Enter};
 
 /// The dialog's id: `settings.models.add-provider-dialog`.
 pub fn id() -> SharedString {
@@ -91,6 +94,7 @@ pub fn open(view: WeakEntity<Settings>, window: &mut Window, cx: &mut App) {
             .placeholder("API key")
             .masked(true)
     });
+    let start = name.focus_handle(cx);
     let form = cx.new(|_| Fields {
         name,
         url,
@@ -100,6 +104,8 @@ pub fn open(view: WeakEntity<Settings>, window: &mut Window, cx: &mut App) {
         refused: None,
     });
     let id = id();
+    let keys = DialogKeys::new(cx);
+    let drawn = keys.clone();
     window.open_dialog(cx, move |dialog, _, cx| {
         let state = form.read(cx);
         let busy = state.busy;
@@ -139,41 +145,49 @@ pub fn open(view: WeakEntity<Settings>, window: &mut Window, cx: &mut App) {
                 .child(Alert::error("refused", why))
         });
         let (submit, view) = (form.clone(), view.clone());
-        dialog
+        let send = Rc::new(move |window: &mut Window, cx: &mut App| {
+            submit_form(&submit, &view, window, cx);
+        });
+        let enter = if busy {
+            Enter::Stays
+        } else {
+            Enter::Does(send.clone())
+        };
+        let dialog = dialog
             .title("Add a provider")
             .centered()
             // While the engine answers, the dialog stays: its answer
             // closes this dialog and no other.
             .keyboard(!busy)
             .overlay_closable(!busy)
-            .close_button(!busy)
-            .child(
-                div()
-                    .id(id.clone())
-                    .test_support()
-                    .child(fields)
-                    .children(refused),
-            )
-            .footer(
-                DialogFooter::new()
-                    .child(
-                        Button::new(ids::part(&id, "cancel"))
-                            .label("Cancel")
-                            .disabled(busy)
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(
-                        Button::new(ids::part(&id, "confirm"))
-                            .primary()
-                            .label("Test and add")
-                            .loading(busy)
-                            .disabled(busy)
-                            .on_click(move |_, window, cx| {
-                                submit_form(&submit, &view, window, cx);
-                            }),
-                    ),
-            )
+            .close_button(!busy);
+        drawn.dress(
+            dialog,
+            div()
+                .id(id.clone())
+                .test_support()
+                .child(fields)
+                .children(refused),
+            DialogFooter::new()
+                .child(
+                    Button::new(ids::part(&id, "cancel"))
+                        .label("Cancel")
+                        .disabled(busy)
+                        .on_click(|_, window, cx| window.close_dialog(cx)),
+                )
+                .child(
+                    Button::new(ids::part(&id, "confirm"))
+                        .primary()
+                        .label("Test and add")
+                        .loading(busy)
+                        .disabled(busy)
+                        .on_click(move |_, window, cx| send(window, cx)),
+                ),
+            enter,
+            cx,
+        )
     });
+    keys.start(Some(&start), window, cx);
 }
 
 fn submit_form(

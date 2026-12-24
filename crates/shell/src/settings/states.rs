@@ -13,6 +13,7 @@ use ui::component::alert::Alert;
 use ui::component::button::Button;
 use ui::component::setting::{SettingField, SettingItem};
 use ui::component::skeleton::Skeleton;
+use ui::component::theme::ActiveTheme as _;
 use ui::component::Sizable as _;
 use ui::extra::common::Tone;
 use ui::extra::empty_state_panel::{EmptyReason, EmptyStatePanel};
@@ -72,15 +73,70 @@ fn unusable(
 ) -> SettingItem {
     let keywords = [title.clone()];
     let badge_title = title.clone();
-    let field = SettingField::render(move |_, _, _| {
-        let badge = StatusBadge::new("badge", word).tone(Tone::Neutral);
-        let tooltip =
-            ExplainedTooltip::new("tooltip", badge, badge_title.clone()).off_because(why.clone());
-        findable(id.clone(), findable(ids::part(&id, "why"), tooltip))
+    let field = SettingField::render(move |_, window, cx| {
+        let shown = self::why(
+            ids::part(&id, "tooltip"),
+            badge("badge", word, Tone::Neutral, cx),
+            badge_title.clone(),
+            why.clone(),
+            window,
+            cx,
+        );
+        findable(id.clone(), findable(ids::part(&id, "why"), shown))
     });
     SettingItem::new(title, field)
         .disabled(true)
         .keywords(keywords)
+}
+
+/// A status in a word. The tone is in its fill and its dot, and the word
+/// is in the ink of the page, which is dark enough to read on every tone.
+pub fn badge(
+    id: impl Into<ElementId>,
+    word: impl Into<SharedString>,
+    tone: Tone,
+    cx: &App,
+) -> StatusBadge {
+    let badge = StatusBadge::new(id, word)
+        .tone(tone)
+        .text_color(cx.theme().foreground);
+    match tone {
+        Tone::Neutral => badge,
+        _ => badge.dot(),
+    }
+}
+
+/// `control`, which is off, with the reason on hover, and under it while
+/// Tab is there. The library draws a reason on one line and cuts it, so it
+/// is given as the note's body, which wraps. `id` is the only one of its
+/// kind in the window.
+pub fn why(
+    id: impl Into<SharedString>,
+    control: impl IntoElement,
+    title: impl Into<SharedString>,
+    reason: impl Into<SharedString>,
+    window: &mut Window,
+    cx: &mut App,
+) -> impl IntoElement {
+    let (id, reason) = (id.into(), reason.into());
+    let focus = window
+        .use_keyed_state(ids::part(&id, "focus"), cx, |_, cx| {
+            cx.focus_handle().tab_stop(true)
+        })
+        .read(cx)
+        .clone();
+    let shown = focus.is_focused(window).then(|| {
+        ui::div()
+            .text_sm()
+            .text_color(cx.theme().foreground)
+            .child(reason.clone())
+    });
+    ui::base::v_flex()
+        .track_focus(&focus)
+        .items_end()
+        .gap_1()
+        .child(ExplainedTooltip::new(id, control, title).body(reason))
+        .children(shown)
 }
 
 /// Placeholders for values not read yet: the rows keep their titles,

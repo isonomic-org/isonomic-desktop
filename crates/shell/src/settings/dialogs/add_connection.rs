@@ -7,6 +7,8 @@
 //! pasted token. A token goes to the engine only as the call's secret,
 //! never in the address, and is never logged.
 
+use std::rc::Rc;
+
 use isonomic_proto::connections::{AddConnection, ConnectionSecret, Server};
 use ui::component::alert::Alert;
 use ui::component::button::{Button, ButtonVariants as _};
@@ -15,13 +17,14 @@ use ui::component::form::{field, Form};
 use ui::component::input::{Input, InputState};
 use ui::component::{Disableable as _, WindowExt as _};
 use ui::{
-    div, App, AppContext as _, Entity, InteractiveElement as _, ParentElement as _, SharedString,
-    TestSupportExt as _, WeakEntity, Window,
+    div, App, AppContext as _, Entity, Focusable as _, InteractiveElement as _, ParentElement as _,
+    SharedString, TestSupportExt as _, WeakEntity, Window,
 };
 
 use super::super::ids;
 use super::super::Settings;
 use crate::connectors::Connector;
+use crate::dialog_keys::{DialogKeys, Enter};
 
 /// What is being added.
 #[derive(Debug, Clone, Copy)]
@@ -116,6 +119,10 @@ pub fn open(view: WeakEntity<Settings>, kind: Kind, window: &mut Window, cx: &mu
             .placeholder("Token")
             .masked(true)
     });
+    let start = match kind {
+        Kind::Address | Kind::Local => first.focus_handle(cx),
+        Kind::Token(_) => token.focus_handle(cx),
+    };
     let form = cx.new(|_| Fields {
         first,
         token,
@@ -128,6 +135,8 @@ pub fn open(view: WeakEntity<Settings>, kind: Kind, window: &mut Window, cx: &mu
         Kind::Local => "Add a local server".into(),
         Kind::Token(connector) => format!("Connect {}", connector.name).into(),
     };
+    let keys = DialogKeys::new(cx);
+    let drawn = keys.clone();
     window.open_dialog(cx, move |dialog, _, cx| {
         let state = form.read(cx);
         let busy = state.busy;
@@ -167,42 +176,50 @@ pub fn open(view: WeakEntity<Settings>, kind: Kind, window: &mut Window, cx: &mu
                 .child(Alert::error("refused", why))
         });
         let (submit, view) = (form.clone(), view.clone());
-        dialog
+        let send = Rc::new(move |window: &mut Window, cx: &mut App| {
+            submit_form(kind, &submit, &view, window, cx);
+        });
+        let enter = if busy {
+            Enter::Stays
+        } else {
+            Enter::Does(send.clone())
+        };
+        let dialog = dialog
             .title(title.clone())
             .centered()
             // While the engine answers, the dialog stays: its answer
             // closes this dialog and no other.
             .keyboard(!busy)
             .overlay_closable(!busy)
-            .close_button(!busy)
-            .child(
-                div()
-                    .id(id.clone())
-                    .test_support()
-                    .children(warning)
-                    .child(fields)
-                    .children(refused),
-            )
-            .footer(
-                DialogFooter::new()
-                    .child(
-                        Button::new(ids::part(&id, "cancel"))
-                            .label("Cancel")
-                            .disabled(busy)
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(
-                        Button::new(ids::part(&id, "confirm"))
-                            .primary()
-                            .label("Add")
-                            .loading(busy)
-                            .disabled(busy)
-                            .on_click(move |_, window, cx| {
-                                submit_form(kind, &submit, &view, window, cx);
-                            }),
-                    ),
-            )
+            .close_button(!busy);
+        drawn.dress(
+            dialog,
+            div()
+                .id(id.clone())
+                .test_support()
+                .children(warning)
+                .child(fields)
+                .children(refused),
+            DialogFooter::new()
+                .child(
+                    Button::new(ids::part(&id, "cancel"))
+                        .label("Cancel")
+                        .disabled(busy)
+                        .on_click(|_, window, cx| window.close_dialog(cx)),
+                )
+                .child(
+                    Button::new(ids::part(&id, "confirm"))
+                        .primary()
+                        .label("Add")
+                        .loading(busy)
+                        .disabled(busy)
+                        .on_click(move |_, window, cx| send(window, cx)),
+                ),
+            enter,
+            cx,
+        )
     });
+    keys.start(Some(&start), window, cx);
 }
 
 fn submit_form(

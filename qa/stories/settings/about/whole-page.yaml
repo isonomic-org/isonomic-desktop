@@ -7,7 +7,6 @@ stories:
   title: 'About: whole page in light'
   covers: {settings.about: [light]}
   tags: [visual]
-  known: {why: Some words are fainter on the light theme than 4.5 to 1., fails: 'contrast: 1: "Up to date" at 4.1'}
   steps:
   - window: {theme: light}
   - open: settings/about

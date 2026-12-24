@@ -10,7 +10,9 @@
 //! time Settings is shown, and the model keeps what it last said.
 
 use serde_json::Value;
+use ui::component::button::Button;
 use ui::component::setting::{SettingField, SettingItem};
+use ui::component::{Disableable as _, Sizable as _};
 use ui::{Entity, SharedString};
 
 use super::super::model::SettingsModel;
@@ -176,13 +178,15 @@ pub fn switch(
 
 /// One language in this version: shown, not changeable.
 fn language() -> SettingItem {
-    let field = SettingField::dropdown(
-        vec![(SharedString::from("en"), SharedString::from("English"))],
-        |_| SharedString::from("en"),
-        |_, _| {},
-    );
+    let field = SettingField::render(|_, _, _| {
+        Button::new(ids::control(PAGE, "language"))
+            .label("English")
+            .accessibility_label("Language: English")
+            .small()
+            .outline()
+            .disabled(true)
+    });
     SettingItem::new("Language", field)
         .description("More languages come later.")
-        .disabled(true)
         .keywords(["Language"])
 }

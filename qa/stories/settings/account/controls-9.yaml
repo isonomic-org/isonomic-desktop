@@ -1,0 +1,117 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: account
+stories:
+- id: account.sign-out-dialog.result-escape
+  title: 'Sign out with the mouse, then press Escape: the dialog that says how it went closes'
+  covers: {settings.account.sign-out-dialog: [escape]}
+  given: {account: {signed_in: email}, engine: {kit_status: {saved_at: 1796256000}}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-out}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - act: {click: settings.account.sign-out-dialog.confirm}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.sign-out-dialog.result}
+  - key: escape
+  - wait: {until: absent, target: settings.account.sign-out-dialog}
+- id: account.sign-out-dialog.result-tab
+  title: 'Sign out with the mouse, then press Tab: it reaches Close, and Enter presses it'
+  covers: {'settings.account.sign-out-dialog.{part}': [close]}
+  given: {account: {signed_in: email}, engine: {kit_status: {saved_at: 1796256000}}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-out}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - act: {click: settings.account.sign-out-dialog.confirm}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.sign-out-dialog.result}
+  - key: tab
+  - expect: {focused: settings.account.sign-out-dialog.close}
+  - key: enter
+  - wait: {until: absent, target: settings.account.sign-out-dialog}
+- id: account.close-dialog.result-escape
+  title: 'Close the account from the keyboard, then press Escape: the dialog that says how it went closes'
+  covers: {settings.account.close-dialog: [escape]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.close}
+  - wait: {until: present, target: settings.account.close-dialog}
+  - type: CLOSE
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.close-dialog.result}
+  - key: escape
+  - wait: {until: absent, target: settings.account.close-dialog}
+- id: account.close-dialog.result-enter
+  title: 'Close the account from the keyboard, then press Enter: the dialog that says how it went closes'
+  covers: {settings.account.close-dialog: [open]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.close}
+  - wait: {until: present, target: settings.account.close-dialog}
+  - type: CLOSE
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.close-dialog.result}
+  - key: enter
+  - wait: {until: absent, target: settings.account.close-dialog}
+- id: account.email-dialog.by-keyboard
+  title: 'Sign in with email without the mouse: Tab to Continue, type the code where the focus is, and Enter closes the dialog'
+  covers: {settings.account.email-dialog: [open]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - type: robin@example.com
+  - wait: {until: idle}
+  - key: tab
+  - key: tab
+  - expect: {focused: settings.account.email-dialog.continue}
+  - key: enter
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog.code-sent}
+  - type: '123456'
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog.signed-in}
+  - key: enter
+  - wait: {until: absent, target: settings.account.email-dialog}
+- id: account.email-dialog.different-focus
+  title: 'Use a different email: the focus is in the email field again, and Escape closes the dialog'
+  covers: {'settings.account.email-dialog.{part}': [different]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - type: robin@example.com
+  - wait: {until: idle}
+  - act: {click: settings.account.email-dialog.continue}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog.code-sent}
+  - act: {click: settings.account.email-dialog.different}
+  - wait: {until: idle}
+  - expect: {focused: {role: TextInput, name: name@example.com}}
+  - key: escape
+  - wait: {until: absent, target: settings.account.email-dialog}
+- id: account.only-this-device.email-enter
+  title: '"Only this device" is on: Enter agrees to nothing, and Escape keeps it on'
+  covers: {'settings.account.email-dialog.{part}': [only-here]}
+  given: {account: {only_this_device: true}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog.only-here}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {present: settings.account.email-dialog.only-here}
+  - key: escape
+  - wait: {until: absent, target: settings.account.email-dialog}
+  backend:
+  - call: {name: account.leave_only_this_device, times: 0}

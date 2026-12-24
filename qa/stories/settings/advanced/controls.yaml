@@ -254,7 +254,6 @@ stories:
 - id: advanced.reset-dialog.starts-on-cancel
   title: 'Advanced, settings.advanced.reset-dialog: opens with the focus on Cancel, as what it does cannot be undone'
   covers: {settings.advanced.reset-dialog: [open]}
-  known: {why: 'A dialog opens with the focus on itself, so a question about losing something does not start on Cancel.', fails: 'focused: Button Some("Cancel") at'}
   steps:
   - open: settings/advanced
   - act: {click: settings.advanced.reset}

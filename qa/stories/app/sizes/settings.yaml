@@ -189,7 +189,6 @@ stories:
   title: 'privacy: nothing runs past the side or is cut off at any size'
   sizes: all
   covers: {settings.privacy: [every-size]}
-  known_at: {w2: {why: 'At 900 by 700 the choice for problem reports runs out of the window at the right', fails: 'stop 1: inside_the_window: 2: Tab Some("Send automatically")'}}
   tags: [visual]
   steps:
   - open: settings/privacy

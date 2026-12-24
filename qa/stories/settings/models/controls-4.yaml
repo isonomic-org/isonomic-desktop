@@ -76,7 +76,6 @@ stories:
 - id: models.flow.download-double-press
   title: A second press on Download while it runs makes no second call
   covers: {'settings.models.available.{model}.download': ['flow:download-double-press']}
-  known: {why: 'The second press of a double click lands on Cancel, which takes the place of Download, and stops the download.', fails: 'present: settings.models.available.spare.cancel is not on show'}
   steps:
   - open: settings/models/available
   - act: {double: settings.models.available.spare.download}

@@ -275,9 +275,26 @@ fn section_items(
         _ => None,
     };
     if let Some(items) = built {
-        return items;
+        // The search finds a section by its title: every row of it.
+        return match searched {
+            true => items
+                .into_iter()
+                .map(|item| found_by(item, title))
+                .collect(),
+            false => items,
+        };
     }
     vec![section_item(page, title, searched, inputs)]
+}
+
+/// `item`, which the search also finds by `word`.
+fn found_by(mut item: SettingItem, word: &'static str) -> SettingItem {
+    match &mut item {
+        SettingItem::Item { keywords, .. }
+        | SettingItem::Element { keywords, .. }
+        | SettingItem::Link { keywords, .. } => keywords.push(word.into()),
+    }
+    item
 }
 
 fn section_item(
