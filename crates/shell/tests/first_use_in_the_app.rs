@@ -9,7 +9,7 @@
 #[path = "settings_stories/own_engine.rs"]
 mod own_engine;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use app_driver::{App, Home};
@@ -68,7 +68,13 @@ fn press(app: &mut App, (step, id): (&str, &str)) -> Result<(), String> {
 
 /// Turn off every model that is on, so the test downloads nothing.
 fn no_models(app: &mut App) -> Result<(), String> {
-    let on = |node: &Value| node["role"] == "Switch" && node["state"]["checked"] == true;
+    let switch = |node: &Value| node["role"] == "Switch";
+    let on = |node: &Value| switch(node) && node["state"]["checked"] == true;
+    // The list comes after the step does, with some of them on.
+    until("the list of models", || {
+        let tree = app.call(&json!({"call": "tree"}))?;
+        Ok(first(&tree["nodes"], &switch).is_some())
+    })?;
     for _ in 0..20 {
         let tree = app.call(&json!({"call": "tree"}))?;
         let Some(switch) = first(&tree["nodes"], &on) else {
@@ -109,6 +115,11 @@ fn a_new_person_gets_to_chat_and_is_known_the_next_time() {
         let mut app = App::start(&program, &home)?;
         engine.answers()?;
         let started = Instant::now();
+        // The screens are drawn for this size, and a hosted Mac's screen is
+        // smaller: its window would open cut off, the buttons out of reach.
+        app.call(&json!({"call": "window", "size": [1280, 800]}))?;
+        let window = app.call(&json!({"call": "window"}))?;
+        println!("the window is {}", window["content"]);
         until("the first screen", || shows(&mut app, STEPS[0].1))?;
         for pair in STEPS.windows(2) {
             let (here, (then, _)) = (pair[0], pair[1]);
@@ -116,14 +127,17 @@ fn a_new_person_gets_to_chat_and_is_known_the_next_time() {
                 no_models(&mut app)?;
             }
             let mut last: Option<Instant> = None;
-            until(then, || {
+            let mut refused = None;
+            let came = until(then, || {
                 // Refused while the button is still on its way in.
                 let due = last.is_none_or(|at| at.elapsed() > AGAIN_IN);
-                if due && press(&mut app, here).is_ok() {
-                    last = Some(Instant::now());
+                if due {
+                    refused = press(&mut app, here).err();
+                    last = refused.is_none().then(Instant::now);
                 }
                 shows(&mut app, then)
-            })?;
+            });
+            came.map_err(|why| format!("{why}; the last press: {refused:?}"))?;
             println!("{then} after {:.1} s", started.elapsed().as_secs_f64());
         }
         std::thread::sleep(AGAIN_IN);
@@ -146,6 +160,11 @@ fn a_new_person_gets_to_chat_and_is_known_the_next_time() {
     };
     if let Err(why) = walk() {
         let output = std::fs::read_to_string(home.output()).unwrap_or_default();
+        // Where the stories keep theirs.
+        let logs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/settings-stories");
+        if let Err(e) = home.keep_logs(&logs.join("first-use")) {
+            println!("its logs could not be kept: {e}");
+        }
         panic!("{why}\n{output}");
     }
 }
