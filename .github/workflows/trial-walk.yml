@@ -1,0 +1,45 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# A trial, never merged: setup and Settings worked in the app the trial's
+# build kept, over its real engine, with real downloads.
+name: Settings trial, walk
+on:
+  push:
+    branches: [ci/settings-setup-try]
+    paths: [qa/trial/**, .github/workflows/trial-walk.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  walk:
+    name: walk ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04]
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          path: isonomic-desktop
+      - name: The app that was built
+        run: |
+          gh run download "$(cat isonomic-desktop/qa/trial/run)" -R "$GITHUB_REPOSITORY" -n "app-${{ matrix.os }}" -D /tmp/out
+          mkdir -p isonomic-desktop/dist && tar -xzf /tmp/out/app.tgz -C isonomic-desktop/dist
+          echo "ISONOMIC_APP=$(cat /tmp/out/where)" >> "$GITHUB_ENV"
+      - name: Linux system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mesa-vulkan-drivers libvulkan1 libxkbcommon-x11-0 libwayland-client0 libx11-xcb1 libasound2t64 libfontconfig1 xvfb imagemagick
+      - name: Setup and Settings
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then export ANSWER=1; fi
+          run=(python3 isonomic-desktop/qa/trial/walk.py)
+          if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run -a -s "-screen 0 1920x1200x24" "${run[@]}"); fi
+          "${run[@]}"
