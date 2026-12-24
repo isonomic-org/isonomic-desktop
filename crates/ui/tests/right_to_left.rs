@@ -5,8 +5,9 @@
 //! right to left and no two letters are drawn on top of each other. Shaped
 //! with each system's real text drawing, since the test text system never
 //! reorders.
-
-#![cfg(feature = "test-support")]
+//!
+//! Its own `main`, with no test harness: macOS gives its text drawing only to
+//! the main thread.
 
 use std::sync::Arc;
 
@@ -85,12 +86,9 @@ fn reads_right_to_left(text: &'static str) {
     }
 }
 
-#[test]
-fn a_hebrew_paragraph_wraps_in_reading_order() {
+fn main() {
+    // Hebrew, then Arabic.
     reads_right_to_left("שלום לכולם זוהי פסקה ארוכה מספיק כדי לגלוש לשורה נוספת");
-}
-
-#[test]
-fn an_arabic_paragraph_wraps_in_reading_order() {
     reads_right_to_left("مرحبا بالجميع هذه فقرة طويلة بما يكفي لتمتد إلى سطر آخر");
+    println!("Hebrew and Arabic paragraphs wrap in reading order");
 }
