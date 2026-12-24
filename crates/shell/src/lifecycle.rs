@@ -32,6 +32,10 @@ pub const QUIT_WAIT: Duration = Duration::from_secs(20);
 /// How long Quit waits for the last changes to settings to be saved.
 pub const SAVE_WAIT: Duration = Duration::from_millis(500);
 
+/// How long Quit waits for an engine that doesn't answer yet to be told to
+/// stop. Nothing is waited for after that.
+const STOP_WAIT: Duration = Duration::from_secs(2);
+
 /// How long the window waits before asking a service that is still
 /// working again, and between the ticks of a countdown it shows.
 pub const ASK_AGAIN: Duration = Duration::from_secs(1);
@@ -155,7 +159,11 @@ fn ask_to_stop(client: Client, cx: &App) -> impl Future<Output = bool> + 'static
             return true;
         }
         if let Some(starts) = starts {
-            background.spawn(async move { starts.stop_started() }).await;
+            // The system's own programs do it, and Quit never waits on
+            // them for long.
+            let timer = background.timer(STOP_WAIT);
+            let told = background.spawn(async move { starts.stop_started() });
+            select(told, timer).await;
         }
         false
     }

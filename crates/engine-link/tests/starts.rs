@@ -108,7 +108,7 @@ fn an_engine_that_is_still_starting_takes_the_signal_to_stop() {
     comes(&stopped);
     // Once it has ended there is nothing to signal.
     let asked = Instant::now();
-    while engine.running.lock().unwrap().is_some() {
+    while !engine.running.lock().unwrap().is_empty() {
         assert!(asked.elapsed() < Duration::from_secs(20));
         std::thread::sleep(Duration::from_millis(10));
     }

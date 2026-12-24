@@ -71,8 +71,9 @@ pub struct EngineBinary {
     pub log: Option<PathBuf>,
     /// Told when the engine can't start or exits with a failure.
     pub problems: Problems,
-    /// The process started last, for as long as it runs.
-    pub running: Arc<Mutex<Option<u32>>>,
+    /// The processes started, each for as long as it runs: one that is slow
+    /// to listen can have a second beside it.
+    pub running: Arc<Mutex<Vec<u32>>>,
 }
 
 impl Launcher for EngineBinary {
@@ -105,7 +106,7 @@ impl Launcher for EngineBinary {
                 .report(problems::not_started(&self.path, error));
         })?;
         let id = child.id();
-        *self.running.lock().expect("engine process lock") = Some(id);
+        self.running.lock().expect("engine process lock").push(id);
         // Reap it if it exits while the window is still alive, and say why
         // when it failed.
         let (problems, log) = (self.problems.clone(), self.log.clone());
@@ -113,9 +114,7 @@ impl Launcher for EngineBinary {
         std::thread::spawn(move || {
             let ended = child.wait();
             let mut running = running.lock().expect("engine process lock");
-            if *running == Some(id) {
-                *running = None;
-            }
+            running.retain(|&other| other != id);
             drop(running);
             if let Ok(status) = ended {
                 if !status.success() {
@@ -127,10 +126,11 @@ impl Launcher for EngineBinary {
     }
 
     /// The engine takes the signal as a request to stop in order, also
-    /// while it is still starting.
+    /// while it is still starting. Windows has no such signal: there an
+    /// engine that does not answer yet is left.
     fn stop(&self) {
         #[cfg(unix)]
-        if let Some(id) = *self.running.lock().expect("engine process lock") {
+        for &id in self.running.lock().expect("engine process lock").iter() {
             // SAFETY: kill only sends a signal, to a child of this process.
             unsafe { libc::kill(id as libc::pid_t, libc::SIGTERM) };
         }
