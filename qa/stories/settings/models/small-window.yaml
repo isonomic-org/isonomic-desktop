@@ -1,0 +1,27 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: models
+stories:
+- id: models.flow.provider-small-window
+  title: In the smallest window, also with the largest text, all of a provider's row can be reached
+  covers: {'settings.models.providers.{provider}.remove': ['flow:small-window']}
+  steps:
+  - window: {size: [720, 600]}
+  - open: settings/models/providers
+  - wait: {until: present, target: settings.models.providers.lab}
+  - expect: {inside_the_window: settings.models.providers.lab, no_cut_text: settings.models.providers.lab}
+  - window: {text_size: 24}
+  - wait: {until: idle}
+  - expect: {inside_the_window: settings.models.providers.lab, no_cut_text: settings.models.providers.lab}
+- id: models.flow.installed-small-window
+  title: In the smallest window, also with the largest text, all of an installed model's row can be reached
+  covers: {'settings.models.installed.{model}.remove': ['flow:small-window']}
+  steps:
+  - window: {size: [720, 600]}
+  - open: settings/models/installed
+  - wait: {until: present, target: settings.models.installed.small}
+  - expect: {inside_the_window: settings.models.installed.small, no_cut_text: settings.models.installed.small}
+  - window: {text_size: 24}
+  - wait: {until: idle}
+  - expect: {inside_the_window: settings.models.installed.small, no_cut_text: settings.models.installed.small}

@@ -207,7 +207,7 @@ fn computer_row(computer: AccountComputer, only: bool, inputs: &PageInputs) -> S
     };
     let left_out = inputs.left_out;
     let field = SettingField::render(move |_, _, cx| {
-        let mut row = h_flex().gap_2();
+        let mut row = h_flex().flex_wrap().justify_end().gap_2();
         if this {
             row = row.child(states::badge("this", "This computer", Tone::Info, cx));
         }

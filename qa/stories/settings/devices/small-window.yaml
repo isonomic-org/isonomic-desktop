@@ -1,0 +1,14 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: devices
+stories:
+- id: devices.flow.waiting-small-window
+  title: In the smallest window a computer with a change waiting is whole
+  covers: {settings.devices.computers: ['flow:small-window']}
+  given: {account: {signed_in: email, computers: [{id: one, name: Study, this: true, added_at: 1796256000, fingerprint: AA-1, waiting: true}]}}
+  steps:
+  - window: {size: [720, 600]}
+  - open: settings/devices
+  - wait: {until: idle}
+  - expect: {text: {target: settings.devices, contains: A change is waiting to reach the chain}, no_cut_text: settings.devices}

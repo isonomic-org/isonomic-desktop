@@ -146,7 +146,10 @@ fn row(first: bool, provider: &ModelProvider, inputs: &PageInputs) -> SettingIte
                     cx,
                 );
             });
+        // In a narrow window Remove goes under the rest, not out of sight.
         let row = h_flex()
+            .flex_wrap()
+            .justify_end()
             .gap_2()
             .items_center()
             .child(states::badge("state", word, tone, cx))

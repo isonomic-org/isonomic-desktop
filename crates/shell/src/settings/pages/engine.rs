@@ -204,9 +204,12 @@ fn service_row(first: bool, status: &ServiceStatus, inputs: &PageInputs) -> Sett
                     logs::open(service.clone(), label.clone(), source, live, window, cx);
                 })
         });
+        // In a narrow window the last goes under the rest, not out of sight.
         let row = h_flex()
             .id(service_id(&service, ""))
             .test_support()
+            .flex_wrap()
+            .justify_end()
             .gap_2()
             .items_center()
             .child(badge)

@@ -1,0 +1,18 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: connectors
+stories:
+- id: connectors.flow.connected-small-window
+  title: In the smallest window, also with the largest text, all of a connection's row can be reached
+  covers: {'settings.connectors.connected.{connection}.sign-in': ['flow:small-window']}
+  steps:
+  - window: {size: [720, 600]}
+  - open: settings/connectors/connected
+  - wait: {until: present, target: settings.connectors.connected.notes}
+  - expect: {inside_the_window: settings.connectors.connected.notes, no_cut_text: settings.connectors.connected.notes}
+  - expect: {inside_the_window: settings.connectors.connected.notes.sign-in, no_cut_text: settings.connectors.connected.notes.sign-in}
+  - window: {text_size: 24}
+  - wait: {until: idle}
+  - expect: {inside_the_window: settings.connectors.connected.notes, no_cut_text: settings.connectors.connected.notes}
+  - expect: {inside_the_window: settings.connectors.connected.notes.sign-in, no_cut_text: settings.connectors.connected.notes.sign-in}

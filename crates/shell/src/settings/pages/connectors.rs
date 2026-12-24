@@ -157,7 +157,10 @@ fn connected_row(first: bool, connection: &Connection, inputs: &PageInputs) -> S
                     let _ = view.update(cx, |view, cx| view.open_connection(id, cx));
                 })
         };
+        // In a narrow window the last goes under the rest, not out of sight.
         let row = h_flex()
+            .flex_wrap()
+            .justify_end()
             .gap_2()
             .items_center()
             .child(states::badge("state", word, tone, cx))

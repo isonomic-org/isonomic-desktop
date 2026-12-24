@@ -1,0 +1,18 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: engine
+stories:
+- id: engine.flow.service-small-window
+  title: In the smallest window, also with the largest text, all of a degraded service's row can be reached, Retry too
+  covers: {'settings.engine.service.{service}.retry': ['flow:small-window']}
+  given: {engine: {services: [{name: memory, tier: 1, state: degraded, restart_count: 2, last_healthy_unix: 1796255000}]}}
+  steps:
+  - window: {size: [720, 600]}
+  - open: settings/engine
+  - wait: {until: present, target: settings.engine.service.memory}
+  - expect: {present: settings.engine.service.memory.retry}
+  - expect: {inside_the_window: settings.engine.service.memory, no_cut_text: settings.engine.service.memory}
+  - window: {text_size: 24}
+  - wait: {until: idle}
+  - expect: {inside_the_window: settings.engine.service.memory, no_cut_text: settings.engine.service.memory}

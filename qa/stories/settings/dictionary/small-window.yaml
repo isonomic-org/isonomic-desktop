@@ -1,0 +1,16 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: dictionary
+stories:
+- id: dictionary.flow.word-small-window
+  title: In the smallest window, also with the largest text, all of a word's row can be reached
+  covers: {'settings.dictionary.word-{word}.remove': ['flow:small-window']}
+  steps:
+  - window: {size: [720, 600]}
+  - open: settings/dictionary
+  - wait: {until: present, target: settings.dictionary.word-0}
+  - expect: {inside_the_window: settings.dictionary.word-0, no_cut_text: settings.dictionary.word-0}
+  - window: {text_size: 24}
+  - wait: {until: idle}
+  - expect: {inside_the_window: settings.dictionary.word-0, no_cut_text: settings.dictionary.word-0}
