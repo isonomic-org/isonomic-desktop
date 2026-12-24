@@ -22,7 +22,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 app=$(cd "$here/../.." && pwd)
 window="${ISONOMIC_CHECK_WINDOW:-$app/Contents/MacOS/isonomic-desktop}"
 prompt="${ISONOMIC_CHECK_PROMPT:-Plan one day in Lisbon}"
-link="isonomic://chat/home"
+link="isonomic://chat/new?text=Plan%20a+trip"
 memory_note="keys kept in memory: scratch Capsule"
 
 if [ ! -x "$window" ]; then

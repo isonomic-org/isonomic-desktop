@@ -96,6 +96,8 @@ A target is an id, or a map of `role`, `name`, `text` and `within`. `text` is wh
 | `tab_through`, `scroll_through` | goes through all of a page. `scroll_through: {in, moves: true}` fails when there is nothing to scroll. `tab_through: {in, from}` starts from a control, and Tab may not leave `in` |
 | `scroll_through: {in, expect}` | the same, with the checks made at every stop; every control has to come into view |
 
+A link row does not say when it has the focus. `tab_through` only counts that as many stops say nothing as there are such rows, and other controls' stops can make up the number. `link_rows.rs` is what shows About's five are Tab stops: it presses Enter on each.
+
 ## A story that does not hold
 
 - `known: {why, fails}` marks a fault of the window: what is wrong, and what the story's failure says today. The story still runs and the table counts it. The run fails once the story holds, so the mark is taken away with the fault, and it fails when the story breaks in any other way.

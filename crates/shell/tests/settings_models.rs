@@ -13,7 +13,7 @@
 
 extern crate ui as gpui;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures::future::BoxFuture;
@@ -28,6 +28,7 @@ use isonomic_proto::providers::{AddProvider, ModelProvider};
 use isonomic_proto::HardwareProfile;
 use isonomic_testkit::{DownloadStep, Gate, TestEngine};
 use shell::logs::LogSource;
+use shell::settings::account_port::AccountPort;
 use shell::settings::data::Loaded;
 use shell::settings::dialogs::{add_connection, add_provider};
 use shell::settings::engine::{Answer, SettingsEngine};
@@ -86,6 +87,14 @@ impl SettingsEngine for Relayed {
 
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
         Box::pin(async { Ok(()) })
+    }
+
+    fn remote(&self) -> Answer<bool> {
+        self.call(|c| async move { c.models().remote().await })
+    }
+
+    fn set_remote(&self, on: bool) -> Answer<()> {
+        self.call(|c| async move { c.models().set_remote(on).await })
     }
 
     fn catalogue(&self) -> Answer<Vec<CatalogueEntry>> {
@@ -317,6 +326,60 @@ fn a_model_downloads_cancels_and_is_removed(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
+fn only_this_device_is_the_engines_and_can_be_turned_back_on(cx: &mut TestAppContext) {
+    let h = open(cx, models::PAGE);
+    let on = |cx: &mut TestAppContext| {
+        let read = h
+            .view
+            .read_with(cx, |v, _| v.models_data().only_here.clone());
+        read.ready().copied().expect("it is read")
+    };
+    let online = || h.runtime.block_on(h.client.models().remote()).unwrap();
+    assert!(
+        on(cx) && !online(),
+        "it is on until the person turns it off"
+    );
+    h.view.update(cx, |v, cx| v.set_only_here(false, cx));
+    cx.run_until_parked();
+    assert!(!on(cx) && online());
+    h.view.update(cx, |v, cx| v.set_only_here(true, cx));
+    cx.run_until_parked();
+    assert!(on(cx) && !online());
+
+    // A failure overtaken by a newer choice is not shown.
+    let refused =
+        isonomic_proto::WireError::new(isonomic_proto::ErrorCode::Internal, "The disk is full.");
+    h.engine.fail_next("models.remote", refused);
+    h.view.update(cx, |v, cx| {
+        v.set_only_here(false, cx);
+        v.set_only_here(true, cx);
+    });
+    cx.run_until_parked();
+    let failed = h
+        .view
+        .read_with(cx, |v, _| v.models_data().only_here_failed.clone());
+    assert!(on(cx) && failed.is_none(), "{failed:?}");
+
+    // Turned elsewhere, it is read again.
+    let (turned, told) = futures::channel::mpsc::unbounded();
+    let port = Arc::new(Told(Mutex::new(Some(told))));
+    h.view.update(cx, |v, cx| v.set_account_port(port, cx));
+    h.engine.models().set_remote_enabled(true);
+    turned.unbounded_send(()).unwrap();
+    cx.run_until_parked();
+    assert!(!on(cx));
+}
+
+/// An account port that tells of a change when the test says so.
+struct Told(Mutex<Option<futures::channel::mpsc::UnboundedReceiver<()>>>);
+
+impl AccountPort for Told {
+    fn changes(&self) -> BoxStream<'static, ()> {
+        self.0.lock().unwrap().take().expect("asked once").boxed()
+    }
+}
+
+#[ui::test]
 fn a_provider_is_added_refused_in_the_engines_words_and_removed(cx: &mut TestAppContext) {
     let h = open(cx, models::PAGE);
     let providers = |cx: &mut TestAppContext| {
@@ -343,6 +406,12 @@ fn a_provider_is_added_refused_in_the_engines_words_and_removed(cx: &mut TestApp
     cx.run_until_parked();
     let added = providers(cx);
     assert_eq!(added.len(), 1);
+    // The first provider turns "Only this device" off, and the page says so.
+    let only_here = |cx: &mut TestAppContext| {
+        let read = |v: &Settings, _: &_| v.models_data().only_here.ready().copied();
+        h.view.read_with(cx, read)
+    };
+    assert_eq!(only_here(cx), Some(false));
 
     h.view
         .update(cx, |v, cx| v.remove_provider(added[0].id.clone(), cx));

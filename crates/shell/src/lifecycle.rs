@@ -31,6 +31,11 @@ pub const SAVE_WAIT: Duration = Duration::from_millis(500);
 /// working again, and between the ticks of a countdown it shows.
 pub const ASK_AGAIN: Duration = Duration::from_secs(1);
 
+/// How long one step of signing in with a code waits. Checking a code is
+/// two or three calls, and whoever asked gives up after half a minute: the
+/// steps end before that, so none is left running unseen.
+pub const SIGN_IN_STEP: Duration = Duration::from_secs(9);
+
 /// The window's title, as macOS shows it in the title bar, the Window menu
 /// and the app switcher.
 pub const TITLE: &str = "Isonomic";

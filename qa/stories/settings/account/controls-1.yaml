@@ -52,6 +52,13 @@ stories:
   steps:
   - open: settings/account
   - expect: {text: {target: settings.account.chain-status, contains: Checking}}
+- id: account@paused
+  title: 'Account: settings.account in state "paused"'
+  covers: {settings.account: [paused]}
+  given: {account: {signed_in: email, chain: paused}}
+  steps:
+  - open: settings/account
+  - expect: {text: {target: settings.account.chain-status, contains: Paused}}
 - id: account@fork-found
   title: 'Account: settings.account in state "fork-found"'
   covers: {settings.account: [fork-found]}

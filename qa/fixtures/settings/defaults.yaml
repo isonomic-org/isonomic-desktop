@@ -14,6 +14,8 @@ engine:
   words: [amber, birch, cedar, delta, ember, frost, grove, haven, inlet, jetty, knoll, lemon, maple, north, olive, plum, quartz, river, stone, tulip, umber, violet, willow, yarrow]
   kit: made for these stories
   kit_status: {saved_at: null, exported_at: null}
+  # Whether online models may be used; null for an engine that can't say.
+  remote: null
   sign_in_url: https://sign-in.example/start
   models:
   - {id: small, name: Small model, capabilities: [chat], remote: false, recommended: true, size_bytes: 2000000000, license: Open, state: ready, about: Quick answers., publisher: Lab, fits: true, fit_reason: Fits this computer.}

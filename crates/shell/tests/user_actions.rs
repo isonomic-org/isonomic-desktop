@@ -13,7 +13,9 @@ use futures::future::BoxFuture;
 use isonomic_app::testing::wait_until;
 use isonomic_app::{register, App, AppContext, Manifest, MemorySettings};
 use isonomic_client::Live;
-use isonomic_proto::agents::{ApprovalId, SessionId};
+use isonomic_proto::agents::schema::{Concurrency, Effect, ToolKind, Value};
+use isonomic_proto::agents::{ApprovalId, SessionId, ToolSpec};
+use isonomic_proto::manifest::AgentsAccess;
 use isonomic_proto::Capabilities;
 use isonomic_testkit::TestEngine;
 use shell::apps::{AppHost, AppState};
@@ -32,6 +34,9 @@ const ASKER: &str = "com.isonomic.asker";
 
 /// What each ask came back with: the refusal's code, or "token".
 static ANSWERS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// The approval the app asks for, once one waits.
+static WAITING: Mutex<Option<(SessionId, ApprovalId)>> = Mutex::new(None);
 
 struct NoLogs;
 
@@ -55,9 +60,8 @@ struct Asker {
 impl Asker {
     /// Ask now: from the click handler, or from anywhere else.
     fn ask(&self, cx: &mut Context<Self>) {
-        let asked = self
-            .app
-            .user_action(&SessionId::from("s-1"), &ApprovalId::from("a-1"));
+        let waiting = WAITING.lock().unwrap().clone().expect("an approval waits");
+        let asked = self.app.user_action(&waiting.0, &waiting.1);
         cx.background_spawn(async move {
             let answer = match asked.await {
                 Ok(_) => "token".to_string(),
@@ -90,7 +94,10 @@ impl App for Asker {
             name: "Asker".into(),
             version: "0.1.0".into(),
             icon: "sparkle".into(),
-            capabilities: Capabilities::default(),
+            capabilities: Capabilities {
+                agents: Some(AgentsAccess::default()),
+                ..Default::default()
+            },
             schemas: vec![],
         }
     }
@@ -102,6 +109,30 @@ impl App for Asker {
         })
         .into()
     }
+}
+
+/// A session of the app's with one approval waiting for the person.
+async fn waiting(engine: &TestEngine) -> (SessionId, ApprovalId) {
+    let grant = engine.grant(&Asker::manifest());
+    let agents = engine.client().scoped(grant).agents();
+    let session = agents.create("test").await.unwrap();
+    let post = ToolSpec {
+        name: "post".into(),
+        description: "The post tool.".into(),
+        input_schema: Value::object([("type", Value::from("object"))]),
+        kind: ToolKind::Client,
+        effects: vec![Effect::ActsOutward],
+        concurrency: Concurrency::Serial,
+        scope: None,
+    };
+    let tools = agents.register_client_tools(&session, vec![post]);
+    tools.await.unwrap();
+    engine
+        .agents()
+        .with(|host| host.model.calls(&[("post", "{}")]));
+    agents.send_text(&session, "Post.").await.unwrap();
+    let pending = agents.approvals(None).await.unwrap();
+    (session, pending[0].request.approval.clone())
 }
 
 fn answers(cx: &mut TestAppContext, count: usize) -> Vec<String> {
@@ -165,6 +196,8 @@ fn a_token_is_given_only_inside_the_persons_click(cx: &mut TestAppContext) {
         })
         .expect("the tab draws the app");
 
+    *WAITING.lock().unwrap() = Some(runtime.block_on(waiting(&engine)));
+
     // Not from a click: refused, and nothing reaches the engine.
     asker.update(cx, |asker, cx| asker.ask(cx));
     assert_eq!(answers(cx, 1), ["no_user_input"]);
@@ -177,8 +210,7 @@ fn a_token_is_given_only_inside_the_persons_click(cx: &mut TestAppContext) {
     };
     assert_eq!(mints(&engine), 0);
 
-    // From the click: the shell's client mints for this app. (The test
-    // engine mints without looking the approval up; `decide` checks it.)
+    // From the click: the shell's client mints for this app.
     click(cx, "allow");
     assert_eq!(answers(cx, 2), ["no_user_input", "token"]);
     assert_eq!(mints(&engine), 1);

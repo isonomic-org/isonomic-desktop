@@ -14,14 +14,19 @@ use ui::base::h_flex;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::progress::Progress;
 use ui::component::setting::{SettingField, SettingItem};
+use ui::component::switch::Switch;
 use ui::component::{Disableable as _, Sizable as _};
 use ui::extra::common::Tone;
-use ui::{div, tokens, IntoElement, ParentElement as _, SharedString, Styled as _};
+use ui::{
+    div, tokens, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    Styled as _, TestSupportExt as _,
+};
 
 use super::super::data::{Loaded, ModelsData};
 use super::super::dialogs::confirm;
-use super::super::{ids, nav, states};
+use super::super::{engine::NEEDS_UPDATE, ids, nav, states};
 use super::{slug, PageInputs};
+use crate::workspace::engine::OLDER_ENGINE;
 
 pub const PAGE: &str = "models";
 pub const FIRST: &str = "installed";
@@ -321,14 +326,55 @@ fn defaults() -> Vec<SettingItem> {
     ]
 }
 
+/// The engine keeps it. One that doesn't know the question has no such
+/// setting yet.
+fn only_this_device(inputs: &PageInputs) -> SettingItem {
+    let id = ids::control(PAGE, "only-this-device");
+    let title = "Only this device";
+    let unread = |word: &'static str, why: SharedString| {
+        let id = id.clone();
+        let field =
+            SettingField::render(move |_, _, _| div().id(id.clone()).test_support().child(word));
+        SettingItem::new(title, field).description(why)
+    };
+    if inputs.engine.is_none() {
+        return states::not_available(id, title, "This window was opened without the engine.");
+    }
+    let on = match &inputs.models.only_here {
+        Loaded::Ready(on) => *on,
+        Loaded::Waiting => return unread("Checking\u{2026}", "The engine keeps this.".into()),
+        Loaded::Failed(why) if why == NEEDS_UPDATE || why == OLDER_ENGINE => {
+            return states::not_available(
+                id,
+                title,
+                "This needs an engine update. Downloads and update checks would still work; they carry no content.",
+            );
+        }
+        Loaded::Failed(why) => return unread("Couldn\u{2019}t be read", why.clone().into()),
+    };
+    let view = inputs.view.clone();
+    let field = SettingField::render(move |_, _, _| {
+        let view = view.clone();
+        Switch::new(id.clone())
+            .checked(on)
+            .on_click(move |on, _, cx| {
+                let _ = view.update(cx, |view, cx| view.set_only_here(*on, cx));
+            })
+    });
+    let says = "Online models can\u{2019}t be used and signing in waits while this is on. \
+                Downloads and update checks still work; they carry no content.";
+    let says = match &inputs.models.only_here_failed {
+        Some(why) => format!("{says} It could not be changed: {why}"),
+        None => says.to_owned(),
+    };
+    SettingItem::new(title, field)
+        .description(SharedString::from(says))
+        .keywords([title, "Models"])
+}
+
 fn privacy(inputs: &PageInputs) -> Vec<SettingItem> {
     vec![
-        // G6: no call sets or reads "Only this device" yet.
-        states::not_available(
-            ids::control(PAGE, "only-this-device"),
-            "Only this device",
-            "This needs an engine update. Downloads and update checks would still work; they carry no content.",
-        ),
+        only_this_device(inputs),
         // G8: idle unload (isonomic-sdk#108).
         states::not_available(
             ids::control(PAGE, "unload-idle"),

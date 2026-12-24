@@ -21,7 +21,7 @@ grep -q '"scratch": true' "$ISONOMIC_CAPSULE_DIR/capsule.json" || exit 3
 echo "keys kept in memory: scratch Capsule" >> "$ISONOMIC_CAPSULE_DIR/logs/engine.log"
 case "$ISONOMIC_SELF_CHECK" in
 link)
-    [ "$1" = "isonomic://chat/home" ] || exit 5
+    [ "$1" = "isonomic://chat/new?text=Plan%20a+trip" ] || exit 5
     [ "$ISONOMIC_SELF_CHECK_EXPECT" = "id=did:iso:x chats=1 chat=s1 turns=2" ] || exit 6
     echo "[self-check] 0.5s link: PASS" >&2 ;;
 *)
