@@ -447,7 +447,9 @@ impl Shell {
 
     fn select(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         // Choosing a tab puts Settings away.
-        if std::mem::take(&mut self.settings.shown) {
+        if self.settings.shown {
+            self.note_opened(finder::on_screen(self, cx), cx);
+            self.settings.shown = false;
             self.settings_hidden(cx);
             cx.notify();
         }
@@ -465,6 +467,7 @@ impl Shell {
             return;
         }
         self.selected = index;
+        self.note_opened(finder::app_key(&self.tabs[index].id), cx);
         if let Some(tell) = &self.on_tab {
             tell(&self.tabs[index].id);
         }

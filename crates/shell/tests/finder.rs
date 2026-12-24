@@ -7,14 +7,15 @@
 extern crate ui as gpui;
 
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use futures::future::BoxFuture;
 use isonomic_app::{MemorySettings, SettingsStore};
 use isonomic_client::Live;
 use isonomic_testkit::TestEngine;
 use shell::apps::{lineup, AppHost, LINEUP};
-use shell::finder::{Command, DIALOG};
+use shell::finder::{Command, SearchStore, DIALOG};
 use shell::logs::LogSource;
 use shell::state::ReportState;
 use shell::Shell;
@@ -387,8 +388,9 @@ fn its_own_keys_move_open_and_go_no_further(cx: &mut TestAppContext) {
     assert_eq!(h.state(cx).0.as_deref(), Some(DIALOG));
     assert!(h.own(cx, "secondary-enter"));
     assert_eq!(h.selected(cx), "com.isonomic.chat");
+    // Under the one thing opened before, Home.
     h.find(cx);
-    assert!(h.own(cx, "secondary-4"));
+    assert!(h.own(cx, "secondary-5"));
     assert_eq!(h.selected(cx), "com.isonomic.docs");
     assert_eq!(h.state(cx).0, None);
     // A row that isn't there.
@@ -433,4 +435,150 @@ fn it_says_when_nothing_has_that_name(cx: &mut TestAppContext) {
         })
         .unwrap();
     assert!(shown);
+}
+
+/// Keeps the record in memory, and counts the saves.
+#[derive(Default)]
+struct Kept(Mutex<(Option<serde_json::Value>, usize)>);
+
+impl SearchStore for Kept {
+    fn load(&self) -> Option<serde_json::Value> {
+        self.0.lock().unwrap().0.clone()
+    }
+
+    fn save(&self, value: &serde_json::Value) {
+        let mut kept = self.0.lock().unwrap();
+        *kept = (Some(value.clone()), kept.1 + 1);
+    }
+}
+
+impl Kept {
+    fn text(&self) -> String {
+        self.load().map_or_else(String::new, |v| v.to_string())
+    }
+
+    fn saves(&self) -> usize {
+        self.0.lock().unwrap().1
+    }
+}
+
+/// A window whose search box remembers in `kept`.
+fn open_with(cx: &mut TestAppContext, kept: &Arc<Kept>) -> Harness {
+    let h = open(cx, true);
+    h.shell
+        .update(cx, |shell, _| shell.keep_search_in(Arc::clone(kept) as _));
+    h
+}
+
+impl Harness {
+    /// What is under `heading`.
+    fn under(&self, cx: &mut TestAppContext, heading: &str) -> Vec<String> {
+        let listed = self.listed(cx).into_iter();
+        let mut listed = listed.filter(|(at, _)| *at == Some(heading));
+        listed.next().map(|(_, titles)| titles).unwrap_or_default()
+    }
+}
+
+fn save_time(cx: &mut TestAppContext) {
+    cx.executor().advance_clock(Duration::from_secs(3));
+    cx.run_until_parked();
+}
+
+#[ui::test]
+fn what_was_opened_last_comes_first_and_survives_a_restart(cx: &mut TestAppContext) {
+    let kept = Arc::new(Kept::default());
+    let h = open_with(cx, &kept);
+    // From the rail, from the box, and a page of Settings opened there.
+    h.click(cx, "rail-com.isonomic.docs");
+    h.find(cx);
+    assert!(h.under(cx, "Recent").is_empty(), "only what is on screen");
+    h.type_in(cx, "providers");
+    h.keys(cx, "enter");
+    h.click(cx, "rail-com.isonomic.voice");
+    h.find(cx);
+    assert_eq!(h.under(cx, "Recent"), ["Models", "Docs"]);
+    save_time(cx);
+    let h = open_with(cx, &kept);
+    h.find(cx);
+    assert_eq!(h.under(cx, "Recent"), ["Voice", "Models", "Docs"]);
+    // Neither what was typed nor a title is kept.
+    h.type_in(cx, "zq-secret");
+    h.keys(cx, "backspace");
+    save_time(cx);
+    for word in ["secret", "Models", "Docs", "Providers"] {
+        assert!(!kept.text().contains(word), "{word} is kept");
+    }
+}
+
+#[ui::test]
+fn what_is_not_there_any_more_is_not_shown(cx: &mut TestAppContext) {
+    let kept = Arc::new(Kept::default());
+    kept.save(&serde_json::json!({
+        "version": 1,
+        "recent": [["app", "com.isonomic.gone", 5], ["app", "com.isonomic.chat", 4]],
+    }));
+    let h = open_with(cx, &kept);
+    h.find(cx);
+    assert_eq!(h.under(cx, "Recent"), ["Chat"]);
+}
+
+#[ui::test]
+fn a_choice_comes_first_for_its_text_until_it_is_forgotten(cx: &mut TestAppContext) {
+    let kept = Arc::new(Kept::default());
+    let h = open_with(cx, &kept);
+    h.find(cx);
+    h.type_in(cx, "mo");
+    let before = h.best(cx);
+    h.keys(cx, "down enter");
+    h.click(cx, "rail-com.isonomic.docs");
+    h.find(cx);
+    h.type_in(cx, "mo");
+    assert_eq!(h.best(cx)[0], before[1]);
+    h.keys(cx, "escape escape");
+    h.shell.update(cx, |shell, _| shell.forget_habits());
+    // Also after a restart, with nothing waited for.
+    let h = open_with(cx, &kept);
+    h.find(cx);
+    h.type_in(cx, "mo");
+    assert_eq!(h.best(cx), before);
+}
+
+#[ui::test]
+fn a_recent_thing_is_forgotten_by_its_key_with_nothing_typed(cx: &mut TestAppContext) {
+    let kept = Arc::new(Kept::default());
+    let h = open_with(cx, &kept);
+    for app in ["docs", "voice", "studio"] {
+        h.click(cx, &format!("rail-com.isonomic.{app}"));
+    }
+    h.find(cx);
+    assert_eq!(h.under(cx, "Recent"), ["Voice", "Docs"]);
+    h.type_in(cx, "x");
+    assert!(!h.own(cx, "secondary-backspace"), "it is the field's");
+    h.keys(cx, "backspace");
+    assert!(h.own(cx, "secondary-backspace"));
+    assert_eq!(h.under(cx, "Recent"), ["Docs"]);
+    assert!(h.own(cx, "secondary-backspace"));
+    // The first app is highlighted now, and an app is not forgotten.
+    assert!(h.own(cx, "secondary-backspace"));
+    assert_eq!(h.under(cx, "Apps").len(), 7);
+    h.keys(cx, "escape");
+    h.find(cx);
+    assert!(h.under(cx, "Recent").is_empty());
+}
+
+#[ui::test]
+fn changes_are_saved_together_and_a_quit_does_not_lose_them(cx: &mut TestAppContext) {
+    let kept = Arc::new(Kept::default());
+    let h = open_with(cx, &kept);
+    h.click(cx, "rail-com.isonomic.docs");
+    h.click(cx, "rail-com.isonomic.voice");
+    assert_eq!(kept.saves(), 0);
+    h.shell.update(cx, |shell, _| shell.flush_search());
+    assert_eq!(kept.saves(), 1);
+    assert!(kept.text().contains("com.isonomic.voice"));
+    save_time(cx);
+    h.shell.update(cx, |shell, _| shell.flush_search());
+    assert_eq!(kept.saves(), 1, "nothing new to save");
+    h.shell.update(cx, |shell, _| shell.forget_recent());
+    assert!(!kept.text().contains("com.isonomic.voice"));
 }

@@ -4,9 +4,7 @@
 //! The search box as it is drawn while it is open: the library's command
 //! list, with the rows the window chose and in its order.
 
-use std::time::{SystemTime, UNIX_EPOCH};
-
-use find::{Habits, ItemKey, Millis};
+use find::{Habits, ItemKey};
 use ui::base::actions::{Confirm, SelectDown, SelectUp};
 use ui::base::h_flex;
 use ui::component::command::{Command, CommandGroup, CommandItem, CommandState};
@@ -19,14 +17,18 @@ use ui::{
     ParentElement as _, Render, SharedString, Styled as _, StyledText, TestSupportExt as _, Window,
 };
 
-use super::open::Target;
+use super::memory::now;
+use super::open::Chosen;
 use super::rows::{self, By, Row, Section};
 use super::sources::Item;
 use super::BoxKey;
 use crate::view::catalog_icon;
 
-/// A row was chosen.
-pub(super) struct Chosen(pub Target);
+pub(super) enum Event {
+    Chosen(Chosen),
+    /// Something opened before is to be forgotten.
+    Forgotten(ItemKey),
+}
 
 /// The box while it is open.
 pub struct Finder {
@@ -36,17 +38,20 @@ pub struct Finder {
     list: Entity<CommandState>,
     items: Vec<Item>,
     on_screen: ItemKey,
+    /// What was opened last, newest first.
+    recent: Vec<ItemKey>,
     habits: Habits,
     typed: SharedString,
     sections: Vec<Section>,
 }
 
-impl EventEmitter<Chosen> for Finder {}
+impl EventEmitter<Event> for Finder {}
 
 impl Finder {
     pub(super) fn new(
         items: Vec<Item>,
         on_screen: ItemKey,
+        recent: Vec<ItemKey>,
         habits: Habits,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -56,6 +61,7 @@ impl Finder {
             list: cx.new(|cx| CommandState::new(window, cx)),
             items,
             on_screen,
+            recent,
             habits,
             typed: SharedString::default(),
             sections: Vec::new(),
@@ -86,6 +92,7 @@ impl Finder {
     fn look(&mut self) {
         let by = By {
             habits: &self.habits,
+            recent: &self.recent,
             on_screen: &self.on_screen,
             now: now(),
         };
@@ -107,6 +114,7 @@ impl Finder {
                     self.choose(item, cx);
                 }
             }
+            BoxKey::Forget => self.forget(cx),
             BoxKey::Toggle | BoxKey::Nothing => {}
         }
     }
@@ -120,7 +128,29 @@ impl Finder {
     }
 
     fn choose(&mut self, item: usize, cx: &mut Context<Self>) {
-        cx.emit(Chosen(self.items[item].target.clone()));
+        let item = &self.items[item];
+        cx.emit(Event::Chosen(Chosen {
+            key: item.candidate.key.clone(),
+            query: rows::query(&self.typed),
+            target: item.target.clone(),
+        }));
+    }
+
+    /// Forget that the highlighted row was opened, where it is a recent one.
+    fn forget(&mut self, cx: &mut Context<Self>) {
+        let Some(path) = self.list.read(cx).selected_index() else {
+            return;
+        };
+        let section = self.sections.get(path.section);
+        let section = section.filter(|section| section.heading == Some(rows::LAST_OPENED));
+        let Some(row) = section.and_then(|section| section.rows.get(path.row)) else {
+            return;
+        };
+        let key = self.items[row.item].candidate.key.clone();
+        self.recent.retain(|other| *other != key);
+        self.look();
+        cx.emit(Event::Forgotten(key));
+        cx.notify();
     }
 
     /// The `at`th row of the box, showing `row`.
@@ -204,7 +234,11 @@ impl Render for Finder {
                 group = group.label(heading);
             }
             for row in &section.rows {
-                group = group.item(self.row(at, row, section.heading.is_some()));
+                group = group.item(self.row(
+                    at,
+                    row,
+                    section.heading.is_some_and(|h| h != rows::LAST_OPENED),
+                ));
                 at += 1;
             }
             groups.push(group);
@@ -286,9 +320,4 @@ fn foot(cx: &App) -> impl IntoElement {
         .text_color(cx.theme().muted_foreground)
         .child(hint("enter", "Open"))
         .child(hint(">", "Commands only"))
-}
-
-fn now() -> Millis {
-    let since = SystemTime::now().duration_since(UNIX_EPOCH);
-    since.map_or(0, |since| since.as_millis() as Millis)
 }

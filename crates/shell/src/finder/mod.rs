@@ -11,12 +11,12 @@
 //! it above everything and gives the focus back; and [`open`] goes where a
 //! row says. What apps hold is not in it yet: Home's field asks them.
 
+mod memory;
 mod open;
 mod rows;
 mod sources;
 mod view;
 
-use find::Habits;
 use ui::component::dialog::DialogEntrance;
 use ui::component::WindowExt as _;
 use ui::{
@@ -25,6 +25,9 @@ use ui::{
 };
 
 use crate::Shell;
+pub use memory::{SearchStore, SettingsSearch, SEARCH_KEY};
+pub(crate) use sources::{app_key, on_screen};
+use view::Event;
 pub use view::Finder;
 
 /// The name checks know the box's dialog by.
@@ -63,6 +66,8 @@ pub enum BoxKey {
     Enter,
     /// Opens the row at this place, counted from 0.
     Row(usize),
+    /// Forgets the recent thing highlighted, with nothing typed.
+    Forget,
     /// Kept from doing what it does elsewhere: Tab would leave the box.
     Nothing,
 }
@@ -79,6 +84,7 @@ impl BoxKey {
             "tab" => Some(Self::Nothing),
             "n" if only && held.control => Some(Self::Down),
             "p" if only && held.control => Some(Self::Up),
+            "backspace" if only && held.secondary(cx) => Some(Self::Forget),
             "enter" if only && held.secondary(cx) => Some(Self::Enter),
             digit if only && held.secondary(cx) => match digit.parse::<usize>() {
                 Ok(at @ 1..=rows::MOST) => Some(Self::Row(at - 1)),
@@ -93,6 +99,7 @@ impl BoxKey {
 #[derive(Default)]
 pub(crate) struct Slot {
     commands: Vec<Command>,
+    memory: memory::Memory,
     open: Option<(Entity<Finder>, Subscription)>,
 }
 
@@ -117,7 +124,14 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Option<BoxKey> {
         let key = BoxKey::of(key, cx)?;
-        (key == BoxKey::Toggle || self.finder_in_front(window, cx)).then_some(key)
+        if key == BoxKey::Toggle {
+            return Some(key);
+        }
+        // With text typed, it takes the text away.
+        let typed = self
+            .finder()
+            .is_some_and(|f| !f.read(cx).typed().is_empty());
+        (self.finder_in_front(window, cx) && !(typed && key == BoxKey::Forget)).then_some(key)
     }
 
     /// Do what [`Self::box_key`] said.
@@ -158,14 +172,16 @@ impl Shell {
             return;
         }
         let items = sources::all(self);
-        let on_screen = sources::on_screen(self, cx);
-        let habits = Habits::new([0; 32]);
-        let finder = cx.new(|cx| Finder::new(items, on_screen, habits, window, cx));
-        let chosen = cx.subscribe_in(
-            &finder,
-            window,
-            |shell, _, view::Chosen(target), window, cx| shell.go(target.clone(), window, cx),
-        );
+        // However it came on screen: a page of Settings can be opened there.
+        let here = on_screen(self, cx);
+        self.note_opened(here.clone(), cx);
+        let recent = self.finder.memory.recent();
+        let habits = self.finder.memory.habits.clone();
+        let finder = cx.new(|cx| Finder::new(items, here, recent, habits, window, cx));
+        let events = cx.subscribe_in(&finder, window, |shell, _, event, window, cx| match event {
+            Event::Chosen(chosen) => shell.go(chosen.clone(), window, cx),
+            Event::Forgotten(key) => shell.forget_opened(key, cx),
+        });
         let shown = finder.clone();
         self.open_named_dialog(DIALOG, window, cx, move |dialog, window, _| {
             dialog
@@ -180,6 +196,6 @@ impl Shell {
         });
         // The dialog takes the focus itself.
         finder.update(cx, |finder, cx| finder.focus_field(window, cx));
-        self.finder.open = Some((finder, chosen));
+        self.finder.open = Some((finder, events));
     }
 }
