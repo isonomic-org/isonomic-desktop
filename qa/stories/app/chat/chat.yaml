@@ -285,7 +285,6 @@ stories:
 - id: chat.no-model.at-once
   title: After Not now the model can be asked for again at once
   covers: {install-model: [asked-again]}
-  known: {why: 'After Not now the Install button stays off for a minute', fails: 'enabled: nothing in install-model can be worked'}
   steps:
   - open: home
   - model: {missing: chat-small}
