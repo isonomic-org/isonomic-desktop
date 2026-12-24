@@ -16,6 +16,8 @@ use ui::{
     StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window,
 };
 
+use crate::dialog_keys::buttons;
+
 use super::{ProblemReports, ID_LABEL, KEPT_HERE, PURPOSE, SEND_OR_KEEP};
 
 /// Open the notice for the report `reports` is on.
@@ -59,7 +61,7 @@ pub(super) fn open(reports: Entity<ProblemReports>, window: &mut Window, cx: &mu
                     .child(div().text_color(muted).child(where_it_goes))
                     .children(checkbox),
             )
-            .footer(
+            .footer(buttons(
                 DialogFooter::new()
                     .child(
                         Button::new("report-show")
@@ -85,7 +87,8 @@ pub(super) fn open(reports: Entity<ProblemReports>, window: &mut Window, cx: &mu
                             }),
                     )
                     .children(send),
-            )
+                cx,
+            ))
             // Closing it any other way keeps the report; after a button
             // has already acted, there is nothing left to keep.
             .on_close(move |_, window, cx| on_close.update(cx, |r, cx| r.keep(window, cx)))

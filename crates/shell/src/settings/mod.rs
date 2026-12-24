@@ -34,6 +34,7 @@ pub mod nav;
 pub mod only_here;
 pub mod pages;
 pub mod privacy_ops;
+mod search_key;
 pub mod states;
 pub mod storage_ops;
 pub mod window_ops;
@@ -45,8 +46,8 @@ use isonomic_app::SettingsStore;
 use isonomic_client::Live;
 use ui::component::setting::{Settings as SettingsWindow, SettingsSelection};
 use ui::{
-    div, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, Styled as _, Task, TestSupportExt as _, Window,
+    div, AppContext as _, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, Styled as _, Subscription, Task, TestSupportExt as _, Window,
 };
 
 use crate::menubar::LoginToggle;
@@ -65,6 +66,11 @@ use storage_ops::StorageData;
 pub use model::{APP, KEY};
 
 pub struct Settings {
+    /// Stands just before the sidebar's search field, so the field can be
+    /// reached: the library keeps the field to itself.
+    before_search: FocusHandle,
+    /// Listening for the key that goes there, while Settings is on show.
+    search_key: Option<Subscription>,
     selection: Entity<SettingsSelection>,
     model: Entity<SettingsModel>,
     engine: Option<Arc<dyn SettingsEngine>>,
@@ -212,6 +218,8 @@ impl Settings {
             ),
         };
         Self {
+            before_search: cx.focus_handle(),
+            search_key: None,
             selection,
             model,
             engine,
@@ -402,6 +410,7 @@ impl Settings {
 
 impl Render for Settings {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.listen_for_search(cx);
         let inputs = PageInputs {
             selection: self.selection.clone(),
             model: self.model.clone(),
@@ -459,6 +468,7 @@ impl Render for Settings {
                     .left_0()
                     .size_full(),
             )
+            .child(div().track_focus(&self.before_search))
             .child(div().flex_1().min_h_0().w_full().child(window))
     }
 }

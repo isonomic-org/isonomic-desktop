@@ -16,7 +16,6 @@ use ui::component::button::Button;
 use ui::component::setting::{SettingField, SettingItem};
 use ui::component::Sizable as _;
 use ui::extra::common::Tone;
-use ui::extra::status_badge::StatusBadge;
 use ui::{ParentElement as _, SharedString, Styled as _};
 
 use super::super::data::Loaded;
@@ -176,14 +175,14 @@ fn device_row(inputs: &PageInputs) -> SettingItem {
     let picked = inputs.compute.selected.is_none();
     let id = ids::control(PAGE, FIRST);
     let name = devices::computer_name();
-    let field = SettingField::render(move |_, _, _| {
+    let field = SettingField::render(move |_, _, cx| {
         let view = view.clone();
         ui::base::h_flex()
             .gap_2()
             .items_center()
             .child(states::findable(
                 ids::part(&id, "badge"),
-                StatusBadge::new("badge", "This device").tone(Tone::Info),
+                states::badge("badge", "This device", Tone::Info, cx),
             ))
             .child(
                 Button::new(id.clone())

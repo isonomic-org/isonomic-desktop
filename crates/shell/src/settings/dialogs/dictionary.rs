@@ -5,6 +5,8 @@
 //! to edit, and Paste many, which shows what it read for review before
 //! anything is saved.
 
+use std::rc::Rc;
+
 use ui::component::alert::Alert;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::dialog::DialogFooter;
@@ -12,13 +14,14 @@ use ui::component::form::{field, Form};
 use ui::component::input::{Input, InputState, Textarea, TextareaState};
 use ui::component::{Disableable as _, WindowExt as _};
 use ui::{
-    div, App, AppContext as _, Entity, InteractiveElement as _, ParentElement as _, SharedString,
-    TestSupportExt as _, WeakEntity, Window,
+    div, App, AppContext as _, Entity, Focusable as _, InteractiveElement as _, ParentElement as _,
+    SharedString, TestSupportExt as _, WeakEntity, Window,
 };
 
 use super::super::dictionary::{self, Entry};
 use super::super::dictionary_ops::imported_words;
 use super::super::{ids, Settings};
+use crate::dialog_keys::{DialogKeys, Enter};
 
 pub const PAGE: &str = "dictionary";
 
@@ -55,6 +58,7 @@ pub fn open_entry(
             input.set_value(was.sounds_like.clone(), window, cx)
         });
     }
+    let start = word.focus_handle(cx);
     let form = cx.new(|_| EntryFields {
         word,
         sounds,
@@ -67,6 +71,8 @@ pub fn open_entry(
     };
     let was = was.map(|entry| entry.word);
     let id = entry_id();
+    let keys = DialogKeys::new(cx);
+    let drawn = keys.clone();
     window.open_dialog(cx, move |dialog, _, cx| {
         let state = form.read(cx);
         let fields = Form::vertical()
@@ -84,48 +90,46 @@ pub fn open_entry(
                 .child(Alert::error("refused", why))
         });
         let (save, view, was) = (form.clone(), view.clone(), was.clone());
-        dialog
-            .title(title)
-            .centered()
-            .child(
-                div()
-                    .id(id.clone())
-                    .test_support()
-                    .child(fields)
-                    .children(refused),
-            )
-            .footer(
-                DialogFooter::new()
-                    .child(
-                        Button::new(ids::part(&id, "cancel"))
-                            .label("Cancel")
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(
-                        Button::new(ids::part(&id, "save"))
-                            .primary()
-                            .label("Save")
-                            .on_click(move |_, window, cx| {
-                                let state = save.read(cx);
-                                let entry = Entry::new(
-                                    &state.word.read(cx).value(),
-                                    &state.sounds.read(cx).value(),
-                                );
-                                let was = was.clone();
-                                let put = view
-                                    .update(cx, |view, cx| view.put_word(was, entry, cx))
-                                    .unwrap_or(Ok(()));
-                                match put {
-                                    Ok(()) => window.close_dialog(cx),
-                                    Err(why) => save.update(cx, |form, cx| {
-                                        form.refused = Some(why);
-                                        cx.notify();
-                                    }),
-                                }
-                            }),
-                    ),
-            )
+        let put = Rc::new(move |window: &mut Window, cx: &mut App| {
+            let state = save.read(cx);
+            let entry = Entry::new(&state.word.read(cx).value(), &state.sounds.read(cx).value());
+            let was = was.clone();
+            let put = view
+                .update(cx, |view, cx| view.put_word(was, entry, cx))
+                .unwrap_or(Ok(()));
+            match put {
+                Ok(()) => window.close_dialog(cx),
+                Err(why) => save.update(cx, |form, cx| {
+                    form.refused = Some(why);
+                    cx.notify();
+                }),
+            }
+        });
+        let enter = put.clone();
+        drawn.dress(
+            dialog.title(title).centered(),
+            div()
+                .id(id.clone())
+                .test_support()
+                .child(fields)
+                .children(refused),
+            DialogFooter::new()
+                .child(
+                    Button::new(ids::part(&id, "cancel"))
+                        .label("Cancel")
+                        .on_click(|_, window, cx| window.close_dialog(cx)),
+                )
+                .child(
+                    Button::new(ids::part(&id, "save"))
+                        .primary()
+                        .label("Save")
+                        .on_click(move |_, window, cx| put(window, cx)),
+                ),
+            Enter::Does(enter),
+            cx,
+        )
     });
+    keys.start(Some(&start), window, cx);
 }
 
 struct PasteFields {
@@ -137,9 +141,17 @@ struct PasteFields {
 /// Paste many: one entry per line, reviewed before saving.
 pub fn open_paste(view: WeakEntity<Settings>, window: &mut Window, cx: &mut App) {
     let text = cx.new(|cx| TextareaState::new(window, cx).rows(8));
+    let start = text.focus_handle(cx);
     let form = cx.new(|_| PasteFields { text, review: None });
     let id = paste_id();
-    window.open_dialog(cx, move |dialog, _, cx| {
+    let keys = DialogKeys::new(cx);
+    let drawn = keys.clone();
+    window.open_dialog(cx, move |dialog, window, cx| {
+        let (at, typing) = match form.read(cx) {
+            PasteFields { text, review: None } => ("paste", Some(text.focus_handle(cx))),
+            _ => ("review", None),
+        };
+        drawn.follow(at, typing.as_ref(), window, cx);
         let state = form.read(cx);
         let body = match &state.review {
             None => div().id(id.clone()).test_support().child(
@@ -199,34 +211,40 @@ pub fn open_paste(view: WeakEntity<Settings>, window: &mut Window, cx: &mut App)
             Some(found) if found.len() == 1 => "Add 1 word".to_string(),
             Some(found) => format!("Add {} words", found.len()),
         };
+        let step = Rc::new(move |window: &mut Window, cx: &mut App| {
+            let review = step.read(cx).review.clone();
+            match review {
+                None => {
+                    step.update(cx, |form, cx| {
+                        let text = form.text.read(cx).value();
+                        form.review = Some(dictionary::parse_many(&text));
+                        cx.notify();
+                    });
+                }
+                Some(found) => {
+                    let _ = view.update(cx, |view, cx| {
+                        let merged = view.add_words(found, cx);
+                        view.dictionary.said = Some(imported_words(merged));
+                        cx.notify();
+                    });
+                    window.close_dialog(cx);
+                }
+            }
+        });
+        let enter = if empty {
+            Enter::Stays
+        } else {
+            Enter::Does(step.clone())
+        };
         footer = footer.child(
             Button::new(ids::part(&id, "confirm"))
                 .primary()
                 .label(label)
                 .disabled(empty)
-                .on_click(move |_, window, cx| {
-                    let review = step.read(cx).review.clone();
-                    match review {
-                        None => step.update(cx, |form, cx| {
-                            let text = form.text.read(cx).value();
-                            form.review = Some(dictionary::parse_many(&text));
-                            cx.notify();
-                        }),
-                        Some(found) => {
-                            let _ = view.update(cx, |view, cx| {
-                                let merged = view.add_words(found, cx);
-                                view.dictionary.said = Some(imported_words(merged));
-                                cx.notify();
-                            });
-                            window.close_dialog(cx);
-                        }
-                    }
-                }),
+                .on_click(move |_, window, cx| step(window, cx)),
         );
-        dialog
-            .title("Paste many words")
-            .centered()
-            .child(body)
-            .footer(footer)
+        let dialog = dialog.title("Paste many words").centered();
+        drawn.dress(dialog, body, footer, enter, cx)
     });
+    keys.start(Some(&start), window, cx);
 }

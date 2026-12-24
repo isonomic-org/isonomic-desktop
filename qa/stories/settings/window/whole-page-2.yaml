@@ -404,7 +404,6 @@ stories:
 - id: window.x.min-size
   title: 'Settings window: at the smallest size every page and the sidebar scroll to their end, no control lies over another or outside the window, and the search can still be used'
   covers: {settings.window: [min-size]}
-  known: {why: The choices for problem reports on Privacy run past the side of a small window., fails: 'stop 1: inside_the_window: 2: Tab Some("Send automatically")'}
   steps:
   - window: {size: [800, 600]}
   - open: settings/general
