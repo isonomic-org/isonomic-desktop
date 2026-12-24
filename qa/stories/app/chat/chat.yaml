@@ -303,7 +303,7 @@ stories:
   - act: {click: install-retry}
   - wait: {until: present, target: composer}
 - id: chat.long
-  title: A question and an answer with very long words, right-to-left ones and pictures stay inside the window
+  title: A question and an answer with very long words, right-to-left ones and emoji stay inside the window
   covers: {turn-0: [worst-text]}
   tags: [break-it]
   sizes: all
