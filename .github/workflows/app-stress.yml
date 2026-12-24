@@ -1,0 +1,178 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# What the running app costs and whether it lasts: 50 starts and quits, the
+# time a page takes, the window left alone, and a long session
+# (crates/shell/tests/stress.rs). The run's summary has the measures, and
+# its artifact `perf.tsv`. A measure a fifth worse than in the last run that
+# passed on main, or over its limit, fails the run.
+#
+# When it runs
+# - weekly, on Sunday at 06:00 UTC;
+# - by hand (Actions > App stress > Run workflow), on any branch.
+#
+# Where it runs
+# - On GitHub's own machines. The Intel one opens the app and plays the
+#   smoke stories in it; its measures are not kept, since it is slow. The
+#   Windows one only starts the window, which has no engine and no
+#   automation port there yet, and closes it again.
+name: App stress
+
+on:
+  schedule:
+    - cron: "0 6 * * 0"
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "Length of the long session"
+        default: "30"
+
+permissions:
+  contents: read
+  # To read the measures of the last run.
+  actions: read
+
+concurrency:
+  group: app-stress-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  # Every sibling repository is public and is fetched over HTTPS.
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+  GIT_CONFIG_COUNT: "2"
+  GIT_CONFIG_KEY_0: url.https://github.com/isonomic-org/.insteadOf
+  GIT_CONFIG_VALUE_0: ssh://git@github.com/isonomic-org/
+  GIT_CONFIG_KEY_1: url.https://github.com/isonomic-org/.insteadOf
+  GIT_CONFIG_VALUE_1: ssh://git@github.com:22/isonomic-org/
+
+jobs:
+  app:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, ubuntu-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: isonomic-desktop
+    steps:
+      - name: Free disk space
+        if: runner.os == 'Linux'
+        working-directory: ${{ github.workspace }}
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          path: isonomic-desktop
+          # The build number is the commit count.
+          fetch-depth: 0
+      - name: Pinned sibling checkouts
+        run: |
+          echo "CARGO_TARGET_DIR=$PWD/target" >> "$GITHUB_ENV"
+          packaging/ci/prepare.sh --engine
+      - name: Linux system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mesa-vulkan-drivers libvulkan-dev libxkbcommon-dev \
+            libxkbcommon-x11-dev libwayland-dev libxcb1-dev libx11-xcb-dev libasound2-dev \
+            libfontconfig-dev libfreetype-dev libssl-dev xvfb
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 15 Nov 2026
+        with:
+          toolchain: "1.98"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: isonomic-desktop
+          key: app-stress
+          cache-on-failure: true
+      - name: The check build
+        run: |
+          app=$(qa/app/build.sh | tail -1)
+          echo "ISONOMIC_APP=$app" >> "$GITHUB_ENV"
+      - name: The smoke stories, on Intel
+        if: matrix.os == 'macos-15-intel'
+        run: cargo test -p shell --all-features --test settings_stories the_smoke_stories_hold_in_the_app -- --ignored --nocapture
+      - name: The last run's measures
+        if: matrix.os != 'macos-15-intel'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow app-stress.yml --branch main \
+            --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)
+          if [ -n "$last" ] && gh run download "$last" --repo "$GITHUB_REPOSITORY" \
+            --name "perf-${{ matrix.os }}" --dir "$RUNNER_TEMP/before"; then
+            echo "ISONOMIC_PERF_BEFORE=$RUNNER_TEMP/before/perf.tsv" >> "$GITHUB_ENV"
+          else
+            echo "No earlier measures: this run's are the first." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: The measures
+        if: matrix.os != 'macos-15-intel'
+        env:
+          ISONOMIC_STRESS_STARTS: "50"
+          ISONOMIC_STRESS_MINUTES: ${{ inputs.minutes || '30' }}
+        run: |
+          run=(cargo test -p shell --all-features --test stress the_app_lasts -- --ignored --nocapture)
+          # Linux has no screen here: a virtual one, drawn in software.
+          if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run -a -s "-screen 0 1920x1200x24" "${run[@]}"); fi
+          "${run[@]}"
+      - name: The measures, in the summary
+        if: always() && matrix.os != 'macos-15-intel'
+        run: |
+          if [ -f target/qa/perf.tsv ]; then
+            { echo '```'; column -t -s "$(printf '\t')" target/qa/perf.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always() && matrix.os != 'macos-15-intel'
+        with:
+          name: perf-${{ matrix.os }}
+          path: isonomic-desktop/target/qa/perf.tsv
+          retention-days: 90
+          if-no-files-found: ignore
+
+  windows:
+    name: Windows, start and close
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+        working-directory: isonomic-desktop
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          path: isonomic-desktop
+          fetch-depth: 0
+      - name: Pinned sibling checkouts
+        run: packaging/ci/prepare.sh
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 15 Nov 2026
+        with:
+          toolchain: "1.98"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: isonomic-desktop
+          key: app-stress
+          cache-on-failure: true
+      - name: The check build
+        run: cargo build --profile check-build --package isonomic-desktop --features check-build
+      - name: It starts, stays and closes
+        shell: pwsh
+        env:
+          ISONOMIC_KEY_STORE: memory
+        run: |
+          $env:ISONOMIC_CAPSULE_DIR = Join-Path $env:RUNNER_TEMP "Capsule"
+          $output = Join-Path $env:RUNNER_TEMP "output.txt"
+          $app = Start-Process target/check-build/isonomic-desktop.exe -PassThru -RedirectStandardError $output
+          $null = $app.Handle # Without it the exit code is not kept.
+          Start-Sleep 30
+          $app.Refresh()
+          if ($app.HasExited) { Get-Content $output; throw "it ended by itself with $($app.ExitCode)" }
+          if ($app.MainWindowHandle -eq 0) { Get-Content $output; Stop-Process $app; throw "no window after 30 s" }
+          "The window is called '$($app.MainWindowTitle)'" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          $null = $app.CloseMainWindow()
+          if (-not $app.WaitForExit(30000)) { Get-Content $output; Stop-Process $app; throw "it still runs 30 s after its window was closed" }
+          if ($app.ExitCode -ne 0) { Get-Content $output; throw "it ended with $($app.ExitCode)" }

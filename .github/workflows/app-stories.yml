@@ -106,6 +106,12 @@ jobs:
           # Linux has no screen here: a virtual one, drawn in software.
           if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run -a -s "-screen 0 1920x1200x24" "${run[@]}"); fi
           "${run[@]}"
+      - name: What the failed stories' app and engine said
+        if: failure()
+        run: |
+          for log in $(find target/settings-stories/app -type f \( -name '*.txt' -o -name '*.log' -o -name '*.jsonl' \) ! -name port.jsonl | head -8); do
+            echo "== $log"; tail -n 40 "$log" | cut -c1-400
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
