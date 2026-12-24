@@ -16,7 +16,7 @@ use ui::component::progress::Progress;
 use ui::component::setting::{SettingField, SettingItem};
 use ui::component::{Disableable as _, Sizable as _};
 use ui::extra::common::Tone;
-use ui::{div, IntoElement, ParentElement as _, SharedString, Styled as _};
+use ui::{div, tokens, IntoElement, ParentElement as _, SharedString, Styled as _};
 
 use super::super::data::{Loaded, ModelsData};
 use super::super::dialogs::confirm;
@@ -280,7 +280,7 @@ pub fn downloading(
         .gap_2()
         .items_center()
         .child(
-            div().flex_1().child(
+            div().flex_1().min_w(tokens::download_bar_width()).child(
                 Progress::new(row_id("available", &model, "progress"))
                     .value(progress.percent().unwrap_or(0.0)),
             ),
