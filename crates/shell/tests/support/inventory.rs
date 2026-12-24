@@ -105,6 +105,15 @@ fn walk(node: &Yaml, scope: Option<&str>, found: &mut Vec<Item>) {
     }
 }
 
+/// What the windows around Settings draw.
+#[allow(dead_code, reason = "not every test asks for it")]
+pub fn app_items() -> Vec<Item> {
+    let mut found = Vec::new();
+    walk(&read("app.yaml"), None, &mut found);
+    assert!(!found.is_empty(), "the inventory lists its items");
+    found
+}
+
 pub fn items() -> Vec<Item> {
     let mut found = Vec::new();
     walk(&inventory(), None, &mut found);

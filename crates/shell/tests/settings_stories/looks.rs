@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 
 use crate::paint::Run;
 use crate::steps;
+use crate::story::only;
 use crate::tree::{Node, Target, Tree, CONTROLS};
 
 /// What needs a real picture, which this layer does not have.
@@ -102,6 +103,19 @@ pub fn check(run: &mut steps::Run, tree: &Tree, check: &str, with: &Value) -> Re
             let twice = seen.into_iter().filter(|(_, n)| *n > 1);
             listed(twice.map(|(key, n)| format!("{n} of {key:?}")).collect())
         }
+        // Nor can two of one name anywhere in a list of things to choose.
+        // What has no name at all is for `all_named`.
+        "names_unique" => {
+            let mut seen: BTreeMap<(&str, &str), usize> = BTreeMap::new();
+            for node in controls(tree, &within?)? {
+                if let Some(name) = node.name.as_deref().filter(|name| !name.is_empty()) {
+                    *seen.entry((&node.role, name)).or_default() += 1;
+                }
+            }
+            let twice = seen.into_iter().filter(|(_, n)| *n > 1);
+            let twice = twice.map(|((role, name), n)| format!("{n} of {role} {name:?}"));
+            listed(twice.collect())
+        }
         "values_said" => {
             let silent = |node: &&Node| match node.role.as_str() {
                 "Switch" | "CheckBox" | "RadioButton" => node.is("checked").is_none(),
@@ -134,6 +148,20 @@ pub fn check(run: &mut steps::Run, tree: &Tree, check: &str, with: &Value) -> Re
                     .chain(texts.map(|text| format!("{:?}", text.text)))
                     .collect(),
             )
+        }
+        // The thing itself and every control in it, top and bottom too: for
+        // what does not scroll, such as a dialog.
+        "whole_in_window" => {
+            let (width, height) = size(run)?;
+            let out = |b: &[f64; 4]| {
+                let beside = b[0] < -0.5 || b[0] + b[2] > width + 0.5;
+                beside || b[1] < -0.5 || b[1] + b[3] > height + 0.5
+            };
+            let within = within?;
+            controls(tree, &within)?;
+            let nodes = tree.nodes(&within).into_iter();
+            let nodes = nodes.filter(|node| node.is("visible") != Some(true) || out(&node.bounds));
+            listed(nodes.map(Node::words).collect())
         }
         // Text cut off at the side of what it is drawn in. A line that ends
         // in an ellipsis is cut on purpose.
@@ -314,17 +342,28 @@ pub fn size(run: &mut steps::Run) -> Result<(f64, f64), String> {
     ))
 }
 
-/// Press Tab from the search field, the first stop in Settings, until the
-/// focus comes round again:
+/// Press Tab from the search field, the first stop in Settings, or from
+/// `from`, until the focus comes round again:
 /// every control inside `with` that can be worked is reached once, from
 /// top to bottom, and the focus is never stuck.
 pub fn tab_through(run: &mut steps::Run, with: &Value) -> Result<(), String> {
-    let within = Target::parse(with)?;
+    let from = &with["from"];
+    let within = match from {
+        Value::Null => Target::parse(with)?,
+        _ => {
+            only(with, "tab_through", &["in", "from"])?;
+            Target::parse(&with["in"])?
+        }
+    };
     let mut reached: Vec<Node> = Vec::new();
-    let first = Target::parse(&json!({"role": "TextInput", "name": "Search..."}))?;
+    let (first, take) = match from {
+        Value::Null => (json!({"role": "TextInput", "name": "Search..."}), "click"),
+        from => (from.clone(), "focus"),
+    };
+    let first = Target::parse(&first)?;
     let first = run.world.tree()?.control(&first)?.path.clone();
     run.world
-        .call(json!({"call": "act", "action": "click", "target": {"path": first.clone()}}))?;
+        .call(json!({"call": "act", "action": take, "target": {"path": first.clone()}}))?;
     let mut last: Option<String> = None;
     let mut round = false;
     // Stops where nothing said it has the focus.
@@ -344,6 +383,11 @@ pub fn tab_through(run: &mut steps::Run, with: &Value) -> Result<(), String> {
             if reached.iter().any(|seen| seen.path == node.path) {
                 round = true;
                 break;
+            }
+            // Of a window whose steps lie over one another, only the one on
+            // top is worked.
+            if !from.is_null() && !tree.nodes(&within).iter().any(|own| own.path == node.path) {
+                return Err(format!("Tab leaves it for {}", node.words()));
             }
             reached.push(node.clone());
         } else {

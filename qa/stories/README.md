@@ -1,6 +1,6 @@
 # Stories
 
-What a person does in the window, step by step, and what must hold after. `settings/` holds the stories of every Settings page, a folder a page, several stories a file. A story points at things by the ids listed in `qa/inventory/`, or by role and name; never by a place on the screen.
+What a person does in the window, step by step, and what must hold after. `settings/` holds the stories of every Settings page, a folder a page, several stories a file. `app/` holds those of the windows around it: first use and sign-in, Home with the rail and its search, updates, and every page at every size. A story points at things by the ids listed in `qa/inventory/`, or by role and name; never by a place on the screen.
 
 ## Run them
 
@@ -66,7 +66,9 @@ Stories of `l2` and `l3` are listed as "Needs a Mac". Their steps are written, a
 ```
 
 - `covers` names the inventory ids and the states a story shows. Every id in the inventory needs a story, and a test says which has none.
-- `fixture` names a file in `qa/fixtures/settings` (`defaults` when absent); `given` is laid over it.
+- `fixture` names a file in `qa/fixtures/app` or `qa/fixtures/settings` (`defaults` when absent); `given` is laid over it.
+- A fixture's `window` is Settings on its own when absent, `whole` for the main window, or `first-use`. `tabs: [hello]` mounts the SDK's smallest app beside Home.
+- `sizes: all` runs the story once at each of seven sizes, as `id@w1` to `id@w7` (`SIZES` in `story.rs`): from 720 by 600 with the largest text to 3440 by 1440. A fault of some sizes only is marked in `known_at: {w2: {why, fails}}`.
 - `given: {system: true}` runs the story where the file picker and the browser are answered. No painted words are read there.
 - `backend` holds what must be true behind the window: calls made, settings kept, files written, a secret kept nowhere.
 - Tags `later` and `not-available` mark a story of a row that is off, so the table counts it apart; such a story has to check that it is `disabled`.
@@ -75,7 +77,7 @@ A target is an id, or a map of `role`, `name`, `text` and `within`. `text` is wh
 
 | Verb | Does |
 | --- | --- |
-| `open` | shows a page by its route, `{route, of}` for a page about one thing |
+| `open` | shows a page by its route, `{route, of}` for a page about one thing. `home` is Home, which takes over once first use is done; `first-use/<step>` presses its way to `terms`, `sign-in`, `id`, `models`, `integrations` or `finish` |
 | `act` | `click`, `double`, `right`, `hover`, `press`, `release`, `scroll`, `focus` |
 | `key`, `type` | presses keys, types text where the focus is |
 | `wait` | `{until: idle, present, absent or focused, target}` |
@@ -84,9 +86,13 @@ A target is an id, or a map of `role`, `name`, `text` and `within`. `text` is wh
 | `engine` | `stop`, `start`, or what it holds from now on |
 | `fake` | `hold`, `release`, `fail`, `answer` a call; a download's or a connection's next event. `fail: settings.save` refuses saving the window's own settings, as a full disk would |
 | `pick` | answers the file picker |
+| `forget_url` | puts an empty page in the place of the last one opened, so that opening the same page again is seen |
+| `play_out` | lets first use's motion end, which runs on the system's clock; `resend-wait` ends the wait for another code |
+| `updates` | the state of updates: `{stage, version, problem, click_failed}` |
+| `resize_through` | `{from, to, by, expect}`: resizes the window a little at a time and back, with the checks made at every size |
 | `pass` | lets seconds go by |
 | `restart` | closes the window and opens it on the same settings |
-| `tab_through`, `scroll_through` | goes through all of a page |
+| `tab_through`, `scroll_through` | goes through all of a page. `scroll_through: {in, moves: true}` fails when there is nothing to scroll. `tab_through: {in, from}` starts from a control, and Tab may not leave `in` |
 | `scroll_through: {in, expect}` | the same, with the checks made at every stop; every control has to come into view |
 
 A link row does not say when it has the focus. `tab_through` only counts that as many stops say nothing as there are such rows, and other controls' stops can make up the number. `link_rows.rs` is what shows About's five are Tab stops: it presses Enter on each.

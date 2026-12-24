@@ -1,8 +1,9 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Runs the Settings stories in `qa/stories/settings`: what a person does
-//! in Settings, step by step, and what must hold after. Each runs in a
+//! Runs the stories in `qa/stories`: what a person does in Settings, in
+//! first use and in the main window, step by step, and what must hold
+//! after. Each runs in a
 //! window of its own with nothing painted, over an engine, an account
 //! service and a settings store that the story scripts, and works the
 //! window through the automation port only.
@@ -17,6 +18,7 @@ extern crate ui as gpui;
 mod behind;
 mod engine;
 mod expect;
+mod first_use;
 mod given;
 mod host;
 mod in_app;
@@ -31,7 +33,9 @@ mod script;
 mod stand_ins;
 mod steps;
 mod story;
+mod tabs;
 mod tree;
+mod windows;
 mod world;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -196,7 +200,7 @@ fn the_stories_hold() {
         }
     });
     let results: Vec<_> = results.into_inner().unwrap().into_values().collect();
-    report::write("Settings stories", &results).unwrap();
+    report::write("Stories", &results).unwrap();
     none_failed(&results, "windows");
 }
 
@@ -258,7 +262,8 @@ fn later(inventory: &Yaml) -> BTreeSet<String> {
 
 #[test]
 fn every_id_in_the_inventory_has_a_story() {
-    let listed = inventory::items();
+    let mut listed = inventory::items();
+    listed.extend(inventory::app_items());
     let ids: BTreeSet<&str> = listed.iter().map(|item| item.id.as_str()).collect();
     let stories = stories();
     let covered: BTreeSet<&str> = stories
@@ -278,6 +283,7 @@ fn every_id_in_the_inventory_has_a_story() {
 fn a_story_is_blocked_only_while_what_it_needs_is_not_built() {
     let built: BTreeSet<String> = inventory::items()
         .into_iter()
+        .chain(inventory::app_items())
         .filter(|item| item.status == "built")
         .map(|item| item.id)
         .collect();
