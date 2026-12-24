@@ -115,6 +115,11 @@ fn a_new_person_gets_to_chat_and_is_known_the_next_time() {
         let mut app = App::start(&program, &home)?;
         engine.answers()?;
         let started = Instant::now();
+        // The screens are drawn for this size, and a hosted Mac's screen is
+        // smaller: its window would open cut off, the buttons out of reach.
+        app.call(&json!({"call": "window", "size": [1280, 800]}))?;
+        let window = app.call(&json!({"call": "window"}))?;
+        println!("the window is {}", window["content"]);
         until("the first screen", || shows(&mut app, STEPS[0].1))?;
         for pair in STEPS.windows(2) {
             let (here, (then, _)) = (pair[0], pair[1]);
@@ -122,14 +127,17 @@ fn a_new_person_gets_to_chat_and_is_known_the_next_time() {
                 no_models(&mut app)?;
             }
             let mut last: Option<Instant> = None;
-            until(then, || {
+            let mut refused = None;
+            let came = until(then, || {
                 // Refused while the button is still on its way in.
                 let due = last.is_none_or(|at| at.elapsed() > AGAIN_IN);
-                if due && press(&mut app, here).is_ok() {
-                    last = Some(Instant::now());
+                if due {
+                    refused = press(&mut app, here).err();
+                    last = refused.is_none().then(Instant::now);
                 }
                 shows(&mut app, then)
-            })?;
+            });
+            came.map_err(|why| format!("{why}; the last press: {refused:?}"))?;
             println!("{then} after {:.1} s", started.elapsed().as_secs_f64());
         }
         std::thread::sleep(AGAIN_IN);
