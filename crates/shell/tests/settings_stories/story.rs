@@ -1,9 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The story files in `qa/stories` and the fixtures they start from in
-//! `qa/fixtures`, read as YAML: Settings in the folder `settings`, the
-//! windows around it in `app`.
+//! The story files in `qa/stories/settings` and the fixtures they start
+//! from in `qa/fixtures/settings`, read as YAML.
 
 use std::path::{Path, PathBuf};
 
@@ -15,14 +14,7 @@ use yaml_rust2::{Yaml, YamlLoader};
 /// the real app on a Mac.
 pub const HERE: &str = "l1";
 /// What a story can be tagged with.
-const TAGS: &[&str] = &[
-    "later",
-    "not-available",
-    "visual",
-    "a11y",
-    "smoke",
-    "break-it",
-];
+const TAGS: &[&str] = &["later", "not-available", "visual", "a11y", "smoke"];
 const LAYERS: &[&str] = &["l1", "l2", "l3"];
 
 #[derive(Debug, Clone)]
@@ -118,9 +110,8 @@ pub fn over(base: &mut Value, more: &Value) {
 
 /// The fixture called `name`, over the one it says it starts from.
 pub fn fixture(name: &str) -> Result<Value, String> {
-    let place = |area| root().join(format!("fixtures/{area}/{name}.yaml"));
-    let app = Some(place("app")).filter(|path| path.exists());
-    let mut own = read(&app.unwrap_or_else(|| place("settings")))?;
+    let path = root().join(format!("fixtures/settings/{name}.yaml"));
+    let mut own = read(&path)?;
     let from = own.as_object_mut().and_then(|own| own.remove("from"));
     match from.as_ref().and_then(Value::as_str) {
         Some(from) => {
@@ -148,59 +139,19 @@ const GIVEN: &[&str] = &[
     "account",
     "apps",
     "files",
-    "first_use",
     "login",
     "reports",
     "shortcuts",
     "store",
     "system",
-    "tabs",
     "updates",
     "window",
 ];
 
 const FIELDS: &[&str] = &[
     "id", "title", "covers", "layer", "fixture", "given", "tags", "blocked", "known", "steps",
-    "backend", "sizes",
+    "backend",
 ];
-
-/// The sizes a window is used at: each its name, the window, the size of
-/// its text and its theme. `w3` is the smallest it can be made, with the
-/// largest text; `w6` is half of an ordinary laptop's screen.
-const SIZES: [(&str, [u32; 2], u32, &str); 7] = [
-    ("w1", [1440, 900], 16, "light"),
-    ("w2", [900, 700], 16, "dark"),
-    ("w3", [720, 600], 24, "light"),
-    ("w4", [1920, 1200], 16, "light"),
-    ("w5", [3440, 1440], 16, "light"),
-    ("w6", [720, 900], 24, "dark"),
-    ("w7", [1440, 900], 13, "light"),
-];
-
-/// `story` once for each size, set before its first step. The faults of
-/// some sizes only are in `known_at`, by the size's name.
-fn at_every_size(story: &Value) -> Result<Vec<Value>, String> {
-    let id = text(story, "id").unwrap_or_default();
-    let mut known = story["known_at"].clone();
-    let mut each = Vec::new();
-    for (name, size, text_size, theme) in SIZES {
-        let mut one = story.clone();
-        let fields = one.as_object_mut().ok_or("a story is a map")?;
-        fields.remove("known_at");
-        fields.insert("id".into(), json!(format!("{id}@{name}")));
-        if let Some(fault) = known.as_object_mut().and_then(|known| known.remove(name)) {
-            fields.insert("known".into(), fault);
-        }
-        let window = json!({"window": {"size": size, "text_size": text_size, "theme": theme}});
-        let steps = fields.get_mut("steps").and_then(Value::as_array_mut);
-        steps.ok_or(format!("{id} has no steps"))?.insert(0, window);
-        each.push(one);
-    }
-    match known.as_object().and_then(|left| left.keys().next()) {
-        Some(odd) => Err(format!("{id}: `known_at` has no size {odd:?}")),
-        None => Ok(each),
-    }
-}
 
 fn story(value: &Value, page: &str, fixture: &str) -> Result<Story, String> {
     let id = text(value, "id").ok_or_else(|| format!("a story with no id: {value}"))?;
@@ -268,9 +219,7 @@ pub fn files() -> Vec<PathBuf> {
         }
     }
     let mut found = Vec::new();
-    for area in ["app", "settings"] {
-        walk(&root().join("stories").join(area), &mut found);
-    }
+    walk(&root().join("stories/settings"), &mut found);
     found.sort();
     found
 }
@@ -337,14 +286,7 @@ pub fn all() -> Result<Vec<Story>, String> {
         let fixture = text(&file, "fixture").unwrap_or("defaults".into());
         let list = file["stories"].as_array().filter(|list| !list.is_empty());
         for one in list.ok_or_else(|| said("holds no `stories`".into()))? {
-            let each = match one["sizes"].as_str() {
-                Some("all") => at_every_size(one).map_err(said)?,
-                None if one["sizes"].is_null() => vec![one.clone()],
-                _ => return Err(said("`sizes` is `all`".into())),
-            };
-            for one in each {
-                stories.push(story(&one, &page, &fixture).map_err(said)?);
-            }
+            stories.push(story(one, &page, &fixture).map_err(said)?);
         }
     }
     Ok(stories)

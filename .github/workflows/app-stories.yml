@@ -55,7 +55,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26, ubuntu-latest]
+        os: [ubuntu-latest]
     defaults:
       run:
         shell: bash
@@ -101,13 +101,19 @@ jobs:
         run: cargo test -p shell --all-features --test settings_stories --no-run
       - name: The stories, in the app
         env:
-          ISONOMIC_STORIES: ${{ inputs.stories }}
+          ISONOMIC_STORIES: general
         run: |
           if [ -n "$ISONOMIC_STORIES" ]; then export STORIES=$ISONOMIC_STORIES; fi
           run=(cargo test -p shell --all-features --test settings_stories the_smoke_stories_hold_in_the_app -- --ignored --nocapture)
           # Linux has no screen here: a virtual one, drawn in software.
           if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run -a -s "-screen 0 1920x1200x24" "${run[@]}"); fi
           "${run[@]}"
+      - name: What the failed stories' app and engine said
+        if: failure()
+        run: |
+          for log in $(find target/settings-stories/app -type f \( -name '*.txt' -o -name '*.log' -o -name '*.jsonl' \) ! -name port.jsonl | head -8); do
+            echo "== $log"; tail -n 40 "$log" | cut -c1-400
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

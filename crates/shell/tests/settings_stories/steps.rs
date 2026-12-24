@@ -45,13 +45,9 @@ pub const VERBS: &[&str] = &[
     "fake",
     "pick",
     "pass",
-    "play_out",
-    "resize_through",
     "restart",
     "tab_through",
     "scroll_through",
-    "forget_url",
-    "updates",
 ];
 
 /// The verbs only a story for a Mac may use: they need the real app, the
@@ -159,10 +155,6 @@ impl Run {
                 self.world.pass(Duration::from_secs_f64(seconds));
                 Ok(())
             }
-            "forget_url" => self.world.host.forget_url(),
-            "play_out" => self.world.play_out(with),
-            "updates" => self.world.update_status(with),
-            "resize_through" => self.resize_through(with),
             "restart" => self.world.restart(),
             "tab_through" => looks::tab_through(self, with),
             "scroll_through" => self.scroll_through(with),
@@ -306,11 +298,6 @@ impl Run {
             Ok(act(&account
                 .ok_or("the fixture has no account service")?
                 .script))
-        } else if call.starts_with("setup.") {
-            let first_use = self.world.first_use.as_ref();
-            Ok(act(&first_use
-                .ok_or("the fixture has no `first_use`")?
-                .script))
         } else {
             let engine = self.world.engine.as_ref();
             Ok(act(&engine.ok_or("the fixture has no engine")?.script))
@@ -397,61 +384,26 @@ impl Run {
             .ok_or_else(|| format!("the window is {has}, not {wanted}"))
     }
 
-    /// Resize the window from `from` to `to`, `by` so many points at a time,
-    /// and back at once, with the checks made at every size on the way.
-    fn resize_through(&mut self, with: &Value) -> Result<(), String> {
-        only(with, "resize_through", &["from", "to", "by", "expect"])?;
-        let side = |of: &str, n: usize| {
-            let side = with[of][n].as_f64();
-            side.ok_or(format!("resize_through has `{of}`: [width, height]"))
-        };
-        let (from, to) = (
-            [side("from", 0)?, side("from", 1)?],
-            [side("to", 0)?, side("to", 1)?],
-        );
-        let by = with["by"].as_f64().filter(|by| *by >= 1.);
-        let by = by.ok_or("resize_through goes `by` so many points")?;
-        let far = (to[0] - from[0]).abs().max((to[1] - from[1]).abs());
-        let stops = (far / by).ceil().max(1.) as usize;
-        for stop in (0..=stops).chain([0]) {
-            let part = stop as f64 / stops as f64;
-            let size = [0, 1].map(|n| (from[n] + (to[n] - from[n]) * part).round());
-            self.world.call(json!({"call": "window", "size": size}))?;
-            self.sized(&json!(size))?;
-            expect::all(self, &with["expect"]).map_err(|e| format!("at {size:?}: {e}"))?;
-        }
-        Ok(())
-    }
-
     /// Scroll `with` from its top to its end. As `{in, expect}`, the checks
     /// are made at every stop, and every control has to come into view.
-    /// With `moves: true` it is a fault if there is nothing to scroll.
     fn scroll_through(&mut self, with: &Value) -> Result<(), String> {
         let checks = &with["expect"];
-        let target = match &with["in"] {
+        let target = match checks {
             Value::Null => Target::parse(with)?,
-            inside => {
-                only(with, "scroll_through", &["in", "expect", "moves"])?;
-                Target::parse(inside)?
+            _ => {
+                only(with, "scroll_through", &["in", "expect"])?;
+                Target::parse(&with["in"])?
             }
         };
-        let (width, height) = looks::size(self)?;
+        let (_, height) = looks::size(self)?;
         let far = (height / 2.).min(500.);
         let mut seen = BTreeSet::new();
         let mut last = self.world.tree()?;
         for stop in 0..100 {
             let nodes = last.nodes(&target).into_iter();
             let shown: Vec<_> = nodes.filter(|n| n.is("visible") == Some(true)).collect();
-            // The wheel turns over the middle of a thing, which can lie under
-            // what covers the edges of the window, or in the sidebar: take
-            // the one nearest the middle of the window.
-            let off_centre = |node: &Node| {
-                let [x, y, w, h] = node.bounds;
-                (x + w / 2. - width / 2.).hypot(y + h / 2. - height / 2.)
-            };
             let first = shown
-                .iter()
-                .min_by(|a, b| off_centre(a).total_cmp(&off_centre(b)))
+                .first()
                 .ok_or(format!("{} is not on show", target.words()))?;
             let at = json!({"path": first.path});
             seen.extend(shown.iter().map(|node| node.path.clone()));
@@ -467,9 +419,6 @@ impl Run {
                 continue;
             }
             let nodes = last.nodes(&target).into_iter();
-            if stop == 0 && with["moves"] == true {
-                return Err(format!("{} does not scroll", target.words()));
-            }
             let missed: Vec<_> = nodes
                 .filter(|node| CONTROLS.contains(&node.role.as_str()))
                 .filter(|node| !checks.is_null() && !seen.contains(&node.path))

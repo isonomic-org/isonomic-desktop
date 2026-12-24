@@ -113,13 +113,6 @@ impl Host {
         Ok(self.system()?.opened_url())
     }
 
-    /// Open an empty page, so that the next one opened is seen to be new.
-    pub fn forget_url(&self) -> Result<(), String> {
-        let cx = self.system()?;
-        cx.update(|cx| cx.open_url("about:blank"));
-        Ok(())
-    }
-
     /// Answer the system's file picker with `place`, or cancel it.
     pub fn pick(&self, place: Option<PathBuf>) -> Result<(), String> {
         let cx = self.system()?;

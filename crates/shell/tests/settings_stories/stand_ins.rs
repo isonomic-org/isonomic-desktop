@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 use shell::menubar::LoginToggle;
 use shell::settings::account_fake::{Scripted, TEST_WALLET};
 use shell::settings::account_port::{
-    AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn, SignInWith,
+    AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn,
     WalletStatus, WebPage,
 };
 use shell::settings::engine::Answer;
@@ -56,11 +56,18 @@ fn wallet(name: &str) -> Result<WalletStatus, String> {
 impl Account {
     /// The service as a fixture's `account` writes it: `signed_in` is
     /// `email`, `wallet` or absent, with `chain`, `wallet` (the answers a
-    /// wallet gives, or `none` where no wallet is offered), `computers`,
-    /// and `linked_wallet` for an email account that a wallet also signs in
-    /// to.
+    /// wallet gives, or `none` where no wallet is offered), `computers`, and `linked_wallet` for an email account
+    /// that a wallet also signs in to, and `only_this_device` where that
+    /// setting is on.
     pub fn new(has: &Value) -> Result<Arc<Self>, String> {
-        let known = ["signed_in", "chain", "wallet", "computers", "linked_wallet"];
+        let known = [
+            "signed_in",
+            "chain",
+            "wallet",
+            "computers",
+            "linked_wallet",
+            "only_this_device",
+        ];
         only(has, "account", &known)?;
         let stands = chain(has["chain"].as_str().unwrap_or("not-on-the-chain-yet"))?;
         let inner = match has["signed_in"].as_str() {
@@ -68,6 +75,10 @@ impl Account {
             Some("wallet") => Scripted::signed_in_with(AccountKind::Wallet, stands),
             None => Scripted::default(),
             Some(other) => return Err(format!("no account {other:?}")),
+        };
+        let inner = match has["only_this_device"].as_bool() {
+            Some(true) => inner.only_here(),
+            _ => inner,
         };
         let answers: Vec<WalletStatus> = has["wallet"]
             .as_array()
@@ -124,6 +135,16 @@ impl AccountPort for Account {
         self.inner.offers_wallet()
     }
 
+    fn only_this_device(&self) -> Answer<bool> {
+        self.inner.only_this_device()
+    }
+
+    fn leave_only_this_device(&self) -> Answer<()> {
+        self.call("account.leave_only_this_device", Value::Null, |a| {
+            a.leave_only_this_device()
+        })
+    }
+
     fn get(&self) -> Answer<Option<AccountInfo>> {
         let count = self.computers.lock().unwrap().as_ref().map(Vec::len);
         let linked = self.linked.lock().unwrap().clone();
@@ -154,25 +175,6 @@ impl AccountPort for Account {
         }
         self.call("account.device_remove", json!({"id": id}), |a| {
             a.remove_device(id)
-        })
-    }
-
-    fn web_sign_in_begin(&self, with: SignInWith) -> Answer<WebPage> {
-        let how = json!({"with": format!("{with:?}").to_lowercase()});
-        self.call("account.web_sign_in_begin", how, move |a| {
-            a.web_sign_in_begin(with)
-        })
-    }
-
-    fn web_sign_in_finish(&self, id: String) -> Answer<AccountInfo> {
-        self.call("account.web_sign_in_finish", json!({"id": id}), |a| {
-            a.web_sign_in_finish(id)
-        })
-    }
-
-    fn web_cancel(&self, id: String) -> Answer<()> {
-        self.call("account.web_cancel", json!({"id": id}), |a| {
-            a.web_cancel(id)
         })
     }
 

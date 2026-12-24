@@ -33,6 +33,7 @@ mod laptop;
 mod links;
 pub mod machine;
 mod machines;
+mod only_here;
 mod props;
 pub mod recover;
 mod rewind;
@@ -59,6 +60,7 @@ use ui::{
 };
 
 use crate::settings::account_port::{AccountInfo, AccountPort};
+use crate::settings::only_here::OnlyHere;
 use backend::Backend;
 pub use laptop::still;
 use laptop::Scene;
@@ -124,6 +126,9 @@ pub struct Onboarding {
     sign_in_ask: u64,
     staying: bool,
     signed_in: Option<AccountInfo>,
+    /// "Only this device" is read, or asked about, before signing in.
+    only_here: Option<OnlyHere>,
+    only_here_ask: u64,
     /// "Continue with email" while it is open; which it is, so that a late
     /// answer to an earlier one is known; when a code was last sent; and
     /// what counts down to the next.
@@ -237,6 +242,8 @@ impl Onboarding {
             sign_in_ask: 0,
             staying: false,
             signed_in: None,
+            only_here: None,
+            only_here_ask: 0,
             email: None,
             email_ask: 0,
             code_sent: None,
