@@ -27,6 +27,23 @@ stories:
   - open: settings/devices
   - expect: {text: {target: settings.devices, contains: [Study, Travel, 'Laptop, added Dec 3, 2026, key AA-1', 'Laptop, added Dec 3, 2026, key BB-2']}}
   - expect: {absent: settings.devices.computers}
+- id: devices.computers.not-listed
+  title: Computers the engine does not list are neither counted nor made up
+  covers: {settings.devices.computers: [unknown]}
+  given: {account: {signed_in: email, computers: none}}
+  steps:
+  - open: settings/devices
+  - expect: {text: {target: settings.devices.computers, contains: Other computers in this account can’t be shown yet.}}
+  - open: settings/account
+  - expect: {text: {target: settings.account, contains: This computer is in this account}}
+- id: devices.computers.failed
+  title: Computers that could not be read are said in the words of the engine
+  covers: {settings.devices.computers: [failed]}
+  given: {account: {signed_in: email}}
+  steps:
+  - fake: {fail: account.devices, with: The key store is locked.}
+  - open: settings/devices
+  - expect: {text: {target: settings.devices.computers, contains: 'could not be shown: The key store is locked.'}}
 - id: devices.remove-dialog.refused
   title: Removing a computer fails in the words of the service, and the computer stays listed
   covers: {settings.devices.remove-dialog: [confirm]}

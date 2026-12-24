@@ -251,6 +251,48 @@ async fn an_older_engine_that_never_answers_is_said() {
     assert_eq!(launches.load(Ordering::SeqCst), 0);
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn an_engine_started_here_that_never_answers_is_said() {
+    let engine = TestEngine::new();
+    engine.go_offline();
+    // Nothing is there until the first start.
+    let started = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let kept = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let silent: Connector = {
+        let started = Arc::clone(&started);
+        Arc::new(move || {
+            if !started.load(Ordering::SeqCst) {
+                return Box::pin(async { Err(std::io::ErrorKind::ConnectionRefused.into()) });
+            }
+            let (ours, theirs) = tokio::io::duplex(1024);
+            kept.lock().unwrap().push(theirs);
+            Box::pin(async move { Ok(Box::new(ours) as _) })
+        })
+    };
+    let launcher = move || {
+        started.store(true, Ordering::SeqCst);
+        Ok(())
+    };
+    let problems = Problems::default();
+    let connector = launching_connector(
+        engine.connector(),
+        Some(silent),
+        Arc::new(launcher),
+        Duration::from_millis(20),
+        problems.clone(),
+    );
+    let _link = EngineLink::with_connector(connector, fast()).unwrap();
+    let mut said = problems.watch();
+    tokio::time::timeout(Duration::from_secs(8), said.wait_for(|said| said.is_some()))
+        .await
+        .expect("nothing was said")
+        .unwrap();
+    assert_eq!(
+        problems.current().as_deref(),
+        Some(engine_link::older::STUCK)
+    );
+}
+
 /// An absolute path on this system: Windows wants a drive before the root.
 fn absolute(path: &str) -> PathBuf {
     if cfg!(windows) {

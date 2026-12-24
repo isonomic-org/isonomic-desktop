@@ -59,8 +59,9 @@ fn wallet(name: &str) -> Result<WalletStatus, String> {
 impl Account {
     /// The service as a fixture's `account` writes it: `signed_in` is
     /// `email`, `wallet` or absent, with `chain`, `wallet` (the answers a
-    /// wallet gives, or `none` where no wallet is offered), `computers`, and `linked_wallet` for an email account
-    /// that a wallet also signs in to, and `only_this_device` where that
+    /// wallet gives, or `none` where no wallet is offered), `computers` (or
+    /// `none` where the engine doesn't list them), `linked_wallet` for an
+    /// email account that a wallet also signs in to, and `only_this_device` where that
     /// setting is on.
     pub fn new(has: &Value) -> Result<Arc<Self>, String> {
         let known = [
@@ -81,6 +82,10 @@ impl Account {
         };
         let inner = match has["only_this_device"].as_bool() {
             Some(true) => inner.only_here(),
+            _ => inner,
+        };
+        let inner = match has["computers"].as_str() {
+            Some("none") => inner.unlisted(),
             _ => inner,
         };
         let answers: Vec<WalletStatus> = has["wallet"]

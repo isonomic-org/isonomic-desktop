@@ -157,14 +157,22 @@ fn computers(inputs: &PageInputs) -> Vec<SettingItem> {
         .map(|computer| computer_row(computer, only, inputs))
         .collect();
     let note = match (inputs.account.signed_in(), &inputs.account.computers) {
-        (None, _) => Some(ONE_ROW),
-        (Some(_), Loaded::Failed(_)) => Some(NOT_LISTED),
+        (None, _) => Some(ONE_ROW.to_owned()),
+        (Some(account), Loaded::Failed(_)) if account.computers.is_none() => {
+            Some(NOT_LISTED.to_owned())
+        }
+        (Some(_), Loaded::Failed(why)) => Some(format!(
+            "Other computers in this account could not be shown: {why}"
+        )),
         _ => None,
     };
     if let Some(note) = note {
         rows.push(
             SettingItem::render(move |_, _, _| {
-                states::findable(ids::control(PAGE, "computers"), ui::div().child(note))
+                states::findable(
+                    ids::control(PAGE, "computers"),
+                    ui::div().child(note.clone()),
+                )
             })
             .keywords(["Computers in this account", "Devices & sync"]),
         );

@@ -24,6 +24,7 @@ pub mod setup;
 
 use std::io;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -136,32 +137,36 @@ pub fn launching_connector(
     problems: Problems,
 ) -> Connector {
     let last_launch: Arc<Mutex<Option<Instant>>> = Arc::new(Mutex::new(None));
+    // Whether an engine started here has yet to answer the window.
+    let started = Arc::new(AtomicBool::new(false));
     Arc::new(move || {
         let attempt = inner();
         let launcher = Arc::clone(&launcher);
         let last_launch = Arc::clone(&last_launch);
+        let started = Arc::clone(&started);
         let problems = problems.clone();
         let apps = apps.clone();
         Box::pin(async move {
             let result = attempt.await;
             if result.is_ok() {
+                started.store(false, Ordering::SeqCst);
                 problems.clear();
             } else {
                 // One started from here is not stopped: a copy with an
                 // engine older than its window would start and stop it for
                 // ever. It is said instead.
-                let ours = last_launch.lock().expect("launch lock").is_some();
-                let older = match (&apps, ours) {
-                    (Some(apps), false) => older::stop(apps).await,
-                    (Some(apps), true) if older::runs(apps).await => {
-                        problems.report(older::MISMATCHED.to_owned());
-                        return result;
-                    }
-                    _ => Older::Absent,
+                let older = match &apps {
+                    Some(apps) if started.load(Ordering::SeqCst) => older::look(apps).await,
+                    Some(apps) => older::stop(apps).await,
+                    None => Older::Absent,
                 };
                 match older {
                     Older::Absent => {}
                     Older::Stopping => return result,
+                    Older::Running => {
+                        problems.report(older::MISMATCHED.to_owned());
+                        return result;
+                    }
                     Older::Stuck => {
                         problems.report(older::STUCK.to_owned());
                         return result;
@@ -173,7 +178,9 @@ pub fn launching_connector(
                     .unwrap_or(true);
                 if due {
                     *last = Some(Instant::now());
-                    let _ = launcher.launch();
+                    if launcher.launch().is_ok() {
+                        started.store(true, Ordering::SeqCst);
+                    }
                 }
             }
             result

@@ -32,27 +32,33 @@ pub const MISMATCHED: &str =
 pub enum Older {
     /// Nothing answers, or the engine there is not an older one.
     Absent,
+    /// An older engine, not asked to stop.
+    Running,
     /// An older engine, now stopping.
     Stopping,
     /// Something answers there and can't be asked to stop.
     Stuck,
 }
 
-/// Is it an older engine that answers on `apps`? One of today tells
-/// nobody there how the engine is.
-pub async fn runs(apps: &Connector) -> bool {
+/// What answers on `apps`, asked to do nothing. An engine of today tells
+/// nobody there how it is.
+pub async fn look(apps: &Connector) -> Older {
     if apps().await.is_err() {
-        return false;
+        return Older::Absent;
     }
     let client = on(apps);
     let asked = async {
         let mut live = client.live();
         let _ = live.wait_for(|live| live.connected).await;
-        client.status().await.is_ok()
+        client.status().await
     };
-    tokio::time::timeout(ANSWERS_WITHIN, asked)
-        .await
-        .unwrap_or(false)
+    match tokio::time::timeout(ANSWERS_WITHIN, asked).await {
+        Ok(Ok(_)) => Older::Running,
+        Ok(Err(ClientError::Engine(_))) => Older::Absent,
+        // It went, or it says nothing.
+        _ if apps().await.is_err() => Older::Absent,
+        _ => Older::Stuck,
+    }
 }
 
 fn on(apps: &Connector) -> Client {
