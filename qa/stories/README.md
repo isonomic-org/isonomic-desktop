@@ -32,7 +32,7 @@ cargo test -p shell --all-features --test settings_stories the_smoke_stories_hol
 First use has a test of its own there, from the first screen to Chat, staying local, and a second start:
 
 ```
-ISONOMIC_APP=... cargo test -p shell --all-features --test first_use_in_the_app -- --ignored --nocapture
+ISONOMIC_APP=... cargo test -p shell --all-features --test first_use_in_the_app --test quit_in_the_app -- --ignored --nocapture
 ```
 
 Typing into a field that a page keeps as it is typed, such as Display name, does not work over the port yet, so no story tagged `smoke` does it.

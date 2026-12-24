@@ -257,4 +257,11 @@ impl LoginAgent {
         }
         self.launchctl.run(&["kickstart".into(), self.service()])
     }
+
+    /// Ask the engine the agent runs to stop in order, by the signal it
+    /// takes for that. `Ok(false)` when the agent runs none.
+    pub fn stop(&self) -> io::Result<bool> {
+        self.launchctl
+            .run(&["kill".into(), "SIGTERM".into(), self.service()])
+    }
 }

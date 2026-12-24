@@ -9,9 +9,24 @@ use std::sync::Arc;
 
 use engine_link::agent::LoginAgent;
 use engine_link::settings::FileSettings;
+use engine_link::EngineLink;
 use isonomic_app::{Registration, SettingsStore};
+use shell::lifecycle::EngineStarts;
 use shell::menubar::LoginToggle;
 use ui::AppContext as _;
+
+/// The link's engine starts, for quitting.
+pub struct Starts(pub &'static EngineLink);
+
+impl EngineStarts for Starts {
+    fn no_more(&self) {
+        self.0.start_no_more();
+    }
+
+    fn stop_started(&self) {
+        self.0.stop_started();
+    }
+}
 
 /// App settings in the Capsule, through the engine link.
 pub struct CapsuleSettings(pub FileSettings);
