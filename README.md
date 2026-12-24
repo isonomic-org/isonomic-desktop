@@ -40,7 +40,7 @@ cargo xtask bundle               # dist/Isonomic.app, Intel + Apple Silicon
 cargo xtask bundle --host-only   # this Mac's architecture only, faster
 ```
 
-It builds the window and the sibling engine repo in release mode for both architectures, fuses each pair with `lipo`, copies both PostgreSQL trees (fetched and verified by the engine repo's `cargo xtask fetch-sidecars`), writes `Info.plist` (`com.isonomic.desktop`) and signs everything ad hoc. Cross-building needs both targets: `rustup target add x86_64-apple-darwin aarch64-apple-darwin`.
+It builds the window and the sibling engine repo in release mode for both architectures, fuses each pair with `lipo`, copies both PostgreSQL trees (fetched and verified by the engine repo's `cargo xtask fetch-sidecars`), writes `Info.plist` (`com.isonomic.desktop`), with the reasons an added app gives for the microphone and speech recognition (`crates/more-apps/usage.txt`, none here), and signs everything ad hoc. Cross-building needs both targets: `rustup target add x86_64-apple-darwin aarch64-apple-darwin`.
 
 ## Release builds
 
