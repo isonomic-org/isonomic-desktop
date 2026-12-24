@@ -18,8 +18,13 @@
 //!     signed with the Developer ID in the keychain, and notarized when
 //!     ISONOMIC_NOTARY_PROFILE is set.
 //!
-//! `bundle` and `release` take `--test-version`: Isonomic Test, which signs
-//! in with test accounts (`edition`). Never a download.
+//! cargo xtask with-apps <list> <work folder> [--test-version] [--prepare | --sign]
+//!     The same release with apps from other repositories in it, each at the
+//!     commit a list outside this repository names. With --prepare, all of
+//!     it but the build.
+//!
+//! `bundle`, `release` and `with-apps` take `--test-version`: Isonomic Test,
+//! which signs in with test accounts (`edition`). Never a download.
 //!
 //! cargo xtask update-feed <folder>... [--base-url <url>] [--out <folder>]
 //!     The update feed (`updates.json`) from the release manifests in the
@@ -49,6 +54,7 @@
 //! like the SDK (`../isonomic-sdk`).
 
 mod added;
+mod added_apps;
 mod bundle;
 #[cfg(all(test, unix))]
 mod check_script;
@@ -74,6 +80,7 @@ mod selfcheck;
 mod sidecars;
 mod update_feed;
 mod util;
+mod with_apps;
 
 use std::process::ExitCode;
 
@@ -81,6 +88,7 @@ const USAGE: &str = "usage:
   cargo xtask bundle [--host-only] [--example-app] [--sign-dry-run] [--check-build] [--test-version]
   cargo xtask report [--host-only] [--no-build]
   cargo xtask release [--sign] [--test-version]
+  cargo xtask with-apps <list> <work folder> [--test-version] [--prepare | --sign]
   cargo xtask update-feed <folder>... [--base-url <url>] [--out <folder>]
   cargo xtask update-key <file>
   cargo xtask e2e
@@ -102,6 +110,9 @@ fn main() -> ExitCode {
         Some("e2e") => e2e::run(e2e::Suite::Link),
         Some("features") => e2e::run(e2e::Suite::Features),
         Some("release") => dist::run(edition::Edition::of(flag("--test-version")), flag("--sign")),
+        Some("with-apps") => {
+            with_apps::Options::parse(&args[1..]).and_then(|o| with_apps::build(&o))
+        }
         Some("update-feed") => {
             update_feed::Options::parse(&args[1..]).and_then(|o| update_feed::run(&o))
         }

@@ -33,7 +33,7 @@ pub fn plist_lines(desktop: &Path) -> Result<String, String> {
 }
 
 /// Only the sentences in [`KEYS`]: an added app never changes what the app is.
-fn lines_of(text: &str) -> Result<String, String> {
+pub fn lines_of(text: &str) -> Result<String, String> {
     let (mut lines, mut seen) = (String::new(), BTreeSet::new());
     for (at, line) in text.lines().enumerate() {
         let line = line.trim();
