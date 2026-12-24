@@ -97,6 +97,7 @@ impl Settings {
                         Ok(()) => {
                             flow.sent = Some(Instant::now());
                             flow.last_sent = flow.sent;
+                            flow.shown = view.account_port.code_to_show(&flow.email);
                             flow.code_error = None;
                             view.tick_resend(cx);
                         }

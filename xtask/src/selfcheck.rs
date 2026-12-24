@@ -103,7 +103,7 @@ impl Options {
 }
 
 pub fn run(options: &Options) -> Result<(), String> {
-    let app = bundle::app_path();
+    let app = crate::edition::APP.app_path();
     let window = app.join("Contents/MacOS").join(bundle::WINDOW_BIN);
     if !window.is_file() {
         return Err(format!(

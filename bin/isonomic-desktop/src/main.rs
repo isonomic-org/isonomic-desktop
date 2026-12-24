@@ -17,6 +17,8 @@ mod parts;
 mod problems;
 mod self_check;
 mod setup;
+#[cfg(feature = "test-sign-in")]
+mod test_version;
 mod updates;
 mod window_settings;
 mod window_size;
@@ -61,6 +63,8 @@ ui::actions!(
 );
 
 fn main() {
+    #[cfg(feature = "test-sign-in")]
+    test_version::use_own_capsule();
     let config = LinkConfig::from_environment().unwrap_or_else(|error| {
         eprintln!("[isonomic-desktop] fatal: {error}");
         std::process::exit(1);
@@ -154,6 +158,8 @@ fn main() {
     });
     app.run(move |cx| {
         ui::init(cx);
+        #[cfg(feature = "test-sign-in")]
+        test_version::serve(&size_root, cx);
         let client = link.client().clone();
 
         commands::bind_keys(cx);

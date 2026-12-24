@@ -42,6 +42,8 @@ pub const ONLY_COMPUTER: &str =
 struct Sent {
     email: String,
     challenge: String,
+    /// The digits, in the test version, which sends no mail.
+    shown: Option<String>,
 }
 
 #[derive(Default)]
@@ -301,9 +303,23 @@ impl AccountPort for EngineAccounts {
     fn email_begin(&self, email: String) -> Answer<()> {
         self.ask(move |this, calls| async move {
             let challenge = calls.email_begin(&email).await?.challenge;
-            *this.sent.lock().unwrap() = Some(Sent { email, challenge });
+            #[cfg(feature = "test-sign-in")]
+            let shown = super::test_code::sent_to(&email).await;
+            #[cfg(not(feature = "test-sign-in"))]
+            let shown = None;
+            *this.sent.lock().unwrap() = Some(Sent {
+                email,
+                challenge,
+                shown,
+            });
             Ok(())
         })
+    }
+
+    fn code_to_show(&self, email: &str) -> Option<String> {
+        let sent = self.sent.lock().unwrap();
+        let sent = sent.as_ref().filter(|sent| sent.email == email)?;
+        sent.shown.clone()
     }
 
     fn email_verify(&self, email: String, code: String) -> Answer<EmailSignedIn> {

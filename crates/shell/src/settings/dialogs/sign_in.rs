@@ -24,7 +24,9 @@ use ui::{
     ParentElement as _, SharedString, Styled as _, TestSupportExt as _, WeakEntity, Window,
 };
 
-use super::super::account_port::{leaving, EmailSignedIn, SignInWith, WalletStatus, NO_SIGN_IN};
+use super::super::account_port::{
+    leaving, no_mail, EmailSignedIn, SignInWith, WalletStatus, NO_SIGN_IN,
+};
 use super::super::data::Loaded;
 use super::super::data_account::{well_formed, AccountData, ONE_AT_A_TIME};
 use super::super::{ids, only_here, Settings};
@@ -268,7 +270,10 @@ fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mu
     body = body
         .child(line(
             ids::part(&id, "code-sent"),
-            format!("We sent a 6-digit code to {}.", flow.email),
+            match &flow.shown {
+                Some(code) => no_mail(&flow.email, code),
+                None => format!("We sent a 6-digit code to {}.", flow.email),
+            },
         ))
         .child(
             div()

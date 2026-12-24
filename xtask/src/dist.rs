@@ -20,6 +20,9 @@
 //! skipped with no certificate, printed with one. With `--sign` they run
 //! for real (`developer_id`), before the image is hashed. Nothing here
 //! links to or knows about a website.
+//!
+//! With `--test-version` the same is made of Isonomic Test, in
+//! `dist/test-version/` (`edition`).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -27,11 +30,11 @@ use std::process::Command;
 use sha2::{Digest, Sha256};
 use updates::{ENV_KEY, ENV_URL};
 
-use crate::bundle::{self, APP_NAME, MINIMUM_MACOS};
+use crate::bundle::{self, MINIMUM_MACOS};
+use crate::edition::Edition;
 use crate::{developer_id, release, util};
 
-/// The note a person reads before opening the app the first time.
-pub const FIRST_OPEN: &str = "packaging/macos/first-open.md";
+/// The name the note beside the download has.
 pub const FIRST_OPEN_NAME: &str = "Opening Isonomic the first time.md";
 
 /// The steps of a release that touch the Mac's tools. `assemble` decides
@@ -54,8 +57,8 @@ pub trait Steps {
     fn finish_image(&mut self, dmg: &Path, identity: &str) -> Result<bool, String>;
 }
 
-/// The real steps.
-struct Mac;
+/// The real steps, for one app.
+struct Mac(&'static Edition);
 
 impl Steps for Mac {
     fn identity(&mut self) -> Result<String, String> {
@@ -69,6 +72,7 @@ impl Steps for Mac {
             sign_dry_run,
             // A release is never the check build.
             check_build: false,
+            edition: self.0,
         })
     }
 
@@ -83,7 +87,7 @@ impl Steps for Mac {
         version: &str,
         dmg: &Path,
     ) -> Result<(), String> {
-        disk_image(app, note, version, dmg)
+        disk_image(self.0, app, note, version, dmg)
     }
 
     fn finish_image(&mut self, dmg: &Path, identity: &str) -> Result<bool, String> {
@@ -93,6 +97,8 @@ impl Steps for Mac {
 
 /// What a release is made from and where it goes.
 pub struct Release<'a> {
+    /// The app's name.
+    pub name: &'a str,
     pub sign: bool,
     pub version: &'a str,
     pub build: &'a str,
@@ -140,19 +146,26 @@ impl Updates {
     }
 }
 
-pub fn run(sign: bool) -> Result<(), String> {
+pub fn run(edition: &'static Edition, sign: bool) -> Result<(), String> {
     let desktop = util::desktop_root();
-    let out = desktop.join("dist/release");
+    let out = desktop.join(edition.release_folder);
+    if edition.test_sign_in {
+        // Compiled into the window when set: a test version that updated
+        // itself would turn into the app people download.
+        std::env::remove_var(ENV_URL);
+        std::env::remove_var(ENV_KEY);
+    }
     let env = |name: &str| std::env::var(name).ok();
     let updates = Updates::read(env(ENV_URL), env(ENV_KEY))?;
     match &updates {
         Some(updates) => println!("updates: on, from {}", updates.url),
         None => println!("updates: off (no {ENV_URL}): this build never updates itself"),
     }
-    let note = desktop.join(FIRST_OPEN);
+    let note = desktop.join(edition.first_open);
     let dmg = assemble(
-        &mut Mac,
+        &mut Mac(edition),
         &Release {
+            name: edition.name,
             sign,
             version: env!("CARGO_PKG_VERSION"),
             build: &release::build_number(&desktop),
@@ -197,7 +210,7 @@ pub fn assemble(steps: &mut dyn Steps, release: &Release) -> Result<PathBuf, Str
     let _ = std::fs::remove_dir_all(out);
     std::fs::create_dir_all(out).map_err(|e| format!("creating {}: {e}", out.display()))?;
 
-    let stem = file_stem(version, release.build);
+    let stem = file_stem(release.name, version, release.build);
     let dmg = out.join(format!("{stem}.dmg"));
     steps.disk_image(&built.app, release.note, version, &dmg)?;
     let notarized = match &identity {
@@ -230,7 +243,7 @@ pub fn assemble(steps: &mut dyn Steps, release: &Release) -> Result<PathBuf, Str
         notarized,
         updates: release.updates,
     };
-    let manifest = manifest(version, release.build, &download);
+    let manifest = manifest(release.name, version, release.build, &download);
     std::fs::write(out.join(format!("{stem}.json")), manifest)
         .map_err(|e| format!("writing the manifest: {e}"))?;
     if let Some(note) = release.note {
@@ -241,8 +254,8 @@ pub fn assemble(steps: &mut dyn Steps, release: &Release) -> Result<PathBuf, Str
 }
 
 /// `Isonomic-<version>-<build>`: stable, sortable, and carries the version.
-pub fn file_stem(version: &str, build: &str) -> String {
-    format!("{APP_NAME}-{version}-{build}")
+pub fn file_stem(name: &str, version: &str, build: &str) -> String {
+    format!("{}-{version}-{build}", name.replace(' ', "-"))
 }
 
 pub fn sha256_hex(bytes: &[u8]) -> String {
@@ -264,9 +277,9 @@ pub struct Download<'a> {
     pub updates: Option<&'a Updates>,
 }
 
-pub fn manifest(version: &str, build: &str, download: &Download) -> String {
+pub fn manifest(name: &str, version: &str, build: &str, download: &Download) -> String {
     let value = serde_json::json!({
-        "name": APP_NAME,
+        "name": name,
         "version": version,
         "build": build,
         "file": download.file,
@@ -284,14 +297,21 @@ pub fn manifest(version: &str, build: &str, download: &Download) -> String {
 
 /// A compressed disk image holding the app, a link to Applications and the
 /// first-open note when there is one, with the app icon on the volume when the tools exist.
-fn disk_image(app: &Path, note: Option<&Path>, version: &str, dmg: &Path) -> Result<(), String> {
+fn disk_image(
+    edition: &Edition,
+    app: &Path,
+    note: Option<&Path>,
+    version: &str,
+    dmg: &Path,
+) -> Result<(), String> {
+    let name = edition.name;
     let stage: PathBuf = std::env::temp_dir().join(format!("isonomic-dmg-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&stage);
     std::fs::create_dir_all(&stage).map_err(|e| format!("staging: {e}"))?;
     util::run_quiet(
         Command::new("ditto")
             .arg(app)
-            .arg(stage.join(format!("{APP_NAME}.app"))),
+            .arg(stage.join(format!("{name}.app"))),
         "copying the app",
     )?;
     #[cfg(unix)]
@@ -308,7 +328,7 @@ fn disk_image(app: &Path, note: Option<&Path>, version: &str, dmg: &Path) -> Res
         Command::new("hdiutil")
             .args(["create", "-quiet", "-ov", "-format", "UDZO", "-fs", "HFS+"])
             .arg("-volname")
-            .arg(format!("{APP_NAME} {version}"))
+            .arg(format!("{name} {version}"))
             .arg("-srcfolder")
             .arg(&stage)
             .arg(dmg),
