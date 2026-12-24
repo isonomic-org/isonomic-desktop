@@ -23,6 +23,10 @@ fn asked(program: &str, with: &[&str]) -> Result<String, String> {
         .args(with)
         .output()
         .map_err(|e| format!("{program}: {e}"))?;
+    if out.stdout.is_empty() {
+        let why = String::from_utf8_lossy(&out.stderr);
+        return Err(format!("{program} said nothing: {why}"));
+    }
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
@@ -71,9 +75,18 @@ impl Family {
     }
 }
 
-/// The memory of `id` in MB, its open files, and how many processes it and
-/// its own have started.
-pub fn holds(id: u32) -> Result<(f64, usize, usize), String> {
+/// What a process holds, and what it started.
+pub struct Holds {
+    /// Its own memory in MB, and that of all it and its own started.
+    pub memory: f64,
+    pub theirs: f64,
+    /// Its open files.
+    pub files: usize,
+    /// How many processes it and its own have started.
+    pub started: usize,
+}
+
+pub fn holds(id: u32) -> Result<Holds, String> {
     let family = Family::of(id)?.0;
     let own = family.iter().find(|one| one.id == id);
     let own = own.ok_or("the app is not running")?;
@@ -83,7 +96,13 @@ pub fn holds(id: u32) -> Result<(f64, usize, usize), String> {
             .count(),
         false => asked("lsof", &["-p", &id.to_string()])?.lines().count(),
     };
-    Ok((own.kilobytes / 1024., files, family.len() - 1))
+    let whole: f64 = family.iter().map(|one| one.kilobytes).sum();
+    Ok(Holds {
+        memory: own.kilobytes / 1024.,
+        theirs: (whole - own.kilobytes) / 1024.,
+        files,
+        started: family.len() - 1,
+    })
 }
 
 /// How long `id` has kept a core busy so far.

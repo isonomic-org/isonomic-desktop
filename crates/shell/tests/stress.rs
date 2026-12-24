@@ -189,7 +189,7 @@ fn alone(running: &mut Running, sheet: &mut Sheet) -> Result<(), String> {
     let worked = processes::worked(running.app.id())?.saturating_sub(before);
     let share = 100. * worked.as_secs_f64() / LEFT_ALONE.as_secs_f64();
     let seconds = LEFT_ALONE.as_secs() as usize;
-    sheet.limit("one core while left alone, %", seconds, share, 1.);
+    sheet.limit("the window left alone, % of a core", seconds, share, 1.);
     Ok(())
 }
 
@@ -199,7 +199,7 @@ fn session(running: &mut Running, sheet: &mut Sheet) -> Result<(), String> {
     let minutes = number("ISONOMIC_STRESS_MINUTES", 5);
     let whole = Duration::from_secs(60 * minutes);
     let started = Instant::now();
-    let mut warm: Option<(f64, usize, usize)> = None;
+    let mut warm = None;
     let mut rounds = 0;
     while started.elapsed() < whole {
         for page in PAGES {
@@ -218,16 +218,18 @@ fn session(running: &mut Running, sheet: &mut Sheet) -> Result<(), String> {
             warm = Some(processes::holds(running.app.id())?);
         }
     }
-    let (memory, handles, children) = warm.ok_or("the session was too short")?;
-    let (memory_now, handles_now, children_now) = processes::holds(running.app.id())?;
-    let grew = memory_now - memory;
-    sheet.add("memory after the session, MB", rounds, memory_now);
-    sheet.limit("memory gained in the session, MB", rounds, grew, 50.);
-    let share = memory_now / memory;
-    sheet.limit("memory after over before", rounds, share, 1.1);
-    let more = handles_now as f64 - handles as f64;
-    sheet.limit("open files gained in the session", rounds, more, 5.);
-    let more = children_now as f64 - children as f64;
+    running.engine.answers()?;
+    let warm = warm.ok_or("the session was too short")?;
+    let now = processes::holds(running.app.id())?;
+    sheet.add("the window's memory at the end, MB", rounds, now.memory);
+    let grew = now.memory - warm.memory;
+    sheet.limit("the window's memory gained, MB", rounds, grew, 50.);
+    let share = now.memory / warm.memory;
+    sheet.limit("the window's memory, end over start", rounds, share, 1.1);
+    sheet.add("the engine's memory at the end, MB", rounds, now.theirs);
+    let more = now.files as f64 - warm.files as f64;
+    sheet.limit("the window's open files gained", rounds, more, 5.);
+    let more = now.started as f64 - warm.started as f64;
     sheet.limit("processes gained in the session", rounds, more, 0.);
     Ok(())
 }

@@ -103,14 +103,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          last=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow app-stress.yml --branch main \
-            --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)
-          if [ -n "$last" ] && gh run download "$last" --repo "$GITHUB_REPOSITORY" \
-            --name "perf-${{ matrix.os }}" --dir "$RUNNER_TEMP/before"; then
-            echo "ISONOMIC_PERF_BEFORE=$RUNNER_TEMP/before/perf.tsv" >> "$GITHUB_ENV"
-          else
-            echo "No earlier measures: this run's are the first." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          # The newest run whose measures were right on this machine, whatever
+          # became of the other machines.
+          runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow app-stress.yml --branch main \
+            --status completed --limit 20 --json databaseId --jq '.[].databaseId' || true)
+          for run in $runs; do
+            if gh run download "$run" --repo "$GITHUB_REPOSITORY" \
+              --name "perf-right-${{ matrix.os }}" --dir "$RUNNER_TEMP/before"; then
+              echo "ISONOMIC_PERF_BEFORE=$RUNNER_TEMP/before/perf.tsv" >> "$GITHUB_ENV"
+              exit 0
+            fi
+          done
+          echo "No earlier measures found to hold these against." >> "$GITHUB_STEP_SUMMARY"
       - name: The measures
         if: matrix.os != 'macos-15-intel'
         env:
@@ -121,6 +125,12 @@ jobs:
           # Linux has no screen here: a virtual one, drawn in software.
           if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run -a -s "-screen 0 1920x1200x24" "${run[@]}"); fi
           "${run[@]}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: matrix.os != 'macos-15-intel'
+        with:
+          name: perf-right-${{ matrix.os }}
+          path: isonomic-desktop/target/qa/perf.tsv
+          retention-days: 90
       - name: The measures, in the summary
         if: always() && matrix.os != 'macos-15-intel'
         run: |
