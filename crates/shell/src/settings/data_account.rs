@@ -11,7 +11,9 @@ use std::time::Instant;
 use isonomic_proto::identity::{Identity, RecoveryKit};
 use isonomic_proto::HardwareProfile;
 
-use super::account_port::{AccountComputer, AccountInfo, EmailSignedIn, WalletStatus, WebPage};
+use super::account_port::{
+    AccountComputer, AccountInfo, EmailSignedIn, Serves, WalletStatus, WebPage,
+};
 use super::data::Loaded;
 use super::only_here::OnlyHere;
 
@@ -38,12 +40,13 @@ pub struct AccountData {
     pub sign_in: bool,
     /// Whether it can sign in with a wallet too.
     pub by_wallet: bool,
-    /// Whether an account can be closed from here.
-    pub closes: bool,
+    /// What else can be done with an account from here.
+    pub serves: Serves,
     /// An account action under way, by name.
     pub busy: Option<&'static str>,
-    /// The last account action that failed, in its own words.
-    pub failed: Option<String>,
+    /// The last account action that failed, by name, and why in its own
+    /// words. Only the row or dialog it was started from says so.
+    pub failed: Option<(&'static str, String)>,
     /// Where an export went.
     pub exported: Option<String>,
     pub kit: Option<KitFlow>,
@@ -71,6 +74,12 @@ impl AccountData {
     /// Signed in, as last read.
     pub fn signed_in(&self) -> Option<&AccountInfo> {
         self.account.ready().and_then(Option::as_ref)
+    }
+
+    /// Why `action` failed, if it was the last one and did.
+    pub fn why_failed(&self, action: &str) -> Option<&str> {
+        let (failed, why) = self.failed.as_ref()?;
+        (*failed == action).then_some(why)
     }
 }
 

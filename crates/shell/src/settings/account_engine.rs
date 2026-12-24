@@ -20,8 +20,8 @@ use isonomic_proto::account::{self as wire, Anchor, EmailOutcome, OneTimeCode, S
 use isonomic_proto::{ErrorCode, WireError};
 
 use super::account_port::{
-    AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn, SignInWith,
-    WalletStatus, WebPage, NOT_YET,
+    AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn, Serves,
+    SignInWith, WalletStatus, WebPage, NOT_YET,
 };
 use super::engine::Answer;
 use crate::lifecycle::SIGN_IN_STEP;
@@ -50,6 +50,7 @@ struct Sent {
 struct Offers {
     accounts: AtomicBool,
     pages: AtomicBool,
+    export: AtomicBool,
 }
 
 /// Whether an answer shows that the engine knows the call; `None` when it
@@ -91,6 +92,10 @@ impl EngineAccounts {
         }
         if let Some(pages) = knows(&calls.sign_in_cancel(NEVER_BEGUN).await) {
             self.offers.pages.store(pages, Ordering::Relaxed);
+        }
+        // Reading the record changes nothing either; it is dropped here.
+        if let Some(export) = knows(&calls.export().await) {
+            self.offers.export.store(export, Ordering::Relaxed);
         }
     }
 
@@ -175,6 +180,16 @@ impl AccountPort for EngineAccounts {
 
     fn offers_wallet(&self) -> bool {
         self.available() && self.offers.pages.load(Ordering::Relaxed)
+    }
+
+    /// Only the export can be asked about without doing it. The rest is what
+    /// the engine at `CAPSULE_REF` serves: turn each on with the pin that
+    /// brings it.
+    fn serves(&self) -> Serves {
+        Serves {
+            export: self.offers.export.load(Ordering::Relaxed),
+            ..Serves::default()
+        }
     }
 
     fn only_this_device(&self) -> Answer<bool> {

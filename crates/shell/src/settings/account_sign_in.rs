@@ -337,7 +337,7 @@ impl Settings {
 
     pub fn sign_out_deletes(&mut self, delete_data: bool, cx: &mut Context<Self>) {
         if let Some(flow) = &mut self.account.sign_out {
-            flow.delete_data = delete_data;
+            flow.delete_data = delete_data && self.account.serves.delete_data;
             cx.notify();
         }
     }
@@ -445,7 +445,7 @@ impl Settings {
             let done = call.await;
             let _ = view.update(cx, |view, cx| {
                 view.account.busy = None;
-                view.account.failed = done.err();
+                view.account.failed = done.err().map(|why| (name, why));
                 view.load_account(cx);
                 cx.notify();
             });
@@ -496,7 +496,7 @@ impl Settings {
                 view.account.busy = None;
                 match said {
                     Some(Ok(at)) => view.account.exported = Some(at),
-                    Some(Err(why)) => view.account.failed = Some(why),
+                    Some(Err(why)) => view.account.failed = Some(("export", why)),
                     None => {}
                 }
                 cx.notify();

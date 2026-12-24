@@ -140,3 +140,45 @@ stories:
   - wait: {until: idle}
   backend:
   - clipboard: {contains: test-account-0001-made-up-and-as-long-as-a-real-one-is-long-address}
+- id: account.signing-only
+  title: 'Account: where the engine only signs in and out, what it cannot do is drawn off, says so, and a press asks nothing'
+  covers: {settings.account.email.remove: [disabled], settings.account.wallet.unlink: [disabled], settings.account.export: [disabled], settings.account.close: [disabled]}
+  given: {account: {signed_in: email, linked_wallet: test-wallet-0001, signing_only: true}}
+  steps:
+  - open: settings/account
+  - expect: {disabled: [settings.account.email.remove, settings.account.wallet.unlink, settings.account.export, settings.account.close], enabled: settings.account.sign-out}
+  - expect: {text: {target: settings.account, contains: ['Changing or removing it: Not available yet', 'Unlinking it: Not available yet', 'No chats or files. Not']}}
+  - act: {click: settings.account.email.remove}
+  - act: {click: settings.account.wallet.unlink}
+  - act: {click: settings.account.export}
+  - wait: {until: idle}
+  - expect: {absent: [settings.account.email.remove-dialog, settings.account.wallet.unlink-dialog]}
+  backend:
+  - call: {name: account.export, times: 0}
+- id: account.signing-only.sign-out
+  title: 'Account: where the data on this computer can only be kept, signing out offers no more than that and goes through'
+  covers: {'settings.account.sign-out-dialog.{part}': [delete-data, keeps-data]}
+  given: {account: {signed_in: wallet, signing_only: true}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-out}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - expect: {disabled: settings.account.sign-out-dialog.delete-data, present: settings.account.sign-out-dialog.keeps-data}
+  - act: {click: settings.account.sign-out-dialog.delete-data}
+  - wait: {until: idle}
+  - act: {click: settings.account.sign-out-dialog.confirm}
+  - wait: {until: idle}
+  backend:
+  - call: {name: account.sign_out, times: 1, with: {delete_data: false}}
+- id: account.email.remove.refused
+  title: 'Account: an email that could not be removed says why in its own row, not in another'
+  covers: {settings.account.email.remove: [pressed]}
+  given: {account: {signed_in: email}}
+  steps:
+  - open: settings/account
+  - fake: {fail: account.email_remove, with: The service did not answer.}
+  - act: {click: settings.account.email.remove}
+  - wait: {until: present, target: settings.account.email.remove-dialog}
+  - act: {click: settings.account.email.remove-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account, contains: ['person@example.com. The service did not answer.', 'its sign-in methods, as one file']}}
