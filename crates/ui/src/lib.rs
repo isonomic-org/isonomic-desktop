@@ -105,6 +105,16 @@ pub mod tokens {
         px(640.)
     }
 
+    /// How far down a window of `height` the search box begins.
+    pub fn finder_top(height: Pixels) -> Pixels {
+        height * 0.14
+    }
+
+    /// The most height its list takes in a window of `height`.
+    pub fn finder_list_height(height: Pixels) -> Pixels {
+        px(420.).min(height * 0.6)
+    }
+
     /// Width of the left rail of app icons.
     pub fn rail_width() -> Pixels {
         px(56.)
