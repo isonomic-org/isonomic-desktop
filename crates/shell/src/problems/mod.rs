@@ -11,6 +11,7 @@
 //! report is kept on this Mac and nothing leaves it. Every disk call goes
 //! through [`Kept`] on the background executor.
 
+pub(crate) mod by_hand;
 mod deliver;
 mod notice;
 mod setting;
@@ -53,6 +54,8 @@ pub struct ProblemReports {
     names: HashMap<String, String>,
     /// Writes reports apps hand the window, with this process's build.
     writer: Option<Arc<reports::panic::Context>>,
+    /// A report the person described is being written.
+    writing: bool,
 }
 
 impl ProblemReports {
@@ -82,6 +85,7 @@ impl ProblemReports {
             include_id: false,
             names: HashMap::new(),
             writer: None,
+            writing: false,
         }
     }
 
@@ -144,8 +148,8 @@ impl ProblemReports {
     /// oldest not yet asked, keep them all (Send automatically, with
     /// nowhere to send), or delete them (Never send).
     pub fn review(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.current.is_some() {
-            return; // a notice is already on screen; the next follows it
+        if self.current.is_some() || self.writing {
+            return; // a notice is on screen or about to be; the next follows it
         }
         let kept = Arc::clone(&self.kept);
         // Until the setting has loaded, read it here: a review at launch
@@ -162,6 +166,9 @@ impl ProblemReports {
                         .pending()
                         .into_iter()
                         .filter(|r| !skip.contains(&r.path))
+                        // One the person wrote is never sent or deleted
+                        // for them: only their own answer does that.
+                        .filter(|r| mode == Mode::Ask || !by_hand::is_by_hand(&r.document))
                         .map(|r| {
                             let id = kept.report_id(&r);
                             (r, id)
@@ -258,6 +265,9 @@ impl ProblemReports {
 /// A notice's title for `document`, written by the window or the engine.
 fn title_for(document: &serde_json::Value, names: &HashMap<String, String>) -> String {
     let id = document["component"]["id"].as_str().unwrap_or("window");
+    if by_hand::is_by_hand(document) {
+        return "Your problem report".into();
+    }
     match (document["kind"].as_str(), id) {
         (Some("service_failed"), _) => {
             let name = document["service"]["name"].as_str().unwrap_or("");

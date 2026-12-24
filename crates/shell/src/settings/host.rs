@@ -34,6 +34,7 @@ use super::states::Action;
 use super::{icons, DownloadEnded, Settings};
 use crate::apps::place_of;
 use crate::menubar::LoginToggle;
+use crate::problems::by_hand;
 use crate::Shell;
 
 /// The window's hold on Settings.
@@ -148,6 +149,15 @@ impl Shell {
                 .relaunch_action()
                 .map(|act| Rc::new(move |_: &mut Window, cx: &mut ui::App| act(cx)) as Action),
             acknowledgements: self.settings.acknowledgements.clone(),
+            report: self
+                .reports()
+                .filter(|reports| reports.read(cx).can_write())
+                .cloned()
+                .map(|reports| {
+                    Rc::new(move |window: &mut Window, cx: &mut ui::App| {
+                        by_hand::open(reports.clone(), window, cx)
+                    }) as Action
+                }),
         };
         view.update(cx, |view, cx| view.set_about(about, cx));
     }

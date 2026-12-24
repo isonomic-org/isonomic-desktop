@@ -282,33 +282,18 @@ stories:
   covers: {settings.about.acknowledgements: [not-available]}
   blocked: 'Not here: every build the app ships has its acknowledgements.'
 - id: about.report-problem
-  title: 'About, settings.about.report-problem: off, says "Not available yet"; its reason shows on hover; pressing it does nothing'
-  covers: {settings.about.report-problem: [hover, pressed, disabled]}
-  tags: [not-available]
+  title: 'About, settings.about.report-problem: what it does on press'
+  covers: {settings.about.report-problem: [rest, pressed]}
   steps:
   - open: settings/about
-  - expect: {present: settings.about.report-problem, disabled: settings.about.report-problem, text: {target: settings.about.report-problem, contains: Not available yet}}
-  - act: {hover: settings.about.report-problem}
-  - pass: 1
-  - expect: {present: settings.about.report-problem.why, changed: {target: settings.about, state: text}}
-  - act: {click: settings.about.report-problem}
+  - act: {click: {text: Report a problem}}
   - wait: {until: idle}
-  - expect: {alive: true}
   backend:
-  - engine_calls: reads
-  - store_writes: 0
+  - pressed: 1
 - id: about.report-problem@not-available
   title: 'About: settings.about.report-problem in state "not-available"'
   covers: {settings.about.report-problem: [not-available]}
-  tags: [not-available]
-  steps:
-  - open: settings/about
-  - expect: {present: settings.about.report-problem, disabled: settings.about.report-problem, text: {target: settings.about.report-problem, contains: Not available yet}}
-  - act: {click: settings.about.report-problem}
-  - wait: {until: idle}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
+  blocked: 'Not here: every build the app ships has a place to keep reports.'
 - id: about.documentation
   title: 'About, settings.about.documentation: off, says "Not available yet"; its reason shows on hover; pressing it does nothing'
   covers: {settings.about.documentation: [hover, pressed, disabled]}

@@ -369,6 +369,11 @@ impl Settings {
         }
     }
 
+    /// What About was last given.
+    pub fn about(&self) -> &AboutInputs {
+        &self.about
+    }
+
     /// What About shows from the window: updates and the acknowledgements.
     pub fn set_about(&mut self, about: AboutInputs, cx: &mut Context<Self>) {
         self.about = about;
