@@ -286,9 +286,9 @@ fn fit_lock(desktop: &Path, kept: &Path) -> Result<(), String> {
     };
     if let Ok(text) = std::fs::read_to_string(kept) {
         if packages(&ours).is_subset(&packages(&text)) {
-            std::fs::write(&lock, text).map_err(failed)?;
+            std::fs::write(&lock, &text).map_err(failed)?;
             if metadata(&["--locked"]).is_ok() {
-                return Ok(());
+                return one_of_each(&text);
             }
             std::fs::write(&lock, &ours).map_err(failed)?;
         }
@@ -298,8 +298,28 @@ fn fit_lock(desktop: &Path, kept: &Path) -> Result<(), String> {
     if !packages(&ours).is_subset(&packages(&made)) {
         return Err("the apps would move a version the window pins".into());
     }
+    one_of_each(&made)?;
     std::fs::write(kept, made).map_err(failed)?;
     println!("new lock file: {}", kept.display());
+    Ok(())
+}
+
+/// Our own libraries register actions by name, and the window ends as it
+/// starts when one is registered twice: each may be in a build only once.
+fn one_of_each(lock: &str) -> Result<(), String> {
+    let mut seen = BTreeSet::new();
+    for package in packages(lock).iter().filter(|p| p.contains(HOME)) {
+        let name = package.split('"').nth(1).unwrap_or_default();
+        // The repository without its tag: two of them may each have a "ui".
+        let from = package.split_once(HOME).map(|(_, rest)| rest);
+        let from = from.and_then(|rest| rest.split(['?', '#']).next());
+        if !seen.insert((name.to_string(), from.map(str::to_string))) {
+            return Err(format!(
+                "two versions of {name} would be in the build, and the window could not start: \
+                 an app must move to the window's"
+            ));
+        }
+    }
     Ok(())
 }
 
@@ -435,6 +455,20 @@ mod tests {
         assert_eq!(at(&["status", "--porcelain"]), "");
         assert_eq!(at(&["rev-list", "--count", "HEAD"]), "2");
         assert_eq!(at(&["remote", "get-url", "--push", "origin"]), "no-push");
+    }
+
+    #[test]
+    fn a_library_of_ours_is_in_a_build_once() {
+        let package = |name: &str, from: &str| {
+            format!("[[package]]\nname = \"{name}\"\nversion = \"1.0.0\"\nsource = \"{from}\"\n")
+        };
+        let ours = |tag: &str| format!("git+{HOME}/editor?tag={tag}#0123");
+        let grid = format!("git+{HOME}/grid?tag=a#0123");
+        let one =
+            package("editor", &ours("a")) + &package("editor", &grid) + &package("b", "registry+x");
+        assert!(one_of_each(&(one.clone() + &package("b", "registry+y"))).is_ok());
+        let refused = one_of_each(&(one + &package("editor", &ours("b")))).unwrap_err();
+        assert!(refused.contains("two versions of editor"), "{refused}");
     }
 
     #[test]
