@@ -1,8 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The Home tab: search across the loaded apps (`search`), and every
-//! service's live state. Clicking a service opens its logs; Back returns
+//! The Home tab: a way into the search box, and every service's
+//! live state. Clicking a service opens its logs; Back returns
 //! to the list.
 //!
 //! The tab holds the latest `Live` value and redraws when the engine link's
@@ -28,12 +28,13 @@ use ui::component::{Icon, IconName, Sizable as _, StyledExt as _};
 use ui::{
     div, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
-    TestSupportExt as _, Window,
+    TestSupportExt as _, WeakEntity, Window,
 };
 
+use crate::finder;
 use crate::logs::{LogSource, LogsView};
 use crate::problems::{self, ProblemReports};
-use crate::search::Search;
+use crate::Shell;
 
 pub struct HomeTab {
     live: Live,
@@ -47,8 +48,8 @@ pub struct HomeTab {
     notices: Vec<(SharedString, String)>,
     /// The "Problem reports" setting, once the window has its reports.
     reports: Option<Entity<ProblemReports>>,
-    /// The search field, with the apps' answers under it.
-    search: Option<Entity<Search>>,
+    /// The window whose search box Home opens.
+    shell: Option<WeakEntity<Shell>>,
 }
 
 /// Wire name of a state, used in element ids.
@@ -130,27 +131,36 @@ impl HomeTab {
             problem: None,
             notices: Vec::new(),
             reports: None,
-            search: None,
+            shell: None,
         }
     }
 
-    /// Show the search field at the top of Home.
-    pub fn with_search(mut self, search: Entity<Search>) -> Self {
-        self.search = Some(search);
+    /// Put a way into `shell`'s search box at the top of Home.
+    pub fn with_search_in(mut self, shell: WeakEntity<Shell>) -> Self {
+        self.shell = Some(shell);
         self
     }
 
-    /// Home is on screen again: the apps loaded or unloaded meanwhile may
-    /// answer differently, so its search is asked again.
-    pub fn shown(&mut self, cx: &mut Context<Self>) {
-        if let Some(search) = &self.search {
-            search.update(cx, |search, cx| search.refresh(cx));
-        }
-    }
-
-    /// The search field, if Home has one.
-    pub fn search(&self) -> Option<&Entity<Search>> {
-        self.search.as_ref()
+    /// Looks like a field, and opens the search box.
+    fn search_button(&self, cx: &Context<Self>) -> Option<impl IntoElement> {
+        let shell = self.shell.clone()?;
+        let muted = cx.theme().muted_foreground;
+        let words = h_flex()
+            .w_full()
+            .gap_2()
+            .text_color(muted)
+            .child(Icon::from(IconName::Search))
+            .child(div().flex_1().child(finder::PLACEHOLDER))
+            .children(finder::key_hint());
+        let button = Button::new("home-search-button")
+            .outline()
+            .w_full()
+            .accessibility_label(finder::PLACEHOLDER)
+            .on_click(move |_, window, cx| {
+                let _ = shell.update(cx, |shell, cx| shell.open_finder(window, cx));
+            })
+            .child(words);
+        Some(div().id("home-search").test_support().child(button))
     }
 
     /// Show the "Problem reports" setting, and redraw when it changes.
@@ -339,7 +349,7 @@ impl Render for HomeTab {
             .gap_4()
             .overflow_y_scroll()
             .child(Label::new("Home").text_xl().font_semibold())
-            .children(self.search.clone())
+            .children(self.search_button(cx))
             .child(headline.child(headline_text(&self.live, self.problem().is_some())))
             .children((!self.notices.is_empty()).then(|| {
                 v_flex().id("home-notice").test_support().gap_2().children(
