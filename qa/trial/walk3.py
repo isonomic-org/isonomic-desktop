@@ -26,12 +26,15 @@ def syslog(tag):
     print('     log %s' % tag); print('\n'.join(l[:330] for l in r.splitlines()[-25:]), flush=True)
 def is_open():
     subprocess.run('codesign -dv "%s" 2>&1 | head -8; /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "%s"' % (BUNDLE, BUNDLE), shell=True)
+def pend(tag):
+    d = C + '/reports/pending'
+    print('     pending', tag, [(f, json.load(open(d + '/' + f)).get('message')) for f in sorted(os.listdir(d)) if f.endswith('.json')], [n.get('name') for n in S.a.nodes() if n.get('role') in ('Dialog', 'Heading', 'Label', 'AlertDialog')][:8], flush=True)
 def keep():
-    a = S.a; seen = []; end = time.time() + 6
+    a = S.a; seen = []; pend('before'); end = time.time() + 6
     while time.time() < end and (len(seen) < 4 or len(set(seen[-4:])) > 1): b = a.view('report-keep')['bounds']; seen.append((round(b['x']), round(b['y']))); time.sleep(.25)
     print('     the button stood at', seen); a.click('report-keep')
     try: a.gone('report-notice', 8)
-    except Exception: print('     a first press did nothing', flush=True); time.sleep(1); a.click('report-keep'); a.gone('report-notice', 8); raise RuntimeError('a second press was needed')
+    except Exception: pend('after a press'); time.sleep(1); a.click('report-keep'); a.gone('report-notice', 8); raise RuntimeError('a second press was needed')
 def by_hand_slow():
     src = w2[w2.index('def by_hand'):w2.index('def notify_buttons')].replace("a.click('report-keep'); a.gone('report-notice', 8)", "keep()")
     g = globals(); exec(src, g); return g['by_hand']()
