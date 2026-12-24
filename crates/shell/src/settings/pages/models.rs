@@ -18,8 +18,8 @@ use ui::component::switch::Switch;
 use ui::component::{Disableable as _, Sizable as _};
 use ui::extra::common::Tone;
 use ui::{
-    div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Styled as _,
-    TestSupportExt as _,
+    div, tokens, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    Styled as _, TestSupportExt as _,
 };
 
 use super::super::data::{Loaded, ModelsData};
@@ -278,11 +278,14 @@ pub fn downloading(
     };
     let cancelling = data.cancelling.contains(model);
     let model = model.to_string();
+    // In a narrow window Cancel goes under the numbers, not out of sight.
     h_flex()
+        .flex_wrap()
+        .justify_end()
         .gap_2()
         .items_center()
         .child(
-            div().flex_1().child(
+            div().flex_1().min_w(tokens::download_bar_width()).child(
                 Progress::new(row_id("available", &model, "progress"))
                     .value(progress.percent().unwrap_or(0.0)),
             ),
