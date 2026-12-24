@@ -237,7 +237,7 @@ stories:
   - open: home
   - model: {missing: chat-small}
   - act: {click: rail-com.isonomic.chat}
-  - wait: {until: present, target: {text: Install a model to start}}
+  - wait: {until: present, target: {text: Chat needs a model to answer}}
   - expect:
       present: {role: Button, name: Install chat-small}
       absent: [composer, send]
@@ -277,7 +277,7 @@ stories:
   - act: {click: install-model}
   - wait: {until: present, target: install-ready}
   - act: {click: install-not-now}
-  - expect: {absent: [model-install, composer], present: {text: Install a model to start}}
+  - expect: {absent: [model-install, composer], present: {text: Chat needs a model to answer}}
   # Well past the minute of chat.no-model.at-once: on a busy computer Chat misses some of the seconds.
   - pass: 200
   - act: {click: install-model}
@@ -293,7 +293,7 @@ stories:
   - act: {click: install-model}
   - wait: {until: present, target: install-ready}
   - act: {click: install-not-now}
-  - expect: {present: {text: Install a model to start}}
+  - expect: {present: {text: Chat needs a model to answer}}
   - expect: {enabled: install-model}
 - id: chat.no-model.no-room
   title: A download that fails says why and can be tried again
