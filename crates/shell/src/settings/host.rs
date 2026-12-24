@@ -14,6 +14,7 @@ use std::sync::Arc;
 
 use futures::Stream;
 use isonomic_app::SettingsStore;
+use isonomic_proto::manifest::Manifest;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::{Selectable as _, Sizable as _};
 use ui::{
@@ -23,13 +24,15 @@ use ui::{
 
 use reports::kept::Kept;
 
-use super::data_privacy::{InstalledApp, Shortcut};
+use super::app_pages::{AppPages, InstalledApp};
+use super::data_privacy::Shortcut;
 use super::engine::SettingsEngine;
 use super::model::{self, ModelEvent, SaveFailed, SettingsModel};
 use super::pages::about::AboutInputs;
 use super::pages::appearance;
 use super::states::Action;
 use super::{icons, Settings};
+use crate::apps::place_of;
 use crate::menubar::LoginToggle;
 use crate::Shell;
 
@@ -55,6 +58,8 @@ pub struct Slot {
     reports: Option<Arc<Kept>>,
     /// The Capsule folder, for Capsule & storage.
     capsule: Option<std::path::PathBuf>,
+    /// The apps in the window.
+    apps: Option<Entity<AppPages>>,
     /// Whether the pages stand in the tabs' place.
     pub(crate) shown: bool,
 }
@@ -63,6 +68,11 @@ impl Slot {
     /// Whether the window offers Settings at all.
     pub(crate) fn offered(&self) -> bool {
         self.store.is_some()
+    }
+
+    /// The apps in the window, once there is one.
+    pub(crate) fn apps(&self) -> Option<&Entity<AppPages>> {
+        self.apps.as_ref()
     }
 }
 
@@ -158,13 +168,21 @@ impl Shell {
         self.settings.capsule = Some(capsule);
     }
 
-    /// The apps on the rail, in rail order, as their manifests name them.
-    fn installed_apps(&self, cx: &ui::App) -> Vec<InstalledApp> {
-        self.tabs
-            .iter()
-            .filter_map(|tab| tab.app.as_ref())
-            .map(|app| InstalledApp::from_manifest(app.read(cx).registration().manifest()))
-            .collect()
+    /// The apps in the window, as Settings lists them: made with the first.
+    fn app_pages(&mut self, cx: &mut Context<Self>) -> Entity<AppPages> {
+        let list = &mut self.settings.apps;
+        list.get_or_insert_with(|| cx.new(|_| AppPages::default()))
+            .clone()
+    }
+
+    /// Have Settings list the app `manifest` names, under the name and icon
+    /// the window has for it.
+    pub(crate) fn list_in_settings(&mut self, manifest: &Manifest, cx: &mut Context<Self>) {
+        let mut app = InstalledApp::from_manifest(manifest);
+        if let Some(place) = place_of(&app.id) {
+            (app.name, app.icon) = (place.name.into(), place.icon.into());
+        }
+        self.app_pages(cx).update(cx, |list, cx| list.add(app, cx));
     }
 
     /// Let Settings ask `engine` for what the engine knows. Given before
@@ -210,13 +228,11 @@ impl Shell {
             })
             .clone();
         if fresh {
+            let apps = self.app_pages(cx);
+            view.update(cx, |view, cx| view.use_apps(apps, cx));
             self.tell_settings_about(cx);
         }
-        let installed = self.installed_apps(cx);
-        view.update(cx, |view, cx| {
-            view.set_apps(installed, cx);
-            view.refresh(cx);
-        });
+        view.update(cx, |view, cx| view.refresh(cx));
         self.settings.shown = true;
         cx.notify();
     }
@@ -240,8 +256,14 @@ impl Shell {
         }
     }
 
-    /// Tell Settings that a tab took its place.
+    /// Tell Settings that a tab took its place. An app's folders can be
+    /// linked and unlinked there, so each app's bar reads them again.
     pub(crate) fn settings_hidden(&mut self, cx: &mut Context<Self>) {
+        for app in self.tabs.iter().filter_map(|tab| tab.app.as_ref()) {
+            if let Some(folders) = app.read(cx).folders().cloned() {
+                folders.update(cx, |folders, cx| folders.refresh(cx));
+            }
+        }
         if let Some(view) = &self.settings.view {
             view.update(cx, |view, _| view.hidden());
         }

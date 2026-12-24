@@ -59,6 +59,9 @@ pub fn state_word(state: ConnectionState) -> (&'static str, Tone) {
     }
 }
 
+/// Said under the page's title.
+pub const LINE: &str = "The outside tools your apps can use when you ask them to.";
+
 /// The rows of the section `title`, or `None` when it is not Connectors'.
 pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     let items = match title {
@@ -102,7 +105,7 @@ fn connected(inputs: &PageInputs) -> Vec<SettingItem> {
                     .child(states::empty(
                         ids::part(&id, "empty"),
                         "Nothing connected yet",
-                        "Connect a service from the catalog.",
+                        "Connect a tool and your apps can use it when you ask.",
                         None,
                     ))
                     .child(

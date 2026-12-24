@@ -16,7 +16,8 @@ use isonomic_proto::providers::ModelProvider;
 use isonomic_proto::HardwareProfile;
 use serde_json::json;
 use shell::logs::LogSource;
-use shell::settings::data_privacy::{InstalledApp, Shortcut};
+use shell::settings::app_pages::InstalledApp;
+use shell::settings::data_privacy::Shortcut;
 use shell::settings::engine::{Answer, SettingsEngine};
 use shell::settings::Settings;
 use tokio::sync::watch;
@@ -188,6 +189,7 @@ pub fn window_parts(view: &mut Settings, cx: &mut Context<Settings>) {
         id: APP.into(),
         name: "Chat".into(),
         version: "1.0.0".into(),
+        icon: "chat".into(),
         kits: vec!["files".into(), "web".into()],
     };
     view.set_apps(vec![app], cx);
@@ -256,7 +258,7 @@ pub fn data_pages(
     found
 }
 
-/// What the sub-pages of Privacy & permissions and of Apps draw, as
+/// What an app's page and the sub-pages of Privacy & permissions draw, as
 /// `drawn_now` finds it.
 pub fn sub_pages(
     cx: &mut TestAppContext,
@@ -273,7 +275,7 @@ pub fn sub_pages(
                 view.selection()
                     .update(cx, |selection, cx| selection.open_sub_page(sub, cx));
             }
-            None => view.open_app_permissions(APP.into(), cx),
+            None => assert!(view.open_app_page(APP, cx)),
         });
         cx.run_until_parked();
     };
@@ -283,9 +285,6 @@ pub fn sub_pages(
         open(cx, sub);
         found.extend(drawn_now(cx, window));
     }
-    view.update(cx, |view, cx| view.open_installed_app(APP.into(), cx));
-    cx.run_until_parked();
-    found.extend(drawn_now(cx, window));
     found
 }
 

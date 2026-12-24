@@ -1,13 +1,15 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Settings: nineteen pages in six headed sections, drawn with the
-//! library's settings window (sidebar, search, page tabs, sub-pages).
+//! Settings: nineteen pages in six headed sections, then a page for each
+//! app there is, drawn with the library's settings window (sidebar,
+//! search, page tabs, sub-pages).
 //!
 //! The window's own settings live in one model every page observes
 //! (`model`); what the engine knows comes only through the SDK's client
 //! (`engine`). The sidebar's map is `nav`, the shared states are
-//! `states`, and each page is built in `pages`.
+//! `states`, and each page is built in `pages`. Which apps have a page is
+//! `app_pages`: no app is named here.
 
 pub mod account_engine;
 #[cfg(debug_assertions)]
@@ -16,6 +18,7 @@ pub mod account_ops;
 pub mod account_port;
 pub mod account_sign_in;
 pub mod actions;
+pub mod app_pages;
 pub mod compute_ops;
 pub mod connectors_ops;
 pub mod data;
@@ -55,9 +58,10 @@ use ui::{
 
 use crate::menubar::LoginToggle;
 use account_port::AccountPort;
+use app_pages::AppPages;
 use data::{ConnectorsData, ModelsData};
 use data_account::AccountData;
-use data_privacy::{InstalledApp, PrivacyData, Shortcut};
+use data_privacy::{PrivacyData, Shortcut};
 use dictionary_ops::DictionaryState;
 use engine::SettingsEngine;
 use model::{ModelEvent, SettingsModel};
@@ -67,6 +71,9 @@ use pages::{EngineOps, LoginRow, PageInputs};
 use storage_ops::StorageData;
 
 pub use model::{APP, KEY};
+
+/// The heading over the apps' pages.
+pub const APPS: &str = "Apps";
 
 pub struct Settings {
     /// Stands just before the sidebar's search field, so the field can be
@@ -103,12 +110,12 @@ pub struct Settings {
     connectors: ConnectorsData,
     /// Following the connections while Connectors is shown.
     following: Option<Task<()>>,
-    /// The apps on the rail, in rail order.
-    apps: Vec<InstalledApp>,
+    /// The apps in the window, following them, and whose page is on show.
+    app_list: Entity<AppPages>,
+    following_apps: Option<Subscription>,
+    on_show: app_pages::OnShow,
     /// What Privacy & permissions shows.
     privacy: PrivacyData,
-    /// The app whose sub-page is open under Apps.
-    app_open: Option<String>,
     /// The keys the window handles.
     shortcuts: Vec<Shortcut>,
     /// What Keyboard shortcuts' search holds.
@@ -239,9 +246,10 @@ impl Settings {
             downloads: HashMap::new(),
             connectors: ConnectorsData::default(),
             following: None,
-            apps: Vec::new(),
+            app_list: cx.new(|_| AppPages::default()),
+            following_apps: None,
+            on_show: app_pages::OnShow::default(),
             privacy: PrivacyData::default(),
-            app_open: None,
             shortcuts: Vec::new(),
             shortcut_search: String::new(),
             reports: None,
@@ -277,6 +285,7 @@ impl Settings {
         self.models.asked = false;
         self.connectors.asked = false;
         self.privacy.asked = false;
+        self.on_show.asked = false;
         self.account.asked = false;
         self.page_shown(cx);
     }
@@ -303,6 +312,8 @@ impl Settings {
     /// Ask the engine for what the page on show needs, once each time it
     /// is shown; stop following what a page that left needs.
     fn page_shown(&mut self, cx: &mut Context<Self>) {
+        self.follow_apps(cx);
+        self.note_app_page(cx);
         let page = self.page(cx);
         let models_page = matches!(
             page,
@@ -341,6 +352,7 @@ impl Settings {
         if self.engine.is_none() || !self.connected {
             return;
         }
+        self.read_app_on_show(cx);
         match page {
             pages::models::PAGE | pages::storage::PAGE | pages::compute::PAGE
                 if !self.models.asked =>
@@ -369,11 +381,12 @@ impl Settings {
         self.login_row.as_ref()
     }
 
-    /// Open the page called `key` (one of `nav`'s); false when there is
-    /// none. The selection moves at once, so what the page needs from the
+    /// Open the page called `key` (one of `nav`'s, or an app's); false
+    /// when there is none. The selection moves at once, so what the page needs from the
     /// engine is asked for at once too.
     pub fn open(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
-        let Some(ix) = nav::index(key) else {
+        self.follow_apps(cx);
+        let Some(ix) = self.index(key, cx) else {
             return false;
         };
         self.selection
@@ -394,10 +407,15 @@ impl Settings {
         self.open(key, cx)
     }
 
-    /// The key of the page on show.
+    /// The key of the page on show. Every app's page is `app` here;
+    /// `page_key` says whose.
     pub fn page(&self, cx: &ui::App) -> &'static str {
         let ix = self.selection.read(cx).page_ix();
-        nav::pages().nth(ix).map_or(nav::FIRST, |page| page.key)
+        match nav::pages().nth(ix) {
+            Some(page) => page.key,
+            None if self.app_page(cx).is_some() => pages::app_page::PAGE,
+            None => nav::FIRST,
+        }
     }
 
     /// The tab on show, in words and dashes (`installed`), on a page with
@@ -441,6 +459,7 @@ impl Settings {
 impl Render for Settings {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.listen_for_search(cx);
+        self.notice_search(cx);
         let inputs = PageInputs {
             selection: self.selection.clone(),
             model: self.model.clone(),
@@ -455,9 +474,8 @@ impl Render for Settings {
             about: self.about.clone(),
             models: self.models.clone(),
             connectors: self.connectors.clone(),
-            apps: self.apps.clone(),
+            apps: self.app_list.read(cx).apps().to_vec(),
             privacy: self.privacy.clone(),
-            app_open: self.app_open.clone(),
             shortcuts: self.shortcuts.clone(),
             shortcut_search: self.shortcut_search.clone(),
             reports_kept: self.reports.is_some(),
@@ -476,10 +494,20 @@ impl Render for Settings {
         for section in nav::SECTIONS {
             window = window.section(section.title, pages::section_pages(section, &inputs));
         }
+        let apps = inputs.apps.iter().filter(|app| app.has_page());
+        let apps: Vec<_> = apps
+            .map(|app| pages::app_page::build(app, &inputs))
+            .collect();
+        if !apps.is_empty() {
+            window = window.section(APPS, apps);
+        }
         // The library keeps the window's own state (its search field
         // among it) under this element's path, so the path stays the same
         // from page to page; the page on show is marked beside it.
-        let page = self.page(cx);
+        let page = match self.app_page(cx) {
+            Some(app) => ids::page(&pages::app_page::screen(&app.id)),
+            None => ids::page(self.page(cx)),
+        };
         let save_failed = self.model.read(cx).save_failed().map(states::save_failed);
         div()
             .id(ids::AREA)
@@ -491,7 +519,7 @@ impl Render for Settings {
             .children(save_failed)
             .child(
                 div()
-                    .id(ids::page(page))
+                    .id(page)
                     .test_support()
                     .absolute()
                     .top_0()

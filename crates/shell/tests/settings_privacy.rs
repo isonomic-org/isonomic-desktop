@@ -25,8 +25,9 @@ use isonomic_testkit::TestEngine;
 use reports::settings::Mode;
 use serde_json::{json, Value};
 use shell::logs::LogSource;
+use shell::settings::app_pages::InstalledApp;
 use shell::settings::data::Loaded;
-use shell::settings::data_privacy::{web, InstalledApp};
+use shell::settings::data_privacy::web;
 use shell::settings::engine::{Answer, SettingsEngine};
 use shell::settings::pages::connectors::DEVELOPER_TABS;
 use shell::settings::pages::{notifications, privacy};
@@ -191,7 +192,7 @@ fn folders_and_web_access_change_through_the_engine(cx: &mut TestAppContext) {
     assert_eq!(web(&held(cx, &h)), Some(KitState::NotAsked));
 
     h.view
-        .update(cx, |view, cx| view.open_app_permissions(CHAT.into(), cx));
+        .update(cx, |view, cx| assert!(view.open_app_page(CHAT, cx)));
     let folder = h.engine.permissions().scratch_root().join("Design");
     h.view
         .update(cx, |view, cx| view.link_folder(CHAT.into(), &folder, cx));
@@ -223,7 +224,7 @@ fn folders_and_web_access_change_through_the_engine(cx: &mut TestAppContext) {
     let failed = h
         .view
         .read_with(cx, |view, _| view.privacy_data().failed.clone());
-    assert!(failed.is_some_and(|why| !why.is_empty()));
+    assert!(failed.is_some_and(|(app, why)| app == CHAT && !why.is_empty()));
     assert!(held(cx, &h).folders.is_empty());
 
     // Nothing remembered to clear; clearing still asks every app.
@@ -481,4 +482,29 @@ fn reset_all_before_the_kept_settings_are_read_keeps_none_of_them(cx: &mut TestA
     assert!(model.read_with(cx, |model, _| model.loaded()));
     assert!(!model.read_with(cx, |model, _| model.flag(DEVELOPER_TABS, false)));
     assert_eq!(store.get(APP, KEY), Some(json!({})));
+}
+
+#[ui::test]
+fn an_app_s_page_reads_what_it_holds_each_time_it_is_shown(cx: &mut TestAppContext) {
+    let h = open(cx);
+    h.view
+        .update(cx, |view, cx| assert!(view.open_app_page(CHAT, cx)));
+    cx.run_until_parked();
+    assert!(held(cx, &h).folders.is_empty());
+    h.view.update(cx, |view, cx| view.open("general", cx));
+    cx.run_until_parked();
+    // Linked in the bar under the app meanwhile.
+    let design = h.engine.permissions().scratch_root().join("Design");
+    let grant = shell::folders::link_grant(CHAT, &design);
+    let client = {
+        let _inside = h._runtime.enter();
+        h.engine.client()
+    };
+    h._runtime
+        .block_on(async { client.permissions().grant(grant).await })
+        .expect("linked");
+    h.view
+        .update(cx, |view, cx| assert!(view.open_app_page(CHAT, cx)));
+    cx.run_until_parked();
+    assert_eq!(held(cx, &h).folders.len(), 1);
 }

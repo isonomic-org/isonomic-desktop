@@ -14,6 +14,7 @@ pub mod about;
 pub mod account;
 pub mod account_signed_in;
 pub mod advanced;
+pub mod app_page;
 pub mod appearance;
 pub mod apps;
 pub mod backups;
@@ -30,7 +31,6 @@ pub mod models;
 pub mod models_available;
 pub mod notifications;
 pub mod privacy;
-pub mod privacy_app;
 pub mod privacy_reports;
 pub mod providers;
 pub mod shortcuts;
@@ -45,10 +45,11 @@ use isonomic_client::Live;
 use ui::component::setting::{SettingGroup, SettingItem, SettingPage, SettingsSelection};
 use ui::{Entity, WeakEntity};
 
+use super::app_pages::InstalledApp;
 use super::compute_ops::ComputeState;
 use super::data::{ConnectorsData, ModelsData};
 use super::data_account::AccountData;
-use super::data_privacy::{InstalledApp, PrivacyData, Shortcut};
+use super::data_privacy::{PrivacyData, Shortcut};
 use super::dictionary_ops::DictionaryState;
 use super::engine::SettingsEngine;
 use super::icons;
@@ -88,12 +89,10 @@ pub struct PageInputs {
     pub models: ModelsData,
     /// What Connectors shows from the engine.
     pub connectors: ConnectorsData,
-    /// The apps on the rail.
+    /// The apps in the window, in rail order.
     pub apps: Vec<InstalledApp>,
     /// What Privacy & permissions shows.
     pub privacy: PrivacyData,
-    /// The app whose sub-page is open under Apps.
-    pub app_open: Option<String>,
     /// The keys the window handles.
     pub shortcuts: Vec<Shortcut>,
     /// What Keyboard shortcuts' search holds.
@@ -153,6 +152,11 @@ pub fn build(page: &'static Page, inputs: &PageInputs) -> SettingPage {
     let mut built = SettingPage::new(page.title)
         .key(page.key)
         .icon(icons::icon(page.icon));
+    match page.key {
+        privacy::PAGE => built = built.description(privacy::LINE),
+        connectors::PAGE => built = built.description(connectors::LINE),
+        _ => {}
+    }
     if !page.tabs.is_empty() {
         built = built.tabs(page.tabs.iter().copied());
     }
@@ -177,7 +181,10 @@ pub fn build(page: &'static Page, inputs: &PageInputs) -> SettingPage {
                 // Nothing in this state: Account signed in or out.
                 continue;
             }
-            let group = SettingGroup::new().title(*title).items(items);
+            let mut group = SettingGroup::new().title(*title).items(items);
+            if page.key == privacy::PAGE && *title == privacy::APPS {
+                group = group.description(privacy::BY_APP);
+            }
             built = built.group(on_tab(page, tab, group));
         }
     }
@@ -189,9 +196,6 @@ pub fn build(page: &'static Page, inputs: &PageInputs) -> SettingPage {
     }
     if page.key == privacy::PAGE {
         built = privacy::with_sub_pages(built, inputs);
-    }
-    if page.key == apps::PAGE {
-        built = built.sub_page(apps::sub_page(inputs));
     }
     if page.key == storage::PAGE {
         built = built.sub_page(storage::sub_page(inputs));

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Privacy & permissions: what stays on this computer, what each app may
-//! reach (its own sub-page, `privacy_app`), remembered approvals, problem
+//! reach (on its own page, `app_page`), remembered approvals, problem
 //! reports and usage analytics. What an app holds is the engine's
 //! (`permissions.*`); problem reports are the window's own.
 //!
@@ -26,14 +26,24 @@ use super::super::data::Loaded;
 use super::super::dialogs::confirm;
 use super::super::{ids, states};
 use super::general::switch;
-use super::{privacy_app, privacy_reports, slug, PageInputs};
+use super::{privacy_reports, slug, PageInputs};
 
 pub const PAGE: &str = "privacy";
 
 /// Usage analytics: off unless the person turns it on.
 pub const ANALYTICS: &str = "privacy.analytics";
 
-/// Said at the top of the page.
+/// Said under the page's title.
+pub const LINE: &str =
+    "What your apps may reach, what leaves this computer, and what is kept where.";
+
+/// The section with a row for each app.
+pub const APPS: &str = "What each app can reach";
+
+/// Said under What each app can reach.
+pub const BY_APP: &str = "Open an app to change what it can reach.";
+
+/// Said first on the page.
 pub const SUMMARY: &str = "Everything stays on this computer unless you turn something on below.";
 
 /// What usage analytics would send, and what never.
@@ -67,7 +77,7 @@ pub const MODES: [(Mode, &str); 3] = [
 pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     let items = match title {
         "Summary" => vec![summary(inputs)],
-        "By app" => by_app(inputs),
+        "What each app can reach" => by_app(inputs),
         "Remembered approvals" => vec![clear_approvals(inputs)],
         "Your account" => vec![your_account(inputs)],
         "Screen and sound" => vec![
@@ -106,8 +116,7 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
 
 /// The sub-pages under Privacy & permissions.
 pub fn with_sub_pages(page: SettingPage, inputs: &PageInputs) -> SettingPage {
-    page.sub_page(privacy_app::sub_page(inputs))
-        .sub_page(privacy_reports::reports_page(inputs))
+    page.sub_page(privacy_reports::reports_page(inputs))
         .sub_page(privacy_reports::sent_page())
 }
 
@@ -150,16 +159,20 @@ fn summary(inputs: &PageInputs) -> SettingItem {
 }
 
 fn by_app(inputs: &PageInputs) -> Vec<SettingItem> {
-    if inputs.apps.is_empty() {
-        let id = ids::section(PAGE, "By app");
+    let apps: Vec<_> = inputs.apps.iter().filter(|app| app.has_page()).collect();
+    if apps.is_empty() {
+        let id = ids::section(PAGE, "What each app can reach");
         return vec![SettingItem::render(move |_, _, _| {
-            states::empty(id.clone(), "No apps", "No app is on the rail.", None)
+            states::empty(
+                id.clone(),
+                "No apps",
+                "No app here can be given your folders or the web.",
+                None,
+            )
         })
-        .keywords(["By app", "Privacy & permissions"])];
+        .keywords(["What each app can reach", "Privacy & permissions"])];
     }
-    inputs
-        .apps
-        .iter()
+    apps.into_iter()
         .enumerate()
         .map(|(ix, app)| {
             let description = match inputs.privacy.held.get(&app.id) {
@@ -194,18 +207,23 @@ fn by_app(inputs: &PageInputs) -> Vec<SettingItem> {
                         .ghost()
                         .on_click(move |_, _, cx| {
                             let id = id.clone();
-                            let _ = view.update(cx, |view, cx| view.open_app_permissions(id, cx));
+                            let _ = view.update(cx, |view, cx| view.open_app_page(&id, cx));
                         })
                 };
                 if ix == 0 {
-                    states::findable(ids::section(PAGE, "By app"), button).into_any_element()
+                    states::findable(ids::section(PAGE, "What each app can reach"), button)
+                        .into_any_element()
                 } else {
                     button.into_any_element()
                 }
             });
             SettingItem::new(SharedString::from(app.name.clone()), field)
                 .description(SharedString::from(description))
-                .keywords([app.name.as_str(), "By app", "Privacy & permissions"])
+                .keywords([
+                    app.name.as_str(),
+                    "What each app can reach",
+                    "Privacy & permissions",
+                ])
         })
         .collect()
 }
@@ -228,7 +246,7 @@ fn clear_approvals(inputs: &PageInputs) -> SettingItem {
                 confirm::open(
                     ids::control(PAGE, "clear-approvals-dialog"),
                     "Clear all remembered approvals?",
-                    "Every app asks again before it does what you had allowed.",
+                    "Your apps ask again the next time they need something you allowed before.",
                     "Clear all",
                     Rc::new(move |_, cx| {
                         let _ = view.update(cx, |view, cx| view.clear_approvals(cx));
@@ -241,8 +259,9 @@ fn clear_approvals(inputs: &PageInputs) -> SettingItem {
     let description = match (&inputs.privacy.clear_failed, count) {
         (Some(why), _) => why.clone(),
         (None, 0) => "None remembered. Each app\u{2019}s own are on its page.".to_string(),
-        (None, 1) => "1 remembered, for every app.".to_string(),
-        (None, n) => format!("{n} remembered, for every app."),
+        (None, n) => {
+            format!("{n} remembered. Every app will ask again each time. You confirm first.")
+        }
     };
     SettingItem::new("Clear all remembered approvals", field)
         .description(SharedString::from(description))

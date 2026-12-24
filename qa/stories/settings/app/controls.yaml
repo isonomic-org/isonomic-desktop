@@ -1,0 +1,230 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: app
+stories:
+- id: app.page
+  title: 'App page, settings.app.com-isonomic-chat#page: open; every section is drawn'
+  covers: {'settings.app.{app}': [light]}
+  steps:
+  - open: settings/app/com.isonomic.chat
+  - expect: {route: settings/app/com.isonomic.chat, all_named: settings.window}
+  - expect: {text: {target: settings.app.com-isonomic-chat, contains: [Chat, Linked folders, Web access, Remembered approvals]}}
+  backend:
+  - engine_calls: reads
+- id: app.loading
+  title: 'App page, settings.app.com-isonomic-chat.loading: read only: what it says'
+  covers: {'settings.app.{app}.loading': [loading]}
+  steps:
+  - open: settings/general
+  - fake: {hold: permissions.list}
+  - open: settings/app/com.isonomic.chat
+  - expect: {present: settings.app.com-isonomic-chat.loading}
+  - fake: {release: permissions.list}
+  - wait: {until: idle}
+  - expect: {absent: settings.app.com-isonomic-chat.loading, present: settings.app.com-isonomic-chat.folders}
+- id: app.error
+  title: 'App page, settings.app.com-isonomic-chat.error: shown when it applies'
+  covers: {'settings.app.{app}.error': [drawn]}
+  steps:
+  - open: settings/general
+  - fake: {fail: permissions.list, with: The list did not come.}
+  - open: settings/app/com.isonomic.chat
+  - expect: {text: {target: settings.app.com-isonomic-chat.error, contains: The list did not come.}}
+- id: app.error@offline
+  title: 'App page: settings.app.com-isonomic-chat.error in state "offline"'
+  covers: {'settings.app.{app}.error': [offline]}
+  steps:
+  - engine: stop
+  - fake: {fail: permissions.list, with: The engine did not answer.}
+  - open: settings/app/com.isonomic.chat
+  - wait: {until: idle}
+  - expect: {text: {target: settings.app.com-isonomic-chat.error, contains: The engine is not running.}}
+  - expect: {absent: settings.app.com-isonomic-chat.error.retry}
+- id: app.error@failed
+  title: 'App page: settings.app.com-isonomic-chat.error in state "failed"'
+  covers: {'settings.app.{app}.error': [failed]}
+  steps:
+  - fake: {fail: permissions.list, with: The list did not come.}
+  - open: settings/app/com.isonomic.chat
+  - expect: {present: settings.app.com-isonomic-chat.error.retry}
+- id: app.error.retry
+  title: 'App page, settings.app.com-isonomic-chat.error.retry: press by pointer, focus, Enter'
+  covers: {'settings.app.{app}.error.retry': [rest, pressed, focused]}
+  steps:
+  - open: settings/general
+  - fake: {fail: permissions.list, with: The list did not come.}
+  - open: settings/app/com.isonomic.chat
+  - expect: {named: settings.app.com-isonomic-chat.error.retry}
+  - act: {click: settings.app.com-isonomic-chat.error.retry}
+  - wait: {until: idle}
+  - expect: {present: settings.app.com-isonomic-chat.error}
+  - fake: {answer: permissions.list}
+  - act: {focus: settings.app.com-isonomic-chat.error.retry}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {present: settings.app.com-isonomic-chat.folders}
+- id: app.failed
+  title: 'App page, settings.app.com-isonomic-chat.failed: shown when it applies'
+  covers: {'settings.app.{app}.failed': [drawn]}
+  steps:
+  - open: settings/app/com.isonomic.chat
+  - fake: {fail: permissions.revoke, with: The engine could not answer.}
+  - act: {click: settings.app.com-isonomic-chat.folders.design.unlink}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.app.com-isonomic-chat.failed, contains: The engine could not answer.}}
+  - expect: {present: settings.app.com-isonomic-chat.folders.design.unlink, enabled: settings.app.com-isonomic-chat.folders.design.unlink}
+- id: app.folders
+  title: 'App page, settings.app.com-isonomic-chat.folders: what it lists'
+  covers: {'settings.app.{app}.folders': [many]}
+  steps:
+  - open: settings/app/com.isonomic.chat
+  - expect: {present: settings.app.com-isonomic-chat.folders}
+  - expect: {text: {target: settings.app.com-isonomic-chat.folders, contains: [Design, Old disk]}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: app.folders@unreachable
+  title: 'App page: settings.app.com-isonomic-chat.folders in state "unreachable"'
+  covers: {'settings.app.{app}.folders': [unreachable]}
+  steps:
+  - open: settings/app/com.isonomic.chat
+  - expect: {text: {target: settings.app.com-isonomic-chat.folders, contains: [/mnt/old, Can’t be reached now]}}
+- id: app.link-folder@picker
+  title: 'App page: settings.app.com-isonomic-chat.link-folder in state "picker"'
+  covers: {'settings.app.{app}.link-folder': [picker]}
+  given: {system: true}
+  steps:
+  - open: settings/app/com.isonomic.chat
+  - act: {click: settings.app.com-isonomic-chat.link-folder}
+  - wait: {until: idle}
+  - expect: {disabled: settings.app.com-isonomic-chat.link-folder}
+  - pick: {file: Letters}
+  - wait: {until: idle}
+  - expect: {present: settings.app.com-isonomic-chat.folders.letters.unlink}
+  backend:
+  - call: {name: permissions.grant, times: 1}
+- id: app.folders.notes.unlink
+  title: 'App page, settings.app.com-isonomic-chat.folders.notes.unlink: what it does on hover and press'
+  covers: {'settings.app.{app}.folders.{folder}.unlink': [rest, hover, pressed]}
+  steps:
+  - open: settings/app/com.isonomic.chat
+  - expect: {role: {target: settings.app.com-isonomic-chat.folders.design.unlink, is: Button}, named: settings.app.com-isonomic-chat.folders.design.unlink, enabled: settings.app.com-isonomic-chat.folders.design.unlink}
+  - act: {hover: settings.app.com-isonomic-chat.folders.design.unlink}
+  - act: {click: settings.app.com-isonomic-chat.folders.design.unlink}
+  - wait: {until: idle}
+  - expect: {absent: settings.app.com-isonomic-chat.folders.design.unlink, present: settings.app.com-isonomic-chat.folders.old-disk.unlink}
+  backend:
+  - call: {name: permissions.revoke, times: 1, with: {app: com.isonomic.chat, permission: {folder: design}}}
+- id: app.web
+  title: 'App page, settings.app.com-isonomic-chat.web: toggle'
+  covers: {'settings.app.{app}.web': [rest, pressed, focused, 'on', 'off']}
+  steps:
+  - open: settings/app/com.isonomic.chat
+  - expect: {'off': {role: Switch, name: Web access}}
+  - act: {click: {role: Switch, name: Web access}}
+  - wait: {until: idle}
+  - expect: {'on': {role: Switch, name: Web access}}
+  - expect: {text: {target: settings.app.com-isonomic-chat, contains: The app may read web pages and search.}}
+  - act: {focus: {role: Switch, name: Web access}}
+  - key: space
+  - wait: {until: idle}
+  - expect: {'off': {role: Switch, name: Web access}}
+  - expect: {text: {target: settings.app.com-isonomic-chat, contains: The app can’t reach the web.}}
+  backend:
+  - call: {name: permissions.grant, times: 1, with: {app: com.isonomic.chat, grant: {kit: web}}}
+  - call: {name: permissions.revoke, times: 1, with: {app: com.isonomic.chat, permission: {kit: web}}}
+- id: app.web@not-asked
+  title: 'App page: settings.app.com-isonomic-chat.web in state "not-asked"'
+  covers: {'settings.app.{app}.web': [not-asked]}
+  steps:
+  - open: settings/app/com.isonomic.chat
+  - expect: {'off': {role: Switch, name: Web access}}
+  - expect: {text: {target: settings.app.com-isonomic-chat, contains: Not asked yet. The app asks the first time it needs the web.}}
+- id: app.approvals
+  title: 'App page, settings.app.com-isonomic-chat.approvals: what it shows'
+  covers: {'settings.app.{app}.approvals': [rest]}
+  steps:
+  - open: settings/app/com.isonomic.chat
+  - expect: {present: settings.app.com-isonomic-chat.approvals}
+  - expect: {text: {target: settings.app.com-isonomic-chat.approvals, contains: 'Change your files: Design'}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: app.approvals.a1.revoke
+  title: 'App page, settings.app.com-isonomic-chat.approvals.a1.revoke: what it does on hover and press'
+  covers: {'settings.app.{app}.approvals.{approval}.revoke': [rest, hover, pressed]}
+  steps:
+  - open: settings/app/com.isonomic.chat
+  - expect: {role: {target: settings.app.com-isonomic-chat.approvals.a1.revoke, is: Button}, named: settings.app.com-isonomic-chat.approvals.a1.revoke, enabled: settings.app.com-isonomic-chat.approvals.a1.revoke}
+  - act: {hover: settings.app.com-isonomic-chat.approvals.a1.revoke}
+  - act: {click: settings.app.com-isonomic-chat.approvals.a1.revoke}
+  - wait: {until: idle}
+  - expect: {absent: settings.app.com-isonomic-chat.approvals.a1.revoke}
+  - expect: {text: {target: settings.app.com-isonomic-chat.approvals, contains: Nothing remembered}}
+  backend:
+  - call: {name: permissions.revoke, times: 1, with: {app: com.isonomic.chat, permission: {approval: a1}}}
+- id: app.flow.permissions
+  title: 'Open Chat''s permissions: linked folders, web switch and remembered approvals are shown; unlink a folder, revoke an approval, turn web off'
+  covers: {'settings.app.{app}.folders': ['flow:app-permissions']}
+  steps:
+  - open: settings/privacy
+  - act: {click: settings.privacy.app.com-isonomic-chat}
+  - wait: {until: idle}
+  - expect: {present: [settings.app.com-isonomic-chat.folders, {role: Switch, name: Web access}, settings.app.com-isonomic-chat.approvals]}
+  - act: {click: settings.app.com-isonomic-chat.folders.design.unlink}
+  - wait: {until: idle}
+  - expect: {absent: settings.app.com-isonomic-chat.folders.design.unlink}
+  - act: {click: settings.app.com-isonomic-chat.approvals.a1.revoke}
+  - wait: {until: idle}
+  - expect: {absent: settings.app.com-isonomic-chat.approvals.a1.revoke}
+  - act: {click: {role: Switch, name: Web access}}
+  - wait: {until: idle}
+  - expect: {'on': {role: Switch, name: Web access}}
+  - act: {click: {role: Switch, name: Web access}}
+  - wait: {until: idle}
+  - expect: {'off': {role: Switch, name: Web access}}
+  - open: settings/privacy
+  - expect: {text: {target: settings.privacy, contains: 1 folder}}
+  backend:
+  - call: {name: permissions.revoke, times: 1, with: {app: com.isonomic.chat, permission: {folder: design}}}
+  - call: {name: permissions.revoke, times: 1, with: {app: com.isonomic.chat, permission: {approval: a1}}}
+  - call: {name: permissions.revoke, times: 1, with: {app: com.isonomic.chat, permission: {kit: web}}}
+- id: app.folders.empty
+  title: With no folder linked, the page says what the app cannot do
+  covers: {'settings.app.{app}.folders': [empty]}
+  given: {engine: {permissions: null}}
+  steps:
+  - open: settings/app/com.isonomic.chat
+  - expect: {text: {target: settings.app.com-isonomic-chat.folders, contains: [No folders linked, The app can’t read any of your files.]}}
+- id: app.nothing-to-give
+  title: 'App page: an app that can be given no folders and no web has no page and no row on Privacy & permissions'
+  covers: {'settings.app.{app}': [not-given]}
+  given: {apps: [{id: com.isonomic.chat, name: Chat, version: 1.0.0, kits: []}]}
+  steps:
+  - open: settings/privacy
+  - expect: {absent: {role: TreeItem, name: Chat}, present: settings.privacy.what-each-app-can-reach}
+  - expect: {text: {target: settings.privacy.what-each-app-can-reach, contains: No apps}}
+- id: app.no-files
+  title: 'App page: an app that names no files kit has no Linked folders'
+  covers: {'settings.app.{app}': [no-files]}
+  given: {apps: [{id: com.isonomic.chat, name: Chat, version: 1.0.0, kits: [web]}]}
+  steps:
+  - open: settings/app/com.isonomic.chat
+  - expect: {present: {role: Switch, name: Web access}, absent: [settings.app.com-isonomic-chat.link-folder, settings.app.com-isonomic-chat.folders]}
+- id: app.no-web
+  title: 'App page: an app that names no web kit has no Web access'
+  covers: {'settings.app.{app}': [no-web]}
+  given: {apps: [{id: com.isonomic.chat, name: Chat, version: 1.0.0, kits: [files]}]}
+  steps:
+  - open: settings/app/com.isonomic.chat
+  - expect: {present: settings.app.com-isonomic-chat.link-folder, absent: {role: Switch, name: Web access}}
+- id: app.sidebar
+  title: 'App page: opened from the sidebar, under Apps'
+  covers: {'settings.app.{app}': [sidebar]}
+  steps:
+  - open: settings/general
+  - act: {click: {role: TreeItem, name: Chat}}
+  - wait: {until: idle}
+  - expect: {route: settings/app/com.isonomic.chat, present: settings.app.com-isonomic-chat.folders}
+  - expect: {text: {target: settings.app.com-isonomic-chat, contains: Only you can change this. Chat can’t.}}

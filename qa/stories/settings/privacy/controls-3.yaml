@@ -141,40 +141,13 @@ stories:
   backend:
   - engine_calls: reads
   - store_writes: 0
-- id: privacy.flow.app-permissions
-  title: 'Open Chat''s permissions: linked folders, web switch, remembered approvals and the manifest are shown; unlink a folder, revoke an approval, turn web off'
-  covers: {settings.privacy.app.folders: ['flow:app-permissions']}
-  steps:
-  - open: settings/privacy
-  - act: {click: settings.privacy.app.com-isonomic-chat}
-  - wait: {until: idle}
-  - expect: {present: [settings.privacy.app.folders, {role: Switch, name: Web access}, settings.privacy.app.approvals, settings.privacy.app.manifest]}
-  - act: {click: settings.privacy.app.folders.design.unlink}
-  - wait: {until: idle}
-  - expect: {absent: settings.privacy.app.folders.design.unlink}
-  - act: {click: settings.privacy.app.approvals.a1.revoke}
-  - wait: {until: idle}
-  - expect: {absent: settings.privacy.app.approvals.a1.revoke}
-  - act: {click: {role: Switch, name: Web access}}
-  - wait: {until: idle}
-  - expect: {'on': {role: Switch, name: Web access}}
-  - act: {click: {role: Switch, name: Web access}}
-  - wait: {until: idle}
-  - expect: {'off': {role: Switch, name: Web access}}
-  - act: {click: {role: Button, name: Back}}
-  - wait: {until: idle}
-  - expect: {text: {target: settings.privacy, contains: 1 folder}}
-  backend:
-  - call: {name: permissions.revoke, times: 1, with: {app: com.isonomic.chat, permission: {folder: design}}}
-  - call: {name: permissions.revoke, times: 1, with: {app: com.isonomic.chat, permission: {approval: a1}}}
-  - call: {name: permissions.revoke, times: 1, with: {app: com.isonomic.chat, permission: {kit: web}}}
 - id: privacy.flow.clear-approvals
   title: Clear all remembered approvals asks first, then takes each of the three back
   covers: {settings.privacy.clear-approvals-dialog: ['flow:clear-approvals']}
   given: {apps: [{id: com.isonomic.chat, name: Chat, version: 1.0.0, kits: [files, web]}, {id: com.isonomic.notes, name: Pages, version: 1.0.0, kits: [files]}], engine: {permissions: {com.isonomic.notes: {approvals: [{id: b1, remember: always, effect: executes_code}, {id: b2, remember: always, effect: acts_outward}]}}}}
   steps:
   - open: settings/privacy
-  - expect: {text: {target: settings.privacy, contains: '3 remembered, for every app.'}}
+  - expect: {text: {target: settings.privacy, contains: '3 remembered. Every app will ask again each time.'}}
   - act: {click: settings.privacy.clear-approvals}
   - wait: {until: present, target: settings.privacy.clear-approvals-dialog}
   - act: {click: settings.privacy.clear-approvals-dialog.confirm}
@@ -197,20 +170,13 @@ stories:
   backend:
   - store: {privacy.analytics: true}
   - engine_calls: reads
-- id: privacy.by-app.empty
+- id: privacy.what-each-app-can-reach.empty
   title: With no app, the list says so
-  covers: {settings.privacy.by-app: [empty]}
+  covers: {settings.privacy.what-each-app-can-reach: [empty]}
   given: {apps: []}
   steps:
   - open: settings/privacy
-  - expect: {text: {target: settings.privacy.by-app, contains: No apps}}
-- id: privacy.app.folders.empty
-  title: With no folder linked, the page says what the app cannot do
-  covers: {settings.privacy.app.folders: [empty]}
-  given: {engine: {permissions: null}}
-  steps:
-  - open: {route: settings/privacy/app, of: com.isonomic.chat}
-  - expect: {text: {target: settings.privacy.app.folders, contains: [No folders linked, The app can’t read any of your files.]}}
+  - expect: {text: {target: settings.privacy.what-each-app-can-reach, contains: No apps}}
 - id: privacy.clear-approvals-dialog.starts-on-cancel
   title: 'Privacy & permissions, settings.privacy.clear-approvals-dialog: opens with the focus on Cancel, as what it does cannot be undone'
   covers: {settings.privacy.clear-approvals-dialog: [open]}

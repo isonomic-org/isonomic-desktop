@@ -201,7 +201,7 @@ stories:
   steps:
   - act: {click: rail-settings}
   - wait: {until: present, target: settings.general}
-  - expect: {present: [{role: TreeItem, name: General}, {role: TreeItem, name: Appearance}, {role: TreeItem, name: Keyboard shortcuts}, {role: TreeItem, name: Notifications}, {role: TreeItem, name: Account}, {role: TreeItem, name: Devices & sync}, {role: TreeItem, name: Models}, {role: TreeItem, name: Compute}, {role: TreeItem, name: Connectors}, {role: TreeItem, name: Memory}, {role: TreeItem, name: Skills}, {role: TreeItem, name: Dictionary}, {role: TreeItem, name: Apps}, {role: TreeItem, name: Privacy & permissions}, {role: TreeItem, name: Capsule & storage}, {role: TreeItem, name: Backups}, {role: TreeItem, name: Engine}, {role: TreeItem, name: Advanced}, {role: TreeItem, name: About & updates}]}
+  - expect: {present: [{role: TreeItem, name: General}, {role: TreeItem, name: Appearance}, {role: TreeItem, name: Keyboard shortcuts}, {role: TreeItem, name: Notifications}, {role: TreeItem, name: Account}, {role: TreeItem, name: Devices & sync}, {role: TreeItem, name: Models}, {role: TreeItem, name: Compute}, {role: TreeItem, name: Connectors}, {role: TreeItem, name: Memory}, {role: TreeItem, name: Skills}, {role: TreeItem, name: Dictionary}, {role: TreeItem, name: Installed apps}, {role: TreeItem, name: Privacy & permissions}, {role: TreeItem, name: Capsule & storage}, {role: TreeItem, name: Backups}, {role: TreeItem, name: Engine}, {role: TreeItem, name: Advanced}, {role: TreeItem, name: About & updates}]}
   - expect: {text: {target: settings.general, contains: [General, Startup]}}
   backend:
   - engine_calls: reads

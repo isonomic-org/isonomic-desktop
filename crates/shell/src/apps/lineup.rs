@@ -42,6 +42,11 @@ pub const LINEUP: [Place; 6] = [
     place("com.isonomic.studio", "Studio", "image"),
 ];
 
+/// The place the window keeps for the app `id`, if it keeps one.
+pub fn place_of(id: &str) -> Option<&'static Place> {
+    LINEUP.iter().find(|place| place.id == id)
+}
+
 /// What stands at one place on the rail.
 pub enum Entry {
     /// The app itself.

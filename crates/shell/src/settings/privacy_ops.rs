@@ -12,17 +12,14 @@ use ui::{Context, PathPromptOptions};
 
 use super::data::Loaded;
 use super::data_privacy::WEB_KIT;
-use super::pages::privacy;
 use super::Settings;
-
-/// The sub-page of one app's permissions.
-pub const APP_PAGE: &str = "privacy/app";
 
 impl Settings {
     /// Read what every app holds.
     pub fn load_privacy(&mut self, cx: &mut Context<Self>) {
         self.privacy.asked = true;
-        let apps: Vec<String> = self.apps.iter().map(|app| app.id.clone()).collect();
+        let apps = self.app_list.read(cx).apps().iter();
+        let apps: Vec<String> = apps.map(|app| app.id.clone()).collect();
         for app in apps {
             self.read_held(app, cx);
         }
@@ -32,6 +29,10 @@ impl Settings {
     /// app is kept, so an answer that comes late never shows an older
     /// state.
     pub fn read_held(&mut self, app: String, cx: &mut Context<Self>) {
+        // A change can end after its app has gone.
+        if !self.app_list.read(cx).has(&app) {
+            return;
+        }
         let Some(engine) = self.engine.clone() else {
             return;
         };
@@ -58,22 +59,11 @@ impl Settings {
         .detach();
     }
 
-    /// Open the permissions of `app`, from any page.
-    pub fn open_app_permissions(&mut self, app: String, cx: &mut Context<Self>) {
-        if self.page(cx) != privacy::PAGE {
-            self.open(privacy::PAGE, cx);
-        }
-        self.privacy.open = Some(app.clone());
-        self.privacy.failed = None;
-        self.selection
-            .update(cx, |selection, cx| selection.open_sub_page(APP_PAGE, cx));
-        self.read_held(app, cx);
-    }
-
     /// "Link a folder": ask the person which folder in the system's
     /// picker, then link it to `app`.
     pub fn choose_folder(&mut self, app: String, cx: &mut Context<Self>) {
-        if !self.privacy.busy.insert("link".into()) {
+        let picking = (app.clone(), "link".to_string());
+        if !self.privacy.busy.insert(picking.clone()) {
             return;
         }
         self.privacy.failed = None;
@@ -87,16 +77,18 @@ impl Settings {
         cx.spawn(async move |view, cx| {
             let answer = asked.await;
             let _ = view.update(cx, |view, cx| {
-                view.privacy.busy.remove("link");
+                view.privacy.busy.remove(&picking);
                 match answer {
+                    // The app may have gone while the picker was open.
+                    Ok(Ok(Some(_))) if !view.app_list.read(cx).has(&app) => {}
                     Ok(Ok(Some(paths))) => {
                         if let Some(path) = paths.into_iter().next() {
                             view.link_folder(app, &path, cx);
                         }
                     }
                     Ok(Err(error)) => {
-                        view.privacy.failed =
-                            Some(format!("The folder picker couldn\u{2019}t open ({error})."));
+                        let why = format!("The folder picker couldn\u{2019}t open ({error}).");
+                        view.privacy.failed = Some((app, why));
                     }
                     // Cancelled, or the window went away.
                     Ok(Ok(None)) | Err(_) => {}
@@ -144,7 +136,8 @@ impl Settings {
         let Some(engine) = self.engine.clone() else {
             return;
         };
-        if !self.privacy.busy.insert(key.clone()) {
+        let waiting = (app.clone(), key);
+        if !self.privacy.busy.insert(waiting.clone()) {
             return;
         }
         self.privacy.failed = None;
@@ -153,9 +146,9 @@ impl Settings {
         cx.spawn(async move |view, cx| {
             let answer = granted.await;
             let _ = view.update(cx, |view, cx| {
-                view.privacy.busy.remove(&key);
+                view.privacy.busy.remove(&waiting);
                 if let Err(why) = answer {
-                    view.privacy.failed = Some(why);
+                    view.privacy.failed = Some((app.clone(), why));
                 }
                 // What the app holds now: any read still under way is older.
                 view.read_held(app, cx);
@@ -169,7 +162,8 @@ impl Settings {
         let Some(engine) = self.engine.clone() else {
             return;
         };
-        if !self.privacy.busy.insert(key.clone()) {
+        let waiting = (app.clone(), key);
+        if !self.privacy.busy.insert(waiting.clone()) {
             return;
         }
         self.privacy.failed = None;
@@ -178,9 +172,9 @@ impl Settings {
         cx.spawn(async move |view, cx| {
             let answer = revoked.await;
             let _ = view.update(cx, |view, cx| {
-                view.privacy.busy.remove(&key);
+                view.privacy.busy.remove(&waiting);
                 if let Err(why) = answer {
-                    view.privacy.failed = Some(why);
+                    view.privacy.failed = Some((app.clone(), why));
                 }
                 view.read_held(app, cx);
                 cx.notify();
@@ -201,7 +195,8 @@ impl Settings {
         self.privacy.clearing = true;
         self.privacy.clear_failed = None;
         cx.notify();
-        let apps: Vec<String> = self.apps.iter().map(|app| app.id.clone()).collect();
+        let apps = self.app_list.read(cx).apps().iter();
+        let apps: Vec<String> = apps.map(|app| app.id.clone()).collect();
         let listed: Vec<_> = apps
             .iter()
             .map(|app| (app.clone(), engine.app_permissions(app)))

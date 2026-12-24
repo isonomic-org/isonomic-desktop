@@ -18,7 +18,7 @@ use shell::menubar::LoginToggle;
 use shell::onboarding::{self, Chosen, Onboarding};
 use shell::settings::account_port::{AccountPort, Unavailable};
 use shell::settings::engine::SettingsEngine;
-use shell::settings::{model, nav, Settings};
+use shell::settings::{app_pages, model, nav, Settings};
 use shell::Shell;
 use ui::{
     px, size, AnyWindowHandle, AppContext as _, Bounds, Entity, Point, WindowBounds, WindowOptions,
@@ -263,7 +263,7 @@ impl World {
     }
 
     /// Go to `route`: `home`, `first-use/<step>`, or `settings/<page>` with a tab or a sub-page after it.
-    /// `of` names the connection or app a sub-page is about.
+    /// `of` names the connection a sub-page is about.
     pub fn go(&mut self, route: &str, of: Option<&str>) -> Result<(), String> {
         if let Some(real) = &mut self.real {
             return real.go(route);
@@ -277,6 +277,11 @@ impl World {
         }
         let page = parts.next().ok_or("a route names a page")?.to_string();
         let more = parts.next().map(str::to_string);
+        // An app's page has its app in its key.
+        let (page, more) = match (page.as_str(), more) {
+            ("app", Some(id)) => (app_pages::key(&id), None),
+            (_, more) => (page, more),
+        };
         self.opened()?;
         if let Some(Open {
             window,
@@ -323,9 +328,7 @@ impl World {
         view.update(&mut self.here()?, |view, cx| {
             match (page.as_str(), more.as_str(), of) {
                 ("connectors", "connection", Some(id)) => view.open_connection(id, cx),
-                ("privacy", "app", Some(id)) => view.open_app_permissions(id, cx),
-                ("apps", "app", Some(id)) => view.open_installed_app(id, cx),
-                (page, "app" | "connection", None) => {
+                (page, "connection", None) => {
                     return Err(format!("{page}/{more} needs `of`"));
                 }
                 (page, more, _) => {

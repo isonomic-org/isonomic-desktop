@@ -237,7 +237,7 @@ pub const SECTIONS: &[Section] = &[
             "security",
             &[
                 "Summary",
-                "By app",
+                "What each app can reach",
                 "Remembered approvals",
                 "Your account",
                 "Screen and sound",
@@ -253,7 +253,7 @@ pub const SECTIONS: &[Section] = &[
         pages: &[
             page(
                 "apps",
-                "Apps",
+                "Installed apps",
                 "apps",
                 &["Installed", "Updates", "Open files with", "Store"],
                 false,

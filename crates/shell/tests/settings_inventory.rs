@@ -24,7 +24,7 @@ use isonomic_proto::identity::KitStatus;
 use shell::logs::LogSource;
 use shell::settings::engine::SettingsEngine;
 use shell::settings::pages::connectors::DEVELOPER_TABS;
-use shell::settings::pages::slug;
+use shell::settings::pages::{app_page, slug};
 use shell::settings::{ids, nav, Settings};
 use tokio::sync::watch;
 use ui::test::{TestQueryExt as _, TestWindowExt as _};
@@ -80,7 +80,11 @@ fn listed(items: &[Item], id: &str) -> bool {
 fn the_inventory_lists_every_page_as_settings_has_it() {
     let inventory = inventory();
     let screens = inventory["screens"].as_hash().expect("screens");
-    assert_eq!(screens.len(), nav::pages().count(), "one screen per page");
+    // The apps' pages are one screen more.
+    assert_eq!(screens.len(), nav::pages().count() + 1, "one screen a page");
+    let app = inventory["screens"][app_page::PAGE]["id"].as_str();
+    let drawn = ids::page(&app_page::screen("com.example.notes"));
+    assert!(app.is_some_and(|app| matches(app, &drawn)), "{app:?}");
     for page in nav::pages() {
         let screen = &inventory["screens"][page.key];
         assert_eq!(
@@ -359,7 +363,7 @@ fn every_built_id_is_drawn_and_every_drawn_id_is_listed(cx: &mut TestAppContext)
             cx.run_until_parked();
             drawn.extend(drawn_now(cx, window));
         }
-        // The sub-pages of Privacy & permissions and of Apps; Capsule &
+        // An app's page and the sub-pages of Privacy & permissions; Capsule &
         // storage's and Dictionary's, and their dialogs.
         if lists != fake::Lists::Empty {
             drawn.extend(fake::sub_pages(cx, window, &view, drawn_now));

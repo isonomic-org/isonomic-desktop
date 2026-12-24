@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use app_driver::{App, Home};
 use serde_json::{json, Value};
+use shell::apps::LINEUP;
 use shell::settings::{nav, pages, APP as SETTINGS_APP, KEY};
 
 use crate::own_engine::OwnEngine;
@@ -214,10 +215,27 @@ impl Real {
         let parts: Vec<&str> = route.split('/').collect();
         let (page, tab) = match parts[..] {
             ["settings", page] => (page, None),
+            ["settings", "app", id] => return self.go_to_app_page(id),
             ["settings", page, tab] => (page, Some(tab)),
             _ => return Err(format!("no route {route:?}")),
         };
         let page = nav::find(page).ok_or(format!("Settings has no page {page:?}"))?;
+        self.go_to_page(page.title)?;
+        if let Some(wanted) = tab {
+            let tab = page.tabs.iter().find(|tab| pages::slug(tab) == wanted);
+            let tab = tab.ok_or(format!("{route}: only a page or a tab opens in the app"))?;
+            self.press_named("Tab", tab)?;
+        }
+        Ok(())
+    }
+
+    /// An app's page has the app's name in the sidebar.
+    fn go_to_app_page(&mut self, id: &str) -> Result<(), String> {
+        let place = LINEUP.iter().find(|place| place.id == id);
+        self.go_to_page(place.ok_or(format!("no app {id:?}"))?.name)
+    }
+
+    fn go_to_page(&mut self, title: &str) -> Result<(), String> {
         let tree = self.tree()?;
         let pages = json!({"role": "TreeItem"});
         if !tree.present(&Target::parse(&pages)?) {
@@ -227,15 +245,9 @@ impl Real {
             self.app()?.call(&ready)?;
         }
         // On a small screen the sidebar draws only the pages in view.
-        let item = Target::parse(&json!({"role": "TreeItem", "name": page.title}))?;
+        let item = Target::parse(&json!({"role": "TreeItem", "name": title}))?;
         self.seek(&item)?;
-        self.press_named("TreeItem", page.title)?;
-        if let Some(wanted) = tab {
-            let tab = page.tabs.iter().find(|tab| pages::slug(tab) == wanted);
-            let tab = tab.ok_or(format!("{route}: only a page or a tab opens in the app"))?;
-            self.press_named("Tab", tab)?;
-        }
-        Ok(())
+        self.press_named("TreeItem", title)
     }
 
     fn press_named(&mut self, role: &str, name: &str) -> Result<(), String> {

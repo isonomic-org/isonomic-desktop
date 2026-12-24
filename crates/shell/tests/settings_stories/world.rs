@@ -384,7 +384,7 @@ impl World {
     pub fn route(&mut self) -> Result<String, String> {
         let view = self.view()?;
         Ok(view.read_with(&self.here()?, |view, cx| {
-            let page = view.page(cx);
+            let page = view.page_key(cx);
             if let Some(sub) = view.selection().read(cx).sub_pages().last() {
                 return format!("settings/{sub}");
             }

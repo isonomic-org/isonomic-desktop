@@ -7,6 +7,8 @@
 
 use std::path::{Path, PathBuf};
 
+use shell::apps::LINEUP;
+
 /// What no Settings source may hold, and why.
 const BARRED: &[(&str, &str)] = &[
     ("rgb(", "a colour literal"),
@@ -55,6 +57,24 @@ fn settings_holds_no_look_of_its_own() {
             for (barred, why) in BARRED {
                 if code.contains(barred) {
                     wrong.push(format!("{}:{}: {why}", path.display(), n + 1));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn settings_knows_no_app_by_name() {
+    let mut wrong = Vec::new();
+    for (path, text) in settings_sources() {
+        // What a file's own tests say is made up.
+        let code = text.split("#[cfg(test)]").next().unwrap_or_default();
+        for (n, line) in code.lines().enumerate() {
+            let line = line.split("//").next().unwrap_or_default();
+            for place in LINEUP {
+                if line.contains(place.id) || line.contains(&format!("\"{}\"", place.name)) {
+                    wrong.push(format!("{}:{}: {}", path.display(), n + 1, place.name));
                 }
             }
         }

@@ -352,6 +352,7 @@ impl Shell {
         let manifest = registration.manifest();
         let (id, title) = (manifest.id.clone(), manifest.name.clone());
         let icon = manifest.icon.clone();
+        self.list_in_settings(manifest, cx);
         let app = apps::tab(registration, host, cx);
         // The rail redraws when the app asks for attention.
         cx.observe(&app, |_, _, cx| cx.notify()).detach();
