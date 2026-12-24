@@ -97,8 +97,8 @@ pub struct Shell {
     rail_scroll: ScrollHandle,
     /// The rail button last scrolled into view because it had focus.
     rail_followed: Option<usize>,
-    /// Hears when what had the focus is gone (`focus`).
-    focus_lost: Option<ui::Subscription>,
+    /// Keeps Tab going when what had the focus is gone (`focus`).
+    tab: focus::Slot,
     /// Shown in place of the tabs until it finishes.
     first_run: Option<Entity<FirstRun>>,
     /// A model an app asked for, shown in place of the tab on screen.
@@ -156,7 +156,7 @@ impl Shell {
             on_tab: None,
             rail_scroll: ScrollHandle::new(),
             rail_followed: None,
-            focus_lost: None,
+            tab: Default::default(),
             first_run: None,
             install: None,
             cap: None,
@@ -453,11 +453,6 @@ impl Shell {
         // Choosing a tab puts Settings away.
         if std::mem::take(&mut self.settings.shown) {
             self.settings_hidden(cx);
-            // What had the focus in Settings is gone with it. The app can
-            // still take the focus as it comes on.
-            if let Some(tab) = self.tabs.get(index) {
-                tab.focus.focus(window, cx);
-            }
             cx.notify();
         }
         self.bring(index, window, cx);

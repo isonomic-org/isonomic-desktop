@@ -203,16 +203,20 @@ fn the_keyboard_goes_on_when_the_page_with_the_focus_is_put_away(cx: &mut TestAp
     assert_eq!(route(cx), "settings/dictionary");
     press(cx, &h, "cmd-a backspace");
 
-    // A tab in the place of Settings: on from its button in the rail.
+    // An app in the place of Settings: on from its button in the rail, so
+    // back is Home's.
     in_settings(cx, &h);
     cx.update_window(h.window, |_, window, cx| {
         h.shell.update(cx, |shell, cx| {
             shell.open_app("com.isonomic.test-alpha", window, cx);
         });
-        window.render_frame(cx);
-        let shell = h.shell.read(cx);
-        let button = shell.rail_focus("com.isonomic.test-alpha").unwrap();
-        assert!(button.is_focused(window));
+    })
+    .unwrap();
+    assert_eq!(route(cx), "tab/com.isonomic.test-alpha");
+    press(cx, &h, "shift-tab");
+    cx.update_window(h.window, |_, window, cx| {
+        let home = h.shell.read(cx).rail_focus("home").unwrap();
+        assert!(home.is_focused(window));
     })
     .unwrap();
 }
