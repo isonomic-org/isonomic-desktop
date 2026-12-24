@@ -402,7 +402,12 @@ fn main() {
             }
         };
         match onboarding {
-            Some(backend) => drop(shell::onboarding::open(cx, backend, open_app)),
+            Some(backend) => {
+                shell::onboarding::open(cx, backend, open_app);
+                if let Some(first) = cx.windows().first() {
+                    automation::start(*first, cx);
+                }
+            }
             None => open_app(cx),
         }
     });

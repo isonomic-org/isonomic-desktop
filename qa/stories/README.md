@@ -29,17 +29,15 @@ cargo test -p shell --all-features --test settings_stories the_smoke_stories_hol
 - A page is reached as a person reaches it: the gear, the sidebar, the tab. What a step or a check names is scrolled to first, since the window is no taller than its screen.
 - A check only a stand-in or the headless renderer can answer (engine calls, painted colours, words no component reports, the text in a field) is passed over and listed as unchecked, and so is that a word is nowhere.
 
+First use has a test of its own there, from the first screen to Chat, staying local, and a second start:
+
+```
+ISONOMIC_APP=... cargo test -p shell --all-features --test first_use_in_the_app -- --ignored --nocapture
+```
+
 Typing into a field that a page keeps as it is typed, such as Display name, does not work over the port yet, so no story tagged `smoke` does it.
 
 `.github/workflows/app-stories.yml` runs them every night on GitHub's macOS and Linux machines; the run's summary has the table, and its artifact what a failed story left: a picture of the window, the port's log and the app's. `crates/app-driver` starts and works the app, and is not tied to Settings or to this app's window.
-
-## How long it takes, and whether it lasts
-
-```
-cargo test -p shell --all-features --test stress -- --ignored --nocapture
-```
-
-This starts and quits the same app again and again, turns pages, leaves it alone, then works it without a pause. Set `ISONOMIC_APP` as above; `ISONOMIC_STRESS_STARTS` (10) and `ISONOMIC_STRESS_MINUTES` (5) set how much. It writes `target/qa/perf.tsv`: `measure`, `size` (how many times, or for how many seconds), `value` in the unit the measure names, and `ratio` to the run `ISONOMIC_PERF_BEFORE` names. A measure a fifth worse than that run, or over a limit of its own, fails. `.github/workflows/app-stress.yml` runs it every Sunday, with the smoke stories on an Intel Mac and a start of the window on Windows.
 
 ## Layers
 
