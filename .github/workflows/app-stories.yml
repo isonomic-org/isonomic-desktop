@@ -3,7 +3,8 @@
 #
 # Stories in the running app: builds the check build with its engine, opens
 # its real window and plays the stories tagged `smoke` in it, over the
-# automation port (qa/stories/README.md).
+# automation port (qa/stories/README.md). Then it goes through first use, from
+# the first screen to Chat, quits and starts again.
 #
 # When it runs
 # - nightly at 04:00 UTC;
@@ -53,7 +54,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26, ubuntu-latest]
+        # Not 26.04 yet: the engine's database needs libxml2.so.2, which that
+        # one no longer has.
+        os: [macos-15, macos-26, ubuntu-24.04]
     defaults:
       run:
         shell: bash
@@ -104,6 +107,13 @@ jobs:
           if [ -n "$ISONOMIC_STORIES" ]; then export STORIES=$ISONOMIC_STORIES; fi
           run=(cargo test -p shell --all-features --test settings_stories the_smoke_stories_hold_in_the_app -- --ignored --nocapture)
           # Linux has no screen here: a virtual one, drawn in software.
+          if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run -a -s "-screen 0 1920x1200x24" "${run[@]}"); fi
+          "${run[@]}"
+      - name: First use, in the app
+        # Also when a story failed: this one says something else.
+        if: ${{ !cancelled() && env.ISONOMIC_APP != '' && inputs.stories == '' }}
+        run: |
+          run=(cargo test -p shell --all-features --test first_use_in_the_app -- --ignored --nocapture)
           if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run -a -s "-screen 0 1920x1200x24" "${run[@]}"); fi
           "${run[@]}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
