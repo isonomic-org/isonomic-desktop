@@ -8,6 +8,7 @@ members = [
     "crates/updates",
     "crates/device3d",
     "crates/more-apps",
+    "crates/find",
     "crates/app-driver",
     "bin/isonomic-desktop",
     "xtask",
@@ -30,6 +31,8 @@ updates = { path = "crates/updates" }
 device3d = { path = "crates/device3d" }
 # Apps a build adds from outside this repository. None here.
 more-apps = { path = "crates/more-apps" }
+# Matching and order for the search box.
+find = { path = "crates/find" }
 app-driver = { path = "crates/app-driver" }
 # The SDK is a sibling checkout (../isonomic-sdk). CI checks it out at the
 # commit in SDK_REF.
@@ -91,6 +94,11 @@ tempfile = "3"
 # The Settings inventory, read by its tests.
 yaml-rust2 = { version = "0.13", default-features = false }
 thiserror = "2"
+# Takes the accents off what the search box compares.
+unicode-normalization = "0.1"
+# Random input for the search box's matching: the version the lock already
+# builds.
+proptest = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "net", "time", "macros"] }
 
 # Isonomic UI's copy of GPUI's macros, which resolve GPUI paths through
