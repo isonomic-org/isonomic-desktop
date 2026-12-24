@@ -8,6 +8,7 @@
 extern crate ui as gpui;
 
 mod automation;
+mod commands;
 mod data_view;
 mod engine_notices;
 #[cfg(test)]
@@ -29,6 +30,7 @@ use isonomic_app::SettingsStore;
 use parts::{app_crates, first_party, notices, report_sender, AtLogin, CapsuleSettings};
 use setup::FirstRunSetup;
 use shell::apps::{lineup, AppHost, LINEUP};
+use shell::finder::SettingsSearch;
 use shell::menubar::LoginToggle;
 use shell::onboarding::backend::Backend;
 use shell::onboarding::engine::EngineBackend;
@@ -46,7 +48,14 @@ ui::actions!(
         NextTab,
         PreviousTab,
         CloseTab,
-        Find
+        Find,
+        KeyboardShortcuts,
+        GetModel,
+        UseLight,
+        UseDark,
+        MatchSystem,
+        ForgetRecent,
+        ForgetHabits
     ]
 );
 
@@ -146,7 +155,7 @@ fn main() {
         ui::init(cx);
         let client = link.client().clone();
 
-        parts::bind_keys(cx);
+        commands::bind_keys(cx);
         let quit_client = client.clone();
         let quit_guard = Arc::clone(&guard);
         let quit_settings = Arc::clone(&settings);
@@ -173,7 +182,7 @@ fn main() {
         });
         parts::keep_time(beat, Arc::clone(&guard), cx);
         cx.on_action(|_: &Hide, cx| cx.hide());
-        parts::set_menus(cx);
+        commands::set_menus(cx);
 
         // A new person meets the onboarding window first; the app's window
         // opens when they start. A self-check drives the app's window by
@@ -254,6 +263,7 @@ fn main() {
                         shell.mount_lineup(lineup(&LINEUP, first_party()), &host, cx);
                         shell.keep_tabs_in(Arc::new(SettingsTabs(Arc::clone(&settings))), cx);
                     }
+                    shell.keep_search_in(Arc::new(SettingsSearch(Arc::clone(&settings))));
                     if let Some(kept) = kept.clone() {
                         shell.watch_reports(kept, cx);
                         if let Some(reports) = shell.reports() {
@@ -339,7 +349,7 @@ fn main() {
                     let _ = live.wait_for(|live| live.connected).await;
                     let _ = cx.update_window(window, |_, window, cx| {
                         chat.update(cx, |shell, cx| {
-                            shell.open_link("isonomic://chat/home", window, cx);
+                            shell.open_link("isonomic://chat/new", window, cx);
                         })
                     });
                 })
@@ -355,8 +365,8 @@ fn main() {
                 })
                 .detach();
             });
-            parts::on_shell_keys(window, &shell, cx);
-            shell.update(cx, |shell, _| shell.offer_commands(parts::commands()));
+            commands::on_shell_keys(window, &shell, cx);
+            shell.update(cx, |shell, _| shell.offer_commands(commands::commands()));
             // What the engine said at start that the person should see.
             let notice_shell = shell.clone();
             let notice_client = client.clone();

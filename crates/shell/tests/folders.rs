@@ -77,6 +77,7 @@ impl App for FilesApp {
             capabilities: Capabilities {
                 agents: Some(AgentsAccess {
                     kits: vec![FILES_KIT.into()],
+                    ..Default::default()
                 }),
                 ..Default::default()
             },

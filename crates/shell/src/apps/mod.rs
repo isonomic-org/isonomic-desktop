@@ -21,9 +21,7 @@ mod links;
 
 use std::sync::Arc;
 
-use isonomic_app::{
-    AppContext, Attention, LoadedApp, Registration, SearchHit, SettingsStore, WindowRequests,
-};
+use isonomic_app::{AppContext, Attention, LoadedApp, Registration, SettingsStore, WindowRequests};
 use isonomic_client::{AppClient, Client};
 
 use crate::folders::{self, Folders};
@@ -196,18 +194,6 @@ impl AppTab {
         self.attention = Attention::None;
         cx.emit(Stopped);
         cx.notify();
-    }
-
-    /// Ask the app for search hits. An app that isn't built has none.
-    pub fn search(&mut self, q: &str, cx: &mut Context<Self>) -> Vec<SearchHit> {
-        let found = match &self.state {
-            AppState::Open(app) => reports::panic::contain(|| app.search(q, cx)),
-            _ => Ok(Vec::new()),
-        };
-        found.unwrap_or_else(|error| {
-            self.stopped(error, cx);
-            Vec::new()
-        })
     }
 
     /// Built, or being built: it counts against the cap.

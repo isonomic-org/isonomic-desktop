@@ -18,7 +18,8 @@ stories:
       no_cut_text: onboarding-sign-in
       contrast: onboarding-sign-in
   backend:
-  - call: {name: account.get, times: 1}
+  # Once as the window opens, to know which ways can be offered, and once here.
+  - call: {name: account.get, times: 2}
   - call: {name: setup.create_id, times: 0}
 - id: sign-in.keyboard
   title: Tab stays on the sign-in step

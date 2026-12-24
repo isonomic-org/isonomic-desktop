@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Devices & sync, version 1: this computer, and the computers in the
-//! account. The account's list of computers is not in the engine yet
-//! (`account.devices`), so until this computer is signed in through the
-//! account port the list is one row, this computer, built from its
-//! identity and hardware. Its key's fingerprint and where the key is kept
+//! account. Until this computer is signed in, and with an engine that does
+//! not list the account's computers yet (`account.devices`), the list is
+//! one row, this computer, built from its identity and hardware. Its key's fingerprint and where the key is kept
 //! are "Not available yet". Pairing, sync, the network and the history
 //! come later and are drawn as such.
 
@@ -14,7 +13,7 @@ use ui::component::setting::{SettingField, SettingItem};
 use ui::extra::common::Tone;
 use ui::{ParentElement as _, SharedString, Styled as _};
 
-use super::super::account_port::AccountComputer;
+use super::super::account_port::{AccountComputer, NOT_YET};
 use super::super::data::Loaded;
 use super::super::dialogs::account::Which;
 use super::super::{ids, states};
@@ -28,6 +27,9 @@ pub const FIRST: &str = "name";
 
 /// Said under the list's one row while the account's list is not there.
 pub const ONE_ROW: &str = "Other computers show here once you sign in on them.";
+
+/// Said there when the engine can't list a signed-in account's computers.
+pub const NOT_LISTED: &str = "Other computers in this account can\u{2019}t be shown yet.";
 
 /// The rows of the section `title`, or `None` when it is not this page's.
 pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
@@ -152,10 +154,21 @@ fn computers(inputs: &PageInputs) -> Vec<SettingItem> {
         .into_iter()
         .map(|computer| computer_row(computer, only, inputs))
         .collect();
-    if inputs.account.signed_in().is_none() {
+    let note = match (inputs.account.signed_in(), &inputs.account.computers) {
+        (None, _) => Some(ONE_ROW.to_owned()),
+        (Some(_), Loaded::Failed(why)) if why == NOT_YET => Some(NOT_LISTED.to_owned()),
+        (Some(_), Loaded::Failed(why)) => Some(format!(
+            "Other computers in this account could not be shown: {why}"
+        )),
+        _ => None,
+    };
+    if let Some(note) = note {
         rows.push(
-            SettingItem::render(|_, _, _| {
-                states::findable(ids::control(PAGE, "computers"), ui::div().child(ONE_ROW))
+            SettingItem::render(move |_, _, _| {
+                states::findable(
+                    ids::control(PAGE, "computers"),
+                    ui::div().child(note.clone()),
+                )
             })
             .keywords(["Computers in this account", "Devices & sync"]),
         );

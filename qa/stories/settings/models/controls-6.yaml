@@ -50,6 +50,50 @@ stories:
   - key: escape
   - wait: {until: absent, target: settings.models.remove-provider-dialog}
   - expect: {focused: settings.models.providers.lab.remove}
+- id: models.only-this-device.switch
+  title: 'Models, settings.models.only-this-device: shows what the engine keeps, and turns it off and on again'
+  covers: {settings.models.only-this-device: ["on", "off"]}
+  given: {engine: {remote: false}}
+  steps:
+  - open: settings/models
+  - expect: {'on': settings.models.only-this-device}
+  - act: {click: settings.models.only-this-device}
+  - wait: {until: idle}
+  - expect: {'off': settings.models.only-this-device}
+  - act: {click: settings.models.only-this-device}
+  - wait: {until: idle}
+  - expect: {'on': settings.models.only-this-device}
+  backend:
+  - call: {name: models.remote, times: 1, with: {'on': true}}
+  - call: {name: models.remote, times: 1, with: {'on': false}}
+- id: models.only-this-device.refused
+  title: 'Models, settings.models.only-this-device: a change the engine refuses is said, and it shows as it still is'
+  covers: {settings.models.only-this-device: ["on"]}
+  given: {engine: {remote: false}}
+  steps:
+  - open: settings/models
+  - fake: {fail: models.remote, with: The disk is full.}
+  - act: {click: settings.models.only-this-device}
+  - wait: {until: idle}
+  - expect: {'on': settings.models.only-this-device}
+  - expect: {text: {target: settings.models, contains: The disk is full.}}
+- id: models.only-this-device@unread
+  title: 'Models: settings.models.only-this-device in state "unread"'
+  covers: {settings.models.only-this-device: [unread]}
+  given: {engine: {remote: false}}
+  steps:
+  - fake: {fail: models.remote_state, with: The disk is full.}
+  - open: settings/models
+  - expect: {text: {target: settings.models.only-this-device, contains: be read}}
+  - expect: {text: {target: settings.models, contains: The disk is full.}}
+- id: models.only-this-device.older-engine
+  title: 'Models, settings.models.only-this-device: an engine that does not know the question needs an update'
+  covers: {settings.models.only-this-device: [not-available]}
+  given: {engine: {remote: false}}
+  steps:
+  - fake: {fail: models.remote_state, with: "This copy of Isonomic\u2019s engine is older than its window. Update Isonomic and try again."}
+  - open: settings/models
+  - expect: {disabled: settings.models.only-this-device, text: {target: settings.models.only-this-device, contains: Not available yet}}
 - id: models.installed.default-for-why.focus
   title: 'Models: Tab reaches "Set as default", which is off, and shows why'
   covers: {'settings.models.installed.{model}.default-for-why': [focus]}

@@ -7,7 +7,7 @@ stories:
 - id: home.sizes
   title: Home fits, says all it says in full, and lays nothing over anything
   sizes: all
-  covers: {home: [healthy], rail: [known], services: [listed], home-search: [empty]}
+  covers: {home: [healthy], rail: [known], services: [listed], home-search: [rest]}
   steps:
   - open: home
   - expect:

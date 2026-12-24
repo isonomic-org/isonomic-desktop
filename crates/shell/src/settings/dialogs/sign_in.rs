@@ -24,7 +24,7 @@ use ui::{
     ParentElement as _, SharedString, Styled as _, TestSupportExt as _, WeakEntity, Window,
 };
 
-use super::super::account_port::{EmailSignedIn, SignInWith, WalletStatus, NO_SIGN_IN};
+use super::super::account_port::{leaving, EmailSignedIn, SignInWith, WalletStatus, NO_SIGN_IN};
 use super::super::data::Loaded;
 use super::super::data_account::{well_formed, AccountData, ONE_AT_A_TIME};
 use super::super::{ids, only_here, Settings};
@@ -193,7 +193,8 @@ fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mu
             EmailSignedIn::NewAccount => {
                 "You\u{2019}re signed in. Your account is not on the chain yet."
             }
-            EmailSignedIn::Joined => "You\u{2019}re signed in. Your other computers were told.",
+            EmailSignedIn::SignedIn => "You\u{2019}re signed in.",
+            EmailSignedIn::Joined => "You\u{2019}re signed in. This computer is in your account.",
         };
         return (
             title,
@@ -279,13 +280,16 @@ fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mu
         body = body.child(line(ids::part(&id, "code-error"), why.clone()));
     }
     let footer = DialogFooter::new()
-        .child(closing_button(view, &id))
-        .child(action(
-            &id,
-            "different",
-            "Use a different email",
-            on(view, |v, cx| v.email_back(cx)),
-        ));
+        .child(closing_button(view, &id).disabled(flow.checking))
+        .child(
+            action(
+                &id,
+                "different",
+                "Use a different email",
+                on(view, |v, cx| v.email_back(cx)),
+            )
+            .disabled(flow.checking),
+        );
     (title, body.into_any_element(), footer)
 }
 
@@ -353,13 +357,7 @@ fn wallet(view: &WeakEntity<Settings>, data: &AccountData) -> Shown {
         ),
         WalletStatus::Declined => ("declined", "You declined in your wallet.".into(), again()),
         WalletStatus::NoAnswer => ("no-answer", "No answer from the wallet.".into(), again()),
-        WalletStatus::Refused => (
-            "refused",
-            "Your wallet was proved, but could not become your account. Sign in with email, \
-             then link this wallet."
-                .into(),
-            closing(view, &id),
-        ),
+        WalletStatus::Refused(why) => ("refused", why.clone(), closing(view, &id)),
         WalletStatus::Done(address) => (
             "done",
             format!("You\u{2019}re signed in. Your account is {address}."),
@@ -398,7 +396,7 @@ fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: 
     let mut body = v_flex()
         .gap_3()
         .w_full()
-        .child("This computer leaves your account. Your other computers stay signed in.")
+        .child(leaving(data.signed_in().and_then(|a| a.computers)))
         .child(choice("keep-data", "Keep my data on this computer", false))
         .child(choice(
             "delete-data",

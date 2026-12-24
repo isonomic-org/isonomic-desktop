@@ -202,6 +202,14 @@ impl Onboarding {
 
     /// Onboarding over `backend`.
     pub fn over(backend: Arc<dyn Backend>, cx: &mut Context<Self>) -> Self {
+        // Which ways to sign in can be offered is asked now, so that it is
+        // known when their screen comes.
+        let accounts = backend.accounts().get();
+        cx.spawn(async move |view, cx| {
+            let _ = accounts.await;
+            let _ = view.update(cx, |_, cx| cx.notify());
+        })
+        .detach();
         // Read the model while the mark plays.
         cx.spawn(async move |view, cx| {
             // The Mac's name is asked of a program, so never on this thread.

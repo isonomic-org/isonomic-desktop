@@ -6,8 +6,8 @@
 //! recovery kit, saved and restored over the engine's identity calls. An
 //! account is local only, or an account on the chain reached through a
 //! wallet or a managed email sign-in; signing in goes through the account
-//! port, which every real build answers "not available yet", so the
-//! sign-in buttons are drawn disabled with a note. Signed in, the
+//! port, and with an engine that has no account calls the sign-in buttons
+//! are drawn disabled with a note. Signed in, the
 //! account's own rows replace the sign-in card (`account_signed_in`).
 //!
 //! The kit's status row says whether the current kit was saved and when
@@ -31,7 +31,7 @@ use ui::component::{Disableable as _, Sizable as _};
 use ui::extra::common::Tone;
 use ui::{App, Context, IntoElement as _, ParentElement as _, SharedString, Styled as _, Window};
 
-use super::super::account_port::{NO_SIGN_IN, NO_WALLET};
+use super::super::account_port::{NO_SIGN_IN, NO_WALLET, TEST_ACCOUNTS};
 use super::super::account_sign_in::{DISPLAY_NAME, PICTURE};
 use super::super::data::Loaded;
 use super::super::dialogs::account::{self, Which};
@@ -247,6 +247,9 @@ fn sign_in(inputs: &PageInputs) -> SettingItem {
                 "An account adds the same identity on your other computers, \
                  and a way back in if this one is lost.",
             ));
+        if usable {
+            card = card.child(ui::div().child(TEST_ACCOUNTS));
+        }
         if let Some(note) = note {
             card = card.child(states::findable(
                 ids::control(PAGE, "sign-in.note"),

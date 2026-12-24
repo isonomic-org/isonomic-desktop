@@ -81,7 +81,8 @@ screens:
     controls:
       - {id: rail, kind: value, status: built, states: [known]}
       - {id: services, kind: list, status: built, states: [listed, many]}
-      - {id: home-search, kind: field, status: built, states: [empty, filled, worst-text]}
+      - {id: home-search, kind: value, status: built, states: [rest]}
+      - {id: home-search-button, kind: pressable, status: built, states: [pressed]}
       - {id: logs-back, kind: pressable, status: built, states: [rest, pressed, after-trouble]}
       - {id: logs-models, kind: pressable, status: built, states: [pressed]}
       - {id: rail-home, kind: value, status: built, states: [named]}
@@ -96,11 +97,10 @@ screens:
       - {id: aggregate-degraded, kind: value, status: built, states: [known]}
       - {id: engine-connecting, kind: value, status: built, states: [known]}
       - {id: aggregate-healthy, kind: value, status: built, states: [again, flapping]}
-  search: # the search on Home
+  search: # the search box, over whatever is on show
     controls:
-      - {id: search-none, kind: value, status: built, states: [known]}
-      - {id: search-hits, kind: list, status: built, states: [one]}
-      - {id: search-hit-0, kind: pressable, status: built, states: [pressed]}
+      - {id: finder, kind: dialog, status: built, states: [open, chosen, worst-text]}
+      - {id: finder-nothing, kind: value, status: built, states: [known]}
       - {id: rail-com.isonomic.hello, kind: pressable, status: built, states: [pressed]}
   updates: # the update button and its notice
     controls:

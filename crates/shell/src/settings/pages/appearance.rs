@@ -57,6 +57,11 @@ fn choose(model: &Entity<SettingsModel>, field: &'static str, value: Value, cx: 
     apply(model, cx);
 }
 
+/// Use `mode` from now on, as the switcher on the page does.
+pub fn use_mode(model: &Entity<SettingsModel>, mode: Mode, cx: &mut App) {
+    choose(model, MODE, mode.key().into(), cx);
+}
+
 /// The rows of the section `title`, or `None` when it is not Appearance's.
 pub fn items(title: &str, model: &Entity<SettingsModel>) -> Option<Vec<SettingItem>> {
     let items = match title {

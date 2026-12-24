@@ -115,7 +115,7 @@ impl Session {
         let launched = Instant::now();
         // SAFETY: getuid has no preconditions.
         let uid = unsafe { libc::getuid() };
-        let socket = isonomic_proto::locate::engine_socket(capsule, uid);
+        let socket = isonomic_proto::locate::window_socket(capsule, uid);
         let mut options = Options::new("cargo xtask report");
         options.reconnect_min = Duration::from_millis(50);
         options.reconnect_max = Duration::from_millis(250);
@@ -377,7 +377,7 @@ async fn stop(session: &mut Session, capsule: &Path, outcome: &Outcome) -> Check
         problems.push(format!("pid files left behind for {records:?}"));
     }
     if session.socket.exists() {
-        problems.push("engine socket left behind".into());
+        problems.push("window socket left behind".into());
     }
     let engine_log = engine_lines(&session.log, capsule, 400);
     let requested = engine_log
