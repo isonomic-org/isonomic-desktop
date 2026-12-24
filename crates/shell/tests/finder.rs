@@ -511,6 +511,21 @@ fn what_was_opened_last_comes_first_and_survives_a_restart(cx: &mut TestAppConte
 }
 
 #[ui::test]
+fn the_tab_behind_settings_counts_as_opened_again(cx: &mut TestAppContext) {
+    let h = open(cx, true);
+    for id in [
+        "com.isonomic.docs",
+        "settings",
+        "com.isonomic.docs",
+        "com.isonomic.voice",
+    ] {
+        h.click(cx, &format!("rail-{id}"));
+    }
+    h.find(cx);
+    assert_eq!(h.under(cx, "Recent"), ["Docs", "General"]);
+}
+
+#[ui::test]
 fn what_is_not_there_any_more_is_not_shown(cx: &mut TestAppContext) {
     let kept = Arc::new(Kept::default());
     kept.save(&serde_json::json!({

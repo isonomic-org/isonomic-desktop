@@ -54,7 +54,6 @@ impl Shell {
             Target::Tab(id) => {
                 if let Some(index) = self.tabs.iter().position(|tab| tab.id == id) {
                     self.select(index, window, cx);
-                    self.note_opened(chosen.key, cx);
                     self.tabs[index].focus.focus(window, cx);
                 }
             }

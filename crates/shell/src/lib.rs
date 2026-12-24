@@ -454,6 +454,10 @@ impl Shell {
             cx.notify();
         }
         self.bring(index, window, cx);
+        // Also when it was the one behind Settings.
+        if let Some(tab) = self.tabs.get(index) {
+            self.note_opened(finder::app_key(&tab.id), cx);
+        }
     }
 
     /// Make the tab at `index` the selected one, opening it if it is not.
@@ -467,7 +471,6 @@ impl Shell {
             return;
         }
         self.selected = index;
-        self.note_opened(finder::app_key(&self.tabs[index].id), cx);
         if let Some(tell) = &self.on_tab {
             tell(&self.tabs[index].id);
         }

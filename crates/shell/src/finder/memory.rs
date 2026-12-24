@@ -118,8 +118,12 @@ impl Memory {
             let key = ItemKey::new(one.get(0)?.as_str()?, one.get(1)?.as_str()?);
             Some((key, one.get(2)?.as_i64()?))
         };
-        self.recent = recent.into_iter().flatten().filter_map(read).collect();
-        self.recent.truncate(MOST);
+        self.recent.clear();
+        for (key, at) in recent.into_iter().flatten().filter_map(read) {
+            if self.recent.len() < MOST && self.recent.iter().all(|(other, _)| *other != key) {
+                self.recent.push((key, at));
+            }
+        }
     }
 }
 
@@ -216,7 +220,7 @@ mod tests {
         let mut memory = Memory::default();
         memory.read(&json!({
             "version": 1,
-            "recent": [["app", "docs", 5], ["app"], 7, ["app", "chat", "now"]],
+            "recent": [["app", "docs", 5], ["app"], 7, ["app", "chat", "now"], ["app", "docs", 3]],
         }));
         assert_eq!(memory.recent(), [ItemKey::new("app", "docs")]);
         memory.read(&json!({ "version": 2, "recent": [] }));
