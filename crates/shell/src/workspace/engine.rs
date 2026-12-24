@@ -11,7 +11,9 @@ use futures::stream::BoxStream;
 use futures::StreamExt as _;
 use isonomic_client::{Client, ClientError};
 use isonomic_proto::connections::{AddConnection, Connection};
-use isonomic_proto::models::{CatalogueEntry, DownloadProgress, ModelDetail, ModelState};
+use isonomic_proto::models::{
+    CatalogueEntry, DownloadProgress, MemoryRefusal, ModelDetail, ModelState,
+};
 use isonomic_proto::ErrorCode;
 
 use super::{has_memory, Answer, Catalog, Memory, Model, Workspace};
@@ -93,6 +95,18 @@ fn row(entry: CatalogueEntry) -> Model {
     }
 }
 
+/// What the engine's refusal says of this computer's memory. One that is
+/// short only by what its system keeps back has enough.
+fn floor(refusal: &MemoryRefusal) -> Memory {
+    if has_memory(refusal.available_bytes, refusal.required_bytes) {
+        return Memory::Enough;
+    }
+    Memory::Short {
+        has: refusal.available_bytes,
+        needs: refusal.required_bytes,
+    }
+}
+
 impl Workspace for EngineWorkspace {
     fn catalogue(&self) -> Answer<Catalog> {
         let client = self.client.clone();
@@ -103,15 +117,7 @@ impl Workspace for EngineWorkspace {
             // recommendation says so, with the memory.
             let memory = match models.recommended(None).await {
                 Err(ClientError::Engine(wire)) if wire.code == ErrorCode::InsufficientMemory => {
-                    wire.memory
-                        .as_ref()
-                        .filter(|refusal| {
-                            !has_memory(refusal.available_bytes, refusal.required_bytes)
-                        })
-                        .map_or(Memory::Enough, |refusal| Memory::Short {
-                            has: refusal.available_bytes,
-                            needs: refusal.required_bytes,
-                        })
+                    wire.memory.as_ref().map_or(Memory::Enough, floor)
                 }
                 _ => Memory::Enough,
             };
@@ -195,5 +201,22 @@ mod tests {
     fn a_name_loses_its_quantisation_tag() {
         assert_eq!(conversation_name("Chat Small (Q4_K_M)"), "Chat Small");
         assert_eq!(conversation_name("Chat Small"), "Chat Small");
+    }
+
+    #[test]
+    fn a_little_under_the_engines_floor_is_enough() {
+        let refused = |available_bytes| MemoryRefusal {
+            required_bytes: 16 << 30,
+            available_bytes,
+            reason: String::new(),
+        };
+        assert_eq!(floor(&refused((16 << 30) - (400 << 20))), Memory::Enough);
+        assert_eq!(
+            floor(&refused(8 << 30)),
+            Memory::Short {
+                has: 8 << 30,
+                needs: 16 << 30
+            }
+        );
     }
 }
