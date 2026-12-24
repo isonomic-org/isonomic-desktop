@@ -244,7 +244,7 @@ impl Render for Finder {
             groups.push(group);
         }
         let mut list = Command::new(&self.list)
-            .placeholder("Search apps, settings and commands")
+            .placeholder(super::PLACEHOLDER)
             // The rows are chosen and put in order here.
             .filterable(false)
             .bordered(false)

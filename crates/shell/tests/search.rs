@@ -1,31 +1,29 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Home's search in a headless window: typed into the field, answered by
-//! the loaded apps, and a hit opened in its app. The SDK's smallest app
-//! crate answers, against the in-memory engine.
+//! The ways into the search box by pointer, in a headless window: the
+//! button at the end of the strip of tabs, on every screen, and the one on
+//! Home that looks like a field.
 
 extern crate ui as gpui;
 
 use std::sync::Arc;
 
 use futures::future::BoxFuture;
-use hello_app::{Hello, Phase};
-use isonomic_app::testing::wait_until;
-use isonomic_app::{register, MemorySettings};
+use isonomic_app::MemorySettings;
 use isonomic_client::Live;
 use isonomic_testkit::TestEngine;
-use shell::apps::{AppHost, AppState};
+use shell::apps::{lineup, AppHost, LINEUP};
+use shell::finder::DIALOG;
 use shell::logs::LogSource;
+use shell::state::ReportState as _;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::test::TestWindowExt as _;
 use ui::{
-    px, size, AnyWindowHandle, AppContext as _, Bounds, ElementId, Entity, Point, TestAppContext,
+    px, size, AnyWindowHandle, AppContext as _, Bounds, Entity, Point, TestAppContext,
     WindowBounds, WindowOptions,
 };
-
-const HELLO: &str = "com.isonomic.hello";
 
 struct NoLogs;
 
@@ -70,7 +68,8 @@ fn open(
         ui::open_window(options, cx, |_, cx| {
             cx.new(|cx| {
                 let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
-                shell.mount(register::<Hello>(), host, cx);
+                shell.mount_lineup(lineup(&LINEUP, Vec::new()), &host, cx);
+                shell.offer_settings(Arc::new(MemorySettings::default()), cx);
                 shell
             })
         })
@@ -79,81 +78,51 @@ fn open(
     (runtime, engine, window, shell)
 }
 
-fn shown(cx: &mut TestAppContext, window: AnyWindowHandle, id: impl Into<ElementId>) -> bool {
-    let id = id.into();
-    cx.update_window(window, |_, window, cx| {
-        window.render_frame(cx);
-        window.try_find(id).map(|e| e.visible()).unwrap_or(false)
-    })
-    .unwrap()
-}
-
-fn click(cx: &mut TestAppContext, window: AnyWindowHandle, id: impl Into<ElementId>) {
-    let id = id.into();
+fn click(cx: &mut TestAppContext, window: AnyWindowHandle, id: &'static str) {
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
         window.click(id, cx);
+        window.render_frame(cx);
     })
     .unwrap();
     cx.run_until_parked();
 }
 
-fn hit(i: u64) -> ElementId {
-    ElementId::NamedInteger("search-hit".into(), i)
+/// The dialog on show, by its name.
+fn dialog(
+    cx: &mut TestAppContext,
+    window: AnyWindowHandle,
+    shell: &Entity<Shell>,
+) -> Option<String> {
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        Shell::report_state(shell, window, cx).dialog
+    })
+    .unwrap()
 }
 
 #[ui::test]
-fn home_search_finds_in_loaded_apps_and_opens_the_hit(cx: &mut TestAppContext) {
+fn the_strips_button_opens_the_box_on_every_screen(cx: &mut TestAppContext) {
     let (_runtime, _engine, window, shell) = open(cx);
-    let search = shell
-        .read_with(cx, |s, cx| s.home().read(cx).search().cloned())
-        .expect("Home has a search field");
+    for screen in ["rail-home", "rail-com.isonomic.docs", "rail-settings"] {
+        click(cx, window, screen);
+        click(cx, window, "strip-search");
+        assert_eq!(dialog(cx, window, &shell).as_deref(), Some(DIALOG));
+        cx.simulate_keystrokes(window, "escape");
+        cx.run_until_parked();
+        assert_eq!(dialog(cx, window, &shell), None);
+    }
+}
 
-    // Typed before any app is loaded: nothing answers.
-    assert!(shown(cx, window, "home-search"));
+#[ui::test]
+fn homes_field_opens_the_box_with_the_cursor_in_it(cx: &mut TestAppContext) {
+    let (_runtime, _engine, window, shell) = open(cx);
     click(cx, window, "home-search");
-    cx.simulate_input(window, "chat");
+    cx.simulate_keystrokes(window, "s t u d i o enter");
     cx.run_until_parked();
-    assert_eq!(search.read_with(cx, |s, _| s.asked().to_string()), "chat");
-    assert!(shown(cx, window, "search-none"));
-
-    // Hello loaded meanwhile: back on Home, the same words find its hit
-    // without anything typed again.
-    click(cx, window, "rail-com.isonomic.hello");
-    let tab = shell.read_with(cx, |s, _| s.app(HELLO).cloned()).unwrap();
-    wait_until(cx, &tab, |tab| matches!(tab.state(), AppState::Open(_)));
-    let hello = tab.read_with(cx, |tab, _| match tab.state() {
-        AppState::Open(app) => app.view().downcast::<Hello>().ok(),
-        _ => None,
-    });
-    let hello = hello.expect("the tab draws Hello's root view");
-    wait_until(cx, &hello, |hello| *hello.phase() == Phase::Done);
-    click(cx, window, "rail-home");
+    assert_eq!(dialog(cx, window, &shell), None);
     assert_eq!(
-        shell.read_with(cx, |s, _| s.selected_tab().to_string()),
-        "home"
+        shell.read_with(cx, |shell, _| shell.selected_tab().to_owned()),
+        "com.isonomic.studio"
     );
-    assert!(shown(cx, window, hit(0)), "the hit is listed");
-    assert!(!shown(cx, window, hit(1)), "only one model matches");
-    assert!(!shown(cx, window, "search-none"));
-
-    // Picking it opens the hit in its app.
-    click(cx, window, hit(0));
-    assert_eq!(
-        shell.read_with(cx, |s, _| s.selected_tab().to_string()),
-        HELLO
-    );
-    assert_eq!(
-        hello.read_with(cx, |h, _| h.opened().to_vec()),
-        ["isonomic://hello/models/chat-small"]
-    );
-
-    // Back on Home, the field emptied by hand lists nothing.
-    click(cx, window, "rail-home");
-    assert!(shown(cx, window, hit(0)));
-    click(cx, window, "home-search");
-    cx.simulate_keystrokes(window, "backspace backspace backspace backspace");
-    cx.run_until_parked();
-    assert_eq!(search.read_with(cx, |s, _| s.asked().to_string()), "");
-    assert!(!shown(cx, window, hit(0)) && !shown(cx, window, "search-none"));
 }
