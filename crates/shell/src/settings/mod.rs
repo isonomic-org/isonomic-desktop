@@ -71,6 +71,7 @@ use pages::{EngineOps, LoginRow, PageInputs};
 use storage_ops::StorageData;
 
 pub use model::{APP, KEY};
+pub use models_ops::DownloadEnded;
 
 /// The heading over the apps' pages.
 pub const APPS: &str = "Apps";

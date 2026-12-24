@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Notifications: what the window may tell the person about, per app, and
-//! how. Every switch is the window's own and is saved now; the window does
-//! not raise notices yet, and the page says so. Whether the system lets
-//! the window notify is not asked yet either, so its banner is not drawn.
+//! how. Every switch is the window's own; `notices` obeys them. What no
+//! notice is sent for yet, and the sound and the badge, are saved and said
+//! on the page. Whether the system lets the window notify is not read, so
+//! its banner is not drawn.
 
 use serde_json::Value;
 use ui::component::alert::Alert;
@@ -32,8 +33,9 @@ pub fn app_field(id: &str) -> String {
     format!("notify.app.{id}")
 }
 
-/// Said at the top of the page until the window raises notices.
-pub const NOT_SENT_YET: &str = "Isonomic does not send notifications yet. Your choices are saved.";
+/// Said at the top of the page while some of its switches wait.
+pub const NOT_SENT_YET: &str = "Isonomic notifies you while you are in another app. Backups, \
+account changes, the sound and the badge come later. Your choices are saved.";
 
 /// The control first on the page, for tests.
 pub const FIRST: &str = "not-sent-yet";
