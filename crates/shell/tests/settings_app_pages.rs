@@ -273,6 +273,11 @@ fn what_a_gone_app_held_is_forgotten(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     assert_eq!(count(cx), 0);
+    // And a change that ends then.
+    h.view
+        .update(cx, |view, cx| view.set_web(CHAT.into(), true, cx));
+    cx.run_until_parked();
+    assert_eq!(count(cx), 0);
 }
 
 #[ui::test]

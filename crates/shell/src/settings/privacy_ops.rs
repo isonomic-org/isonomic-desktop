@@ -29,6 +29,10 @@ impl Settings {
     /// app is kept, so an answer that comes late never shows an older
     /// state.
     pub fn read_held(&mut self, app: String, cx: &mut Context<Self>) {
+        // A change can end after its app has gone.
+        if !self.app_list.read(cx).has(&app) {
+            return;
+        }
         let Some(engine) = self.engine.clone() else {
             return;
         };
