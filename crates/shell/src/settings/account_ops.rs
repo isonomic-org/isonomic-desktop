@@ -445,7 +445,7 @@ impl Settings {
 }
 
 /// Where a saved file is offered first.
-pub(crate) fn documents() -> PathBuf {
+fn documents() -> PathBuf {
     std::env::var_os("HOME")
         .map(|home| PathBuf::from(home).join("Documents"))
         .unwrap_or_default()

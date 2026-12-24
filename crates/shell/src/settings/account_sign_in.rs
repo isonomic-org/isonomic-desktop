@@ -463,10 +463,8 @@ impl Settings {
         self.account.busy = Some("export");
         self.account.failed = None;
         cx.notify();
-        let asked = cx.prompt_for_new_path(
-            &super::account_ops::documents(),
-            Some("Isonomic Account.json"),
-        );
+        let folder = super::files_ops::save_folder(&self.model, cx);
+        let asked = cx.prompt_for_new_path(&folder, Some("Isonomic Account.json"));
         cx.spawn(async move |view, cx| {
             let path = match asked.await {
                 Ok(Ok(Some(path))) => Some(path),
