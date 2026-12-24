@@ -84,6 +84,14 @@ def setup_end():
     S.a = P(H + '/port.sock', 60); S.a.wait('Button:Send', 60); picture('chat')
 # --- Settings
 PAGES = ['General', 'Appearance', 'Keyboard shortcuts', 'Notifications', 'Account', 'Devices & sync', 'Models', 'Compute', 'Connectors', 'Memory', 'Skills', 'Dictionary', 'Privacy & permissions', 'Installed apps', 'Capsule & storage', 'Backups', 'Engine', 'Advanced', 'About & updates', 'Chat']
+def find(k):
+    # Rows below the window's edge are not in the tree until scrolled to.
+    a = S.a
+    for _ in range(25):
+        if a.match(k): return a.wait(k)
+        w, h = a.size(); t = [n for n in a.nodes() if n['state'].get('visible') and n['bounds']['x'] > 300 and n['bounds']['w'] > 5 and 130 < n['bounds']['y'] < h - 40]
+        a.call(call='act', action='scroll', target={'path': t[len(t) // 2]['path']}, delta=[0, -200]); a.idle()
+    return a.wait(k, 2)
 def pages():
     for x in PAGES: go(S.a, x)
     return len(PAGES)
@@ -96,7 +104,7 @@ def toggles():
     for pg, names in (('General', ['Confirm before quitting', 'Show Isonomic in the menu bar', 'Keep Isonomic running when the window is closed']), ('Notifications', ['Downloads finished or failed', 'Chat', 'Play a sound']), ('Appearance', ['Reduce motion']), ('Privacy & permissions', [])):
         go(a, pg)
         for n in names:
-            k = 'Switch:' + n; b = a.wait(k)['state'].get('checked')
+            k = 'Switch:' + n; b = find(k)['state'].get('checked')
             for want in (not b, b):
                 a.click(k); time.sleep(.5)
                 if bool(a.wait(k)['state'].get('checked')) != bool(want): raise RuntimeError('%s did not turn' % n)
@@ -136,7 +144,7 @@ def again():
     start(); S.a.wait('Button:Settings', 60); assert not S.a.match('onboarding'), 'setup came again'
 def held():
     k = kept(); assert k.get('appearance.mode') == 'dark', k; assert k.get('dictionary.words'), k; assert S.a.call(call='window')['theme'] == 'dark'; go(S.a, 'Dictionary'); S.a.wait('settings.dictionary.word-0', 10)
-def reset(): a = S.a; go(a, 'Advanced'); a.click('settings.advanced.reset'); time.sleep(.6); a.click('settings.advanced.reset-dialog.confirm'); time.sleep(1.5); return sorted(kept())
+def reset(): a = S.a; go(a, 'Advanced'); find('settings.advanced.reset'); a.click('settings.advanced.reset'); time.sleep(.6); a.click('settings.advanced.reset-dialog.confirm'); time.sleep(1.5); return sorted(kept())
 def answer():
     a = S.a; go(a, 'Models'); tab('Available'); m = 'settings.models.available.qwen3-5-0-8b-q4-k-m'; a.click(m + '.download'); end = time.time() + 300
     while ids(m) and time.time() < end: time.sleep(1)
