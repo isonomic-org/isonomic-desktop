@@ -18,8 +18,8 @@ use std::sync::Mutex;
 use futures::channel::oneshot;
 
 use super::account_port::{
-    AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn, SignInWith,
-    WalletStatus, WebPage,
+    AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn, Serves,
+    SignInWith, WalletStatus, WebPage,
 };
 use super::engine::Answer;
 
@@ -53,6 +53,8 @@ struct State {
     only_here_lost: bool,
     /// Only an email signs in.
     no_wallet: bool,
+    /// Signing in and out is all that is served.
+    signing_only: bool,
     /// The account can't be read.
     unreadable: bool,
     /// A right code signs in to nothing.
@@ -106,6 +108,13 @@ impl Scripted {
     /// Only an email signs in: no wallet is offered.
     pub fn without_wallet(self) -> Self {
         self.state.lock().unwrap().no_wallet = true;
+        self
+    }
+
+    /// Signing in and out is all that is served, as by an engine from
+    /// before the account's other calls.
+    pub fn signing_only(self) -> Self {
+        self.state.lock().unwrap().signing_only = true;
         self
     }
 
@@ -461,8 +470,11 @@ impl AccountPort for Scripted {
         })
     }
 
-    fn closes(&self) -> bool {
-        true
+    fn serves(&self) -> Serves {
+        match self.state.lock().unwrap().signing_only {
+            true => Serves::default(),
+            false => Serves::ALL,
+        }
     }
 
     fn close(&self, delete_data: bool) -> Answer<()> {

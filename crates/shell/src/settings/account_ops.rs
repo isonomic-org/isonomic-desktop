@@ -54,7 +54,7 @@ impl Settings {
     fn read_offers(&mut self) {
         self.account.sign_in = self.account_port.available();
         self.account.by_wallet = self.account_port.offers_wallet();
-        self.account.closes = self.account_port.closes();
+        self.account.serves = self.account_port.serves();
     }
 
     /// Draw what this version leaves out: saving and restoring a recovery

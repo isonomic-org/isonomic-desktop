@@ -20,8 +20,8 @@ use isonomic_proto::account::{self as wire, Anchor, EmailOutcome, OneTimeCode, S
 use isonomic_proto::{ErrorCode, WireError};
 
 use super::account_port::{
-    AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn, SignInWith,
-    WalletStatus, WebPage, NOT_YET,
+    AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn, Serves,
+    SignInWith, WalletStatus, WebPage, NOT_YET,
 };
 use super::engine::Answer;
 use crate::lifecycle::SIGN_IN_STEP;
@@ -175,6 +175,13 @@ impl AccountPort for EngineAccounts {
 
     fn offers_wallet(&self) -> bool {
         self.available() && self.offers.pages.load(Ordering::Relaxed)
+    }
+
+    /// What the engine at `CAPSULE_REF` serves: none of it. Most can't be
+    /// asked about without doing it, so turn each on here with the pin that
+    /// brings it.
+    fn serves(&self) -> Serves {
+        Serves::default()
     }
 
     fn only_this_device(&self) -> Answer<bool> {
