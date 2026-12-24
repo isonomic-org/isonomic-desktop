@@ -40,17 +40,20 @@ stories:
   tags: [break-it]
   steps:
   - open: settings/keyboard-shortcuts
+  - expect: {present: settings.keyboard-shortcuts.open-settings}
   - act: {click: {role: TextInput, name: Search shortcuts}}
   - type: "שלום🧳\u200b(*[\\"
-  - expect: {no_overlap: settings.window, inside_the_window: settings.window}
+  - expect: {absent: settings.keyboard-shortcuts.open-settings, no_overlap: settings.window, inside_the_window: settings.window}
   - open: settings/connectors/catalog
+  - expect: {present: {text: $token-1.name}}
   - act: {click: {role: TextInput, name: Search the catalog}}
   - type: "שלום🧳\u200b(*[\\"
-  - expect: {no_overlap: settings.window, inside_the_window: settings.window}
+  - expect: {absent: {text: $token-1.name}, no_overlap: settings.window, inside_the_window: settings.window}
   - open: settings/models/available
+  - expect: {present: settings.models.available.spare}
   - act: {click: {role: TextInput, name: Search models}}
   - type: "שלום🧳\u200b(*[\\"
-  - expect: {no_overlap: settings.window, inside_the_window: settings.window}
+  - expect: {absent: settings.models.available.spare, no_overlap: settings.window, inside_the_window: settings.window}
   - act: {click: {role: TextInput, name: Search...}}
   - type: "שלום🧳\u200b(*[\\"
   - expect: {absent: {role: TreeItem, name: General}}

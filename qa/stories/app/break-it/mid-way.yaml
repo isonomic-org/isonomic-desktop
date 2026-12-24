@@ -14,9 +14,9 @@ stories:
   - act: {click: {role: TextInput, name: Word}}
   - type: Kept
   - window: {theme: dark}
-  - expect: {theme: dark, contrast: settings.dictionary.entry-dialog}
+  - expect: {theme: dark, contrast: settings.dictionary.entry-dialog, whole_in_window: settings.dictionary.entry-dialog}
   - window: {theme: light}
-  - expect: {theme: light, contrast: settings.dictionary.entry-dialog}
+  - expect: {theme: light, contrast: settings.dictionary.entry-dialog, whole_in_window: settings.dictionary.entry-dialog}
   - window: {text_size: 20, reduce_motion: true}
   - expect:
       whole_in_window: settings.dictionary.entry-dialog
@@ -24,7 +24,7 @@ stories:
       no_cut_text: settings.dictionary.entry-dialog
       value: {target: {role: TextInput, name: Word}, equals: Kept}
 - id: break-it.engine.slow
-  title: While the engine takes its time over the models, every other page still opens
+  title: While the engine takes its time over the models, other pages still open
   covers: {settings.window: [engine-slow]}
   tags: [break-it]
   steps:
@@ -39,7 +39,7 @@ stories:
   - open: settings/models/installed
   - wait: {until: present, target: settings.models.installed.small}
 - id: break-it.store.damaged
-  title: Settings of the wrong kind on the disk are passed over, and can be set again
+  title: Settings of the wrong kind on the disk are passed over, and a choice can be made again
   covers: {settings.window: [damaged-store]}
   given: {store: {appearance.mode: 17, dictionary.words: not a list, privacy.analytics: 'yes'}}
   tags: [break-it]
