@@ -92,6 +92,7 @@ pub fn sign_app(app: &Path, identity: &str) -> Result<(), String> {
         &read(&entitlements)?,
         &read(&app.join("Contents/Info.plist"))?,
     )?;
+    // Beside the app: the disk image takes only the app.
     let window_file = app.with_extension("entitlements");
     std::fs::write(&window_file, window)
         .map_err(|error| format!("{}: {error}", window_file.display()))?;

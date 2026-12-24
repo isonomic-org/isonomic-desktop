@@ -3,10 +3,10 @@
 
 //! What the bundle says for apps a build adds in `crates/more-apps`.
 //!
-//! macOS stops a program that asks for the microphone, or anything else a
-//! person must allow, without a sentence saying what it is for. An added app
-//! that asks brings its sentences in `crates/more-apps/usage.txt`, one a
-//! line, `NS…UsageDescription = sentence`; `#` starts a comment. Without
+//! macOS stops a program that asks for the microphone or for speech
+//! recognition without a sentence saying what it is for. An added app that
+//! asks brings its sentences in `crates/more-apps/usage.txt`, one a line,
+//! `key = sentence`, for the keys in [`KEYS`]; `#` starts a comment. Without
 //! that file, as in this repository, the bundle asks for nothing.
 
 use std::collections::BTreeSet;
@@ -16,6 +16,10 @@ use std::path::Path;
 pub const USAGE: &str = "crates/more-apps/usage.txt";
 
 const MICROPHONE: &str = "NSMicrophoneUsageDescription";
+/// What may be asked for. Another key joins only with the entitlement the
+/// hardened runtime wants for it, or a signed release would be refused what
+/// an unsigned build is given.
+const KEYS: [&str; 2] = [MICROPHONE, "NSSpeechRecognitionUsageDescription"];
 /// What the hardened runtime wants beside the sentence.
 const AUDIO_INPUT: &str = "com.apple.security.device.audio-input";
 
@@ -28,7 +32,7 @@ pub fn plist_lines(desktop: &Path) -> Result<String, String> {
     }
 }
 
-/// Only usage descriptions: an added app never changes what the app is.
+/// Only the sentences in [`KEYS`]: an added app never changes what the app is.
 fn lines_of(text: &str) -> Result<String, String> {
     let (mut lines, mut seen) = (String::new(), BTreeSet::new());
     for (at, line) in text.lines().enumerate() {
@@ -41,11 +45,8 @@ fn lines_of(text: &str) -> Result<String, String> {
             .split_once('=')
             .map(|(key, sentence)| (key.trim(), sentence.trim()))
             .ok_or_else(|| wrong("write `key = sentence`"))?;
-        let usage = key.starts_with("NS")
-            && key.ends_with("UsageDescription")
-            && key.bytes().all(|b| b.is_ascii_alphanumeric());
-        if !usage {
-            return Err(wrong("only NS…UsageDescription keys may be added"));
+        if !KEYS.contains(&key) {
+            return Err(wrong(&format!("the key is one of {}", KEYS.join(", "))));
         }
         if sentence.is_empty() {
             return Err(wrong("the sentence is missing"));
@@ -85,9 +86,9 @@ mod tests {
     const BASE: &str = "<plist>\n<dict>\n  <key>a</key>\n  <true/>\n</dict>\n</plist>\n";
 
     #[test]
-    fn this_repository_asks_for_nothing() {
-        let root = crate::util::desktop_root();
-        assert_eq!(plist_lines(&root), Ok(String::new()));
+    fn without_the_file_the_bundle_asks_for_nothing() {
+        let empty = tempfile::tempdir().unwrap();
+        assert_eq!(plist_lines(empty.path()), Ok(String::new()));
         let plist = crate::bundle::info_plist("1.0.0", "1", false, "");
         assert!(!plist.contains("UsageDescription"));
         assert_eq!(entitlements(BASE, &plist).unwrap(), BASE);
@@ -116,7 +117,7 @@ mod tests {
             "CFBundleIdentifier = com.example",
             "NSMicrophoneUsageDescription",
             "NSMicrophoneUsageDescription =",
-            "NS</key>UsageDescription = x",
+            "NSCameraUsageDescription = x",
             "NSMicrophoneUsageDescription = a\nNSMicrophoneUsageDescription = b",
         ] {
             assert!(lines_of(text).is_err(), "{text}");
