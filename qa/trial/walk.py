@@ -146,7 +146,7 @@ def held():
     k = kept(); assert k.get('appearance.mode') == 'dark', k; assert k.get('dictionary.words'), k; assert S.a.call(call='window')['theme'] == 'dark'; go(S.a, 'Dictionary'); S.a.wait('settings.dictionary.word-0', 10)
 def reset(): a = S.a; go(a, 'Advanced'); find('settings.advanced.reset'); a.click('settings.advanced.reset'); time.sleep(.6); a.click('settings.advanced.reset-dialog.confirm'); time.sleep(1.5); return sorted(kept())
 def answer():
-    a = S.a; go(a, 'Models'); tab('Available'); m = 'settings.models.available.qwen3-5-0-8b-q4-k-m'; print('     small chat models', [i for i in ids('settings.models.available.') if i.endswith('.download')][:40]); find(m + '.download'); a.click(m + '.download'); end = time.time() + 300
+    a = S.a; go(a, 'Models'); tab('Available'); m = 'settings.models.available.qwen3-5-0-8b-q4-k-m'; have = ids('settings.models.available.'); m = m if 'qwen3-5-0-8b-q4-k-m.download' in have else 'settings.models.available.ministral-3-3b-instruct-2512-q4-k-m'; print('     the chat model', m); find(m + '.download'); a.click(m + '.download'); end = time.time() + 600
     while ids(m) and time.time() < end: time.sleep(1)
     a.click('rail-button-com.isonomic.chat'); time.sleep(2)
     n = a.wait(lambda n: n.get('role') in ('TextInput', 'TextArea', 'MultilineTextInput') and n['bounds']['w'] > 300); a.click(lambda m: m['path'] == n['path']); a.type('Say hello in one word.'); time.sleep(.5); a.click('Button:Send'); time.sleep(45); picture('answer')
