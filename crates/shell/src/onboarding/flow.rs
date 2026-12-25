@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Onboarding's later steps, from "Sign in to Isonomic" to the handover:
-//! the steps from "Your Isonomic ID" to "Finish", and "Setting up your
-//! workspace".
+//! the steps from "Your Isonomic ID" to "Finish", and "Getting Isonomic
+//! ready".
 //!
 //! Every step comes on the same way: the last step's art turns over and
 //! leaves by the left edge, the next panel slides over the last from the
@@ -94,8 +94,8 @@ pub fn arrived(f: f32) -> f32 {
     )
 }
 
-/// How far the laptop is toward the middle `g` seconds into "Setting up
-/// your workspace" (0 to 1), and the turn it has left to make, in degrees.
+/// How far the laptop is toward the middle `g` seconds into "Getting
+/// Isonomic ready" (0 to 1), and the turn it has left to make, in degrees.
 pub fn centring(g: f32) -> (f32, f32) {
     let there = motion::ease(
         motion::CARRY,

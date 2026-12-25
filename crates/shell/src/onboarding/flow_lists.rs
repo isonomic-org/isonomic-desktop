@@ -114,16 +114,12 @@ impl Onboarding {
         )
     }
 
-    /// What a list step has in its header, beside and under its heading:
-    /// the button beside it, and its tabs with their search box.
-    pub(super) fn header_extras(
-        &self,
-        step: usize,
-        cx: &mut Context<Self>,
-    ) -> Option<(Option<Div>, Div)> {
-        let (which, add, names): (usize, _, Vec<SharedString>) = match step {
-            steps::MODELS => (0, None, self.model_tabs()),
-            steps::LINKS => (1, Some("Custom server"), self.link_tabs()),
+    /// What a list step has under its heading: its tabs with their
+    /// search box.
+    pub(super) fn header_extras(&self, step: usize, cx: &mut Context<Self>) -> Option<Div> {
+        let (which, names): (usize, Vec<SharedString>) = match step {
+            steps::MODELS => (0, self.model_tabs()),
+            steps::LINKS => (1, self.link_tabs()),
             _ => return None,
         };
         let tabs = TabBar::new(("onboarding-tabs", which))
@@ -149,14 +145,7 @@ impl Onboarding {
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(div().flex_none().child(tabs))
             .children(search);
-        let add = add.map(|add| {
-            held(outlined(
-                ("onboarding-add", which),
-                add,
-                Some(IconName::Plus),
-            ))
-        });
-        Some((add, filters))
+        Some(filters)
     }
 
     /// What is in list `which`'s search box.

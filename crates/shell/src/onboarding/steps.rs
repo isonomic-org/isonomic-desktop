@@ -315,7 +315,11 @@ pub fn short(id: &str) -> String {
 /// here: nothing in the engine keeps either promise yet.
 pub const AT_LOGIN: (&str, &str) = (
     "Start Isonomic at login",
-    "Isonomic opens quietly in the menu bar. You can change this in Settings.",
+    concat!(
+        "Isonomic\u{2019}s services start quietly when you sign in to this ",
+        computer!(),
+        ". You can change this in Settings."
+    ),
 );
 pub const AFTER: (&str, &str) = (
     "What happens next",

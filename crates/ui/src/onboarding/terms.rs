@@ -103,8 +103,8 @@ pub fn action_shadow() -> Vec<BoxShadow> {
 /// The order of events, in seconds from the press on "Get started".
 /// One thing at a time: each step starts as the one before it lands.
 pub mod at {
-    /// "Recover your account" and the title drop out, then "Start new
-    /// account" leaves to the right.
+    /// "Recover your account" and the title drop out, then "Get
+    /// started" leaves to the right.
     pub const LEAVE: f32 = 0.4;
     pub const LEAVE_STAGGER: f32 = 0.1;
     /// The laptop turns over on its way to the sidebar, whose colour

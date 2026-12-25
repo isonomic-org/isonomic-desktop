@@ -155,10 +155,8 @@ impl Onboarding {
         let (sub, sub_line) = shared::SUBHEADING;
         let (header_top, header_bottom) = shared::HEADER_PAD;
         let away = page::WIDTH - shared::SIDEBAR + 8.;
-        // A list step has a button beside its heading and its tabs under
-        // it, all above the rule.
-        let (add, filters) = self.header_extras(index, cx).unzip();
-        let add = add.flatten();
+        // A list step has its tabs under its heading, above the rule.
+        let filters = self.header_extras(index, cx);
         let listed = filters.is_some();
         let titles = div()
             .flex_1()
@@ -193,15 +191,7 @@ impl Onboarding {
             .flex_col()
             .gap_6()
             .border_color(page::hairline())
-            .child(
-                div()
-                    .w_full()
-                    .flex()
-                    .items_start()
-                    .gap_6()
-                    .child(titles)
-                    .children(add),
-            )
+            .child(titles)
             .children(filters);
         let header = if step.ruled {
             header.border_b_1()

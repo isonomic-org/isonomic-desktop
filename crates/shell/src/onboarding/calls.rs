@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Onboarding's calls on its backend, and what each answer changes: the
-//! terms kept as accepted, the models' list, and "Setting up your
-//! workspace", which keeps the choices and fetches the models switched on.
+//! terms kept as accepted, the models' list, and "Getting Isonomic
+//! ready", which keeps the choices and fetches the models switched on.
 //!
 //! No call blocks the foreground thread, and each gives up after
 //! [`WAIT`]: the engine may still be starting. What goes wrong is said

@@ -99,8 +99,8 @@ pub struct Onboarding {
     /// That clock running backward, while a press on "Decline" or
     /// "Previous step" is played.
     rewind: Option<rewind::Rewind>,
-    /// Have that screen's 3D frames been drawn ahead, and was "Start new
-    /// account" pressed before they were?
+    /// Have that screen's 3D frames been drawn ahead, and was "Get
+    /// started" pressed before they were?
     warmed: bool,
     wants_terms: bool,
     /// The clipboard's and the pen's models, once read.
