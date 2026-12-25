@@ -217,9 +217,12 @@ impl Onboarding {
                             .on_click(cx.listener(|view, _, _, cx| view.load_models(cx))),
                     ))
                     .into_any_element(),
-                None => {
-                    instead("Looking for the models this Mac can run\u{2026}").into_any_element()
-                }
+                None => instead(concat!(
+                    "Looking for the models this ",
+                    computer!(),
+                    " can run\u{2026}"
+                ))
+                .into_any_element(),
             };
         };
         let sought = self.sought(0, cx);
@@ -261,7 +264,7 @@ impl Onboarding {
             .child(note(
                 "onboarding-memory-note",
                 (
-                    "This Mac can\u{2019}t run local models yet",
+                    concat!("This ", computer!(), " can\u{2019}t run local models yet"),
                     format!(
                         "It has {} of memory. Isonomic needs at least {} to run its local models.",
                         gib(has),

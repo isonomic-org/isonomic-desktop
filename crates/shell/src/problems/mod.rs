@@ -296,8 +296,16 @@ pub(crate) fn service_name(name: &str) -> String {
 /// What the notice says a report is for, and where it is.
 pub const PURPOSE: &str = "A problem report helps fix what went wrong. It has no conversations, \
 prompts or files, and you can see exactly what it holds.";
-pub const KEPT_HERE: &str = "This report is kept on this Mac. Nothing leaves it.";
-pub const SEND_OR_KEEP: &str = "Send it to help fix this, or keep it on this Mac.";
+pub const KEPT_HERE: &str = concat!(
+    "This report is kept on this ",
+    computer!(),
+    ". Nothing leaves it."
+);
+pub const SEND_OR_KEEP: &str = concat!(
+    "Send it to help fix this, or keep it on this ",
+    computer!(),
+    "."
+);
 pub const ID_LABEL: &str = "Include my Isonomic ID so you can contact me about this report";
 
 impl Shell {
