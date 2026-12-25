@@ -75,11 +75,17 @@ impl Render for FirstRun {
         let theme = cx.theme();
         let muted = theme.muted_foreground;
         let capsule = if self.created {
-            "A few checks before your first chat. Your Capsule was created on this Mac: \
-             it keeps everything Isonomic stores, and everything runs here."
+            concat!(
+                "A few checks before your first chat. Your Capsule was created on this ",
+                computer!(),
+                ": it keeps everything Isonomic stores, and everything runs here."
+            )
         } else {
-            "A few checks before your first chat. Your Capsule is on this Mac: it keeps \
-             everything Isonomic stores, and everything runs here."
+            concat!(
+                "A few checks before your first chat. Your Capsule is on this ",
+                computer!(),
+                ": it keeps everything Isonomic stores, and everything runs here."
+            )
         };
         let (memory_id, memory_text) = self.memory_line();
 
@@ -98,7 +104,11 @@ impl Render for FirstRun {
             Memory::TooLittle(_) => {
                 memory = memory.child(Alert::error(
                     "memory-too-little-alert",
-                    "Local models need more memory than this Mac has, so Isonomic can't finish setting up here.",
+                    concat!(
+                        "Local models need more memory than this ",
+                        computer!(),
+                        " has, so Isonomic can't finish setting up here."
+                    ),
                 ));
             }
             Memory::Failed(_) => {
@@ -116,10 +126,12 @@ impl Render for FirstRun {
         let mut id = GroupBox::new()
             .id("first-run-id")
             .title(Label::new("Your Isonomic ID").font_semibold())
-            .child(div().text_color(muted).child(
+            .child(div().text_color(muted).child(concat!(
                 "Your ID is how your apps, and later your other devices, know it's you. \
-                 It's made on this Mac and its key stays here.",
-            ));
+                     It's made on this ",
+                computer!(),
+                " and its key stays here."
+            )));
         match &self.id {
             IdStep::Waiting => {
                 id = id.child(line("id-waiting", "Made once the memory check passes."));

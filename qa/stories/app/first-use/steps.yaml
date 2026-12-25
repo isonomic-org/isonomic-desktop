@@ -85,7 +85,7 @@ stories:
   tags: [break-it]
   steps:
   - open: first-use/models
-  - expect: {present: {text: This Mac can’t run local models yet}, 'off': onboarding-switch-16}
+  - expect: {present: {text: can’t run local models yet}, 'off': onboarding-switch-16}
   - act: {click: onboarding-switch-16}
   - expect: {'off': onboarding-switch-16}
   - act: {click: onboarding-next}

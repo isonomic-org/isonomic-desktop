@@ -283,11 +283,11 @@ impl Render for ModelInstall {
                     .max_w(tokens::content_width())
                     .gap_4()
                     .child(Label::new("Install a model").text_xl().font_semibold())
-                    .child(
-                        div()
-                            .text_color(cx.theme().muted_foreground)
-                            .child("It runs on this Mac and is downloaded once."),
-                    )
+                    .child(div().text_color(cx.theme().muted_foreground).child(concat!(
+                        "It runs on this ",
+                        computer!(),
+                        " and is downloaded once."
+                    )))
                     .child(group)
                     .child(actions.justify_end()),
             )
