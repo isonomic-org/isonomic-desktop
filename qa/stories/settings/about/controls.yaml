@@ -75,6 +75,23 @@ stories:
   - open: settings/about
   - expect: {text: {target: settings.about, contains: [Ready, Version 9.9.9 is ready.]}}
   - expect: {present: settings.about.restart-to-update}
+- id: about.update-status@unchecked
+  title: 'About: settings.about.update-status when the last check could not read the feed'
+  covers: {settings.about.update-status: [unchecked]}
+  given: {updates: {unchecked: true}}
+  steps:
+  - open: settings/about
+  - expect: {text: {target: settings.about.update-status, contains: Couldn’t check}}
+  - expect: {text: {target: settings.about, contains: Isonomic couldn’t check for updates.}}
+  - expect: {absent: settings.about.restart-to-update}
+- id: about.update-status@refused
+  title: 'About: settings.about.update-status when a downloaded release was refused'
+  covers: {settings.about.update-status: [failed]}
+  given: {updates: {stage: none, problem: 'Isonomic 9.9.9 (999) was not installed: its download did not match.'}}
+  steps:
+  - open: settings/about
+  - expect: {text: {target: settings.about.update-status, contains: Update failed}}
+  - expect: {text: {target: settings.about, contains: Isonomic 9.9.9 (999) was not installed}}
 - id: about.update-status.word
   title: 'About, settings.about.update-status.word: read only: what it says'
   covers: {settings.about.update-status.word: [known]}

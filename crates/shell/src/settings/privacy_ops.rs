@@ -18,6 +18,9 @@ impl Settings {
     /// Read what every app holds.
     pub fn load_privacy(&mut self, cx: &mut Context<Self>) {
         self.privacy.asked = true;
+        // The summary's "Only this device" is off while the engine does
+        // not keep it, so whether it does is read here too.
+        self.read_only_here(cx);
         let apps = self.app_list.read(cx).apps().iter();
         let apps: Vec<String> = apps.map(|app| app.id.clone()).collect();
         for app in apps {

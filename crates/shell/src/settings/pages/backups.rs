@@ -13,11 +13,16 @@ use super::PageInputs;
 
 pub const PAGE: &str = "backups";
 
-/// Said before anything is set up.
-pub const NONE_YET: &str = "No backups yet. Choose a folder to start.";
+/// Said before anything is set up. Nothing below can be set yet, so it
+/// does not ask for a folder.
+pub const NONE_YET: &str =
+    "No backups yet. Backing up needs an engine update; nothing below can be set until then.";
 
 /// How many are kept, fixed in this version.
 pub const KEEP: &str = "7 daily, 4 weekly, 12 monthly";
+
+/// Said under Keep, since nothing is backed up yet.
+pub const KEEP_WHEN: &str = "How many will be kept once backups start.";
 
 /// The control first on the page, for tests.
 pub const FIRST: &str = "none-yet";
@@ -60,7 +65,8 @@ pub fn items(title: &str, _: &PageInputs) -> Option<Vec<SettingItem>> {
                     SettingField::render(|_, _, _| {
                         states::findable(ids::control(PAGE, "keep"), KEEP)
                     }),
-                ),
+                )
+                .description(KEEP_WHEN),
                 "Keep",
             ),
         ],
