@@ -174,7 +174,10 @@ impl AccountPort for EngineAccounts {
     }
 
     fn offers_wallet(&self) -> bool {
-        self.available() && self.offers.pages.load(Ordering::Relaxed)
+        wallet_page_offered(
+            cfg!(feature = "test-sign-in"),
+            self.available() && self.offers.pages.load(Ordering::Relaxed),
+        )
     }
 
     /// What the engine at `CAPSULE_REF` serves: none of it. Most can't be
@@ -410,5 +413,25 @@ impl AccountPort for EngineAccounts {
 
     fn export(&self) -> Answer<String> {
         self.ask(|_, calls| async move { calls.export().await })
+    }
+}
+
+/// Whether a wallet is connected on the engine's web page. Signing in never
+/// needs the browser, so only a test build still offers the page, and only
+/// until a wallet can be connected inside the window.
+pub(crate) fn wallet_page_offered(test_build: bool, engine_serves: bool) -> bool {
+    test_build && engine_serves
+}
+
+#[cfg(test)]
+mod page {
+    use super::wallet_page_offered;
+
+    #[test]
+    fn only_a_test_build_opens_the_browser() {
+        assert!(wallet_page_offered(true, true));
+        assert!(!wallet_page_offered(false, true));
+        assert!(!wallet_page_offered(true, false));
+        assert!(!wallet_page_offered(false, false));
     }
 }
