@@ -32,11 +32,7 @@ pub const FINISH: usize = 3;
 const ACCOUNT: (&str, &str, &str, usize) = (
     "STEP 2",
     "Sign in",
-    concat!(
-        "An account is optional: Isonomic works on this ",
-        computer!(),
-        " without one."
-    ),
+    "Choose how you want to sign in, or use Isonomic without an account.",
     2,
 );
 
@@ -111,16 +107,8 @@ pub mod sign_in {
     use super::{short, AccountInfo};
 
     pub const TITLE: &str = "Sign in to Isonomic";
-    pub const LEAD: &str = concat!(
-        "Use your wallet or your email, or stay local. Isonomic works on this ",
-        computer!(),
-        " either way, and you can sign in later in Settings."
-    );
-    pub const EMAIL_LEAD: &str = concat!(
-        "Use your email, or stay local. Isonomic works on this ",
-        computer!(),
-        " either way."
-    );
+    /// The lead while an email can be typed.
+    pub const LEAD: &str = "Enter your email and we send you a 6-digit code. There is no password.";
     pub const RESTORED_EMAIL_LEAD: &str = concat!(
         "Your recovery kit brought your Isonomic ID back to this ",
         computer!(),
@@ -141,29 +129,34 @@ pub mod sign_in {
         computer!(),
         ". Sign in with your wallet or your email, or carry on without."
     );
-    pub const WALLET: (&str, &str, &str) = (
-        "Wallet",
-        "Your wallet\u{2019}s address becomes your account. It asks you to sign once, with no fee.",
-        "Connect wallet",
-    );
-    pub const EMAIL: (&str, &str, &str) = (
+    /// The field for the address, what it holds as an example, and what
+    /// is said of an address that can't be one.
+    pub const ADDRESS: (&str, &str, &str) = (
         "Email",
-        "You get a six-digit code. There is no password.",
-        "Continue with email",
+        "you@example.com",
+        "Enter a full email address, such as you@example.com.",
     );
-    pub const LOCAL: (&str, &str, &str) = (
-        concat!("This ", computer!(), " only"),
-        concat!(
-            "No account. Your Isonomic ID stays on this ",
-            computer!(),
-            "."
-        ),
+    /// The button under it all that sends the code.
+    pub const SEND: &str = "Continue with email";
+    pub const WALLET: (&str, &str) = (
+        "Connect wallet",
+        "Use a wallet you already have. One signature, no fee.",
+    );
+    pub const LOCAL: (&str, &str) = (
         "Stay local",
+        concat!(
+            "Use Isonomic without an account. Everything stays on this ",
+            computer!(),
+            ", and you can sign in later."
+        ),
     );
-    pub const NOTE: (&str, &str) = (
-        "This build is for test accounts only",
-        "Sign in with a test address, not your own. Signing in sends none of your chats or files.",
-    );
+    pub const NOTE: &str = "This build is for test accounts only.";
+    /// The screen once a code is sent.
+    pub const CODE_TITLE: &str = "Enter the code";
+    pub fn code_sent_to(email: &str) -> String {
+        format!("We sent a 6-digit code to {email}.")
+    }
+    pub const ANOTHER_EMAIL: &str = "Use another email";
     pub const STAY_FOR_NOW: &str = concat!(
         "Stay local for now: everything on this ",
         computer!(),
@@ -180,20 +173,33 @@ pub mod sign_in {
             None => carries_on.to_owned(),
         }
     }
-    pub const WITH_EMAIL: &str = "Sign in with email";
     /// A code was checked, and then the account could not be read.
     pub const NOT_READ: &str = "Isonomic can\u{2019}t tell yet whether you\u{2019}re signed in. Choose Continue with email to look again.";
     /// It could, and this Mac is in none.
     pub const NOT_FINISHED: &str =
         "Signing in didn\u{2019}t finish. Choose Continue with email to start again.";
-    pub const DONE: &str = "You\u{2019}re signed in";
+    pub const DONE: &str = "You are signed in";
+    pub const DONE_BADGE: &str = "Signed in";
 
-    /// What the person signed in with, for a line of small print.
-    pub fn signed_in_with(account: &AccountInfo) -> String {
+    /// What the signed-in screen says, and its row's name and line: the
+    /// email or the wallet signed in with.
+    pub fn signed_in_with(account: &AccountInfo) -> (&'static str, &'static str, String) {
         match (&account.email, &account.wallet) {
-            (Some(email), _) => format!("With {email}"),
-            (None, Some(wallet)) => format!("With wallet {}", short(wallet)),
-            (None, None) => short(&account.address),
+            (Some(email), _) => (
+                "You are using Isonomic with this email.",
+                "Email",
+                email.clone(),
+            ),
+            (None, Some(wallet)) => (
+                "You are using Isonomic with this wallet.",
+                "Wallet",
+                short(wallet),
+            ),
+            (None, None) => (
+                "You are using Isonomic with this account.",
+                "Account",
+                short(&account.address),
+            ),
         }
     }
 }

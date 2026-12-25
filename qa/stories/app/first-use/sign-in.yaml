@@ -5,13 +5,14 @@ page: sign-in
 fixture: first-use
 stories:
 - id: sign-in.ways
-  title: 'The three ways on: a wallet, an email, or this computer only'
-  covers: {onboarding-sign-in: [open], onboarding-ways: [wallet-and-email], onboarding-wallet: [rest], onboarding-email: [rest], onboarding-local: [rest], onboarding-sign-in-note: [known], onboarding-previous: [rest], onboarding-stepper: [step-2]}
+  title: 'The ways on: an email field, a wallet, or staying local'
+  covers: {onboarding-sign-in: [open], onboarding-ways: [wallet-and-email], onboarding-wallet: [rest], onboarding-email-address: [empty], onboarding-local: [rest], onboarding-sign-in-note: [known], onboarding-previous: [rest], onboarding-stepper: [step-2]}
   steps:
   - open: first-use/sign-in
   - expect:
-      present: [onboarding-wallet, onboarding-email, onboarding-local, onboarding-sign-in-note, onboarding-previous, {text: STEP 2}]
-      enabled: [onboarding-wallet, onboarding-email, onboarding-local]
+      present: [onboarding-email-address, onboarding-wallet, onboarding-local, onboarding-sign-in-note, onboarding-previous, {text: STEP 2}]
+      enabled: [onboarding-wallet, onboarding-local]
+      disabled: onboarding-email-continue
       all_named: onboarding-sign-in
       no_overlap: onboarding-sign-in
       inside_the_window: onboarding-sign-in
@@ -23,21 +24,21 @@ stories:
   - call: {name: setup.create_id, times: 0}
 - id: sign-in.keyboard
   title: Tab stays on the sign-in step
-  covers: {onboarding-wallet: [focused], onboarding-email: [focused], onboarding-local: [focused], onboarding-previous: [focused]}
+  covers: {onboarding-wallet: [focused], onboarding-email-address: [focused], onboarding-local: [focused], onboarding-previous: [focused]}
   tags: [a11y]
   steps:
   - open: first-use/sign-in
-  - tab_through: {in: onboarding-sign-in, from: onboarding-wallet}
+  - tab_through: {in: onboarding-sign-in, from: onboarding-email-address}
 - id: sign-in.email-only
-  title: Where only an email signs in, the wallet is off and says so
-  covers: {onboarding-ways: [email-only], onboarding-wallet: [disabled]}
+  title: Where only an email signs in, no wallet is offered
+  covers: {onboarding-ways: [email-only]}
   given: {account: {wallet: none}}
   steps:
   - open: first-use/sign-in
   - expect:
-      present: {text: Connecting a wallet is not available yet. Use your email for now.}
-      disabled: onboarding-wallet
-      enabled: [onboarding-email, onboarding-local]
+      present: [onboarding-email-address, onboarding-local]
+      absent: onboarding-wallet
+      enabled: onboarding-local
       no_cut_text: onboarding-sign-in
       no_overlap: onboarding-sign-in
 - id: sign-in.not-offered
@@ -46,7 +47,7 @@ stories:
   given: {account: null}
   steps:
   - open: first-use/sign-in
-  - expect: {present: onboarding-no-sign-in, enabled: onboarding-local, disabled: [onboarding-wallet, onboarding-email]}
+  - expect: {present: onboarding-no-sign-in, enabled: onboarding-local, absent: [onboarding-wallet, onboarding-email-address, onboarding-email-continue]}
   - act: {click: onboarding-local}
   - play_out: null
   - expect: {present: onboarding-created}
@@ -71,14 +72,14 @@ stories:
   - act: {click: onboarding-wallet}
   - expect:
       present: [onboarding-waiting, onboarding-page-again, onboarding-cancel]
-      absent: [onboarding-wallet, onboarding-email, onboarding-local]
+      absent: [onboarding-wallet, onboarding-email-address, onboarding-local]
       opened_url: https://sign-in.invalid/attempt-1
   - fake: {release: account.web_sign_in_finish}
   - play_out: null
   - expect: {present: onboarding-created, enabled: onboarding-next}
   - act: {click: onboarding-back}
   - play_out: null
-  - expect: {present: onboarding-signed-in, enabled: onboarding-carry-on}
+  - expect: {present: [onboarding-signed-in, {text: Signed in}], enabled: onboarding-carry-on}
   backend:
   - call: {name: account.web_sign_in_begin, with: {with: wallet}, times: 1}
   - call: {name: setup.create_id, times: 0}
@@ -97,7 +98,7 @@ stories:
   - fake: {release: account.web_sign_in_finish}
   - play_out: null
   - expect:
-      present: [{text: You’re signed in.}, {text: test-wallet-0001}, {text: ACCOUNT ADDRESS}]
+      present: [{text: You are signed in}, {text: You are using Isonomic with this wallet.}, {text: test-wallet-0001}, {text: Signed in}]
       no_cut_text: onboarding-created
 - id: sign-in.wallet.page-again
   title: The page can be opened again while it is waited for
@@ -122,7 +123,7 @@ stories:
   - fake: {hold: account.web_sign_in_finish}
   - act: {click: onboarding-wallet}
   - act: {click: onboarding-cancel}
-  - expect: {absent: onboarding-waiting, enabled: [onboarding-wallet, onboarding-email, onboarding-local]}
+  - expect: {absent: onboarding-waiting, enabled: [onboarding-wallet, onboarding-local], present: onboarding-email-address}
   - fake: {release: account.web_sign_in_finish}
   - play_out: null
   - expect: {absent: [onboarding-created, onboarding-signed-in], present: onboarding-wallet}
@@ -158,11 +159,10 @@ stories:
   - expect: {present: onboarding-created}
 - id: sign-in.email
   title: An email and its six digits sign in, all in this window
-  covers: {onboarding-email: [pressed], onboarding-email-address: [filled], onboarding-email-continue: [pressed], onboarding-email-code: [sent, right], onboarding-created: [signed-in]}
+  covers: {onboarding-email-address: [filled], onboarding-email-continue: [pressed], onboarding-email-code: [sent, right], onboarding-created: [signed-in]}
   given: {system: true}
   steps:
   - open: first-use/sign-in
-  - act: {click: onboarding-email}
   - expect: {present: onboarding-email-address, disabled: onboarding-email-continue}
   - type: person@example.com
   - act: {click: onboarding-email-continue}
@@ -171,7 +171,7 @@ stories:
   - expect: {call: {name: account.email_verify, times: 0}}
   - type: '6'
   - play_out: null
-  - expect: {present: onboarding-created, opened_url: null}
+  - expect: {present: [onboarding-created, {text: You are using Isonomic with this email.}, {text: person@example.com}], opened_url: null}
   backend:
   - call: {name: account.email_begin, with: {email: person@example.com}, times: 1}
   - call: {name: account.email_verify, with: {email: person@example.com, code: '123456'}, times: 1}
@@ -181,12 +181,11 @@ stories:
   covers: {onboarding-email-address: [empty], onboarding-email-code: [sent]}
   steps:
   - open: first-use/sign-in
-  - act: {click: onboarding-email}
   - expect: {all_named: onboarding-email-address, no_overlap: onboarding-email-address, no_cut_text: onboarding-email-address, contrast: onboarding-email-address}
   - type: person@example.com
   - key: enter
   - expect:
-      present: [{text: We sent a six-digit code to person@example.com.}, onboarding-email-different, onboarding-email-cancel]
+      present: [{text: Enter the code}, {text: We sent a 6-digit code to person@example.com.}, onboarding-email-different, onboarding-previous]
       no_overlap: onboarding-email-code
       no_cut_text: onboarding-email-code
       contrast: onboarding-email-code
@@ -197,21 +196,19 @@ stories:
   blocked: "Not here: the library's code field is named for a screen reader, but it is not on the list of controls a headless run reads"
   steps:
   - open: first-use/sign-in
-  - act: {click: onboarding-email}
   - type: person@example.com
   - key: enter
   - expect: {present: onboarding-email-code}
   - expect: {count: {within: onboarding-email-code, role: TextInput, is: 1}}
 - id: sign-in.email.not-an-address
-  title: What is no address is not sent
-  covers: {onboarding-email-continue: [disabled]}
+  title: What is no address is not sent, and Enter says why
+  covers: {onboarding-email-continue: [disabled], onboarding-email-address: [refused]}
   steps:
   - open: first-use/sign-in
-  - act: {click: onboarding-email}
   - type: person
   - expect: {disabled: onboarding-email-continue}
   - key: enter
-  - expect: {present: onboarding-email-address}
+  - expect: {present: [onboarding-email-address, {text: 'Enter a full email address, such as you@example.com.'}]}
   backend:
   - call: {name: account.email_begin, times: 0}
 - id: sign-in.email.code-wrong
@@ -220,7 +217,6 @@ stories:
   tags: [break-it]
   steps:
   - open: first-use/sign-in
-  - act: {click: onboarding-email}
   - type: person@example.com
   - key: enter
   - type: '000000'
@@ -236,7 +232,6 @@ stories:
   tags: [break-it]
   steps:
   - open: first-use/sign-in
-  - act: {click: onboarding-email}
   - type: person@example.com
   - key: enter
   - type: '111111'
@@ -251,7 +246,6 @@ stories:
   known: {why: 'Resend code is drawn, but neither the keyboard nor a screen reader can find it', fails: '{"text":"Resend code"} is not on show'}
   steps:
   - open: first-use/sign-in
-  - act: {click: onboarding-email}
   - type: person@example.com
   - key: enter
   - play_out: resend-wait
@@ -261,32 +255,29 @@ stories:
   - expect: {call: {name: account.email_begin, times: 2}, present: onboarding-email-code}
 - id: sign-in.email.offline
   title: With no network the address stays typed and can be sent again
-  covers: {onboarding-email-error: [offline]}
+  covers: {onboarding-email-address: [offline]}
   tags: [break-it]
   steps:
   - open: first-use/sign-in
   - fake: {fail: account.email_begin, with: The sign-in service can't be reached., once: true}
-  - act: {click: onboarding-email}
   - type: person@example.com
   - key: enter
-  - expect: {present: [onboarding-email-error, onboarding-email-address, {text: The sign-in service can't be reached.}]}
+  - expect: {present: [onboarding-email-address, {text: The sign-in service can't be reached.}]}
   - act: {click: onboarding-email-continue}
-  - expect: {present: onboarding-email-code, absent: onboarding-email-error}
+  - expect: {present: onboarding-email-code, absent: {text: The sign-in service can't be reached.}}
   backend:
   - call: {name: account.email_begin, with: {email: person@example.com}, times: 2}
 - id: sign-in.email.silent
   title: A service that never answers is given up on
-  covers: {onboarding-email-error: [no-answer]}
+  covers: {onboarding-email-address: [no-answer]}
   tags: [break-it]
   steps:
   - open: first-use/sign-in
   - fake: {hold: account.email_begin}
-  - act: {click: onboarding-email}
   - type: person@example.com
   - key: enter
   - pass: 31
-  - expect: {present: onboarding-email-error}
-  - act: {click: onboarding-email-cancel}
+  - expect: {present: onboarding-email-address, absent: onboarding-email-code}
   - act: {click: onboarding-local}
   - play_out: null
   - expect: {present: onboarding-created}
@@ -295,7 +286,6 @@ stories:
   covers: {onboarding-email-different: [pressed]}
   steps:
   - open: first-use/sign-in
-  - act: {click: onboarding-email}
   - type: person@example.com
   - key: enter
   - act: {click: onboarding-email-different}
@@ -304,19 +294,21 @@ stories:
   - type: other@example.com
   - play_out: resend-wait
   - key: enter
-  - expect: {present: [onboarding-email-code, {text: We sent a six-digit code to other@example.com.}]}
+  - expect: {present: [onboarding-email-code, {text: We sent a 6-digit code to other@example.com.}]}
   backend:
   - call: {name: account.email_begin, with: {email: other@example.com}, times: 1}
-- id: sign-in.email.cancel
-  title: Cancelling the email brings the three ways back
-  covers: {onboarding-email-cancel: [pressed]}
+- id: sign-in.email.previous
+  title: From the code, Previous step goes back to the address, still typed
+  covers: {onboarding-previous: [from-the-code]}
   steps:
   - open: first-use/sign-in
-  - act: {click: onboarding-email}
-  - act: {click: onboarding-email-cancel}
-  - expect: {absent: onboarding-email-address, enabled: [onboarding-wallet, onboarding-email, onboarding-local]}
+  - type: person@example.com
+  - key: enter
+  - expect: {present: onboarding-email-code}
+  - act: {click: onboarding-previous}
+  - expect: {present: [onboarding-email-address, onboarding-local], absent: onboarding-email-code, enabled: onboarding-email-continue}
   backend:
-  - call: {name: account.email_begin, times: 0}
+  - call: {name: account.email_begin, times: 1}
 - id: sign-in.email.account-unread
   title: A right code whose account cannot be read is not taken for staying local
   covers: {onboarding-ways: [unread], onboarding-local: [disabled]}
@@ -324,14 +316,13 @@ stories:
   steps:
   - open: first-use/sign-in
   - fake: {fail: account.get, with: The engine did not answer.}
-  - act: {click: onboarding-email}
   - type: person@example.com
   - key: enter
   - type: '123456'
   - wait: {until: idle}
   - expect: {disabled: onboarding-local, absent: onboarding-created}
   - fake: {answer: account.get}
-  - act: {click: onboarding-email}
+  - act: {click: onboarding-email-continue}
   - play_out: null
   - expect: {present: [onboarding-created, {text: test-account-0001}]}
   backend:
@@ -342,7 +333,7 @@ stories:
   given: {account: {signed_in: email}}
   steps:
   - open: first-use/sign-in
-  - expect: {present: [onboarding-signed-in, onboarding-carry-on], absent: [onboarding-wallet, onboarding-local]}
+  - expect: {present: [onboarding-signed-in, onboarding-carry-on, {text: You are signed in}], absent: [onboarding-wallet, onboarding-local, onboarding-email-address]}
   - act: {click: onboarding-carry-on}
   - play_out: null
   - expect: {present: [onboarding-created, {text: test-account-0001}]}
@@ -375,17 +366,18 @@ stories:
   given: {account: {only_this_device: true}}
   steps:
   - open: first-use/sign-in
-  - act: {click: onboarding-email}
+  - type: person@example.com
+  - act: {click: onboarding-email-continue}
   - expect:
       present: [onboarding-only-here, {text: “Only this device” is on}]
-      absent: [onboarding-email-address, onboarding-wallet, onboarding-email]
+      absent: [onboarding-email-address, onboarding-wallet, onboarding-email-code]
       all_named: onboarding-only-here
       no_overlap: onboarding-only-here
       inside_the_window: onboarding-only-here
       no_cut_text: onboarding-only-here
       contrast: onboarding-only-here
   - act: {click: onboarding-only-here-keep}
-  - expect: {absent: onboarding-only-here, enabled: [onboarding-wallet, onboarding-email, onboarding-local]}
+  - expect: {absent: onboarding-only-here, enabled: [onboarding-wallet, onboarding-local, onboarding-email-continue]}
   backend:
   - call: {name: account.leave_only_this_device, times: 0}
   - call: {name: account.email_begin, times: 0}
@@ -411,10 +403,11 @@ stories:
   steps:
   - open: first-use/sign-in
   - fake: {fail: account.leave_only_this_device, with: The setting could not be changed.}
-  - act: {click: onboarding-email}
+  - type: person@example.com
+  - act: {click: onboarding-email-continue}
   - act: {click: onboarding-only-here-off}
   - wait: {until: idle}
-  - expect: {present: [onboarding-only-here, {text: The setting could not be changed.}], absent: onboarding-email-address}
+  - expect: {present: [onboarding-only-here, {text: The setting could not be changed.}], absent: onboarding-email-code}
   - act: {click: onboarding-only-here-keep}
   - act: {click: onboarding-local}
   - play_out: null

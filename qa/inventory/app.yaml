@@ -37,11 +37,10 @@ screens:
     controls:
       - {id: onboarding-sign-in, kind: screen, status: built, states: [open]}
       - {id: onboarding-ways, kind: value, status: built, states: [wallet-and-email, email-only, local-only, refused, unread]}
-      - {id: onboarding-wallet, kind: pressable, status: built, states: [rest, focused, disabled, pressed]}
-      - {id: onboarding-email, kind: pressable, status: built, states: [rest, focused, pressed]}
+      - {id: onboarding-wallet, kind: pressable, status: built, states: [rest, focused, pressed]}
       - {id: onboarding-local, kind: pressable, status: built, states: [rest, focused, after-trouble, disabled, pressed, refused]}
       - {id: onboarding-sign-in-note, kind: banner, status: built, states: [known]}
-      - {id: onboarding-previous, kind: pressable, status: built, states: [rest, focused, pressed]}
+      - {id: onboarding-previous, kind: pressable, status: built, states: [rest, focused, pressed, from-the-code]}
       - {id: onboarding-no-sign-in, kind: banner, status: built, states: [known]}
       - {id: onboarding-waiting, kind: value, status: built, states: [wallet, words]}
       - {id: onboarding-signed-in, kind: value, status: built, states: [wallet, already]}
@@ -49,12 +48,10 @@ screens:
       - {id: onboarding-created, kind: screen, status: built, states: [signed-in, local]}
       - {id: onboarding-page-again, kind: pressable, status: built, states: [pressed]}
       - {id: onboarding-cancel, kind: pressable, status: built, states: [pressed]}
-      - {id: onboarding-email-address, kind: field, status: built, states: [filled, empty]}
+      - {id: onboarding-email-address, kind: field, status: built, states: [filled, empty, focused, refused, offline, no-answer]}
       - {id: onboarding-email-continue, kind: pressable, status: built, states: [pressed, disabled]}
       - {id: onboarding-email-code, kind: field, status: built, states: [sent, right, named, wrong, expired, sent-again]}
-      - {id: onboarding-email-error, kind: banner, status: built, states: [offline, no-answer]}
       - {id: onboarding-email-different, kind: pressable, status: built, states: [pressed]}
-      - {id: onboarding-email-cancel, kind: pressable, status: built, states: [pressed]}
       - {id: onboarding-only-here, kind: banner, status: built, states: [open, refused]}
       - {id: onboarding-only-here-keep, kind: pressable, status: built, states: [rest, pressed]}
       - {id: onboarding-only-here-off, kind: pressable, status: built, states: [rest, pressed]}

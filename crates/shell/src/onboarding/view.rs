@@ -149,6 +149,10 @@ impl Render for Onboarding {
         if self.fields.is_none() {
             self.fields = Some(self.make_fields(window, cx));
         }
+        // The fourth screen comes on with its email field, the cursor in it.
+        if self.sign_in_on.is_some() && self.accounts.available() {
+            self.open_email(window, cx);
+        }
         self.land();
         let now = self.now();
         let third_now = self.terms_now();

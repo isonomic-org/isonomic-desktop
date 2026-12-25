@@ -2,28 +2,36 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The fourth screen's drawing: the ID card in the sidebar, and over it
-//! the panel that slid in, with the ways on, or what is being waited
-//! for in the browser, or the account signed in to.
+//! the panel that slid in: the email field with the other ways on, "Enter
+//! the code", what is being waited for in the browser, or the account
+//! signed in to.
 
 use ui::assets::IconName;
+use ui::component::alert::Alert;
+use ui::component::button::ButtonVariants as _;
+use ui::component::group_box::{GroupBox, GroupBoxVariants as _};
+use ui::component::label::Label;
+use ui::component::list::ListItem;
 use ui::component::spinner::Spinner;
-use ui::component::{Disableable as _, Icon, Sizable as _, Size};
+use ui::component::{h_flex, v_flex, ActiveTheme as _, Disableable as _, Icon, Sizable as _, Size};
+use ui::extra::common::Tone;
+use ui::extra::status_badge::StatusBadge;
 use ui::onboarding::sign_in::{self as design, at};
 use ui::onboarding::steps as rows;
 use ui::onboarding::terms::{self as shared};
 use ui::onboarding::OnboardingText as _;
 use ui::onboarding::{self as page};
 use ui::{
-    div, img, motion, px, AnyElement, Context, Div, FontWeight, InteractiveElement as _,
-    IntoElement, ParentElement as _, Styled as _, TestSupportExt as _,
+    div, img, motion, px, AnyElement, App, Context, Div, FontWeight, InteractiveElement as _,
+    IntoElement, ParentElement as _, SharedString, Styled as _, TestSupportExt as _,
 };
 
-use super::flow_bodies::{caption, card, held, named, note, outlined};
+use super::flow_bodies::{card, held, icon, named, outlined};
 use super::flow_view::TUCKED;
 use super::stage::Drawn;
 use super::steps::sign_in as words;
 use super::{flow, sign_in, Onboarding};
-use crate::settings::account_port::{SignInWith, NO_SIGN_IN, NO_WALLET};
+use crate::settings::account_port::{AccountInfo, SignInWith, NO_SIGN_IN};
 
 /// A row of the card: something in its tile, a name with a line about it,
 /// and what can be pressed.
@@ -53,6 +61,58 @@ pub(super) fn row(first: bool, tile: impl IntoElement, name: Div, buttons: Vec<D
     .child(name.max_w(px(design::ROW_WIDE)))
     .child(div().flex_1())
     .children(buttons)
+}
+
+/// A list of rows that each lead somewhere, in an outlined group.
+fn choices(id: &'static str, rows: impl IntoIterator<Item = ListItem>) -> AnyElement {
+    held(GroupBox::new().outline().children(rows))
+        .id(id)
+        .test_support()
+        .into_any_element()
+}
+
+/// A row's icon, its name and the line about it.
+fn choice_text(
+    mark: IconName,
+    name: &'static str,
+    about: impl Into<SharedString>,
+    cx: &App,
+) -> Div {
+    h_flex().gap_3().child(Icon::from(mark)).child(
+        v_flex().child(Label::new(name)).child(
+            Label::new(about)
+                .text_sm()
+                .text_color(cx.theme().muted_foreground),
+        ),
+    )
+}
+
+/// A row that does something when pressed, with a chevron at its end.
+fn choice(
+    id: &'static str,
+    mark: IconName,
+    (name, about): (&'static str, &'static str),
+    cx: &App,
+) -> ListItem {
+    ListItem::new(id)
+        .child(choice_text(mark, name, about, cx))
+        .suffix(|_, _| Icon::from(IconName::ChevronRight))
+}
+
+/// The account signed in to: what with, and that it is.
+pub(super) fn account_row(account: &AccountInfo, cx: &App) -> AnyElement {
+    let (_, name, about) = words::signed_in_with(account);
+    let mark = if account.email.is_some() {
+        IconName::Email
+    } else {
+        IconName::Wallet
+    };
+    let row = ListItem::new("onboarding-signed-in-row")
+        .child(choice_text(mark, name, about, cx))
+        .suffix(|_, _| {
+            StatusBadge::new("onboarding-signed-in-badge", words::DONE_BADGE).tone(Tone::Success)
+        });
+    choices("onboarding-signed-in", [row])
 }
 
 pub(super) fn mark(icon: IconName) -> Icon {
@@ -102,54 +162,20 @@ impl Onboarding {
         div().absolute().size_full().children(card)
     }
 
-    /// The ways on. One that can't be used yet is drawn disabled, and says
-    /// so.
+    /// The ways on besides email: a wallet, where this build offers one,
+    /// and staying local.
     fn ways(&self, cx: &mut Context<Self>) -> AnyElement {
-        let offered = self.may_sign_in();
-        let live = self.sign_in_live();
-        let by_wallet = self.accounts.offers_wallet();
-        let wallet_says = match self.accounts.available() && !by_wallet {
-            true => NO_WALLET,
-            false => words::WALLET.1,
-        };
-        let wallet = outlined("onboarding-wallet", words::WALLET.2, None)
-            .tab_stop(live)
-            .disabled(!offered || !by_wallet)
-            .on_click(cx.listener(|view, _, window, cx| {
-                view.ask_to_sign_in(SignInWith::Wallet, window, cx)
-            }));
-        let email = outlined("onboarding-email", words::EMAIL.2, None)
-            .tab_stop(live)
-            .disabled(!offered)
-            .on_click(cx.listener(|view, _, window, cx| {
-                view.ask_to_sign_in(SignInWith::Email, window, cx)
-            }));
-        let local = outlined("onboarding-local", words::LOCAL.2, None)
-            .tab_stop(live)
-            .disabled(self.staying || self.unread)
+        let wallet = self.accounts.offers_wallet().then(|| {
+            choice("onboarding-wallet", IconName::Wallet, words::WALLET, cx)
+                .disabled(!self.may_sign_in() || self.emailing())
+                .on_click(cx.listener(|view, _, window, cx| {
+                    view.ask_to_sign_in(SignInWith::Wallet, window, cx)
+                }))
+        });
+        let local = choice("onboarding-local", IconName::Laptop, words::LOCAL, cx)
+            .disabled(self.staying || self.unread || self.emailing())
             .on_click(cx.listener(|view, _, _, cx| view.stay_local(cx)));
-        card()
-            .id("onboarding-ways")
-            .child(caption("CHOOSE HOW TO START"))
-            .child(row(
-                true,
-                mark(IconName::Wallet),
-                named(words::WALLET.0, wallet_says),
-                vec![held(wallet)],
-            ))
-            .child(row(
-                false,
-                mark(IconName::Email),
-                named(words::EMAIL.0, words::EMAIL.1),
-                vec![held(email)],
-            ))
-            .child(row(
-                false,
-                mark(IconName::Laptop),
-                named(words::LOCAL.0, words::LOCAL.1),
-                vec![held(local)],
-            ))
-            .into_any_element()
+        choices("onboarding-ways", wallet.into_iter().chain([local]))
     }
 
     /// The card, as things stand: waiting for the browser, signed in, an
@@ -184,29 +210,73 @@ impl Onboarding {
                 .into_any_element();
         }
         if let Some(account) = &self.signed_in {
-            let go = held(
-                outlined("onboarding-carry-on", "Continue", None)
-                    .tab_stop(self.sign_in_live())
-                    .on_click(cx.listener(|view, _, _, cx| view.carry_on(cx))),
-            );
-            return card()
-                .id("onboarding-signed-in")
-                .test_support()
-                .child(row(
-                    true,
-                    mark(IconName::Checkmark),
-                    named(words::DONE, words::signed_in_with(account)),
-                    vec![go],
-                ))
-                .into_any_element();
-        }
-        if let Some(entry) = &self.email {
-            return self.email_card(entry, cx);
+            return account_row(account, cx);
         }
         if let Some(asks) = self.only_here_card(cx) {
             return asks;
         }
-        self.ways(cx)
+        match &self.email {
+            Some(entry) if entry.flow.sent.is_some() => self.code_body(entry, cx),
+            Some(entry) => div()
+                .flex()
+                .flex_col()
+                .gap(px(design::GAP))
+                .child(self.address_field(entry))
+                .child(self.ways(cx))
+                .into_any_element(),
+            None => self.ways(cx),
+        }
+    }
+
+    /// The heading and the lead, as things stand.
+    fn sign_in_says(&self) -> (&'static str, String) {
+        if let Some(account) = &self.signed_in {
+            return (words::DONE, words::signed_in_with(account).0.to_owned());
+        }
+        if let Some(entry) = self
+            .email
+            .as_ref()
+            .filter(|entry| entry.flow.sent.is_some())
+        {
+            return (words::CODE_TITLE, self.code_lead(entry));
+        }
+        let lead = match (self.accounts.available(), self.restored) {
+            (true, false) => words::LEAD,
+            (true, true) if self.accounts.offers_wallet() => words::RESTORED_LEAD,
+            (true, true) => words::RESTORED_EMAIL_LEAD,
+            (false, false) => words::LOCAL_LEAD,
+            (false, true) => words::RESTORED_LOCAL_LEAD,
+        };
+        (words::TITLE, lead.to_owned())
+    }
+
+    /// The footer's button forward: "Continue with email" while an email
+    /// can be typed, "Continue" once signed in.
+    fn forward(&self, cx: &mut Context<Self>) -> Option<Div> {
+        if self.signed_in.is_some() {
+            let go = Self::footer_button("onboarding-carry-on", "Continue")
+                .primary()
+                .tab_stop(self.sign_in_live())
+                .child(icon(IconName::ArrowRight))
+                .on_click(cx.listener(|view, _, _, cx| view.carry_on(cx)));
+            return Some(held(go));
+        }
+        let typing = self
+            .email
+            .as_ref()
+            .is_some_and(|entry| entry.flow.sent.is_none());
+        let shown = typing && self.accounts.available() && self.waiting.is_none();
+        shown.then(|| {
+            held(
+                Self::footer_button("onboarding-email-continue", words::SEND)
+                    .primary()
+                    .tab_stop(self.sign_in_live())
+                    .disabled(!self.may_send(cx))
+                    .on_click(
+                        cx.listener(|view, _, window, cx| view.continue_with_email(window, cx)),
+                    ),
+            )
+        })
     }
 
     /// The panel, which slides over the last one from the right.
@@ -217,20 +287,17 @@ impl Onboarding {
         let (heading, heading_line) = shared::HEADING;
         let (sub, sub_line) = shared::SUBHEADING;
         let away = page::WIDTH - shared::SIDEBAR + 8.;
-        let (id, says) = if self.accounts.available() {
-            ("onboarding-sign-in-note", words::NOTE)
+        let (id, note) = if self.accounts.available() {
+            ("onboarding-sign-in-note", Alert::new("note", words::NOTE))
         } else {
-            ("onboarding-no-sign-in", (NO_SIGN_IN, words::STAY_FOR_NOW))
+            let note = Alert::new("note", words::STAY_FOR_NOW).title(NO_SIGN_IN);
+            ("onboarding-no-sign-in", note)
         };
-        let lead = match (self.accounts.available(), self.restored) {
-            (true, false) if self.accounts.offers_wallet() => words::LEAD,
-            (true, false) => words::EMAIL_LEAD,
-            (true, true) if self.accounts.offers_wallet() => words::RESTORED_LEAD,
-            (true, true) => words::RESTORED_EMAIL_LEAD,
-            (false, false) => words::LOCAL_LEAD,
-            (false, true) => words::RESTORED_LOCAL_LEAD,
-        };
-        let under = div().id(id).test_support().child(note("note", says));
+        let under = div()
+            .id(id)
+            .test_support()
+            .child(note.icon(IconName::Laptop));
+        let (title, lead) = self.sign_in_says();
         div()
             .id("onboarding-sign-in")
             .test_support()
@@ -264,7 +331,7 @@ impl Onboarding {
                                     .text_pair(heading, heading_line)
                                     .font_weight(FontWeight::BOLD)
                                     .text_color(page::ink())
-                                    .child(words::TITLE),
+                                    .child(title),
                             )
                             .child(
                                 div()
@@ -296,7 +363,8 @@ impl Onboarding {
                         Onboarding::previous_step,
                         cx,
                     ))
-                    .children(self.trouble_line()),
+                    .children(self.trouble_line())
+                    .children(self.forward(cx)),
             )
     }
 }

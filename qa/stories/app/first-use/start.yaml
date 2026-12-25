@@ -118,7 +118,7 @@ stories:
   - expect: {present: onboarding-terms, absent: recover}
   - act: {click: onboarding-accept}
   - play_out: null
-  - expect: {present: [onboarding-sign-in, onboarding-wallet, onboarding-email]}
+  - expect: {present: [onboarding-sign-in, onboarding-wallet, onboarding-email-address]}
   backend:
   - call: {name: setup.restore_kit, times: 0}
 - id: first-use.recover

@@ -34,8 +34,6 @@ pub const ROW_TEXT: (f32, f32) = (13., 20.);
 pub const ROW_WIDE: f32 = 440.;
 /// The mark in a row's tile, and the spinner that takes its place.
 pub const ROW_ICON: f32 = 22.;
-/// A field under a row starts where the row's words do.
-pub const FIELD_IN: f32 = super::steps::LOGO + ROW_GAP;
 /// What went wrong.
 pub fn wrong() -> Hsla {
     rgb(0xb91c1c).into()
