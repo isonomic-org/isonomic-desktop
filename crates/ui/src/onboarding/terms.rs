@@ -100,7 +100,7 @@ pub fn action_shadow() -> Vec<BoxShadow> {
     }]
 }
 
-/// The order of events, in seconds from the press on "Start new account".
+/// The order of events, in seconds from the press on "Get started".
 /// One thing at a time: each step starts as the one before it lands.
 pub mod at {
     /// "Recover your account" and the title drop out, then "Start new

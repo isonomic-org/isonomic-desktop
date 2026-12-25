@@ -1,13 +1,13 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The two list steps' panels: "Turn on local AI models", whose rows are
+//! The two list steps' panels: "Choose your AI models", whose rows are
 //! the engine's catalogue of local models, each with its Recommended or
 //! Not recommended pill; and "Integrations and connected apps", whose
 //! rows are the connector catalogue (`crate::connectors`).
 //!
 //! A model or a connector switched on is fetched or connected by
-//! "Setting up your workspace". A connector that takes a token asks for
+//! "Getting Isonomic ready". A connector that takes a token asks for
 //! it in its row before its switch goes on.
 
 use ui::assets::IconName;
@@ -116,10 +116,14 @@ impl Onboarding {
 
     /// What a list step has in its header, beside and under its heading:
     /// the button beside it, and its tabs with their search box.
-    pub(super) fn header_extras(&self, step: usize, cx: &mut Context<Self>) -> Option<(Div, Div)> {
+    pub(super) fn header_extras(
+        &self,
+        step: usize,
+        cx: &mut Context<Self>,
+    ) -> Option<(Option<Div>, Div)> {
         let (which, add, names): (usize, _, Vec<SharedString>) = match step {
-            steps::MODELS => (0, "Import model", self.model_tabs()),
-            steps::LINKS => (1, "Custom integration", self.link_tabs()),
+            steps::MODELS => (0, None, self.model_tabs()),
+            steps::LINKS => (1, Some("Custom server"), self.link_tabs()),
             _ => return None,
         };
         let tabs = TabBar::new(("onboarding-tabs", which))
@@ -145,14 +149,14 @@ impl Onboarding {
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(div().flex_none().child(tabs))
             .children(search);
-        Some((
+        let add = add.map(|add| {
             held(outlined(
                 ("onboarding-add", which),
                 add,
                 Some(IconName::Plus),
-            )),
-            filters,
-        ))
+            ))
+        });
+        Some((add, filters))
     }
 
     /// What is in list `which`'s search box.
@@ -206,7 +210,7 @@ impl Onboarding {
         connectors::tabs().into_iter().map(Into::into).collect()
     }
 
-    /// "Turn on local AI models": the models this Mac may run.
+    /// "Choose your AI models": the models this Mac may run.
     pub(super) fn models_list(&self, cx: &mut Context<Self>) -> AnyElement {
         let Some(catalog) = &self.catalog else {
             return match &self.catalog_trouble {

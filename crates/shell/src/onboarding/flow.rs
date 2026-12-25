@@ -222,7 +222,7 @@ impl Onboarding {
     }
 
     /// A step's forward button: the next step, or after the last,
-    /// "Setting up your workspace" and the handover.
+    /// "Getting Isonomic ready" and the handover.
     pub fn next_step(&mut self, cx: &mut Context<Self>) {
         let (Some(flow), Some(t), None) = (self.flow, self.terms_now(), self.finishing) else {
             return;
@@ -334,12 +334,12 @@ impl Onboarding {
         cx.notify();
     }
 
-    /// Is "Setting up your workspace" up? It draws the laptop itself.
+    /// Is "Getting Isonomic ready" up? It draws the laptop itself.
     pub(super) fn is_setting_up(&self) -> bool {
         self.finishing.is_some()
     }
 
-    /// Count the "Setting up your workspace" screen's motion as played,
+    /// Count the "Getting Isonomic ready" screen's motion as played,
     /// as a test wants it, and to nothing more: the window is handed over
     /// only once the setup itself is done. False where the screen isn't up.
     pub fn skip_setting_up(&mut self, cx: &mut Context<Self>) -> bool {

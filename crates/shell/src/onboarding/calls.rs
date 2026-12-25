@@ -105,7 +105,7 @@ impl Onboarding {
         }
     }
 
-    /// What is said under "Setting up your workspace", if anything is.
+    /// What is said under "Getting Isonomic ready", if anything is.
     pub fn setting_up_says(&self) -> Option<String> {
         self.setup.as_ref().map(|(says, _)| says.to_string())
     }
@@ -184,7 +184,7 @@ impl Onboarding {
         }
     }
 
-    /// "Setting up your workspace": keep the choices, connect the
+    /// "Getting Isonomic ready": keep the choices, connect the
     /// connectors switched on, then fetch the models switched on that
     /// this Mac hasn't got. The rest are started
     /// and left to the engine, whose downloads they are; the first is

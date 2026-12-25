@@ -12,7 +12,7 @@
 //! the laptop somersaults up from the bottom edge as its display lights,
 //! and the title and the two buttons come up after it.
 //!
-//! Pressing "Start new account" brings the third screen, "Before you
+//! Pressing "Get started" brings the third screen, "Before you
 //! continue" (`terms`), which runs from its own clock.
 //!
 //! Everything is drawn from one clock that starts at the first frame. The
@@ -94,7 +94,7 @@ pub struct Onboarding {
     frame: Option<Drawn>,
     /// The mark's sound, in the window a person sees; none in a test's.
     sound: Option<Sound>,
-    /// When "Start new account" was pressed: the third screen's clock.
+    /// When "Get started" was pressed: the third screen's clock.
     terms: Option<Instant>,
     /// That clock running backward, while a press on "Decline" or
     /// "Previous step" is played.
@@ -140,7 +140,7 @@ pub struct Onboarding {
     reading: bool,
     email_tick: Option<ui::Task<()>>,
     /// The later steps: their art, once read; where they are; when
-    /// "Setting up your workspace" began; and their lists' switches. All
+    /// "Getting Isonomic ready" began; and their lists' switches. All
     /// times are on the third screen's clock.
     art: Option<Arc<art::Art>>,
     flow: Option<flow::Flow>,
@@ -158,7 +158,7 @@ pub struct Onboarding {
     /// at the first draw.
     tabs: [usize; 2],
     search: Option<[Entity<InputState>; 2]>,
-    /// What this Mac is called, for "Setting up your workspace".
+    /// What this Mac is called, for "Getting Isonomic ready".
     device: ui::SharedString,
     /// What answers for the engine and this Mac, and what the last call
     /// that failed said, shown under the step's buttons.
@@ -172,7 +172,7 @@ pub struct Onboarding {
     catalog: Option<backend::Catalog>,
     catalog_asked: bool,
     catalog_trouble: Option<ui::SharedString>,
-    /// "Setting up your workspace": what is said under its pill, and
+    /// "Getting Isonomic ready": what is said under its pill, and
     /// whether that went wrong; whether its work is done; and whether its
     /// screen has played.
     setup: Option<(ui::SharedString, bool)>,
@@ -329,7 +329,7 @@ impl Onboarding {
             sound.play();
         }
         // While the mark plays, the laptop's flight is drawn ahead, and
-        // then what "Start new account" sets going.
+        // then what "Get started" sets going.
         cx.spawn(async move |view, cx| {
             let (scale, scene, props) = loop {
                 let Ok((scale, scene, props)) = view.update(cx, |view, _| {

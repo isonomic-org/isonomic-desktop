@@ -25,7 +25,7 @@ pub const CARD_OVER: (f32, f32) = (146.875, 398.);
 pub const CARD_IN: (f32, f32) = (146.875, 470.);
 pub const CARD_DIP: f32 = 5.;
 
-/// "Turn on local AI models": the drives are drawn as the design draws
+/// "Choose your AI models": the drives are drawn as the design draws
 /// them, the way an icon of a drive is: from in front and this many
 /// degrees up, so the top shows with the front edge and its light under
 /// it, and without narrowing toward the back. The boxes are the design's
@@ -95,7 +95,7 @@ pub const EMPTY_PAD: f32 = 48.;
 /// How strong the ring around the pill's mark is.
 pub const SETUP_RING: f32 = 0.5;
 
-/// "Setting up your workspace": the laptop in the middle, 490 across and
+/// "Getting Isonomic ready": the laptop in the middle, 490 across and
 /// as far down as on every other screen, its name under it, and the pill
 /// under that. The design has all three 85 lower.
 pub const SETUP_LAPTOP: f32 = 490.;
@@ -136,7 +136,7 @@ pub mod at {
     /// Nothing but the dots moves after this.
     pub const END: f32 = ART_ARRIVES + FLIGHT + 0.1;
 
-    /// "Setting up your workspace": everything clears, the laptop turns
+    /// "Getting Isonomic ready": everything clears, the laptop turns
     /// over on its way to the middle, its name and the pill come up, and onboarding hands
     /// over.
     pub const CLEAR: f32 = 0.4;

@@ -27,20 +27,20 @@ fn below(top: f32) -> f32 {
 }
 
 /// How far something that is leaving has gone, `t` seconds after the
-/// press on "Start new account"; nothing before it.
+/// press on "Get started"; nothing before it.
 fn departed(t: Option<f32>) -> f32 {
     t.map_or(0., |t| {
         motion::ease(motion::DEPART, motion::progress(t, 0., third::LEAVE))
     })
 }
 
-/// The same for "Start new account", which leaves a step later.
+/// The same for "Get started", which leaves a step later.
 fn departed_after(t: Option<f32>) -> f32 {
     departed(t.map(|t| t - third::LEAVE_STAGGER))
 }
 
 impl Onboarding {
-    /// "Start new account", which leaves to the right when pressed.
+    /// "Get started", which leaves to the right when pressed.
     fn new_account(&self, now: f32, cx: &mut Context<Self>) -> impl IntoElement {
         let (wide, tall) = design::BUTTON;
         let (pad_left, pad_right) = design::BUTTON_PAD;
@@ -86,7 +86,7 @@ impl Onboarding {
                             .justify_between()
                             .text_points(design::BUTTON_LABEL)
                             .font_weight(FontWeight::MEDIUM)
-                            .child("Start new account")
+                            .child("Get started")
                             .child(ring),
                     ),
             )

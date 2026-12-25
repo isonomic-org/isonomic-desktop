@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The later steps' drawing: each step's art in the sidebar, its panel,
-//! and "Setting up your workspace". The panels' bodies
+//! and "Getting Isonomic ready". The panels' bodies
 //! are in `flow_bodies`.
 
 use ui::onboarding::sign_in::{self as fourth};
@@ -158,6 +158,7 @@ impl Onboarding {
         // A list step has a button beside its heading and its tabs under
         // it, all above the rule.
         let (add, filters) = self.header_extras(index, cx).unzip();
+        let add = add.flatten();
         let listed = filters.is_some();
         let titles = div()
             .flex_1()

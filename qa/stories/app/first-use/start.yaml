@@ -10,7 +10,7 @@ stories:
   steps:
   - open: first-use
   - expect:
-      present: [onboarding-title, onboarding-new-account, onboarding-recover-link, {text: Welcome to Isonomic}, {text: Start new account}, {text: Recover existing account}]
+      present: [onboarding-title, onboarding-new-account, onboarding-recover-link, {text: Welcome to Isonomic}, {text: Get started}, {text: Recover existing account}]
       absent: [onboarding-terms, onboarding-sign-in, recover]
       no_overlap: {within: onboarding}
       inside_the_window: onboarding
@@ -69,7 +69,7 @@ stories:
   - play_out: null
   - expect:
       absent: onboarding-terms
-      present: {text: Start new account}
+      present: {text: Get started}
   - act: {click: onboarding-new-account}
   - play_out: null
   - expect: {present: onboarding-terms}
@@ -139,7 +139,7 @@ stories:
   - act: {click: recover-back}
   - expect:
       absent: recover
-      present: {text: Start new account}
+      present: {text: Get started}
   backend:
   - call: {name: setup.restore_kit, times: 0}
 - id: first-use.recover.words
