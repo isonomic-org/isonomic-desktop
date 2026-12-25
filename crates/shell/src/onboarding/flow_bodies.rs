@@ -154,8 +154,8 @@ impl Onboarding {
     /// there.
     pub(super) fn created_says(&self) -> &'static steps::Created {
         match (&self.signed_in, self.restored) {
-            (Some(_), true) => &steps::SIGNED_IN_RESTORED,
-            (Some(_), false) => &steps::SIGNED_IN,
+            // Just signed in is "You are signed in", drawn by itself.
+            (Some(_), _) => &steps::SIGNED_IN_RESTORED,
             (None, true) => &steps::RESTORED,
             (None, false) if self.accounts.available() => &steps::LOCAL,
             (None, false) => &steps::LOCAL_ONLY,

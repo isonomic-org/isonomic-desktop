@@ -281,6 +281,20 @@ stories:
   - act: {click: onboarding-local}
   - play_out: null
   - expect: {present: onboarding-created}
+- id: sign-in.email.resend-silent
+  title: Another code that is never said to be sent is given up on, and said under the boxes
+  covers: {onboarding-email-code: [sent-again]}
+  tags: [break-it]
+  steps:
+  - open: first-use/sign-in
+  - type: person@example.com
+  - key: enter
+  - expect: {present: onboarding-email-code}
+  - play_out: resend-wait
+  - fake: {hold: account.email_begin}
+  - act: {click: {text: Resend code}}
+  - pass: 31
+  - expect: {present: [onboarding-email-code, {text: 'Isonomic’s engine hasn’t answered. It may still be starting: try again in a moment.'}]}
 - id: sign-in.email.different
   title: Another address can be used after a code was sent
   covers: {onboarding-email-different: [pressed]}

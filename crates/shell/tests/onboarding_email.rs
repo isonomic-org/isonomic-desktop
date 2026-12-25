@@ -345,6 +345,10 @@ fn staying_local_leaves_a_code_behind(cx: &mut TestAppContext) {
     // A code still on its way doesn't hold staying local back.
     run.click(cx, "onboarding-local");
     assert!(run.created(cx));
+    // Its answer, coming late, changes nothing.
+    run.accounts.email_answers();
+    cx.run_until_parked();
+    assert!(run.created(cx));
     assert_eq!(run.id(cx).as_deref(), Some(SAMPLE_ID));
 }
 

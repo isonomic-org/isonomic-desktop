@@ -37,7 +37,7 @@ screens:
     controls:
       - {id: onboarding-sign-in, kind: screen, status: built, states: [open]}
       - {id: onboarding-ways, kind: value, status: built, states: [wallet-and-email, email-only, local-only, refused, unread]}
-      - {id: onboarding-wallet, kind: pressable, status: built, states: [rest, focused, pressed]}
+      - {id: onboarding-wallet, kind: pressable, status: built, states: [rest, focused, disabled, pressed]}
       - {id: onboarding-local, kind: pressable, status: built, states: [rest, focused, after-trouble, disabled, pressed, refused]}
       - {id: onboarding-sign-in-note, kind: banner, status: built, states: [known]}
       - {id: onboarding-previous, kind: pressable, status: built, states: [rest, focused, pressed, from-the-code]}
