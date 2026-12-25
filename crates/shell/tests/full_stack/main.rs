@@ -97,7 +97,7 @@ fn models() {
 #[test]
 fn memory() {
     suite("memory", |shared| {
-        let config = &suites::own_capsule(shared);
+        let config = &suites::own_capsule(shared, "memory");
         let results = config.results();
         let stack = Stack::start(config);
         let shell = stack.client();
@@ -134,10 +134,14 @@ fn memory() {
 
 #[test]
 fn connectors() {
-    suite("connector", |config| {
+    suite("connector", |shared| {
+        // Its own Capsule: Chat is approved here, which off macOS fails in
+        // a Capsule whose ID an earlier suite's engine made.
+        let config = &suites::own_capsule(shared, "connectors");
         let stack = Stack::start(config);
         let shell = stack.client();
         stack.runtime.block_on(connectors::run(config, &shell));
         stack.stop();
+        let _ = std::fs::remove_dir_all(&config.capsule);
     });
 }

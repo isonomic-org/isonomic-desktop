@@ -194,15 +194,26 @@ async fn fetch(workspace: &dyn Workspace, id: &str) -> Result<String, String> {
     Err(format!("the stream ended at {last:?} bytes"))
 }
 
-/// One message straight to the model gateway, as Inference serves it.
+/// One message straight to the model gateway, as Inference serves it,
+/// with reasoning off. A model that always reasons refuses that, rightly,
+/// so it is asked again with reasoning on and room to reason.
 async fn direct(shell: &Client, id: &str) -> Result<String, String> {
+    match ask(shell, id, false).await {
+        Err(e) if e.to_lowercase().contains("reason") => ask(shell, id, true)
+            .await
+            .map_err(|again| format!("{e}; with reasoning on: {again}")),
+        answer => answer,
+    }
+}
+
+async fn ask(shell: &Client, id: &str, reasoning: bool) -> Result<String, String> {
     let request = StreamRequest {
         model: Some(id.to_owned()),
         messages: vec![Message::user("Reply with the one word: pong")],
         tools: vec![],
         temperature: Some(0.0),
-        max_tokens: Some(512),
-        reasoning: Some(false),
+        max_tokens: Some(if reasoning { 4096 } else { 512 }),
+        reasoning: Some(reasoning),
         project: None,
     };
     let mut stream = shell
