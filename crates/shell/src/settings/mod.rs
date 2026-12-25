@@ -51,6 +51,7 @@ use std::sync::Arc;
 
 use isonomic_app::SettingsStore;
 use isonomic_client::Live;
+use ui::component::group_box::GroupBoxVariant;
 use ui::component::setting::{Settings as SettingsWindow, SettingsSelection};
 use ui::{
     div, AppContext as _, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement,
@@ -495,7 +496,9 @@ impl Render for Settings {
             can_delete_all: self.can_delete_all_data(),
             compute: self.compute.clone(),
         };
-        let mut window = SettingsWindow::new(ids::WINDOW).selection(&self.selection);
+        let mut window = SettingsWindow::new(ids::WINDOW)
+            .selection(&self.selection)
+            .with_group_variant(GroupBoxVariant::Outline);
         for section in nav::SECTIONS {
             window = window.section(section.title, pages::section_pages(section, &inputs));
         }
