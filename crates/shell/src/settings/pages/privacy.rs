@@ -24,9 +24,11 @@ use ui::{IntoElement, ParentElement as _, SharedString, Styled as _};
 
 use super::super::data::Loaded;
 use super::super::dialogs::confirm;
+use super::super::engine::NEEDS_UPDATE;
 use super::super::{ids, states};
 use super::general::switch;
 use super::{privacy_reports, slug, PageInputs};
+use crate::workspace::engine::OLDER_ENGINE;
 
 pub const PAGE: &str = "privacy";
 
@@ -145,22 +147,28 @@ fn summary(inputs: &PageInputs) -> SettingItem {
     let view = inputs.view.clone();
     // Models' switch can be turned on only once the engine has said what it
     // keeps; until then the button would lead to a row that is off.
-    let usable = inputs.engine.is_some() && !matches!(inputs.models.only_here, Loaded::Failed(_));
+    let off: Option<SharedString> = match &inputs.models.only_here {
+        _ if inputs.engine.is_none() => Some("This window was opened without the engine.".into()),
+        Loaded::Failed(why) if why == NEEDS_UPDATE || why == OLDER_ENGINE => {
+            Some(ONLY_HERE_NOT_YET.into())
+        }
+        Loaded::Failed(why) => Some(format!("Couldn\u{2019}t be read: {why}").into()),
+        _ => None,
+    };
     SettingItem::render(move |_, window, cx| {
         let id = ids::control(PAGE, "summary.only-this-device");
         let open = go_to(&view, id.clone(), "Only this device", "models");
-        let open = if usable {
-            open.into_any_element()
-        } else {
-            states::why(
+        let open = match off.clone() {
+            None => open.into_any_element(),
+            Some(why) => states::why(
                 ids::part(&id, "why"),
                 open.disabled(true),
                 "Only this device",
-                ONLY_HERE_NOT_YET,
+                why,
                 window,
                 cx,
             )
-            .into_any_element()
+            .into_any_element(),
         };
         states::findable(
             ids::control(PAGE, FIRST),
