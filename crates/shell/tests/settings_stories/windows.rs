@@ -293,7 +293,7 @@ impl World {
             self.here()?
                 .update_window(window, |_, window, cx| {
                     shell.update(cx, |shell, cx| {
-                        // The app starts with the focus in the bar.
+                        // The app starts with the focus on the tab on show.
                         shell.focus_start(window, cx);
                         shell.show_settings(window, cx)
                     })

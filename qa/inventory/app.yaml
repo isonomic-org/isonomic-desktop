@@ -88,7 +88,7 @@ screens:
       - {id: home-search-button, kind: pressable, status: built, states: [pressed]}
       - {id: logs-back, kind: pressable, status: built, states: [rest, pressed, after-trouble]}
       - {id: logs-models, kind: pressable, status: built, states: [pressed]}
-      - {id: tab-home, kind: pressable, status: built, states: [named, focused, pressed]}
+      - {id: tab-home, kind: pressable, status: built, states: [named, focused, pressed], note: "the Home tab's icon; the tab itself is found by role"}
       - {id: bar-settings, kind: value, status: built, states: [named]}
       - {id: settings-button, kind: pressable, status: built, states: [named, focused, pressed]}
       - {id: back-button, kind: pressable, status: built, states: [off]}
