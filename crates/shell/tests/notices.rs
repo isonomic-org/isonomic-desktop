@@ -31,6 +31,7 @@ use shell::settings::engine::SettingsEngine;
 use shell::updates::{UpdateStage, UpdateStatus};
 use shell::Shell;
 use tokio::sync::watch;
+use ui::test::TestWindowExt as _;
 use ui::{
     AnyWindowHandle, AppContext as _, Entity, SystemNotificationResponse, TestAppContext,
     VisualTestContext, WindowOptions,
@@ -371,4 +372,50 @@ fn an_app_that_waits_is_told_when_more_waits_and_opens_when_pressed(cx: &mut Tes
     .unwrap();
     h.press(cx, "app:com.example.notes");
     assert_eq!(h.at(cx), NOTES);
+}
+
+#[ui::test]
+fn an_app_with_no_tab_that_asks_marks_the_plus_until_its_tab_opens(cx: &mut TestAppContext) {
+    let h = open(cx);
+    let marked = |cx: &mut TestAppContext, id: &'static str| {
+        cx.update_window(h.window, |_, window, cx| {
+            window.render_frame(cx);
+            window.try_find(id).is_some_and(|found| found.visible())
+        })
+        .unwrap()
+    };
+    cx.update_window(h.window, |_, window, cx| {
+        h.shell.update(cx, |shell, cx| {
+            shell.load_at_start(&[NOTES.into()], window, cx)
+        })
+    })
+    .unwrap();
+    let tab = h
+        .shell
+        .read_with(cx, |shell, _| shell.app(NOTES).cloned())
+        .unwrap();
+    wait_until(cx, &tab, |tab| matches!(tab.state(), AppState::Open(_)));
+    assert!(!marked(cx, "attention-new-tab"));
+    HOST.with(|host| {
+        host.borrow()
+            .as_ref()
+            .unwrap()
+            .set_attention(Attention::Dot)
+    });
+    wait_until(cx, &tab, |tab| tab.attention() == Attention::Dot);
+    assert!(
+        marked(cx, "attention-new-tab"),
+        "built with no tab, it asks"
+    );
+    cx.update_window(h.window, |_, window, cx| {
+        h.shell
+            .update(cx, |shell, cx| shell.open_app(NOTES, window, cx))
+    })
+    .unwrap();
+    cx.run_until_parked();
+    assert!(!marked(cx, "attention-new-tab"));
+    assert!(
+        marked(cx, "attention-com.example.notes"),
+        "its own tab says it"
+    );
 }

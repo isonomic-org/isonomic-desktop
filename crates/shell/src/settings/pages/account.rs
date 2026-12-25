@@ -24,8 +24,6 @@ use isonomic_proto::identity::KitStatus;
 use ui::base::{h_flex, v_flex};
 use ui::component::alert::Alert;
 use ui::component::avatar::Avatar;
-
-use crate::settings::model::SettingsModel;
 use ui::component::button::Button;
 use ui::component::copy_button::CopyButton;
 use ui::component::setting::{SettingField, SettingItem};
@@ -38,6 +36,7 @@ use super::super::account_sign_in::{DISPLAY_NAME, PICTURE};
 use super::super::data::Loaded;
 use super::super::dialogs::account::{self, Which};
 use super::super::engine::SettingsEngine;
+use super::super::model::SettingsModel;
 use super::super::{ids, states, Settings};
 use super::{account_signed_in, PageInputs};
 

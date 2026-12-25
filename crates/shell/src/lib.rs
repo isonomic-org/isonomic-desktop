@@ -243,12 +243,7 @@ impl Shell {
             Attention::Count(0) => Attention::None,
             asked => asked,
         });
-        asked.fold(Attention::None, |all, asked| match (all, asked) {
-            (Attention::Count(a), Attention::Count(b)) => Attention::Count(a.max(b)),
-            (Attention::Count(n), _) | (_, Attention::Count(n)) => Attention::Count(n),
-            (Attention::Dot, _) | (_, Attention::Dot) => Attention::Dot,
-            _ => Attention::None,
-        })
+        asked.fold(Attention::None, strongest)
     }
 
     /// Every view of an app the window holds, by the id of the tab that
@@ -544,5 +539,16 @@ impl Shell {
             self.enforce_cap(cx);
         }
         cx.notify();
+    }
+}
+
+/// The stronger of two asks for attention: a count over a dot over none,
+/// and the larger count.
+pub(crate) fn strongest(all: Attention, asked: Attention) -> Attention {
+    match (all, asked) {
+        (Attention::Count(a), Attention::Count(b)) => Attention::Count(a.max(b)),
+        (Attention::Count(n), _) | (_, Attention::Count(n)) => Attention::Count(n),
+        (Attention::Dot, _) | (_, Attention::Dot) => Attention::Dot,
+        _ => Attention::None,
     }
 }

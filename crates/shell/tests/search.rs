@@ -25,6 +25,9 @@ use ui::{
     WindowBounds, WindowOptions,
 };
 
+#[path = "support/going.rs"]
+mod going;
+
 struct NoLogs;
 
 impl LogSource for NoLogs {
@@ -104,15 +107,14 @@ fn dialog(
 #[ui::test]
 fn the_bars_button_opens_the_box_on_every_screen(cx: &mut TestAppContext) {
     let (_runtime, _engine, window, shell) = open(cx);
-    for screen in ["tab-home", "com.isonomic.docs", "bar-settings"] {
-        match screen.starts_with("com.") {
-            true => cx
-                .update_window(window, |_, window, cx| {
-                    shell.update(cx, |shell, cx| shell.open_app(screen, window, cx));
-                })
-                .unwrap(),
-            false => click(cx, window, screen),
-        }
+    // Home, an app and Settings, each as a person gets to it.
+    let screens: [&dyn Fn(&mut TestAppContext); 3] = [
+        &|cx| click(cx, window, "tab-home"),
+        &|cx| going::go(cx, window, &shell, "com.isonomic.docs"),
+        &|cx| click(cx, window, "bar-settings"),
+    ];
+    for show in screens {
+        show(cx);
         click(cx, window, "bar-search");
         assert_eq!(dialog(cx, window, &shell).as_deref(), Some(DIALOG));
         cx.simulate_keystrokes(window, "escape");

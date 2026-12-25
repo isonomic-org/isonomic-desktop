@@ -249,10 +249,11 @@ fn a_click_that_fails_is_said_every_time_even_in_the_same_words(cx: &mut TestApp
     assert_eq!(passing(cx, window), 1);
     assert_eq!(notices(cx, &shell), [FAILED]);
 
-    // A second click, later than a double click would be, fails the same
-    // way, so quickly that the window sees nothing in between but the
-    // counts. It is said again, and Home does not show the same notice twice.
-    cx.executor().advance_clock(Duration::from_secs(1));
+    // A second click fails the same way, so quickly that the window sees
+    // nothing in between but the counts. It is said again, and Home does
+    // not show the same notice twice. It comes once the notice has slid into
+    // place: while it slides in, the library draws it over the end of the bar.
+    cx.executor().advance_clock(Duration::from_millis(400));
     click(cx, window, "update-button");
     assert_eq!(clicks.get(), 2);
     said(cx, &shell, UpdateStage::Ready, Some(FAILED), (2, 2));

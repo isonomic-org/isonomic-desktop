@@ -167,6 +167,12 @@ fn the_bar_is_reachable_by_keyboard(cx: &mut TestAppContext) {
         })
         .unwrap();
     assert!(open, "the plus's menu lists the app");
+    // The menu is worked by keyboard too: the first app opens in a new tab.
+    press(cx, &h, "down enter");
+    let tabs = h
+        .shell
+        .read_with(cx, |shell, _| shell.open_tabs().join(" "));
+    assert_eq!(tabs, "home com.isonomic.test-alpha");
 }
 
 #[ui::test]

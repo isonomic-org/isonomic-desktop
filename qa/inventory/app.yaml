@@ -91,6 +91,12 @@ screens:
       - {id: tab-home, kind: pressable, status: built, states: [named, focused, pressed]}
       - {id: bar-settings, kind: value, status: built, states: [named]}
       - {id: settings-button, kind: pressable, status: built, states: [named, focused, pressed]}
+      - {id: back-button, kind: pressable, status: built, states: [off]}
+      - {id: forward-button, kind: pressable, status: built, states: [off]}
+      - {id: sidebar-button, kind: pressable, status: built, states: [off]}
+      - {id: search-button, kind: pressable, status: built, states: [pressed]}
+      - {id: profile-button, kind: pressable, status: built, states: [named, pressed]}
+      - {id: new-tab-button, kind: pressable, status: built, states: [pressed]}
       - {id: service-memory, kind: pressable, status: built, states: [pressed]}
       - {id: state-healthy, kind: value, status: built, states: [known]}
       - {id: state-starting, kind: value, status: built, states: [known]}

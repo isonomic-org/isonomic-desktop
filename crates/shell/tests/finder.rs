@@ -27,6 +27,9 @@ use ui::{
     SharedString, TestAppContext, WindowBounds, WindowOptions,
 };
 
+#[path = "support/going.rs"]
+mod going;
+
 ui::actions!(finder_test, [Ring]);
 
 struct NoLogs;
@@ -121,12 +124,7 @@ impl Harness {
 
     /// Go to the tab of `id` shown last, or open one, as search does.
     fn go(&self, cx: &mut TestAppContext, id: &str) {
-        cx.update_window(self.window, |_, window, cx| {
-            self.shell
-                .update(cx, |shell, cx| shell.open_app(id, window, cx));
-            window.render_frame(cx);
-        })
-        .unwrap();
+        going::go(cx, self.window, &self.shell, id);
         cx.run_until_parked();
     }
 

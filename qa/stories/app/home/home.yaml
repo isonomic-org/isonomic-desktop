@@ -55,6 +55,26 @@ stories:
   - expect:
       present: [{role: Tab, name: Home}, {role: Button, name: Settings}]
       all_named: window-bar
+- id: home.bar.buttons
+  title: Back, forward and the sidebar are named and off, search opens the box, the plus offers the apps and the picture opens Account
+  covers: {back-button: [off], forward-button: [off], sidebar-button: [off], search-button: [pressed], new-tab-button: [pressed], profile-button: [named, pressed]}
+  tags: [a11y]
+  given: {tabs: [hello]}
+  steps:
+  - open: home
+  - expect:
+      present: [{role: Button, name: Back}, {role: Button, name: Forward}, {role: Button, name: Toggle sidebar}, {role: Button, name: Account}]
+      disabled: [back-button, forward-button, sidebar-button]
+  - act: {click: search-button}
+  - wait: {until: present, target: finder}
+  - key: escape
+  - expect: {absent: finder}
+  - act: {click: new-tab-button}
+  - wait: {until: present, target: {role: MenuItem, name: Hello}}
+  - key: escape
+  - act: {click: profile-button}
+  - wait: {until: present, target: settings}
+  - expect: {present: {text: Account}, absent: home}
 - id: home.bar.keyboard
   title: Tab goes round the whole window from the tab on show
   covers: {tab-home: [focused], settings-button: [focused]}

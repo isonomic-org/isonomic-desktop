@@ -28,6 +28,9 @@ use ui::{
     WindowOptions,
 };
 
+#[path = "support/going.rs"]
+mod going;
+
 struct NoLogs;
 
 impl LogSource for NoLogs {
@@ -154,12 +157,7 @@ impl Harness {
 
     /// Go to the tab of `id` shown last, or open one, as search does.
     fn go(&self, cx: &mut TestAppContext, id: &str) {
-        cx.update_window(self.window, |_, window, cx| {
-            self.shell
-                .update(cx, |shell, cx| shell.open_app(id, window, cx));
-            window.render_frame(cx);
-        })
-        .unwrap();
+        going::go(cx, self.window, &self.shell, id);
         cx.run_until_parked();
     }
 
@@ -309,7 +307,8 @@ fn closing_a_tab_unloads_its_app_and_going_to_it_opens_it_again(cx: &mut TestApp
 #[ui::test]
 fn an_app_closed_while_it_opens_stays_closed(cx: &mut TestAppContext) {
     let h = open(cx, vec![register::<Docs>()], &settings());
-    h.go(cx, DOCS);
+    // Not settled after: the grant's answer stays unread until the close.
+    going::go(cx, h.window, &h.shell, DOCS);
     let tab = h.shell.read_with(cx, |s, _| s.app(DOCS).cloned()).unwrap();
     assert!(tab.read_with(cx, |tab, _| matches!(tab.state(), AppState::Granting)));
     h.click(cx, format!("tab-close-{DOCS}"));

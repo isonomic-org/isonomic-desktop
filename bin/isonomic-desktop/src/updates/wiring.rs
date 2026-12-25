@@ -129,7 +129,7 @@ fn click_button(cx: &mut TestAppContext, window: AnyWindowHandle) {
 }
 
 #[ui::test]
-fn the_rail_follows_the_updater_and_its_button_is_the_click(cx: &mut TestAppContext) {
+fn the_bar_follows_the_updater_and_its_button_is_the_click(cx: &mut TestAppContext) {
     let (window, shell) = open(cx);
     let (updater, states) = watch::channel(State::default());
     let clicks = Rc::new(Cell::new(0));

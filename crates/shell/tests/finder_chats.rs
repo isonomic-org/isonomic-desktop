@@ -28,6 +28,9 @@ use ui::{
     WindowOptions,
 };
 
+#[path = "support/going.rs"]
+mod going;
+
 struct NoLogs;
 
 impl LogSource for NoLogs {
@@ -168,12 +171,7 @@ impl Harness {
 
     /// Go to the tab of `id` shown last, or open one, as search does.
     fn go(&self, cx: &mut TestAppContext, id: &str) {
-        cx.update_window(self.window, |_, window, cx| {
-            self.shell
-                .update(cx, |shell, cx| shell.open_app(id, window, cx));
-            window.render_frame(cx);
-        })
-        .unwrap();
+        going::go(cx, self.window, &self.shell, id);
         cx.run_until_parked();
     }
 

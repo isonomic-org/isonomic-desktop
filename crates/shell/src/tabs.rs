@@ -27,8 +27,8 @@ use ui::component::menu::{DropdownMenu as _, PopupMenuItem};
 use ui::component::tab::{Tab as StripTab, TabBar};
 use ui::component::{Icon, Sizable as _, WindowExt as _};
 use ui::{
-    div, AnyView, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, SharedString, Styled as _, TestSupportExt as _, Window,
+    div, AnyElement, AnyView, AppContext as _, Context, Entity, InteractiveElement as _,
+    IntoElement, ParentElement as _, SharedString, Styled as _, TestSupportExt as _, Window,
 };
 
 use crate::apps::{AppHost, AppTab, Entry, Place, Placeholder};
@@ -325,12 +325,8 @@ impl Shell {
         let apps: Vec<_> = apps
             .map(|entry| (entry.id.clone(), entry.title.clone(), entry.icon.clone()))
             .collect();
-        let button = Button::new("new-tab-button")
-            .ghost()
-            .small()
+        let button = crate::bar::bar_button("new-tab-button", "New tab")
             .icon(Icon::from(ui::assets::IconName::Plus))
-            .tooltip("New tab")
-            .accessibility_label("New tab")
             .dropdown_menu(move |menu, _, _| {
                 apps.iter().fold(menu, |menu, (id, title, icon)| {
                     let (shell, id) = (shell.clone(), id.clone());
@@ -345,6 +341,15 @@ impl Shell {
                     menu.item(item)
                 })
             });
+        // An app built without a tab, such as one loaded at the start, can
+        // still ask for the person: the plus carries it.
+        let tabless = (0..self.listed.len())
+            .filter(|of| self.listed[*of].app.is_some())
+            .filter(|of| !self.open.iter().any(|open| open.of == *of));
+        let asked = tabless
+            .map(|of| self.attention(of, cx))
+            .fold(Attention::None, crate::strongest);
+        let button = marked(asked, "new-tab", button);
         div().id("new-tab").test_support().child(button)
     }
 
@@ -362,20 +367,7 @@ impl Shell {
             };
             // What this tab's own view of its app asks for.
             let asked = open.app.as_ref().map(|app| app.read(cx).attention());
-            let icon = match asked.unwrap_or(Attention::None) {
-                Attention::None | Attention::Count(0) => icon.into_any_element(),
-                asked => {
-                    let badge = match asked {
-                        Attention::Count(n) => Badge::new().count(n as usize),
-                        _ => Badge::new().dot(),
-                    };
-                    div()
-                        .id(SharedString::from(format!("attention-{id}")))
-                        .test_support()
-                        .child(badge.child(icon))
-                        .into_any_element()
-                }
-            };
+            let icon = marked(asked.unwrap_or(Attention::None), &id, icon);
             let shown = StripTab::new().aria_label(tab.title.clone()).child(
                 h_flex()
                     .gap_2()
@@ -426,6 +418,21 @@ impl Shell {
             .child(div().min_w_0().child(bar))
             .child(self.plus(cx))
     }
+}
+
+/// `child` with a badge when `asked` asks for the person, findable as
+/// `attention-<id>`; as it is otherwise.
+fn marked(asked: Attention, id: &str, child: impl IntoElement) -> AnyElement {
+    let badge = match asked {
+        Attention::None | Attention::Count(0) => return child.into_any_element(),
+        Attention::Count(n) => Badge::new().count(n as usize),
+        _ => Badge::new().dot(),
+    };
+    div()
+        .id(SharedString::from(format!("attention-{id}")))
+        .test_support()
+        .child(badge.child(child))
+        .into_any_element()
 }
 
 #[cfg(test)]

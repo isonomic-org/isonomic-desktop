@@ -39,6 +39,10 @@ use ui::{
     TestSupportExt as _, Window, WindowBounds, WindowOptions,
 };
 
+#[path = "support/going.rs"]
+mod going;
+use going::go;
+
 const FILES_APP: &str = "com.isonomic.folders-check";
 
 thread_local! {
@@ -161,14 +165,6 @@ fn shown(cx: &mut TestAppContext, window: AnyWindowHandle, id: &str) -> bool {
         window.try_find(id).map(|e| e.visible()).unwrap_or(false)
     })
     .unwrap()
-}
-
-/// Go to the tab of `id`, or open one, as search does.
-fn go(cx: &mut TestAppContext, window: AnyWindowHandle, shell: &Entity<Shell>, id: &str) {
-    cx.update_window(window, |_, window, cx| {
-        shell.update(cx, |shell, cx| shell.open_app(id, window, cx));
-    })
-    .unwrap();
 }
 
 fn click(cx: &mut TestAppContext, window: AnyWindowHandle, id: &str) {

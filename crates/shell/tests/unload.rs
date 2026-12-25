@@ -22,12 +22,14 @@ use shell::lifecycle::ASK_AGAIN;
 use shell::logs::LogSource;
 use shell::Shell;
 use tokio::sync::watch;
-use ui::test::TestWindowExt as _;
 use ui::{
     div, px, size, AnyView, AnyWindowHandle, AppContext as _, Bounds, Context, Entity, FocusHandle,
     IntoElement, ParentElement as _, Point, Render, TestAppContext, Window, WindowBounds,
     WindowOptions,
 };
+
+#[path = "support/going.rs"]
+mod going;
 
 struct NoLogs;
 
@@ -140,12 +142,7 @@ fn open(cx: &mut TestAppContext) -> Harness {
 impl Harness {
     /// Open the tab of `id` and wait until its app is built.
     fn open_app(&self, cx: &mut TestAppContext, id: &str) {
-        cx.update_window(self.window, |_, window, cx| {
-            self.shell
-                .update(cx, |shell, cx| shell.open_app(id, window, cx));
-            window.render_frame(cx);
-        })
-        .unwrap();
+        going::go(cx, self.window, &self.shell, id);
         let tab = self.shell.read_with(cx, |s, _| s.app(id).cloned()).unwrap();
         isonomic_app::testing::wait_until(cx, &tab, |tab| {
             matches!(tab.state(), shell::apps::AppState::Open(_))
