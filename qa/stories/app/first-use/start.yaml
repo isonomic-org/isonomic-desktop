@@ -89,7 +89,6 @@ stories:
   title: Tab stays on the terms' own buttons
   covers: {onboarding-accept: [focused], onboarding-decline: [focused]}
   tags: [a11y]
-  known: {why: 'Tab goes on to the buttons of the step underneath, which are out of sight', fails: Tab leaves it for Button None at window-backdrop/root/onboarding/onboarding-new-account}
   steps:
   - open: first-use/terms
   - tab_through: {in: onboarding-terms, from: onboarding-decline}

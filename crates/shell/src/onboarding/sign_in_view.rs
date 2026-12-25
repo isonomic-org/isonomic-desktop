@@ -64,6 +64,12 @@ fn turning() -> Spinner {
 }
 
 impl Onboarding {
+    /// Whether the sign-in step is the one in view. Once a later step is
+    /// on, its buttons are behind it, out of sight: no Tab stops.
+    pub(super) fn sign_in_live(&self) -> bool {
+        self.terms_now().is_none_or(|t| self.flow_at(t).is_none())
+    }
+
     /// The ID card, at `p` seconds into the fourth screen. It goes under
     /// the panel, which it comes out from.
     pub(super) fn card_layer(&self, p: f32) -> impl IntoElement {
@@ -100,22 +106,26 @@ impl Onboarding {
     /// so.
     fn ways(&self, cx: &mut Context<Self>) -> AnyElement {
         let offered = self.may_sign_in();
+        let live = self.sign_in_live();
         let by_wallet = self.accounts.offers_wallet();
         let wallet_says = match self.accounts.available() && !by_wallet {
             true => NO_WALLET,
             false => words::WALLET.1,
         };
         let wallet = outlined("onboarding-wallet", words::WALLET.2, None)
+            .tab_stop(live)
             .disabled(!offered || !by_wallet)
             .on_click(cx.listener(|view, _, window, cx| {
                 view.ask_to_sign_in(SignInWith::Wallet, window, cx)
             }));
         let email = outlined("onboarding-email", words::EMAIL.2, None)
+            .tab_stop(live)
             .disabled(!offered)
             .on_click(cx.listener(|view, _, window, cx| {
                 view.ask_to_sign_in(SignInWith::Email, window, cx)
             }));
         let local = outlined("onboarding-local", words::LOCAL.2, None)
+            .tab_stop(live)
             .disabled(self.staying || self.unread)
             .on_click(cx.listener(|view, _, _, cx| view.stay_local(cx)));
         card()
@@ -159,11 +169,13 @@ impl Onboarding {
             let again = waiting.page.is_some().then(|| {
                 held(
                     outlined("onboarding-page-again", "Open the page again", None)
+                        .tab_stop(self.sign_in_live())
                         .on_click(cx.listener(|view, _, _, cx| view.open_page_again(cx))),
                 )
             });
             let cancel = held(
                 outlined("onboarding-cancel", "Cancel", None)
+                    .tab_stop(self.sign_in_live())
                     .on_click(cx.listener(|view, _, _, cx| view.cancel_sign_in(cx))),
             );
             return card()
@@ -180,6 +192,7 @@ impl Onboarding {
         if let Some(account) = &self.signed_in {
             let go = held(
                 outlined("onboarding-carry-on", "Continue", None)
+                    .tab_stop(self.sign_in_live())
                     .on_click(cx.listener(|view, _, _, cx| view.carry_on(cx))),
             );
             return card()
@@ -204,6 +217,7 @@ impl Onboarding {
 
     /// The panel, which slides over the last one from the right.
     pub(super) fn sign_in_panel(&self, p: f32, cx: &mut Context<Self>) -> impl IntoElement {
+        let live = self.sign_in_live();
         let slid = motion::ease(motion::ARRIVE, motion::progress(p, 0., at::SLIDE));
         let (left, top, wide) = design::CONTENT;
         let (heading, heading_line) = shared::HEADING;
@@ -284,7 +298,7 @@ impl Onboarding {
                     .child(self.action(
                         "onboarding-previous",
                         "Previous step",
-                        false,
+                        (false, live),
                         Onboarding::previous_step,
                         cx,
                     ))

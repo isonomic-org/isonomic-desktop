@@ -293,6 +293,7 @@ impl Onboarding {
         let flow = &entry.flow;
         let cancel = held(
             outlined("onboarding-email-cancel", "Cancel", None)
+                .tab_stop(self.sign_in_live())
                 .disabled(self.checking_code())
                 .on_click(cx.listener(|view, _, _, cx| view.cancel_email(cx))),
         );
@@ -304,6 +305,7 @@ impl Onboarding {
         let (id, about, field, first): (_, _, _, _) = if flow.sent.is_some() {
             let different = held(
                 outlined("onboarding-email-different", "Use a different email", None)
+                    .tab_stop(self.sign_in_live())
                     .disabled(self.checking_code())
                     .on_click(cx.listener(|view, _, window, cx| view.different_email(window, cx))),
             );
@@ -323,6 +325,7 @@ impl Onboarding {
             let ok = well_formed(&entry.address.read(cx).value()) && !flow.busy && wait == 0;
             let next = held(
                 outlined("onboarding-email-continue", "Continue", None)
+                    .tab_stop(self.sign_in_live())
                     .disabled(!ok)
                     .on_click(cx.listener(|view, _, window, cx| view.send_code(window, cx))),
             );
