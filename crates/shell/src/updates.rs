@@ -128,7 +128,12 @@ impl Shell {
         if status.failed_clicks != shown.failed_clicks {
             self.updates.to_tell = status.click_answer.clone();
         }
+        let ready = status.stage == UpdateStage::Ready && shown.stage != UpdateStage::Ready;
         self.updates.status = status;
+        if ready {
+            let version = self.updates.status.version.clone();
+            self.tell_update_ready(&version, cx);
+        }
         self.tell_settings_about(cx);
         cx.notify();
     }
