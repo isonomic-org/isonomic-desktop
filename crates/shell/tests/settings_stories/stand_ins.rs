@@ -15,8 +15,8 @@ use serde_json::{json, Value};
 use shell::menubar::LoginToggle;
 use shell::settings::account_fake::{Scripted, TEST_WALLET};
 use shell::settings::account_port::{
-    AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn, SignInWith,
-    WalletStatus, WebPage,
+    AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn, Serves,
+    SignInWith, WalletStatus, WebPage,
 };
 use shell::settings::engine::Answer;
 
@@ -61,8 +61,9 @@ impl Account {
     /// `email`, `wallet` or absent, with `chain`, `wallet` (the answers a
     /// wallet gives, or `none` where no wallet is offered), `computers`
     /// (or `none` where the engine doesn't list them), `linked_wallet` for
-    /// an email account that a wallet also signs in to, and
-    /// `only_this_device` where that setting is on.
+    /// an email account that a wallet also signs in to,
+    /// `only_this_device` where that setting is on, and `signing_only`
+    /// where signing in and out is all the engine serves.
     pub fn new(has: &Value) -> Result<Arc<Self>, String> {
         let known = [
             "signed_in",
@@ -71,6 +72,7 @@ impl Account {
             "computers",
             "linked_wallet",
             "only_this_device",
+            "signing_only",
         ];
         only(has, "account", &known)?;
         let stands = chain(has["chain"].as_str().unwrap_or("not-on-the-chain-yet"))?;
@@ -82,6 +84,10 @@ impl Account {
         };
         let inner = match has["only_this_device"].as_bool() {
             Some(true) => inner.only_here(),
+            _ => inner,
+        };
+        let inner = match has["signing_only"].as_bool() {
+            Some(true) => inner.signing_only(),
             _ => inner,
         };
         let inner = match has["computers"].as_str() {
@@ -248,8 +254,8 @@ impl AccountPort for Account {
         self.call("account.sign_out", with, move |a| a.sign_out(delete_data))
     }
 
-    fn closes(&self) -> bool {
-        self.inner.closes()
+    fn serves(&self) -> Serves {
+        self.inner.serves()
     }
 
     fn close(&self, delete_data: bool) -> Answer<()> {

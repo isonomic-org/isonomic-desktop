@@ -31,7 +31,7 @@ use super::model::{self, ModelEvent, SaveFailed, SettingsModel};
 use super::pages::about::AboutInputs;
 use super::pages::appearance;
 use super::states::Action;
-use super::{icons, Settings};
+use super::{icons, DownloadEnded, Settings};
 use crate::apps::place_of;
 use crate::menubar::LoginToggle;
 use crate::Shell;
@@ -231,6 +231,10 @@ impl Shell {
             let apps = self.app_pages(cx);
             view.update(cx, |view, cx| view.use_apps(apps, cx));
             self.tell_settings_about(cx);
+            cx.subscribe(&view, |shell, _, ended: &DownloadEnded, cx| {
+                shell.tell_download(ended, cx)
+            })
+            .detach();
         }
         view.update(cx, |view, cx| view.refresh(cx));
         self.settings.shown = true;

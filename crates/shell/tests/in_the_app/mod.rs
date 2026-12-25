@@ -83,7 +83,19 @@ pub fn button(app: &mut App, name: &str) -> Result<(), String> {
 }
 
 pub fn quit(app: App, engine: &OwnEngine) -> Result<(), String> {
+    ended(app.quit()?, engine)
+}
+
+/// Quit as the system does it, where a test can have it do so.
+pub fn quit_by_system(app: App, engine: &OwnEngine) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    let status = app.quit_by_system()?;
+    #[cfg(not(target_os = "macos"))]
     let status = app.quit()?;
+    ended(status, engine)
+}
+
+fn ended(status: std::process::ExitStatus, engine: &OwnEngine) -> Result<(), String> {
     engine.ends()?;
     status
         .success()

@@ -167,13 +167,14 @@ stories:
   - expect: {value: {target: {role: TextInput, name: Display name}, equals: ''}}
   - act: {click: {role: TextInput, name: Display name}}
   - wait: {until: focused, target: {role: TextInput, name: Display name}}
-  - type: '  Robin  '
+  - type: 'Robin '
+  - type: Ada
   - key: tab
   - wait: {until: idle}
-  - expect: {store: {account.display_name: Robin}}
+  - expect: {store: {account.display_name: Robin Ada}}
   - restart: null
   - open: settings/account
-  - expect: {value: {target: {role: TextInput, name: Display name}, equals: Robin}}
+  - expect: {value: {target: {role: TextInput, name: Display name}, equals: Robin Ada}}
   - act: {click: {role: TextInput, name: Display name}}
   - key: cmd-a
   - key: backspace

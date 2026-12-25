@@ -26,6 +26,7 @@ pub mod lists;
 pub mod logos;
 pub mod logs;
 pub mod menubar;
+pub mod notices;
 pub mod onboarding;
 pub mod preview;
 pub mod problems;
@@ -126,6 +127,7 @@ pub struct Shell {
     /// The dialogs opened with a name, for checks (`state`); a name
     /// counts while its dialog still holds the other end.
     dialogs: Vec<(SharedString, std::rc::Weak<()>)>,
+    notices: notices::Slot,
 }
 
 impl Shell {
@@ -174,6 +176,7 @@ impl Shell {
             table_store: None,
             data_saving: None,
             dialogs: Vec::new(),
+            notices: Default::default(),
         }
     }
 
@@ -415,7 +418,11 @@ impl Shell {
 
     fn watch_app(&self, app: &Entity<AppTab>, cx: &mut Context<Self>) {
         // The rail redraws when the app asks for attention.
-        cx.observe(app, |_, _, cx| cx.notify()).detach();
+        cx.observe(app, |shell, app, cx| {
+            shell.attention_changed(&app, cx);
+            cx.notify();
+        })
+        .detach();
         // A contained failure wrote a report: ask about it straight away.
         cx.subscribe(app, |shell, _, _: &apps::Stopped, cx| shell.reports_due(cx))
             .detach();

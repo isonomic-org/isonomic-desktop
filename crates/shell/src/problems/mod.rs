@@ -283,10 +283,11 @@ fn title_for(document: &serde_json::Value, names: &HashMap<String, String>) -> S
 }
 
 /// What a person calls a bundled service.
-fn service_name(name: &str) -> String {
+pub(crate) fn service_name(name: &str) -> String {
     match name {
         "postgres" => "The database".into(),
-        "valkey" => "The cache".into(),
+        "valkey" | "cache" => "The cache".into(),
+        "qdrant" | "vector" => "The search index".into(),
         "" => "A background service".into(),
         other => format!("The {other} service"),
     }

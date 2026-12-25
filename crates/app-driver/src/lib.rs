@@ -3,7 +3,7 @@
 
 //! Works a running app from a test: starts its check build in a scratch
 //! Capsule of its own, connects to its automation port, makes calls on it,
-//! and ends it by the keys a person quits with. It knows the port's lines and
+//! and ends it by the keys a person quits with, or as the system does. It knows the port's lines and
 //! nothing of any one app, so every app's stories can use it.
 
 use std::io::{self, BufRead, BufReader, Write};
@@ -126,6 +126,37 @@ pub struct App {
 impl App {
     /// Start `program` in `home` and wait until its port answers.
     pub fn start(program: &Path, home: &Home) -> Result<Self, String> {
+        Self::start_as(program, home, |_| Ok(()))
+    }
+
+    /// [`Self::start`] on a computer so busy that the app stands still for
+    /// `held` as it starts: from when `begun`, a file it writes, is there.
+    #[cfg(unix)]
+    pub fn start_held(
+        program: &Path,
+        home: &Home,
+        begun: &Path,
+        held: Duration,
+    ) -> Result<Self, String> {
+        Self::start_as(program, home, |id| {
+            let started = Instant::now();
+            while !begun.exists() {
+                if started.elapsed() > STARTS_IN {
+                    return Err(format!("{} did not come", begun.display()));
+                }
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            signal("STOP", id)?;
+            std::thread::sleep(held);
+            signal("CONT", id)
+        })
+    }
+
+    fn start_as(
+        program: &Path,
+        home: &Home,
+        begins: impl FnOnce(u32) -> Result<(), String>,
+    ) -> Result<Self, String> {
         let socket = home.folder.path().join("port.sock");
         let output = std::fs::OpenOptions::new()
             .create(true)
@@ -145,7 +176,8 @@ impl App {
             .stderr(errors)
             .spawn()
             .map_err(|e| format!("{}: {e}", program.display()))?;
-        let connected = connect(&mut child, &socket, started);
+        let begun = begins(child.id());
+        let connected = begun.and_then(|()| connect(&mut child, &socket, started));
         let (asks, answers) = match connected {
             Ok(both) => both,
             Err(why) => {
@@ -211,9 +243,33 @@ impl App {
         self.end()
     }
 
+    /// Have the system end the app, as the Dock's Quit and logging out do,
+    /// and wait for it.
+    #[cfg(target_os = "macos")]
+    pub fn quit_by_system(mut self) -> Result<ExitStatus, String> {
+        // The app's own window hears nothing of this beforehand.
+        let ask = format!(
+            "ObjC.import('AppKit'); \
+             $.NSRunningApplication.runningApplicationWithProcessIdentifier({}).terminate",
+            self.id()
+        );
+        let asked = Command::new("/usr/bin/osascript")
+            .args(["-l", "JavaScript", "-e", &ask])
+            .output()
+            .map_err(|e| e.to_string())?;
+        if String::from_utf8_lossy(&asked.stdout).trim() != "true" {
+            return Err(format!("the system did not ask it to quit: {asked:?}"));
+        }
+        self.ended()
+    }
+
     fn end(&mut self) -> Result<ExitStatus, String> {
         // The port closes with the app, so this may never be answered.
         let _ = self.call(&json!({"call": "key", "keys": QUIT}));
+        self.ended()
+    }
+
+    fn ended(&mut self) -> Result<ExitStatus, String> {
         let asked = Instant::now();
         while asked.elapsed() < ENDS_IN {
             if let Some(status) = self.child.try_wait().map_err(|e| e.to_string())? {
@@ -234,6 +290,17 @@ impl Drop for App {
             let _ = self.child.kill();
             let _ = self.child.wait();
         }
+    }
+}
+
+#[cfg(unix)]
+fn signal(name: &str, id: u32) -> Result<(), String> {
+    let sent = Command::new("kill")
+        .args([format!("-{name}"), id.to_string()])
+        .status();
+    match sent {
+        Ok(status) if status.success() => Ok(()),
+        other => Err(format!("kill -{name} {id}: {other:?}")),
     }
 }
 

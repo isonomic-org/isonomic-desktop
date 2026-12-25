@@ -286,6 +286,15 @@ impl Real {
                 eprintln!("no picture of the window: {why}");
             }
         }
+        // In the run's own log too: a problem notice covers the window and
+        // takes the next press.
+        let pending = reports::store::Store::in_capsule(&self.home.capsule()).pending();
+        for report in pending {
+            eprintln!(
+                "the app kept a problem report: {}: {}",
+                report.document["kind"], report.document["message"]
+            );
+        }
         if let Err(e) = self.home.keep_logs(folder) {
             eprintln!("{}: {e}", folder.display());
         }

@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! First use in the running app, over its own engine: from the first screen
-//! to Chat, staying local, then quitting and starting again. It takes the
-//! check build, so it runs where `ISONOMIC_APP` names one.
+//! to Chat, staying local, then quitting and starting again, with no engine
+//! left by Quit nor, on a Mac, by the system's own. It takes the check build,
+//! so it runs where `ISONOMIC_APP` names one.
 
 mod in_the_app;
 
@@ -12,7 +13,9 @@ use std::time::Instant;
 
 use app_driver::{App, Home};
 use in_the_app::own_engine::OwnEngine;
-use in_the_app::{button, failed, go_on, no_models, press, quit, shows, until, AGAIN_IN};
+use in_the_app::{
+    button, failed, go_on, no_models, press, quit, quit_by_system, shows, until, AGAIN_IN,
+};
 use serde_json::json;
 
 /// Each step, and what is pressed there to go on. Steps that have slid away
@@ -67,7 +70,7 @@ fn a_new_person_gets_to_chat_and_is_known_the_next_time() {
         engine.answers()?;
         button(&mut app, "Settings")?;
         println!("again after {:.1} s", started.elapsed().as_secs_f64());
-        quit(app, &engine)
+        quit_by_system(app, &engine)
     };
     if let Err(why) = walk() {
         failed(&home, "first-use", &why);

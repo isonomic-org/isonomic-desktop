@@ -24,14 +24,13 @@ use super::flow_bodies::{held, icon};
 use super::{terms, Onboarding};
 
 /// The disclosure's clauses: the words in heavier type, then the rest.
-const CLAUSES: [(&str, &str); 9] = [
+const CLAUSES: [(&str, &str); 8] = [
     ("Early-stage software.", " Isonomic Desktop, its engine and its apps are new and still in active development. They may contain errors that cause data loss, interrupted service or unexpected behaviour. Keep your own backups."),
-    ("Your keys, your responsibility.", " Your account is secured by a passkey on this Mac and a recovery kit you keep. Anud Inc. cannot see, reset or recover your keys. If you lose both your devices and your recovery kit, your data and licences cannot be restored."),
+    ("Your keys, your responsibility.", " You sign in with an email or a wallet you control. If you stay local, your data is kept only on this Mac. Anud Inc. cannot see, reset or recover your keys. If you lose access to your email, your wallet or this Mac, your data and licences may not be restored."),
     ("Local AI models.", " Models run on this machine and may produce inaccurate, incomplete or offensive output. Do not rely on them for medical, legal, financial or safety decisions. Model downloads use disk space and memory."),
     ("Payments and licences.", " App licences are paid in USDC and recorded on a public network. Network transactions are final once confirmed. The value of digital assets can change, and card payments go through a third-party onramp with its own terms and fees."),
     ("Third-party connections.", " Apps and integrations you connect act with the access you grant them. Review what each one can read and send before you allow it."),
     ("Availability and updates.", " Isonomic may change, pause or end features and apps. Updates can change how your data is stored; the engine migrates it, but you should keep a recent backup before you update."),
-    ("Backups and storage.", " Backups you choose to keep in iCloud or another cloud provider are stored under that provider\u{2019}s terms. Encrypted backups cannot be opened without your keys."),
     ("Regulatory change.", " Laws on digital assets, AI and data protection are changing. New rules could limit how Isonomic, its app store or its payments work where you live."),
     ("No advice.", " Nothing in Isonomic or its apps is financial, legal or tax advice."),
 ];

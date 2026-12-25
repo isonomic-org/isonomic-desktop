@@ -149,6 +149,7 @@ impl Settings {
     /// person's own words in Dictionary.
     pub fn reset_all(&mut self, cx: &mut Context<Self>) {
         self.dictionary.removed = None;
+        self.files.failed = None;
         let model = self.model.clone();
         model.update(cx, |model, cx| model.reset_all(cx));
         advanced::after_reset(&model, cx);

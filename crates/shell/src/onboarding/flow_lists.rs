@@ -59,7 +59,7 @@ fn instead(says: impl Into<SharedString>) -> Div {
 }
 
 fn gib(bytes: u64) -> String {
-    format!("{} GB", (bytes as f64 / (1u64 << 30) as f64).round())
+    format!("{} GB", crate::workspace::whole_gb(bytes))
 }
 
 impl Onboarding {

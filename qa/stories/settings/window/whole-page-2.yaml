@@ -38,7 +38,7 @@ stories:
   - wait: {until: idle}
   - expect: {present: {role: TreeItem, name: General}}
   - key: cmd-a
-  - type: Where apps save files
+  - type: Where files are saved
   - wait: {until: idle}
   - expect: {present: {role: TreeItem, name: General}}
   - key: cmd-a
