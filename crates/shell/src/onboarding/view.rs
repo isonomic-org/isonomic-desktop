@@ -71,6 +71,8 @@ impl Onboarding {
             .child(
                 Button::new("onboarding-new-account")
                     .outline()
+                    // Out of sight behind the terms, Tab no longer stops here.
+                    .tab_stop(self.terms_now().is_none())
                     .w(px(wide))
                     .h(px(tall))
                     .pl(px(pad_left))

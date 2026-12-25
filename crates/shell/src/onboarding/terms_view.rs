@@ -163,18 +163,20 @@ impl Onboarding {
             .child(div().w_full().flex().gap_2().children(bars))
     }
 
-    /// A footer button: its label with an arrow before or after it.
-    /// A footer button: back, or forward, and what a press does.
+    /// A footer button: back, or forward, and what a press does. `live`
+    /// is false once a later screen is over its own: it is still drawn,
+    /// out of sight, but Tab no longer stops on it.
     pub(super) fn action(
         &self,
         id: &'static str,
         label: &'static str,
-        forward: bool,
+        (forward, live): (bool, bool),
         press: fn(&mut Self, &mut Context<Self>),
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let button = Button::new(id)
             .label(label)
+            .tab_stop(live)
             .h(px(buttons::BUTTON))
             .px(px(buttons::BUTTON_PAD))
             .disabled(!forward && self.checking_code())
@@ -188,6 +190,8 @@ impl Onboarding {
     }
 
     fn content(&self, t: f32, cx: &mut Context<Self>) -> impl IntoElement {
+        // Once the sign-in step is on, the terms' buttons are behind it.
+        let live = self.sign_in_at(t).is_none();
         let slid = motion::ease(
             motion::ARRIVE,
             motion::progress(t, at::CONTENT_SLIDES, at::SLIDE),
@@ -295,14 +299,14 @@ impl Onboarding {
                     .child(self.action(
                         "onboarding-decline",
                         "Decline",
-                        false,
+                        (false, live),
                         Onboarding::decline,
                         cx,
                     ))
                     .child(self.action(
                         "onboarding-accept",
                         "Accept and continue",
-                        true,
+                        (true, live),
                         Onboarding::accept,
                         cx,
                     )),

@@ -100,22 +100,27 @@ impl Onboarding {
     /// so.
     fn ways(&self, cx: &mut Context<Self>) -> AnyElement {
         let offered = self.may_sign_in();
+        // Once a later step is on, these are behind it: no Tab stops.
+        let live = self.terms_now().is_none_or(|t| self.flow_at(t).is_none());
         let by_wallet = self.accounts.offers_wallet();
         let wallet_says = match self.accounts.available() && !by_wallet {
             true => NO_WALLET,
             false => words::WALLET.1,
         };
         let wallet = outlined("onboarding-wallet", words::WALLET.2, None)
+            .tab_stop(live)
             .disabled(!offered || !by_wallet)
             .on_click(cx.listener(|view, _, window, cx| {
                 view.ask_to_sign_in(SignInWith::Wallet, window, cx)
             }));
         let email = outlined("onboarding-email", words::EMAIL.2, None)
+            .tab_stop(live)
             .disabled(!offered)
             .on_click(cx.listener(|view, _, window, cx| {
                 view.ask_to_sign_in(SignInWith::Email, window, cx)
             }));
         let local = outlined("onboarding-local", words::LOCAL.2, None)
+            .tab_stop(live)
             .disabled(self.staying || self.unread)
             .on_click(cx.listener(|view, _, _, cx| view.stay_local(cx)));
         card()
@@ -204,6 +209,10 @@ impl Onboarding {
 
     /// The panel, which slides over the last one from the right.
     pub(super) fn sign_in_panel(&self, p: f32, cx: &mut Context<Self>) -> impl IntoElement {
+        // Once a later step is on, this step's button is behind it.
+        let live = self
+            .flow_at(self.sign_in_on.map_or(0., |started| started + p))
+            .is_none();
         let slid = motion::ease(motion::ARRIVE, motion::progress(p, 0., at::SLIDE));
         let (left, top, wide) = design::CONTENT;
         let (heading, heading_line) = shared::HEADING;
@@ -284,7 +293,7 @@ impl Onboarding {
                     .child(self.action(
                         "onboarding-previous",
                         "Previous step",
-                        false,
+                        (false, live),
                         Onboarding::previous_step,
                         cx,
                     ))
