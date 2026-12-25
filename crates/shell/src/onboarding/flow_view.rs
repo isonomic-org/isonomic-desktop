@@ -57,7 +57,11 @@ impl Onboarding {
         let terms = (
             "STEP 1",
             "Accept terms",
-            "Isonomic runs on your Mac and you hold your own keys.",
+            concat!(
+                "Isonomic runs on your ",
+                computer!(),
+                " and you hold your own keys."
+            ),
             1,
         );
         let of = |index: usize| {

@@ -98,7 +98,11 @@ impl Render for FirstRun {
             Memory::TooLittle(_) => {
                 memory = memory.child(Alert::error(
                     "memory-too-little-alert",
-                    "Local models need more memory than this Mac has, so Isonomic can't finish setting up here.",
+                    concat!(
+                        "Local models need more memory than this ",
+                        computer!(),
+                        " has, so Isonomic can't finish setting up here."
+                    ),
                 ));
             }
             Memory::Failed(_) => {

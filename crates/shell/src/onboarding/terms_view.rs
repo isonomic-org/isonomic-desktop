@@ -26,7 +26,7 @@ use super::{terms, Onboarding};
 /// The disclosure's clauses: the words in heavier type, then the rest.
 const CLAUSES: [(&str, &str); 8] = [
     ("Early-stage software.", " Isonomic Desktop, its engine and its apps are new and still in active development. They may contain errors that cause data loss, interrupted service or unexpected behaviour. Keep your own backups."),
-    ("Your keys, your responsibility.", " You sign in with an email or a wallet you control. If you stay local, your data is kept only on this Mac. Anud Inc. cannot see, reset or recover your keys. If you lose access to your email, your wallet or this Mac, your data and licences may not be restored."),
+    ("Your keys, your responsibility.", concat!(" You sign in with an email or a wallet you control. If you stay local, your data is kept only on this ", computer!(), ". Anud Inc. cannot see, reset or recover your keys. If you lose access to your email, your wallet or this ", computer!(), ", your data and licences may not be restored.")),
     ("Local AI models.", " Models run on this machine and may produce inaccurate, incomplete or offensive output. Do not rely on them for medical, legal, financial or safety decisions. Model downloads use disk space and memory."),
     ("Payments and licences.", " App licences are paid in USDC and recorded on a public network. Network transactions are final once confirmed. The value of digital assets can change, and card payments go through a third-party onramp with its own terms and fees."),
     ("Third-party connections.", " Apps and integrations you connect act with the access you grant them. Review what each one can read and send before you allow it."),
