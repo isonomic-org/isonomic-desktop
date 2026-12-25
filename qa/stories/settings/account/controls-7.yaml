@@ -244,7 +244,7 @@ stories:
   - act: {click: settings.account.email-dialog.close}
   - wait: {until: absent, target: settings.account.email-dialog}
   - expect: {text: {target: settings.account.address, contains: test-account-000…-address}}
-  - expect: {text: {target: settings.account.kind, contains: Made on a computer}}
+  - expect: {text: {target: settings.account.kind, contains: Email account}}
   - expect: {text: {target: settings.account.chain-status, contains: Not on the chain yet}}
   - expect: {text: {target: settings.account, contains: qa@example.com}}
   backend:

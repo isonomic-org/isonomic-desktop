@@ -55,7 +55,7 @@ stories:
   steps:
   - open: settings/account
   - expect: {present: settings.account.kind}
-  - expect: {text: {target: settings.account.kind, contains: 'Made on a computer, created Dec 3, 2026'}}
+  - expect: {text: {target: settings.account.kind, contains: 'Email account, created Dec 3, 2026'}}
   backend:
   - engine_calls: reads
   - store_writes: 0

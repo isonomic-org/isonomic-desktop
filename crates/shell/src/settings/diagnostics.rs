@@ -8,7 +8,7 @@
 use isonomic_client::Live;
 
 use super::engine::SettingsEngine;
-use super::pages::engine::{plain_name, state_word, WINDOW_VERSION};
+use super::pages::engine::{plain_name, state_word, window_version};
 
 /// Ask for each service's last lines and put them with the status.
 pub async fn gather(live: &Live, engine: &dyn SettingsEngine) -> String {
@@ -26,7 +26,7 @@ pub async fn gather(live: &Live, engine: &dyn SettingsEngine) -> String {
 pub fn compose(live: &Live, logs: &[(String, Result<Vec<String>, String>)]) -> String {
     let mut out = String::new();
     out.push_str("Isonomic diagnostics\n\n");
-    out.push_str(&format!("Isonomic Desktop {WINDOW_VERSION}\n"));
+    out.push_str(&format!("Isonomic Desktop {}\n", window_version()));
     out.push_str(&format!(
         "Engine {}\n",
         live.engine.as_deref().unwrap_or("version unknown")
