@@ -39,7 +39,7 @@ jobs:
           sudo apt-get install -y -qq mesa-vulkan-drivers libvulkan1 libxkbcommon-x11-0 libwayland-client0 libx11-xcb1 libasound2t64 libfontconfig1 xvfb imagemagick
       - name: Setup, Settings and the models
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then export ANSWER=1; fi
+          export ANSWER=1
           run=(python3 isonomic-desktop/qa/trial/${WALK:-walk.py})
           if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run -a -s "-screen 0 1920x1200x24" "${run[@]}"); fi
           "${run[@]}"
