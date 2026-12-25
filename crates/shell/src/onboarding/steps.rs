@@ -32,7 +32,11 @@ pub const FINISH: usize = 3;
 const ACCOUNT: (&str, &str, &str, usize) = (
     "STEP 2",
     "Sign in",
-    "An account is optional: Isonomic works on this Mac without one.",
+    concat!(
+        "An account is optional: Isonomic works on this ",
+        computer!(),
+        " without one."
+    ),
     2,
 );
 
@@ -107,14 +111,36 @@ pub mod sign_in {
     use super::{short, AccountInfo};
 
     pub const TITLE: &str = "Sign in to Isonomic";
-    pub const LEAD: &str = "Use your wallet or your email, or stay local. Isonomic works on this Mac either way, and you can sign in later in Settings.";
-    pub const EMAIL_LEAD: &str =
-        "Use your email, or stay local. Isonomic works on this Mac either way.";
-    pub const RESTORED_EMAIL_LEAD: &str = "Your recovery kit brought your Isonomic ID back to this Mac. Sign in with your email, or carry on without.";
-    pub const LOCAL_LEAD: &str =
-        "This build can\u{2019}t sign in yet. Isonomic works on this Mac without an account.";
-    pub const RESTORED_LOCAL_LEAD: &str = "Your recovery kit brought your Isonomic ID back to this Mac. This build can\u{2019}t sign in yet, so carry on without an account.";
-    pub const RESTORED_LEAD: &str = "Your recovery kit brought your Isonomic ID back to this Mac. Sign in with your wallet or your email, or carry on without.";
+    pub const LEAD: &str = concat!(
+        "Use your wallet or your email, or stay local. Isonomic works on this ",
+        computer!(),
+        " either way, and you can sign in later in Settings."
+    );
+    pub const EMAIL_LEAD: &str = concat!(
+        "Use your email, or stay local. Isonomic works on this ",
+        computer!(),
+        " either way."
+    );
+    pub const RESTORED_EMAIL_LEAD: &str = concat!(
+        "Your recovery kit brought your Isonomic ID back to this ",
+        computer!(),
+        ". Sign in with your email, or carry on without."
+    );
+    pub const LOCAL_LEAD: &str = concat!(
+        "This build can\u{2019}t sign in yet. Isonomic works on this ",
+        computer!(),
+        " without an account."
+    );
+    pub const RESTORED_LOCAL_LEAD: &str = concat!(
+        "Your recovery kit brought your Isonomic ID back to this ",
+        computer!(),
+        ". This build can\u{2019}t sign in yet, so carry on without an account."
+    );
+    pub const RESTORED_LEAD: &str = concat!(
+        "Your recovery kit brought your Isonomic ID back to this ",
+        computer!(),
+        ". Sign in with your wallet or your email, or carry on without."
+    );
     pub const WALLET: (&str, &str, &str) = (
         "Wallet",
         "Your wallet\u{2019}s address becomes your account. It asks you to sign once, with no fee.",
@@ -126,16 +152,23 @@ pub mod sign_in {
         "Continue with email",
     );
     pub const LOCAL: (&str, &str, &str) = (
-        "This Mac only",
-        "No account. Your Isonomic ID stays on this Mac.",
+        concat!("This ", computer!(), " only"),
+        concat!(
+            "No account. Your Isonomic ID stays on this ",
+            computer!(),
+            "."
+        ),
         "Stay local",
     );
     pub const NOTE: (&str, &str) = (
         "This build is for test accounts only",
         "Sign in with a test address, not your own. Signing in sends none of your chats or files.",
     );
-    pub const STAY_FOR_NOW: &str =
-        "Stay local for now: everything on this Mac works without an account.";
+    pub const STAY_FOR_NOW: &str = concat!(
+        "Stay local for now: everything on this ",
+        computer!(),
+        " works without an account."
+    );
     pub const OPENING: (&str, &str) = ("Opening your browser", "This takes a moment.");
     pub const WALLET_WAITS: &str = "Connect your wallet in your browser";
     pub const EMAIL_WAITS: &str = "Sign in with your email in your browser";
@@ -183,25 +216,49 @@ pub const SIGNED_IN: Created = Created {
 };
 /// Signed in after bringing an ID back from its kit.
 pub const SIGNED_IN_RESTORED: Created = Created {
-    note: "The kit you used no longer works. This Mac now holds the only copy of your keys.",
+    note: concat!(
+        "The kit you used no longer works. This ",
+        computer!(),
+        " now holds the only copy of your keys."
+    ),
     ..SIGNED_IN
 };
 /// Staying local where signing in is not offered at all.
 pub const LOCAL_ONLY: Created = Created {
-    lead: "This ID is yours in every Isonomic app on this Mac.",
+    lead: concat!(
+        "This ID is yours in every Isonomic app on this ",
+        computer!(),
+        "."
+    ),
     ..LOCAL
 };
 pub const LOCAL: Created = Created {
     heading: "Your Isonomic ID",
-    lead: "You\u{2019}re staying local: this ID is yours in every Isonomic app on this Mac. You can sign in later in Settings.",
+    lead: concat!(
+        "You\u{2019}re staying local: this ID is yours in every Isonomic app on this ",
+        computer!(),
+        ". You can sign in later in Settings."
+    ),
     caption: "ISONOMIC ID \u{b7} MADE ON THIS MAC",
-    note: "Its keys are in this Mac\u{2019}s key store, and nowhere else.",
+    note: concat!(
+        "Its keys are in this ",
+        computer!(),
+        "\u{2019}s key store, and nowhere else."
+    ),
 };
 pub const RESTORED: Created = Created {
     heading: "Your Isonomic ID is back.",
-    lead: "Your recovery kit brought it to this Mac. It is yours in every Isonomic app, as before.",
+    lead: concat!(
+        "Your recovery kit brought it to this ",
+        computer!(),
+        ". It is yours in every Isonomic app, as before."
+    ),
     caption: "ISONOMIC ID \u{b7} RECOVERED ON THIS MAC",
-    note: "The kit you used no longer works. This Mac now holds the only copy of your keys.",
+    note: concat!(
+        "The kit you used no longer works. This ",
+        computer!(),
+        " now holds the only copy of your keys."
+    ),
 };
 
 /// Each sample model: its name, its publisher, what it is for, its
@@ -222,9 +279,17 @@ pub const MODEL_LIST: [(&str, &str, &str, &str, bool, bool); 8] = [
 /// What a sample model's pill says when its "i" is pointed at.
 pub fn fit_reason(fits: bool) -> &'static str {
     if fits {
-        "It fits in this Mac\u{2019}s 16 GB of memory, with room for your apps."
+        concat!(
+            "It fits in this ",
+            computer!(),
+            "\u{2019}s 16 GB of memory, with room for your apps."
+        )
     } else {
-        "It needs about 24 GB of memory, and this Mac has 16 GB."
+        concat!(
+            "It needs about 24 GB of memory, and this ",
+            computer!(),
+            " has 16 GB."
+        )
     }
 }
 
@@ -246,7 +311,11 @@ pub fn short(id: &str) -> String {
 /// here: nothing in the engine keeps either promise yet.
 pub const AT_LOGIN: (&str, &str) = (
     "Start Isonomic at login",
-    "Isonomic\u{2019}s services start when you sign in to this Mac, with no window open, so apps are ready.",
+    concat!(
+        "Isonomic\u{2019}s services start when you sign in to this ",
+        computer!(),
+        ", with no window open, so apps are ready."
+    ),
 );
 pub const AFTER: (&str, &str) = (
     "What happens when you finish",

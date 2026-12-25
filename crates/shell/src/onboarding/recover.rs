@@ -260,10 +260,10 @@ impl Recover {
 }
 
 /// Said before a kit is used: it can't be undone.
-pub const SPENDS: &str = "A kit works once. This version can\u{2019}t make another, so afterwards this Mac holds the only copy of your keys. Changes made to your ID on another computer after the kit was saved are set aside.";
+pub const SPENDS: &str = concat!("A kit works once. This version can\u{2019}t make another, so afterwards this ", computer!(), " holds the only copy of your keys. Changes made to your ID on another computer after the kit was saved are set aside.");
 
 /// Said once an ID is back.
-pub const NO_NEW_KIT: &str = "Your Isonomic ID is back on this Mac. The kit you used no longer works, and this version can\u{2019}t make another, so this Mac now holds the only copy of your keys. Changes made to your ID on another computer after the kit was saved are set aside.";
+pub const NO_NEW_KIT: &str = concat!("Your Isonomic ID is back on this ", computer!(), ". The kit you used no longer works, and this version can\u{2019}t make another, so this ", computer!(), " now holds the only copy of your keys. Changes made to your ID on another computer after the kit was saved are set aside.");
 
 impl Render for Recover {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
