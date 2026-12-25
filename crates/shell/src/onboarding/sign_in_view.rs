@@ -64,6 +64,12 @@ fn turning() -> Spinner {
 }
 
 impl Onboarding {
+    /// Whether the sign-in step is the one in view. Once a later step is
+    /// on, its buttons are behind it, out of sight: no Tab stops.
+    pub(super) fn sign_in_live(&self) -> bool {
+        self.terms_now().is_none_or(|t| self.flow_at(t).is_none())
+    }
+
     /// The ID card, at `p` seconds into the fourth screen. It goes under
     /// the panel, which it comes out from.
     pub(super) fn card_layer(&self, p: f32) -> impl IntoElement {
@@ -100,8 +106,7 @@ impl Onboarding {
     /// so.
     fn ways(&self, cx: &mut Context<Self>) -> AnyElement {
         let offered = self.may_sign_in();
-        // Once a later step is on, these are behind it: no Tab stops.
-        let live = self.terms_now().is_none_or(|t| self.flow_at(t).is_none());
+        let live = self.sign_in_live();
         let by_wallet = self.accounts.offers_wallet();
         let wallet_says = match self.accounts.available() && !by_wallet {
             true => NO_WALLET,
@@ -164,11 +169,13 @@ impl Onboarding {
             let again = waiting.page.is_some().then(|| {
                 held(
                     outlined("onboarding-page-again", "Open the page again", None)
+                        .tab_stop(self.sign_in_live())
                         .on_click(cx.listener(|view, _, _, cx| view.open_page_again(cx))),
                 )
             });
             let cancel = held(
                 outlined("onboarding-cancel", "Cancel", None)
+                    .tab_stop(self.sign_in_live())
                     .on_click(cx.listener(|view, _, _, cx| view.cancel_sign_in(cx))),
             );
             return card()
@@ -185,6 +192,7 @@ impl Onboarding {
         if let Some(account) = &self.signed_in {
             let go = held(
                 outlined("onboarding-carry-on", "Continue", None)
+                    .tab_stop(self.sign_in_live())
                     .on_click(cx.listener(|view, _, _, cx| view.carry_on(cx))),
             );
             return card()
