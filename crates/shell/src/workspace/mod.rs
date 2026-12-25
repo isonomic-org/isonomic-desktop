@@ -73,9 +73,9 @@ impl Model {
     pub fn reason(&self) -> String {
         self.fit_reason.clone().unwrap_or_else(|| {
             if self.fits {
-                "This Mac has the memory it needs.".to_owned()
+                concat!("This ", computer!(), " has the memory it needs.").to_owned()
             } else {
-                "This Mac may not have the memory it needs.".to_owned()
+                concat!("This ", computer!(), " may not have the memory it needs.").to_owned()
             }
         })
     }

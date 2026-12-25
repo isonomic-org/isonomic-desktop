@@ -8,6 +8,25 @@
 //! it hands to the Home tab; it never touches a process, a socket or a path.
 //! First-party apps are mounted as further tabs through [`apps`].
 
+/// What the person's computer is called in the window's words: "Mac" on
+/// macOS, "computer" elsewhere, so `concat!("This ", computer!(), " only")`
+/// fits the computer in use.
+#[cfg(target_os = "macos")]
+macro_rules! computer {
+    () => {
+        "Mac"
+    };
+}
+/// What the person's computer is called in the window's words: "Mac" on
+/// macOS, "computer" elsewhere, so `concat!("This ", computer!(), " only")`
+/// fits the computer in use.
+#[cfg(not(target_os = "macos"))]
+macro_rules! computer {
+    () => {
+        "computer"
+    };
+}
+
 pub mod acknowledgements;
 pub mod apps;
 pub mod connectors;

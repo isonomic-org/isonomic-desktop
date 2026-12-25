@@ -80,7 +80,7 @@ pub(super) fn open(reports: Entity<ProblemReports>, window: &mut Window, cx: &mu
                     .child(
                         Button::new("report-keep")
                             .when(!offers_send, |b| b.primary())
-                            .label("Keep on this Mac")
+                            .label(concat!("Keep on this ", computer!()))
                             .on_click(move |_, window, cx| {
                                 window.close_dialog(cx);
                                 keep.update(cx, |r, cx| r.keep(window, cx));
