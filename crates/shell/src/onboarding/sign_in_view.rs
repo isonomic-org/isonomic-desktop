@@ -217,10 +217,7 @@ impl Onboarding {
 
     /// The panel, which slides over the last one from the right.
     pub(super) fn sign_in_panel(&self, p: f32, cx: &mut Context<Self>) -> impl IntoElement {
-        // Once a later step is on, this step's button is behind it.
-        let live = self
-            .flow_at(self.sign_in_on.map_or(0., |started| started + p))
-            .is_none();
+        let live = self.sign_in_live();
         let slid = motion::ease(motion::ARRIVE, motion::progress(p, 0., at::SLIDE));
         let (left, top, wide) = design::CONTENT;
         let (heading, heading_line) = shared::HEADING;
