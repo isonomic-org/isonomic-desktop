@@ -148,13 +148,7 @@ impl Onboarding {
         if let Some(waiting) = &self.waiting {
             let (name, about) = match (&waiting.page, waiting.with) {
                 (None, _) => (words::OPENING.0, words::OPENING.1.to_owned()),
-                (Some(page), with) => {
-                    let name = match with {
-                        SignInWith::Wallet => words::WALLET_WAITS,
-                        SignInWith::Email => words::EMAIL_WAITS,
-                    };
-                    (name, words::waits_for(page.code.as_deref()))
-                }
+                (Some(page), _) => (words::WALLET_WAITS, words::waits_for(page.code.as_deref())),
             };
             let again = waiting.page.is_some().then(|| {
                 held(

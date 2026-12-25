@@ -138,7 +138,6 @@ pub mod sign_in {
         "Stay local for now: everything on this Mac works without an account.";
     pub const OPENING: (&str, &str) = ("Opening your browser", "This takes a moment.");
     pub const WALLET_WAITS: &str = "Connect your wallet in your browser";
-    pub const EMAIL_WAITS: &str = "Sign in with your email in your browser";
 
     /// What to do while the browser has the page, which shows `code`.
     pub fn waits_for(code: Option<&str>) -> String {

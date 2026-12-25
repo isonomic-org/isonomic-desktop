@@ -127,10 +127,11 @@ impl Onboarding {
         self.choosing() && !busy && !self.reading && self.accounts.available()
     }
 
-    /// Sign in on our web page ("Connect wallet"): open it in the browser,
-    /// and go on once the engine says the person is done there.
+    /// Connect a wallet on the engine's web page, in a test build only:
+    /// open it in the browser, and go on once the engine says the person is
+    /// done there. Email is never signed in there: it is typed in the window.
     pub fn sign_in(&mut self, with: SignInWith, cx: &mut Context<Self>) {
-        let offered = with != SignInWith::Wallet || self.accounts.offers_wallet();
+        let offered = with == SignInWith::Wallet && self.accounts.offers_wallet();
         if !self.may_sign_in() || !offered || self.email.is_some() {
             return;
         }
