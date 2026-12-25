@@ -176,12 +176,22 @@ impl AppTab {
         }
         let client = self.host.client.clone();
         let manifest = self.registration.manifest().clone();
+        // Settled here, not by a tab: the tabs waiting may all be gone.
+        let shared = Rc::clone(&self.client);
         let asking = cx
             .spawn(async move |_, _| {
                 let token = client.grant(manifest).await;
-                token
-                    .map(|token| client.scoped(token))
-                    .map_err(|e| e.to_string())
+                let granted = token.map(|token| client.scoped(token));
+                let granted = granted.map_err(|error| error.to_string());
+                let mut grant = shared.borrow_mut();
+                if matches!(*grant, Grant::Asking(_)) {
+                    // A failed grant is asked again by the next tab to open.
+                    *grant = match &granted {
+                        Ok(client) => Grant::Granted(client.clone()),
+                        Err(_) => Grant::None,
+                    };
+                }
+                granted
             })
             .shared();
         *grant = Grant::Asking(asking.clone());
@@ -261,15 +271,6 @@ impl AppTab {
         cx.spawn_in(window, async move |tab, cx| {
             let granted = asking.await;
             let _ = tab.update_in(cx, |tab, window, cx| {
-                let mut grant = tab.client.borrow_mut();
-                if matches!(*grant, Grant::Asking(_)) {
-                    // A failed grant is asked again by the next tab to open.
-                    *grant = match &granted {
-                        Ok(client) => Grant::Granted(client.clone()),
-                        Err(_) => Grant::None,
-                    };
-                }
-                drop(grant);
                 match granted {
                     // Closed meanwhile, or built by an earlier ask.
                     _ if !matches!(tab.state, AppState::Granting) => {}
@@ -336,6 +337,13 @@ impl AppTab {
         self.unload(cx);
         self.state = AppState::Closed;
         self.pending_links.clear();
+        // The answer still reaches the app's other tabs that wait for it;
+        // the next to open asks again.
+        let mut grant = self.client.borrow_mut();
+        if matches!(*grant, Grant::Asking(_)) {
+            *grant = Grant::None;
+        }
+        drop(grant);
         cx.notify();
     }
 

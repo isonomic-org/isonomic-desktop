@@ -15,6 +15,8 @@ use isonomic_app::{
     register, App, AppContext, Capabilities, Manifest, MemorySettings, Registration, SettingsStore,
 };
 use isonomic_client::Live;
+use isonomic_proto::auth::Interface;
+use isonomic_proto::{ErrorCode, WireError};
 use isonomic_testkit::TestEngine;
 use shell::apps::{lineup, AppHost, AppState, LINEUP};
 use shell::logs::LogSource;
@@ -314,4 +316,61 @@ fn the_plus_offers_only_the_apps_this_build_has(cx: &mut TestAppContext) {
         .unwrap();
     }
     assert_eq!(h.open_tabs(cx), ["home", VOICE]);
+}
+
+#[ui::test]
+fn the_cap_counts_each_tab_of_an_app(cx: &mut TestAppContext) {
+    let before = unloads();
+    let h = open(cx, vec![register::<Chatty>()], &settings());
+    h.shell.update(cx, |s, cx| s.set_loaded_cap(Some(1), cx));
+    h.plus(cx, CHAT);
+    h.built(cx);
+    h.plus(cx, CHAT);
+    h.built(cx);
+    // Two views of one app are two: the one behind goes.
+    assert_eq!(unloads() - before, 1);
+    h.click(cx, format!("tab-{CHAT}"));
+    h.built(cx);
+    assert_eq!(unloads() - before, 2);
+}
+
+#[ui::test]
+fn a_tab_closed_while_its_grant_is_on_its_way_leaves_the_app_working(cx: &mut TestAppContext) {
+    let h = open(cx, vec![register::<Chatty>()], &settings());
+    h.plus(cx, CHAT);
+    h.plus(cx, CHAT);
+    // Both wait for the one grant; the second goes before it arrives.
+    h.click(cx, format!("tab-close-{CHAT}-2"));
+    h.built(cx);
+    h.plus(cx, CHAT);
+    h.built(cx);
+    let calls = h.engine.calls();
+    let grants = calls.iter().filter(|c| c.method == "apps.grant").count();
+    assert_eq!(grants, 1, "the first tab still has the grant");
+    // With none left to wait, the next tab asks again.
+    h.click(cx, format!("tab-close-{CHAT}-2"));
+    h.click(cx, format!("tab-close-{CHAT}"));
+    h.plus(cx, CHAT);
+    h.plus(cx, CHAT);
+    h.click(cx, format!("tab-close-{CHAT}"));
+    h.click(cx, format!("tab-close-{CHAT}-2"));
+    h.plus(cx, CHAT);
+    h.built(cx);
+    assert_eq!(h.open_tabs(cx), ["home", CHAT]);
+}
+
+#[ui::test]
+fn a_failed_grant_is_asked_again_by_the_next_tab(cx: &mut TestAppContext) {
+    let h = open(cx, vec![register::<Chatty>()], &settings());
+    let refused = WireError::new(ErrorCode::Internal, "starting");
+    h.engine.fail(Interface::Apps, refused);
+    h.plus(cx, CHAT);
+    let tab = h.shell.read_with(cx, |s, _| s.app(CHAT).cloned()).unwrap();
+    isonomic_app::testing::wait_until(cx, &tab, |tab| matches!(tab.state(), AppState::Failed(_)));
+    h.engine.recover(Interface::Apps);
+    h.plus(cx, CHAT);
+    h.built(cx);
+    let calls = h.engine.calls();
+    let grants = calls.iter().filter(|c| c.method == "apps.grant").count();
+    assert_eq!(grants, 2);
 }

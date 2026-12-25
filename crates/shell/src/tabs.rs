@@ -268,6 +268,8 @@ impl Shell {
         self.recent.retain(|id| *id != closed.id);
         if let Some(app) = &closed.app {
             app.update(cx, |app, cx| app.close(cx));
+            // A view of its own is gone before it could say so.
+            self.attention_changed(app, cx);
         }
         if at < self.selected {
             self.selected -= 1;
