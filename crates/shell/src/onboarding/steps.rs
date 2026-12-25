@@ -323,7 +323,7 @@ pub const AT_LOGIN: (&str, &str) = (
 );
 pub const AFTER: (&str, &str) = (
     "What happens next",
-    "Isonomic starts its engine, which takes a few seconds, and then opens Chat. The models you chose keep downloading in the background.",
+    "Isonomic starts its engine and opens Chat once your first model is ready. You can also continue while it downloads, and the rest keep downloading in the background.",
 );
 
 #[cfg(test)]

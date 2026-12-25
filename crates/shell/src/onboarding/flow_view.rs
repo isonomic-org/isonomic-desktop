@@ -159,7 +159,6 @@ impl Onboarding {
         let filters = self.header_extras(index, cx);
         let listed = filters.is_some();
         let titles = div()
-            .flex_1()
             .flex()
             .flex_col()
             .gap(px(if listed { 6. } else { 10. }))
