@@ -42,6 +42,11 @@ fn status(state: &State) -> UpdateStatus {
     }
 }
 
+/// Whether this build may update itself. The test version never does,
+/// whatever the run-time variables say: the ordinary build it would take
+/// is the app people download, and the test sign-in would be gone.
+const UPDATES_ALLOWED: bool = !cfg!(feature = "test-sign-in");
+
 /// The updater for this window, started; `None`, with a line in the log,
 /// when this copy does not update itself. Reads files and may run the
 /// system's version program: called off the foreground thread.
@@ -50,6 +55,9 @@ fn updater(config: Config, downloads: PathBuf) -> Option<Arc<Updater>> {
         reports::log::line(&format!("updates are off: {why}"));
         None
     };
+    if !UPDATES_ALLOWED {
+        return off("the test version never updates");
+    }
     let Some(current) = Version::parse(env!("CARGO_PKG_VERSION"), env!("ISONOMIC_REPORT_BUILD"))
     else {
         return off("this build has no build number");
@@ -202,3 +210,15 @@ mod tests {
 
 #[cfg(test)]
 mod wiring;
+
+#[cfg(all(test, feature = "test-sign-in"))]
+#[test]
+fn the_test_version_never_updates() {
+    const { assert!(!UPDATES_ALLOWED) };
+    let downloads = std::env::temp_dir().join("isonomic-test-version-updates");
+    let config = Config {
+        url: "https://updates.example/stable/updates.json".into(),
+        key: updates::verify::PublicKey::from_hex(&"11".repeat(32)).unwrap(),
+    };
+    assert!(updater(config, downloads).is_none());
+}
