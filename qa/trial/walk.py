@@ -146,10 +146,18 @@ def held():
     k = kept(); assert k.get('appearance.mode') == 'dark', k; assert k.get('dictionary.words'), k; assert S.a.call(call='window')['theme'] == 'dark'; go(S.a, 'Dictionary'); S.a.wait('settings.dictionary.word-0', 10)
 def reset(): a = S.a; go(a, 'Advanced'); find('settings.advanced.reset'); a.click('settings.advanced.reset'); time.sleep(.6); a.click('settings.advanced.reset-dialog.confirm'); time.sleep(1.5); return sorted(kept())
 def answer():
-    a = S.a; go(a, 'Models'); tab('Available'); m = 'settings.models.available.qwen3-5-0-8b-q4-k-m'; have = ids('settings.models.available.'); m = m if 'qwen3-5-0-8b-q4-k-m.download' in have else 'settings.models.available.ministral-3-3b-instruct-2512-q4-k-m'; print('     the chat model', m); find(m + '.download'); a.click(m + '.download'); end = time.time() + 600
+    a = S.a; go(a, 'Models'); tab('Available'); m = 'settings.models.available.qwen3-5-0-8b-q4-k-m'
+    if not a.match(m + '.download'):
+        n = a.wait(lambda n: n.get('role') in ('TextInput', 'SearchInput') and n['bounds']['x'] > 300, 8); a.click(lambda q: q['path'] == n['path']); a.type('0.8B'); time.sleep(1)
+    print('     the chat model', m, [i for i in ids('settings.models.available.') if i.endswith('.download')], flush=True)
+    a.click(m + '.download'); end = time.time() + 600
     while ids(m) and time.time() < end: time.sleep(1)
     a.click('rail-button-com.isonomic.chat'); time.sleep(2)
-    n = a.wait(lambda n: n.get('role') in ('TextInput', 'TextArea', 'MultilineTextInput') and n['bounds']['w'] > 300); a.click(lambda m: m['path'] == n['path']); a.type('Say hello in one word.'); time.sleep(.5); a.click('Button:Send'); time.sleep(45); picture('answer')
+    n = a.wait(lambda n: n.get('role') in ('TextInput', 'TextArea', 'MultilineTextInput') and n['bounds']['w'] > 300); a.click(lambda m: m['path'] == n['path']); a.type('Say hello in one word.'); time.sleep(.5); a.click('Button:Send'); t0 = time.time()
+    while time.time() - t0 < 420 and (a.match('Button:Stop') or a.match(lambda n: n.get('name') == 'Thinking')): time.sleep(2)
+    picture('answer'); words = [n.get('name') for n in a.nodes() if n.get('name') and n['bounds']['x'] > 300]
+    assert not a.match('Button:Stop'), 'no answer in %.0fs' % (time.time() - t0)
+    return 'answered in %.0fs: %s' % (time.time() - t0, words[:14])
 llm = subprocess.Popen([sys.executable, os.path.dirname(os.path.abspath(__file__)) + '/llm.py'])
 print(platform.platform(), 'capsule', C)
 go_on = step('setup to the models step', setup) and step('setup, models', setup_models) and step('setup to Chat', setup_end)
