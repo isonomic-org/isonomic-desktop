@@ -152,6 +152,7 @@ impl Render for Onboarding {
         // The fourth screen comes on with its email field, the cursor in it.
         if self.sign_in_on.is_some() && self.accounts.available() {
             self.open_email(window, cx);
+            self.refocus_email(window, cx);
         }
         self.land();
         let now = self.now();

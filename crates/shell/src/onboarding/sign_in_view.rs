@@ -173,7 +173,7 @@ impl Onboarding {
                 }))
         });
         let local = choice("onboarding-local", IconName::Laptop, words::LOCAL, cx)
-            .disabled(self.staying || self.unread || self.emailing())
+            .disabled(self.staying || self.unread || self.checking_code())
             .on_click(cx.listener(|view, _, _, cx| view.stay_local(cx)));
         choices("onboarding-ways", wallet.into_iter().chain([local]))
     }

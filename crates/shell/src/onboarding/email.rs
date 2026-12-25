@@ -44,6 +44,8 @@ pub(super) struct Entry {
     pub(super) flow: EmailFlow,
     /// What is busy is sending another code, not checking one.
     resending: bool,
+    /// The cursor goes back to the address at the next frame.
+    refocus: bool,
 }
 
 impl Onboarding {
@@ -86,6 +88,7 @@ impl Onboarding {
                 ..EmailFlow::default()
             },
             resending: false,
+            refocus: false,
         });
         self.count_down(cx);
         cx.notify();
@@ -115,14 +118,10 @@ impl Onboarding {
         self.ask_to_sign_in(SignInWith::Email, window, cx);
     }
 
-    /// What was said of the address typed, while it is said.
+    /// Why the last code could not be sent, while it is said: under the
+    /// address, or under the boxes for another code.
     pub fn email_said(&self) -> Option<&str> {
-        let entry = self.email.as_ref()?;
-        entry
-            .flow
-            .error
-            .as_deref()
-            .filter(|_| entry.flow.sent.is_none())
+        self.email.as_ref()?.flow.error.as_deref()
     }
 
     /// Is an email under way: a code being sent, or one sent?
@@ -157,7 +156,19 @@ impl Onboarding {
             entry.flow.sent = None;
             entry.flow.error = None;
             entry.resending = false;
+            entry.refocus = true;
             cx.notify();
+        }
+    }
+
+    /// Put the cursor back in the address, where it was asked for.
+    pub(super) fn refocus_email(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(entry) = self.email.as_mut().filter(|entry| entry.refocus) else {
+            return;
+        };
+        entry.refocus = false;
+        if entry.flow.sent.is_none() {
+            window.focus(&entry.address.focus_handle(cx), cx);
         }
     }
 
@@ -167,9 +178,7 @@ impl Onboarding {
             return;
         }
         self.close_email(cx);
-        if let Some(entry) = &self.email {
-            window.focus(&entry.address.focus_handle(cx), cx);
-        }
+        self.refocus_email(window, cx);
         self.count_down(cx);
     }
 
@@ -218,11 +227,18 @@ impl Onboarding {
                 match sent {
                     Ok(()) => entry.flow.sent = now,
                     Err(why) => {
-                        entry.flow.error = Some(why);
-                        // The address can be put right and tried again.
-                        if entry.flow.sent.is_none() {
+                        // Said under the address, or under the boxes when
+                        // another code could not be sent.
+                        if entry.flow.sent.is_some() {
+                            let said = why.clone().into();
+                            entry
+                                .code
+                                .update(cx, |code, cx| code.set_error(Some(said), cx));
+                        } else {
+                            // The address can be put right and tried again.
                             window.focus(&entry.address.focus_handle(cx), cx);
                         }
+                        entry.flow.error = Some(why);
                     }
                 }
                 view.count_down(cx);

@@ -277,7 +277,7 @@ stories:
   - type: person@example.com
   - key: enter
   - pass: 31
-  - expect: {present: onboarding-email-address, absent: onboarding-email-code}
+  - expect: {present: [onboarding-email-address, {text: 'Isonomic’s engine hasn’t answered. It may still be starting: try again in a moment.'}], absent: onboarding-email-code}
   - act: {click: onboarding-local}
   - play_out: null
   - expect: {present: onboarding-created}

@@ -266,14 +266,16 @@ impl Onboarding {
 
     /// "Stay local": this Mac's own Isonomic ID, and no account.
     pub fn stay_local(&mut self, cx: &mut Context<Self>) {
-        let busy = self.waiting.is_some() || self.emailing() || self.signed_in.is_some();
+        // A code being sent, or one sent, is left behind; one being
+        // checked may sign this computer in, so it is waited for.
+        let busy = self.waiting.is_some() || self.checking_code() || self.signed_in.is_some();
         if !self.choosing() || busy || self.unread {
             return;
         }
         if std::mem::replace(&mut self.staying, true) {
             return;
         }
-        self.forget_only_here(cx);
+        self.close_email(cx);
         self.trouble = None;
         cx.notify();
         self.ask(self.backend.create_account(), cx, |view, made, cx| {

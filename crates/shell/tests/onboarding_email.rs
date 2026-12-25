@@ -324,6 +324,31 @@ fn another_code_starts_with_empty_boxes(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
+fn another_code_that_cannot_be_sent_is_said(cx: &mut TestAppContext) {
+    let run = Run::sent(Scripted::default(), PERSON, cx);
+    run.skip_wait(cx);
+    run.accounts.hold_email();
+    run.resend(cx);
+    cx.executor().advance_clock(Duration::from_secs(31));
+    cx.run_until_parked();
+    // Still "Enter the code", and why no other code came is said.
+    assert!(run.shown(cx, "onboarding-email-code"));
+    assert!(run
+        .said(cx)
+        .is_some_and(|said| said.contains("hasn\u{2019}t answered")));
+    run.accounts.email_answers();
+}
+
+#[ui::test]
+fn staying_local_leaves_a_code_behind(cx: &mut TestAppContext) {
+    let run = Run::sent(Scripted::default().email_waits(), PERSON, cx);
+    // A code still on its way doesn't hold staying local back.
+    run.click(cx, "onboarding-local");
+    assert!(run.created(cx));
+    assert_eq!(run.id(cx).as_deref(), Some(SAMPLE_ID));
+}
+
+#[ui::test]
 fn leaving_the_screen_closes_the_email(cx: &mut TestAppContext) {
     let run = Run::sent(Scripted::default(), PERSON, cx);
     // From "Enter the code", back to the address; then off the screen.
