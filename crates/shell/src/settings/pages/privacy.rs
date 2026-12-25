@@ -137,15 +137,31 @@ fn go_to(
         })
 }
 
+/// Why "Only this device" is off while the engine does not keep it.
+pub const ONLY_HERE_NOT_YET: &str =
+    "This needs an engine update, so Models can\u{2019}t turn it on yet.";
+
 fn summary(inputs: &PageInputs) -> SettingItem {
     let view = inputs.view.clone();
-    SettingItem::render(move |_, _, _| {
-        let open = go_to(
-            &view,
-            ids::control(PAGE, "summary.only-this-device"),
-            "Only this device",
-            "models",
-        );
+    // Models' switch can be turned on only once the engine has said what it
+    // keeps; until then the button would lead to a row that is off.
+    let usable = inputs.engine.is_some() && !matches!(inputs.models.only_here, Loaded::Failed(_));
+    SettingItem::render(move |_, window, cx| {
+        let id = ids::control(PAGE, "summary.only-this-device");
+        let open = go_to(&view, id.clone(), "Only this device", "models");
+        let open = if usable {
+            open.into_any_element()
+        } else {
+            states::why(
+                ids::part(&id, "why"),
+                open.disabled(true),
+                "Only this device",
+                ONLY_HERE_NOT_YET,
+                window,
+                cx,
+            )
+            .into_any_element()
+        };
         states::findable(
             ids::control(PAGE, FIRST),
             v_flex()
