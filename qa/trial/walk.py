@@ -147,7 +147,11 @@ def held():
 def reset(): a = S.a; go(a, 'Advanced'); find('settings.advanced.reset'); a.click('settings.advanced.reset'); time.sleep(.6); a.click('settings.advanced.reset-dialog.confirm'); time.sleep(1.5); return sorted(kept())
 def answer():
     a = S.a; go(a, 'Models'); tab('Available'); m = 'settings.models.available.qwen3-5-0-8b-q4-k-m'
-    if not a.match(m + '.download'):
+    last = lambda: a.view(m + '.download')['bounds']['y']; before = last(); w, h = a.size()
+    t = [n for n in a.nodes() if n['state'].get('visible') and n['bounds']['x'] > 300 and n['bounds']['w'] > 5 and 130 < n['bounds']['y'] < h - 40]
+    a.call(call='act', action='scroll', target={'path': t[len(t) // 2]['path']}, delta=[0, -400]); a.idle(); time.sleep(.5)
+    print('     scrolling moves the list: the last row from y=%s to y=%s, window %sx%s' % (before, last(), w, h), flush=True)
+    if not a.match(m + '.download') or True:
         n = a.wait(lambda n: n.get('role') in ('TextInput', 'SearchInput') and n['bounds']['x'] > 300, 8); a.click(lambda q: q['path'] == n['path']); a.type('0.8B'); time.sleep(1)
     print('     the chat model', m, [i for i in ids('settings.models.available.') if i.endswith('.download')], flush=True)
     a.click(m + '.download'); end = time.time() + 600
