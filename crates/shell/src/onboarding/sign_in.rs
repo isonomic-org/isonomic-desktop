@@ -6,9 +6,9 @@
 //! turns over as it comes out from under it into the sidebar.
 //!
 //! The ways on: continue with an email, in this window (`email`); connect a
-//! wallet, where that is offered; or stay local. A wallet is connected on
-//! our web page, in the browser, and the window comes forward by itself once
-//! the engine says that the person is done there. Staying local makes no account: this Mac's own
+//! wallet, where that is offered; or stay local. In a test build only, a
+//! wallet is connected on our web page, in the browser, and the window comes
+//! forward by itself once the engine says that the person is done there. Staying local makes no account: this Mac's own
 //! Isonomic ID is all there is, and signing in is offered again in
 //! Settings.
 //!
