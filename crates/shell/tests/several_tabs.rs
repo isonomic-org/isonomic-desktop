@@ -7,7 +7,7 @@
 
 extern crate ui as gpui;
 
-use std::cell::Cell;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use futures::future::BoxFuture;
@@ -45,16 +45,16 @@ impl LogSource for NoLogs {
 thread_local! {
     /// How many times the app was built, and unloaded, by this test: each
     /// runs on a thread of its own, and the window builds apps on it.
-    static BUILT: Cell<usize> = const { Cell::new(0) };
-    static UNLOADS: Cell<usize> = const { Cell::new(0) };
+    static BUILT: AtomicUsize = const { AtomicUsize::new(0) };
+    static UNLOADS: AtomicUsize = const { AtomicUsize::new(0) };
 }
 
 fn built() -> usize {
-    BUILT.get()
+    BUILT.with(|n| n.load(Ordering::SeqCst))
 }
 
 fn unloads() -> usize {
-    UNLOADS.get()
+    UNLOADS.with(|n| n.load(Ordering::SeqCst))
 }
 
 /// Each build shows its own number, so two tabs can be told apart.
@@ -75,13 +75,12 @@ impl App for Chatty {
     }
 
     fn build(_: AppContext, _: &mut Window, app: &mut ui::App) -> AnyView {
-        let built = BUILT.get() + 1;
-        BUILT.set(built);
+        let built = BUILT.with(|n| n.fetch_add(1, Ordering::SeqCst)) + 1;
         app.new(|_| Chatty { built }).into()
     }
 
     fn on_unload(&mut self) {
-        UNLOADS.set(UNLOADS.get() + 1);
+        UNLOADS.with(|n| n.fetch_add(1, Ordering::SeqCst));
     }
 }
 

@@ -160,7 +160,8 @@ impl Shell {
         self.open.iter().map(|tab| tab.id.as_ref()).collect()
     }
 
-    /// The open tab of what the rail lists at `of` that was shown last.
+    /// The open tab of what the rail lists at `of` that was shown last;
+    /// of tabs not shown since the start, the rightmost.
     pub(crate) fn last_shown(&self, of: usize) -> Option<usize> {
         let tabs = self.open.iter().enumerate().filter(|(_, tab)| tab.of == of);
         let when = |tab: &OpenTab| self.recent.iter().position(|id| *id == tab.id);

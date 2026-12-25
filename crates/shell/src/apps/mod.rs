@@ -24,7 +24,7 @@
 mod lineup;
 mod links;
 
-use std::cell::RefCell;
+use std::sync::{Mutex, MutexGuard};
 
 use futures::future::{FutureExt as _, Shared};
 use std::rc::Rc;
@@ -112,9 +112,17 @@ pub enum AppState {
 enum Grant {
     #[default]
     None,
-    /// Asked of the engine; every tab that opens meanwhile waits for it.
-    Asking(Asking),
+    /// Asked of the engine, by the ask with this number; every tab that
+    /// opens meanwhile waits for it.
+    Asking(u64, Asking),
     Granted(AppClient),
+}
+
+/// An app's token, and how many times it was asked for.
+#[derive(Default)]
+struct Grants {
+    now: Grant,
+    asks: u64,
 }
 
 type Asking = Shared<Task<Result<AppClient, String>>>;
@@ -127,7 +135,7 @@ pub struct AppTab {
     attention: Attention,
     /// The app's token, asked for or granted. Kept across an unload, and
     /// shared by every tab of the app.
-    client: Rc<RefCell<Grant>>,
+    client: Rc<Mutex<Grants>>,
     /// Deep links that arrived before the app was built.
     pending_links: Vec<String>,
     /// Being built without its tab being opened.
@@ -160,8 +168,12 @@ impl AppTab {
         }
     }
 
+    fn grants(&self) -> MutexGuard<'_, Grants> {
+        self.client.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     fn granted(&self) -> Option<AppClient> {
-        match &*self.client.borrow() {
+        match &self.grants().now {
             Grant::Granted(client) => Some(client.clone()),
             _ => None,
         }
@@ -170,10 +182,12 @@ impl AppTab {
     /// The engine's answer to the app's grant: the one on its way, which
     /// another tab of the app may have asked for, or a new ask.
     fn grant(&self, cx: &mut Context<Self>) -> Asking {
-        let mut grant = self.client.borrow_mut();
-        if let Grant::Asking(asking) = &*grant {
+        let mut grants = self.grants();
+        if let Grant::Asking(_, asking) = &grants.now {
             return asking.clone();
         }
+        grants.asks += 1;
+        let ask = grants.asks;
         let client = self.host.client.clone();
         let manifest = self.registration.manifest().clone();
         // Settled here, not by a tab: the tabs waiting may all be gone.
@@ -183,10 +197,11 @@ impl AppTab {
                 let token = client.grant(manifest).await;
                 let granted = token.map(|token| client.scoped(token));
                 let granted = granted.map_err(|error| error.to_string());
-                let mut grant = shared.borrow_mut();
-                if matches!(*grant, Grant::Asking(_)) {
+                let mut grants = shared.lock().unwrap_or_else(|e| e.into_inner());
+                // Unless it was forgotten, and another asked since.
+                if matches!(grants.now, Grant::Asking(asked, _) if asked == ask) {
                     // A failed grant is asked again by the next tab to open.
-                    *grant = match &granted {
+                    grants.now = match &granted {
                         Ok(client) => Grant::Granted(client.clone()),
                         Err(_) => Grant::None,
                     };
@@ -194,7 +209,7 @@ impl AppTab {
                 granted
             })
             .shared();
-        *grant = Grant::Asking(asking.clone());
+        grants.now = Grant::Asking(ask, asking.clone());
         asking
     }
 
@@ -339,16 +354,16 @@ impl AppTab {
         self.pending_links.clear();
         // The answer still reaches the app's other tabs that wait for it;
         // the next to open asks again.
-        let mut grant = self.client.borrow_mut();
-        if matches!(*grant, Grant::Asking(_)) {
-            *grant = Grant::None;
+        let mut grants = self.grants();
+        if matches!(grants.now, Grant::Asking(..)) {
+            grants.now = Grant::None;
         }
-        drop(grant);
+        drop(grants);
         cx.notify();
     }
 
     fn open(&mut self, client: AppClient, window: &mut Window, cx: &mut Context<Self>) {
-        *self.client.borrow_mut() = Grant::Granted(client.clone());
+        self.grants().now = Grant::Granted(client.clone());
         let id = self.registration.manifest().id.clone();
         let (mut context, attention) =
             AppContext::new(&id, client, Arc::clone(&self.host.settings));
