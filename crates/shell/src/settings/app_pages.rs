@@ -67,7 +67,7 @@ pub fn app_of(key: &str) -> Option<&str> {
     key.strip_prefix(app_page::PAGE)?.strip_prefix('/')
 }
 
-/// The apps in the window, in rail order.
+/// The apps in the window, in lineup order.
 #[derive(Debug, Default)]
 pub struct AppPages {
     apps: Vec<InstalledApp>,

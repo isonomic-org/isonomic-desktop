@@ -397,8 +397,8 @@ fn every_built_id_is_drawn_and_every_drawn_id_is_listed(cx: &mut TestAppContext)
         .map(|item| item.id.as_str())
         .collect();
     for item in items.iter().filter(|item| item.status == "built") {
-        // The rail's gear is drawn by the window, outside Settings.
-        if item.id.starts_with("rail-") {
+        // The bar's gear is drawn by the window, outside Settings.
+        if item.id.starts_with("bar-") {
             continue;
         }
         match expand(item, &own) {

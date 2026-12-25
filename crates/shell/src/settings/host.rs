@@ -1,8 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Settings in the window: a gear at the foot of the rail (below the
-//! update button, when there is one), and the pages in the place of the
+//! Settings in the window: a gear at the end of the window's bar, and
+//! the pages in the place of the
 //! tabs until a tab is chosen again. Settings keeps its page while the
 //! window runs, so it opens where it was left.
 //!
@@ -15,12 +15,7 @@ use std::sync::Arc;
 use futures::Stream;
 use isonomic_app::SettingsStore;
 use isonomic_proto::manifest::Manifest;
-use ui::component::button::{Button, ButtonVariants as _};
-use ui::component::{Selectable as _, Sizable as _};
-use ui::{
-    div, tokens, AnyElement, AppContext as _, Context, Entity, InteractiveElement as _,
-    IntoElement, ParentElement as _, Styled as _, TestSupportExt as _, Window,
-};
+use ui::{AnyElement, AppContext as _, Context, Entity, IntoElement, Window};
 
 use reports::kept::Kept;
 
@@ -31,7 +26,7 @@ use super::model::{self, ModelEvent, SaveFailed, SettingsModel};
 use super::pages::about::AboutInputs;
 use super::pages::appearance;
 use super::states::Action;
-use super::{icons, DownloadEnded, Settings};
+use super::{DownloadEnded, Settings};
 use crate::apps::place_of;
 use crate::menubar::LoginToggle;
 use crate::Shell;
@@ -77,7 +72,7 @@ impl Slot {
 }
 
 impl Shell {
-    /// Put the gear on the rail: Settings will keep its values in `store`.
+    /// Offer Settings in the bar: Settings will keep its values in `store`.
     /// The kept look (mode, text size, motion) is applied once it is read.
     pub fn offer_settings(&mut self, store: Arc<dyn SettingsStore>, cx: &mut Context<Self>) {
         let model = cx.new(|cx| SettingsModel::new(Arc::clone(&store), cx));
@@ -278,31 +273,7 @@ impl Shell {
         self.settings.view.as_ref().filter(|_| self.settings.shown)
     }
 
-    /// The foot of the rail: the space that pushes it down, the update
-    /// button while there is an update, and the gear where Settings has
-    /// been offered.
-    pub(crate) fn rail_foot(&self, cx: &Context<Self>) -> Vec<AnyElement> {
-        let mut foot: Vec<AnyElement> = self.update_button(cx).into_iter().collect();
-        if self.settings.offered() {
-            let gear = Button::new("rail-button-settings")
-                .ghost()
-                .small()
-                .size(tokens::rail_button())
-                .selected(self.settings.shown)
-                .icon(icons::icon("settings"))
-                .tooltip("Settings")
-                .accessibility_label("Settings")
-                .on_click(cx.listener(|shell, _, window, cx| shell.show_settings(window, cx)));
-            let gear = div().id("rail-settings").test_support().child(gear);
-            foot.push(gear.into_any_element());
-        }
-        if !foot.is_empty() {
-            foot.insert(0, div().flex_1().into_any_element());
-        }
-        foot
-    }
-
-    /// What stands beside the rail: Settings, or the chosen tab.
+    /// What the window shows under its bar: Settings, or the chosen tab.
     pub(crate) fn shown(&self) -> AnyElement {
         match self.settings() {
             Some(settings) => settings.clone().into_any_element(),

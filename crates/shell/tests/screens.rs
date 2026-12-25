@@ -71,8 +71,6 @@ probe!(Delta, "com.isonomic.test-delta");
 probe!(Epsilon, "com.isonomic.test-epsilon");
 probe!(Zeta, "com.isonomic.test-zeta");
 
-const LAST: &str = "rail-com.isonomic.test-zeta";
-
 struct Harness {
     window: AnyWindowHandle,
     shell: Entity<Shell>,
@@ -132,7 +130,7 @@ fn open(cx: &mut TestAppContext, apps: usize, height: f32) -> Harness {
 }
 
 /// Real key presses, down then up, as a person types them, starting from
-/// the focus the window gives the rail when it opens.
+/// the focus the window gives the tab on screen when it opens.
 fn press(cx: &mut TestAppContext, h: &Harness, keys: &'static str) {
     let mut visual = ui::VisualTestContext::from_window(h.window, cx);
     let shell = h.shell.clone();
@@ -140,7 +138,7 @@ fn press(cx: &mut TestAppContext, h: &Harness, keys: &'static str) {
         window.activate_window();
         window.draw(cx).clear(cx);
         if window.focused(cx).is_none() {
-            shell.update(cx, |s, cx| s.focus_rail(window, cx));
+            shell.update(cx, |s, cx| s.focus_start(window, cx));
         }
     });
     for key in keys.split_whitespace() {
@@ -157,12 +155,18 @@ fn press(cx: &mut TestAppContext, h: &Harness, keys: &'static str) {
 }
 
 #[ui::test]
-fn the_rail_is_reachable_by_keyboard(cx: &mut TestAppContext) {
+fn the_bar_is_reachable_by_keyboard(cx: &mut TestAppContext) {
     let h = open(cx, 1, 600.);
-    // The window starts focus on Home's button: Tab to the app, Enter opens it.
-    press(cx, &h, "tab enter");
-    let selected = h.shell.read_with(cx, |s, _| s.selected_tab().to_string());
-    assert_eq!(selected, "com.isonomic.test-alpha");
+    // From the tab on screen, Tab goes round the bar's controls: past the
+    // tabs to the plus, whose menu Enter opens.
+    press(cx, &h, "tab tab tab enter");
+    let open = cx
+        .update_window(h.window, |_, window, cx| {
+            window.render_frame(cx);
+            window.try_find("new-tab-com.isonomic.test-alpha").is_some()
+        })
+        .unwrap();
+    assert!(open, "the plus's menu lists the app");
 }
 
 #[ui::test]
@@ -175,46 +179,11 @@ fn every_screen_draws_in_both_themes(cx: &mut TestAppContext) {
         let shown = cx
             .update_window(h.window, |_, window, cx| {
                 window.render_frame(cx);
-                window.try_find("rail-home").map(|e| e.visible())
+                window.try_find("tab-home").map(|e| e.visible())
             })
             .unwrap();
         assert_eq!(shown, Some(true), "{mode:?}");
     }
-}
-
-/// QA could not check whether focusing a control that is scrolled out of
-/// view brings it into view. The rail scrolls when it holds more apps than
-/// the window is tall: Tab to the last app and see whether its button is
-/// inside the rail's visible bounds.
-#[ui::test]
-fn a_focused_rail_button_scrolls_into_view(cx: &mut TestAppContext) {
-    let h = open(cx, 6, 160.);
-    let bounds = |cx: &mut TestAppContext| {
-        cx.update_window(h.window, |_, window, cx| {
-            window.render_frame(cx);
-            let rail = window.try_find("rail").map(|e| e.bounds()).unwrap();
-            let last = window.try_find(LAST).map(|e| e.bounds()).unwrap();
-            (rail, last)
-        })
-        .unwrap()
-    };
-    let (rail, last) = bounds(cx);
-    assert!(
-        last.bottom() > rail.bottom(),
-        "the test needs the last app below the fold: rail {rail:?}, last {last:?}"
-    );
-    // From Home's button, six Tabs reach the last app.
-    press(cx, &h, "tab tab tab tab tab tab enter");
-    let selected = h.shell.read_with(cx, |s, _| s.selected_tab().to_string());
-    assert_eq!(
-        selected, "com.isonomic.test-zeta",
-        "Tab reached the last app"
-    );
-    let (rail, last) = bounds(cx);
-    assert!(
-        last.bottom() <= rail.bottom() && last.top() >= rail.top(),
-        "the focused button stays out of view: rail {rail:?}, last {last:?}"
-    );
 }
 
 /// Settings stands in the tabs' place once it is offered and asked for,
@@ -229,19 +198,23 @@ fn settings_stands_in_until_a_tab_is_chosen(cx: &mut TestAppContext) {
         })
         .unwrap()
     };
-    assert!(!finds(cx, "rail-settings"), "no gear until it is offered");
+    assert!(!finds(cx, "bar-settings"), "no gear until it is offered");
     h.shell.update(cx, |shell, cx| {
         shell.offer_settings(Arc::new(MemorySettings::default()), cx)
     });
-    assert!(finds(cx, "rail-settings"));
+    assert!(finds(cx, "bar-settings"));
     cx.update_window(h.window, |_, window, cx| {
         h.shell
             .update(cx, |shell, cx| shell.show_settings(window, cx))
     })
     .unwrap();
     assert!(finds(cx, "settings.general"));
-    // Tab to the app's button and choose it.
-    press(cx, &h, "tab enter");
+    // Choose a tab.
+    cx.update_window(h.window, |_, window, cx| {
+        window.render_frame(cx);
+        window.click("tab-home", cx);
+    })
+    .unwrap();
     assert!(h.shell.read_with(cx, |shell, _| shell.settings().is_none()));
     assert!(!finds(cx, "settings.general"));
 }

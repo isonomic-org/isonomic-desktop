@@ -16,7 +16,7 @@
 use isonomic_app::Registration;
 use reports::panic::AppCrate;
 
-/// The apps, ready for the rail.
+/// The apps, ready for the window.
 pub fn apps() -> Vec<Registration> {
     Vec::new()
 }

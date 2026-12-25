@@ -92,7 +92,7 @@ pub struct PageInputs {
     pub models: ModelsData,
     /// What Connectors shows from the engine.
     pub connectors: ConnectorsData,
-    /// The apps in the window, in rail order.
+    /// The apps in the window, in lineup order.
     pub apps: Vec<InstalledApp>,
     /// What Privacy & permissions shows.
     pub privacy: PrivacyData,

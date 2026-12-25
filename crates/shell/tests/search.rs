@@ -102,11 +102,18 @@ fn dialog(
 }
 
 #[ui::test]
-fn the_strips_button_opens_the_box_on_every_screen(cx: &mut TestAppContext) {
+fn the_bars_button_opens_the_box_on_every_screen(cx: &mut TestAppContext) {
     let (_runtime, _engine, window, shell) = open(cx);
-    for screen in ["rail-home", "rail-com.isonomic.docs", "rail-settings"] {
-        click(cx, window, screen);
-        click(cx, window, "strip-search");
+    for screen in ["tab-home", "com.isonomic.docs", "bar-settings"] {
+        match screen.starts_with("com.") {
+            true => cx
+                .update_window(window, |_, window, cx| {
+                    shell.update(cx, |shell, cx| shell.open_app(screen, window, cx));
+                })
+                .unwrap(),
+            false => click(cx, window, screen),
+        }
+        click(cx, window, "bar-search");
         assert_eq!(dialog(cx, window, &shell).as_deref(), Some(DIALOG));
         cx.simulate_keystrokes(window, "escape");
         cx.run_until_parked();

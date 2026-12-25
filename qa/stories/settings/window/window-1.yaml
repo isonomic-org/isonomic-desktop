@@ -184,14 +184,14 @@ stories:
   - act: {click: settings.dictionary.undo}
   - wait: {until: idle}
   - expect: {absent: settings.dictionary.undo, present: settings.dictionary.word-1}
-- id: rail-settings
-  title: 'Settings window, rail-settings: hover, press by pointer'
-  covers: {rail-settings: [rest, hover, pressed]}
+- id: bar-settings
+  title: 'Settings window, bar-settings: hover, press by pointer'
+  covers: {bar-settings: [rest, hover, pressed]}
   given: {window: whole}
   steps:
-  - expect: {named: rail-settings}
-  - act: {hover: rail-settings}
-  - act: {click: rail-settings}
+  - expect: {named: bar-settings}
+  - act: {hover: bar-settings}
+  - act: {click: bar-settings}
   - wait: {until: present, target: settings.general}
   - expect: {route: settings/general}
 - id: settings
@@ -199,7 +199,7 @@ stories:
   covers: {settings: [light]}
   given: {window: whole}
   steps:
-  - act: {click: rail-settings}
+  - act: {click: bar-settings}
   - wait: {until: present, target: settings.general}
   - expect: {present: [{role: TreeItem, name: General}, {role: TreeItem, name: Appearance}, {role: TreeItem, name: Keyboard shortcuts}, {role: TreeItem, name: Notifications}, {role: TreeItem, name: Account}, {role: TreeItem, name: Devices & sync}, {role: TreeItem, name: Models}, {role: TreeItem, name: Compute}, {role: TreeItem, name: Connectors}, {role: TreeItem, name: Memory}, {role: TreeItem, name: Skills}, {role: TreeItem, name: Dictionary}, {role: TreeItem, name: Installed apps}, {role: TreeItem, name: Privacy & permissions}, {role: TreeItem, name: Capsule & storage}, {role: TreeItem, name: Backups}, {role: TreeItem, name: Engine}, {role: TreeItem, name: Advanced}, {role: TreeItem, name: About & updates}]}
   - expect: {text: {target: settings.general, contains: [General, Startup]}}
@@ -211,7 +211,7 @@ stories:
   covers: {settings.window: [light]}
   given: {window: whole}
   steps:
-  - act: {click: rail-settings}
+  - act: {click: bar-settings}
   - wait: {until: present, target: settings.general}
   - expect: {present: settings.window, all_named: settings.window, inside_the_window: true}
   backend:
@@ -308,15 +308,15 @@ stories:
   covers: {settings: [drawn]}
   given: {window: whole}
   steps:
-  - act: {click: rail-settings}
+  - act: {click: bar-settings}
   - wait: {until: present, target: settings.general}
   - act: {click: {role: TreeItem, name: Backups}}
   - wait: {until: idle}
   - expect: {route: settings/backups}
-  - act: {click: {role: Button, name: Home}}
+  - act: {click: {role: Tab, name: Home}}
   - wait: {until: idle}
   - expect: {absent: settings.window}
-  - act: {click: rail-settings}
+  - act: {click: bar-settings}
   - wait: {until: present, target: settings.window}
   - expect: {route: settings/backups}
 - id: settings.state-no-sign-up-password-or-fee

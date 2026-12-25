@@ -103,6 +103,18 @@ fn click(cx: &mut TestAppContext, window: AnyWindowHandle, id: &'static str) {
     .unwrap();
 }
 
+/// Open a new tab of `id` from the plus after the tabs.
+fn plus(cx: &mut TestAppContext, window: AnyWindowHandle, id: &str) {
+    click(cx, window, "new-tab-button");
+    cx.run_until_parked();
+    let item = ui::SharedString::from(format!("new-tab-{id}"));
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        window.click(item, cx);
+    })
+    .unwrap();
+}
+
 fn grants(engine: &Engine) -> usize {
     let calls = engine.engine.calls();
     calls.iter().filter(|c| c.method == "apps.grant").count()
@@ -113,12 +125,11 @@ fn an_app_crate_mounts_as_a_tab_and_opens_on_first_click(cx: &mut TestAppContext
     let engine = engine();
     let (window, shell) = open(cx, engine.host.clone());
 
-    // On the rail, but not built until it is opened: nothing granted yet.
-    assert!(shown(cx, window, "rail-com.isonomic.hello"));
+    // Mounted, but not built until it is opened: nothing granted yet.
     assert!(!shown(cx, window, "app-com.isonomic.hello"));
     assert_eq!(grants(&engine), 0);
 
-    click(cx, window, "rail-com.isonomic.hello");
+    plus(cx, window, HELLO);
     assert_eq!(
         shell.read_with(cx, |s, _| s.selected_tab().to_string()),
         HELLO
@@ -144,13 +155,13 @@ fn an_app_crate_mounts_as_a_tab_and_opens_on_first_click(cx: &mut TestAppContext
         .collect();
     assert_eq!(mine, ["models.list", "models.stream"]);
 
-    // Hello asked for attention when it finished: the rail shows it.
+    // Hello asked for attention when it finished: its tab shows it.
     wait_until(cx, &tab, |tab| tab.attention() == Attention::Dot);
     assert!(shown(cx, window, "attention-com.isonomic.hello"));
 
     // Back to Home and again: the app is not built twice.
-    click(cx, window, "rail-home");
-    click(cx, window, "rail-com.isonomic.hello");
+    click(cx, window, "tab-home");
+    click(cx, window, "tab-com.isonomic.hello");
     cx.run_until_parked();
     assert_eq!(grants(&engine), 1);
 }
@@ -162,14 +173,14 @@ fn a_refused_grant_shows_and_is_tried_again(cx: &mut TestAppContext) {
     engine.engine.fail(Interface::Apps, refused);
     let (window, shell) = open(cx, engine.host.clone());
 
-    click(cx, window, "rail-com.isonomic.hello");
+    plus(cx, window, HELLO);
     let tab = shell.read_with(cx, |s, _| s.app(HELLO).cloned()).unwrap();
     wait_until(cx, &tab, |tab| matches!(tab.state(), AppState::Failed(_)));
     assert!(shown(cx, window, "app-failed"));
 
     engine.engine.recover(Interface::Apps);
-    click(cx, window, "rail-home");
-    click(cx, window, "rail-com.isonomic.hello");
+    click(cx, window, "tab-home");
+    click(cx, window, "tab-com.isonomic.hello");
     wait_until(cx, &tab, |tab| matches!(tab.state(), AppState::Open(_)));
     assert_eq!(Hello::manifest().id, HELLO);
 }

@@ -4,10 +4,10 @@
 //! The open tabs: the strip above the tab on screen, and what is kept of
 //! it between runs.
 //!
-//! The rail lists what can be opened; the strip lists what is open. Home
+//! The lineup holds what can be opened; the strip lists what is open. Home
 //! is always the first tab and stays. An app can have any number of tabs,
 //! and each is built on its own, so what is done in one does not show in
-//! another. The rail goes to the tab of an app that was shown last; the
+//! another. A link or a search goes to the tab of an app shown last; the
 //! plus after the tabs always opens a new one. Closing a tab unloads its
 //! view of the app, as the cap on loaded apps does: its work is in the
 //! engine and goes on there.
@@ -18,17 +18,17 @@
 
 use std::sync::Arc;
 
-use isonomic_app::SettingsStore;
+use isonomic_app::{Attention, SettingsStore};
 use serde_json::{json, Value};
 use ui::base::h_flex;
+use ui::component::badge::Badge;
 use ui::component::button::{Button, ButtonVariants as _};
-use ui::component::key_hint::KeyHint;
 use ui::component::menu::{DropdownMenu as _, PopupMenuItem};
 use ui::component::tab::{Tab as StripTab, TabBar};
-use ui::component::{Disableable as _, Icon, Sizable as _, WindowExt as _};
+use ui::component::{Icon, Sizable as _, WindowExt as _};
 use ui::{
     div, AnyView, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
-    Keystroke, ParentElement as _, SharedString, Styled as _, TestSupportExt as _, Window,
+    ParentElement as _, SharedString, Styled as _, TestSupportExt as _, Window,
 };
 
 use crate::apps::{AppHost, AppTab, Entry, Place, Placeholder};
@@ -39,7 +39,7 @@ pub(crate) struct OpenTab {
     /// Names the tab while it is open: the app's id for the app's first
     /// tab, then the id with the lowest number that is free (`…chat-2`).
     pub(crate) id: SharedString,
-    /// What it is a tab of, by its place in what the rail lists.
+    /// What it is a tab of, by its place in the lineup.
     pub(crate) of: usize,
     pub(crate) view: AnyView,
     /// Set for an app's tab: this tab's own view of the app.
@@ -100,7 +100,7 @@ impl TabStore for SettingsTabs {
 }
 
 impl Shell {
-    /// Put `entries` on the rail, in order: each app, or its placeholder.
+    /// Put `entries` in the lineup, in order: each app, or its placeholder.
     pub fn mount_lineup(&mut self, entries: Vec<Entry>, host: &AppHost, cx: &mut Context<Self>) {
         for entry in entries {
             match entry {
@@ -113,7 +113,7 @@ impl Shell {
     /// Build the apps in `ids` now, in the background, without opening a
     /// tab: they have work to do whether or not the person looks at them.
     /// Under the cap on loaded apps they are the first to go, and the cap
-    /// is next looked at when a tab is opened. An id not on the rail is
+    /// is next looked at when a tab is opened. An id not in the lineup is
     /// passed over.
     pub fn load_at_start(&mut self, ids: &[String], window: &mut Window, cx: &mut Context<Self>) {
         let named = |entry: &&Listed| ids.iter().any(|id| entry.id == id.as_str());
@@ -124,7 +124,7 @@ impl Shell {
         }
     }
 
-    /// Put a placeholder on the rail for an app this build does not have.
+    /// Put a placeholder in the lineup for an app this build does not have.
     pub fn hold_place(&mut self, place: Place, cx: &mut Context<Self>) {
         self.listed.push(Listed {
             id: place.id.into(),
@@ -138,7 +138,7 @@ impl Shell {
     }
 
     /// Bring back the tabs `store` has, and keep them there from now on.
-    /// Called once the rail is filled: a tab of an app that is not on it
+    /// Called once the lineup is filled: a tab of an app that is not in it
     /// is dropped. Home stays on screen, and an app is built only when its
     /// tab is chosen.
     pub fn keep_tabs_in(&mut self, store: Arc<dyn TabStore>, cx: &mut Context<Self>) {
@@ -160,7 +160,7 @@ impl Shell {
         self.open.iter().map(|tab| tab.id.as_ref()).collect()
     }
 
-    /// The open tab of what the rail lists at `of` that was shown last;
+    /// The open tab of what the lineup holds at `of` that was shown last;
     /// of tabs not shown since the start, the rightmost.
     pub(crate) fn last_shown(&self, of: usize) -> Option<usize> {
         let tabs = self.open.iter().enumerate().filter(|(_, tab)| tab.of == of);
@@ -169,7 +169,7 @@ impl Shell {
             .map(|(at, _)| at)
     }
 
-    /// The tab to go to for what the rail lists at `of`: the one shown
+    /// The tab to go to for what the lineup holds at `of`: the one shown
     /// last, or a new one when none is open.
     pub(crate) fn tab_of(&mut self, of: usize, cx: &mut Context<Self>) -> usize {
         match self.last_shown(of) {
@@ -184,7 +184,7 @@ impl Shell {
 
     /// Open a new tab of the app with `id` after the others and show it,
     /// whether or not the app has one. What can only be once, such as Home
-    /// or a placeholder, is shown. `false` if the rail has nothing of that name.
+    /// or a placeholder, is shown. `false` if the lineup has nothing of that name.
     pub fn new_tab(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(of) = self.listed.iter().position(|entry| entry.id == id) else {
             return false;
@@ -201,7 +201,7 @@ impl Shell {
         true
     }
 
-    /// Add a tab at the end. The first of an app shows the view the rail
+    /// Add a tab at the end. The first of an app shows the view the lineup
     /// holds, which may be built already; each other has a view of its own.
     fn add_tab(&mut self, of: usize, cx: &mut Context<Self>) -> usize {
         let taken = |id: &str| self.open.iter().any(|tab| tab.id == id);
@@ -317,11 +317,11 @@ impl Shell {
     }
 
     /// The plus after the tabs: a menu of what can be opened, in the
-    /// rail's order, of the apps this build has. Picking one opens a new
-    /// tab of it.
+    /// lineup's order. Picking an app opens a new tab of it; picking one
+    /// this build does not have shows its placeholder.
     fn plus(&self, cx: &Context<Self>) -> impl IntoElement {
         let shell = cx.entity().downgrade();
-        let apps = self.listed.iter().filter(|entry| entry.app.is_some());
+        let apps = self.listed.iter().filter(|entry| entry.is_app());
         let apps: Vec<_> = apps
             .map(|entry| (entry.id.clone(), entry.title.clone(), entry.icon.clone()))
             .collect();
@@ -348,7 +348,7 @@ impl Shell {
         div().id("new-tab").test_support().child(button)
     }
 
-    /// The strip of open tabs.
+    /// The strip of open tabs, with the plus after them, in the bar.
     pub(crate) fn strip(&self, cx: &Context<Self>) -> impl IntoElement {
         let tabs = self.open.iter().enumerate().map(|(at, open)| {
             let (tab, id) = (&self.listed[open.of], open.id.clone());
@@ -357,8 +357,24 @@ impl Shell {
                 .test_support();
             let icon = match crate::view::catalog_icon(&tab.icon) {
                 Some(name) => icon.child(Icon::from(name).small()),
-                // As on the rail: the app's initial stands in.
+                // No such icon: the app's initial stands in.
                 None => icon.child(tab.title.chars().take(1).collect::<String>()),
+            };
+            // What this tab's own view of its app asks for.
+            let asked = open.app.as_ref().map(|app| app.read(cx).attention());
+            let icon = match asked.unwrap_or(Attention::None) {
+                Attention::None | Attention::Count(0) => icon.into_any_element(),
+                asked => {
+                    let badge = match asked {
+                        Attention::Count(n) => Badge::new().count(n as usize),
+                        _ => Badge::new().dot(),
+                    };
+                    div()
+                        .id(SharedString::from(format!("attention-{id}")))
+                        .test_support()
+                        .child(badge.child(icon))
+                        .into_any_element()
+                }
             };
             let shown = StripTab::new().aria_label(tab.title.clone()).child(
                 h_flex()
@@ -390,25 +406,12 @@ impl Shell {
             )
         });
         let mut bar = TabBar::new("tab-strip-bar")
+            .segmented()
             .track_scroll(&self.strip_scroll)
             .children(tabs)
             .on_click(cx.listener(|shell, at: &usize, window, cx| {
                 shell.select(*at, window, cx);
             }));
-        let key = Keystroke::parse(crate::finder::KEY).map(|key| KeyHint::format(&key));
-        let search = Button::new("strip-search-button")
-            .ghost()
-            .small()
-            .icon(Icon::from(ui::assets::IconName::Search))
-            .tooltip(format!("Search ({})", key.unwrap_or_default()))
-            .accessibility_label("Search")
-            .disabled(!self.can_search())
-            .on_click(cx.listener(|shell, _, window, cx| shell.open_finder(window, cx)));
-        let search = h_flex()
-            .h_full()
-            .px_2()
-            .items_center()
-            .child(div().id("strip-search").test_support().child(search));
         // Settings stands in for every tab.
         if !self.settings.shown {
             bar = bar.selected_index(self.selected);
@@ -416,9 +419,12 @@ impl Shell {
         div()
             .id("tab-strip")
             .test_support()
-            .w_full()
-            .flex_shrink_0()
-            .child(bar.last_empty_space(self.plus(cx)).suffix(search))
+            .size_full()
+            .flex()
+            .items_center()
+            .gap_1()
+            .child(div().min_w_0().child(bar))
+            .child(self.plus(cx))
     }
 }
 

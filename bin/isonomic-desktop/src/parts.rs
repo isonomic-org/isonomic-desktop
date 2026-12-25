@@ -82,7 +82,7 @@ pub fn app_crates() -> Vec<reports::panic::AppCrate> {
 }
 
 /// The first-party app crates compiled into the window. The lineup puts
-/// them in rail order.
+/// them in lineup order.
 pub fn first_party() -> Vec<Registration> {
     let mut apps = vec![
         isonomic_app::register::<isonomic_chat::Chat>(),

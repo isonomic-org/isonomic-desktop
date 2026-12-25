@@ -4,11 +4,11 @@
 //! The app host: first-party apps are crates compiled into the window.
 //!
 //! An app crate implements the SDK's `isonomic_app::App` and the window
-//! links it with `isonomic_app::register`. Each registration becomes a rail
+//! links it with `isonomic_app::register`. Each registration becomes a lineup
 //! entry. The app is built the first time its tab is opened: the shell asks
 //! the engine for the app's token (`apps.grant`, from the app's own
 //! manifest), scopes a client to it and hands the app its context. From then
-//! on the tab draws the app's root view and the rail follows its attention
+//! on the tab draws the app's root view and its tabs follow its attention
 //! signal. The shell never calls the engine for the app. An app with work of
 //! its own to do can be built when the window opens instead
 //! ([`AppTab::load_at_start`]).
@@ -127,7 +127,7 @@ struct Grants {
 
 type Asking = Shared<Task<Result<AppClient, String>>>;
 
-/// One app's tab: its registration, its state, and what the rail shows.
+/// One app's tab: its registration, its state, and what its tab shows.
 pub struct AppTab {
     registration: Registration,
     host: AppHost,
@@ -226,7 +226,7 @@ impl AppTab {
         self.folders.as_ref()
     }
 
-    /// What the app last asked of the rail.
+    /// What the app last asked of the window.
     pub fn attention(&self) -> Attention {
         self.attention
     }
@@ -481,7 +481,7 @@ impl Render for AppTab {
                     div().id("app-failed").test_support().p_6().child(
                         Alert::error(
                             "app-failed-alert",
-                            format!("{error}. Open it again from the rail to retry."),
+                            format!("{error}. Open it again to retry."),
                         )
                         .title(format!("{name} couldn't open")),
                     ),

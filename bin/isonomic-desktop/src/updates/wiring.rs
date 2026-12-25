@@ -3,7 +3,7 @@
 
 //! The joins between the updater and the window, in a real (off-screen)
 //! window: what a click leads to when the install was replaced and when
-//! it was not, and that the rail's button follows the updater's state.
+//! it was not, and that the bar's button follows the updater's state.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -34,7 +34,7 @@ impl LogSource for NoLogs {
     }
 }
 
-const BUTTON: &str = "rail-button-update";
+const BUTTON: &str = "update-button";
 
 /// A launch that has been counted and has not yet lasted: `1` in the
 /// guard's file until something calls it a good one.

@@ -4,7 +4,7 @@
 //! Deep links to apps: which app an `isonomic://` link names, what the
 //! window log may say of it, and how many wait for an app not built yet.
 
-/// The rail segment of a deep link to the app with `id`: its id's last
+/// The segment of a deep link to the app with `id`: its id's last
 /// part, so `isonomic://chat/...` goes to `com.isonomic.chat`.
 pub fn link_segment(id: &str) -> &str {
     id.rsplit('.').next().unwrap_or(id)

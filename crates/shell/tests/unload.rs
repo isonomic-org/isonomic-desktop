@@ -140,10 +140,10 @@ fn open(cx: &mut TestAppContext) -> Harness {
 impl Harness {
     /// Open the tab of `id` and wait until its app is built.
     fn open_app(&self, cx: &mut TestAppContext, id: &str) {
-        let rail = ui::SharedString::from(format!("rail-{id}"));
         cx.update_window(self.window, |_, window, cx| {
+            self.shell
+                .update(cx, |shell, cx| shell.open_app(id, window, cx));
             window.render_frame(cx);
-            window.click(rail.clone(), cx);
         })
         .unwrap();
         let tab = self.shell.read_with(cx, |s, _| s.app(id).cloned()).unwrap();

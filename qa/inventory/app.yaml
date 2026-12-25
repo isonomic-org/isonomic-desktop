@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # What the windows around Settings draw: first use, sign-in, the main
-# window's rail and Home, its search and its updates. Each id is written
+# window's bar and Home, its search and its updates. Each id is written
 # whole, as the window has it. The kinds and the statuses are those of
 # settings.yaml; the stories in qa/stories/app cover every id here, and
 # crates/shell/tests/settings_stories checks that they do.
@@ -80,18 +80,17 @@ screens:
       - {id: onboarding-setting-up, kind: screen, status: built, states: [downloading, failed, choices-refused]}
       - {id: onboarding-leave-downloading, kind: pressable, status: built, states: [rest, pressed]}
       - {id: home, kind: screen, status: built, states: [first-seen, healthy, light, dark, resized]}
-  home: # the rail, Home, the services and their logs
+  home: # the window's bar, Home, the services and their logs
     controls:
-      - {id: rail, kind: value, status: built, states: [known]}
+      - {id: window-bar, kind: value, status: built, states: [known]}
       - {id: services, kind: list, status: built, states: [listed, many]}
       - {id: home-search, kind: value, status: built, states: [rest]}
       - {id: home-search-button, kind: pressable, status: built, states: [pressed]}
       - {id: logs-back, kind: pressable, status: built, states: [rest, pressed, after-trouble]}
       - {id: logs-models, kind: pressable, status: built, states: [pressed]}
-      - {id: rail-home, kind: value, status: built, states: [named]}
-      - {id: rail-button-home, kind: pressable, status: built, states: [named, focused, pressed]}
-      - {id: rail-settings, kind: value, status: built, states: [named]}
-      - {id: rail-button-settings, kind: pressable, status: built, states: [named, focused, pressed]}
+      - {id: tab-home, kind: pressable, status: built, states: [named, focused, pressed]}
+      - {id: bar-settings, kind: value, status: built, states: [named]}
+      - {id: settings-button, kind: pressable, status: built, states: [named, focused, pressed]}
       - {id: service-memory, kind: pressable, status: built, states: [pressed]}
       - {id: state-healthy, kind: value, status: built, states: [known]}
       - {id: state-starting, kind: value, status: built, states: [known]}
@@ -104,15 +103,15 @@ screens:
     controls:
       - {id: finder, kind: dialog, status: built, states: [open, chosen, worst-text]}
       - {id: finder-nothing, kind: value, status: built, states: [known]}
-      - {id: rail-com.isonomic.hello, kind: pressable, status: built, states: [pressed]}
+      - {id: new-tab-com.isonomic.hello, kind: pressable, status: built, states: [pressed]}
   updates: # the update button and its notice
     controls:
-      - {id: rail-update, kind: value, status: built, states: [absent, available, ready]}
-      - {id: rail-button-update, kind: pressable, status: built, states: [available, pressed, focused, refused]}
+      - {id: bar-update, kind: value, status: built, states: [absent, available, ready]}
+      - {id: update-button, kind: pressable, status: built, states: [available, pressed, focused, refused]}
       - {id: home-notice, kind: banner, status: built, states: [problem, light]}
   chat: # Chat as this window mounts it, and the install of a model it asks for
     controls:
-      - {id: rail-com.isonomic.chat, kind: pressable, status: built, states: [pressed]}
+      - {id: new-tab-com.isonomic.chat, kind: pressable, status: built, states: [pressed]}
       - {id: app-com.isonomic.chat, kind: screen, status: built, states: [open, resized, answered, reopened]}
       - {id: composer, kind: field, status: built, states: [empty, focused, filled, sent, kept]}
       - {id: send, kind: pressable, status: built, states: [disabled, enabled, pressed]}

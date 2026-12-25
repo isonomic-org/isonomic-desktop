@@ -186,7 +186,13 @@ fn a_token_is_given_only_inside_the_persons_click(cx: &mut TestAppContext) {
         .unwrap();
     };
 
-    click(cx, "rail-com.isonomic.asker");
+    // The person's window, in front, as after their first click in it.
+    cx.update_window(window, |_, window, cx| {
+        window.activate_window();
+        shell.update(cx, |shell, cx| shell.open_app(ASKER, window, cx));
+    })
+    .unwrap();
+    cx.run_until_parked();
     let tab = shell.read_with(cx, |s, _| s.app(ASKER).cloned()).unwrap();
     wait_until(cx, &tab, |tab| matches!(tab.state(), AppState::Open(_)));
     let asker = tab

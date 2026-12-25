@@ -237,4 +237,4 @@ stories:
       from: [1440, 900]
       to: [720, 600]
       by: 20
-      expect: {present: [rail, home-search, services], inside_the_window: shell, no_overlap: shell, no_cut_text: shell}
+      expect: {present: [window-bar, home-search, services], inside_the_window: shell, no_overlap: shell, no_cut_text: shell}

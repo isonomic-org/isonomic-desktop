@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What the search box can find: the apps on the rail, the pages and
+//! What the search box can find: the apps in the lineup, the pages and
 //! sections of Settings, and the window's commands.
 
 use find::{Candidate, ItemKey};
@@ -103,7 +103,7 @@ pub(super) fn whole(key: ItemKey) -> ItemKey {
     }
 }
 
-/// Everything there is to find now: the apps in rail order, Settings where
+/// Everything there is to find now: the apps in lineup order, Settings where
 /// it is offered, then the window's commands.
 pub(super) fn all(shell: &Shell, cx: &App) -> Vec<Item> {
     let mut all = apps(shell);
@@ -125,7 +125,7 @@ pub(crate) fn on_screen(shell: &Shell, cx: &App) -> ItemKey {
     }
 }
 
-/// The rail, so an app that only has its place here is in it too.
+/// The lineup, so an app that only has its place here is in it too.
 fn apps(shell: &Shell) -> Vec<Item> {
     let listed = shell.listed.iter().enumerate().map(|(at, tab)| Item {
         candidate: Candidate {

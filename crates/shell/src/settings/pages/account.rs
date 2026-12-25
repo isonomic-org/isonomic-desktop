@@ -24,6 +24,8 @@ use isonomic_proto::identity::KitStatus;
 use ui::base::{h_flex, v_flex};
 use ui::component::alert::Alert;
 use ui::component::avatar::Avatar;
+
+use crate::settings::model::SettingsModel;
 use ui::component::button::Button;
 use ui::component::copy_button::CopyButton;
 use ui::component::setting::{SettingField, SettingItem};
@@ -290,13 +292,10 @@ fn picture(inputs: &PageInputs) -> SettingItem {
         },
     );
     let field = SettingField::render(move |_, _, cx| {
-        let model = model.read(cx);
-        let name = model.text(DISPLAY_NAME, "").trim().to_string();
-        let mut avatar = Avatar::new().name(name);
-        if let Some(path) = model.value(PICTURE).and_then(|v| v.as_str()) {
-            avatar = avatar.src(std::path::PathBuf::from(path));
-        }
-        h_flex().gap_2().child(avatar).child(choose())
+        h_flex()
+            .gap_2()
+            .child(account_avatar(model.read(cx)))
+            .child(choose())
     });
     SettingItem::new("Picture", field)
         .description("Kept on this computer and never sent.")
@@ -452,6 +451,17 @@ pub fn day(secs: u64) -> String {
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = yoe + era * 400 + i64::from(m <= 2);
     format!("{} {d}, {y}", MONTHS[(m - 1) as usize])
+}
+
+/// The person's picture and name, as Account keeps them: also the window
+/// bar's.
+pub(crate) fn account_avatar(model: &SettingsModel) -> Avatar {
+    let name = model.text(DISPLAY_NAME, "").trim().to_string();
+    let avatar = Avatar::new().name(name);
+    match model.value(PICTURE).and_then(|v| v.as_str()) {
+        Some(path) => avatar.src(std::path::PathBuf::from(path)),
+        None => avatar,
+    }
 }
 
 #[cfg(test)]

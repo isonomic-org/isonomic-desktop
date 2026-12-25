@@ -209,7 +209,7 @@ mod tests {
         assert!(super::cannot_render(
             "render_to_image not implemented for this platform"
         ));
-        assert!(!super::cannot_render("no rail-home on screen"));
+        assert!(!super::cannot_render("no tab-home on screen"));
         assert!(!super::cannot_render("the GPU device was lost"));
     }
 

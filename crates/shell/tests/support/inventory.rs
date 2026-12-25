@@ -57,10 +57,10 @@ pub struct Item {
 }
 
 /// An id under a screen or sub-page is written after the screen's id and
-/// a dot, unless it starts with `settings.` or `rail-`.
+/// a dot, unless it starts with `settings.` or `bar-`.
 fn whole(scope: Option<&str>, id: &str) -> String {
     match scope {
-        Some(scope) if !id.starts_with("settings.") && !id.starts_with("rail-") => {
+        Some(scope) if !id.starts_with("settings.") && !id.starts_with("bar-") => {
             format!("{scope}.{id}")
         }
         _ => id.to_string(),

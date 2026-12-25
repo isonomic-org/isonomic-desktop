@@ -1,6 +1,6 @@
 # Copyright 2026 Anud Inc.
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# The main window at Home with Chat on the rail, its model installed.
+# The main window at Home with Chat on the window-bar, its model installed.
 from: main-window
 tabs: [chat]
