@@ -147,7 +147,7 @@ impl Shell {
             let Some(of) = found else {
                 continue;
             };
-            if self.listed[of].is_app() || self.last_shown(of).is_none() {
+            if self.listed[of].app.is_some() || self.last_shown(of).is_none() {
                 self.add_tab(of, cx);
             }
         }
@@ -182,13 +182,14 @@ impl Shell {
     }
 
     /// Open a new tab of the app with `id` after the others and show it,
-    /// whether or not the app has one. What can only be once, such as Home,
-    /// is shown. `false` if the rail has nothing of that name.
+    /// whether or not the app has one. What can only be once, such as Home
+    /// or a placeholder, is shown. `false` if the rail has nothing of that name.
     pub fn new_tab(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(of) = self.listed.iter().position(|entry| entry.id == id) else {
             return false;
         };
-        let at = if self.listed[of].is_app() {
+        // A placeholder, like Home, is there once.
+        let at = if self.listed[of].app.is_some() {
             let at = self.add_tab(of, cx);
             self.save_tabs();
             at
@@ -313,10 +314,11 @@ impl Shell {
     }
 
     /// The plus after the tabs: a menu of what can be opened, in the
-    /// rail's order. Picking an app opens a new tab of it.
+    /// rail's order, of the apps this build has. Picking one opens a new
+    /// tab of it.
     fn plus(&self, cx: &Context<Self>) -> impl IntoElement {
         let shell = cx.entity().downgrade();
-        let apps = self.listed.iter().filter(|entry| entry.is_app());
+        let apps = self.listed.iter().filter(|entry| entry.app.is_some());
         let apps: Vec<_> = apps
             .map(|entry| (entry.id.clone(), entry.title.clone(), entry.icon.clone()))
             .collect();

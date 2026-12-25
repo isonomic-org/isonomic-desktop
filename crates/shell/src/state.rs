@@ -147,7 +147,7 @@ impl Shell {
                 None => format!("settings/{key}"),
             };
         }
-        format!("tab/{}", self.selected_tab())
+        format!("tab/{}", self.selected_app())
     }
 
     fn downloads(&self, cx: &App) -> Vec<Download> {

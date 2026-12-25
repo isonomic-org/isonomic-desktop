@@ -223,7 +223,7 @@ impl Shell {
 
     /// What the app the rail lists at `of` asks for, in any of its tabs:
     /// the highest count, or else a dot.
-    fn attention(&self, of: usize, cx: &Context<Self>) -> Attention {
+    pub(crate) fn attention(&self, of: usize, cx: &Context<Self>) -> Attention {
         let entry = &self.listed[of];
         let more = self
             .open
@@ -233,13 +233,15 @@ impl Shell {
             .app
             .iter()
             .chain(more.filter_map(|tab| tab.app.as_ref()));
-        views.fold(Attention::None, |all, app| {
-            match (all, app.read(cx).attention()) {
-                (Attention::Count(a), Attention::Count(b)) => Attention::Count(a.max(b)),
-                (Attention::Count(n), _) | (_, Attention::Count(n)) => Attention::Count(n),
-                (Attention::Dot, _) | (_, Attention::Dot) => Attention::Dot,
-                _ => Attention::None,
-            }
+        let asked = views.map(|app| match app.read(cx).attention() {
+            Attention::Count(0) => Attention::None,
+            asked => asked,
+        });
+        asked.fold(Attention::None, |all, asked| match (all, asked) {
+            (Attention::Count(a), Attention::Count(b)) => Attention::Count(a.max(b)),
+            (Attention::Count(n), _) | (_, Attention::Count(n)) => Attention::Count(n),
+            (Attention::Dot, _) | (_, Attention::Dot) => Attention::Dot,
+            _ => Attention::None,
         })
     }
 

@@ -25,6 +25,8 @@ mod lineup;
 mod links;
 
 use std::cell::RefCell;
+
+use futures::future::{FutureExt as _, Shared};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -105,15 +107,27 @@ pub enum AppState {
     Failed(String),
 }
 
+/// An app's token, which all its tabs share.
+#[derive(Default)]
+enum Grant {
+    #[default]
+    None,
+    /// Asked of the engine; every tab that opens meanwhile waits for it.
+    Asking(Asking),
+    Granted(AppClient),
+}
+
+type Asking = Shared<Task<Result<AppClient, String>>>;
+
 /// One app's tab: its registration, its state, and what the rail shows.
 pub struct AppTab {
     registration: Registration,
     host: AppHost,
     state: AppState,
     attention: Attention,
-    /// The app's client, once the engine has granted its token. Kept
-    /// across an unload, and shared by every tab of the app.
-    client: Rc<RefCell<Option<AppClient>>>,
+    /// The app's token, asked for or granted. Kept across an unload, and
+    /// shared by every tab of the app.
+    client: Rc<RefCell<Grant>>,
     /// Deep links that arrived before the app was built.
     pending_links: Vec<String>,
     /// Being built without its tab being opened.
@@ -147,7 +161,31 @@ impl AppTab {
     }
 
     fn granted(&self) -> Option<AppClient> {
-        self.client.borrow().clone()
+        match &*self.client.borrow() {
+            Grant::Granted(client) => Some(client.clone()),
+            _ => None,
+        }
+    }
+
+    /// The engine's answer to the app's grant: the one on its way, which
+    /// another tab of the app may have asked for, or a new ask.
+    fn grant(&self, cx: &mut Context<Self>) -> Asking {
+        let mut grant = self.client.borrow_mut();
+        if let Grant::Asking(asking) = &*grant {
+            return asking.clone();
+        }
+        let client = self.host.client.clone();
+        let manifest = self.registration.manifest().clone();
+        let asking = cx
+            .spawn(async move |_, _| {
+                let token = client.grant(manifest).await;
+                token
+                    .map(|token| client.scoped(token))
+                    .map_err(|e| e.to_string())
+            })
+            .shared();
+        *grant = Grant::Asking(asking.clone());
+        asking
     }
 
     pub fn registration(&self) -> &Registration {
@@ -219,17 +257,27 @@ impl AppTab {
         }
         self.state = AppState::Granting;
         cx.notify();
-        let client = self.host.client.clone();
-        let manifest = self.registration.manifest().clone();
+        let asking = self.grant(cx);
         cx.spawn_in(window, async move |tab, cx| {
-            let granted = client.grant(manifest).await;
-            let _ = tab.update_in(cx, |tab, window, cx| match granted {
-                // Closed meanwhile, or built by an earlier ask.
-                _ if !matches!(tab.state, AppState::Granting) => {}
-                Ok(token) => tab.open(client.scoped(token), window, cx),
-                Err(error) => {
-                    tab.state = AppState::Failed(error.to_string());
-                    cx.notify();
+            let granted = asking.await;
+            let _ = tab.update_in(cx, |tab, window, cx| {
+                let mut grant = tab.client.borrow_mut();
+                if matches!(*grant, Grant::Asking(_)) {
+                    // A failed grant is asked again by the next tab to open.
+                    *grant = match &granted {
+                        Ok(client) => Grant::Granted(client.clone()),
+                        Err(_) => Grant::None,
+                    };
+                }
+                drop(grant);
+                match granted {
+                    // Closed meanwhile, or built by an earlier ask.
+                    _ if !matches!(tab.state, AppState::Granting) => {}
+                    Ok(client) => tab.open(client, window, cx),
+                    Err(error) => {
+                        tab.state = AppState::Failed(error);
+                        cx.notify();
+                    }
                 }
             });
         })
@@ -292,7 +340,7 @@ impl AppTab {
     }
 
     fn open(&mut self, client: AppClient, window: &mut Window, cx: &mut Context<Self>) {
-        *self.client.borrow_mut() = Some(client.clone());
+        *self.client.borrow_mut() = Grant::Granted(client.clone());
         let id = self.registration.manifest().id.clone();
         let (mut context, attention) =
             AppContext::new(&id, client, Arc::clone(&self.host.settings));

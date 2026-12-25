@@ -92,13 +92,40 @@ impl Render for Chatty {
     }
 }
 
+/// An app with nothing in it.
+struct Docs;
+
+impl App for Docs {
+    fn manifest() -> Manifest {
+        Manifest {
+            id: DOCS.into(),
+            name: "Docs".into(),
+            version: "0.1.0".into(),
+            icon: "dot".into(),
+            capabilities: Capabilities::default(),
+            schemas: vec![],
+        }
+    }
+
+    fn build(_: AppContext, _: &mut Window, app: &mut ui::App) -> AnyView {
+        app.new(|_| Docs).into()
+    }
+}
+
+impl Render for Docs {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().child("Docs")
+    }
+}
+
 const CHAT: &str = "com.isonomic.chat";
 const DOCS: &str = "com.isonomic.docs";
+const VOICE: &str = "com.isonomic.voice";
 
 struct Harness {
     window: AnyWindowHandle,
     shell: Entity<Shell>,
-    _engine: TestEngine,
+    engine: TestEngine,
     _runtime: tokio::runtime::Runtime,
 }
 
@@ -138,7 +165,7 @@ fn open(
     Harness {
         window,
         shell,
-        _engine: engine,
+        engine,
         _runtime: runtime,
     }
 }
@@ -202,11 +229,11 @@ fn the_plus_opens_a_new_tab_each_time_and_each_is_its_own(cx: &mut TestAppContex
     let h = open(cx, vec![register::<Chatty>()], &settings());
     h.plus(cx, CHAT);
     h.built(cx);
-    h.plus(cx, DOCS);
+    h.click(cx, format!("rail-{VOICE}"));
     h.plus(cx, CHAT);
     h.built(cx);
     let second = format!("{CHAT}-2");
-    assert_eq!(h.open_tabs(cx), ["home", CHAT, DOCS, &second]);
+    assert_eq!(h.open_tabs(cx), ["home", CHAT, VOICE, &second]);
     assert_eq!(h.selected(cx), second, "the new tab is shown");
     assert_eq!(built() - before, 2, "built once per tab");
     let (one, two) = (
@@ -217,7 +244,7 @@ fn the_plus_opens_a_new_tab_each_time_and_each_is_its_own(cx: &mut TestAppContex
     h.click(cx, format!("tab-{CHAT}"));
     assert!(h.shown(cx, one) && !h.shown(cx, two));
     // The rail goes to the tab of the app shown last.
-    h.click(cx, format!("tab-{DOCS}"));
+    h.click(cx, format!("tab-{VOICE}"));
     h.click(cx, format!("rail-{CHAT}"));
     assert_eq!(h.selected(cx), CHAT);
     assert_eq!(h.open_tabs(cx).len(), 4);
@@ -249,11 +276,42 @@ fn closing_one_tab_of_an_app_leaves_the_other(cx: &mut TestAppContext) {
 #[ui::test]
 fn every_tab_of_an_app_comes_back_in_the_next_window(cx: &mut TestAppContext) {
     let kept = settings();
-    let first = open(cx, vec![], &kept);
+    let built = || vec![register::<Chatty>(), register::<Docs>()];
+    let first = open(cx, built(), &kept);
     first.plus(cx, DOCS);
     first.plus(cx, CHAT);
     first.plus(cx, DOCS);
-    let second = open(cx, vec![], &kept);
+    let second = open(cx, built(), &kept);
     let docs = format!("{DOCS}-2");
     assert_eq!(second.open_tabs(cx), ["home", DOCS, CHAT, &docs]);
+}
+
+#[ui::test]
+fn tabs_opened_together_share_one_grant(cx: &mut TestAppContext) {
+    let h = open(cx, vec![register::<Chatty>()], &settings());
+    h.plus(cx, CHAT);
+    h.plus(cx, CHAT);
+    h.built(cx);
+    h.click(cx, format!("tab-{CHAT}"));
+    h.built(cx);
+    let calls = h.engine.calls();
+    let grants = calls.iter().filter(|c| c.method == "apps.grant").count();
+    assert_eq!(grants, 1, "the second tab waits for the first one's grant");
+}
+
+#[ui::test]
+fn the_plus_offers_only_the_apps_this_build_has(cx: &mut TestAppContext) {
+    let h = open(cx, vec![register::<Chatty>()], &settings());
+    h.click(cx, "new-tab-button".into());
+    cx.run_until_parked();
+    assert!(h.shown(cx, format!("new-tab-{CHAT}")));
+    assert!(!h.shown(cx, format!("new-tab-{VOICE}")));
+    // Asked anyway, a placeholder is there once, as Home is.
+    for _ in 0..2 {
+        cx.update_window(h.window, |_, window, cx| {
+            h.shell.update(cx, |s, cx| s.new_tab(VOICE, window, cx))
+        })
+        .unwrap();
+    }
+    assert_eq!(h.open_tabs(cx), ["home", VOICE]);
 }
