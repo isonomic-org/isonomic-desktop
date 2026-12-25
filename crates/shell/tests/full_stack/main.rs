@@ -140,6 +140,14 @@ fn connectors() {
         let config = &suites::own_capsule(shared, "connectors");
         let stack = Stack::start(config);
         let shell = stack.client();
+        // Its Chat turns need the default model, which a Capsule of its
+        // own may not have listed yet.
+        let workspace = backend(&stack);
+        let default = default_chat(&stack);
+        if let Err(e) = stack.runtime.block_on(suites::fetch(&*workspace, &default)) {
+            let results = config.results();
+            results.record("connector", "default model", stack::Verdict::Fail, &e, 0.0);
+        }
         stack.runtime.block_on(connectors::run(config, &shell));
         stack.stop();
         let _ = std::fs::remove_dir_all(&config.capsule);

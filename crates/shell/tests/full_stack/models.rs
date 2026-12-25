@@ -199,14 +199,31 @@ async fn fetch(workspace: &dyn Workspace, id: &str) -> Result<String, String> {
 /// so it is asked again with reasoning on and room to reason.
 async fn direct(shell: &Client, id: &str) -> Result<String, String> {
     match ask(shell, id, false).await {
-        Err(e) if e.to_lowercase().contains("reason") => ask(shell, id, true)
+        // Only the engine's refusal is asked about again, never an answer
+        // that was wrong: that is the model's own failure.
+        Err(Failed::Refused(e)) if e.to_lowercase().contains("reason") => ask(shell, id, true)
             .await
-            .map_err(|again| format!("{e}; with reasoning on: {again}")),
-        answer => answer,
+            .map_err(|again| format!("{e}; with reasoning on: {}", again.said())),
+        answer => answer.map_err(|e| e.said()),
     }
 }
 
-async fn ask(shell: &Client, id: &str, reasoning: bool) -> Result<String, String> {
+/// How a direct call failed: the engine refused it, or what came back was
+/// not the answer asked for.
+enum Failed {
+    Refused(String),
+    Answer(String),
+}
+
+impl Failed {
+    fn said(self) -> String {
+        match self {
+            Failed::Refused(e) | Failed::Answer(e) => e,
+        }
+    }
+}
+
+async fn ask(shell: &Client, id: &str, reasoning: bool) -> Result<String, Failed> {
     let request = StreamRequest {
         model: Some(id.to_owned()),
         messages: vec![Message::user("Reply with the one word: pong")],
@@ -216,19 +233,20 @@ async fn ask(shell: &Client, id: &str, reasoning: bool) -> Result<String, String
         reasoning: Some(reasoning),
         project: None,
     };
+    let refused = |e: String| Failed::Refused(e);
     let mut stream = shell
         .models()
         .stream(request)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| refused(e.to_string()))?;
     let (mut text, mut stop, mut reasoning) = (String::new(), None, 0);
     let read = async {
         while let Some(chunk) = stream.next().await {
-            let chunk = chunk.map_err(|e| e.to_string())?;
+            let chunk = chunk.map_err(|e| refused(e.to_string()))?;
             text.push_str(&chunk.text);
             reasoning += chunk.reasoning.as_deref().map_or(0, str::len);
             if let Some(e) = chunk.error {
-                return Err(format!("{:?}: {}", e.code, e.message));
+                return Err(refused(format!("{:?}: {}", e.code, e.message)));
             }
             if chunk.stop.is_some() {
                 stop = chunk.stop;
@@ -238,13 +256,14 @@ async fn ask(shell: &Client, id: &str, reasoning: bool) -> Result<String, String
     };
     tokio::time::timeout(TURN, read)
         .await
-        .map_err(|_| format!("no answer within {} s", TURN.as_secs()))??;
+        .map_err(|_| Failed::Answer(format!("no answer within {} s", TURN.as_secs())))??;
     let stop = format!("{stop:?}, {reasoning} bytes of reasoning");
     match text.trim().is_empty() {
-        true => Err(format!("an empty answer, stop {stop}")),
-        false if !text.to_lowercase().contains("pong") => {
-            Err(format!("not the word asked for: \"{}\"", cut(&text)))
-        }
+        true => Err(Failed::Answer(format!("an empty answer, stop {stop}"))),
+        false if !text.to_lowercase().contains("pong") => Err(Failed::Answer(format!(
+            "not the word asked for: \"{}\"",
+            cut(&text)
+        ))),
         false => Ok(text),
     }
 }
