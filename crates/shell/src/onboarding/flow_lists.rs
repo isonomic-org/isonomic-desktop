@@ -206,7 +206,7 @@ impl Onboarding {
                 Some(said) => instead(said.clone())
                     .text_color(fourth::wrong())
                     .child(held(
-                        outlined("onboarding-models-again", "Try again", None)
+                        outlined("onboarding-models-again", "Try again")
                             .on_click(cx.listener(|view, _, _, cx| view.load_models(cx))),
                     ))
                     .into_any_element(),

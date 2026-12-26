@@ -73,7 +73,11 @@ pub const STEPS: [Step; 4] = [
             3,
         ),
         "Choose your AI models",
-        "They run on this computer. What you turn on downloads in the background.",
+        concat!(
+            "They run on this ",
+            computer!(),
+            ". What you turn on downloads in the background."
+        ),
         true,
         "Next step",
     ),
