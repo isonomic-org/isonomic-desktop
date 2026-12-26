@@ -47,7 +47,7 @@ pub const LAPTOP_TURNS: f32 = 1.;
 /// "Welcome to Isonomic": 18 on 24, centred in a 400 column at (440, 397).
 pub const TITLE: (f32, f32, f32, f32) = (440., 397., 400., 24.);
 pub const TITLE_SIZE: f32 = 18.;
-/// "Start new account": 320 × 44 at (480, 433). Under it, the link to
+/// "Get started": 320 × 44 at (480, 433). Under it, the link to
 /// recover an account: 14 on 18, centred in the title's column at 489.
 pub const BUTTON: (f32, f32) = (320., 44.);
 pub const BUTTON_LEFT: f32 = 480.;

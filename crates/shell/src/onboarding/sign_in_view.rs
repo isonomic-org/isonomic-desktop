@@ -98,7 +98,7 @@ fn choice(
 ) -> Button {
     Button::new(id)
         .ghost()
-        .accessibility_label(name)
+        .accessibility_label(format!("{name}. {about}"))
         .w_full()
         .h_auto()
         .py_2()
@@ -200,13 +200,13 @@ impl Onboarding {
             };
             let again = waiting.page.is_some().then(|| {
                 held(
-                    outlined("onboarding-page-again", "Open the page again", None)
+                    outlined("onboarding-page-again", "Open the page again")
                         .tab_stop(self.sign_in_live())
                         .on_click(cx.listener(|view, _, _, cx| view.open_page_again(cx))),
                 )
             });
             let cancel = held(
-                outlined("onboarding-cancel", "Cancel", None)
+                outlined("onboarding-cancel", "Cancel")
                     .tab_stop(self.sign_in_live())
                     .on_click(cx.listener(|view, _, _, cx| view.cancel_sign_in(cx))),
             );
@@ -222,6 +222,10 @@ impl Onboarding {
                 .into_any_element();
         }
         if let Some(account) = &self.signed_in {
+            // Once the next step is over this one, the row is drawn there.
+            if !self.sign_in_live() {
+                return div().into_any_element();
+            }
             return account_row(account, cx);
         }
         if let Some(asks) = self.only_here_card(cx) {
