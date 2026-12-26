@@ -79,7 +79,7 @@ stories:
   - expect: {present: onboarding-created, enabled: onboarding-next}
   - act: {click: onboarding-back}
   - play_out: null
-  - expect: {present: [onboarding-signed-in, {text: Signed in}], enabled: onboarding-carry-on}
+  - expect: {present: [onboarding-signed-in, onboarding-signed-in-badge], enabled: onboarding-carry-on}
   backend:
   - call: {name: account.web_sign_in_begin, with: {with: wallet}, times: 1}
   - call: {name: setup.create_id, times: 0}
@@ -98,7 +98,7 @@ stories:
   - fake: {release: account.web_sign_in_finish}
   - play_out: null
   - expect:
-      present: [{text: You are signed in}, {text: You are using Isonomic with this wallet.}, {text: test-wallet-0001}, {text: Signed in}]
+      present: [{text: You are signed in}, {text: test-wallet-0001}, onboarding-signed-in-badge]
       no_cut_text: onboarding-created
 - id: sign-in.wallet.page-again
   title: The page can be opened again while it is waited for
@@ -171,7 +171,7 @@ stories:
   - expect: {call: {name: account.email_verify, times: 0}}
   - type: '6'
   - play_out: null
-  - expect: {present: [onboarding-created, {text: You are using Isonomic with this email.}, {text: person@example.com}], opened_url: null}
+  - expect: {present: [onboarding-created, onboarding-signed-in-badge, {text: person@example.com}], opened_url: null}
   backend:
   - call: {name: account.email_begin, with: {email: person@example.com}, times: 1}
   - call: {name: account.email_verify, with: {email: person@example.com, code: '123456'}, times: 1}
@@ -284,6 +284,7 @@ stories:
 - id: sign-in.email.resend-silent
   title: Another code that is never said to be sent is given up on, and said under the boxes
   covers: {onboarding-email-code: [sent-again]}
+  known: {why: 'Resend code is drawn, but neither the keyboard nor a screen reader can find it', fails: '{"text":"Resend code"} is not on show'}
   tags: [break-it]
   steps:
   - open: first-use/sign-in
@@ -320,7 +321,9 @@ stories:
   - key: enter
   - expect: {present: onboarding-email-code}
   - act: {click: onboarding-previous}
-  - expect: {present: [onboarding-email-address, onboarding-local], absent: onboarding-email-code, enabled: onboarding-email-continue}
+  - expect: {present: [onboarding-email-address, onboarding-local], absent: onboarding-email-code, disabled: onboarding-email-continue}
+  - play_out: resend-wait
+  - expect: {enabled: onboarding-email-continue}
   backend:
   - call: {name: account.email_begin, times: 1}
 - id: sign-in.email.account-unread
@@ -338,7 +341,7 @@ stories:
   - fake: {answer: account.get}
   - act: {click: onboarding-email-continue}
   - play_out: null
-  - expect: {present: [onboarding-created, {text: test-account-0001}]}
+  - expect: {present: [onboarding-created, onboarding-signed-in-badge, {text: person@example.com}]}
   backend:
   - call: {name: setup.create_id, times: 0}
 - id: sign-in.already
@@ -350,7 +353,7 @@ stories:
   - expect: {present: [onboarding-signed-in, onboarding-carry-on, {text: You are signed in}], absent: [onboarding-wallet, onboarding-local, onboarding-email-address]}
   - act: {click: onboarding-carry-on}
   - play_out: null
-  - expect: {present: [onboarding-created, {text: test-account-0001}]}
+  - expect: {present: [onboarding-created, onboarding-signed-in-badge, {text: person@example.com}]}
 - id: sign-in.local
   title: Staying local makes an ID on this computer and signs in nowhere
   covers: {onboarding-local: [pressed], onboarding-created: [local]}

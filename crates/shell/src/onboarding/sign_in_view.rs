@@ -8,7 +8,7 @@
 
 use ui::assets::IconName;
 use ui::component::alert::Alert;
-use ui::component::button::ButtonVariants as _;
+use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::group_box::{GroupBox, GroupBoxVariants as _};
 use ui::component::label::Label;
 use ui::component::list::ListItem;
@@ -21,6 +21,7 @@ use ui::onboarding::steps as rows;
 use ui::onboarding::terms::{self as shared};
 use ui::onboarding::OnboardingText as _;
 use ui::onboarding::{self as page};
+use ui::prelude::FluentBuilder as _;
 use ui::{
     div, img, motion, px, AnyElement, App, Context, Div, FontWeight, InteractiveElement as _,
     IntoElement, ParentElement as _, SharedString, Styled as _, TestSupportExt as _,
@@ -64,7 +65,7 @@ pub(super) fn row(first: bool, tile: impl IntoElement, name: Div, buttons: Vec<D
 }
 
 /// A list of rows that each lead somewhere, in an outlined group.
-fn choices(id: &'static str, rows: impl IntoIterator<Item = ListItem>) -> AnyElement {
+fn choices(id: &'static str, rows: impl IntoIterator<Item = impl IntoElement>) -> AnyElement {
     held(GroupBox::new().outline().children(rows))
         .id(id)
         .test_support()
@@ -78,8 +79,8 @@ fn choice_text(
     about: impl Into<SharedString>,
     cx: &App,
 ) -> Div {
-    h_flex().gap_3().child(Icon::from(mark)).child(
-        v_flex().child(Label::new(name)).child(
+    h_flex().flex_1().gap_3().child(Icon::from(mark)).child(
+        v_flex().items_start().child(Label::new(name)).child(
             Label::new(about)
                 .text_sm()
                 .text_color(cx.theme().muted_foreground),
@@ -87,16 +88,22 @@ fn choice_text(
     )
 }
 
-/// A row that does something when pressed, with a chevron at its end.
+/// A row that does something when pressed, with a chevron at its end: a
+/// ghost button, so the keyboard and a screen reader reach it as one.
 fn choice(
     id: &'static str,
     mark: IconName,
     (name, about): (&'static str, &'static str),
     cx: &App,
-) -> ListItem {
-    ListItem::new(id)
+) -> Button {
+    Button::new(id)
+        .ghost()
+        .accessibility_label(name)
+        .w_full()
+        .h_auto()
+        .py_2()
         .child(choice_text(mark, name, about, cx))
-        .suffix(|_, _| Icon::from(IconName::ChevronRight))
+        .child(Icon::from(IconName::ChevronRight))
 }
 
 /// The account signed in to: what with, and that it is.
@@ -110,7 +117,10 @@ pub(super) fn account_row(account: &AccountInfo, cx: &App) -> AnyElement {
     let row = ListItem::new("onboarding-signed-in-row")
         .child(choice_text(mark, name, about, cx))
         .suffix(|_, _| {
-            StatusBadge::new("onboarding-signed-in-badge", words::DONE_BADGE).tone(Tone::Success)
+            div()
+                .id("onboarding-signed-in-badge")
+                .test_support()
+                .child(StatusBadge::new("signed-in-badge", words::DONE_BADGE).tone(Tone::Success))
         });
     choices("onboarding-signed-in", [row])
 }
@@ -167,12 +177,14 @@ impl Onboarding {
     fn ways(&self, cx: &mut Context<Self>) -> AnyElement {
         let wallet = self.accounts.offers_wallet().then(|| {
             choice("onboarding-wallet", IconName::Wallet, words::WALLET, cx)
+                .tab_stop(self.sign_in_live())
                 .disabled(!self.may_sign_in() || self.emailing())
                 .on_click(cx.listener(|view, _, window, cx| {
                     view.ask_to_sign_in(SignInWith::Wallet, window, cx)
                 }))
         });
         let local = choice("onboarding-local", IconName::Laptop, words::LOCAL, cx)
+            .tab_stop(self.sign_in_live())
             .disabled(self.staying || self.unread || self.checking_code())
             .on_click(cx.listener(|view, _, _, cx| view.stay_local(cx)));
         choices("onboarding-ways", wallet.into_iter().chain([local]))
@@ -221,7 +233,11 @@ impl Onboarding {
                 .flex()
                 .flex_col()
                 .gap(px(design::GAP))
-                .child(self.address_field(entry))
+                // Once a later step is over this one the field goes: it
+                // is out of sight, and the kit's field is always a Tab stop.
+                .when(self.sign_in_live(), |this| {
+                    this.child(self.address_field(entry))
+                })
                 .child(self.ways(cx))
                 .into_any_element(),
             None => self.ways(cx),
