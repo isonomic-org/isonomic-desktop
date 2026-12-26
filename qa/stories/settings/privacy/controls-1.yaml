@@ -29,6 +29,7 @@ stories:
 - id: privacy.summary.only-this-device
   title: 'Privacy & permissions, settings.privacy.summary.only-this-device: what it does on hover, press, Enter and Space'
   covers: {settings.privacy.summary.only-this-device: [rest, hover, pressed, focused]}
+  given: {engine: {remote: false}}
   steps:
   - open: settings/privacy
   - expect: {role: {target: settings.privacy.summary.only-this-device, is: Button}, named: settings.privacy.summary.only-this-device, enabled: settings.privacy.summary.only-this-device}
@@ -51,11 +52,22 @@ stories:
 - id: privacy.summary.only-this-device@opens-models
   title: 'Privacy & permissions: settings.privacy.summary.only-this-device in state "opens-models"'
   covers: {settings.privacy.summary.only-this-device: [opens-models]}
+  given: {engine: {remote: false}}
   steps:
   - open: settings/privacy
   - act: {click: settings.privacy.summary.only-this-device}
   - wait: {until: idle}
   - expect: {present: settings.models}
+- id: privacy.summary.only-this-device@engine-lacks-it
+  title: 'Privacy & permissions: settings.privacy.summary.only-this-device is off, with its reason, while the engine does not keep the setting'
+  covers: {settings.privacy.summary.only-this-device: [disabled]}
+  steps:
+  - open: settings/privacy
+  - expect: {disabled: settings.privacy.summary.only-this-device}
+  - expect: {present: settings.privacy.summary.only-this-device.why}
+  - act: {click: settings.privacy.summary.only-this-device}
+  - wait: {until: idle}
+  - expect: {route: settings/privacy}
 - id: privacy.what-each-app-can-reach
   title: 'Privacy & permissions, settings.privacy.what-each-app-can-reach: what it lists'
   covers: {settings.privacy.what-each-app-can-reach: [many]}

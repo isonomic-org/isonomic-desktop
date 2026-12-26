@@ -122,9 +122,11 @@ impl Onboarding {
         let only = self.only_here.as_ref().filter(|only| only.asks())?;
         let busy = only.stands == Stands::TurningOff;
         let off = outlined("onboarding-only-here-off", TURN_OFF, None)
+            .tab_stop(self.sign_in_live())
             .disabled(busy)
             .on_click(cx.listener(|view, _, window, cx| view.leave_only_here(window, cx)));
         let keep = outlined("onboarding-only-here-keep", KEEP_ON, None)
+            .tab_stop(self.sign_in_live())
             .disabled(busy)
             .on_click(cx.listener(|view, _, _, cx| {
                 view.trouble = None;

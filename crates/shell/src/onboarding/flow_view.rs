@@ -241,7 +241,7 @@ impl Onboarding {
                     .child(self.action(
                         "onboarding-back",
                         "Previous step",
-                        false,
+                        (false, true),
                         Onboarding::back_step,
                         cx,
                     ))
@@ -249,7 +249,7 @@ impl Onboarding {
                     .child(self.action(
                         "onboarding-next",
                         step.forward,
-                        true,
+                        (true, true),
                         Onboarding::next_step,
                         cx,
                     )),

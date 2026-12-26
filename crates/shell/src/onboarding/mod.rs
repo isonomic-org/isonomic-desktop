@@ -53,7 +53,7 @@ mod view;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ui::onboarding::{self as design, at};
+use ui::onboarding::at;
 use ui::{
     App, AppContext as _, Bounds, Context, Entity, EventEmitter, WindowBackgroundAppearance,
     WindowBounds, WindowOptions,
@@ -88,6 +88,10 @@ pub struct Onboarding {
     started: Option<Instant>,
     /// Pixels to a point on the window's screen, as of the last draw.
     scale: f32,
+    /// The page, drawn 1280 by 800, scrolls in a window that is smaller
+    /// (`view::fit`), and is first scrolled to its actions.
+    page: ui::ScrollHandle,
+    fitted: bool,
     /// The laptop's model, once read.
     scene: Option<Arc<Scene>>,
     /// The laptop's latest frame. It rests as the last one drawn.
@@ -230,6 +234,8 @@ impl Onboarding {
         Self {
             started: None,
             scale: 1.,
+            page: ui::ScrollHandle::new(),
+            fitted: false,
             scene: None,
             frame: None,
             sound: None,
@@ -442,7 +448,7 @@ pub fn window_options(cx: &App) -> WindowOptions {
     WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
             None,
-            design::window_size(),
+            view::fitting(cx),
             cx,
         ))),
         titlebar: None,

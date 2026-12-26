@@ -38,6 +38,7 @@ pub fn status(has: &Value) -> Result<UpdateStatus, String> {
         },
         version: text(&has["version"]),
         problem: has["problem"].as_str().map(str::to_string),
+        unchecked: has["unchecked"].as_bool().unwrap_or(false),
         ..UpdateStatus::default()
     })
 }
