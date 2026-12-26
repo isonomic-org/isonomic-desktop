@@ -186,9 +186,9 @@ impl Onboarding {
 
     /// "Setting up your workspace": keep the choices, connect the
     /// connectors switched on, then fetch the models switched on that
-    /// this Mac hasn't got. The rest are started
-    /// and left to the engine, whose downloads they are; the first is
-    /// followed to its end, with how far it is said under the pill.
+    /// this Mac hasn't got. Each is started and left to the engine, whose
+    /// downloads they are, and followed to its end in turn, with how far
+    /// it is said under the pill.
     pub(super) fn set_up(&mut self, cx: &mut Context<Self>) {
         let backend = Arc::clone(&self.backend);
         let choices = self.choices();
@@ -206,20 +206,23 @@ impl Onboarding {
                 reports::log::line(&format!("onboarding: choices not kept: {said}"));
             }
             super::links::connect_all(Arc::clone(&backend), connections, view.clone(), cx).await;
-            // The rest first: each is started, and its first event is
-            // enough to know the engine has it.
+            // Every one is started at once, the rest after the first once
+            // its first event says the engine has it; then each is
+            // followed to its end in turn, so a later one that fails is
+            // said too.
             let mut wanted = wanted.into_iter();
-            let first = wanted.next();
-            for (id, name) in wanted {
-                if let Some(Err(said)) = backend.download(&id).next().await {
-                    reports::log::line(&format!("onboarding: {name} wasn\u{2019}t downloaded: {said}"));
-                }
+            let mut started = Vec::new();
+            if let Some((id, name)) = wanted.next() {
+                started.push((backend.download(&id), name));
             }
-            let mut following = first.map(|(id, name)| (backend.download(&id), name));
-            while let Some((events, name)) = &mut following {
-                let Some(event) = events.next().await else {
-                    break;
-                };
+            for (id, name) in wanted {
+                let mut events = backend.download(&id);
+                let first = events.next().await;
+                started.push((futures::stream::iter(first).chain(events).boxed(), name));
+            }
+            'models: for (mut events, name) in started {
+                let name = &name;
+                while let Some(event) = events.next().await {
                 let (says, failed, ended) = match event {
                     Ok(event) => match (event.outcome, event.total_bytes) {
                         (None, total) => {
@@ -258,7 +261,8 @@ impl Onboarding {
                     cx.background_executor().timer(SAID).await;
                 }
                 if ended {
-                    break;
+                    continue 'models;
+                }
                 }
             }
             let _ = view.update(cx, |view, cx| {
