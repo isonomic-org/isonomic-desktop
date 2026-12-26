@@ -238,7 +238,7 @@ pub const LOCAL: Created = Created {
         computer!(),
         ". You can sign in later in Settings."
     ),
-    caption: "ISONOMIC ID \u{b7} MADE ON THIS MAC",
+    caption: concat!("ISONOMIC ID \u{b7} MADE ON THIS ", computer!(caps)),
     note: concat!(
         "Its keys are in this ",
         computer!(),
@@ -252,7 +252,7 @@ pub const RESTORED: Created = Created {
         computer!(),
         ". It is yours in every Isonomic app, as before."
     ),
-    caption: "ISONOMIC ID \u{b7} RECOVERED ON THIS MAC",
+    caption: concat!("ISONOMIC ID \u{b7} RECOVERED ON THIS ", computer!(caps)),
     note: concat!(
         "The kit you used no longer works. This ",
         computer!(),
@@ -330,5 +330,18 @@ mod tests {
         let long = "did:iso:c6eeabb1d5d2823a365417297615ace4cf5dc74d1ea9f6cfa261b63b77b75353";
         assert_eq!(short(long), "did:iso:c6eeabb1\u{2026}b75353");
         assert_eq!(short("isonomic:7Q4K-M2XD-9PLV"), "isonomic:7Q4K-M2XD-9PLV");
+    }
+
+    /// The ID's caption names the computer in use, as its lead and note do.
+    #[test]
+    fn the_id_captions_name_the_computer_in_use() {
+        let computer = if cfg!(target_os = "macos") {
+            "MAC"
+        } else {
+            "COMPUTER"
+        };
+        for created in [LOCAL, RESTORED] {
+            assert!(created.caption.ends_with(&format!(" ON THIS {computer}")));
+        }
     }
 }

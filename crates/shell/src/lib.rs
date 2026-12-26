@@ -11,20 +11,28 @@
 
 /// What the person's computer is called in the window's words: "Mac" on
 /// macOS, "computer" elsewhere, so `concat!("This ", computer!(), " only")`
-/// fits the computer in use.
+/// fits the computer in use. `computer!(caps)` is the same in capitals,
+/// for captions.
 #[cfg(target_os = "macos")]
 macro_rules! computer {
     () => {
         "Mac"
     };
+    (caps) => {
+        "MAC"
+    };
 }
 /// What the person's computer is called in the window's words: "Mac" on
 /// macOS, "computer" elsewhere, so `concat!("This ", computer!(), " only")`
-/// fits the computer in use.
+/// fits the computer in use. `computer!(caps)` is the same in capitals,
+/// for captions.
 #[cfg(not(target_os = "macos"))]
 macro_rules! computer {
     () => {
         "computer"
+    };
+    (caps) => {
+        "COMPUTER"
     };
 }
 
