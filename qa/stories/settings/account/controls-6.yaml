@@ -87,7 +87,7 @@ stories:
   - open: settings/account
   - act: {click: settings.account.sign-out}
   - wait: {until: present, target: settings.account.sign-out-dialog}
-  - expect: {text: {target: {role: Dialog}, contains: [Sign out on this computer, Sign in again to come back to it.]}}
+  - expect: {text: {target: {role: Dialog}, contains: [Sign out on this computer, Sign in with your email again to come back to it.]}}
   - key: escape
   - wait: {until: absent, target: settings.account.sign-out-dialog}
   - act: {click: settings.account.sign-out}
@@ -113,6 +113,15 @@ stories:
   - act: {click: settings.account.sign-out}
   - wait: {until: present, target: settings.account.sign-out-dialog}
   - expect: {text: {target: {role: Dialog}, contains: [Your other computers stay signed in.]}}
+- id: account.sign-out-dialog.wallet-gets-you-back
+  title: 'Account: signing out of a wallet account on its only computer says the wallet gets you back in'
+  covers: {settings.account.sign-out-dialog: [open]}
+  given: {account: {signed_in: wallet}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-out}
+  - wait: {until: present, target: settings.account.sign-out-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: [Connect your wallet again to come back to it.]}}
 - id: account.sign-out-dialog@keep-data
   title: 'Account: settings.account.sign-out-dialog in state "keep-data"'
   covers: {settings.account.sign-out-dialog: [keep-data]}
