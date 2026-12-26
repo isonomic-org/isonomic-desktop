@@ -26,8 +26,9 @@ use isonomic_testkit::TestEngine;
 use serde_json::json;
 use shell::apps::{AppHost, AppState};
 use shell::logs::LogSource;
-use shell::notices::NO_CONTENT;
-use shell::settings::engine::SettingsEngine;
+use shell::notices::{JOINED, NO_CONTENT};
+use shell::settings::account_port::{AccountInfo, AccountKind, AccountPort, ChainStatus};
+use shell::settings::engine::{Answer, SettingsEngine};
 use shell::updates::{UpdateStage, UpdateStatus};
 use shell::Shell;
 use tokio::sync::watch;
@@ -62,6 +63,39 @@ impl App for Notes {
 struct Engine {
     live: watch::Receiver<Live>,
     events: std::sync::Mutex<Option<mpsc::UnboundedReceiver<DownloadProgress>>>,
+    account: Arc<Account>,
+}
+
+/// An email account whose computers the test counts, saying each change.
+#[derive(Default)]
+struct Account {
+    computers: std::sync::Mutex<usize>,
+    changed: std::sync::Mutex<Option<mpsc::UnboundedReceiver<()>>>,
+}
+
+impl AccountPort for Account {
+    fn get(&self) -> Answer<Option<AccountInfo>> {
+        let computers = *self.computers.lock().unwrap();
+        Box::pin(async move {
+            Ok(Some(AccountInfo {
+                address: "0x5e1f".into(),
+                kind: AccountKind::Device,
+                created_at: 0,
+                chain: ChainStatus::NotOnChainYet,
+                email: Some("robin@example.com".into()),
+                wallet: None,
+                computers: Some(computers),
+            }))
+        })
+    }
+
+    fn changes(&self) -> BoxStream<'static, ()> {
+        let changed = self.changed.lock().unwrap().take();
+        changed.map_or_else(
+            || futures::stream::pending().boxed(),
+            |changed| changed.boxed(),
+        )
+    }
 }
 
 impl LogSource for Engine {
@@ -87,6 +121,10 @@ impl SettingsEngine for Engine {
         Box::pin(async { Ok(()) })
     }
 
+    fn accounts(&self) -> Arc<dyn AccountPort> {
+        self.account.clone()
+    }
+
     fn download(&self, _: &str) -> BoxStream<'static, Result<DownloadProgress, String>> {
         let events = self.events.lock().unwrap().take().expect("one download");
         events.map(Ok).boxed()
@@ -98,6 +136,8 @@ struct Harness {
     shell: Entity<Shell>,
     status: watch::Sender<Live>,
     download: mpsc::UnboundedSender<DownloadProgress>,
+    account: Arc<Account>,
+    account_changed: mpsc::UnboundedSender<()>,
     _runtime: tokio::runtime::Runtime,
 }
 
@@ -112,9 +152,15 @@ fn open(cx: &mut TestAppContext) -> Harness {
     let apps = AppHost::new(client, Arc::new(MemorySettings::default()));
     let (status, live) = watch::channel(Live::default());
     let (download, events) = mpsc::unbounded();
+    let (account_changed, changes) = mpsc::unbounded();
+    let account = Arc::new(Account {
+        computers: std::sync::Mutex::new(1),
+        changed: std::sync::Mutex::new(Some(changes)),
+    });
     let source = Arc::new(Engine {
         live: live.clone(),
         events: std::sync::Mutex::new(Some(events)),
+        account: account.clone(),
     });
     let (window, shell) = cx.update(|cx| {
         ui::init(cx);
@@ -136,6 +182,8 @@ fn open(cx: &mut TestAppContext) -> Harness {
         shell,
         status,
         download,
+        account,
+        account_changed,
         _runtime: runtime,
     };
     h.look(cx);
@@ -191,6 +239,13 @@ impl Harness {
         };
         self.shell
             .update(cx, |shell, cx| shell.set_update(status, cx));
+        cx.run_until_parked();
+    }
+
+    /// The account now has `computers`, and the engine says it changed.
+    fn computers(&self, cx: &mut TestAppContext, computers: usize) {
+        *self.account.computers.lock().unwrap() = computers;
+        self.account_changed.unbounded_send(()).unwrap();
         cx.run_until_parked();
     }
 
@@ -371,4 +426,28 @@ fn an_app_that_waits_is_told_when_more_waits_and_opens_when_pressed(cx: &mut Tes
     .unwrap();
     h.press(cx, "app:com.example.notes");
     assert_eq!(h.at(cx), NOTES);
+}
+
+#[ui::test]
+fn another_computer_joining_the_account_is_told(cx: &mut TestAppContext) {
+    let h = open(cx);
+    h.switch(cx, "notify.show_content", true);
+    h.look_away(cx);
+    h.computers(cx, 1);
+    assert_eq!(told(cx), [], "nothing joined");
+    h.computers(cx, 2);
+    assert_eq!(told(cx), [own(JOINED)]);
+    h.computers(cx, 1);
+    assert_eq!(
+        told(cx),
+        [own(JOINED)],
+        "one leaving is not said as joining"
+    );
+
+    h.switch(cx, "notify.account", false);
+    h.computers(cx, 2);
+    assert_eq!(told(cx), [own(JOINED)], "its switch is off");
+
+    h.press(cx, "account");
+    assert_eq!(h.at(cx), "account");
 }

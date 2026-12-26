@@ -56,6 +56,18 @@ pub fn not_available(
     unusable(id.into(), title.into(), NOT_AVAILABLE, why.into())
 }
 
+/// The word on a row the engine keeps, while it is not running.
+pub const UNREAD: &str = "Couldn\u{2019}t be read";
+
+/// Why such a row shows nothing.
+pub const UNREAD_OFFLINE: &str = "The engine keeps this, and it is not running.";
+
+/// A row the engine keeps, drawn while it is not running: dimmed, with
+/// "Couldn't be read" and the reason, instead of loading for ever.
+pub fn unread_offline(id: impl Into<SharedString>, title: impl Into<SharedString>) -> SettingItem {
+    unusable(id.into(), title.into(), UNREAD, UNREAD_OFFLINE.into())
+}
+
 /// A row for a later version, drawn only where the design draws it.
 pub fn later(
     id: impl Into<SharedString>,

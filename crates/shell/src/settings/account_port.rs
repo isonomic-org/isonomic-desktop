@@ -68,12 +68,19 @@ impl ChainStatus {
     }
 }
 
-/// What signing out does, for an account on `computers` of them, or when
-/// that is not known.
-pub fn leaving(computers: Option<usize>) -> &'static str {
-    match computers {
-        Some(2..) => "This computer leaves your account. Your other computers stay signed in.",
-        _ => "This computer leaves your account. Sign in again to come back to it.",
+/// What signing out does for `account`: where it is on other computers,
+/// they stay; where this is the only one, what gets the person back in.
+pub fn leaving(account: Option<&AccountInfo>) -> &'static str {
+    let kind = account.map(|account| account.kind);
+    match (account.and_then(|account| account.computers), kind) {
+        (Some(2..), _) => "This computer leaves your account. Your other computers stay signed in.",
+        (_, Some(AccountKind::Device)) => {
+            "This computer leaves your account. Sign in with your email again to come back to it."
+        }
+        (_, Some(AccountKind::Wallet)) => {
+            "This computer leaves your account. Connect your wallet again to come back to it."
+        }
+        (_, None) => "This computer leaves your account. Sign in again to come back to it.",
     }
 }
 
