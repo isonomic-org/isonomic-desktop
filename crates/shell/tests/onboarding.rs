@@ -147,3 +147,44 @@ fn a_button_says_what_was_chosen(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(*chosen.borrow(), [Chosen::NewAccount]);
 }
+
+/// On a screen smaller than the page, the window is smaller, and the page
+/// is scrolled to where each step keeps its buttons, so the steps can be
+/// finished by pointer.
+#[ui::test]
+fn a_smaller_window_shows_the_buttons_of_each_step(cx: &mut TestAppContext) {
+    let (wide, tall) = (1024., 678.);
+    let (window, view) = cx.update(|cx| {
+        ui::init(cx);
+        let mut options = onboarding::window_options(cx);
+        options.window_bounds = Some(ui::WindowBounds::Windowed(ui::Bounds::new(
+            ui::point(ui::px(0.), ui::px(0.)),
+            ui::size(ui::px(wide), ui::px(tall)),
+        )));
+        ui::open_window(options, cx, |_, cx| cx.new(Onboarding::new)).expect("open test window")
+    });
+    let within = |cx: &mut TestAppContext, id: &'static str| {
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            window.render_frame(cx);
+            let bounds = window.try_find(id).expect(id).bounds();
+            bounds.origin.x >= ui::px(0.)
+                && bounds.origin.y >= ui::px(0.)
+                && bounds.origin.x + bounds.size.width <= ui::px(wide)
+                && bounds.origin.y + bounds.size.height <= ui::px(tall)
+        })
+        .unwrap()
+    };
+    view.update(cx, |view, cx| view.skip(cx));
+    assert!(within(cx, "onboarding-new-account"));
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        window.click("onboarding-new-account", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    view.update(cx, |view, cx| view.skip_terms(cx));
+    for id in ["onboarding-accept", "onboarding-decline"] {
+        assert!(within(cx, id), "{id}");
+    }
+}

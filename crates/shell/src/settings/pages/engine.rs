@@ -47,6 +47,19 @@ pub fn services_id() -> SharedString {
 /// The window's version, as built.
 pub const WINDOW_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// This build's number, as releases are numbered; `None` in a build made
+/// without one.
+pub const WINDOW_BUILD: Option<&str> = option_env!("ISONOMIC_BUILD_NUMBER");
+
+/// The window's version as update messages write it, "0.9.0 (335)", so an
+/// update that was installed shows; the bare version without a number.
+pub fn window_version() -> String {
+    match WINDOW_BUILD.filter(|build| !build.is_empty() && *build != "dev") {
+        Some(build) => format!("{WINDOW_VERSION} ({build})"),
+        None => WINDOW_VERSION.to_string(),
+    }
+}
+
 /// What a person calls a service; the technical name when there is no
 /// plainer one.
 pub fn plain_name(service: &str) -> String {
@@ -245,9 +258,9 @@ pub fn versions(page: &'static str, inputs: &PageInputs) -> SettingItem {
             .unwrap_or_else(|| states::NOT_AVAILABLE.to_string());
         let list = DescriptionList::new()
             .columns(1)
-            .item("Isonomic Desktop", WINDOW_VERSION.to_string(), 1)
+            .item("Isonomic Desktop", window_version(), 1)
             .item("Engine", engine.clone(), 1);
-        let copied = format!("Isonomic Desktop {WINDOW_VERSION}\nEngine {engine}");
+        let copied = format!("Isonomic Desktop {}\nEngine {engine}", window_version());
         div()
             .id(id.clone())
             .test_support()

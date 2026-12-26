@@ -261,7 +261,10 @@ impl Updater {
         if self.relaunching() {
             return;
         }
-        let feed = match self.feed().await {
+        let feed = self.feed().await;
+        let read = feed.is_ok();
+        self.state.send_if_modified(|state| state.checked(read));
+        let feed = match feed {
             Ok(feed) => {
                 self.withdraw(&feed);
                 Ok(feed.newest_for(&self.machine, &self.current).cloned())

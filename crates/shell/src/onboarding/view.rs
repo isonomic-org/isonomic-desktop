@@ -15,7 +15,8 @@ use ui::onboarding::{self as design, at};
 use ui::AppContext as _;
 use ui::{
     canvas, div, logo, motion, point, px, Context, FontWeight, InteractiveElement as _,
-    IntoElement, MouseButton, ParentElement as _, Render, Styled as _, TestSupportExt as _, Window,
+    IntoElement, MouseButton, ParentElement as _, Render, StatefulInteractiveElement as _,
+    Styled as _, TestSupportExt as _, Window,
 };
 
 use super::{laptop, terms, Chosen, Onboarding};
@@ -71,6 +72,8 @@ impl Onboarding {
             .child(
                 Button::new("onboarding-new-account")
                     .outline()
+                    // Out of sight behind the terms, Tab no longer stops here.
+                    .tab_stop(self.terms_now().is_none())
                     .w(px(wide))
                     .h(px(tall))
                     .pl(px(pad_left))
@@ -234,13 +237,12 @@ impl Render for Onboarding {
         let new_account = self.new_account(now, cx);
         let recover = self.recover(now, cx);
 
-        div()
-            .id("onboarding")
-            .test_support()
+        let page = div()
             .relative()
-            .size_full()
+            .flex_none()
+            .w(px(design::WIDTH))
+            .h(px(design::HEIGHT))
             .overflow_hidden()
-            .rounded(design::corner())
             .bg(design::page())
             // With no title bar, the page itself moves the window.
             .on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move())
@@ -251,6 +253,46 @@ impl Render for Onboarding {
             .child(new_account)
             .child(recover)
             .children(third_now.map(|t| self.terms_front(t, cx)))
-            .children(self.recovering.clone())
+            .children(self.recovering.clone());
+        self.fit(window);
+        div()
+            .id("onboarding")
+            .test_support()
+            .size_full()
+            .overflow_scroll()
+            .track_scroll(&self.page)
+            .rounded(design::corner())
+            .bg(design::page())
+            .child(page)
+    }
+}
+
+/// The window's size: the page's own 1280 by 800, or less on a screen
+/// that is smaller, so the whole window is on the screen.
+pub fn fitting(cx: &ui::App) -> ui::Size<ui::Pixels> {
+    let mut size = design::window_size();
+    if let Some(screen) = cx.primary_display().map(|display| display.bounds().size) {
+        size.width = size.width.min(screen.width);
+        size.height = size.height.min(screen.height);
+    }
+    size
+}
+
+impl Onboarding {
+    /// In a window smaller than the page, scroll it once to its bottom
+    /// right, where every step keeps its buttons; the rest is a scroll
+    /// away, by wheel or trackpad, and Tab scrolls to what it reaches.
+    fn fit(&mut self, window: &mut Window) {
+        if self.fitted {
+            return;
+        }
+        let over = self.page.max_offset();
+        if over.x > px(0.) || over.y > px(0.) {
+            self.page.set_offset(point(-over.x, -over.y));
+            self.fitted = true;
+        } else if window.viewport_size().width >= px(design::WIDTH) {
+            // The page fits: nothing to scroll, now or later.
+            self.fitted = window.viewport_size().height >= px(design::HEIGHT);
+        }
     }
 }

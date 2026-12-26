@@ -22,7 +22,7 @@ stories:
   steps:
   - open: settings/backups
   - expect: {present: settings.backups.none-yet}
-  - expect: {text: {target: settings.backups.none-yet, contains: No backups yet. Choose a folder to start.}}
+  - expect: {text: {target: settings.backups.none-yet, contains: No backups yet. Backing up needs an engine update}}
   backend:
   - engine_calls: reads
   - store_writes: 0
