@@ -292,7 +292,7 @@ impl Onboarding {
     pub(super) fn email_card(&self, entry: &Entry, cx: &mut Context<Self>) -> AnyElement {
         let flow = &entry.flow;
         let cancel = held(
-            outlined("onboarding-email-cancel", "Cancel", None)
+            outlined("onboarding-email-cancel", "Cancel")
                 .tab_stop(self.sign_in_live())
                 .disabled(self.checking_code())
                 .on_click(cx.listener(|view, _, _, cx| view.cancel_email(cx))),
@@ -304,7 +304,7 @@ impl Onboarding {
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
         let (id, about, field, first): (_, _, _, _) = if flow.sent.is_some() {
             let different = held(
-                outlined("onboarding-email-different", "Use a different email", None)
+                outlined("onboarding-email-different", "Use a different email")
                     .tab_stop(self.sign_in_live())
                     .disabled(self.checking_code())
                     .on_click(cx.listener(|view, _, window, cx| view.different_email(window, cx))),
@@ -324,7 +324,7 @@ impl Onboarding {
             let wait = flow.resend_in(Instant::now());
             let ok = well_formed(&entry.address.read(cx).value()) && !flow.busy && wait == 0;
             let next = held(
-                outlined("onboarding-email-continue", "Continue", None)
+                outlined("onboarding-email-continue", "Continue")
                     .tab_stop(self.sign_in_live())
                     .disabled(!ok)
                     .on_click(cx.listener(|view, _, window, cx| view.send_code(window, cx))),

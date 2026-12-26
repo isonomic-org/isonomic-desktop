@@ -112,19 +112,19 @@ impl Onboarding {
             true => NO_WALLET,
             false => words::WALLET.1,
         };
-        let wallet = outlined("onboarding-wallet", words::WALLET.2, None)
+        let wallet = outlined("onboarding-wallet", words::WALLET.2)
             .tab_stop(live)
             .disabled(!offered || !by_wallet)
             .on_click(cx.listener(|view, _, window, cx| {
                 view.ask_to_sign_in(SignInWith::Wallet, window, cx)
             }));
-        let email = outlined("onboarding-email", words::EMAIL.2, None)
+        let email = outlined("onboarding-email", words::EMAIL.2)
             .tab_stop(live)
             .disabled(!offered)
             .on_click(cx.listener(|view, _, window, cx| {
                 view.ask_to_sign_in(SignInWith::Email, window, cx)
             }));
-        let local = outlined("onboarding-local", words::LOCAL.2, None)
+        let local = outlined("onboarding-local", words::LOCAL.2)
             .tab_stop(live)
             .disabled(self.staying || self.unread)
             .on_click(cx.listener(|view, _, _, cx| view.stay_local(cx)));
@@ -162,13 +162,13 @@ impl Onboarding {
             };
             let again = waiting.page.is_some().then(|| {
                 held(
-                    outlined("onboarding-page-again", "Open the page again", None)
+                    outlined("onboarding-page-again", "Open the page again")
                         .tab_stop(self.sign_in_live())
                         .on_click(cx.listener(|view, _, _, cx| view.open_page_again(cx))),
                 )
             });
             let cancel = held(
-                outlined("onboarding-cancel", "Cancel", None)
+                outlined("onboarding-cancel", "Cancel")
                     .tab_stop(self.sign_in_live())
                     .on_click(cx.listener(|view, _, _, cx| view.cancel_sign_in(cx))),
             );
@@ -185,7 +185,7 @@ impl Onboarding {
         }
         if let Some(account) = &self.signed_in {
             let go = held(
-                outlined("onboarding-carry-on", "Continue", None)
+                outlined("onboarding-carry-on", "Continue")
                     .tab_stop(self.sign_in_live())
                     .on_click(cx.listener(|view, _, _, cx| view.carry_on(cx))),
             );

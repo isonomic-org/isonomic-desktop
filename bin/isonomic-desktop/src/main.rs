@@ -192,7 +192,7 @@ fn main() {
             window_settings::quit(quit_settings.as_ref(), &quit_window, quit.clone(), cx)
         });
         parts::keep_time(beat, Arc::clone(&guard), cx);
-        cx.on_action(|_: &Hide, cx| cx.hide());
+        cx.on_action(|_: &Hide, cx| lifecycle::hide(cx));
         commands::set_menus(cx);
 
         // A new person meets the onboarding window first; the app's window
