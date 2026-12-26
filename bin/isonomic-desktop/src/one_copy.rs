@@ -13,22 +13,29 @@ use std::path::Path;
 /// front.
 pub const SHOW: &str = "isonomic://show";
 
-/// The lock file and the socket a later copy calls, in the Capsule.
+/// The lock file, in the Capsule, and the socket a later copy calls, in
+/// the Capsule's folder for sockets.
 const LOCK: &str = "window.lock";
 const CALL: &str = "window.call";
+
+/// Where the socket a later copy calls is: beside the engine's, which
+/// moves to a short folder when the Capsule's path is too long for one.
+fn call(root: &Path, user_id: u32) -> std::path::PathBuf {
+    isonomic_proto::locate::run_dir(root, user_id).join(CALL)
+}
 
 /// The first copy's hold on its Capsule, for as long as it runs.
 pub struct Held {
     #[cfg(all(unix, not(target_os = "macos")))]
     _lock: std::fs::File,
     #[cfg(all(unix, not(target_os = "macos")))]
-    listener: std::os::unix::net::UnixListener,
+    listener: Option<std::os::unix::net::UnixListener>,
 }
 
-/// Take the Capsule at `root` for this copy. Another copy holds it: that
+/// Take the Capsule at `root`, of the person `user_id`, for this copy. Another copy holds it: that
 /// one is asked to show itself and open `links`, and this one ends here.
 /// None where the system keeps one copy itself, or the lock can't be had.
-pub fn claim(root: &Path, links: &[String]) -> Option<Held> {
+pub fn claim(root: &Path, user_id: u32, links: &[String]) -> Option<Held> {
     #[cfg(all(unix, not(target_os = "macos")))]
     {
         use std::io::Write as _;
@@ -36,7 +43,15 @@ pub fn claim(root: &Path, links: &[String]) -> Option<Held> {
 
         let lock = std::fs::File::create(root.join(LOCK)).ok()?;
         if lock.try_lock().is_err() {
-            match UnixStream::connect(root.join(CALL)) {
+            // The first copy may be a moment from listening.
+            let first = (0..20).find_map(|_| {
+                let tried = UnixStream::connect(call(root, user_id));
+                if tried.is_err() {
+                    std::thread::sleep(std::time::Duration::from_millis(100));
+                }
+                tried.ok()
+            });
+            match first.ok_or("it doesn't answer") {
                 Ok(mut first) => {
                     let said = if links.is_empty() {
                         format!("{SHOW}\n")
@@ -54,9 +69,12 @@ pub fn claim(root: &Path, links: &[String]) -> Option<Held> {
                 }
             }
         }
-        // A socket left by a copy that ended without tidying up.
-        let _ = std::fs::remove_file(root.join(CALL));
-        let listener = UnixListener::bind(root.join(CALL)).ok()?;
+        // A socket left by a copy that ended without tidying up. Without
+        // one the lock is still kept: a later copy then ends unanswered.
+        let at = call(root, user_id);
+        let _ = at.parent().map(std::fs::create_dir_all);
+        let _ = std::fs::remove_file(&at);
+        let listener = UnixListener::bind(&at).ok();
         Some(Held {
             _lock: lock,
             listener,
@@ -64,7 +82,7 @@ pub fn claim(root: &Path, links: &[String]) -> Option<Held> {
     }
     #[cfg(not(all(unix, not(target_os = "macos"))))]
     {
-        let _ = (root, links);
+        let _ = (root, user_id, links);
         None
     }
 }
@@ -77,7 +95,13 @@ impl Held {
         std::thread::spawn(move || {
             use std::io::BufRead as _;
             let _lock = self._lock;
-            for call in self.listener.incoming().flatten() {
+            let Some(listener) = self.listener else {
+                // Kept for the rest of the run all the same.
+                loop {
+                    std::thread::park();
+                }
+            };
+            for call in listener.incoming().flatten() {
                 for line in std::io::BufReader::new(call).lines().map_while(Result::ok) {
                     let _ = links.unbounded_send(line);
                 }
@@ -97,12 +121,12 @@ mod tests {
     #[test]
     fn a_later_copy_hands_its_links_to_the_first() {
         let capsule = tempfile::tempdir().unwrap();
-        let held = claim(capsule.path(), &[]).expect("the first copy holds it");
+        let held = claim(capsule.path(), 0, &[]).expect("the first copy holds it");
         let again = std::fs::File::create(capsule.path().join(LOCK)).unwrap();
         assert!(again.try_lock().is_err(), "a second copy would start too");
         let (links, mut opened) = futures::channel::mpsc::unbounded();
         held.serve(links);
-        let mut call = std::os::unix::net::UnixStream::connect(capsule.path().join(CALL)).unwrap();
+        let mut call = std::os::unix::net::UnixStream::connect(call(capsule.path(), 0)).unwrap();
         std::io::Write::write_all(
             &mut call,
             format!("{SHOW}\nisonomic://chat/new\n").as_bytes(),

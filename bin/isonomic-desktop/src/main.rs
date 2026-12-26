@@ -82,7 +82,7 @@ fn main() {
         std::process::exit(1);
     });
     // Before anything else starts: a second copy hands over to the first.
-    let held = one_copy::claim(&config.root, &launch_links);
+    let held = one_copy::claim(&config.root, config.user_id, &launch_links);
     // Before the link and before the event loop: a missing engine is then
     // started through the agent, and nothing here blocks a frame.
     // A self-check runs in a scratch Capsule: it must never install or
