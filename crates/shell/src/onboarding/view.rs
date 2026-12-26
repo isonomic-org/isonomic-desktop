@@ -232,7 +232,7 @@ impl Render for Onboarding {
             .text_pair(design::TITLE_SIZE, title_tall)
             .font_weight(FontWeight::MEDIUM)
             .text_color(design::ink())
-            .child("Welcome to Isonomic");
+            .child(concat!("Welcome to ", app_name!()));
 
         let new_account = self.new_account(now, cx);
         let recover = self.recover(now, cx);
