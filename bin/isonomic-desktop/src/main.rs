@@ -13,6 +13,7 @@ mod data_view;
 mod engine_notices;
 #[cfg(test)]
 mod keys_tests;
+mod one_copy;
 mod parts;
 mod problems;
 mod self_check;
@@ -72,10 +73,16 @@ fn main() {
     // Before the link and the event loop: a missing Capsule is created, so
     // the engine starts in it and first run knows it is new.
     let capsule = config.capsule();
+    let launch_links: Vec<String> = std::env::args()
+        .skip(1)
+        .filter(|arg| arg.starts_with("isonomic://"))
+        .collect();
     let state = capsule.prepare().unwrap_or_else(|error| {
         eprintln!("[isonomic-desktop] fatal: cannot create the Capsule: {error}");
         std::process::exit(1);
     });
+    // Before anything else starts: a second copy hands over to the first.
+    let held = one_copy::claim(&config.root, &launch_links);
     // Before the link and before the event loop: a missing engine is then
     // started through the agent, and nothing here blocks a frame.
     // A self-check runs in a scratch Capsule: it must never install or
@@ -102,12 +109,6 @@ fn main() {
     } else {
         config.login_agent().map(Arc::new)
     };
-    // `isonomic://` links given as launch arguments, so a link can be opened
-    // without going through the system's URL handling.
-    let launch_links: Vec<String> = std::env::args()
-        .skip(1)
-        .filter(|arg| arg.starts_with("isonomic://"))
-        .collect();
     if let Some(agent) = &agent {
         match agent.sync() {
             Ok(change) => reports::log::line(&format!("start at login: {change:?}")),
@@ -150,6 +151,9 @@ fn main() {
         for url in &launch_links {
             let _ = links.unbounded_send(url.clone());
         }
+    }
+    if let Some(held) = held {
+        held.serve(links.clone());
     }
     app.on_open_urls(move |urls| {
         for url in urls {
@@ -401,6 +405,9 @@ fn main() {
                 while let Some(url) = opened_links.next().await {
                     let _ = cx.update_window(window, |_, window, cx| {
                         lifecycle::show(cx);
+                        if url == one_copy::SHOW {
+                            return;
+                        }
                         let handled =
                             link_shell.update(cx, |shell, cx| shell.open_link(&url, window, cx));
                         if !handled {
