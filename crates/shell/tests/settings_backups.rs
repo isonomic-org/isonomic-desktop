@@ -335,3 +335,22 @@ fn a_restore_can_be_cancelled(cx: &mut TestAppContext) {
     assert!(!h.shows(cx, &from));
     assert!(h.engine.backup().get().restore.is_none());
 }
+
+#[ui::test]
+fn a_folder_that_cant_be_read_says_why_once(cx: &mut TestAppContext) {
+    let h = open(cx);
+    h.act(cx, |v, cx| v.set_backup_folder(FOLDER.into(), cx));
+    h.act(cx, |v, cx| v.back_up_now(None, cx));
+    h.engine.backup().unplug(FOLDER);
+    h.act(cx, |v, cx| v.list_restore_folder(FOLDER.into(), cx));
+    let (said, listed) = h.view.read_with(cx, |v, _| {
+        let data = v.backups();
+        let listed = data.restoring.as_ref().map(|r| r.snapshots.clone());
+        (data.restore_failed.clone(), listed)
+    });
+    assert_eq!(said, None, "said once, as the step's line");
+    assert!(matches!(
+        listed,
+        Some(shell::settings::data::Loaded::Failed(_))
+    ));
+}

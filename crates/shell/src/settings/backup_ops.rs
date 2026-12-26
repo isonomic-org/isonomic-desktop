@@ -352,6 +352,10 @@ impl Settings {
             |port| port.snapshots(Some(folder)),
             |view, answer, _| {
                 if let Some(restoring) = &mut view.backups.restoring {
+                    // A failed listing is said once, as the step's line.
+                    if answer.is_err() {
+                        view.backups.restore_failed = None;
+                    }
                     restoring.snapshots = Loaded::from(answer.map_err(|r| words(&r)));
                 }
             },

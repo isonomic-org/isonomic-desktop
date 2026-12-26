@@ -293,7 +293,7 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: backups.conflict
-  title: 'Backups, settings.backups.conflict: names another computer''s snapshot; Keep theirs or Back up on top of it'
+  title: 'Backups, settings.backups.conflict: names a newer snapshot in the folder; Keep it or Back up on top of it'
   covers: {settings.backups.conflict: [shown]}
   blocked: 'Not drawn: the stories engine has no backup calls; tests/settings_backups.rs covers it.'
 - id: backups.restore-from

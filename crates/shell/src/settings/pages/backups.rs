@@ -183,7 +183,7 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     let items = match title {
         "Automatic backups" => {
             let mut items = Vec::new();
-            if backup.last.is_none() {
+            if backup.last.is_none() && !has_folder {
                 items.push(tag(
                     SettingItem::render(|_, _, _| {
                         states::empty(ids::control(PAGE, NONE), "No backups", CHOOSE_FIRST, None)
@@ -266,7 +266,9 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
                 row("Back up now", String::new(), move || now()),
             ];
             if let Some(theirs) = &data.conflict {
-                let line = format!("Another computer backed up here since. {}.", about(theirs));
+                // It may be this computer's own, from a save whose answer was lost:
+                // `about` names the computer either way.
+                let line = format!("A newer backup is in this folder. {}.", about(theirs));
                 let number = theirs.number;
                 let id = ids::control(PAGE, "conflict");
                 let on_top = button(
@@ -276,15 +278,11 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
                     busy,
                     move |v, cx| v.back_up_now(Some(number), cx),
                 );
-                let keep = button(
-                    inputs,
-                    ids::part(&id, "keep"),
-                    "Keep theirs",
-                    busy,
-                    |v, cx| v.keep_their_backup(cx),
-                );
+                let keep = button(inputs, ids::part(&id, "keep"), "Keep it", busy, |v, cx| {
+                    v.keep_their_backup(cx)
+                });
                 let both = move || h_flex().gap_2().child(keep()).child(on_top());
-                items.push(row("Someone else\u{2019}s backup", line, both));
+                items.push(row("Newer backup", line, both));
             }
             items
         }
@@ -374,7 +372,10 @@ fn restore_step(inputs: &PageInputs, data: &BackupData) -> SettingItem {
         false,
         |v, cx| v.cancel_restore(cx),
     );
-    let failed = data.restore_failed.as_deref();
+    let failed = data
+        .restore_failed
+        .as_deref()
+        .or(inputs.ops.restart_failed.as_deref());
     let said = |line: String| match failed {
         Some(why) => SharedString::from(format!("{line} {why}")),
         None => SharedString::from(line),
