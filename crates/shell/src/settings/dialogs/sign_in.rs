@@ -155,7 +155,7 @@ fn typed_dialog(
 }
 
 /// Said at the code itself when it did not sign the person in.
-const CODE_FAILED: &str = "That didn\u{2019}t work.";
+const CODE_FAILED: &str = "You weren\u{2019}t signed in.";
 /// Said where signing out can't delete the data on this computer.
 pub const KEEPS_DATA: &str = "Deleting the data on this computer isn\u{2019}t available yet.";
 
