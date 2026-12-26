@@ -19,9 +19,9 @@ use ui::component::Disableable as _;
 use ui::extra::verification_code_field::{CodeEvent, VerificationCodeField};
 use ui::onboarding::sign_in as design;
 use ui::{
-    div, px, AnyElement, AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _,
-    IntoElement as _, MouseButton, ParentElement as _, Role, StatefulInteractiveElement as _,
-    Styled as _, TestSupportExt as _, Window,
+    div, px, AnyElement, AppContext as _, ClickEvent, Context, Entity, Focusable as _,
+    InteractiveElement as _, IntoElement as _, MouseButton, ParentElement as _, Role,
+    StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window,
 };
 
 use super::calls::in_time;
@@ -307,7 +307,13 @@ impl Onboarding {
                 outlined("onboarding-email-different", "Use a different email", None)
                     .tab_stop(self.sign_in_live())
                     .disabled(self.checking_code())
-                    .on_click(cx.listener(|view, _, window, cx| view.different_email(window, cx))),
+                    .on_click(cx.listener(|view, click: &ClickEvent, window, cx| {
+                        // Drawn where Continue was: the second press of a
+                        // double-click on Continue lands here, and isn't meant.
+                        if click.click_count() < 2 {
+                            view.different_email(window, cx)
+                        }
+                    })),
             );
             let shown = self.accounts.code_to_show(&flow.email);
             let about = match &shown {
