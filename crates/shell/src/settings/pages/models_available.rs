@@ -149,7 +149,6 @@ fn row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> SettingItem 
             Button::new(row_id("available", &model, "download"))
                 .label(label)
                 .small()
-                .outline()
                 .disabled(!usable)
                 .on_click(move |_, _, cx| {
                     let model = model.clone();

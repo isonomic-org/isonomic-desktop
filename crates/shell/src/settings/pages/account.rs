@@ -181,7 +181,6 @@ pub(super) fn button(
         Button::new(id.clone())
             .label(label)
             .small()
-            .outline()
             .disabled(!enabled)
             .on_click(move |_, window, cx| act(window, cx))
     })

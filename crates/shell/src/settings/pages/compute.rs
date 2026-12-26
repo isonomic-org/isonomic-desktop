@@ -115,7 +115,6 @@ fn add_device(inputs: &PageInputs) -> SettingItem {
         Button::new(id.clone())
             .label("Add a device")
             .small()
-            .outline()
             .on_click(move |_, _, cx| {
                 // Pairing is later: Devices & sync is where it will be.
                 let _ = view.update(cx, |view, cx| view.open("devices", cx));
@@ -188,7 +187,6 @@ fn device_row(inputs: &PageInputs) -> SettingItem {
                 Button::new(id.clone())
                     .label(if picked { "Selected" } else { "Select" })
                     .small()
-                    .outline()
                     .toggled(picked)
                     .on_click(move |_, _, cx| {
                         let _ = view.update(cx, |view, cx| view.pick_on_compute(None, cx));
@@ -257,7 +255,6 @@ fn chip(entry: &CatalogueEntry, inputs: &PageInputs) -> SettingItem {
         Button::new(id.clone())
             .label(if picked { "Selected" } else { "Select" })
             .small()
-            .outline()
             .toggled(picked)
             .on_click(move |_, _, cx| {
                 let model = model.clone();

@@ -177,7 +177,6 @@ fn capsule_folder(inputs: &PageInputs) -> SettingItem {
             Button::new(ids::part(&id, "show"))
                 .label("Show folder")
                 .small()
-                .outline()
                 .on_click(move |_, _, cx| {
                     let _ = view.update(cx, |view, cx| view.show_capsule(cx));
                 }),
@@ -197,7 +196,6 @@ fn unused_models(inputs: &PageInputs) -> SettingItem {
         Button::new(ids::control(PAGE, "unused-models"))
             .label("Review models")
             .small()
-            .outline()
             .disabled(off)
             .on_click(move |_, _, cx| {
                 let _ = view.update(cx, |view, cx| view.open_unused_models(cx));
@@ -313,7 +311,6 @@ fn model_row(
         let remove = Button::new(ids::part(&id, "remove"))
             .label("Remove")
             .small()
-            .outline()
             .loading(busy)
             .disabled(busy || off)
             .on_click(move |_, window, cx| {
