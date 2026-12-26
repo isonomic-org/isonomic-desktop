@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Onboarding's third screen, "Before you continue": what moves when
-//! "Start new account" is pressed, and what its two buttons do.
+//! "Get started" is pressed, and what its two buttons do.
 //!
 //! The two buttons leave, the laptop turns over into the sidebar, the
 //! content slides in from the right, the stepper comes up, the clipboard
@@ -106,7 +106,7 @@ fn draw(scene: Option<&Scene>, props: Option<&Props>, last: f32, t: f32, scale: 
     }
 }
 
-/// The longest a press on "Start new account" waits for the screen's
+/// The longest a press on "Get started" waits for the screen's
 /// frames to be drawn ahead.
 const WAIT: Duration = Duration::from_millis(600);
 
@@ -120,7 +120,7 @@ pub(super) fn warm(scene: Option<&Scene>, props: Option<&Props>, scale: f32) {
 }
 
 impl Onboarding {
-    /// Seconds since "Start new account" was pressed, on the third screen.
+    /// Seconds since "Get started" was pressed, on the third screen.
     pub fn terms_now(&self) -> Option<f32> {
         let pressed = self.terms?;
         // Going back, the clock runs backward.

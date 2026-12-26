@@ -75,7 +75,7 @@ impl Run {
         cx.run_until_parked();
     }
 
-    /// From there, staying local, to "Turn on local AI models".
+    /// From there, staying local, to "Choose your AI models".
     fn to_models(&self, cx: &mut TestAppContext) {
         self.click(cx, "onboarding-local");
         self.skip(cx);
