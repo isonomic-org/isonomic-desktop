@@ -76,7 +76,12 @@ fn open_with(
             ..Default::default()
         };
         ui::open_window(options, cx, |_, cx| {
-            cx.new(|cx| Settings::new(store, engine, cx))
+            cx.new(|cx| {
+                // These tests check the rows that wait too.
+                let mut view = Settings::new(store, engine, cx);
+                view.show_left_out(cx);
+                view
+            })
         })
         .expect("open test window")
     });
@@ -317,7 +322,12 @@ fn a_change_made_before_the_kept_settings_arrive_wins(cx: &mut TestAppContext) {
         ui::init(cx);
         let kept = Arc::clone(&store);
         ui::open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|cx| Settings::new(kept, None, cx))
+            cx.new(|cx| {
+                // These tests check the rows that wait too.
+                let mut view = Settings::new(kept, None, cx);
+                view.show_left_out(cx);
+                view
+            })
         })
         .expect("open test window")
     });
@@ -342,7 +352,12 @@ fn nothing_kept_is_lost_to_a_change_before_it_is_read(cx: &mut TestAppContext) {
         ui::init(cx);
         let kept = Arc::clone(&store);
         ui::open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|cx| Settings::new(kept, None, cx))
+            cx.new(|cx| {
+                // These tests check the rows that wait too.
+                let mut view = Settings::new(kept, None, cx);
+                view.show_left_out(cx);
+                view
+            })
         })
         .expect("open test window")
         .1
@@ -370,7 +385,12 @@ fn a_reset_before_the_kept_settings_arrive_is_kept(cx: &mut TestAppContext) {
         ui::init(cx);
         let kept = Arc::clone(&store);
         ui::open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|cx| Settings::new(kept, None, cx))
+            cx.new(|cx| {
+                // These tests check the rows that wait too.
+                let mut view = Settings::new(kept, None, cx);
+                view.show_left_out(cx);
+                view
+            })
         })
         .expect("open test window")
         .1
@@ -413,4 +433,22 @@ fn the_kit_row_says_the_engine_is_not_running_and_asks_once_it_is(cx: &mut TestA
         h.view.read_with(cx, |view, _| view.kit().cloned()),
         Some(KitRow::Known(KitStatus::default()))
     );
+}
+
+#[ui::test]
+fn rows_that_wait_are_left_out_of_the_window(cx: &mut TestAppContext) {
+    let (window, view) = cx.update(|cx| {
+        ui::init(cx);
+        ui::open_window(WindowOptions::default(), cx, |_, cx| {
+            cx.new(|cx| Settings::new(Arc::new(MemorySettings::default()), None, cx))
+        })
+        .expect("open test window")
+    });
+    cx.run_until_parked();
+    let h = Harness { window, view };
+    assert!(shows(cx, &h, &ids::page("general")));
+    for waits in ["open-on", "apps-kept-loaded", "time-format"] {
+        let why = format!("{}.why", ids::control("general", waits));
+        assert!(!shows(cx, &h, &why), "{waits}");
+    }
 }

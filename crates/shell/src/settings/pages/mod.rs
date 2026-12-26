@@ -281,7 +281,12 @@ fn section_items(
         compute::PAGE => compute::items(title, inputs),
         _ => None,
     };
-    if let Some(items) = built {
+    if let Some(mut items) = built {
+        // Rows that can't be used yet are left out, as the design has no
+        // such rows; only their tests draw them.
+        if !inputs.left_out {
+            items.retain(|item| !states::is_placeholder(item));
+        }
         // The search finds a section by its title: every row of it.
         return match searched {
             true => items

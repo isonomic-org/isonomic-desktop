@@ -87,6 +87,17 @@ fn unusable(
     SettingItem::new(title, field)
         .disabled(true)
         .keywords(keywords)
+        .id(ElementId::Name(ids::PLACEHOLDER.into()))
+}
+
+/// Is `item` a row that can't be used yet ([`not_available`], [`later`])?
+pub fn is_placeholder(item: &SettingItem) -> bool {
+    let id = match item {
+        SettingItem::Item { id, .. }
+        | SettingItem::Element { id, .. }
+        | SettingItem::Link { id, .. } => id,
+    };
+    matches!(id, Some(ElementId::Name(name)) if name.as_ref() == ids::PLACEHOLDER)
 }
 
 /// A status in a word. The tone is in its fill and its dot, and the word
