@@ -254,7 +254,7 @@ impl World {
                 self.show(window, view)
             }
             "home" => {
-                let home = json!({"role": "Button", "name": "Home"});
+                let home = json!({"role": "Tab", "name": "Home"});
                 let click = json!({"call": "act", "action": "click", "target": home});
                 self.call(click).map(drop)
             }
@@ -293,8 +293,8 @@ impl World {
             self.here()?
                 .update_window(window, |_, window, cx| {
                     shell.update(cx, |shell, cx| {
-                        // The app starts with the focus on the rail.
-                        shell.focus_rail(window, cx);
+                        // The app starts with the focus on the tab on show.
+                        shell.focus_start(window, cx);
                         shell.show_settings(window, cx)
                     })
                 })

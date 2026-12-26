@@ -6,10 +6,11 @@ fixture: with-chat
 stories:
 - id: chat.open
   title: Chat opens beside Home on a new chat, ready to be typed into
-  covers: {rail-com.isonomic.chat: [pressed], app-com.isonomic.chat: [open], composer: [empty], send: [disabled], chat-new-0: [selected], model-picker-trigger: [known], greeting: [known]}
+  covers: {new-tab-com.isonomic.chat: [pressed], app-com.isonomic.chat: [open], composer: [empty], send: [disabled], chat-new-0: [selected], model-picker-trigger: [known], greeting: [known]}
   steps:
   - open: home
-  - act: {click: rail-com.isonomic.chat}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: {text: 'How can I help you today?'}}
   - wait: {until: present, target: {role: Button, name: 'Model: chat-small'}}
   - expect:
@@ -24,7 +25,8 @@ stories:
   sizes: all
   steps:
   - open: home
-  - act: {click: rail-com.isonomic.chat}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: composer}
   - wait: {until: present, target: {role: Button, name: 'Model: chat-small'}}
   - expect:
@@ -42,7 +44,8 @@ stories:
   - open: home
   - model: {says: Pack light and leave early.}
   - model: {says: One day in Lisbon}
-  - act: {click: rail-com.isonomic.chat}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: composer}
   - type: Where should I go
   - key: enter
@@ -56,15 +59,16 @@ stories:
       no_cut_text: app-com.isonomic.chat
       contrast: app-com.isonomic.chat
 - id: chat.keyboard
-  title: Tab goes round the rail and all that Chat has on show
+  title: Tab goes round the bar and all that Chat has on show
   covers: {composer: [focused], chat-search: [focused], sidebar-toggle: [focused]}
   tags: [a11y]
   steps:
   - open: home
-  - act: {click: rail-com.isonomic.chat}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: composer}
   - wait: {until: present, target: {role: Button, name: 'Model: chat-small'}}
-  - tab_through: {in: shell, from: rail-button-home}
+  - tab_through: {in: shell, from: {role: Tab, name: Chat}}
 - id: chat.ask
   title: Enter asks, the answer comes under the question, and the chat is named and listed
   covers: {composer: [filled, sent], turn-0: [answered], chat-title-menu: [named], app-com.isonomic.chat: [answered]}
@@ -72,7 +76,8 @@ stories:
   - open: home
   - model: {says: Pack light and leave early.}
   - model: {says: One day in Lisbon}
-  - act: {click: rail-com.isonomic.chat}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: composer}
   - type: Where should I go
   - expect: {enabled: send}
@@ -91,7 +96,8 @@ stories:
   - open: home
   - model: {says: Pack light and leave early.}
   - model: {says: One day in Lisbon}
-  - act: {click: rail-com.isonomic.chat}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: composer}
   - type: Where should I go
   - act: {click: send}
@@ -106,7 +112,8 @@ stories:
   - open: home
   - model: {says: Try Lisbon.}
   - model: {says: One day in Lisbon}
-  - act: {click: rail-com.isonomic.chat}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: composer}
   - type: Where should I go
   - key: enter
@@ -134,7 +141,8 @@ stories:
   - open: home
   - model: {says: Try Lisbon.}
   - model: {says: One day in Lisbon}
-  - act: {click: rail-com.isonomic.chat}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: composer}
   - type: Where should I go
   - key: enter
@@ -154,14 +162,16 @@ stories:
   - open: home
   - model: {says: Pack light and leave early.}
   - model: {says: One day in Lisbon}
-  - act: {click: rail-com.isonomic.chat}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: composer}
   - type: Where should I go
   - key: enter
   - wait: {until: present, target: {role: TreeItem, name: One day in Lisbon}}
   - restart: null
   - open: home
-  - act: {click: rail-com.isonomic.chat}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: {role: TreeItem, name: One day in Lisbon}}
   - expect: {absent: turn-0}
   - act: {click: {role: TreeItem, name: One day in Lisbon}}
@@ -174,7 +184,8 @@ stories:
   - open: home
   - model: {says: Pack light and leave early.}
   - model: {says: One day in Lisbon}
-  - act: {click: rail-com.isonomic.chat}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: composer}
   - type: Where should I go
   - key: enter
@@ -190,30 +201,34 @@ stories:
   covers: {composer: [kept]}
   steps:
   - open: home
-  - act: {click: rail-com.isonomic.chat}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: composer}
   - type: Where should I go
   - open: home
   - expect: {present: services, absent: app-com.isonomic.chat}
-  - act: {click: rail-com.isonomic.chat}
+  - act: {click: {role: Tab, name: Chat}}
   - expect: {value: {target: {role: MultilineTextInput, name: Message}, equals: Where should I go}}
 - id: chat.close-tab
-  title: Closing Chat's tab goes back to Home, and the rail opens Chat again
+  title: Closing Chat's tab goes back to Home, and the plus opens Chat again
   covers: {tab-close-button-com.isonomic.chat: [pressed]}
   steps:
   - open: home
-  - act: {click: rail-com.isonomic.chat}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: composer}
   - act: {click: tab-close-button-com.isonomic.chat}
   - expect: {present: services, absent: [app-com.isonomic.chat, tab-com.isonomic.chat]}
-  - act: {click: rail-com.isonomic.chat}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: composer}
 - id: chat.sidebar
   title: The sidebar closes and opens, and the composer stays
   covers: {sidebar-toggle: [pressed]}
   steps:
   - open: home
-  - act: {click: rail-com.isonomic.chat}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: composer}
   - act: {click: sidebar-toggle}
   - wait: {until: absent, target: {role: TreeItem, name: New chat}}
@@ -225,7 +240,8 @@ stories:
   covers: {chat_rail: [settings]}
   steps:
   - open: home
-  - act: {click: rail-com.isonomic.chat}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: composer}
   - act: {click: {role: Button, name: Settings, within: app-com.isonomic.chat}}
   - wait: {until: present, target: {role: TreeItem, name: General, within: app-com.isonomic.chat}}
@@ -236,7 +252,8 @@ stories:
   steps:
   - open: home
   - model: {missing: chat-small}
-  - act: {click: rail-com.isonomic.chat}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: {text: Chat needs a model to answer}}
   - expect:
       present: {role: Button, name: Install chat-small}
@@ -250,7 +267,8 @@ stories:
   steps:
   - open: home
   - model: {missing: chat-small}
-  - act: {click: rail-com.isonomic.chat}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: install-model}
   - act: {click: install-model}
   - wait: {until: present, target: install-ready}
@@ -272,7 +290,8 @@ stories:
   steps:
   - open: home
   - model: {missing: chat-small}
-  - act: {click: rail-com.isonomic.chat}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: install-model}
   - act: {click: install-model}
   - wait: {until: present, target: install-ready}
@@ -288,7 +307,8 @@ stories:
   steps:
   - open: home
   - model: {missing: chat-small}
-  - act: {click: rail-com.isonomic.chat}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: install-model}
   - act: {click: install-model}
   - wait: {until: present, target: install-ready}
@@ -302,7 +322,8 @@ stories:
   steps:
   - open: home
   - model: {missing: chat-small, refuses: There is not enough room on this disk.}
-  - act: {click: rail-com.isonomic.chat}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: install-model}
   - act: {click: install-model}
   - wait: {until: present, target: install-ready}
@@ -321,7 +342,8 @@ stories:
   - open: home
   - model: {says: 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW שלום العالم 🧳🧳🧳'}
   - model: {says: 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW'}
-  - act: {click: rail-com.isonomic.chat}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: composer}
   - type: 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW שלום العالم 🧳🧳🧳'
   - key: enter

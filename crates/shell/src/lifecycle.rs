@@ -20,6 +20,7 @@ use std::time::Duration;
 
 use futures::future::{join, select, Either};
 use isonomic_client::Client;
+use ui::component::TitleBar;
 use ui::{
     tokens, App, AsyncApp, Bounds, Global, Pixels, Size, Task, TitlebarOptions, Window,
     WindowBounds, WindowOptions,
@@ -86,11 +87,12 @@ pub fn window_options(cx: &App, remembered: Option<Size<Pixels>>) -> WindowOptio
             cx,
         ))),
         window_min_size: Some(smallest_size(screen)),
+        // The window's bar draws the title bar, and moves the window.
         titlebar: Some(TitlebarOptions {
             title: Some(TITLE.into()),
-            ..Default::default()
+            ..TitleBar::title_bar_options()
         }),
-        ..Default::default()
+        ..TitleBar::window_options()
     }
 }
 

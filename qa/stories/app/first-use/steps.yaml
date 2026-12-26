@@ -207,7 +207,7 @@ stories:
   - act: {click: onboarding-leave-downloading}
   - expect: {first_use_over: true}
   - open: home
-  - expect: {present: [rail, home]}
+  - expect: {present: [window-bar, home]}
   - fake: {release: setup.download}
 - id: steps.setting-up.refused
   title: A model that cannot be downloaded does not keep the person out
@@ -222,7 +222,7 @@ stories:
   - pass: 6
   - play_out: null
   - open: home
-  - expect: {present: [rail, home]}
+  - expect: {present: [window-bar, home]}
 - id: steps.setting-up.choices-lost
   title: Choices the engine refuses to keep do not keep the person out
   covers: {onboarding-setting-up: [choices-refused]}
@@ -235,7 +235,7 @@ stories:
   - expect: {call: {name: setup.finish, times: 1}}
   - play_out: null
   - open: home
-  - expect: {present: [rail, home]}
+  - expect: {present: [window-bar, home]}
 - id: steps.whole
   title: From the first screen to Home, by pressing nothing but the way on
   covers: {onboarding: [whole-flow], home: [first-seen]}
@@ -244,7 +244,7 @@ stories:
   - act: {click: onboarding-next}
   - play_out: null
   - open: home
-  - expect: {present: [rail, home, rail-button-home, rail-button-settings], absent: onboarding}
+  - expect: {present: [window-bar, home, tab-home, settings-button], absent: onboarding}
   backend:
   - call: {name: setup.accept_terms, times: 1}
   - call: {name: setup.create_id, times: 1}

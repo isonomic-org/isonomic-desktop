@@ -46,7 +46,7 @@ fn installed(inputs: &PageInputs) -> Vec<SettingItem> {
     if inputs.apps.is_empty() {
         let id = ids::section(PAGE, "Installed");
         return vec![SettingItem::render(move |_, _, _| {
-            states::empty(id.clone(), "No apps", "No app is on the rail.", None)
+            states::empty(id.clone(), "No apps", "No app is installed.", None)
         })
         .keywords(["Installed apps"])];
     }

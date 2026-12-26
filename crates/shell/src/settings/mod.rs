@@ -46,6 +46,8 @@ pub mod storage_ops;
 mod test_code;
 pub mod window_ops;
 
+pub(crate) use pages::account::{account_avatar, PAGE as ACCOUNT_PAGE};
+
 use std::collections::HashMap;
 use std::sync::Arc;
 

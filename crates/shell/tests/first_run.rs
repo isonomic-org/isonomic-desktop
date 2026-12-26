@@ -195,13 +195,16 @@ fn first_run_checks_memory_then_shows_the_tabs(cx: &mut TestAppContext) {
         shown(cx, window, "model-installed"),
         "already installed: no download"
     );
-    assert!(!shown(cx, window, "rail"), "the tabs wait for first run");
+    assert!(
+        !shown(cx, window, "tab-strip"),
+        "the tabs wait for first run"
+    );
 
     click(cx, window, "first-run-continue");
     assert_eq!(setup.finished.load(Ordering::SeqCst), 1);
     assert!(shell.read_with(cx, |shell, _| shell.first_run().is_none()));
     assert!(!shown(cx, window, "first-run"));
-    assert!(shown(cx, window, "rail-home"));
+    assert!(shown(cx, window, "tab-home"));
 }
 
 #[ui::test]
@@ -327,7 +330,7 @@ fn the_model_downloads_with_progress_then_first_run_can_finish(cx: &mut TestAppC
     assert!(shown(cx, window, "model-installed"));
     click(cx, window, "first-run-continue");
     assert_eq!(setup.finished.load(Ordering::SeqCst), 1);
-    assert!(shown(cx, window, "rail-home"));
+    assert!(shown(cx, window, "tab-home"));
 }
 
 #[ui::test]
@@ -404,7 +407,7 @@ fn first_run_can_be_finished_by_keyboard(cx: &mut TestAppContext) {
     visual.update(|window, cx| {
         window.activate_window();
         window.draw(cx).clear(cx);
-        focus.update(cx, |s, cx| s.focus_rail(window, cx));
+        focus.update(cx, |s, cx| s.focus_start(window, cx));
         window.draw(cx).clear(cx);
     });
     // Copy the ID, then Continue: the two buttons once the model is installed.

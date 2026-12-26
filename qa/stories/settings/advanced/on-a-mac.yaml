@@ -44,7 +44,7 @@ stories:
   backend:
   - store: {every_changed_field: kept}
 - id: advanced.flow.developer-tabs
-  title: 'Developer tabs on: nothing changes until relaunch; after relaunch Preview and Data are on the rail and Connectors offers "Add a local server"; off and relaunch removes them'
+  title: 'Developer tabs on: nothing changes until relaunch; after relaunch Preview and Data can be opened and Connectors offers "Add a local server"; off and relaunch removes them'
   covers: {settings.advanced.developer-tabs: ['flow:developer-tabs']}
   layer: l2
   steps:

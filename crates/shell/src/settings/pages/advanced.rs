@@ -47,7 +47,7 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
             switch(
                 &inputs.model,
                 "Show developer tabs",
-                "Adds the Preview and Data tabs to the rail, and lets you add a local tool \
+                "Adds the Preview and Data tabs to the window, and lets you add a local tool \
                  server. Takes effect the next time Isonomic opens.",
                 DEVELOPER_TABS,
                 false,

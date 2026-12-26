@@ -157,7 +157,7 @@ impl Shell {
         self.finder.sessions.source = Some((agents, link));
     }
 
-    /// The rows of the sessions known now, of apps that are on the rail.
+    /// The rows of the sessions known now, of apps that are in the lineup.
     fn session_items(&self, sessions: &[Session], now: Millis) -> Vec<Item> {
         let Some((_, link)) = &self.finder.sessions.source else {
             return Vec::new();

@@ -39,6 +39,10 @@ use ui::{
     TestSupportExt as _, Window, WindowBounds, WindowOptions,
 };
 
+#[path = "support/going.rs"]
+mod going;
+use going::go;
+
 const FILES_APP: &str = "com.isonomic.folders-check";
 
 thread_local! {
@@ -191,7 +195,7 @@ fn opened(
     window: AnyWindowHandle,
     shell: &Entity<Shell>,
 ) -> Entity<Folders> {
-    click(cx, window, &format!("rail-{FILES_APP}"));
+    go(cx, window, shell, FILES_APP);
     let tab = shell
         .read_with(cx, |s, _| s.app(FILES_APP).cloned())
         .unwrap();
@@ -263,7 +267,7 @@ fn a_folder_the_engine_will_not_link_is_said(cx: &mut TestAppContext) {
 fn an_app_not_offered_the_files_kit_has_no_folders(cx: &mut TestAppContext) {
     let engine = engine();
     let (window, shell) = open(cx, engine.host.clone());
-    click(cx, window, "rail-com.isonomic.hello");
+    go(cx, window, &shell, "com.isonomic.hello");
     let tab = shell
         .read_with(cx, |s, _| s.app("com.isonomic.hello").cloned())
         .unwrap();
@@ -384,7 +388,7 @@ fn the_bar_opens_while_the_first_list_is_still_coming(cx: &mut TestAppContext) {
         .engine
         .slow(Interface::Permissions, Duration::from_millis(300));
     let (window, shell) = open(cx, engine.host.clone());
-    click(cx, window, &format!("rail-{FILES_APP}"));
+    go(cx, window, &shell, FILES_APP);
     let tab = shell
         .read_with(cx, |s, _| s.app(FILES_APP).cloned())
         .unwrap();
@@ -424,7 +428,7 @@ fn a_folder_linked_in_settings_shows_in_the_bar(cx: &mut TestAppContext) {
     linked.expect("linked");
     assert_eq!(folders.read_with(cx, |f, _| f.count()), Some(0));
 
-    click(cx, window, &format!("rail-{FILES_APP}"));
+    go(cx, window, &shell, FILES_APP);
     wait_until(cx, &folders, |f| !f.is_busy() && f.count() == Some(1));
 }
 

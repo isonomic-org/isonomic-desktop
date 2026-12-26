@@ -344,9 +344,9 @@ fn main() {
             })
             .expect("failed to open the window");
             automation::start(window, cx);
-            // Keyboard focus starts on the rail (or first run).
+            // Keyboard focus starts on the tab on screen (or first run).
             let _ = window.update(cx, |_, window, cx| {
-                shell.update(cx, |shell, cx| shell.focus_rail(window, cx))
+                shell.update(cx, |shell, cx| shell.focus_start(window, cx))
             });
             // "Show developer tabs" (Advanced) opens both with their samples
             // where their environment variables name nothing.

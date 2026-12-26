@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! About & updates: the versions, where updates stand (the same status the
-//! rail's update button shows) with Restart to update once one is ready,
+//! bar's update button shows) with Restart to update once one is ready,
 //! the legal pages, and help.
 //!
 //! Terms and the privacy policy ship with placeholder text, marked as

@@ -43,7 +43,7 @@ impl Shell {
     /// Open a link the person chose in the window. The focus leaves the
     /// field it was in, with what is typed there, and the app puts the
     /// cursor where it belongs once it is there. `false` if no app on the
-    /// rail opens it.
+    /// plus opens it.
     pub fn go_to_link(&mut self, link: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let opened = self.open_link(link, window, cx);
         if opened {

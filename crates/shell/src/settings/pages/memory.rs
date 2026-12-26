@@ -83,13 +83,13 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
 }
 
 /// Which apps may read and write shared memory: one row per app on the
-/// rail, waiting on memory grants in the engine.
+/// window, waiting on memory grants in the engine.
 fn per_app(inputs: &PageInputs) -> Vec<SettingItem> {
     if inputs.apps.is_empty() {
         let id = ids::section(PAGE, "Per app");
         return vec![tag(
             SettingItem::render(move |_, _, _| {
-                states::empty(id.clone(), "No apps", "No app is on the rail.", None)
+                states::empty(id.clone(), "No apps", "No app is installed.", None)
             }),
             "Per app",
         )];

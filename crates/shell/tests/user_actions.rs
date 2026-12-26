@@ -186,7 +186,11 @@ fn a_token_is_given_only_inside_the_persons_click(cx: &mut TestAppContext) {
         .unwrap();
     };
 
-    click(cx, "rail-com.isonomic.asker");
+    // The person opens the app from the plus.
+    click(cx, "new-tab-button");
+    cx.run_until_parked();
+    click(cx, "new-tab-com.isonomic.asker");
+    cx.run_until_parked();
     let tab = shell.read_with(cx, |s, _| s.app(ASKER).cloned()).unwrap();
     wait_until(cx, &tab, |tab| matches!(tab.state(), AppState::Open(_)));
     let asker = tab

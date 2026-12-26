@@ -3,7 +3,7 @@
 
 //! The Preview tab: a view document drawn live in its preview frame.
 //!
-//! The tab joins the rail the first time a document is shown and stays
+//! The tab joins the lineup the first time a document is shown and stays
 //! for the rest of the window's life; a later document replaces the one
 //! on screen, and nodes both share keep their state. The view reaches
 //! nothing outside its frame (see [`ui::preview`]).
@@ -14,7 +14,7 @@ use ui::{AppContext as _, Context, Entity, SharedString, Window};
 
 use crate::{Listed, Shell};
 
-/// The Preview tab's id in the rail.
+/// The Preview tab's id in the lineup.
 pub const PREVIEW_TAB: &str = "preview";
 
 /// A small sample document, shown when the window is asked for a preview

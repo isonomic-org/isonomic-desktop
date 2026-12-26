@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Isonomic Chat mounted in the real shell, headless, against the SDK
-//! testkit: it is on the rail and opens into its own view.
+//! testkit: the plus offers it and it opens into its own view.
 
 extern crate ui as gpui;
 
@@ -69,7 +69,9 @@ fn chat_mounts_and_opens(cx: &mut TestAppContext) {
 
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
-        window.click("rail-com.isonomic.chat", cx);
+        window.click("new-tab-button", cx);
+        window.render_frame(cx);
+        window.click("new-tab-com.isonomic.chat", cx);
     })
     .unwrap();
     let tab = shell.read_with(cx, |s, _| s.app(&id).cloned()).unwrap();
@@ -112,7 +114,9 @@ fn a_draft_and_enter_start_a_chat(cx: &mut TestAppContext) {
     });
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
-        window.click("rail-com.isonomic.chat", cx);
+        window.click("new-tab-button", cx);
+        window.render_frame(cx);
+        window.click("new-tab-com.isonomic.chat", cx);
     })
     .unwrap();
     let tab = shell
@@ -170,7 +174,9 @@ fn chat_asks_the_window_to_install_a_missing_model(cx: &mut TestAppContext) {
     });
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
-        window.click("rail-com.isonomic.chat", cx);
+        window.click("new-tab-button", cx);
+        window.render_frame(cx);
+        window.click("new-tab-com.isonomic.chat", cx);
     })
     .unwrap();
     let tab = shell
