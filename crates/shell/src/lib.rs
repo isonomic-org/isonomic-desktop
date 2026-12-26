@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The window's shell: a rail of apps down the left, a strip of the open
-//! tabs ([`tabs`]) and a host that shows the selected one.
-//!
-//! Each tab is an entity that is built once and stays alive. The shell knows
+//! tabs ([`tabs`]) and a host that shows the selected one. An app can have
+//! several tabs, each with a view of its own. The shell knows
 //! nothing about the engine beyond the live status watch and the log source
 //! it hands to the Home tab; it never touches a process, a socket or a path.
 //! First-party apps are mounted as further tabs through [`apps`].
@@ -60,7 +59,7 @@ pub mod workspace;
 
 use std::sync::Arc;
 
-use isonomic_app::Registration;
+use isonomic_app::{Attention, Registration};
 use isonomic_client::Live;
 use tokio::sync::watch;
 use ui::{
@@ -73,9 +72,10 @@ use home::HomeTab;
 use install::{InstallOutcome, ModelInstall, ModelSource};
 use logs::LogSource;
 use problems::ProblemReports;
+use tabs::OpenTab;
 
-/// One entry in the rail and the view it opens.
-struct Tab {
+/// One entry in the rail: what can be opened, and the view of its first tab.
+struct Listed {
     /// Stable identifier, used for the rail item's element id: `home`, or
     /// an app's id.
     id: SharedString,
@@ -85,13 +85,15 @@ struct Tab {
     /// The rail button's focus, so keyboard focus can be followed.
     focus: FocusHandle,
     view: AnyView,
-    /// Set for an app's tab.
+    /// Set for an app. It stays while the window does: the app's first tab
+    /// shows it, and it can be built with no tab open (`load_at_start`).
     app: Option<Entity<AppTab>>,
 }
 
-impl Tab {
-    /// An app's tab, or the place of one: what a deep link can name.
-    fn opens_links(&self) -> bool {
+impl Listed {
+    /// An app, or the place of one: what a deep link can name, and what can
+    /// have several tabs.
+    fn is_app(&self) -> bool {
         self.app.is_some() || self.view.clone().downcast::<apps::Placeholder>().is_ok()
     }
 }
@@ -101,15 +103,16 @@ type TabListener = Box<dyn Fn(&str)>;
 
 pub struct Shell {
     home: Entity<HomeTab>,
-    tabs: Vec<Tab>,
+    /// What the rail lists. Home is the first.
+    listed: Vec<Listed>,
+    /// The open tabs, left to right. Home is the first.
+    open: Vec<OpenTab>,
+    /// The tab on screen, by its place in `open`.
     selected: usize,
-    /// The open tabs, by index into `tabs`, left to right. Home is the
-    /// first; the selected tab is always one of them.
-    open: Vec<usize>,
     /// Keeps the open tabs between runs, where the window has one.
     tab_store: Option<Arc<dyn tabs::TabStore>>,
     strip_scroll: ScrollHandle,
-    /// Told the id of the tab on screen whenever it changes.
+    /// Told the id of the app on screen whenever it changes.
     on_tab: Option<TabListener>,
     /// The rail scrolls when it holds more apps than the window is tall.
     rail_scroll: ScrollHandle,
@@ -122,8 +125,8 @@ pub struct Shell {
     /// How many apps stay loaded; `None` until the profile is known, and
     /// on machines with no cap.
     cap: Option<usize>,
-    /// App tabs by index, least recently opened first.
-    recent: Vec<usize>,
+    /// The ids of the tabs, least recently shown first.
+    recent: Vec<SharedString>,
     /// Problem reports, once the window has handed them over.
     reports: Option<Entity<ProblemReports>>,
     /// Look at the kept reports at the next draw.
@@ -158,7 +161,13 @@ impl Shell {
         let home = cx.new(|cx| HomeTab::new(live, logs, cx).with_search_in(shell));
         Self {
             home: home.clone(),
-            tabs: vec![Tab {
+            open: vec![OpenTab {
+                id: "home".into(),
+                of: 0,
+                view: home.clone().into(),
+                app: None,
+            }],
+            listed: vec![Listed {
                 id: "home".into(),
                 title: "Home".into(),
                 icon: "home".into(),
@@ -167,7 +176,6 @@ impl Shell {
                 app: None,
             }],
             selected: 0,
-            open: vec![0],
             tab_store: None,
             strip_scroll: ScrollHandle::new(),
             on_tab: None,
@@ -220,25 +228,55 @@ impl Shell {
         let Some(cap) = self.cap else {
             return;
         };
+        let mut loaded = self.app_views();
+        loaded.retain(|(_, app)| app.read(cx).is_loaded());
         // An app built behind the others, its tab never opened, goes first.
-        let unopened = (0..self.tabs.len()).filter(|index| !self.recent.contains(index));
-        let loaded: Vec<usize> = unopened
-            .chain(self.recent.iter().copied())
-            .filter(|&index| self.loaded(index, cx))
-            .collect();
+        loaded.sort_by_key(|(id, _)| self.recent.iter().position(|recent| recent == id));
         let excess = loaded.len().saturating_sub(cap);
-        for &index in loaded.iter().filter(|&&i| i != self.selected).take(excess) {
-            if let Some(app) = &self.tabs[index].app {
-                app.update(cx, |app, cx| app.unload(cx));
-            }
+        let shown = &self.open[self.selected].id;
+        let behind = loaded.iter().filter(|(id, _)| id != shown);
+        for (_, app) in behind.take(excess) {
+            app.update(cx, |app, cx| app.unload(cx));
         }
     }
 
-    fn loaded(&self, index: usize, cx: &Context<Self>) -> bool {
-        self.tabs[index]
-            .app
-            .as_ref()
-            .is_some_and(|app| app.read(cx).is_loaded())
+    /// What the app the rail lists at `of` asks for, in any of its tabs:
+    /// the highest count, or else a dot.
+    pub(crate) fn attention(&self, of: usize, cx: &Context<Self>) -> Attention {
+        let more = self.more_views().filter(|(tab, _)| tab.of == of);
+        let views = self.listed[of].app.iter().chain(more.map(|(_, app)| app));
+        let asked = views.map(|app| match app.read(cx).attention() {
+            Attention::Count(0) => Attention::None,
+            asked => asked,
+        });
+        asked.fold(Attention::None, |all, asked| match (all, asked) {
+            (Attention::Count(a), Attention::Count(b)) => Attention::Count(a.max(b)),
+            (Attention::Count(n), _) | (_, Attention::Count(n)) => Attention::Count(n),
+            (Attention::Dot, _) | (_, Attention::Dot) => Attention::Dot,
+            _ => Attention::None,
+        })
+    }
+
+    /// Every view of an app the window holds, by the id of the tab that
+    /// shows it: the first of each app, open or not, then the others.
+    fn app_views(&self) -> Vec<(SharedString, Entity<AppTab>)> {
+        let first = self
+            .listed
+            .iter()
+            .filter_map(|e| Some((e.id.clone(), e.app.clone()?)));
+        let more = self
+            .more_views()
+            .map(|(tab, app)| (tab.id.clone(), app.clone()));
+        first.chain(more).collect()
+    }
+
+    /// The open tabs with a view of an app other than its first.
+    fn more_views(&self) -> impl Iterator<Item = (&OpenTab, &Entity<AppTab>)> {
+        self.open.iter().filter_map(|tab| {
+            let app = tab.app.as_ref()?;
+            let first = self.listed[tab.of].app.as_ref();
+            (first != Some(app)).then_some((tab, app))
+        })
     }
 
     /// Show the first-run flow until it finishes. `created`: the Capsule
@@ -309,10 +347,10 @@ impl Shell {
                     }
                     if let isonomic_app::WindowRequest::InstallModel { model } = request {
                         let name = shell
-                            .tabs
+                            .listed
                             .iter()
-                            .find(|tab| tab.id == app)
-                            .map(|tab| tab.title.to_string())
+                            .find(|entry| entry.id == app)
+                            .map(|entry| entry.title.to_string())
                             .unwrap_or(app);
                         // The app reads the outcome from the engine, not from here.
                         drop(shell.install_model(model, name, Arc::clone(&source), cx));
@@ -348,27 +386,38 @@ impl Shell {
         match &self.first_run {
             // First run stands in for the tabs, so focus starts there.
             Some(first_run) => first_run.read(cx).focus_handle().clone().focus(window, cx),
-            None => self.tabs[self.selected].focus.focus(window, cx),
+            None => self.focus_shown(window, cx),
         }
     }
 
-    /// Be told the id of the tab on screen when it changes, as problem
+    /// Put the keyboard on the rail button of what is on screen.
+    pub(crate) fn focus_shown(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let of = self.open[self.selected].of;
+        self.listed[of].focus.focus(window, cx);
+    }
+
+    /// Be told the id of the app on screen when it changes, as problem
     /// reports record it.
     pub fn on_tab_change(&mut self, tell: impl Fn(&str) + 'static) {
         self.on_tab = Some(Box::new(tell));
     }
 
-    /// The rail button of the tab with `id`, for following keyboard focus.
+    /// The rail button of `id`, for following keyboard focus.
     pub fn rail_focus(&self, id: &str) -> Option<&FocusHandle> {
-        Some(&self.tabs.iter().find(|tab| tab.id == id)?.focus)
+        Some(&self.listed.iter().find(|entry| entry.id == id)?.focus)
     }
 
     /// Identifier of the tab on screen.
     pub fn selected_tab(&self) -> &str {
-        &self.tabs[self.selected].id
+        &self.open[self.selected].id
     }
 
-    /// Add an app crate's tab to the rail. The app is built when the tab is
+    /// Identifier of what the tab on screen is of: an app's id, or `home`.
+    pub fn selected_app(&self) -> &str {
+        &self.listed[self.open[self.selected].of].id
+    }
+
+    /// Add an app crate to the rail. The app is built when a tab of it is
     /// first opened.
     pub fn mount(&mut self, registration: Registration, host: AppHost, cx: &mut Context<Self>) {
         let manifest = registration.manifest();
@@ -376,21 +425,11 @@ impl Shell {
         let icon = manifest.icon.clone();
         self.list_in_settings(manifest, cx);
         let app = apps::tab(registration, host, cx);
-        // The rail redraws when the app asks for attention.
-        cx.observe(&app, |shell, app, cx| {
-            shell.attention_changed(&app, cx);
-            cx.notify();
-        })
-        .detach();
-        // A contained failure wrote a report: ask about it straight away.
-        cx.subscribe(&app, |shell, _, _: &apps::Stopped, cx| {
-            shell.reports_due(cx)
-        })
-        .detach();
+        self.watch_app(&app, cx);
         if let Some(reports) = &self.reports {
             reports.update(cx, |r, _| r.name_app(&id, &title));
         }
-        self.tabs.push(Tab {
+        self.listed.push(Listed {
             id: id.into(),
             title: title.into(),
             icon: icon.into(),
@@ -401,61 +440,74 @@ impl Shell {
         cx.notify();
     }
 
-    /// Open a deep link: select the app it names, building it if needed,
-    /// and hand it the link. A link to an app that only has its place here
-    /// opens the placeholder, which says so. `false` if nothing on the rail
-    /// has that name.
+    fn watch_app(&self, app: &Entity<AppTab>, cx: &mut Context<Self>) {
+        // The rail redraws when the app asks for attention.
+        cx.observe(app, |shell, app, cx| {
+            shell.attention_changed(&app, cx);
+            cx.notify();
+        })
+        .detach();
+        // A contained failure wrote a report: ask about it straight away.
+        cx.subscribe(app, |shell, _, _: &apps::Stopped, cx| shell.reports_due(cx))
+            .detach();
+    }
+
+    /// Open a deep link: show a tab of the app it names, opening one if
+    /// there is none, and hand it the link. A link to an app that only has
+    /// its place here opens the placeholder, which says so. `false` if
+    /// nothing on the rail has that name.
     pub fn open_link(&mut self, url: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(target) = apps::link_target(url) else {
             return false;
         };
-        let found = self
-            .tabs
-            .iter()
-            .position(|tab| tab.opens_links() && apps::link_segment(&tab.id) == target);
-        let Some(index) = found else {
+        let named = |entry: &Listed| entry.is_app() && apps::link_segment(&entry.id) == target;
+        let Some(of) = self.listed.iter().position(named) else {
             return false;
         };
         self.finder.place_changes();
-        if let Some(app) = self.tabs[index].app.clone() {
+        let at = self.tab_of(of, cx);
+        if let Some(app) = self.open[at].app.clone() {
             app.update(cx, |app, cx| app.open_link(url, cx));
         }
-        if index == self.selected {
-            // Already the tab in front; make sure it is built.
-            if let Some(app) = &self.tabs[index].app {
+        self.show_built(at, window, cx);
+        true
+    }
+
+    /// Show a tab of the app with `id` and build it if needed, as a click
+    /// on the rail would. `false` if no such app is mounted.
+    pub fn open_app(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let mounted = |entry: &Listed| entry.app.is_some() && entry.id == id;
+        let Some(of) = self.listed.iter().position(mounted) else {
+            return false;
+        };
+        let at = self.tab_of(of, cx);
+        self.show_built(at, window, cx);
+        true
+    }
+
+    /// The app with `id`, if it is mounted: as the tab of it that was shown
+    /// last has it, or its first when none is open.
+    pub fn app(&self, id: &str) -> Option<&Entity<AppTab>> {
+        let of = self.listed.iter().position(|entry| entry.id == id)?;
+        match self.last_shown(of) {
+            Some(at) => self.open[at].app.as_ref(),
+            None => self.listed[of].app.as_ref(),
+        }
+    }
+
+    /// Select the tab at `at`, and see that its app is built also when it
+    /// was on screen already.
+    fn show_built(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if at == self.selected {
+            if let Some(app) = &self.open[at].app {
                 app.update(cx, |app, cx| app.activate(window, cx));
             }
         }
         // Also when it is: Settings may be standing in for it.
-        self.select(index, window, cx);
-        true
+        self.select(at, window, cx);
     }
 
-    /// Select the tab of the app with `id` and build it if needed, as a
-    /// click on the rail would. `false` if no such app is mounted.
-    pub fn open_app(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(index) = self
-            .tabs
-            .iter()
-            .position(|tab| tab.app.is_some() && tab.id == id)
-        else {
-            return false;
-        };
-        if index == self.selected {
-            if let Some(app) = &self.tabs[index].app {
-                app.update(cx, |app, cx| app.activate(window, cx));
-            }
-        }
-        self.select(index, window, cx);
-        true
-    }
-
-    /// The tab of the app with `id`, if it is mounted.
-    pub fn app(&self, id: &str) -> Option<&Entity<AppTab>> {
-        self.tabs.iter().find(|tab| tab.id == id)?.app.as_ref()
-    }
-
-    fn select(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+    fn select(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
         // Choosing a tab puts Settings away.
         if self.settings.shown {
             self.note_opened(finder::on_screen(self, cx), cx);
@@ -463,33 +515,39 @@ impl Shell {
             self.settings_hidden(cx);
             cx.notify();
         }
-        self.bring(index, window, cx);
+        self.bring(at, window, cx);
         // Also when it was the one behind Settings.
-        if let Some(tab) = self.tabs.get(index) {
-            self.note_opened(finder::app_key(&tab.id), cx);
-        }
+        self.note_opened(finder::app_key(self.selected_app()), cx);
     }
 
-    /// Make the tab at `index` the selected one, opening it if it is not.
-    fn bring(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        if index >= self.tabs.len() {
+    /// Make the tab at `at` the selected one.
+    fn bring(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if at >= self.open.len() {
             return;
         }
-        self.note_open(index);
-        self.reveal(index);
-        if index == self.selected {
+        self.strip_scroll.scroll_to_item(at);
+        if at == self.selected {
             return;
         }
-        let ids = [&self.tabs[self.selected].id, &self.tabs[index].id];
-        self.finder.tab_changes(ids[0], ids[1]);
-        self.selected = index;
+        let from = self.selected_app().to_owned();
+        self.selected = at;
+        self.shown_changed(&from, window, cx);
+    }
+
+    /// Another tab is on screen, after one of the app `from`: say so, and
+    /// build its app.
+    fn shown_changed(&mut self, from: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let app = self.selected_app().to_owned();
+        self.finder.tab_changes(from, &app);
         if let Some(tell) = &self.on_tab {
-            tell(&self.tabs[index].id);
+            tell(&app);
         }
-        if let Some(app) = &self.tabs[index].app {
+        let shown = &self.open[self.selected];
+        let (id, app) = (shown.id.clone(), shown.app.clone());
+        self.recent.retain(|recent| *recent != id);
+        self.recent.push(id);
+        if let Some(app) = app {
             app.update(cx, |app, cx| app.activate(window, cx));
-            self.recent.retain(|&i| i != index);
-            self.recent.push(index);
             self.enforce_cap(cx);
         }
         cx.notify();

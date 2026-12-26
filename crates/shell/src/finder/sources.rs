@@ -121,13 +121,13 @@ pub(super) fn all(shell: &Shell, cx: &App) -> Vec<Item> {
 pub(crate) fn on_screen(shell: &Shell, cx: &App) -> ItemKey {
     match shell.settings() {
         Some(settings) => page_key(&settings.read(cx).page_key(cx)),
-        None => app_key(shell.selected_tab()),
+        None => app_key(shell.selected_app()),
     }
 }
 
 /// The rail, so an app that only has its place here is in it too.
 fn apps(shell: &Shell) -> Vec<Item> {
-    let listed = shell.tabs.iter().enumerate().map(|(at, tab)| Item {
+    let listed = shell.listed.iter().enumerate().map(|(at, tab)| Item {
         candidate: Candidate {
             key: app_key(&tab.id),
             ..item(APP, "", tab.title.as_ref(), &[])
@@ -135,7 +135,7 @@ fn apps(shell: &Shell) -> Vec<Item> {
         kind: Kind::App,
         icon: tab.icon.clone(),
         // Home is always open.
-        note: if at > 0 && shell.open.contains(&at) {
+        note: if at > 0 && shell.last_shown(at).is_some() {
             "Open".into()
         } else {
             "App".into()

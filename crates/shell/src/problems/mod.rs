@@ -314,7 +314,7 @@ impl Shell {
     pub fn watch_reports(&mut self, kept: Arc<Kept>, cx: &mut Context<Self>) {
         let reports = cx.new(|cx| ProblemReports::new(kept, cx));
         reports.update(cx, |r, _| {
-            for tab in self.tabs.iter().filter(|tab| tab.app.is_some()) {
+            for tab in self.listed.iter().filter(|tab| tab.app.is_some()) {
                 r.name_app(&tab.id, &tab.title);
             }
         });

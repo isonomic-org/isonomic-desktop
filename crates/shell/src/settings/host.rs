@@ -263,7 +263,7 @@ impl Shell {
     /// Tell Settings that a tab took its place. An app's folders can be
     /// linked and unlinked there, so each app's bar reads them again.
     pub(crate) fn settings_hidden(&mut self, cx: &mut Context<Self>) {
-        for app in self.tabs.iter().filter_map(|tab| tab.app.as_ref()) {
+        for (_, app) in self.app_views() {
             if let Some(folders) = app.read(cx).folders().cloned() {
                 folders.update(cx, |folders, cx| folders.refresh(cx));
             }
@@ -306,7 +306,7 @@ impl Shell {
     pub(crate) fn shown(&self) -> AnyElement {
         match self.settings() {
             Some(settings) => settings.clone().into_any_element(),
-            None => self.tabs[self.selected].view.clone().into_any_element(),
+            None => self.open[self.selected].view.clone().into_any_element(),
         }
     }
 }

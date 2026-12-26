@@ -163,7 +163,10 @@ impl Shell {
             return Vec::new();
         };
         let row = |session: &Session| {
-            let tab = self.tabs.iter().find(|tab| tab.id == session.app.as_str());
+            let tab = self
+                .listed
+                .iter()
+                .find(|tab| tab.id == session.app.as_str());
             let tab = tab.filter(|tab| tab.app.is_some())?;
             Some(Item {
                 candidate: Candidate {
@@ -192,7 +195,7 @@ impl Shell {
         else {
             return;
         };
-        let on_screen = self.selected_tab().to_owned();
+        let on_screen = self.selected_app().to_owned();
         self.finder.sessions.drop_app(&on_screen);
         let ask = self.finder.sessions.ask();
         let known = self.session_items(&self.finder.sessions.kept, super::memory::now());

@@ -144,16 +144,15 @@ impl Shell {
         self.tell(notice, cx);
     }
 
-    /// The app in `tab` may ask for attention it did not ask for before:
-    /// said only when it asks for more.
+    /// The app in `tab` may ask for attention it did not ask for before,
+    /// in all its tabs together: said only when it asks for more.
     pub(crate) fn attention_changed(&mut self, tab: &Entity<AppTab>, cx: &mut Context<Self>) {
-        let app = tab.read(cx);
-        let now = match app.attention() {
-            Attention::Count(0) => Attention::None,
-            now => now,
-        };
-        let manifest = app.registration().manifest();
+        let manifest = tab.read(cx).registration().manifest();
         let (id, name) = (manifest.id.clone(), manifest.name.clone());
+        let Some(of) = self.listed.iter().position(|entry| entry.id == id.as_str()) else {
+            return;
+        };
+        let now = self.attention(of, cx);
         let before = self.notices.asked.insert(id.clone(), now);
         let before = before.unwrap_or_default();
         if before == now {
