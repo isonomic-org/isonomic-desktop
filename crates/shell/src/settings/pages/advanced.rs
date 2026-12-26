@@ -97,7 +97,6 @@ fn local_server(inputs: &PageInputs) -> SettingItem {
         Button::new(ids::control(PAGE, "local-tool-server"))
             .label("Open Custom connectors")
             .small()
-            .outline()
             .on_click(move |_, _, cx| {
                 let _ = view.update(cx, |view, cx| view.open_custom_connectors(cx));
             })
@@ -133,7 +132,6 @@ fn reset(inputs: &PageInputs) -> SettingItem {
         Button::new(ids::control(PAGE, "reset"))
             .label("Reset all settings")
             .small()
-            .outline()
             .on_click(move |_, window, cx| {
                 let view = view.clone();
                 confirm::open(

@@ -142,7 +142,6 @@ fn folders(app: &InstalledApp, held: &Permissions, inputs: &PageInputs) -> Vec<S
         Button::new(part_id(&id, "link-folder"))
             .label("Link a folder")
             .small()
-            .outline()
             .loading(picking)
             .disabled(picking || !usable)
             .on_click(move |_, _, cx| {
@@ -173,7 +172,6 @@ fn folders(app: &InstalledApp, held: &Permissions, inputs: &PageInputs) -> Vec<S
             let unlink = Button::new(unlink_id)
                 .label("Unlink")
                 .small()
-                .outline()
                 .loading(waiting)
                 .disabled(waiting || !usable)
                 .on_click(move |_, _, cx| {
@@ -285,7 +283,6 @@ fn approvals(app: &InstalledApp, held: &Permissions, inputs: &PageInputs) -> Set
                         Button::new(revoke_id)
                             .label("Revoke")
                             .small()
-                            .outline()
                             .loading(waiting)
                             .disabled(waiting || !usable)
                             .on_click(move |_, _, cx| {
