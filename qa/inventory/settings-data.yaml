@@ -126,5 +126,7 @@ screens:
       - {id: now, kind: pressable, status: built, states: [not-available]}
       - {id: snapshots, kind: list, status: built, states: [not-available]}
       - {id: restore, kind: pressable, status: built, states: [not-available]}
+      - {id: conflict, kind: pressable, states: [shown], note: "drawn only by an engine that backs up; a newer snapshot in the folder: Keep it (conflict.keep) or Back up on top of it"}
+      - {id: restore-from, kind: list, states: [picking, fetching, fetched, failed], note: "drawn only by an engine that backs up; one button per snapshot (restore-from.N), .cancel, .restart"}
       - {id: restore-dialog, kind: dialog, states: [everything, one-app, one-document, last-step-names-what-is-replaced]}
     later: [move-to-another-computer, vault]
