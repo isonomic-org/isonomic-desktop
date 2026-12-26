@@ -14,6 +14,7 @@ use ui::onboarding::steps::at as later;
 use ui::onboarding::terms::{self as design, at, signs};
 use ui::onboarding::OnboardingText as _;
 use ui::onboarding::{self as page};
+use ui::prelude::FluentBuilder as _;
 use ui::{
     div, motion, px, Context, FontWeight, HighlightStyle, InteractiveElement as _, IntoElement,
     ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, StyledText,
@@ -180,6 +181,7 @@ impl Onboarding {
             .h(px(buttons::BUTTON))
             .px(px(buttons::BUTTON_PAD))
             .disabled(!forward && self.checking_code())
+            .when(forward && live, |button| button.track_focus(&self.start))
             .on_click(cx.listener(move |view, _, _, cx| press(view, cx)));
         // A press here is a press, not the start of moving the window.
         held(if forward {

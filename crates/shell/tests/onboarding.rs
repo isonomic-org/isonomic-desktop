@@ -188,3 +188,23 @@ fn a_smaller_window_shows_the_buttons_of_each_step(cx: &mut TestAppContext) {
         assert!(within(cx, id), "{id}");
     }
 }
+
+/// Without a pointer, the first screen's button has the focus: keys reach
+/// nothing until something has it. The story first-use.keyboard-only goes on.
+#[ui::test]
+fn the_keyboard_starts_on_the_welcome_screens_button(cx: &mut TestAppContext) {
+    let (window, view) = open(cx);
+    view.update(cx, |view, cx| view.skip(cx));
+    let focused = |cx: &mut TestAppContext| {
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            window.render_frame(cx);
+            window
+                .try_find("onboarding-new-account")
+                .and_then(|e| e.focus_state())
+        })
+        .unwrap()
+    };
+    cx.run_until_parked();
+    assert_eq!(focused(cx), Some(true));
+}
