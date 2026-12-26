@@ -21,6 +21,7 @@ use ui::{
 
 use super::steps;
 use super::Onboarding;
+use crate::settings::account_port::EmailSignedIn;
 
 pub(super) fn card() -> Div {
     let (pad_x, pad_y) = fourth::CARD_PAD;
@@ -153,6 +154,14 @@ impl Onboarding {
     pub(super) fn created_says(&self) -> &'static steps::Created {
         match (&self.signed_in, self.restored) {
             (Some(_), true) => &steps::SIGNED_IN_RESTORED,
+            // A new account by email is said, so a mistyped address is
+            // noticed: Settings' sign-in tells the cases apart the same way.
+            (Some(account), false)
+                if account.email.is_some()
+                    && EmailSignedIn::among(account.computers) == EmailSignedIn::NewAccount =>
+            {
+                &steps::SIGNED_IN_NEW
+            }
             (Some(_), false) => &steps::SIGNED_IN,
             (None, true) => &steps::RESTORED,
             (None, false) if self.accounts.available() => &steps::LOCAL,

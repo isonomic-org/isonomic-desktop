@@ -213,6 +213,13 @@ pub const SIGNED_IN: Created = Created {
     caption: "ACCOUNT ADDRESS",
     note: "You can see your account, and sign out, in Settings under Account.",
 };
+/// Signed in, and the account is new: nobody had it before, so a mistyped
+/// address is noticed by someone who meant to join their account.
+pub const SIGNED_IN_NEW: Created = Created {
+    heading: "You made a new account.",
+    lead: "No account had this address yet, so a new one was made. If you meant to join your account, check the address: you can sign out in Settings and sign in again.",
+    ..SIGNED_IN
+};
 /// Signed in after bringing an ID back from its kit.
 pub const SIGNED_IN_RESTORED: Created = Created {
     note: concat!(

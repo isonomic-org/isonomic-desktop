@@ -176,6 +176,28 @@ stories:
   - call: {name: account.email_begin, with: {email: person@example.com}, times: 1}
   - call: {name: account.email_verify, with: {email: person@example.com, code: '123456'}, times: 1}
   - call: {name: setup.create_id, times: 0}
+- id: sign-in.email.new-account
+  title: An email no account had says a new account was made, so a typo is noticed
+  covers: {onboarding-created: [new-account]}
+  steps:
+  - open: first-use/sign-in
+  - act: {click: onboarding-email}
+  - type: person@example.com
+  - key: enter
+  - type: '123456'
+  - play_out: null
+  - expect: {present: [onboarding-created, {text: You made a new account.}, {text: check the address}], no_cut_text: onboarding-created}
+- id: sign-in.email.joined
+  title: Joining an account by email is not taken for a new one
+  covers: {onboarding-created: [joined]}
+  steps:
+  - open: first-use/sign-in
+  - act: {click: onboarding-email}
+  - type: joined@example.com
+  - key: enter
+  - type: '123456'
+  - play_out: null
+  - expect: {present: [onboarding-created, {text: You’re signed in.}], absent: {text: You made a new account.}}
 - id: sign-in.email.words
   title: The email's two steps read well, with nothing cut or laid over
   covers: {onboarding-email-address: [empty], onboarding-email-code: [sent]}
