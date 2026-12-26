@@ -42,6 +42,10 @@ pub fn part(id: &str, name: &str) -> SharedString {
     format!("{id}.{name}").into()
 }
 
+/// The id of every row that can't be used yet, which the window leaves
+/// out.
+pub const PLACEHOLDER: &str = "settings.placeholder";
+
 /// The banner on the page `key` that says the engine is not running.
 pub fn offline(key: &str) -> SharedString {
     control(key, "offline")

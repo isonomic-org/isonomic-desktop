@@ -52,7 +52,12 @@ fn open(
             ..Default::default()
         };
         ui::open_window(options, cx, |_, cx| {
-            cx.new(|cx| Settings::new(store, engine, cx))
+            cx.new(|cx| {
+                // These tests check the rows that wait too.
+                let mut view = Settings::new(store, engine, cx);
+                view.show_left_out(cx);
+                view
+            })
         })
         .expect("open test window")
     });
@@ -172,7 +177,12 @@ fn reset_all_settings_keeps_the_dictionary(cx: &mut TestAppContext) {
     // Reset before the kept settings are read keeps the list too.
     let view = cx.update(|cx| {
         let (_, view) = ui::open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|cx| Settings::new(store.clone(), None, cx))
+            cx.new(|cx| {
+                // These tests check the rows that wait too.
+                let mut view = Settings::new(store.clone(), None, cx);
+                view.show_left_out(cx);
+                view
+            })
         })
         .expect("open test window");
         view.update(cx, |view, cx| view.reset_all(cx));
@@ -199,7 +209,12 @@ fn nothing_changes_the_list_before_it_is_read(cx: &mut TestAppContext) {
     let (refused, added) = cx.update(|cx| {
         ui::init(cx);
         let (_, view) = ui::open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|cx| Settings::new(store.clone(), None, cx))
+            cx.new(|cx| {
+                // These tests check the rows that wait too.
+                let mut view = Settings::new(store.clone(), None, cx);
+                view.show_left_out(cx);
+                view
+            })
         })
         .expect("open test window");
         view.update(cx, |view, cx| {
