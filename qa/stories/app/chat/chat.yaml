@@ -221,7 +221,7 @@ stories:
   - act: {click: sidebar-toggle}
   - wait: {until: present, target: {role: TreeItem, name: New chat}}
 - id: chat.settings
-  title: The gear beside the chats opens Chat's own settings
+  title: Settings in Chat's sidebar opens Chat's own settings
   covers: {chat_rail: [settings]}
   steps:
   - open: home
@@ -333,4 +333,5 @@ stories:
   - expect:
       no_overlap: app-com.isonomic.chat
       inside_the_window: app-com.isonomic.chat
+      whole_in_window: composer
       no_cut_text: app-com.isonomic.chat
