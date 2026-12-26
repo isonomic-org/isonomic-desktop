@@ -315,11 +315,23 @@ fn signing_out_keeps_or_deletes_as_chosen() {
 }
 
 #[test]
-fn an_only_computer_that_cannot_sign_out_says_so_and_stays_signed_in() {
+fn an_only_computer_signs_out_and_an_engine_that_refuses_says_so() {
     let rig = Rig::new();
-    rig.wait(rig.accounts.email_begin(PERSON.into())).unwrap();
-    rig.wait(rig.accounts.email_verify(PERSON.into(), RIGHT.into()))
-        .unwrap();
+    // Each time with another address: a new code waits half a minute.
+    let sign_in = |rig: &Rig, address: &str| {
+        rig.wait(rig.accounts.email_begin(address.into())).unwrap();
+        rig.wait(rig.accounts.email_verify(address.into(), RIGHT.into()))
+            .unwrap();
+    };
+    // An account's only computer signs out without a recovery kit.
+    sign_in(&rig, PERSON);
+    assert_eq!(rig.wait(rig.accounts.sign_out(false)), Ok(()));
+    assert_eq!(rig.wait(rig.accounts.get()), Ok(None));
+    assert_eq!(rig.service().sign_outs(), [true]);
+    // An engine that still refuses it is said plainly.
+    sign_in(&rig, "another@example.com");
+    let refused = WireError::new(ErrorCode::AccountRefused, "A recovery kit is needed.");
+    rig.engine.fail_next("account.sign_out", refused);
     let said = rig.wait(rig.accounts.sign_out(false));
     assert_eq!(said, Err(ONLY_COMPUTER.to_owned()));
     // What an engine says of deleting the data is shown as written.
@@ -328,7 +340,7 @@ fn an_only_computer_that_cannot_sign_out_says_so_and_stays_signed_in() {
     rig.engine.fail_next("account.sign_out", refused);
     assert_eq!(rig.wait(rig.accounts.sign_out(true)), Err(why.to_owned()));
     assert!(rig.wait(rig.accounts.get()).unwrap().is_some());
-    assert!(rig.service().sign_outs().is_empty());
+    assert_eq!(rig.service().sign_outs(), [true]);
     // Refused for another reason: the engine's words.
     let rig = Rig::new();
     let why = "This computer is not signed in.";
