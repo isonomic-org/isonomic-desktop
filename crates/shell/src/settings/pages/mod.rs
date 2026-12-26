@@ -46,6 +46,7 @@ use ui::component::setting::{SettingGroup, SettingItem, SettingPage, SettingsSel
 use ui::{Entity, WeakEntity};
 
 use super::app_pages::InstalledApp;
+use super::backup_ops::BackupData;
 use super::compute_ops::ComputeState;
 use super::data::{ConnectorsData, ModelsData};
 use super::data_account::AccountData;
@@ -110,6 +111,8 @@ pub struct PageInputs {
     pub dictionary: DictionaryState,
     /// What Capsule & storage shows from the system.
     pub storage: StorageData,
+    /// What Backups shows from the engine.
+    pub backups: BackupData,
     /// The engine can delete all data on this computer.
     pub can_delete_all: bool,
     /// What is picked on Compute.

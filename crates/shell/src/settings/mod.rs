@@ -19,6 +19,9 @@ pub mod account_port;
 pub mod account_sign_in;
 pub mod actions;
 pub mod app_pages;
+pub mod backup_engine;
+pub mod backup_ops;
+pub mod backup_port;
 pub mod compute_ops;
 pub mod connectors_ops;
 pub mod data;
@@ -60,6 +63,7 @@ use ui::{
 use crate::menubar::LoginToggle;
 use account_port::AccountPort;
 use app_pages::AppPages;
+use backup_ops::BackupData;
 use data::{ConnectorsData, ModelsData};
 use data_account::AccountData;
 use data_privacy::{PrivacyData, Shortcut};
@@ -141,6 +145,7 @@ pub struct Settings {
     dictionary: DictionaryState,
     /// What Capsule & storage shows from the system.
     storage: StorageData,
+    backups: BackupData,
     /// What is picked on Compute, and whether its view was chosen.
     compute: compute_ops::ComputeState,
     /// Following the engine's reachability.
@@ -268,6 +273,7 @@ impl Settings {
             wallet_ask: 0,
             dictionary: DictionaryState::default(),
             storage: StorageData::default(),
+            backups: BackupData::default(),
             compute: compute_ops::ComputeState::default(),
             _live: live,
         }
@@ -327,6 +333,7 @@ impl Settings {
             self.models.asked = false;
         }
         self.compute_shown(page, cx);
+        self.backups_shown(page, cx);
         if !matches!(page, pages::storage::PAGE | pages::compute::PAGE) {
             self.storage.asked = false;
         } else if !self.storage.asked {
@@ -492,6 +499,7 @@ impl Render for Settings {
                 ..self.dictionary.clone()
             },
             storage: self.storage.clone(),
+            backups: self.backups.clone(),
             can_delete_all: self.can_delete_all_data(),
             compute: self.compute.clone(),
         };
