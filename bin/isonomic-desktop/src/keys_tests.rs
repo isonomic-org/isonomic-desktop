@@ -29,11 +29,11 @@ use ui::{
 };
 
 use crate::commands::{
-    bind_keys, commands, offer, on_shell_keys, session_link, CLOSE_TAB_KEY, NEXT_TAB_KEY,
+    bind_keys, commands, offer, on_shell_keys, session_link, CLOSE_TAB_KEY, HIDE_KEY, NEXT_TAB_KEY,
     PREVIOUS_TAB_KEY, QUIT_KEY, SETTINGS_KEY,
 };
 use crate::window_settings::{ask_to_quit, closed};
-use crate::Quit;
+use crate::{Hide, Quit};
 
 struct Idle;
 
@@ -547,4 +547,23 @@ fn closing_the_window_quits_when_it_is_not_kept_running(cx: &mut TestAppContext)
     ui::VisualTestContext::from_window(keys.window, cx).simulate_close();
     cx.run_until_parked();
     assert_eq!(quits.load(Ordering::SeqCst), 1);
+}
+
+/// Off the Mac, Hide and Quit are the Ctrl keys Settings lists: Cmd there
+/// is the Super key, which the system keeps for itself.
+#[ui::test]
+fn hide_takes_its_key(cx: &mut TestAppContext) {
+    if !cfg!(target_os = "macos") {
+        assert_eq!((QUIT_KEY, HIDE_KEY), ("ctrl-q", "ctrl-w"));
+    }
+    let keys = Keys::new(cx);
+    let hides = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&hides);
+    cx.update(|cx| {
+        cx.on_action(move |_: &Hide, _| {
+            count.fetch_add(1, Ordering::SeqCst);
+        });
+    });
+    keys.press(cx, HIDE_KEY);
+    assert_eq!(hides.load(Ordering::SeqCst), 1);
 }

@@ -97,9 +97,21 @@ pub fn window_options(cx: &App, remembered: Option<Size<Pixels>>) -> WindowOptio
 /// Make the close button hide the app instead of closing the window.
 pub fn hide_on_close(window: &mut Window, cx: &mut App) {
     window.on_window_should_close(cx, |_, cx| {
-        cx.hide();
+        hide(cx);
         false
     });
+}
+
+/// Put the app's windows away while it keeps running. The Mac hides the
+/// app; elsewhere there is no hiding an app, so each window is minimised.
+pub fn hide(cx: &mut App) {
+    if cfg!(target_os = "macos") {
+        cx.hide();
+    } else {
+        for handle in cx.windows() {
+            let _ = handle.update(cx, |_, window, _| window.minimize_window());
+        }
+    }
 }
 
 /// Bring the app and its windows to the front.
