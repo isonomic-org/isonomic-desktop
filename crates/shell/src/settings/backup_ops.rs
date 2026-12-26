@@ -11,7 +11,9 @@ use std::sync::Arc;
 use isonomic_proto::ErrorCode;
 use ui::{Context, PathPromptOptions, Task};
 
-use super::backup_port::{Backup, BackupPort, Every, Refused, RestoreReady, Snapshot, Snapshots};
+use super::backup_port::{
+    Backup, BackupPort, Every, Refused, RestoreReady, Snapshot, Snapshots, Work,
+};
 use super::data::Loaded;
 use super::pages::backups::PAGE;
 use super::Settings;
@@ -49,8 +51,10 @@ pub struct BackupData {
     /// This Capsule's snapshots at its destination.
     pub snapshots: Loaded<Snapshots>,
     pub doing: Option<Doing>,
-    /// Why the last action failed, in the engine's words.
+    /// Why the last save or setting failed, in the engine's words.
     pub failed: Option<String>,
+    /// Why the last step of a restore failed.
+    pub restore_failed: Option<String>,
     /// Another computer's snapshot, saved there since this one's last.
     pub conflict: Option<Snapshot>,
     pub restoring: Option<Restoring>,
@@ -86,6 +90,26 @@ pub fn every_from(key: &str) -> Every {
 impl BackupData {
     pub fn busy(&self) -> bool {
         self.doing.is_some()
+    }
+
+    /// A restore fetched and waiting for the engine's restart, whether
+    /// this page fetched it or the engine says so.
+    pub fn fetched(&self) -> bool {
+        let here = self.restoring.as_ref().is_some_and(|r| r.ready.is_some());
+        here || self.backup.ready().is_some_and(|b| b.restore.is_some())
+    }
+
+    /// A fetch runs, here or as the engine says.
+    pub fn fetching(&self) -> bool {
+        let running = self.backup.ready().and_then(|b| b.running.as_ref());
+        self.doing == Some(Doing::Fetching) || running.is_some_and(|r| r.what == Work::Fetching)
+    }
+}
+
+impl Doing {
+    /// A step of a restore, whose failure is said under Restore.
+    fn restores(self) -> bool {
+        matches!(self, Doing::Listing | Doing::Fetching)
     }
 }
 
@@ -123,6 +147,12 @@ impl Settings {
                     let latest = changes.borrow_and_update().clone();
                     let Some(latest) = latest else { continue };
                     let gone = view.update(cx, |view, cx| {
+                        let before = view.backups.backup.ready().and_then(|b| b.last.clone());
+                        if latest.last != before {
+                            // A save ended, here or on its schedule.
+                            view.backups.failed = None;
+                            view.read_snapshots(cx);
+                        }
                         view.backups.backup = Loaded::Ready(latest);
                         cx.notify();
                     });
@@ -135,17 +165,31 @@ impl Settings {
         }
     }
 
-    /// The backup and the snapshots at its destination.
-    fn read_backup(&mut self, cx: &mut Context<Self>) {
+    /// The backup and the snapshots at its destination: also Retry.
+    pub fn read_backup(&mut self, cx: &mut Context<Self>) {
         let Some(port) = self.backup_port() else {
             return;
         };
-        let (got, listed) = (port.get(), port.snapshots(None));
+        let got = port.get();
         cx.spawn(async move |view, cx| {
             let got = got.await.map_err(|r| words(&r));
-            let listed = listed.await.map_err(|r| words(&r));
             let _ = view.update(cx, |view, cx| {
                 view.backups.backup = Loaded::from(got);
+                cx.notify();
+            });
+        })
+        .detach();
+        self.read_snapshots(cx);
+    }
+
+    fn read_snapshots(&mut self, cx: &mut Context<Self>) {
+        let Some(port) = self.backup_port() else {
+            return;
+        };
+        let listed = port.snapshots(None);
+        cx.spawn(async move |view, cx| {
+            let listed = listed.await.map_err(|r| words(&r));
+            let _ = view.update(cx, |view, cx| {
                 view.backups.snapshots = Loaded::from(listed);
                 cx.notify();
             });
@@ -169,14 +213,23 @@ impl Settings {
         };
         let answer = asked(port.as_ref());
         self.backups.doing = Some(doing);
-        self.backups.failed = None;
+        match doing.restores() {
+            true => self.backups.restore_failed = None,
+            false => self.backups.failed = None,
+        }
         cx.notify();
         cx.spawn(async move |view, cx| {
             let answer = answer.await;
             let _ = view.update(cx, |view, cx| {
                 view.backups.doing = None;
-                if let Err(refused) = &answer {
-                    view.backups.failed = Some(words(refused));
+                match &answer {
+                    // Asked for by Cancel: nothing to say.
+                    Err(refused) if refused.is(ErrorCode::BackupCancelled) => {}
+                    Err(refused) if doing.restores() => {
+                        view.backups.restore_failed = Some(words(refused));
+                    }
+                    Err(refused) => view.backups.failed = Some(words(refused)),
+                    Ok(_) => {}
                 }
                 done(view, answer, cx);
                 cx.notify();
@@ -232,6 +285,8 @@ impl Settings {
     }
 
     pub fn set_backup_folder(&mut self, path: String, cx: &mut Context<Self>) {
+        // Another computer's snapshot was in the old folder.
+        self.backups.conflict = None;
         self.backup_do(
             Doing::Configuring,
             |port| port.set_folder(path),
@@ -323,62 +378,37 @@ impl Settings {
 
     /// Stop restoring: a fetch under way stops, a fetched one is dropped.
     pub fn cancel_restore(&mut self, cx: &mut Context<Self>) {
-        let fetched = self
-            .backups
-            .restoring
-            .take()
-            .and_then(|r| r.ready)
-            .is_some();
-        let fetching = self.backups.doing == Some(Doing::Fetching);
+        let asks_engine = self.backups.fetched() || self.backups.fetching();
+        self.backups.restore_failed = None;
         cx.notify();
-        if !(fetched || fetching) {
-            return;
-        }
-        if let Some(port) = self.backup_port() {
-            let cancelled = port.restore_cancel();
-            cx.spawn(async move |view, cx| {
-                if let Err(refused) = cancelled.await {
-                    let _ = view.update(cx, |view, cx| {
-                        view.backups.failed = Some(words(&refused));
-                        cx.notify();
-                    });
-                }
-            })
-            .detach();
-        }
-    }
-
-    /// The last step: the engine puts the restore in place as it starts.
-    pub fn finish_restore(&mut self, cx: &mut Context<Self>) {
-        let ready = self
-            .backups
-            .restoring
-            .as_ref()
-            .is_some_and(|r| r.ready.is_some());
-        let Some(engine) = self
-            .engine
-            .clone()
-            .filter(|_| ready && !self.backups.busy())
-        else {
+        let port = self.backup_port().filter(|_| asks_engine);
+        let Some(port) = port else {
+            self.backups.restoring = None;
             return;
         };
-        self.backups.doing = Some(Doing::Restarting);
-        cx.notify();
-        let stopped = engine.shutdown();
+        let cancelled = port.restore_cancel();
         cx.spawn(async move |view, cx| {
-            let stopped = stopped.await;
+            let cancelled = cancelled.await;
             let _ = view.update(cx, |view, cx| {
-                view.backups.doing = None;
-                match stopped {
-                    Ok(()) => {
-                        view.backups.restoring = None;
-                        view.backups.asked = false;
-                    }
-                    Err(why) => view.backups.failed = Some(why),
+                match cancelled {
+                    Ok(()) => view.backups.restoring = None,
+                    Err(refused) => view.backups.restore_failed = Some(words(&refused)),
                 }
+                view.read_backup(cx);
                 cx.notify();
             });
         })
         .detach();
+    }
+
+    /// The last step: the engine puts the restore in place as it starts,
+    /// and the page reads it again once it is back.
+    pub fn finish_restore(&mut self, cx: &mut Context<Self>) {
+        if !self.backups.fetched() || self.backups.busy() {
+            return;
+        }
+        self.backups.restoring = None;
+        self.backups.asked = false;
+        self.restart_engine(cx);
     }
 }

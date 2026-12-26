@@ -45,7 +45,7 @@ stories:
 - id: backups.automatic@asks-for-kit
   title: 'Backups: settings.backups.automatic in state "asks-for-kit"'
   covers: {settings.backups.automatic: [asks-for-kit]}
-  blocked: 'Not drawn: the engine has no backup calls yet.'
+  blocked: 'Not drawn: the stories engine has no backup calls; tests/settings_backups.rs drives the live rows.'
 - id: backups.automatic@not-available
   title: 'Backups: settings.backups.automatic in state "not-available"'
   covers: {settings.backups.automatic: [not-available]}
@@ -143,7 +143,7 @@ stories:
 - id: backups.status@overdue
   title: 'Backups: settings.backups.status in state "overdue"'
   covers: {settings.backups.status: [overdue]}
-  blocked: 'Not drawn: the engine has no backup calls yet.'
+  blocked: 'Not drawn: the stories engine has no backup calls; tests/settings_backups.rs drives the live rows.'
 - id: backups.status@not-available
   title: 'Backups: settings.backups.status in state "not-available"'
   covers: {settings.backups.status: [not-available]}
@@ -243,23 +243,23 @@ stories:
 - id: backups.restore-dialog
   title: 'Backups, settings.backups.restore-dialog: open, Escape, Cancel, Confirm; focus starts on Cancel when the action destroys something; focus returns to the opener'
   covers: {settings.backups.restore-dialog: [open, cancel, confirm, escape]}
-  blocked: 'Not built: the engine has no backup calls yet.'
+  blocked: 'Not built: a restore is picked and finished on the Restore row (restore-from) for now.'
 - id: backups.restore-dialog@everything
   title: 'Backups: settings.backups.restore-dialog in state "everything"'
   covers: {settings.backups.restore-dialog: [everything]}
-  blocked: 'Not built: the engine has no backup calls yet.'
+  blocked: 'Not built: a restore is picked and finished on the Restore row (restore-from) for now.'
 - id: backups.restore-dialog@one-app
   title: 'Backups: settings.backups.restore-dialog in state "one-app"'
   covers: {settings.backups.restore-dialog: [one-app]}
-  blocked: 'Not built: the engine has no backup calls yet.'
+  blocked: 'Not built: a restore is picked and finished on the Restore row (restore-from) for now.'
 - id: backups.restore-dialog@one-document
   title: 'Backups: settings.backups.restore-dialog in state "one-document"'
   covers: {settings.backups.restore-dialog: [one-document]}
-  blocked: 'Not built: the engine has no backup calls yet.'
+  blocked: 'Not built: a restore is picked and finished on the Restore row (restore-from) for now.'
 - id: backups.restore-dialog@last-step-names-what-is-replaced
   title: 'Backups: settings.backups.restore-dialog in state "last-step-names-what-is-replaced"'
   covers: {settings.backups.restore-dialog: [last-step-names-what-is-replaced]}
-  blocked: 'Not built: the engine has no backup calls yet.'
+  blocked: 'Not built: a restore is picked and finished on the Restore row (restore-from) for now.'
 - id: backups.move-to-another-computer
   title: 'Backups, settings.backups.move-to-another-computer: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.backups.move-to-another-computer: [drawn]}
@@ -292,3 +292,11 @@ stories:
   backend:
   - engine_calls: reads
   - store_writes: 0
+- id: backups.conflict
+  title: 'Backups, settings.backups.conflict: names another computer''s snapshot; Keep theirs or Back up on top of it'
+  covers: {settings.backups.conflict: [shown]}
+  blocked: 'Not drawn: the stories engine has no backup calls; tests/settings_backups.rs covers it.'
+- id: backups.restore-from
+  title: 'Backups, settings.backups.restore-from: pick a snapshot, fetching, restart to finish, Cancel'
+  covers: {settings.backups.restore-from: [picking, fetching, fetched, failed]}
+  blocked: 'Not drawn: the stories engine has no backup calls; tests/settings_backups.rs covers it.'

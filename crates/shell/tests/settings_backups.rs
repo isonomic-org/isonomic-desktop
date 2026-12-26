@@ -107,6 +107,7 @@ impl SettingsEngine for Engine {
 struct Harness {
     window: AnyWindowHandle,
     view: Entity<Settings>,
+    source: Arc<dyn SettingsEngine>,
     engine: TestEngine,
     restarts: Arc<AtomicUsize>,
     _live: watch::Sender<Live>,
@@ -170,6 +171,23 @@ fn open(cx: &mut TestAppContext) -> Harness {
         port,
         restarts: Arc::clone(&restarts),
     });
+    let (window, view) = window_on(cx, Arc::clone(&source));
+    Harness {
+        window,
+        view,
+        source,
+        engine,
+        restarts,
+        _live: live_tx,
+        _runtime: runtime,
+    }
+}
+
+/// A Settings window over `source`, on Backups.
+fn window_on(
+    cx: &mut TestAppContext,
+    source: Arc<dyn SettingsEngine>,
+) -> (AnyWindowHandle, Entity<Settings>) {
     let store = Arc::new(MemorySettings::default());
     let (window, view) = cx.update(|cx| {
         ui::init(cx);
@@ -188,14 +206,7 @@ fn open(cx: &mut TestAppContext) -> Harness {
     cx.run_until_parked();
     assert!(view.update(cx, |view, cx| view.open(backups::PAGE, cx)));
     cx.run_until_parked();
-    Harness {
-        window,
-        view,
-        engine,
-        restarts,
-        _live: live_tx,
-        _runtime: runtime,
-    }
+    (window, view)
 }
 
 #[ui::test]
@@ -250,15 +261,65 @@ fn a_restore_is_fetched_then_the_engine_restarts(cx: &mut TestAppContext) {
     // Without the key: the recovery kit is named, nothing is fetched.
     h.engine.backup().set_key(false);
     h.act(cx, |v, cx| v.restore_snapshot(snapshot.clone(), cx));
-    assert!(h.says(cx).contains(NEEDS_KIT), "{}", h.says(cx));
+    let said = h
+        .view
+        .read_with(cx, |v, _| v.backups().restore_failed.clone());
+    assert_eq!(said.as_deref(), Some(NEEDS_KIT));
     assert!(!h.shows(cx, &ids::part(&from, "restart")));
     h.engine.backup().set_key(true);
     h.act(cx, |v, cx| v.restore_snapshot(snapshot, cx));
     assert!(h.shows(cx, &ids::part(&from, "restart")));
     h.act(cx, |v, cx| v.finish_restore(cx));
     assert_eq!(h.restarts.load(Ordering::SeqCst), 1);
-    assert!(!h.shows(cx, &from), "done");
+    // The engine starts again and puts it in place; the page reads anew.
     assert!(h.engine.backup().start_again().is_some());
+    h.act(cx, |v, cx| v.refresh(cx));
+    assert!(!h.shows(cx, &from), "done");
+}
+
+#[ui::test]
+fn a_fetched_restore_is_offered_in_a_new_window(cx: &mut TestAppContext) {
+    let h = open(cx);
+    h.act(cx, |v, cx| v.set_backup_folder(FOLDER.into(), cx));
+    h.act(cx, |v, cx| v.back_up_now(None, cx));
+    h.act(cx, |v, cx| v.list_restore_folder(FOLDER.into(), cx));
+    let snapshot = h.engine.backup().snapshots_in(FOLDER)[0].clone();
+    h.act(cx, |v, cx| v.restore_snapshot(snapshot, cx));
+    let (window, view) = window_on(cx, Arc::clone(&h.source));
+    let again = Harness { window, view, ..h };
+    let from = ids::control(backups::PAGE, "restore-from");
+    assert!(again.shows(cx, &ids::part(&from, "restart")));
+    again.act(cx, |v, cx| v.cancel_restore(cx));
+    assert!(again.engine.backup().get().restore.is_none());
+    assert!(!again.shows(cx, &from));
+}
+
+#[ui::test]
+fn reading_again_brings_newer_snapshots(cx: &mut TestAppContext) {
+    let h = open(cx);
+    h.act(cx, |v, cx| v.set_backup_folder(FOLDER.into(), cx));
+    h.act(cx, |v, cx| v.back_up_now(None, cx));
+    h.engine.backup().other_computer_saves(FOLDER);
+    let count = |h: &Harness, cx: &mut TestAppContext| {
+        h.view.read_with(cx, |v, _| {
+            v.backups().snapshots.ready().map(|s| s.items.len())
+        })
+    };
+    let before = count(&h, cx);
+    h.act(cx, |v, cx| v.refresh(cx));
+    assert_ne!(count(&h, cx), before, "read again on refresh");
+}
+
+#[ui::test]
+fn a_new_folder_forgets_the_old_folders_conflict(cx: &mut TestAppContext) {
+    let h = open(cx);
+    h.act(cx, |v, cx| v.set_backup_folder(FOLDER.into(), cx));
+    h.act(cx, |v, cx| v.back_up_now(None, cx));
+    h.engine.backup().other_computer_saves(FOLDER);
+    h.act(cx, |v, cx| v.back_up_now(None, cx));
+    assert!(h.view.read_with(cx, |v, _| v.backups().conflict.is_some()));
+    h.act(cx, |v, cx| v.set_backup_folder("/Volumes/Other".into(), cx));
+    assert!(h.view.read_with(cx, |v, _| v.backups().conflict.is_none()));
 }
 
 #[ui::test]

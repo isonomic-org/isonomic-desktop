@@ -10,18 +10,21 @@
 use std::rc::Rc;
 
 use ui::base::{h_flex, v_flex};
-use ui::component::button::{Button, ButtonVariants as _};
+use ui::component::button::ButtonVariants as _;
 use ui::component::setting::{SettingField, SettingItem};
-use ui::component::{Disableable as _, Sizable as _};
-use ui::{IntoElement as _, ParentElement as _, SharedString, Styled as _};
+use ui::component::switch::Switch;
+use ui::component::Disableable as _;
+use ui::{App, IntoElement as _, ParentElement as _, SharedString, Styled as _, Window};
 
-use super::super::backup_ops::{every_from, every_key, BackupData, Doing, Restoring};
-use super::super::backup_port::{Backup, Destination, Snapshot, Work};
+use super::super::backup_ops::{every_from, every_key, BackupData};
+use super::super::backup_port::{Backup, Destination, Running, Snapshot, Snapshots, Work};
 use super::super::data::Loaded;
-use super::super::{engine::NEEDS_UPDATE, ids, states, Settings};
-use super::account::day;
-use super::models::size_words;
+use super::super::engine::NEEDS_UPDATE;
+use super::super::{ids, states, Settings};
+use super::account::{self, day, Make};
+use super::models::{capitalised, size_words};
 use super::PageInputs;
+use crate::workspace::engine::OLDER_ENGINE;
 
 pub const PAGE: &str = "backups";
 
@@ -74,33 +77,34 @@ fn keep() -> SettingItem {
     )
 }
 
-/// Makes a button each time a row is drawn.
-type Make = Rc<dyn Fn() -> Button>;
-
-/// A button that asks `act` of Settings.
+/// A button that asks `act` of Settings, drawn with Account's.
 fn button(
     inputs: &PageInputs,
     id: SharedString,
     label: impl Into<SharedString>,
     disabled: bool,
-    act: impl Fn(&mut Settings, &mut ui::Context<Settings>) + Clone + 'static,
+    act: impl Fn(&mut Settings, &mut ui::Context<Settings>) + 'static,
 ) -> Make {
-    let (view, label) = (inputs.view.clone(), label.into());
-    Rc::new(move || {
-        let (view, act) = (view.clone(), act.clone());
-        Button::new(id.clone())
-            .label(label.clone())
-            .small()
-            .outline()
-            .disabled(disabled)
-            .on_click(move |_, _, cx| {
-                let _ = view.update(cx, |view, cx| act(view, cx));
-            })
-    })
+    account::button(id, label, !disabled, asks(inputs, act))
+}
+
+/// `act`, run on Settings from a press.
+fn asks(
+    inputs: &PageInputs,
+    act: impl Fn(&mut Settings, &mut ui::Context<Settings>) + 'static,
+) -> impl Fn(&mut Window, &mut App) + 'static {
+    let view = inputs.view.clone();
+    move |_, cx| {
+        let _ = view.update(cx, |view, cx| act(view, cx));
+    }
 }
 
 /// A row whose control is `part`, saying `line` under its title.
-fn row(title: &'static str, line: String, part: Make) -> SettingItem {
+fn row<E: ui::IntoElement + 'static>(
+    title: &'static str,
+    line: String,
+    part: impl Fn() -> E + 'static,
+) -> SettingItem {
     let field = SettingField::render(move |_, _, _| part());
     tag(
         SettingItem::new(title, field).description(SharedString::from(line)),
@@ -115,7 +119,7 @@ fn says(name: &str, title: &'static str, line: String) -> SettingItem {
     tag(SettingItem::new(title, field), title)
 }
 
-/// "Saved Dec 26, 2026 on Studio Mac, 1.2 GB".
+/// "Saved Dec 26, 2026 on the office computer, 1.2 GB".
 fn about(snapshot: &Snapshot) -> String {
     let made = day(snapshot.made_at);
     let size = size_words(snapshot.bytes);
@@ -135,14 +139,7 @@ fn folder(backup: &Backup) -> Option<&str> {
 /// What Last good backup says.
 pub fn status_line(backup: &Backup, data: &BackupData) -> String {
     if let Some(running) = &backup.running {
-        let what = match running.what {
-            Work::Fetching => "Fetching a backup",
-            _ => "Backing up",
-        };
-        return match running.total {
-            Some(total) if total > 0 => format!("{what}: {}%", running.done * 100 / total),
-            _ => format!("{what}\u{2026}"),
-        };
+        return status_line_of(running);
     }
     if let Some(why) = &data.failed {
         return why.clone();
@@ -156,13 +153,30 @@ pub fn status_line(backup: &Backup, data: &BackupData) -> String {
     }
 }
 
+/// "Backing up: 40%", or what else runs.
+fn status_line_of(running: &Running) -> String {
+    let what = match running.what {
+        Work::Fetching => "Fetching a backup",
+        _ => "Backing up",
+    };
+    match running.total {
+        Some(total) if total > 0 => format!("{what}: {}%", running.done * 100 / total),
+        _ => format!("{what}\u{2026}"),
+    }
+}
+
 /// The rows of the section `title`, or `None` when it is not this page's.
 pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     let data = &inputs.backups;
     let backup = match &data.backup {
         Loaded::Ready(backup) => backup,
-        Loaded::Failed(why) => return waiting(title, why),
-        Loaded::Waiting => return waiting(title, NEEDS_UPDATE),
+        Loaded::Failed(why) if why == NEEDS_UPDATE || why == OLDER_ENGINE => {
+            return waiting(title, why)
+        }
+        Loaded::Failed(why) => return not_read(title, inputs, Some(why.clone())),
+        // Not asked: no engine to ask. The page is drawn whole, waiting.
+        Loaded::Waiting if !data.asked => return waiting(title, states::OFFLINE),
+        Loaded::Waiting => return not_read(title, inputs, None),
     };
     let busy = data.busy();
     let has_folder = folder(backup).is_some();
@@ -178,13 +192,16 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
                 ));
             }
             let (view, every) = (inputs.view.clone(), backup.every);
-            let on = backup.automatic;
-            let automatic = SettingField::switch(
-                move |_| on,
-                move |on, cx| {
-                    let _ = view.update(cx, |v, cx| v.set_backup_automatic(on, every, cx));
-                },
-            );
+            let (on, off) = (backup.automatic, busy || !has_folder);
+            let automatic = SettingField::render(move |_, _, _| {
+                let view = view.clone();
+                Switch::new(ids::control(PAGE, "automatic"))
+                    .checked(on)
+                    .disabled(off)
+                    .on_click(move |on, _, cx| {
+                        let _ = view.update(cx, |v, cx| v.set_backup_automatic(*on, every, cx));
+                    })
+            });
             items.push(tag(
                 SettingItem::new("Back up automatically", automatic)
                     .description(match has_folder {
@@ -195,7 +212,12 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
                 "Back up automatically",
             ));
             let options = ["hourly", "daily", "weekly"]
-                .map(|key| (SharedString::from(key), SharedString::from(capital(key))))
+                .map(|key| {
+                    (
+                        SharedString::from(key),
+                        SharedString::from(capitalised(key)),
+                    )
+                })
                 .to_vec();
             let (view, on) = (inputs.view.clone(), backup.automatic);
             let chosen = SharedString::from(every_key(backup.every));
@@ -226,7 +248,7 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
                 busy,
                 |v, cx| v.choose_backup_folder(cx),
             );
-            items.push(row("Destination folder", line, change));
+            items.push(row("Destination folder", line, move || change()));
             items.push(keep());
             items
         }
@@ -241,47 +263,61 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
             );
             let mut items = vec![
                 says("status", "Last good backup", line),
-                row("Back up now", String::new(), now),
+                row("Back up now", String::new(), move || now()),
             ];
             if let Some(theirs) = &data.conflict {
                 let line = format!("Another computer backed up here since. {}.", about(theirs));
                 let number = theirs.number;
+                let id = ids::control(PAGE, "conflict");
                 let on_top = button(
                     inputs,
-                    ids::control(PAGE, "conflict"),
+                    id.clone(),
                     "Back up on top of it",
                     busy,
                     move |v, cx| v.back_up_now(Some(number), cx),
                 );
-                items.push(row("Someone else\u{2019}s backup", line, on_top));
+                let keep = button(
+                    inputs,
+                    ids::part(&id, "keep"),
+                    "Keep theirs",
+                    busy,
+                    |v, cx| v.keep_their_backup(cx),
+                );
+                let both = move || h_flex().gap_2().child(keep()).child(on_top());
+                items.push(row("Someone else\u{2019}s backup", line, both));
             }
             items
         }
-        "Snapshots" => vec![snapshots(&data.snapshots)],
-        "Restore" => restore(inputs, data.restoring.as_ref(), busy, data.doing),
+        "Snapshots" => vec![snapshots(inputs, &data.snapshots)],
+        "Restore" => restore(inputs, data),
         "Cloud copy" => vec![later("vault", "Isonomic Vault")],
         _ => return None,
     };
     Some(items)
 }
 
-fn capital(key: &str) -> String {
-    let mut chars = key.chars();
-    chars
-        .next()
-        .map(|c| c.to_uppercase().chain(chars).collect())
-        .unwrap_or_default()
-}
-
 /// This Capsule's snapshots at its destination, newest first.
-fn snapshots(listed: &Loaded<super::super::backup_port::Snapshots>) -> SettingItem {
+fn snapshots(inputs: &PageInputs, listed: &Loaded<Snapshots>) -> SettingItem {
+    let id = ids::control(PAGE, "snapshots");
     let lines: Vec<String> = match listed {
         Loaded::Ready(listed) if listed.items.is_empty() => vec!["None yet.".to_owned()],
-        Loaded::Ready(listed) => listed.items.iter().take(10).map(about).collect(),
-        Loaded::Failed(why) => vec![why.clone()],
-        Loaded::Waiting => vec!["Reading\u{2026}".to_owned()],
+        Loaded::Ready(listed) => listed.items.iter().map(about).collect(),
+        Loaded::Failed(why) => {
+            let (why, retry) = (why.clone(), retry(inputs));
+            return tag(
+                SettingItem::render(move |_, _, _| {
+                    states::failed(id.clone(), why.clone(), retry.clone())
+                }),
+                "Recent snapshots",
+            );
+        }
+        Loaded::Waiting => {
+            return tag(
+                SettingItem::render(move |_, _, _| states::loading(id.clone(), "Snapshots")),
+                "Recent snapshots",
+            )
+        }
     };
-    let id = ids::control(PAGE, "snapshots");
     tag(
         SettingItem::render(move |_, _, _| {
             states::findable(
@@ -295,25 +331,30 @@ fn snapshots(listed: &Loaded<super::super::backup_port::Snapshots>) -> SettingIt
     )
 }
 
-/// Restore from a folder: pick it, pick a snapshot, then restart.
-fn restore(
-    inputs: &PageInputs,
-    restoring: Option<&Restoring>,
-    busy: bool,
-    doing: Option<Doing>,
-) -> Vec<SettingItem> {
+/// Read the backup again.
+fn retry(inputs: &PageInputs) -> states::Action {
+    Rc::new(asks(inputs, |v, cx| v.read_backup(cx)))
+}
+
+/// Restore from a folder: pick it, pick a snapshot, then restart. A fetch
+/// the engine holds is shown whoever started it.
+fn restore(inputs: &PageInputs, data: &BackupData) -> Vec<SettingItem> {
+    let under_way = data.restoring.is_some() || data.fetched() || data.fetching();
     let pick = button(
         inputs,
         ids::control(PAGE, "restore"),
         "Restore from a backup\u{2026}",
-        busy,
+        data.busy() || under_way,
         |v, cx| v.choose_restore_folder(cx),
     );
-    let line =
+    let mut line =
         "Brings back chats, memory, settings and files on a computer that has none yet.".to_owned();
-    let mut items = vec![row("Restore from a backup", line, pick)];
-    if let Some(restoring) = restoring {
-        items.push(restore_step(inputs, restoring, busy, doing));
+    if let (false, Some(why)) = (under_way, &data.restore_failed) {
+        line = format!("{line} {why}");
+    }
+    let mut items = vec![row("Restore from a backup", line, move || pick())];
+    if under_way {
+        items.push(restore_step(inputs, data));
     }
     items.push(later(
         "move-to-another-computer",
@@ -322,13 +363,10 @@ fn restore(
     items
 }
 
-fn restore_step(
-    inputs: &PageInputs,
-    restoring: &Restoring,
-    busy: bool,
-    doing: Option<Doing>,
-) -> SettingItem {
-    let id = ids::control(PAGE, "restore-from");
+/// The restore under way: its snapshots to pick from, its fetch, or the
+/// restart that finishes it; each can be cancelled.
+fn restore_step(inputs: &PageInputs, data: &BackupData) -> SettingItem {
+    let (id, busy) = (ids::control(PAGE, "restore-from"), data.busy());
     let cancel = button(
         inputs,
         ids::part(&id, "cancel"),
@@ -336,28 +374,49 @@ fn restore_step(
         false,
         |v, cx| v.cancel_restore(cx),
     );
-    if restoring.ready.is_some() {
+    let failed = data.restore_failed.as_deref();
+    let said = |line: String| match failed {
+        Some(why) => SharedString::from(format!("{line} {why}")),
+        None => SharedString::from(line),
+    };
+    if data.fetched() {
         let finish = button(
             inputs,
             ids::part(&id, "restart"),
             "Restart to finish",
-            busy,
+            busy || inputs.ops.restarting,
             |v, cx| v.finish_restore(cx),
         );
         let field = SettingField::render(move |_, _, _| {
             h_flex().gap_2().child(cancel()).child(finish().primary())
         });
-        let line = "Fetched. Isonomic restarts its engine to put it in place.";
+        let line = "Fetched. Isonomic restarts its engine to put it in place.".to_owned();
         return tag(
-            SettingItem::new("Restore", field).description(line),
+            SettingItem::new("Restore", field).description(said(line)),
             "Restore",
         );
     }
+    if data.fetching() {
+        let field = SettingField::render(move |_, _, _| cancel());
+        let line = match data.backup.ready().and_then(|b| b.running.as_ref()) {
+            Some(running) => status_line_of(running),
+            None => "Fetching\u{2026}".to_owned(),
+        };
+        return tag(
+            SettingItem::new("Restore", field).description(said(line)),
+            "Restore",
+        );
+    }
+    let Some(restoring) = &data.restoring else {
+        return tag(
+            SettingItem::new("Restore", SettingField::render(move |_, _, _| cancel())),
+            "Restore",
+        );
+    };
     let choices: Vec<Make> = match &restoring.snapshots {
         Loaded::Ready(listed) => listed
             .items
             .iter()
-            .take(10)
             .enumerate()
             .map(|(ix, snapshot)| {
                 let snapshot = snapshot.clone();
@@ -373,14 +432,13 @@ fn restore_step(
             .collect(),
         _ => Vec::new(),
     };
-    let line = match (&restoring.snapshots, doing) {
-        (_, Some(Doing::Fetching)) => "Fetching\u{2026}".to_owned(),
-        (Loaded::Waiting, _) => "Reading the folder\u{2026}".to_owned(),
-        (Loaded::Failed(why), _) => why.clone(),
-        (Loaded::Ready(listed), _) if listed.items.is_empty() => {
+    let line = match &restoring.snapshots {
+        Loaded::Waiting => "Reading the folder\u{2026}".to_owned(),
+        Loaded::Failed(why) => why.clone(),
+        Loaded::Ready(listed) if listed.items.is_empty() => {
             format!("No backups in {}.", restoring.folder)
         }
-        (Loaded::Ready(_), _) => format!("Pick a backup from {}.", restoring.folder),
+        Loaded::Ready(_) => format!("Pick a backup from {}.", restoring.folder),
     };
     let field = SettingField::render(move |_, _, _| {
         v_flex()
@@ -390,9 +448,29 @@ fn restore_step(
             .into_any_element()
     });
     tag(
-        SettingItem::new("Restore", field).description(SharedString::from(line)),
+        SettingItem::new("Restore", field).description(said(line)),
         "Restore",
     )
+}
+
+/// Every row in its place while the backup is read, or with the engine's
+/// words and Retry when reading it failed.
+fn not_read(title: &str, inputs: &PageInputs, why: Option<String>) -> Option<Vec<SettingItem>> {
+    let first = match title {
+        "Automatic backups" => "Back up automatically",
+        "Status" => "Last good backup",
+        "Snapshots" => "Recent snapshots",
+        "Restore" => "Restore from a backup",
+        "Cloud copy" => return Some(vec![later("vault", "Isonomic Vault")]),
+        _ => return None,
+    };
+    let id = ids::control(PAGE, "reading");
+    let retry = retry(inputs);
+    let field = SettingField::render(move |_, _, _| match &why {
+        Some(why) => states::failed(id.clone(), why.clone(), retry.clone()).into_any_element(),
+        None => states::loading(id.clone(), "Backups").into_any_element(),
+    });
+    Some(vec![tag(SettingItem::new(first, field), first)])
 }
 
 /// Every row waiting, with `why`: an engine without the backup calls.

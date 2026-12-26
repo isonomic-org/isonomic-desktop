@@ -297,6 +297,7 @@ impl Settings {
         self.privacy.asked = false;
         self.on_show.asked = false;
         self.account.asked = false;
+        self.backups.asked = false;
         self.page_shown(cx);
     }
 
