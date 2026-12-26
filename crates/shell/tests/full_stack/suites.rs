@@ -410,12 +410,13 @@ async fn files_app(shell: &Client) -> Result<isonomic_client::AppClient, String>
     Ok(shell.scoped(token))
 }
 
-/// A Capsule of its own for the memory suite, made and approved before
-/// its restart: off macOS a test Capsule's keys live only as long as one
-/// engine, so nothing new can be approved after a restart. The shared
-/// Capsule's model files are linked in, not fetched again.
-pub fn own_capsule(config: &Config) -> Config {
-    let capsule = config.out.join("Capsule-memory");
+/// A Capsule of its own for the suite `name`: off macOS a test Capsule's
+/// keys live only as long as one engine, so nothing new can be approved
+/// in a Capsule another suite's engine made its ID in. The shared
+/// Capsule's model files are linked in, not fetched again. The suite
+/// removes it when done: its links would keep the model files on disk.
+pub fn own_capsule(config: &Config, name: &str) -> Config {
+    let capsule = config.out.join(format!("Capsule-{name}"));
     let _ = std::fs::remove_dir_all(&capsule);
     let (from, to) = (config.capsule.join("models"), capsule.join("models"));
     std::fs::create_dir_all(&to).expect("the models folder");

@@ -89,7 +89,8 @@ pub fn no_mail(email: &str, code: &str) -> String {
 /// How the account was made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AccountKind {
-    /// From a computer's own identity, with an email sign-in.
+    /// Signed in with email, from a computer's own identity. Shown as
+    /// "Email account".
     Device,
     /// At a wallet's own address.
     Wallet,

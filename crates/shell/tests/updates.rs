@@ -96,6 +96,7 @@ fn said(
         failed_clicks,
         // Every click in these tests fails in the same words.
         click_answer: (failed_clicks > 0).then(|| FAILED.to_string()),
+        unchecked: false,
     };
     shell.update(cx, |shell, cx| shell.set_update(status, cx));
     cx.run_until_parked();

@@ -7,6 +7,9 @@
 
 use std::time::Duration;
 
+/// Only a test build connects a wallet on the engine's page, in the browser.
+const TEST_BUILD: bool = cfg!(feature = "test-sign-in");
+
 use futures::StreamExt as _;
 use isonomic_proto::account::Anchor;
 use isonomic_proto::{ErrorCode, WireError};
@@ -69,7 +72,8 @@ fn what_is_offered_is_known_once_the_account_is_read() {
     let rig = Rig::new();
     assert!(!rig.accounts.available() && !rig.accounts.offers_wallet());
     assert_eq!(rig.wait(rig.accounts.get()), Ok(None));
-    assert!(rig.accounts.available() && rig.accounts.offers_wallet());
+    assert!(rig.accounts.available());
+    assert_eq!(rig.accounts.offers_wallet(), TEST_BUILD);
 }
 
 #[test]
@@ -98,7 +102,8 @@ fn finding_out_what_is_offered_sends_and_changes_nothing() {
     // Also while "Only this device" is on, and while a page is open.
     let rig = Rig::only_here();
     assert_eq!(rig.wait(rig.accounts.get()), Ok(None));
-    assert!(rig.accounts.available() && rig.accounts.offers_wallet());
+    assert!(rig.accounts.available());
+    assert_eq!(rig.accounts.offers_wallet(), TEST_BUILD);
     rig.engine.models().set_remote_enabled(true);
     rig.service().hold_pages(true);
     let page = rig.wait(rig.accounts.wallet_begin()).unwrap();
@@ -272,7 +277,7 @@ fn only_this_device_is_read_and_turned_off() {
     // Reading the account works; what needs the network is refused, and
     // nothing was sent.
     assert_eq!(rig.wait(rig.accounts.get()), Ok(None));
-    assert!(rig.accounts.offers_wallet());
+    assert_eq!(rig.accounts.offers_wallet(), TEST_BUILD);
     let said = rig
         .wait(rig.accounts.email_begin(PERSON.into()))
         .unwrap_err();

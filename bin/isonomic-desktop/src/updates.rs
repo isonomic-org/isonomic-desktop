@@ -38,6 +38,7 @@ fn status(state: &State) -> UpdateStatus {
         problems: state.problems,
         failed_clicks: state.failed_clicks,
         click_answer: state.click_answer.clone(),
+        unchecked: state.unchecked,
     }
 }
 

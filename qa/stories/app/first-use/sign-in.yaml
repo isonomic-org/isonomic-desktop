@@ -25,7 +25,6 @@ stories:
   title: Tab stays on the sign-in step
   covers: {onboarding-wallet: [focused], onboarding-email: [focused], onboarding-local: [focused], onboarding-previous: [focused]}
   tags: [a11y]
-  known: {why: 'Tab goes on to the buttons of the step underneath, which are out of sight', fails: Tab leaves it for Button None at window-backdrop/root/onboarding/onboarding-new-account}
   steps:
   - open: first-use/sign-in
   - tab_through: {in: onboarding-sign-in, from: onboarding-wallet}

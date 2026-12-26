@@ -70,6 +70,9 @@ pub struct UpdateStatus {
     /// The words of the last failed click: what is said over the window
     /// when `failed_clicks` moves, whatever `problem` says by then.
     pub click_answer: Option<String>,
+    /// The last check could not read the feed, so whether this is the
+    /// latest version is not known.
+    pub unchecked: bool,
 }
 
 impl UpdateStatus {

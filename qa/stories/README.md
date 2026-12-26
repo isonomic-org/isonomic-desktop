@@ -91,7 +91,7 @@ A target is an id, or a map of `role`, `name`, `text` and `within`. `text` is wh
 | `pick` | answers the file picker |
 | `forget_url` | puts an empty page in the place of the last one opened, so that opening the same page again is seen |
 | `play_out` | lets first use's motion end, which runs on the system's clock; `resend-wait` ends the wait for another code |
-| `updates` | the state of updates: `{stage, version, problem, click_failed}` |
+| `updates` | the state of updates: `{stage, version, problem, click_failed, unchecked}`; `unchecked: true` is a last check that could not read the feed |
 | `resize_through` | `{from, to, by, expect}`: resizes the window a little at a time and back, with the checks made at every size |
 | `pass` | lets seconds go by |
 | `restart` | closes the window and opens it on the same settings |

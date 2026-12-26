@@ -72,6 +72,13 @@ pub struct AboutInputs {
     pub acknowledgements: Option<Action>,
 }
 
+/// Said when the last check could not read the feed.
+pub const UNCHECKED: &str =
+    "Isonomic couldn\u{2019}t check for updates. It tries again in a few hours.";
+
+/// The word beside a problem with an update.
+pub const FAILED: &str = "Update failed";
+
 /// The status line and its word.
 pub fn update_word(about: &AboutInputs) -> (&'static str, Tone, String) {
     if !about.updates_on {
@@ -79,6 +86,9 @@ pub fn update_word(about: &AboutInputs) -> (&'static str, Tone, String) {
     }
     let version = &about.status.version;
     let (word, tone, line) = match about.status.stage {
+        UpdateStage::None if about.status.unchecked => {
+            ("Couldn\u{2019}t check", Tone::Warning, UNCHECKED.into())
+        }
         UpdateStage::None => (
             "Up to date",
             Tone::Success,
@@ -101,7 +111,9 @@ pub fn update_word(about: &AboutInputs) -> (&'static str, Tone, String) {
         ),
     };
     match &about.status.problem {
-        Some(problem) => (word, Tone::Warning, problem.clone()),
+        // The word says the same as the line: a release that was refused
+        // or could not be opened is not "Up to date" or "Ready".
+        Some(problem) => (FAILED, Tone::Warning, problem.clone()),
         None => (word, tone, line),
     }
 }

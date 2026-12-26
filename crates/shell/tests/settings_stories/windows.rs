@@ -205,7 +205,7 @@ impl World {
         only(
             with,
             "updates",
-            &["stage", "version", "problem", "click_failed"],
+            &["stage", "version", "problem", "click_failed", "unchecked"],
         )?;
         let View::Window(shell) = &self.opened()?.view else {
             return Err("only the whole window shows updates".into());

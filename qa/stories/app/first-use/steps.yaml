@@ -111,7 +111,7 @@ stories:
   title: Tab stays on the models' step
   covers: {onboarding-switch-16: [focused]}
   tags: [a11y]
-  known: {why: 'Tab goes on to the buttons of the steps underneath, which are out of sight', fails: Tab leaves it for Button None at window-backdrop/root/onboarding/onboarding-new-account}
+  known: {why: 'The kit draws the models'' "Learn more" links with no Tab stop', fails: 'Tab does not reach 8: Link None'}
   steps:
   - open: first-use/models
   - tab_through: {in: onboarding-models, from: {role: TextInput, name: Search}}

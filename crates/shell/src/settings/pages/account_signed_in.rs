@@ -81,7 +81,7 @@ fn account_rows(account: &AccountInfo) -> Vec<SettingItem> {
     )
     .keywords(["Status", "chain", "Account"]);
     let kind = match account.kind {
-        AccountKind::Device => "Made on a computer",
+        AccountKind::Device => "Email account",
         AccountKind::Wallet => "Wallet account",
     };
     let kind_line = format!("{kind}, created {}", day(account.created_at));
