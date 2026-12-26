@@ -49,6 +49,30 @@ stories:
   - key: enter
   - play_out: null
   - expect: {present: onboarding-terms}
+- id: first-use.keyboard-only
+  title: Without a pointer each screen's first control has the focus, from the first screen to signing in
+  covers: {onboarding-new-account: [first-focus], onboarding-accept: [first-focus], onboarding-wallet: [first-focus], onboarding-next: [first-focus], onboarding-carry-on: [first-focus]}
+  tags: [a11y]
+  steps:
+  - open: first-use
+  - wait: {until: focused, target: onboarding-new-account}
+  - key: enter
+  - play_out: null
+  - wait: {until: focused, target: onboarding-accept}
+  - key: enter
+  - play_out: null
+  - expect: {present: onboarding-sign-in}
+  - wait: {until: focused, target: onboarding-wallet}
+  - key: enter
+  - wait: {until: idle}
+  - play_out: null
+  - wait: {until: focused, target: onboarding-next}
+  - act: {click: onboarding-back}
+  - play_out: null
+  - wait: {until: focused, target: onboarding-carry-on}
+  - key: enter
+  - play_out: null
+  - expect: {present: onboarding-created}
 - id: first-use.terms
   title: The terms, before anything is kept
   covers: {onboarding-terms: [open], onboarding-stepper: [step-1], onboarding-accept: [rest], onboarding-decline: [rest], onboarding-disclosure: [top]}

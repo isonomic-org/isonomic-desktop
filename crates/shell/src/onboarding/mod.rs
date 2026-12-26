@@ -29,6 +29,7 @@ mod flow;
 mod flow_bodies;
 mod flow_lists;
 mod flow_view;
+mod focus_start;
 mod laptop;
 mod links;
 pub mod machine;
@@ -121,6 +122,10 @@ pub struct Onboarding {
     card_frame: Option<Drawn>,
     /// When the fourth screen started, on the third screen's clock.
     sign_in_on: Option<f32>,
+    /// The screen the keyboard's focus last started on, and the focus its
+    /// main button takes.
+    screen_on: Option<focus_start::Screen>,
+    start: ui::FocusHandle,
     /// What answers for accounts; the sign-in under way in the browser,
     /// and which it is, so that a late answer to an earlier one is known;
     /// whether "Stay local" is being answered; and the account signed in
@@ -251,6 +256,8 @@ impl Onboarding {
             card: None,
             card_frame: None,
             sign_in_on: None,
+            screen_on: None,
+            start: cx.focus_handle(),
             accounts: backend.accounts(),
             waiting: None,
             sign_in_ask: 0,

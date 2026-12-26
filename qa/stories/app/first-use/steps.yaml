@@ -219,7 +219,8 @@ stories:
   - act: {click: onboarding-next}
   - wait: {until: idle}
   - expect: {present: {text: 'wasn’t downloaded: There is no room on the disk.'}, call: {name: setup.download, least: 1}}
-  - pass: 6
+  # Each model that fails is said for 4 s, and both models on fail here.
+  - pass: 9
   - play_out: null
   - open: home
   - expect: {present: [rail, home]}

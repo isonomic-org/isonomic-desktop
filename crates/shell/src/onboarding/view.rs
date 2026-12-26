@@ -12,6 +12,7 @@ use ui::component::Icon;
 use ui::onboarding::terms::at as third;
 use ui::onboarding::OnboardingText as _;
 use ui::onboarding::{self as design, at};
+use ui::prelude::FluentBuilder as _;
 use ui::AppContext as _;
 use ui::{
     canvas, div, logo, motion, point, px, Context, FontWeight, InteractiveElement as _,
@@ -74,6 +75,9 @@ impl Onboarding {
                     .outline()
                     // Out of sight behind the terms, Tab no longer stops here.
                     .tab_stop(self.terms_now().is_none())
+                    .when(self.terms_now().is_none(), |button| {
+                        button.track_focus(&self.start)
+                    })
                     .w(px(wide))
                     .h(px(tall))
                     .pl(px(pad_left))
@@ -133,6 +137,7 @@ impl Render for Onboarding {
             self.start(cx);
         }
         self.scale = window.scale_factor();
+        self.focus_start(window, cx);
         if self.search.is_none() {
             self.search = Some([0, 1].map(|_| {
                 let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search"));
