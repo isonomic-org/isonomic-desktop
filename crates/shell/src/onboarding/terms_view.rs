@@ -163,6 +163,15 @@ impl Onboarding {
             .child(div().w_full().flex().gap_2().children(bars))
     }
 
+    /// A button of the footer, at its size, before it is given a look and
+    /// a press.
+    pub(super) fn footer_button(id: &'static str, label: &'static str) -> Button {
+        Button::new(id)
+            .label(label)
+            .h(px(buttons::BUTTON))
+            .px(px(buttons::BUTTON_PAD))
+    }
+
     /// A footer button: back, or forward, and what a press does. `live`
     /// is false once a later screen is over its own: it is still drawn,
     /// out of sight, but Tab no longer stops on it.
@@ -174,11 +183,8 @@ impl Onboarding {
         press: fn(&mut Self, &mut Context<Self>),
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let button = Button::new(id)
-            .label(label)
+        let button = Self::footer_button(id, label)
             .tab_stop(live)
-            .h(px(buttons::BUTTON))
-            .px(px(buttons::BUTTON_PAD))
             .disabled(!forward && self.checking_code())
             .on_click(cx.listener(move |view, _, _, cx| press(view, cx)));
         // A press here is a press, not the start of moving the window.

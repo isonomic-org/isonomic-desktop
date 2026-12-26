@@ -30,7 +30,7 @@ impl Onboarding {
         cx: &mut Context<Self>,
     ) {
         let offered = with != SignInWith::Wallet || self.accounts.offers_wallet();
-        if !self.may_sign_in() || !offered || self.email.is_some() {
+        if !self.may_sign_in() || !offered || self.emailing() {
             return;
         }
         self.trouble = None;
@@ -112,7 +112,7 @@ impl Onboarding {
     fn start_way(&mut self, with: SignInWith, window: &mut Window, cx: &mut Context<Self>) {
         self.forget_only_here(cx);
         match with {
-            SignInWith::Email => self.start_email(window, cx),
+            SignInWith::Email => self.send_code(window, cx),
             SignInWith::Wallet => self.sign_in(with, cx),
         }
     }
