@@ -69,11 +69,15 @@ pub const STEPS: [Step; 4] = [
         (
             "STEP 3 \u{b7} OPTIONAL",
             "Local AI models",
-            "Choose which models run on this machine. You can change this any time.",
+            "Choose which models to download. You can change this in Settings.",
             3,
         ),
-        "Turn on local AI models",
-        "Models run on this machine and start only when an app needs them.",
+        "Choose your AI models",
+        concat!(
+            "They run on this ",
+            computer!(),
+            ". What you turn on downloads in the background."
+        ),
         true,
         "Next step",
     ),
@@ -82,11 +86,11 @@ pub const STEPS: [Step; 4] = [
         (
             "STEP 4 \u{b7} OPTIONAL",
             "Add integrations",
-            "Supercharge your workflow and connect the tools you use every day to your account.",
+            "Connect the tools you use every day. You can also do this later in Settings.",
             4,
         ),
         "Integrations and connected apps",
-        "Supercharge your workflow and connect the tool you use every day.",
+        "Connect the tools you use every day. Chat can use them when you ask.",
         true,
         "Next step",
     ),
@@ -95,11 +99,15 @@ pub const STEPS: [Step; 4] = [
         (
             "STEP 5",
             "Finish",
-            "Choose whether Isonomic starts at login, then launch.",
+            concat!(
+                "Choose if Isonomic starts with your ",
+                computer!(),
+                ", then open it."
+            ),
             5,
         ),
         "Isonomic lives in your menu bar",
-        "Closing a window hides it \u{2014} your node keeps running. Only Quit from the menu bar shuts the stack down, in reverse dependency order.",
+        "Closing the window keeps Isonomic running, so downloads can finish. To stop it, choose Quit from its menu bar icon.",
         false,
         "Finish setup",
     ),
@@ -311,14 +319,14 @@ pub fn short(id: &str) -> String {
 pub const AT_LOGIN: (&str, &str) = (
     "Start Isonomic at login",
     concat!(
-        "Isonomic\u{2019}s services start when you sign in to this ",
+        "Isonomic\u{2019}s services start quietly when you sign in to this ",
         computer!(),
-        ", with no window open, so apps are ready."
+        ". You can change this in Settings."
     ),
 );
 pub const AFTER: (&str, &str) = (
-    "What happens when you finish",
-    "Isonomic\u{2019}s services start and the models you chose begin to download. Then Chat opens, and what is still downloading carries on.",
+    "What happens next",
+    "Isonomic starts its engine and opens Chat once your first model is ready. You can also continue while it downloads, and the rest keep downloading in the background.",
 );
 
 #[cfg(test)]
