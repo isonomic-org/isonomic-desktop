@@ -21,6 +21,8 @@ use tokio::sync::watch;
 
 use super::account_engine::EngineAccounts;
 use super::account_port::{AccountPort, Unavailable};
+use super::backup_engine::EngineBackups;
+use super::backup_port::{BackupPort, NoBackups};
 use crate::logs::LogSource;
 
 /// An answer that comes later, or the engine's words when it fails.
@@ -44,6 +46,11 @@ pub trait SettingsEngine: LogSource {
     /// What answers for accounts.
     fn accounts(&self) -> Arc<dyn AccountPort> {
         Arc::new(Unavailable)
+    }
+
+    /// What answers for backups.
+    fn backups(&self) -> Arc<dyn BackupPort> {
+        Arc::new(NoBackups)
     }
 
     /// Whether the recovery kit was saved, and when (`identity.kit_status`).
@@ -228,6 +235,10 @@ impl SettingsEngine for Client {
 
     fn accounts(&self) -> Arc<dyn AccountPort> {
         Arc::new(EngineAccounts::new(self.clone()))
+    }
+
+    fn backups(&self) -> Arc<dyn BackupPort> {
+        Arc::new(EngineBackups::new(self.clone()))
     }
 
     fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
