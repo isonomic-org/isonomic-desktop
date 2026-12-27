@@ -66,6 +66,7 @@ impl Render for Shell {
                 });
             }
         }
+        self.listen_for_tab(window, cx);
         if self.first_run.is_none() {
             self.tell_update_failure(window, cx);
         }

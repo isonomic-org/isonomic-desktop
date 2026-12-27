@@ -73,6 +73,7 @@ pub mod dialog_keys;
 pub mod downloads;
 pub mod finder;
 pub mod first_run;
+mod focus;
 pub mod folders;
 pub mod install;
 pub mod kept_tabs;
@@ -181,6 +182,8 @@ pub struct Shell {
     /// counts while its dialog still holds the other end.
     dialogs: Vec<(SharedString, std::rc::Weak<()>)>,
     notices: notices::Slot,
+    /// Tab goes on when what had the focus left the screen.
+    tab_focus: focus::Slot,
 }
 
 impl Shell {
@@ -221,6 +224,7 @@ impl Shell {
             data_saving: None,
             dialogs: Vec::new(),
             notices: Default::default(),
+            tab_focus: Default::default(),
         }
     }
 
