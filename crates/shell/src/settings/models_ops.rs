@@ -344,13 +344,16 @@ impl Settings {
     }
 }
 
+/// What the engine says when a request never reached the server.
+const NOT_SENT: &str = "error sending request";
+
 /// Why a download failed, in words for its row. The engine's own reason is
-/// kept unless it quotes an address, which only a failed request does: the
-/// network is then the likely cause, and the address means nothing to the
-/// person.
+/// kept unless the request never reached the server: the network is then
+/// the cause, and the address it quotes means nothing to the person. A
+/// server's refusal, such as a missing model, keeps its own reason.
 fn download_failed(reason: Option<String>) -> String {
     match reason {
-        Some(reason) if !reason.contains("://") => reason,
+        Some(reason) if !reason.contains(NOT_SENT) => reason,
         Some(_) => {
             "The download couldn't reach the internet. Check the connection and try again.".into()
         }
@@ -373,5 +376,11 @@ mod tests {
             "The disk is full."
         );
         assert_eq!(download_failed(None), "The download failed.");
+    }
+
+    #[test]
+    fn a_server_refusal_keeps_its_own_reason() {
+        let refused = "HTTP status client error (404 Not Found) for url (https://x.example/m.gguf)";
+        assert_eq!(download_failed(Some(refused.into())), refused);
     }
 }
