@@ -109,6 +109,10 @@ pub struct Choice {
     pub label: SharedString,
     pub act: Action,
     pub destructive: bool,
+    /// Off: shown, and pressing it does nothing.
+    pub disabled: bool,
+    /// What checks find it by, once the menu is open.
+    pub id: Option<SharedString>,
 }
 
 impl Choice {
@@ -117,7 +121,21 @@ impl Choice {
             label: label.into(),
             act,
             destructive: false,
+            disabled: false,
+            id: None,
         }
+    }
+
+    /// Found by `id` once the menu is open.
+    pub fn id(mut self, id: impl Into<SharedString>) -> Self {
+        self.id = Some(id.into());
+        self
+    }
+
+    /// Shown, but pressing it does nothing.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
     }
 
     /// A choice that takes something away, drawn as such.
@@ -144,8 +162,12 @@ pub fn more(
         .dropdown_menu(move |menu, _, _| {
             choices.iter().fold(menu, |menu, choice| {
                 let act = choice.act.clone();
-                let entry = PopupMenuItem::new(choice.label.clone())
+                let mut entry = PopupMenuItem::new(choice.label.clone())
+                    .disabled(choice.disabled)
                     .on_click(move |_, window, cx| act(window, cx));
+                if let Some(id) = &choice.id {
+                    entry = entry.id(ui::ElementId::from(id.clone()));
+                }
                 menu.item(if choice.destructive {
                     entry.destructive()
                 } else {
