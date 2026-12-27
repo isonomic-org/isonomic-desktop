@@ -58,7 +58,7 @@ stories:
 - id: engine.service.models
   title: 'Engine, settings.engine.service.models: read only: what it says'
   covers: {'settings.engine.service.{service}': [known]}
-  given: {engine: {services: [{name: models, tier: 1, state: healthy, restart_count: 0, last_healthy_unix: 1796255000}, {name: tools, tier: 1, state: starting, restart_count: 0, last_healthy_unix: 1796255000}, {name: memory, tier: 1, state: degraded, restart_count: 2, last_healthy_unix: 1796255000}, {name: index, tier: 1, state: stopped, restart_count: 0, last_healthy_unix: 1796255000}]}}
+  given: {engine: {services: [{name: models, tier: 1, state: healthy, restart_count: 0, last_healthy_unix: 1796255000}, {name: tools, tier: 1, state: starting, restart_count: 0, last_healthy_unix: null}, {name: memory, tier: 1, state: degraded, restart_count: 2, last_healthy_unix: 1796255000}, {name: index, tier: 1, state: stopped, restart_count: 0, last_healthy_unix: 1796255000}]}}
   steps:
   - open: settings/engine
   - expect: {present: settings.engine.service.models}
@@ -79,7 +79,7 @@ stories:
 - id: engine.service.models@starting
   title: 'Engine: settings.engine.service.models in state "starting"'
   covers: {'settings.engine.service.{service}': [starting]}
-  given: {engine: {services: [{name: memory, tier: 1, state: starting, restart_count: 0, last_healthy_unix: 1796255000}]}}
+  given: {engine: {services: [{name: memory, tier: 1, state: starting, restart_count: 0, last_healthy_unix: null}]}}
   steps:
   - open: settings/engine
   - expect: {text: {target: settings.engine.service.memory, contains: Starting}}
@@ -353,7 +353,7 @@ stories:
 - id: engine.flow.service-states
   title: 'Each service says its state: Healthy, Starting, Degraded, Stopped; a degraded one offers Retry and its last lines'
   covers: {'settings.engine.service.{service}': ['flow:service-states']}
-  given: {engine: {services: [{name: models, tier: 1, state: healthy, restart_count: 0, last_healthy_unix: 1796255000}, {name: tools, tier: 1, state: starting, restart_count: 0, last_healthy_unix: 1796255000}, {name: memory, tier: 1, state: degraded, restart_count: 2, last_healthy_unix: 1796255000}, {name: index, tier: 1, state: stopped, restart_count: 0, last_healthy_unix: 1796255000}]}}
+  given: {engine: {services: [{name: models, tier: 1, state: healthy, restart_count: 0, last_healthy_unix: 1796255000}, {name: tools, tier: 1, state: starting, restart_count: 0, last_healthy_unix: null}, {name: memory, tier: 1, state: degraded, restart_count: 2, last_healthy_unix: 1796255000}, {name: index, tier: 1, state: stopped, restart_count: 0, last_healthy_unix: 1796255000}]}}
   steps:
   - open: settings/engine
   - expect: {text: {target: settings.engine.service.models, contains: Healthy}}
