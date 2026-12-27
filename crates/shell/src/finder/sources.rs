@@ -132,7 +132,7 @@ fn apps(shell: &Shell) -> Vec<Item> {
         .listed
         .iter()
         .enumerate()
-        .skip(1)
+        .filter(|(at, _)| crate::tabs::names_a_tab(*at))
         .map(|(at, tab)| Item {
             candidate: Candidate {
                 key: app_key(&tab.id),

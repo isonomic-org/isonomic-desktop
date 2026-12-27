@@ -216,7 +216,7 @@ fn main() {
             // Settings live in the Capsule until the engine stores them.
             // Apps' window requests (installing a model) queue here until the
             // shell exists to serve them.
-            let (requests, queued) = shell::install::requests();
+            let (requests, queued) = shell::requests::requests();
             let host = AppHost::new(client.clone(), Arc::clone(&settings)).with_requests(requests);
             let request_client = client.clone();
             let host_client = client.clone();

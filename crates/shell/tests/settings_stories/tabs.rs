@@ -15,7 +15,7 @@ use isonomic_proto::{ErrorCode, WireError};
 use isonomic_testkit::{DownloadStep, TestEngine};
 use serde_json::Value;
 use shell::apps::AppHost;
-use shell::{install, Shell};
+use shell::Shell;
 use ui::Context;
 
 use crate::story::only;
@@ -53,7 +53,7 @@ impl Tabs {
     }
 
     pub fn mount(&self, shell: &mut Shell, cx: &mut Context<Shell>) {
-        let (requests, queued) = install::requests();
+        let (requests, queued) = shell::requests::requests();
         for name in &self.names {
             let client = self.engine.client_on(self.runtime.handle());
             let host = AppHost::new(client, self.settings.clone()).with_requests(requests.clone());

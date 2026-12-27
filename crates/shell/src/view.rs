@@ -69,6 +69,10 @@ impl Render for Shell {
         if self.first_run.is_none() {
             self.tell_update_failure(window, cx);
         }
+        let alerts = match self.first_run {
+            Some(_) => None,
+            None => self.no_tabs.read(cx).alerts().map(|a| a.into_any_element()),
+        };
         let theme = cx.theme();
         let shown = match (&self.first_run, &self.install) {
             (Some(first_run), _) => first_run.clone().into_any_element(),
@@ -84,6 +88,8 @@ impl Render for Shell {
             .bg(theme.background)
             .text_color(theme.foreground)
             .child(self.bar(cx))
+            // Notices and problems, over a tab or "No tabs open" alike.
+            .children(alerts)
             .child(
                 div()
                     .id("tab-host")

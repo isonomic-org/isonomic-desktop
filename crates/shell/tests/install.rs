@@ -179,7 +179,7 @@ fn an_installed_model_resolves_without_showing_anything(cx: &mut TestAppContext)
 fn an_apps_request_shows_the_download_named_for_the_app(cx: &mut TestAppContext) {
     use isonomic_app::{WindowRequest, WindowRequests as _};
     let (source, _senders) = source(Ok(false), 0);
-    let (requests, queued) = shell::install::requests();
+    let (requests, queued) = shell::requests::requests();
     let (_, live) = watch::channel(Live::default());
     let (window, shell) = cx.update(|cx| {
         ui::init(cx);

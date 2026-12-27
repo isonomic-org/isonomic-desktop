@@ -70,6 +70,7 @@ pub mod notices;
 pub mod onboarding;
 pub mod preview;
 pub mod problems;
+pub mod requests;
 pub mod settings;
 pub mod state;
 pub mod tabs;
@@ -170,6 +171,8 @@ impl Shell {
     /// on connection and service status.
     pub fn new(live: watch::Receiver<Live>, cx: &mut Context<Self>) -> Self {
         let no_tabs = cx.new(|cx| NoTabs::new(live, cx));
+        // Its notices are drawn by the window, over any tab.
+        cx.observe(&no_tabs, |_, _, cx| cx.notify()).detach();
         let listed = vec![Listed {
             id: tabs::NO_TABS.into(),
             title: "No tabs open".into(),

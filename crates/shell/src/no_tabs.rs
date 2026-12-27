@@ -1,9 +1,10 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What the window shows while no tab is open: "No tabs open", and above
-//! it what the person should know or do. It is not a tab: the strip never
-//! lists it, and it can't be closed or kept.
+//! What the window shows while no tab is open: "No tabs open". It is not
+//! a tab: the strip never lists it, and it can't be closed or kept. It also
+//! holds what the person should know or do, which the window shows above
+//! any tab ([`NoTabs::alerts`]).
 //!
 //! It holds the latest `Live` value, which the window's state reads, and
 //! redraws when the engine link's watch changes. It never polls and never
@@ -140,18 +141,25 @@ fn alert(id: SharedString, alert: Alert) -> impl IntoElement {
     div().id(id).test_support().child(alert)
 }
 
-impl Render for NoTabs {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+impl NoTabs {
+    /// What the person should know or do, as kit alerts, while there is
+    /// any. The window draws them above whatever is on screen, a tab or
+    /// "No tabs open", so a kept tab never hides them.
+    pub(crate) fn alerts(&self) -> Option<impl IntoElement> {
+        let notices = self.notices.iter().enumerate().map(|(i, (title, text))| {
+            let id = format!("notice-{i}");
+            alert(
+                id.clone().into(),
+                Alert::warning(SharedString::from(format!("{id}-alert")), text.clone())
+                    .title(title.clone()),
+            )
+        });
         let notices = (!self.notices.is_empty()).then(|| {
-            let each = self.notices.iter().enumerate().map(|(i, (title, text))| {
-                let id = format!("notice-{i}");
-                alert(
-                    id.clone().into(),
-                    Alert::warning(SharedString::from(format!("{id}-alert")), text.clone())
-                        .title(title.clone()),
-                )
-            });
-            v_flex().id("notices").test_support().gap_2().children(each)
+            v_flex()
+                .id("notices")
+                .test_support()
+                .gap_2()
+                .children(notices)
         });
         let problem = self.problem().map(|problem| {
             alert(
@@ -166,19 +174,29 @@ impl Render for NoTabs {
                 Alert::warning("schema-unreadable-alert", warning).title("Update Isonomic"),
             )
         });
-        v_flex()
-            .size_full()
-            .p_6()
-            .gap_2()
-            .children(notices)
-            .children(problem)
-            .children(schema)
-            .child(div().flex_1().min_h_0().child(crate::view::empty_state(
-                crate::tabs::NO_TABS,
-                "",
-                "No tabs open",
-                "Click the plus button to open an app.",
-            )))
+        let any = notices.is_some() || problem.is_some() || schema.is_some();
+        any.then(|| {
+            v_flex()
+                .id("alerts")
+                .test_support()
+                .w_full()
+                .p_2()
+                .gap_2()
+                .children(notices)
+                .children(problem)
+                .children(schema)
+        })
+    }
+}
+
+impl Render for NoTabs {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        crate::view::empty_state(
+            crate::tabs::NO_TABS,
+            "",
+            "No tabs open",
+            "Click the plus button to open an app.",
+        )
     }
 }
 

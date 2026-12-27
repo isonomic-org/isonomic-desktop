@@ -37,9 +37,7 @@ use going::go;
 const FILES_APP: &str = "com.isonomic.folders-check";
 
 thread_local! {
-    /// Mouse presses that reached the app's own view on this test's thread
-    /// (each test drives its window on its own): the probe for what the
-    /// window lets the app see.
+    /// Mouse presses that reached the app's view, on this test's thread.
     static PRESSES: AtomicUsize = const { AtomicUsize::new(0) };
 }
 

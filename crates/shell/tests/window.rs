@@ -214,3 +214,40 @@ fn the_window_can_be_made_no_smaller_than_its_minimum(cx: &mut ui::TestAppContex
     let options = cx.update(|cx| shell::lifecycle::window_options(cx, None));
     assert_eq!(options.window_min_size, Some(ui::tokens::window_minimum()));
 }
+
+#[ui::test]
+fn a_notice_shows_over_a_tab_too(cx: &mut TestAppContext) {
+    let (_publish, live) = watch::channel(Live::default());
+    let (window, shell) = open(cx, live);
+    // A tab is on screen, not "No tabs open".
+    cx.update_window(window, |_, window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.open_preview("Plan", shell::preview::SAMPLE, window, cx);
+        })
+    })
+    .unwrap();
+    cx.run_until_parked();
+    assert!(!shown(cx, window, None, NO_TABS));
+    shell.update(cx, |shell, cx| {
+        shell.no_tabs().update(cx, |no_tabs, cx| {
+            no_tabs.add_notice(
+                "Move Isonomic to Applications",
+                "Move Isonomic to the Applications folder and open it from there.".into(),
+                cx,
+            )
+        })
+    });
+    cx.run_until_parked();
+    assert!(
+        shown(cx, window, None, "notice-0"),
+        "the tab hides no notice"
+    );
+    let (notice, tab) = cx
+        .update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let bounds = |id: &'static str| window.find(id).bounds();
+            (bounds("notice-0"), bounds("tab-host"))
+        })
+        .unwrap();
+    assert!(notice.bottom() <= tab.top(), "it sits above the tab");
+}

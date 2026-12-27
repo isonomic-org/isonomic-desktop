@@ -247,7 +247,7 @@ fn a_problem_an_app_reports_is_written_and_asked_about(cx: &mut TestAppContext) 
     });
     reports.update(cx, |r, _| r.write_with(writer));
     // The app's request goes through the window's queue, as from an app.
-    let (requests, queued) = shell::install::requests();
+    let (requests, queued) = shell::requests::requests();
     struct NoModels;
     impl shell::install::ModelSource for NoModels {
         fn installed(&self, _: &str) -> BoxFuture<'static, Result<bool, String>> {

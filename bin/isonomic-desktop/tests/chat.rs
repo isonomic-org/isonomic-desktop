@@ -142,7 +142,7 @@ fn chat_asks_the_window_to_install_a_missing_model(cx: &mut TestAppContext) {
         engine.models().uninstall(model);
     }
     let client = engine.client_on(runtime.handle());
-    let (requests, queued) = shell::install::requests();
+    let (requests, queued) = shell::requests::requests();
     let host =
         AppHost::new(client.clone(), Arc::new(MemorySettings::default())).with_requests(requests);
     let (_, live) = watch::channel(Live::default());
@@ -174,7 +174,7 @@ fn chat_asks_the_window_to_install_a_missing_model(cx: &mut TestAppContext) {
         _ => None,
     });
     let chat_shell = chat.unwrap().read_with(cx, |chat, _| chat.shell().clone());
-    // Home's "Install" button, as the person would press it.
+    // The "Install" button on Chat's start screen, as the person would press it.
     let taken = chat_shell.update(cx, |s, cx| s.install_model("chat-small", cx));
     assert!(taken, "the window took the request");
     wait_until(cx, &shell, |shell| shell.model_install().is_some());

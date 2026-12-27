@@ -105,6 +105,12 @@ impl TabStore for SettingsTabs {
 /// first in the lineup.
 pub const NO_TABS: &str = "no-tabs";
 
+/// Whether the lineup's entry at `of` is something a tab shows: every
+/// entry but the first, which is "No tabs open" in their place.
+pub(crate) fn names_a_tab(of: usize) -> bool {
+    of != 0
+}
+
 /// Where `listed`'s first entry, "No tabs open", stands in for the tabs.
 pub(crate) fn no_tab(listed: &[Listed]) -> OpenTab {
     OpenTab {
@@ -118,7 +124,7 @@ pub(crate) fn no_tab(listed: &[Listed]) -> OpenTab {
 impl Shell {
     /// Whether `open[at]` is a tab, not "No tabs open" in their place.
     pub(crate) fn is_tab(&self, at: usize) -> bool {
-        self.open[at].of != 0
+        names_a_tab(self.open[at].of)
     }
 
     /// Whether a tab is on screen, or behind Settings.
@@ -129,7 +135,7 @@ impl Shell {
     /// Where in the lineup what can be opened as `id` is.
     pub(crate) fn openable(&self, id: &str) -> Option<usize> {
         let of = self.listed.iter().position(|entry| entry.id == id)?;
-        (of > 0).then_some(of)
+        names_a_tab(of).then_some(of)
     }
 
     /// Put `entries` in the lineup, in order: each app, or its placeholder.
@@ -197,8 +203,13 @@ impl Shell {
 
     /// The ids of the open tabs, left to right.
     pub fn open_tabs(&self) -> Vec<&str> {
-        let tabs = self.open.iter().filter(|tab| tab.of != 0);
-        tabs.map(|tab| tab.id.as_ref()).collect()
+        self.tabs().map(|(_, tab)| tab.id.as_ref()).collect()
+    }
+
+    /// The open tabs, left to right, each with where it is in `open`.
+    pub(crate) fn tabs(&self) -> impl Iterator<Item = (usize, &OpenTab)> {
+        let open = self.open.iter().enumerate();
+        open.filter(|(_, tab)| names_a_tab(tab.of))
     }
 
     /// The open tab of what the lineup holds at `of` that was shown last;
@@ -285,10 +296,8 @@ impl Shell {
         let kept = |id: &str| ![crate::preview::PREVIEW_TAB, crate::data::DATA_TAB].contains(&id);
         store.save(&OpenTabs {
             apps: self
-                .open
-                .iter()
-                .filter(|tab| tab.of != 0)
-                .map(|tab| self.listed[tab.of].id.to_string())
+                .tabs()
+                .map(|(_, tab)| self.listed[tab.of].id.to_string())
                 .filter(|id| kept(id))
                 .collect(),
         });
@@ -400,8 +409,10 @@ impl Shell {
 
     /// The strip of open tabs, with the plus after them, in the bar.
     pub(crate) fn strip(&self, cx: &Context<Self>) -> impl IntoElement {
-        // "No tabs open" is never one, and is only there without them.
-        let tabs = self.open.iter().filter(|open| open.of != 0).map(|open| {
+        // "No tabs open" is never one, and is only there without them, so
+        // the strip counts its own places and they are mapped to `open`.
+        let places: Vec<usize> = self.tabs().map(|(at, _)| at).collect();
+        let tabs = self.tabs().map(|(_, open)| {
             let (tab, id) = (&self.listed[open.of], open.id.clone());
             let icon = div()
                 .id(SharedString::from(format!("tab-{id}")))
@@ -444,12 +455,15 @@ impl Shell {
             .segmented()
             .track_scroll(&self.strip_scroll)
             .children(tabs)
-            .on_click(cx.listener(|shell, at: &usize, window, cx| {
-                shell.select(*at, window, cx);
+            .on_click(cx.listener(move |shell, place: &usize, window, cx| {
+                if let Some(&at) = places.get(*place) {
+                    shell.select(at, window, cx);
+                }
             }));
         // Settings stands in for every tab.
-        if !self.settings.shown && self.tab_open() {
-            bar = bar.selected_index(self.selected);
+        let place = self.tabs().position(|(at, _)| at == self.selected);
+        if let Some(place) = place.filter(|_| !self.settings.shown) {
+            bar = bar.selected_index(place);
         }
         div()
             .id("tab-strip")
