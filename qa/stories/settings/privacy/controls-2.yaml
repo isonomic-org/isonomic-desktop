@@ -135,7 +135,8 @@ stories:
   steps:
   - open: settings/privacy/reports
   - expect: {present: settings.privacy.reports-kept.list}
-  - expect: {text: {target: settings.privacy.reports-kept.list, contains: [Isonomic stopped, 'Nov 30, 2026']}}
+  - expect: {present: settings.privacy.reports-kept.0001796000000000-panic.show}
+  - expect: {text: {target: settings.privacy, contains: [Isonomic stopped, 'Nov 30, 2026']}}
   backend:
   - engine_calls: reads
   - store_writes: 0
