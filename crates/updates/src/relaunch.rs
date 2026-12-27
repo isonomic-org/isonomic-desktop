@@ -129,9 +129,11 @@ mod tests {
         );
 
         let linux = installed(Os::Linux, "/opt/isonomic/isonomic-desktop");
+        // Joined by the system the test runs on, as the app's own path is.
+        let program = Path::new("/opt/isonomic").join("isonomic-desktop");
         assert_eq!(
             words(&waiter(&linux, 42))[3..],
-            ["42", "/opt/isonomic/isonomic-desktop"]
+            ["42".to_owned(), program.display().to_string()]
         );
 
         let windows = installed(Os::Windows, "C:/Users/o'neil/Isonomic/isonomic-desktop.exe");
