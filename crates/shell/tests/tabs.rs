@@ -2,23 +2,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The open tabs in a headless window against the SDK testkit: the apps'
-//! places on the rail, a placeholder giving way to its app, opening,
-//! switching and closing, and the tabs coming back in the next window.
+//! places in the lineup, a placeholder giving way to its app, opening,
+//! switching and closing, "No tabs open" when none is, and the tabs coming
+//! back in the next window.
 
 extern crate ui as gpui;
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use futures::future::BoxFuture;
 use isonomic_app::{
     register, App, AppContext, Capabilities, Manifest, MemorySettings, Registration, SettingsStore,
 };
 use isonomic_client::Live;
 use isonomic_testkit::TestEngine;
 use shell::apps::{lineup, AppHost, AppState, Entry, LINEUP};
-use shell::logs::LogSource;
-use shell::tabs::{SettingsTabs, TABS_KEY};
+use shell::tabs::{SettingsTabs, NO_TABS, TABS_KEY};
 use shell::Shell;
 use tokio::sync::watch;
 use ui::test::TestWindowExt as _;
@@ -28,17 +27,8 @@ use ui::{
     WindowOptions,
 };
 
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
+#[path = "support/going.rs"]
+mod going;
 
 /// Counted per app: `Chatty` in one test only, `Extra` in none.
 static UNLOADS: AtomicUsize = AtomicUsize::new(0);
@@ -124,11 +114,11 @@ fn open(
             })),
             ..Default::default()
         };
-        ui::open_window(options, cx, |_, cx| {
+        ui::open_window(options, cx, |window, cx| {
             cx.new(|cx| {
-                let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                let mut shell = Shell::new(live, cx);
                 shell.mount_lineup(lineup(&LINEUP, built), &host, cx);
-                shell.keep_tabs_in(Arc::new(SettingsTabs(Arc::clone(kept))), cx);
+                shell.keep_tabs_in(Arc::new(SettingsTabs(Arc::clone(kept))), window, cx);
                 shell
             })
         })
@@ -152,8 +142,10 @@ impl Harness {
         .unwrap();
     }
 
-    fn rail(&self, cx: &mut TestAppContext, id: &str) {
-        self.click(cx, format!("rail-{id}"));
+    /// Go to the tab of `id` shown last, or open one, as search does.
+    fn go(&self, cx: &mut TestAppContext, id: &str) {
+        going::go(cx, self.window, &self.shell, id);
+        cx.run_until_parked();
     }
 
     fn shown(&self, cx: &mut TestAppContext, id: String) -> bool {
@@ -239,11 +231,13 @@ fn every_place_names_an_icon_the_catalog_has() {
 #[ui::test]
 fn all_six_open_as_tabs_and_switch(cx: &mut TestAppContext) {
     let h = open(cx, vec![register::<Chatty>()], &settings());
-    assert_eq!(h.open_tabs(cx), ["home"], "nothing is open at first");
-    assert!(h.shown(cx, "tab-home".into()));
+    assert!(h.open_tabs(cx).is_empty(), "nothing is open at first");
+    assert_eq!(h.selected(cx), NO_TABS);
+    assert!(h.shown(cx, NO_TABS.into()));
+    assert!(!h.shown(cx, format!("tab-{NO_TABS}")));
     assert!(!h.shown(cx, format!("tab-{CHAT}")));
     for place in LINEUP {
-        h.rail(cx, place.id);
+        h.go(cx, place.id);
         assert_eq!(h.selected(cx), place.id);
         assert!(h.shown(cx, format!("tab-{}", place.id)), "{}", place.name);
         // Chat is in this build; the others say they are not.
@@ -255,27 +249,28 @@ fn all_six_open_as_tabs_and_switch(cx: &mut TestAppContext) {
     h.click(cx, format!("tab-{CHAT}"));
     assert_eq!(h.selected(cx), CHAT);
     assert!(h.shown(cx, format!("app-{CHAT}")));
-    // The rail opens no second tab of an app.
-    h.rail(cx, DOCS);
-    assert_eq!(h.open_tabs(cx).len(), 7);
+    // Going to an app opens no second tab of it.
+    h.go(cx, DOCS);
+    assert_eq!(h.open_tabs(cx).len(), 6);
+    assert!(!h.shown(cx, NO_TABS.into()));
     // Round the strip, both ways.
     assert_eq!(h.step(cx, false), "com.isonomic.design");
-    h.click(cx, "tab-home".into());
+    h.click(cx, format!("tab-{CHAT}"));
     assert_eq!(h.step(cx, true), "com.isonomic.studio");
-    assert_eq!(h.step(cx, false), "home");
+    assert_eq!(h.step(cx, false), CHAT);
 }
 
 #[ui::test]
-fn closing_a_tab_unloads_its_app_and_the_rail_opens_it_again(cx: &mut TestAppContext) {
+fn closing_a_tab_unloads_its_app_and_going_to_it_opens_it_again(cx: &mut TestAppContext) {
     let h = open(cx, vec![register::<Chatty>()], &settings());
-    h.rail(cx, CHAT);
+    h.go(cx, CHAT);
     h.built(cx, CHAT);
-    h.rail(cx, AGENT);
-    h.rail(cx, DOCS);
+    h.go(cx, AGENT);
+    h.go(cx, DOCS);
     // One in the background: the tab on screen stays.
     h.click(cx, format!("tab-close-{CHAT}"));
     assert_eq!(h.selected(cx), DOCS);
-    assert_eq!(h.open_tabs(cx), ["home", AGENT, DOCS]);
+    assert_eq!(h.open_tabs(cx), [AGENT, DOCS]);
     assert_eq!(UNLOADS.load(Ordering::SeqCst), 1);
     let tab = h.shell.read_with(cx, |s, _| s.app(CHAT).cloned()).unwrap();
     assert!(tab.read_with(cx, |tab, _| matches!(tab.state(), AppState::Closed)));
@@ -284,25 +279,42 @@ fn closing_a_tab_unloads_its_app_and_the_rail_opens_it_again(cx: &mut TestAppCon
     h.click(cx, format!("tab-close-{AGENT}"));
     assert_eq!(h.selected(cx), DOCS);
     h.click(cx, format!("tab-close-{DOCS}"));
-    assert_eq!(h.selected(cx), "home");
-    // Home has no close button, and stays when asked.
-    assert!(!h.shown(cx, "tab-close-home".into()));
-    let closed = cx
+    // The last one: the window says no tab is open.
+    assert!(h.open_tabs(cx).is_empty());
+    assert_eq!(h.selected(cx), NO_TABS);
+    assert!(h.shown(cx, NO_TABS.into()));
+    // That is no tab: it can't be closed, stepped to or opened.
+    let (closed, opened) = cx
         .update_window(h.window, |_, window, cx| {
-            h.shell
-                .update(cx, |shell, cx| shell.close_tab("home", window, cx))
+            h.shell.update(cx, |shell, cx| {
+                shell.close_shown_tab(window, cx);
+                shell.step_tab(false, window, cx);
+                let closed = shell.close_tab(NO_TABS, window, cx);
+                (closed, shell.new_tab(NO_TABS, window, cx))
+            })
         })
         .unwrap();
-    assert!(!closed);
-    h.rail(cx, CHAT);
+    assert!(!closed && !opened);
+    assert_eq!(h.selected(cx), NO_TABS);
+    // The plus still opens apps, and "No tabs open" makes way.
+    let opened = cx
+        .update_window(h.window, |_, window, cx| {
+            h.shell
+                .update(cx, |shell, cx| shell.new_tab(CHAT, window, cx))
+        })
+        .unwrap();
+    assert!(opened);
     h.built(cx, CHAT);
-    assert_eq!(h.open_tabs(cx), ["home", CHAT]);
+    assert_eq!(h.open_tabs(cx), [CHAT]);
+    assert_eq!(h.selected(cx), CHAT);
+    assert!(!h.shown(cx, NO_TABS.into()));
 }
 
 #[ui::test]
 fn an_app_closed_while_it_opens_stays_closed(cx: &mut TestAppContext) {
     let h = open(cx, vec![register::<Docs>()], &settings());
-    h.rail(cx, DOCS);
+    // Not settled after: the grant's answer stays unread until the close.
+    going::go(cx, h.window, &h.shell, DOCS);
     let tab = h.shell.read_with(cx, |s, _| s.app(DOCS).cloned()).unwrap();
     assert!(tab.read_with(cx, |tab, _| matches!(tab.state(), AppState::Granting)));
     h.click(cx, format!("tab-close-{DOCS}"));
@@ -312,7 +324,7 @@ fn an_app_closed_while_it_opens_stays_closed(cx: &mut TestAppContext) {
         cx.run_until_parked();
     }
     assert!(tab.read_with(cx, |tab, _| matches!(tab.state(), AppState::Closed)));
-    h.rail(cx, DOCS);
+    h.go(cx, DOCS);
     h.built(cx, DOCS);
 }
 
@@ -321,7 +333,7 @@ fn the_tabs_come_back_in_the_next_window(cx: &mut TestAppContext) {
     let kept = settings();
     let first = open(cx, vec![], &kept);
     for id in [VOICE, DOCS, AGENT] {
-        first.rail(cx, id);
+        first.go(cx, id);
     }
     first.click(cx, format!("tab-close-{DOCS}"));
     // The next build has Docs' app, and the kept list names a stranger.
@@ -332,26 +344,33 @@ fn the_tabs_come_back_in_the_next_window(cx: &mut TestAppContext) {
         .push(serde_json::json!({ "app": "com.isonomic.gone" }));
     kept.set("isonomic", TABS_KEY, value);
     let second = open(cx, vec![register::<Docs>()], &kept);
-    assert_eq!(second.open_tabs(cx), ["home", VOICE, AGENT]);
-    assert_eq!(second.selected(cx), "home", "the window starts on Home");
-    second.click(cx, format!("tab-{VOICE}"));
+    assert_eq!(second.open_tabs(cx), [VOICE, AGENT]);
+    assert_eq!(second.selected(cx), VOICE, "the window starts on the first");
     assert!(second.shown(cx, format!("app-soon-{VOICE}")));
+    // Closing them all is kept too: the next window has none open.
+    for id in [VOICE, AGENT] {
+        second.click(cx, format!("tab-close-{id}"));
+    }
+    let third = open(cx, vec![register::<Docs>()], &kept);
+    assert!(third.open_tabs(cx).is_empty());
+    assert!(third.shown(cx, NO_TABS.into()));
 }
 
 #[ui::test]
 fn settings_stays_while_a_tab_behind_it_closes(cx: &mut TestAppContext) {
     let kept = settings();
     let h = open(cx, vec![], &kept);
-    h.rail(cx, DOCS);
+    h.go(cx, DOCS);
     h.shell
         .update(cx, |shell, cx| shell.offer_settings(Arc::clone(&kept), cx));
-    h.click(cx, "rail-settings".into());
+    h.click(cx, "bar-settings".into());
     h.click(cx, format!("tab-close-{DOCS}"));
     assert!(h.shell.read_with(cx, |shell, _| shell.settings().is_some()));
-    assert_eq!(h.selected(cx), "home");
-    // The tab behind Settings is a click away.
-    h.click(cx, "tab-home".into());
+    assert_eq!(h.selected(cx), NO_TABS);
+    // A new tab puts Settings away.
+    h.go(cx, VOICE);
     assert!(h.shell.read_with(cx, |shell, _| shell.settings().is_none()));
+    assert_eq!(h.selected(cx), VOICE);
 }
 
 /// A link to the tab behind Settings puts Settings away, or following it
@@ -366,8 +385,8 @@ fn a_link_to_the_tab_behind_settings_shows_it(cx: &mut TestAppContext) {
         (DOCS, "isonomic://docs/1"),
         (EXTRA, "isonomic://test-extra/1"),
     ] {
-        h.rail(cx, id);
-        h.click(cx, "rail-settings".into());
+        h.go(cx, id);
+        h.click(cx, "bar-settings".into());
         let opened = cx.update_window(h.window, |_, window, cx| {
             h.shell
                 .update(cx, |shell, cx| shell.open_link(link, window, cx))
@@ -395,7 +414,7 @@ fn a_link_from_one_app_opens_in_the_others_tab(cx: &mut TestAppContext) {
         })
         .unwrap()
     };
-    h.rail(cx, EXTRA);
+    h.go(cx, EXTRA);
     assert!(follow(cx, "isonomic://docs/page-7"));
     assert_eq!(h.selected(cx), DOCS);
     h.built(cx, DOCS);
@@ -409,8 +428,8 @@ fn a_link_from_one_app_opens_in_the_others_tab(cx: &mut TestAppContext) {
     assert!(follow(cx, "isonomic://voice/note-1"));
     assert_eq!(h.selected(cx), VOICE);
     assert!(h.shown(cx, format!("app-soon-{VOICE}")));
-    // Home is no app, and a stranger has no tab.
-    assert!(!follow(cx, "isonomic://home"));
+    // "No tabs open" is no app, and a stranger has no tab.
+    assert!(!follow(cx, "isonomic://no-tabs"));
     assert!(!follow(cx, "isonomic://gone/1"));
 }
 
@@ -429,14 +448,14 @@ fn closing_a_tab_leaves_the_other_apps_loaded(cx: &mut TestAppContext) {
     // On the strip: Voice, Extra, Docs. Docs is opened first, so it is the
     // one unloaded.
     for id in [DOCS, VOICE, EXTRA] {
-        h.rail(cx, id);
+        h.go(cx, id);
         h.built(cx, id);
     }
     assert!(!loaded(cx, DOCS) && loaded(cx, VOICE) && loaded(cx, EXTRA));
     h.click(cx, format!("tab-close-{EXTRA}"));
     // Voice took its place; Docs is next when Voice goes.
     assert_eq!(h.selected(cx), VOICE);
-    h.rail(cx, EXTRA);
+    h.go(cx, EXTRA);
     h.built(cx, EXTRA);
     h.click(cx, format!("tab-{DOCS}"));
     h.built(cx, DOCS);
@@ -469,16 +488,16 @@ fn the_chosen_tab_is_in_view_on_a_long_strip(cx: &mut TestAppContext) {
         .unwrap()
     };
     for place in LINEUP {
-        h.rail(cx, place.id);
+        h.go(cx, place.id);
         assert!(within(cx, place.id), "{} is off the strip", place.name);
     }
-    // Round the end, back to Home.
-    assert_eq!(h.step(cx, false), "home");
-    assert!(within(cx, "home"));
-    // A window made narrow under the chosen tab: the rail brings it back.
+    // Round the end, back to the first.
+    assert_eq!(h.step(cx, false), CHAT);
+    assert!(within(cx, CHAT));
+    // A window made narrow under the chosen tab: going to it brings it back.
     resize(cx, 1100.);
-    h.rail(cx, "com.isonomic.studio");
+    h.go(cx, "com.isonomic.studio");
     resize(cx, 600.);
-    h.rail(cx, "com.isonomic.studio");
+    h.go(cx, "com.isonomic.studio");
     assert!(within(cx, "com.isonomic.studio"));
 }

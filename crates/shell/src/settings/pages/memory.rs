@@ -6,7 +6,6 @@
 //! and every row that would read or change memory says "Not available
 //! yet". The window keeps no memory of its own.
 
-use ui::component::alert::Alert;
 use ui::component::setting::SettingItem;
 
 use super::super::{engine::NEEDS_UPDATE, ids, states};
@@ -47,7 +46,9 @@ fn later(name: &str, title: &'static str) -> SettingItem {
 fn words(name: &str, title: &'static str, said: &'static str) -> SettingItem {
     let id = ids::control(PAGE, name);
     tag(
-        SettingItem::render(move |_, _, _| states::findable(id.clone(), Alert::info("note", said))),
+        SettingItem::render(move |_, _, _| {
+            states::findable(id.clone(), states::note("note", said))
+        }),
         title,
     )
 }
@@ -83,13 +84,13 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
 }
 
 /// Which apps may read and write shared memory: one row per app on the
-/// rail, waiting on memory grants in the engine.
+/// window, waiting on memory grants in the engine.
 fn per_app(inputs: &PageInputs) -> Vec<SettingItem> {
     if inputs.apps.is_empty() {
         let id = ids::section(PAGE, "Per app");
         return vec![tag(
             SettingItem::render(move |_, _, _| {
-                states::empty(id.clone(), "No apps", "No app is on the rail.", None)
+                states::empty(id.clone(), "No apps", "No app is installed.", None)
             }),
             "Per app",
         )];

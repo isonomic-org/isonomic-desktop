@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What the window does with its own settings: Settings offered on the rail with the
+//! What the window does with its own settings: Settings offered in the bar with the
 //! engine, the login item and the acknowledgements; the look applied and
 //! following the system; closing the window and quitting as General says;
 //! the menu bar icon as General says, from the next start.

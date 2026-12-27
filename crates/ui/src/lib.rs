@@ -80,8 +80,9 @@ pub mod tokens {
         std::time::Duration::from_millis(400)
     }
 
-    /// A rail button, square: the design's 28 px ghost icon button.
-    pub fn rail_button() -> Pixels {
+    /// A button in the window's bar, square: the design's 28 px ghost icon
+    /// button.
+    pub fn bar_button() -> Pixels {
         px(28.)
     }
 
@@ -113,11 +114,6 @@ pub mod tokens {
     /// The most height its list takes in a window of `height`.
     pub fn finder_list_height(height: Pixels) -> Pixels {
         px(420.).min(height * 0.6)
-    }
-
-    /// Width of the left rail of app icons.
-    pub fn rail_width() -> Pixels {
-        px(56.)
     }
 
     /// Diameter of a status dot.

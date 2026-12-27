@@ -6,7 +6,6 @@
 //! available yet"; Add and Import wait too. The window keeps no skills
 //! list of its own, since no app would read it.
 
-use ui::component::alert::Alert;
 use ui::component::setting::SettingItem;
 
 use super::super::{engine::NEEDS_UPDATE, ids, states};
@@ -40,7 +39,7 @@ pub fn items(title: &str, _inputs: &PageInputs) -> Option<Vec<SettingItem>> {
                 SettingItem::render(|_, _, _| {
                     states::findable(
                         ids::control(PAGE, "chat-saves-none"),
-                        Alert::info("note", CHAT_SAVES_NONE),
+                        states::note("note", CHAT_SAVES_NONE),
                     )
                 }),
                 "Saved skills",

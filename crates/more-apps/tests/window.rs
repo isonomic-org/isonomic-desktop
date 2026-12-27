@@ -11,12 +11,10 @@ extern crate ui as gpui;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use futures::future::BoxFuture;
 use isonomic_app::{MemorySettings, Registration, SettingsStore};
 use isonomic_client::Live;
 use isonomic_testkit::TestEngine;
 use shell::apps::{lineup, link_segment, AppHost, AppState, LINEUP};
-use shell::logs::LogSource;
 use shell::tabs::SettingsTabs;
 use shell::Shell;
 use tokio::sync::watch;
@@ -25,18 +23,6 @@ use ui::{
     px, size, AnyWindowHandle, AppContext as _, Bounds, Entity, Point, SharedString,
     TestAppContext, WindowBounds, WindowOptions,
 };
-
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 
 struct Harness {
     window: AnyWindowHandle,
@@ -65,11 +51,11 @@ fn open(cx: &mut TestAppContext) -> Harness {
             })),
             ..Default::default()
         };
-        ui::open_window(options, cx, |_, cx| {
+        ui::open_window(options, cx, |window, cx| {
             cx.new(|cx| {
-                let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                let mut shell = Shell::new(live, cx);
                 shell.mount_lineup(lineup(&LINEUP, all()), &host, cx);
-                shell.keep_tabs_in(Arc::new(SettingsTabs(kept)), cx);
+                shell.keep_tabs_in(Arc::new(SettingsTabs(kept)), window, cx);
                 shell
             })
         })
@@ -105,6 +91,12 @@ impl Harness {
         cx.run_until_parked();
     }
 
+    /// Open a new tab of `app` from the plus, as a person does.
+    fn plus(&self, cx: &mut TestAppContext, app: &str) {
+        self.click(cx, "new-tab-button".into());
+        self.click(cx, format!("new-tab-{app}"));
+    }
+
     fn built(&self, cx: &mut TestAppContext, app: &str) {
         let tab = self
             .shell
@@ -128,10 +120,9 @@ impl Harness {
 fn every_app_opens_closes_and_opens_again(cx: &mut TestAppContext) {
     let h = open(cx);
     let apps = ids();
-    let open_tabs =
-        |cx: &mut TestAppContext| h.shell.read_with(cx, |s, _| s.open_tabs()[1..].join(" "));
+    let open_tabs = |cx: &mut TestAppContext| h.shell.read_with(cx, |s, _| s.open_tabs().join(" "));
     for app in &apps {
-        h.click(cx, format!("rail-{app}"));
+        h.plus(cx, app);
         h.built(cx, app);
     }
     assert_eq!(open_tabs(cx), apps.join(" "));
@@ -140,7 +131,7 @@ fn every_app_opens_closes_and_opens_again(cx: &mut TestAppContext) {
     }
     assert_eq!(open_tabs(cx), "");
     for app in &apps {
-        h.click(cx, format!("rail-{app}"));
+        h.plus(cx, app);
         h.built(cx, app);
     }
 }
@@ -158,9 +149,9 @@ fn the_apps_for_the_start_are_built_with_no_tab_open(cx: &mut TestAppContext) {
         h.built(cx, app);
     }
     h.shell
-        .read_with(cx, |s, _| assert_eq!(s.open_tabs().len(), 1));
+        .read_with(cx, |s, _| assert!(s.open_tabs().is_empty()));
     for app in ids() {
-        h.click(cx, format!("rail-{app}"));
+        h.plus(cx, &app);
         h.built(cx, &app);
     }
 }

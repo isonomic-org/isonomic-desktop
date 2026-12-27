@@ -20,6 +20,7 @@ use std::time::Duration;
 
 use futures::future::{join, select, Either};
 use isonomic_client::Client;
+use ui::component::TitleBar;
 use ui::{
     tokens, App, AsyncApp, Bounds, Global, Pixels, Size, Task, TitlebarOptions, Window,
     WindowBounds, WindowOptions,
@@ -49,8 +50,9 @@ pub const ASK_AGAIN_MOST: Duration = Duration::from_secs(60);
 pub const SIGN_IN_STEP: Duration = Duration::from_secs(9);
 
 /// The window's title, as macOS shows it in the title bar, the Window menu
-/// and the app switcher.
-pub const TITLE: &str = "Isonomic";
+/// and the app switcher: the app's own name, so Isonomic Test's window
+/// can be told from Isonomic's.
+pub const TITLE: &str = app_name!();
 
 /// The size to open at: the one last kept, else the design's
 /// ([`tokens::window_size`], 1440 × 900), no smaller than
@@ -86,11 +88,12 @@ pub fn window_options(cx: &App, remembered: Option<Size<Pixels>>) -> WindowOptio
             cx,
         ))),
         window_min_size: Some(smallest_size(screen)),
+        // The window's bar draws the title bar, and moves the window.
         titlebar: Some(TitlebarOptions {
             title: Some(TITLE.into()),
-            ..Default::default()
+            ..TitleBar::title_bar_options()
         }),
-        ..Default::default()
+        ..TitleBar::window_options()
     }
 }
 
@@ -308,6 +311,13 @@ async fn stop_engine(client: &Client, cx: &mut AsyncApp) {
 mod tests {
     use super::*;
     use ui::{px, size};
+
+    /// Isonomic Test's window says so, so it can be told from Isonomic's.
+    #[test]
+    fn the_title_is_the_apps_own_name() {
+        let test = cfg!(feature = "test-sign-in");
+        assert_eq!(TITLE, if test { "Isonomic Test" } else { "Isonomic" });
+    }
 
     #[test]
     fn the_window_opens_at_the_design_size_or_the_last_one_and_always_fits() {

@@ -19,7 +19,7 @@ screens:
       - {id: list, kind: list, status: built, states: [not-available]}
       - {id: add, kind: pressable, status: built, states: [not-available]}
       - {id: never-stored, kind: banner, status: built}
-      - {id: "app.{app}", kind: switch, status: built, states: [not-available], note: "one per app on the rail"}
+      - {id: "app.{app}", kind: switch, status: built, states: [not-available], note: "one per app in the window"}
       - {id: figures, kind: value, status: built, states: [not-available]}
       - {id: reset, kind: pressable, status: built, states: [not-available]}
       - {id: note, kind: banner, status: built}
@@ -126,5 +126,7 @@ screens:
       - {id: now, kind: pressable, status: built, states: [not-available]}
       - {id: snapshots, kind: list, status: built, states: [not-available]}
       - {id: restore, kind: pressable, status: built, states: [not-available]}
+      - {id: conflict, kind: pressable, states: [shown], note: "drawn only by an engine that backs up; a newer snapshot in the folder: Keep it (conflict.keep) or Back up on top of it"}
+      - {id: restore-from, kind: list, states: [picking, fetching, fetched, failed], note: "drawn only by an engine that backs up; one button per snapshot (restore-from.N), .cancel, .restart"}
       - {id: restore-dialog, kind: dialog, states: [everything, one-app, one-document, last-step-names-what-is-replaced]}
     later: [move-to-another-computer, vault]

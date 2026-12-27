@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Problem reports, as the person sees them: a notice for each kept
-//! report, the review of its exact bytes, and the "Problem reports"
-//! setting on Home.
+//! report, and the review of its exact bytes. The "Problem reports"
+//! setting is on Settings' Privacy & permissions page.
 //!
 //! Send is offered only when the build is configured with a destination
 //! ([`reports::send::Destination`]): then [`deliver`] posts the report's
@@ -13,7 +13,6 @@
 
 mod deliver;
 mod notice;
-mod setting;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -27,7 +26,6 @@ use ui::{AppContext as _, Context, Entity, Window};
 use crate::Shell;
 
 pub use deliver::{NOT_SENT, SENT};
-pub use setting::row as setting_row;
 
 pub struct ProblemReports {
     kept: Arc<Kept>,
@@ -310,16 +308,14 @@ pub const ID_LABEL: &str = "Include my Isonomic ID so you can contact me about t
 
 impl Shell {
     /// Show notices for kept problem reports, now and after any contained
-    /// app failure, and the setting on Home.
+    /// app failure.
     pub fn watch_reports(&mut self, kept: Arc<Kept>, cx: &mut Context<Self>) {
         let reports = cx.new(|cx| ProblemReports::new(kept, cx));
         reports.update(cx, |r, _| {
-            for tab in self.tabs.iter().filter(|tab| tab.app.is_some()) {
+            for tab in self.listed.iter().filter(|tab| tab.app.is_some()) {
                 r.name_app(&tab.id, &tab.title);
             }
         });
-        self.home
-            .update(cx, |home, cx| home.show_report_setting(reports.clone(), cx));
         self.reports = Some(reports);
         self.reports_due(cx);
     }

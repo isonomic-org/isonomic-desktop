@@ -27,8 +27,9 @@ stories:
   - expect: {present: onboarding-finish}
   - act: {click: onboarding-next}
   - play_out: null
-  - open: home
-  - act: {click: rail-com.isonomic.chat}
+  - open: window
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: install-model}
   - act: {click: install-model}
   - wait: {until: present, target: install-download}
@@ -49,8 +50,9 @@ stories:
   - act: {click: {role: Button, name: Stop}}
   - wait: {until: present, target: {text: You stopped this response}}
   - restart: null
-  - open: home
-  - act: {click: rail-com.isonomic.chat}
+  - open: window
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: {role: TreeItem, name: One day in Lisbon}}
   - act: {click: {role: TreeItem, name: One day in Lisbon}}
   - wait: {until: present, target: {text: Pack light and leave early., within: turn-0}}
@@ -66,7 +68,6 @@ stories:
   steps:
   - open: first-use/sign-in
   - model: {missing: chat-small}
-  - act: {click: onboarding-email}
   - type: person@example.com
   - act: {click: onboarding-email-continue}
   - expect: {present: onboarding-email-code}
@@ -84,8 +85,9 @@ stories:
   - expect: {present: onboarding-finish}
   - act: {click: onboarding-next}
   - play_out: null
-  - open: home
-  - act: {click: rail-com.isonomic.chat}
+  - open: window
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: install-model}
   - act: {click: install-model}
   - wait: {until: present, target: install-download}
@@ -106,8 +108,9 @@ stories:
   - act: {click: {role: Button, name: Stop}}
   - wait: {until: present, target: {text: You stopped this response}}
   - restart: null
-  - open: home
-  - act: {click: rail-com.isonomic.chat}
+  - open: window
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: {role: TreeItem, name: One day in Lisbon}}
   - act: {click: {role: TreeItem, name: One day in Lisbon}}
   - wait: {until: present, target: {text: Pack light and leave early., within: turn-0}}
@@ -137,8 +140,9 @@ stories:
   - expect: {present: onboarding-finish}
   - act: {click: onboarding-next}
   - play_out: null
-  - open: home
-  - act: {click: rail-com.isonomic.chat}
+  - open: window
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: install-model}
   - act: {click: install-model}
   - wait: {until: present, target: install-download}
@@ -159,8 +163,9 @@ stories:
   - act: {click: {role: Button, name: Stop}}
   - wait: {until: present, target: {text: You stopped this response}}
   - restart: null
-  - open: home
-  - act: {click: rail-com.isonomic.chat}
+  - open: window
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: {role: TreeItem, name: One day in Lisbon}}
   - act: {click: {role: TreeItem, name: One day in Lisbon}}
   - wait: {until: present, target: {text: Pack light and leave early., within: turn-0}}

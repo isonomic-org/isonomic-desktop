@@ -153,8 +153,8 @@ fn capture(_: AnyWindowHandle, name: &str, dark: bool, _: &mut App) -> Result<Pa
     Err(NOT_THIS_BUILD.into())
 }
 
-/// How many pixels in the middle of the element `id` differ from its
-/// commonest colour: zero when nothing is drawn on its fill, such as an
+/// How many pixels in the middle of the element `id` differ from the
+/// commonest colour of their row: zero when nothing is drawn on its fill, such as an
 /// icon that failed to load. Only the central half is counted, where an
 /// icon sits, so a button's own fill and its rounded corners don't count.
 /// The check build only.
@@ -184,15 +184,18 @@ pub fn ink_in(window: AnyWindowHandle, id: &'static str, cx: &mut App) -> Result
             if x0 >= x1 || y0 >= y1 {
                 return Err(format!("{id} has no area"));
             }
-            let mut counts: HashMap<[u8; 4], usize> = HashMap::new();
+            // Row by row: a fill shaded from top to bottom, as the bar's
+            // is, is no ink.
+            let mut ink = 0;
             for y in y0..y1 {
+                let mut counts: HashMap<[u8; 4], usize> = HashMap::new();
                 for x in x0..x1 {
                     *counts.entry(image.get_pixel(x, y).0).or_default() += 1;
                 }
+                let fill = counts.values().copied().max().unwrap_or(0);
+                ink += (x1 - x0) as usize - fill;
             }
-            let fill = counts.values().copied().max().unwrap_or(0);
-            let total: usize = counts.values().sum();
-            Ok(total - fill)
+            Ok(ink)
         })
         .map_err(|e| e.to_string())?
 }
@@ -209,7 +212,7 @@ mod tests {
         assert!(super::cannot_render(
             "render_to_image not implemented for this platform"
         ));
-        assert!(!super::cannot_render("no rail-home on screen"));
+        assert!(!super::cannot_render("no new-tab on screen"));
         assert!(!super::cannot_render("the GPU device was lost"));
     }
 

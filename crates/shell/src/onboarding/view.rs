@@ -12,6 +12,7 @@ use ui::component::Icon;
 use ui::onboarding::terms::at as third;
 use ui::onboarding::OnboardingText as _;
 use ui::onboarding::{self as design, at};
+use ui::prelude::FluentBuilder as _;
 use ui::AppContext as _;
 use ui::{
     canvas, div, logo, motion, point, px, Context, FontWeight, InteractiveElement as _,
@@ -74,6 +75,9 @@ impl Onboarding {
                     .outline()
                     // Out of sight behind the terms, Tab no longer stops here.
                     .tab_stop(self.terms_now().is_none())
+                    .when(self.terms_now().is_none(), |button| {
+                        button.track_focus(&self.start)
+                    })
                     .w(px(wide))
                     .h(px(tall))
                     .pl(px(pad_left))
@@ -121,6 +125,7 @@ impl Onboarding {
                     .text_pair(size, line)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(design::ink())
+                    .tab_stop(self.terms_now().is_none())
                     .on_click(cx.listener(|view, _, _, cx| view.choose(Chosen::Recover, cx)))
                     .child("Recover existing account"),
             )
@@ -133,6 +138,7 @@ impl Render for Onboarding {
             self.start(cx);
         }
         self.scale = window.scale_factor();
+        self.focus_start(window, cx);
         if self.search.is_none() {
             self.search = Some([0, 1].map(|_| {
                 let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search"));
@@ -148,6 +154,11 @@ impl Render for Onboarding {
         }
         if self.fields.is_none() {
             self.fields = Some(self.make_fields(window, cx));
+        }
+        // The fourth screen comes on with its email field, the cursor in it.
+        if self.sign_in_on.is_some() && self.accounts.available() {
+            self.open_email(window, cx);
+            self.refocus_email(window, cx);
         }
         self.land();
         let now = self.now();
@@ -232,7 +243,7 @@ impl Render for Onboarding {
             .text_pair(design::TITLE_SIZE, title_tall)
             .font_weight(FontWeight::MEDIUM)
             .text_color(design::ink())
-            .child("Welcome to Isonomic");
+            .child(concat!("Welcome to ", app_name!()));
 
         let new_account = self.new_account(now, cx);
         let recover = self.recover(now, cx);

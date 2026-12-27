@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The update button at the foot of the rail, in a real (off-screen)
+//! The update button in the window's bar, in a real (off-screen)
 //! window: when it shows, what it is called, what a click does, and where
 //! a failure is said, the first time and every time after.
 
@@ -10,11 +10,11 @@ extern crate ui as gpui;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
-use futures::future::BoxFuture;
 use isonomic_app::MemorySettings;
 use isonomic_client::Live;
-use shell::logs::LogSource;
+use shell::tabs::NO_TABS;
 use shell::updates::{UpdateStage, UpdateStatus, AVAILABLE, PROBLEM_TITLE, RELAUNCH};
 use shell::Shell;
 use tokio::sync::watch;
@@ -24,18 +24,6 @@ use ui::{
     px, size, AnyWindowHandle, AppContext as _, Bounds, Entity, Point, TestAppContext,
     WindowBounds, WindowOptions,
 };
-
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 
 const HEIGHT: f32 = 600.;
 
@@ -50,10 +38,8 @@ fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Shell>) {
             })),
             ..Default::default()
         };
-        ui::open_window(options, cx, |_, cx| {
-            cx.new(|cx| Shell::new(live, Arc::new(NoLogs), cx))
-        })
-        .expect("open test window")
+        ui::open_window(options, cx, |_, cx| cx.new(|cx| Shell::new(live, cx)))
+            .expect("open test window")
     })
 }
 
@@ -115,15 +101,15 @@ fn the_button_shows_only_while_there_is_an_update_and_a_click_relaunches(cx: &mu
     });
 
     // Up to date: no button.
-    assert!(!shown(cx, window, "rail-update"));
+    assert!(!shown(cx, window, "bar-update"));
     assert_eq!(label(cx, &shell), None);
 
     // Downloading: the button is there, named, and a click does nothing.
     set(cx, &shell, UpdateStage::Available, None);
-    assert!(shown(cx, window, "rail-update"));
+    assert!(shown(cx, window, "bar-update"));
     assert_eq!(label(cx, &shell), Some(AVAILABLE));
     assert_eq!(AVAILABLE, "Update available");
-    click(cx, window, "rail-button-update");
+    click(cx, window, "update-button");
     assert_eq!(clicks.get(), 0);
 
     // Verified: named for what a click does, and a click does it.
@@ -134,68 +120,67 @@ fn the_button_shows_only_while_there_is_an_update_and_a_click_relaunches(cx: &mu
     let named = cx
         .update_window(window, |_, window, cx| {
             window.render_frame(cx);
-            let button = window.find("rail-button-update");
+            let button = window.find("update-button");
             button.label().map(str::to_string)
         })
         .unwrap();
     assert_eq!(named.as_deref(), Some(RELAUNCH));
-    click(cx, window, "rail-button-update");
+    click(cx, window, "update-button");
     assert_eq!(clicks.get(), 1);
 
     // Relaunching: a second click does not start a second relaunch.
     set(cx, &shell, UpdateStage::Relaunching, None);
-    assert!(shown(cx, window, "rail-update"));
-    click(cx, window, "rail-button-update");
+    assert!(shown(cx, window, "bar-update"));
+    click(cx, window, "update-button");
     assert_eq!(clicks.get(), 1);
 
     // Nothing newer any more: the button goes.
     set(cx, &shell, UpdateStage::None, None);
-    assert!(!shown(cx, window, "rail-update"));
+    assert!(!shown(cx, window, "bar-update"));
 }
 
 #[ui::test]
-fn the_button_sits_at_the_bottom_left_above_the_gear(cx: &mut TestAppContext) {
+fn the_button_sits_in_the_bar_just_before_search(cx: &mut TestAppContext) {
     let (window, shell) = open(cx);
     shell.update(cx, |shell, cx| {
         shell.offer_settings(Arc::new(MemorySettings::default()), cx)
     });
     set(cx, &shell, UpdateStage::Ready, None);
-    let (update, gear, home, rail) = cx
+    let (update, search, gear, bar) = cx
         .update_window(window, |_, window, cx| {
             window.render_frame(cx);
             let bounds = |id: &'static str| window.find(id).bounds();
             (
-                bounds("rail-update"),
-                bounds("rail-settings"),
-                bounds("rail-home"),
-                bounds("rail"),
+                bounds("bar-update"),
+                bounds("bar-search"),
+                bounds("bar-settings"),
+                bounds("window-bar"),
             )
         })
         .unwrap();
-    // On the rail, which is the window's left edge.
-    assert!(update.left() >= rail.left() && update.right() <= rail.right());
-    assert_eq!(rail.left(), px(0.));
-    // At its foot: far below the tabs, just above the gear, near the bottom.
-    assert!(update.top() > home.bottom() + px(200.));
-    assert!(update.bottom() <= gear.top());
-    assert!(gear.top() - update.bottom() < px(16.));
-    assert!(px(HEIGHT) - update.bottom() < px(64.));
+    // In the window's bar, at the top, at the end side with search and the gear.
+    assert!(update.top() >= bar.top() && update.bottom() <= bar.bottom());
+    assert!(update.right() <= search.left());
+    assert!(search.right() <= gear.left());
+    assert!(search.left() - update.right() < px(16.));
 }
 
 #[ui::test]
-fn a_failure_is_a_notice_on_home_and_blocks_nothing(cx: &mut TestAppContext) {
+fn a_failure_is_a_notice_above_no_tabs_open_and_blocks_nothing(cx: &mut TestAppContext) {
     let (window, shell) = open(cx);
     let said = "Isonomic 0.9.1 (231) was not installed: the download's \
                 SHA-256 is not the one the release lists. Isonomic will try again later.";
     set(cx, &shell, UpdateStage::None, Some(said));
-    assert!(shown(cx, window, "home-notice"));
-    let on_home = shell.read_with(cx, |shell, cx| shell.home().read(cx).notices().to_vec());
-    assert_eq!(on_home.len(), 1);
-    assert_eq!(on_home[0].0.as_ref(), PROBLEM_TITLE);
-    assert_eq!(on_home[0].1, said);
-    // The window is as usable as before: no dialog, the rail still works.
-    assert!(shown(cx, window, "rail-home"));
-    assert!(!shown(cx, window, "rail-update"));
+    assert!(shown(cx, window, "notice-0"));
+    let notices_on_show =
+        shell.read_with(cx, |shell, cx| shell.no_tabs().read(cx).notices().to_vec());
+    assert_eq!(notices_on_show.len(), 1);
+    assert_eq!(notices_on_show[0].0.as_ref(), PROBLEM_TITLE);
+    assert_eq!(notices_on_show[0].1, said);
+    // The window is as usable as before: no dialog, the tabs still work.
+    assert!(shown(cx, window, NO_TABS));
+    assert!(shown(cx, window, "new-tab"));
+    assert!(!shown(cx, window, "bar-update"));
 
     // The same failure at the next check is not said twice.
     set(cx, &shell, UpdateStage::Available, Some(said));
@@ -208,14 +193,14 @@ fn a_failure_is_a_notice_on_home_and_blocks_nothing(cx: &mut TestAppContext) {
     // would no longer be true.
     set(cx, &shell, UpdateStage::Ready, None);
     assert!(notices(cx, &shell).is_empty());
-    assert!(!shown(cx, window, "home-notice"));
-    assert!(shown(cx, window, "rail-update"));
+    assert!(!shown(cx, window, "notice-0"));
+    assert!(shown(cx, window, "bar-update"));
 }
 
-/// The texts of the update notices on Home.
+/// The texts of the update notices.
 fn notices(cx: &mut TestAppContext, shell: &Entity<Shell>) -> Vec<String> {
     shell.read_with(cx, |shell, cx| {
-        let notices = shell.home().read(cx).notices();
+        let notices = shell.no_tabs().read(cx).notices();
         let ours = notices.iter().filter(|(t, _)| t.as_ref() == PROBLEM_TITLE);
         ours.map(|(_, text)| text.clone()).collect()
     })
@@ -246,16 +231,18 @@ fn a_click_that_fails_is_said_every_time_even_in_the_same_words(cx: &mut TestApp
     });
     set(cx, &shell, UpdateStage::Ready, None);
 
-    // The click fails: said over the window, and kept on Home.
-    click(cx, window, "rail-button-update");
+    // The click fails: said over the window, and kept as a notice.
+    click(cx, window, "update-button");
     said(cx, &shell, UpdateStage::Ready, Some(FAILED), (1, 1));
     assert_eq!(passing(cx, window), 1);
     assert_eq!(notices(cx, &shell), [FAILED]);
 
     // A second click fails the same way, so quickly that the window sees
-    // nothing in between but the counts. It is said again, and Home does
-    // not show the same notice twice.
-    click(cx, window, "rail-button-update");
+    // nothing in between but the counts. It is said again, and the notice does
+    // not show the same notice twice. It comes once the notice has slid into
+    // place: while it slides in, the library draws it over the end of the bar.
+    cx.executor().advance_clock(Duration::from_millis(400));
+    click(cx, window, "update-button");
     assert_eq!(clicks.get(), 2);
     said(cx, &shell, UpdateStage::Ready, Some(FAILED), (2, 2));
     assert_eq!(passing(cx, window), 2);
@@ -263,7 +250,7 @@ fn a_click_that_fails_is_said_every_time_even_in_the_same_words(cx: &mut TestApp
 
     // A third, this time seen relaunching first, which takes the notice
     // down until the failure is known.
-    click(cx, window, "rail-button-update");
+    click(cx, window, "update-button");
     said(cx, &shell, UpdateStage::Relaunching, None, (2, 2));
     assert!(notices(cx, &shell).is_empty());
     assert_eq!(passing(cx, window), 2);
@@ -272,7 +259,7 @@ fn a_click_that_fails_is_said_every_time_even_in_the_same_words(cx: &mut TestApp
     assert_eq!(notices(cx, &shell), [FAILED]);
 
     // Something going wrong in the background, with no click to answer,
-    // changes Home's notice and passes nothing over the window.
+    // changes the notice and passes nothing over the window.
     said(cx, &shell, UpdateStage::Ready, Some(BACKGROUND), (4, 3));
     assert_eq!(notices(cx, &shell), [BACKGROUND]);
     assert_eq!(passing(cx, window), 3);
@@ -288,7 +275,7 @@ fn a_failed_click_is_said_even_when_the_button_is_seen_back_before_the_reason(
 
     // The click, the relaunch under way, then the button back with no
     // reason yet, and only then the reason: three states, not two.
-    click(cx, window, "rail-button-update");
+    click(cx, window, "update-button");
     said(cx, &shell, UpdateStage::Relaunching, None, (0, 0));
     said(cx, &shell, UpdateStage::Ready, None, (0, 0));
     assert_eq!(passing(cx, window), 0);
@@ -309,12 +296,12 @@ fn a_click_that_changed_nothing_does_not_claim_a_later_background_problem(cx: &m
 
     // The click finds nothing ready any more (the button was out of
     // date): no state follows it.
-    click(cx, window, "rail-button-update");
+    click(cx, window, "update-button");
     assert_eq!(clicks.get(), 1);
     assert_eq!(passing(cx, window), 0);
 
     // Hours later a check in the background has something to say. It is
-    // Home's notice, and nothing passes over the window: no click failed.
+    // The notice, and nothing passes over the window: no click failed.
     said(cx, &shell, UpdateStage::Ready, Some(BACKGROUND), (1, 0));
     assert_eq!(notices(cx, &shell), [BACKGROUND]);
     assert_eq!(passing(cx, window), 0);
@@ -335,7 +322,7 @@ fn a_failed_click_is_said_even_when_a_check_has_changed_the_problem_since(cx: &m
     // The click failed, and before the window saw it a check found the
     // staged release withdrawn (the problem went) or said something of
     // its own: the click is still answered, once each time.
-    click(cx, window, "rail-button-update");
+    click(cx, window, "update-button");
     said(cx, &shell, UpdateStage::None, None, (1, 1));
     assert_eq!(passing(cx, window), 1);
     assert!(notices(cx, &shell).is_empty());

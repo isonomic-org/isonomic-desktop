@@ -44,7 +44,7 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
         "Import and export" => vec![tag(import_export(inputs), "Import and export")],
         "Notes" => vec![tag(
             SettingItem::render(|_, _, _| {
-                states::findable(ids::control(PAGE, "note"), Alert::info("note", NOTE))
+                states::findable(ids::control(PAGE, "note"), states::note("note", NOTE))
             }),
             "Notes",
         )],
@@ -61,7 +61,6 @@ fn button(
     Button::new(id)
         .label(label)
         .small()
-        .outline()
         .on_click(move |_, window, cx| act(window, cx))
 }
 

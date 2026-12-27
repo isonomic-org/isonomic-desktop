@@ -73,8 +73,8 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
                 CONFIRM_QUIT,
                 CONFIRM_QUIT_DEFAULT,
             ),
-            // The window does not remember the app used last yet, so only
-            // Home could be chosen.
+            // The window does not remember the app used last yet, so there
+            // is nothing to choose.
             states::not_available(
                 ids::control(PAGE, "open-on"),
                 "Open on",
@@ -121,7 +121,6 @@ fn files_folder(inputs: &PageInputs) -> SettingItem {
             Button::new(ids::part(&id, "change"))
                 .label("Change\u{2026}")
                 .small()
-                .outline()
                 .disabled(picking)
                 .on_click(move |_, _, cx| {
                     let _ = view.update(cx, |view, cx| view.choose_files_folder(cx));
@@ -214,7 +213,6 @@ fn language() -> SettingItem {
             .label("English")
             .accessibility_label("Language: English")
             .small()
-            .outline()
             .disabled(true)
     });
     SettingItem::new("Language", field)

@@ -6,17 +6,20 @@ stories:
 - id: window.x.opens-where-left
   title: 'Settings window: leave Settings on Backups and open it again: Backups is shown'
   covers: {settings.window: [opens-where-left]}
-  given: {window: whole}
+  given: {window: whole, tabs: [hello]}
   steps:
-  - act: {click: rail-settings}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.hello}
+  - wait: {until: present, target: app-com.isonomic.hello}
+  - act: {click: bar-settings}
   - wait: {until: present, target: settings.general}
   - act: {click: {role: TreeItem, name: Backups}}
   - wait: {until: idle}
   - expect: {route: settings/backups}
-  - act: {click: {role: Button, name: Home}}
+  - act: {click: {role: Tab, name: Hello}}
   - wait: {until: idle}
   - expect: {absent: settings.window}
-  - act: {click: rail-settings}
+  - act: {click: bar-settings}
   - wait: {until: present, target: settings.window}
   - expect: {route: settings/backups}
 - id: window.x.first-open
@@ -24,7 +27,7 @@ stories:
   covers: {settings.window: [first-open]}
   given: {window: whole}
   steps:
-  - act: {click: rail-settings}
+  - act: {click: bar-settings}
   - wait: {until: present, target: settings.general}
   - expect: {route: settings/general, selected: {role: TreeItem, name: General}}
 - id: window.x.sidebar-every-page
@@ -32,7 +35,7 @@ stories:
   covers: {settings.window: [sidebar-every-page]}
   given: {window: whole}
   steps:
-  - act: {click: rail-settings}
+  - act: {click: bar-settings}
   - wait: {until: present, target: settings.general}
   - act: {click: {role: TreeItem, name: General}}
   - wait: {until: present, target: settings.general}

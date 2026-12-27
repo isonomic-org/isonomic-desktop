@@ -7,7 +7,6 @@
 
 use std::rc::Rc;
 
-use ui::component::alert::Alert;
 use ui::component::button::Button;
 use ui::component::description_list::DescriptionList;
 use ui::component::setting::{SettingField, SettingItem};
@@ -41,13 +40,13 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     let items = match title {
         "Developer" => vec![
             SettingItem::render(|_, _, _| {
-                states::findable(ids::control(PAGE, FIRST), Alert::new("note", NOTE))
+                states::findable(ids::control(PAGE, FIRST), states::note("note", NOTE))
             })
             .keywords(["Advanced", "Developer"]),
             switch(
                 &inputs.model,
                 "Show developer tabs",
-                "Adds the Preview and Data tabs to the rail, and lets you add a local tool \
+                "Adds the Preview and Data tabs to the window, and lets you add a local tool \
                  server. Takes effect the next time Isonomic opens.",
                 DEVELOPER_TABS,
                 false,
@@ -97,7 +96,6 @@ fn local_server(inputs: &PageInputs) -> SettingItem {
         Button::new(ids::control(PAGE, "local-tool-server"))
             .label("Open Custom connectors")
             .small()
-            .outline()
             .on_click(move |_, _, cx| {
                 let _ = view.update(cx, |view, cx| view.open_custom_connectors(cx));
             })
@@ -133,7 +131,6 @@ fn reset(inputs: &PageInputs) -> SettingItem {
         Button::new(ids::control(PAGE, "reset"))
             .label("Reset all settings")
             .small()
-            .outline()
             .on_click(move |_, window, cx| {
                 let view = view.clone();
                 confirm::open(

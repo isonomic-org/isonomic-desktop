@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The update button at the foot of the rail, bottom left of the window.
+//! The update button in the window's bar, before search.
 //!
 //! | The update is | The button | Named |
 //! | --- | --- | --- |
@@ -12,8 +12,8 @@
 //! With nothing newer there is no button. Its name is its accessibility
 //! label and, with the version after it, its tooltip.
 //!
-//! Something that went wrong is a notice on Home for as long as it holds:
-//! it stops nothing, and the window goes on running the version it
+//! Something that went wrong is a notice for as long as it holds, shown
+//! above whatever is on screen: it stops nothing, and the window goes on running the version it
 //! started with. A click that fails is also said where the person is, in
 //! a passing message over whichever tab is open, every time it fails:
 //! the button never just goes busy and comes back.
@@ -25,13 +25,9 @@
 use std::rc::Rc;
 
 use ui::component::badge::Badge;
-use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::notification::Notification;
-use ui::component::{Icon, Sizable as _, WindowExt as _};
-use ui::{
-    div, tokens, AnyElement, App, Context, InteractiveElement as _, IntoElement,
-    ParentElement as _, Styled as _, TestSupportExt as _, Window,
-};
+use ui::component::{Icon, WindowExt as _};
+use ui::{AnyElement, App, Context, IntoElement, ParentElement as _, Window};
 
 use crate::Shell;
 
@@ -39,7 +35,7 @@ use crate::Shell;
 pub const AVAILABLE: &str = "Update available";
 /// The button's name once a click opens the new version.
 pub const RELAUNCH: &str = "Relaunch to update";
-/// The title of Home's notice when an update went wrong.
+/// The title of the notice when an update went wrong.
 pub const PROBLEM_TITLE: &str = "Update not installed";
 
 /// How far an update has come.
@@ -108,7 +104,7 @@ impl Shell {
         self.updates.relaunch = Some(Rc::new(relaunch));
     }
 
-    /// Show `status`: the button follows its stage and Home's notice
+    /// Show `status`: the button follows its stage and the notice
     /// follows its problem, there while the problem holds and gone with
     /// it. A problem that answers a click (the count of failed clicks
     /// has moved) is also said over the window, each time, the same
@@ -124,8 +120,8 @@ impl Shell {
         let said = status.problems != shown.problems;
         if said || status.problem != shown.problem {
             let problem = status.problem.clone();
-            self.home.update(cx, |home, cx| {
-                home.replace_notice(PROBLEM_TITLE, problem, cx)
+            self.no_tabs.update(cx, |no_tabs, cx| {
+                no_tabs.replace_notice(PROBLEM_TITLE, problem, cx)
             });
         }
         if status.failed_clicks != shown.failed_clicks {
@@ -167,13 +163,9 @@ impl Shell {
         let status = &self.updates.status;
         let label = status.label()?;
         let ready = status.stage == UpdateStage::Ready;
-        let mut button = Button::new("rail-button-update")
-            .ghost()
-            .small()
-            .size(tokens::rail_button())
+        let mut button = crate::bar::bar_button("update-button", label)
             .loading(!ready)
-            .tooltip(format!("{label}: Isonomic {}", status.version))
-            .accessibility_label(label);
+            .tooltip(format!("{label}: Isonomic {}", status.version));
         if let Some(icon) = crate::view::catalog_icon("update-now") {
             button = button.icon(Icon::from(icon));
         }
@@ -186,12 +178,6 @@ impl Shell {
             true => Badge::new().dot().child(button).into_any_element(),
             false => button.into_any_element(),
         };
-        Some(
-            div()
-                .id("rail-update")
-                .test_support()
-                .child(marked)
-                .into_any_element(),
-        )
+        Some(crate::bar::placed("update-button", marked))
     }
 }

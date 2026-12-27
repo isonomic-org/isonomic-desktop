@@ -4,14 +4,17 @@
 //! The app host: first-party apps are crates compiled into the window.
 //!
 //! An app crate implements the SDK's `isonomic_app::App` and the window
-//! links it with `isonomic_app::register`. Each registration becomes a rail
+//! links it with `isonomic_app::register`. Each registration becomes a lineup
 //! entry. The app is built the first time its tab is opened: the shell asks
 //! the engine for the app's token (`apps.grant`, from the app's own
 //! manifest), scopes a client to it and hands the app its context. From then
-//! on the tab draws the app's root view and the rail follows its attention
+//! on the tab draws the app's root view and its tabs follow its attention
 //! signal. The shell never calls the engine for the app. An app with work of
 //! its own to do can be built when the window opens instead
 //! ([`AppTab::load_at_start`]).
+//!
+//! An app can have several tabs. Each builds the app again
+//! ([`AppTab::another`]), so no two share a view; they share the token.
 //!
 //! The hardware profile caps how many apps stay loaded ([`loaded_cap`]).
 //! Past the cap the shell unloads the least recently used: the app's
@@ -21,12 +24,15 @@
 mod lineup;
 mod links;
 
+use std::sync::{Mutex, MutexGuard};
+
+use futures::future::{FutureExt as _, Shared};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use isonomic_app::{AppContext, Attention, LoadedApp, Registration, SettingsStore, WindowRequests};
 use isonomic_client::{AppClient, Client};
 
-use crate::folders::{self, Folders};
 use crate::lifecycle::{ASK_AGAIN, ASK_AGAIN_MOST};
 use crate::user_input::UserInput;
 pub(crate) use lineup::Placeholder;
@@ -34,7 +40,7 @@ pub use lineup::{lineup, place_of, Entry, Place, LINEUP};
 use links::keep_link;
 pub use links::{link_label, link_segment, link_target, LINK_MAX, PENDING_LINKS_MAX};
 use tokio::sync::watch;
-use ui::base::{h_flex, v_flex};
+use ui::base::h_flex;
 use ui::component::alert::Alert;
 use ui::component::spinner::Spinner;
 use ui::component::theme::ActiveTheme as _;
@@ -100,22 +106,39 @@ pub enum AppState {
     Failed(String),
 }
 
-/// One app's tab: its registration, its state, and what the rail shows.
+/// An app's token, which all its tabs share.
+#[derive(Default)]
+enum Grant {
+    #[default]
+    None,
+    /// Asked of the engine, by the ask with this number; every tab that
+    /// opens meanwhile waits for it.
+    Asking(u64, Asking),
+    Granted(AppClient),
+}
+
+/// An app's token, and how many times it was asked for.
+#[derive(Default)]
+struct Grants {
+    now: Grant,
+    asks: u64,
+}
+
+type Asking = Shared<Task<Result<AppClient, String>>>;
+
+/// One app's tab: its registration, its state, and what its tab shows.
 pub struct AppTab {
     registration: Registration,
     host: AppHost,
     state: AppState,
     attention: Attention,
-    /// The app's client, once the engine has granted its token. Kept
-    /// across an unload.
-    client: Option<AppClient>,
+    /// The app's token, asked for or granted. Kept across an unload, and
+    /// shared by every tab of the app.
+    client: Rc<Mutex<Grants>>,
     /// Deep links that arrived before the app was built.
     pending_links: Vec<String>,
     /// Being built without its tab being opened.
     behind: bool,
-    /// The folders linked to the app, for an app offered the files kit.
-    /// Made when the app first opens.
-    folders: Option<ui::Entity<Folders>>,
 }
 
 impl AppTab {
@@ -125,11 +148,64 @@ impl AppTab {
             host,
             state: AppState::Closed,
             attention: Attention::None,
-            client: None,
+            client: Rc::default(),
             pending_links: Vec::new(),
             behind: false,
-            folders: None,
         }
+    }
+
+    /// Another tab of the same app, not opened yet: a view of its own, on
+    /// the token the app has.
+    pub fn another(&self) -> Self {
+        Self {
+            client: Rc::clone(&self.client),
+            ..Self::new(self.registration.clone(), self.host.clone())
+        }
+    }
+
+    fn grants(&self) -> MutexGuard<'_, Grants> {
+        self.client.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn granted(&self) -> Option<AppClient> {
+        match &self.grants().now {
+            Grant::Granted(client) => Some(client.clone()),
+            _ => None,
+        }
+    }
+
+    /// The engine's answer to the app's grant: the one on its way, which
+    /// another tab of the app may have asked for, or a new ask.
+    fn grant(&self, cx: &mut Context<Self>) -> Asking {
+        let mut grants = self.grants();
+        if let Grant::Asking(_, asking) = &grants.now {
+            return asking.clone();
+        }
+        grants.asks += 1;
+        let ask = grants.asks;
+        let client = self.host.client.clone();
+        let manifest = self.registration.manifest().clone();
+        // Settled here, not by a tab: the tabs waiting may all be gone.
+        let shared = Rc::clone(&self.client);
+        let asking = cx
+            .spawn(async move |_, _| {
+                let token = client.grant(manifest).await;
+                let granted = token.map(|token| client.scoped(token));
+                let granted = granted.map_err(|error| error.to_string());
+                let mut grants = shared.lock().unwrap_or_else(|e| e.into_inner());
+                // Unless it was forgotten, and another asked since.
+                if matches!(grants.now, Grant::Asking(asked, _) if asked == ask) {
+                    // A failed grant is asked again by the next tab to open.
+                    grants.now = match &granted {
+                        Ok(client) => Grant::Granted(client.clone()),
+                        Err(_) => Grant::None,
+                    };
+                }
+                granted
+            })
+            .shared();
+        grants.now = Grant::Asking(ask, asking.clone());
+        asking
     }
 
     pub fn registration(&self) -> &Registration {
@@ -140,12 +216,7 @@ impl AppTab {
         &self.state
     }
 
-    /// The app's linked folders, once it has opened, if it may have any.
-    pub fn folders(&self) -> Option<&ui::Entity<Folders>> {
-        self.folders.as_ref()
-    }
-
-    /// What the app last asked of the rail.
+    /// What the app last asked of the window.
     pub fn attention(&self) -> Attention {
         self.attention
     }
@@ -170,13 +241,16 @@ impl AppTab {
                 let asked = tab.update_in(cx, |tab, window, cx| {
                     // Unless the person's own ask is on its way.
                     tab.behind |= !matches!(tab.state, AppState::Granting);
-                    tab.client.is_none().then(|| tab.ask(window, cx))
+                    tab.granted().is_none().then(|| tab.ask(window, cx))
                 });
                 let Ok(Some(asked)) = asked else {
                     return; // built once already, or the tab is gone
                 };
                 asked.await;
-                if !matches!(tab.read_with(cx, |tab, _| tab.client.is_none()), Ok(true)) {
+                if !matches!(
+                    tab.read_with(cx, |tab, _| tab.granted().is_none()),
+                    Ok(true)
+                ) {
                     return;
                 }
                 cx.background_executor().timer(pause).await;
@@ -192,23 +266,24 @@ impl AppTab {
         if !matches!(self.state, AppState::Closed | AppState::Failed(_)) {
             return Task::ready(());
         }
-        if let Some(client) = self.client.clone() {
+        if let Some(client) = self.granted() {
             self.open(client, window, cx);
             return Task::ready(());
         }
         self.state = AppState::Granting;
         cx.notify();
-        let client = self.host.client.clone();
-        let manifest = self.registration.manifest().clone();
+        let asking = self.grant(cx);
         cx.spawn_in(window, async move |tab, cx| {
-            let granted = client.grant(manifest).await;
-            let _ = tab.update_in(cx, |tab, window, cx| match granted {
-                // Closed meanwhile, or built by an earlier ask.
-                _ if !matches!(tab.state, AppState::Granting) => {}
-                Ok(token) => tab.open(client.scoped(token), window, cx),
-                Err(error) => {
-                    tab.state = AppState::Failed(error.to_string());
-                    cx.notify();
+            let granted = asking.await;
+            let _ = tab.update_in(cx, |tab, window, cx| {
+                match granted {
+                    // Closed meanwhile, or built by an earlier ask.
+                    _ if !matches!(tab.state, AppState::Granting) => {}
+                    Ok(client) => tab.open(client, window, cx),
+                    Err(error) => {
+                        tab.state = AppState::Failed(error);
+                        cx.notify();
+                    }
                 }
             });
         })
@@ -267,11 +342,18 @@ impl AppTab {
         self.unload(cx);
         self.state = AppState::Closed;
         self.pending_links.clear();
+        // The answer still reaches the app's other tabs that wait for it;
+        // the next to open asks again.
+        let mut grants = self.grants();
+        if matches!(grants.now, Grant::Asking(..)) {
+            grants.now = Grant::None;
+        }
+        drop(grants);
         cx.notify();
     }
 
     fn open(&mut self, client: AppClient, window: &mut Window, cx: &mut Context<Self>) {
-        self.client = Some(client.clone());
+        self.grants().now = Grant::Granted(client.clone());
         let id = self.registration.manifest().id.clone();
         let (mut context, attention) =
             AppContext::new(&id, client, Arc::clone(&self.host.settings));
@@ -300,13 +382,6 @@ impl AppTab {
             }
         }
         self.state = AppState::Open(app);
-        if self.folders.is_none() && folders::offered(self.registration.manifest()) {
-            let (client, name) = (
-                self.host.client.clone(),
-                self.registration.manifest().name.clone(),
-            );
-            self.folders = Some(cx.new(|cx| Folders::new(&id, &name, client, cx)));
-        }
         self.follow(attention, cx);
         cx.notify();
     }
@@ -347,8 +422,7 @@ impl Render for AppTab {
                 };
                 let (down, up) = (arm(&self.host.input, &id), arm(&self.host.input, &id));
                 let (key, key_up) = (arm(&self.host.input, &id), arm(&self.host.input, &id));
-                let host = host
-                    .capture_any_mouse_down(move |_, window, cx| down(window, cx))
+                host.capture_any_mouse_down(move |_, window, cx| down(window, cx))
                     .capture_any_mouse_up(move |_, window, cx| up(window, cx))
                     .capture_key_down(move |event, window, cx| {
                         if !event.is_held {
@@ -357,19 +431,8 @@ impl Render for AppTab {
                     })
                     // A focused button clicks on the release of Enter or Space.
                     .capture_key_up(move |_, window, cx| key_up(window, cx))
-                    .child(app.view());
-                // The folders bar is the window's, outside the app's root,
-                // so a click on it is never the person acting in the app. It
-                // sits below the app: an app that hosts the window's header
-                // keeps the top edge for it and the window's controls.
-                match &self.folders {
-                    Some(folders) => v_flex()
-                        .size_full()
-                        .child(host.flex_1().min_h_0())
-                        .child(folders::bar(folders, &name, cx))
-                        .into_any_element(),
-                    None => host.into_any_element(),
-                }
+                    .child(app.view())
+                    .into_any_element()
             }
             AppState::Closed | AppState::Granting => host
                 .child(
@@ -389,7 +452,7 @@ impl Render for AppTab {
                     div().id("app-failed").test_support().p_6().child(
                         Alert::error(
                             "app-failed-alert",
-                            format!("{error}. Open it again from the rail to retry."),
+                            format!("{error}. Open it again to retry."),
                         )
                         .title(format!("{name} couldn't open")),
                     ),

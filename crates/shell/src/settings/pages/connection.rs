@@ -136,7 +136,6 @@ fn remove(id: &str, name: &str, inputs: &PageInputs) -> SettingItem {
         Button::new(part_id("remove"))
             .label("Remove")
             .small()
-            .outline()
             .loading(busy)
             .disabled(busy || !usable)
             .on_click(move |_, window, cx| {

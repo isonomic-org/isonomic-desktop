@@ -3,7 +3,7 @@
 
 //! The Preview tab: a view document drawn live in its preview frame.
 //!
-//! The tab joins the rail the first time a document is shown and stays
+//! The tab joins the lineup the first time a document is shown and stays
 //! for the rest of the window's life; a later document replaces the one
 //! on screen, and nodes both share keep their state. The view reaches
 //! nothing outside its frame (see [`ui::preview`]).
@@ -12,9 +12,9 @@ use ui::preview::Preview;
 use ui::views::{Edit, EditError};
 use ui::{AppContext as _, Context, Entity, SharedString, Window};
 
-use crate::{Shell, Tab};
+use crate::{Listed, Shell};
 
-/// The Preview tab's id in the rail.
+/// The Preview tab's id in the lineup.
 pub const PREVIEW_TAB: &str = "preview";
 
 /// A small sample document, shown when the window is asked for a preview
@@ -32,8 +32,9 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Entity<Preview> {
         let preview = self.show_preview(title, source, cx);
-        if let Some(index) = self.tabs.iter().position(|t| t.id == PREVIEW_TAB) {
-            self.select(index, window, cx);
+        if let Some(of) = self.openable(PREVIEW_TAB) {
+            let at = self.tab_of(of, cx);
+            self.select(at, window, cx);
         }
         preview
     }
@@ -53,7 +54,7 @@ impl Shell {
         }
         let preview = cx.new(|cx| Preview::new(title, source, cx));
         self.preview = Some(preview.clone());
-        self.tabs.push(Tab {
+        self.listed.push(Listed {
             id: PREVIEW_TAB.into(),
             title: "Preview".into(),
             icon: "eye".into(),

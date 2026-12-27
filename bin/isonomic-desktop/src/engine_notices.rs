@@ -5,12 +5,12 @@
 //! that a damaged list of apps and chats was set aside and what could
 //! still be read was recovered (isonomic-capsule `registry::check`, with
 //! its counts of chats and approvals). The engine says it only in its own log, so the
-//! window reads the latest run's lines there and shows the message on
-//! Home as a plain notice, once per incident.
+//! window reads the latest run's lines there and shows the message as a
+//! plain notice, once per incident.
 
 use std::path::Path;
 
-/// Home's title for it. The engine's message, as it stands, says what came
+/// The notice's title. The engine's message, as it stands, says what came
 /// back and whether apps must be approved again.
 pub const SET_ASIDE_TITLE: &str = "Isonomic recovered what it could";
 /// How the engine's message starts (`SetAside::message`); the second is an

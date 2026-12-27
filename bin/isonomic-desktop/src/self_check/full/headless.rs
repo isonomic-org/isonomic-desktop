@@ -9,29 +9,15 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use futures::future::BoxFuture;
 use isonomic_app::{register, MemorySettings};
 use isonomic_client::Live;
 use isonomic_proto::models::ModelInfo;
 use isonomic_testkit::TestEngine;
 use shell::apps::{AppHost, AppState};
-use shell::logs::LogSource;
 use shell::Shell;
 use tokio::sync::{mpsc, watch};
 use ui::test::TestWindowExt as _;
 use ui::{AppContext as _, Entity, TestAppContext, WindowOptions};
-
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 
 /// Each step's number and outcome, filled in when the run ends.
 type Results = Arc<std::sync::Mutex<Option<Vec<(u8, Result<String, String>)>>>>;
@@ -121,7 +107,7 @@ pub(super) fn mount(
         ui::init(cx);
         ui::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
-                let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                let mut shell = Shell::new(live, cx);
                 shell.mount(register::<isonomic_chat::Chat>(), host, cx);
                 shell
             })
@@ -130,7 +116,9 @@ pub(super) fn mount(
     });
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
-        window.click("rail-com.isonomic.chat", cx);
+        window.click("new-tab-button", cx);
+        window.render_frame(cx);
+        window.click("new-tab-com.isonomic.chat", cx);
     })
     .unwrap();
     let tab = shell

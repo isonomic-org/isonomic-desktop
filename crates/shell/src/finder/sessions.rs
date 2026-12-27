@@ -157,13 +157,16 @@ impl Shell {
         self.finder.sessions.source = Some((agents, link));
     }
 
-    /// The rows of the sessions known now, of apps that are on the rail.
+    /// The rows of the sessions known now, of apps that are in the lineup.
     fn session_items(&self, sessions: &[Session], now: Millis) -> Vec<Item> {
         let Some((_, link)) = &self.finder.sessions.source else {
             return Vec::new();
         };
         let row = |session: &Session| {
-            let tab = self.tabs.iter().find(|tab| tab.id == session.app.as_str());
+            let tab = self
+                .listed
+                .iter()
+                .find(|tab| tab.id == session.app.as_str());
             let tab = tab.filter(|tab| tab.app.is_some())?;
             Some(Item {
                 candidate: Candidate {
@@ -192,7 +195,7 @@ impl Shell {
         else {
             return;
         };
-        let on_screen = self.selected_tab().to_owned();
+        let on_screen = self.selected_app().to_owned();
         self.finder.sessions.drop_app(&on_screen);
         let ask = self.finder.sessions.ask();
         let known = self.session_items(&self.finder.sessions.kept, super::memory::now());

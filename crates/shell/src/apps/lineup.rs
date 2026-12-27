@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The apps the window has a place for, in rail order.
+//! The apps the window has a place for, in lineup order.
 //!
 //! [`LINEUP`] is the one list: change it to add, drop, rename or reorder
 //! an app. An app whose crate is compiled in opens as itself; one that is
@@ -9,14 +9,7 @@
 //! takes for the app to stand where its placeholder was.
 
 use isonomic_app::Registration;
-use ui::component::empty::{
-    Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyMediaVariant, EmptyTitle,
-};
-use ui::component::Icon;
-use ui::{
-    div, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString,
-    Styled as _, TestSupportExt as _, Window,
-};
+use ui::{Context, IntoElement, Render, Window};
 
 /// An app the window keeps a place for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,7 +25,7 @@ const fn place(id: &'static str, name: &'static str, icon: &'static str) -> Plac
     Place { id, name, icon }
 }
 
-/// The window's apps, in rail order.
+/// The window's apps, in lineup order.
 pub const LINEUP: [Place; 6] = [
     place("com.isonomic.chat", "Chat", "chat"),
     place("com.isonomic.agent", "Agent", "ai-agent"),
@@ -47,7 +40,7 @@ pub fn place_of(id: &str) -> Option<&'static Place> {
     LINEUP.iter().find(|place| place.id == id)
 }
 
-/// What stands at one place on the rail.
+/// What stands at one place in the lineup.
 pub enum Entry {
     /// The app itself.
     App(Box<Registration>),
@@ -79,29 +72,11 @@ pub(crate) struct Placeholder {
 impl Render for Placeholder {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let Place { id, name, icon } = self.place;
-        let mut header = EmptyHeader::new();
-        if let Some(icon) = crate::view::catalog_icon(icon) {
-            header = header.media(
-                EmptyMedia::new()
-                    .with_variant(EmptyMediaVariant::Icon)
-                    .child(Icon::from(icon)),
-            );
-        }
-        div()
-            .id(SharedString::from(format!("app-soon-{id}")))
-            .test_support()
-            .size_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                Empty::new().header(
-                    header
-                        .title(EmptyTitle::new().child(format!("{name} isn't here yet")))
-                        .description(EmptyDescription::new().child(format!(
-                            "{name} will open in this tab once it is part of Isonomic."
-                        ))),
-                ),
-            )
+        crate::view::empty_state(
+            format!("app-soon-{id}"),
+            icon,
+            format!("{name} isn't here yet"),
+            format!("{name} will open in this tab once it is part of Isonomic."),
+        )
     }
 }

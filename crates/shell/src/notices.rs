@@ -7,11 +7,14 @@
 //!
 //! Told today: a model download started in Settings that finished or
 //! failed, a service of the engine that stopped, an update that is ready,
-//! and an app that asks for attention. The system asks the person's leave
+//! another computer that joined the account, and an app that asks for
+//! attention. The system asks the person's leave
 //! at the first one; a refusal is the system's to keep, and is not read
 //! back.
 
 use std::collections::{HashMap, HashSet};
+
+use futures::StreamExt as _;
 
 use isonomic_app::Attention;
 use isonomic_client::Live;
@@ -21,6 +24,7 @@ use ui::{Context, Entity, SharedString, SystemNotification, Window};
 
 use crate::apps::AppTab;
 use crate::problems::service_name;
+use crate::settings::account_port;
 use crate::settings::pages::notifications::{self as page, app_field};
 use crate::settings::DownloadEnded;
 use crate::Shell;
@@ -28,6 +32,9 @@ use crate::Shell;
 /// Shown in place of a notice's words while "Show content in
 /// notifications" is off.
 pub const NO_CONTENT: &str = "Something needs a look.";
+
+/// Said when another computer joined the account.
+pub const JOINED: &str = "Another computer joined your account.";
 
 /// Something to tell the person.
 struct Notice {
@@ -50,13 +57,14 @@ pub struct Slot {
 }
 
 /// The window's own name on its notices.
-const WINDOW: &str = "Isonomic";
+const WINDOW: &str = app_name!();
 /// What the systems that ask for one know the window by.
 const IDENTITY: &str = "com.isonomic.desktop";
 /// Tags of the window's own notices; an app's is `app:<id>`.
 const MODEL: &str = "model:";
 const SERVICE: &str = "service:";
 const UPDATE: &str = "update";
+const ACCOUNT: &str = "account";
 const APP: &str = "app:";
 
 impl Shell {
@@ -81,6 +89,44 @@ impl Shell {
             });
         });
         self.follow_services(live, cx);
+        self.follow_account(cx);
+    }
+
+    /// Say when the account gains a computer: read again each time the
+    /// engine says it changed, and compared with the count before.
+    fn follow_account(&mut self, cx: &mut Context<Self>) {
+        let Some(engine) = self.settings_engine() else {
+            return;
+        };
+        let port = account_port::for_this_build(|| engine.accounts());
+        cx.spawn(async move |shell, cx| {
+            let mut changes = port.changes();
+            let computers = |read: Result<Option<account_port::AccountInfo>, String>| {
+                read.ok().flatten().and_then(|account| account.computers)
+            };
+            let mut known = computers(port.get().await);
+            while changes.next().await.is_some() {
+                let Some(now) = computers(port.get().await) else {
+                    continue;
+                };
+                if known.is_some_and(|before| now > before) {
+                    let notice = Notice {
+                        switch: page::ACCOUNT.into(),
+                        tag: ACCOUNT.into(),
+                        from: WINDOW.into(),
+                        says: JOINED.into(),
+                    };
+                    if shell
+                        .update(cx, |shell, cx| shell.tell(notice, cx))
+                        .is_err()
+                    {
+                        return;
+                    }
+                }
+                known = Some(now);
+            }
+        })
+        .detach();
     }
 
     /// Say each service that stops, once, and take it back when it runs.
@@ -144,16 +190,15 @@ impl Shell {
         self.tell(notice, cx);
     }
 
-    /// The app in `tab` may ask for attention it did not ask for before:
-    /// said only when it asks for more.
+    /// The app in `tab` may ask for attention it did not ask for before,
+    /// in all its tabs together: said only when it asks for more.
     pub(crate) fn attention_changed(&mut self, tab: &Entity<AppTab>, cx: &mut Context<Self>) {
-        let app = tab.read(cx);
-        let now = match app.attention() {
-            Attention::Count(0) => Attention::None,
-            now => now,
-        };
-        let manifest = app.registration().manifest();
+        let manifest = tab.read(cx).registration().manifest();
         let (id, name) = (manifest.id.clone(), manifest.name.clone());
+        let Some(of) = self.listed.iter().position(|entry| entry.id == id.as_str()) else {
+            return;
+        };
+        let now = self.attention(of, cx);
         let before = self.notices.asked.insert(id.clone(), now);
         let before = before.unwrap_or_default();
         if before == now {
@@ -214,6 +259,8 @@ impl Shell {
             self.show_settings_page("engine", window, cx);
         } else if tag == UPDATE {
             self.show_settings_page("about", window, cx);
+        } else if tag == ACCOUNT {
+            self.show_settings_page("account", window, cx);
         }
     }
 }

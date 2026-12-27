@@ -6,7 +6,7 @@
 //!
 //! The view fetches once when it opens and again whenever that service's
 //! status changes (a new state or another restart), so it follows the same
-//! events the Home tab does. It never polls, and the fetch runs on the
+//! events the Engine page does. It never polls, and the fetch runs on the
 //! interface framework's executor without blocking the foreground thread.
 //!
 //! A degraded service gets a Retry button (`system.retry`). The engine

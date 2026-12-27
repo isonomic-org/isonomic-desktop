@@ -132,7 +132,7 @@ impl Onboarding {
     /// done there. Email is never signed in there: it is typed in the window.
     pub fn sign_in(&mut self, with: SignInWith, cx: &mut Context<Self>) {
         let offered = with == SignInWith::Wallet && self.accounts.offers_wallet();
-        if !self.may_sign_in() || !offered || self.email.is_some() {
+        if !self.may_sign_in() || !offered || self.emailing() {
             return;
         }
         self.waiting = Some(Waiting { with, page: None });
@@ -204,6 +204,8 @@ impl Onboarding {
     /// The engine says this Mac is signed in. That stands even when the
     /// person pressed Cancel a moment too late: the screen then says so.
     fn sign_in_done(&mut self, ask: u64, account: AccountInfo, cx: &mut Context<Self>) {
+        // Not by an email code: nothing says a new account was made.
+        self.made = None;
         self.signed_in_as(account, self.sign_in_ask == ask, cx);
     }
 
@@ -266,14 +268,16 @@ impl Onboarding {
 
     /// "Stay local": this Mac's own Isonomic ID, and no account.
     pub fn stay_local(&mut self, cx: &mut Context<Self>) {
-        let busy = self.waiting.is_some() || self.email.is_some() || self.signed_in.is_some();
+        // A code being sent, or one sent, is left behind; one being
+        // checked may sign this computer in, so it is waited for.
+        let busy = self.waiting.is_some() || self.checking_code() || self.signed_in.is_some();
         if !self.choosing() || busy || self.unread {
             return;
         }
         if std::mem::replace(&mut self.staying, true) {
             return;
         }
-        self.forget_only_here(cx);
+        self.close_email(cx);
         self.trouble = None;
         cx.notify();
         self.ask(self.backend.create_account(), cx, |view, made, cx| {
@@ -311,6 +315,7 @@ impl Onboarding {
                     let busy = view.waiting.is_some() || view.staying;
                     if view.choosing() && !busy && view.signed_in.is_none() {
                         view.signed_in = Some(account);
+                        view.made = None;
                         view.close_email(cx);
                         view.trouble = None;
                         cx.notify();
@@ -396,7 +401,8 @@ impl Onboarding {
         cx.notify();
     }
 
-    /// "Previous step": the screen's coming on plays backward, the
+    /// "Previous step": from "Enter the code", back to the address.
+    /// Otherwise the screen's coming on plays backward, the
     /// clipboard and the pen come back, the signing is undone, and the
     /// terms are as they were before they were accepted. A sign-in still
     /// open in the browser is cancelled.
@@ -404,6 +410,14 @@ impl Onboarding {
         let held = self.staying || self.checking_code() || self.turning_off();
         if held || self.flow.is_some() || self.rewinding().is_some() {
             return;
+        }
+        // From "Enter the code", back to the address.
+        if self
+            .email
+            .as_ref()
+            .is_some_and(|entry| entry.flow.sent.is_some())
+        {
+            return self.close_email(cx);
         }
         let (Some(started), Some(signed), Some(t)) =
             (self.sign_in_on, self.signed, self.terms_now())

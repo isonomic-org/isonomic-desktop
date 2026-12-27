@@ -10,14 +10,13 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use futures::future::BoxFuture;
 use isonomic_app::{MemorySettings, SettingsStore};
 use isonomic_client::Live;
 use isonomic_testkit::TestEngine;
 use shell::apps::{lineup, AppHost, LINEUP};
 use shell::finder::{Command, SearchStore, DIALOG};
-use shell::logs::LogSource;
 use shell::state::ReportState;
+use shell::tabs::NO_TABS;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::component::WindowExt as _;
@@ -27,19 +26,10 @@ use ui::{
     SharedString, TestAppContext, WindowBounds, WindowOptions,
 };
 
+#[path = "support/going.rs"]
+mod going;
+
 ui::actions!(finder_test, [Ring]);
-
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 
 struct Harness {
     window: AnyWindowHandle,
@@ -71,7 +61,7 @@ fn open(cx: &mut TestAppContext, settings: bool) -> Harness {
         };
         ui::open_window(options, cx, |_, cx| {
             cx.new(|cx| {
-                let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                let mut shell = Shell::new(live, cx);
                 shell.mount_lineup(lineup(&LINEUP, Vec::new()), &host, cx);
                 if settings {
                     shell.offer_settings(kept, cx);
@@ -116,6 +106,12 @@ impl Harness {
 
     fn keys(&self, cx: &mut TestAppContext, keys: &str) {
         cx.simulate_keystrokes(self.window, keys);
+        cx.run_until_parked();
+    }
+
+    /// Go to the tab of `id` shown last, or open one, as search does.
+    fn go(&self, cx: &mut TestAppContext, id: &str) {
+        going::go(cx, self.window, &self.shell, id);
         cx.run_until_parked();
     }
 
@@ -206,7 +202,7 @@ fn typing_an_apps_name_and_enter_opens_it(cx: &mut TestAppContext) {
 #[ui::test]
 fn a_settings_page_opens_from_an_app_and_an_app_from_settings(cx: &mut TestAppContext) {
     let h = open(cx, true);
-    h.click(cx, "rail-com.isonomic.docs");
+    h.go(cx, "com.isonomic.docs");
     h.find(cx);
     h.keys(cx, "n o t i f i c a t i o n s enter");
     assert_eq!(h.state(cx).1, "settings/notifications");
@@ -247,13 +243,14 @@ fn a_command_runs_once_the_box_is_away(cx: &mut TestAppContext) {
 #[ui::test]
 fn escape_and_a_click_outside_close_it_and_focus_goes_back(cx: &mut TestAppContext) {
     let h = open(cx, true);
-    h.click(cx, "rail-com.isonomic.docs");
+    h.go(cx, "com.isonomic.docs");
     let focused = |cx: &mut TestAppContext| {
         cx.update_window(h.window, |_, window, cx| window.focused(cx))
             .unwrap()
     };
     cx.update_window(h.window, |_, window, cx| {
-        h.shell.update(cx, |shell, cx| shell.focus_rail(window, cx))
+        h.shell
+            .update(cx, |shell, cx| shell.focus_start(window, cx))
     })
     .unwrap();
     let before = focused(cx);
@@ -297,9 +294,9 @@ fn it_waits_for_a_dialog_and_does_not_open_twice(cx: &mut TestAppContext) {
 #[ui::test]
 fn a_drawer_goes_with_the_screen_it_belongs_to(cx: &mut TestAppContext) {
     let h = open(cx, true);
-    h.click(cx, "rail-com.isonomic.docs");
+    h.go(cx, "com.isonomic.docs");
     cx.update_window(h.window, |_, window, cx| {
-        window.open_drawer(cx, |drawer, _, _| drawer.title("Folders"));
+        window.open_drawer(cx, |drawer, _, _| drawer.title("Details"));
     })
     .unwrap();
     h.find(cx);
@@ -315,7 +312,7 @@ fn before_anything_is_typed_it_lists_the_apps_and_a_few_commands(cx: &mut TestAp
     let h = open(cx, true);
     h.find(cx);
     let titles = |titles: &[&str]| titles.iter().map(|t| t.to_string()).collect::<Vec<_>>();
-    let apps = titles(&["Home", "Chat", "Agent", "Docs", "Design", "Voice", "Studio"]);
+    let apps = titles(&["Chat", "Agent", "Docs", "Design", "Voice", "Studio"]);
     let suggested = titles(&["Set the bell"]);
     assert_eq!(
         h.listed(cx),
@@ -331,14 +328,14 @@ fn other_names_and_sections_find_a_settings_page(cx: &mut TestAppContext) {
     assert_eq!(h.best(cx), ["Appearance"]);
     h.keys(cx, "enter");
     assert_eq!(h.state(cx).1, "settings/appearance");
-    // The focus is not left in the app behind Settings.
-    let on_rail = cx
+    // The focus is not left in what is behind Settings.
+    let behind = cx
         .update_window(h.window, |_, window, cx| {
             let shell = h.shell.read(cx);
-            shell.rail_focus("home").unwrap().is_focused(window)
+            shell.app_focus(NO_TABS).unwrap().is_focused(window)
         })
         .unwrap();
-    assert!(!on_rail);
+    assert!(!behind);
     h.find(cx);
     h.type_in(cx, "snapshots");
     h.keys(cx, "enter");
@@ -365,7 +362,7 @@ fn a_sign_first_lists_commands_only(cx: &mut TestAppContext) {
 #[ui::test]
 fn what_is_on_screen_comes_last(cx: &mut TestAppContext) {
     let h = open(cx, true);
-    h.click(cx, "rail-com.isonomic.docs");
+    h.go(cx, "com.isonomic.docs");
     h.find(cx);
     h.type_in(cx, "do");
     let found = h.best(cx);
@@ -387,10 +384,10 @@ fn its_own_keys_move_open_and_go_no_further(cx: &mut TestAppContext) {
     assert!(h.own(cx, "tab") && h.own(cx, "shift-tab"));
     assert_eq!(h.state(cx).0.as_deref(), Some(DIALOG));
     assert!(h.own(cx, "secondary-enter"));
-    assert_eq!(h.selected(cx), "com.isonomic.chat");
-    // Under the one thing opened before, Home.
+    assert_eq!(h.selected(cx), "com.isonomic.agent");
+    // The third row: Chat, Agent, then Docs.
     h.find(cx);
-    assert!(h.own(cx, "secondary-5"));
+    assert!(h.own(cx, "secondary-3"));
     assert_eq!(h.selected(cx), "com.isonomic.docs");
     assert_eq!(h.state(cx).0, None);
     // A row that isn't there.
@@ -488,13 +485,13 @@ fn save_time(cx: &mut TestAppContext) {
 fn what_was_opened_last_comes_first_and_survives_a_restart(cx: &mut TestAppContext) {
     let kept = Arc::new(Kept::default());
     let h = open_with(cx, &kept);
-    // From the rail, from the box, and a page of Settings opened there.
-    h.click(cx, "rail-com.isonomic.docs");
+    // From a tab, from the box, and a page of Settings opened there.
+    h.go(cx, "com.isonomic.docs");
     h.find(cx);
     assert!(h.under(cx, "Recent").is_empty(), "only what is on screen");
     h.type_in(cx, "providers");
     h.keys(cx, "enter");
-    h.click(cx, "rail-com.isonomic.voice");
+    h.go(cx, "com.isonomic.voice");
     h.find(cx);
     assert_eq!(h.under(cx, "Recent"), ["Models", "Docs"]);
     save_time(cx);
@@ -513,14 +510,10 @@ fn what_was_opened_last_comes_first_and_survives_a_restart(cx: &mut TestAppConte
 #[ui::test]
 fn the_tab_behind_settings_counts_as_opened_again(cx: &mut TestAppContext) {
     let h = open(cx, true);
-    for id in [
-        "com.isonomic.docs",
-        "settings",
-        "com.isonomic.docs",
-        "com.isonomic.voice",
-    ] {
-        h.click(cx, &format!("rail-{id}"));
-    }
+    h.go(cx, "com.isonomic.docs");
+    h.click(cx, "bar-settings");
+    h.go(cx, "com.isonomic.docs");
+    h.go(cx, "com.isonomic.voice");
     h.find(cx);
     assert_eq!(h.under(cx, "Recent"), ["Docs", "General"]);
 }
@@ -528,14 +521,10 @@ fn the_tab_behind_settings_counts_as_opened_again(cx: &mut TestAppContext) {
 #[ui::test]
 fn closing_a_tab_does_not_count_its_neighbour_as_opened(cx: &mut TestAppContext) {
     let h = open_with(cx, &Arc::new(Kept::default()));
-    for click in [
-        "rail-com.isonomic.docs",
-        "rail-com.isonomic.voice",
-        "tab-close-com.isonomic.voice",
-    ] {
-        h.click(cx, click);
-    }
-    h.click(cx, "rail-home");
+    h.go(cx, "com.isonomic.docs");
+    h.go(cx, "com.isonomic.voice");
+    h.click(cx, "tab-close-com.isonomic.voice");
+    h.click(cx, "tab-close-com.isonomic.docs");
     h.find(cx);
     assert_eq!(h.under(cx, "Recent"), ["Voice", "Docs"]);
 }
@@ -560,7 +549,7 @@ fn a_choice_comes_first_for_its_text_until_it_is_forgotten(cx: &mut TestAppConte
     h.type_in(cx, "mo");
     let before = h.best(cx);
     h.keys(cx, "down enter");
-    h.click(cx, "rail-com.isonomic.docs");
+    h.go(cx, "com.isonomic.docs");
     h.find(cx);
     h.type_in(cx, "mo");
     assert_eq!(h.best(cx)[0], before[1]);
@@ -578,7 +567,7 @@ fn a_recent_thing_is_forgotten_by_its_key_with_nothing_typed(cx: &mut TestAppCon
     let kept = Arc::new(Kept::default());
     let h = open_with(cx, &kept);
     for app in ["docs", "voice", "studio"] {
-        h.click(cx, &format!("rail-com.isonomic.{app}"));
+        h.go(cx, &format!("com.isonomic.{app}"));
     }
     h.find(cx);
     assert_eq!(h.under(cx, "Recent"), ["Voice", "Docs"]);
@@ -590,7 +579,7 @@ fn a_recent_thing_is_forgotten_by_its_key_with_nothing_typed(cx: &mut TestAppCon
     assert!(h.own(cx, "secondary-backspace"));
     // The first app is highlighted now, and an app is not forgotten.
     assert!(h.own(cx, "secondary-backspace"));
-    assert_eq!(h.under(cx, "Apps").len(), 7);
+    assert_eq!(h.under(cx, "Apps").len(), 6);
     h.keys(cx, "escape");
     h.find(cx);
     assert!(h.under(cx, "Recent").is_empty());
@@ -600,8 +589,8 @@ fn a_recent_thing_is_forgotten_by_its_key_with_nothing_typed(cx: &mut TestAppCon
 fn changes_are_saved_together_and_a_quit_does_not_lose_them(cx: &mut TestAppContext) {
     let kept = Arc::new(Kept::default());
     let h = open_with(cx, &kept);
-    h.click(cx, "rail-com.isonomic.docs");
-    h.click(cx, "rail-com.isonomic.voice");
+    h.go(cx, "com.isonomic.docs");
+    h.go(cx, "com.isonomic.voice");
     assert_eq!(kept.saves(), 0);
     h.shell.update(cx, |shell, _| shell.flush_search());
     assert_eq!(kept.saves(), 1);
