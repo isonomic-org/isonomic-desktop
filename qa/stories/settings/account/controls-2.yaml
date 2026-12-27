@@ -206,7 +206,7 @@ stories:
   steps:
   - open: settings/account
   - expect: {disabled: settings.account.wallet.link}
-  - expect: {text: {target: settings.account, contains: 'in public, on the chain'}}
+  - expect: {text: {target: settings.account, contains: 'to your account in public'}}
   - act: {click: settings.account.wallet.link}
   - wait: {until: idle}
   - expect: {absent: settings.account.wallet-dialog}
