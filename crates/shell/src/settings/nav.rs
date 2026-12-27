@@ -197,8 +197,9 @@ pub const SECTIONS: &[Section] = &[
                     &["Connected", "Catalog", "Custom"],
                     true,
                 ),
-                &["Connected", "Catalog", "Custom"],
-                &[Some(0), Some(1), Some(2)],
+                // Servers added by hand are listed under the catalogue.
+                &["Connected", "Catalog"],
+                &[Some(0), Some(1), Some(1)],
             ),
             page(
                 "memory",

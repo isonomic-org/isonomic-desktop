@@ -129,6 +129,29 @@ fn tools(inputs: &PageInputs) -> Vec<SettingItem> {
     })]
 }
 
+/// Ask before removing the connection `id`, called `name`, and remove it
+/// once confirmed.
+pub fn ask_remove(
+    view: ui::WeakEntity<super::super::Settings>,
+    id: String,
+    name: String,
+    window: &mut ui::Window,
+    cx: &mut ui::App,
+) {
+    confirm::open(
+        ids::control(PAGE, "remove-dialog"),
+        format!("Remove {name}?"),
+        "Apps can no longer use its tools, and its sign-in is forgotten.",
+        "Remove",
+        Rc::new(move |_, cx| {
+            let id = id.clone();
+            let _ = view.update(cx, |view, cx| view.remove_connection(id, cx));
+        }),
+        window,
+        cx,
+    );
+}
+
 fn remove(id: &str, name: &str, inputs: &PageInputs) -> SettingItem {
     let busy = inputs.connectors.removing.contains(id);
     let usable = inputs.engine.is_some() && !inputs.offline;
@@ -141,19 +164,7 @@ fn remove(id: &str, name: &str, inputs: &PageInputs) -> SettingItem {
             .loading(busy)
             .disabled(busy || !usable)
             .on_click(move |_, window, cx| {
-                let (view, id) = (view.clone(), id.clone());
-                confirm::open(
-                    ids::control(PAGE, "remove-dialog"),
-                    format!("Remove {name}?"),
-                    "Apps can no longer use its tools, and its sign-in is forgotten.",
-                    "Remove",
-                    Rc::new(move |_, cx| {
-                        let id = id.clone();
-                        let _ = view.update(cx, |view, cx| view.remove_connection(id, cx));
-                    }),
-                    window,
-                    cx,
-                );
+                ask_remove(view.clone(), id.clone(), name.clone(), window, cx)
             })
     });
     let failed = inputs.connectors.failed.clone().map(|(_, why)| why);

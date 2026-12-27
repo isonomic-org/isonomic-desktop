@@ -35,19 +35,19 @@ stories:
   - act: {hover: settings.advanced.local-tool-server}
   - act: {click: settings.advanced.local-tool-server}
   - wait: {until: idle}
-  - expect: {route: settings/connectors/custom}
+  - expect: {route: settings/connectors/catalog}
   - open: settings/advanced
   - act: {focus: settings.advanced.local-tool-server}
   - wait: {until: focused, target: settings.advanced.local-tool-server}
   - key: enter
   - wait: {until: idle}
-  - expect: {route: settings/connectors/custom}
+  - expect: {route: settings/connectors/catalog}
   - open: settings/advanced
   - act: {focus: settings.advanced.local-tool-server}
   - wait: {until: focused, target: settings.advanced.local-tool-server}
   - key: space
   - wait: {until: idle}
-  - expect: {route: settings/connectors/custom}
+  - expect: {route: settings/connectors/catalog}
 - id: advanced.local-tool-server@opens-connectors-custom
   title: 'Advanced: settings.advanced.local-tool-server in state "opens-connectors-custom"'
   covers: {settings.advanced.local-tool-server: [opens-connectors-custom]}
@@ -55,7 +55,7 @@ stories:
   - open: settings/advanced
   - act: {click: settings.advanced.local-tool-server}
   - wait: {until: idle}
-  - expect: {route: settings/connectors/custom, selected: {role: Tab, name: Custom}}
+  - expect: {route: settings/connectors/catalog, selected: {role: Tab, name: Catalog}}
 - id: advanced.network
   title: 'Advanced, settings.advanced.network: read only: what it says'
   covers: {settings.advanced.network: [known]}

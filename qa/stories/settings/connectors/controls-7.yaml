@@ -41,7 +41,7 @@ stories:
   - type: $soon-1.name
   - wait: {until: idle}
   - expect: {present: settings.connectors.catalog.$soon-1, absent: settings.connectors.catalog.$token-1}
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - expect: {disabled: settings.connectors.custom.add-remote}
   backend:
   - engine_calls: none
@@ -98,7 +98,7 @@ stories:
   title: Add pressed twice quickly adds one connection
   covers: {settings.connectors.add-dialog.confirm: [pressed]}
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - act: {click: settings.connectors.custom.add-remote}
   - wait: {until: present, target: settings.connectors.add-dialog}
   - act: {click: {role: TextInput, name: Address}}

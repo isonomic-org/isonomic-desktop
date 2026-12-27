@@ -21,11 +21,11 @@ stories:
   covers: {settings.connectors: [tab-connected]}
   steps:
   - open: settings/connectors
-  - act: {click: {role: Tab, name: Custom}}
+  - act: {click: {role: Tab, name: Catalog}}
   - wait: {until: idle}
   - act: {click: {role: Tab, name: Connected}}
   - wait: {until: idle}
-  - expect: {selected: {role: Tab, name: Connected}, unselected: {role: Tab, name: Custom}, route: settings/connectors/connected}
+  - expect: {selected: {role: Tab, name: Connected}, unselected: {role: Tab, name: Catalog}, route: settings/connectors/connected}
   - act: {focus: {role: Tab, name: Connected}}
   - key: right
   - wait: {until: idle}
@@ -58,18 +58,18 @@ stories:
   - wait: {until: idle}
   - expect: {selected: {role: Tab, name: Catalog}, unselected: {role: Tab, name: Connected}, route: settings/connectors/catalog}
   - act: {focus: {role: Tab, name: Catalog}}
-  - key: right
+  - key: left
   - wait: {until: idle}
-  - expect: {focused: {role: Tab, name: Custom}, selected: {role: Tab, name: Catalog}}
+  - expect: {focused: {role: Tab, name: Connected}, selected: {role: Tab, name: Catalog}}
   - key: enter
   - wait: {until: idle}
-  - expect: {selected: {role: Tab, name: Custom}, unselected: {role: Tab, name: Catalog}}
-  - key: left
+  - expect: {selected: {role: Tab, name: Connected}, unselected: {role: Tab, name: Catalog}}
+  - key: right
   - wait: {until: idle}
   - expect: {focused: {role: Tab, name: Catalog}}
   - key: space
   - wait: {until: idle}
-  - expect: {selected: {role: Tab, name: Catalog}, unselected: {role: Tab, name: Custom}}
+  - expect: {selected: {role: Tab, name: Catalog}, unselected: {role: Tab, name: Connected}}
 - id: connectors.tab-catalog@selected
   title: 'Connectors: settings.connectors#tab:catalog in state "selected"'
   covers: {settings.connectors: [tab-catalog]}
@@ -78,37 +78,6 @@ stories:
   - act: {click: {role: Tab, name: Catalog}}
   - wait: {until: idle}
   - expect: {selected: {role: Tab, name: Catalog}}
-- id: connectors.tab-custom
-  title: 'Connectors, settings.connectors#tab:custom: what it does on press, arrow keys, Enter and Space'
-  covers: {settings.connectors: [tab-custom]}
-  steps:
-  - open: settings/connectors
-  - act: {click: {role: Tab, name: Catalog}}
-  - wait: {until: idle}
-  - act: {click: {role: Tab, name: Custom}}
-  - wait: {until: idle}
-  - expect: {selected: {role: Tab, name: Custom}, unselected: {role: Tab, name: Catalog}, route: settings/connectors/custom}
-  - act: {focus: {role: Tab, name: Custom}}
-  - key: left
-  - wait: {until: idle}
-  - expect: {focused: {role: Tab, name: Catalog}, selected: {role: Tab, name: Custom}}
-  - key: enter
-  - wait: {until: idle}
-  - expect: {selected: {role: Tab, name: Catalog}, unselected: {role: Tab, name: Custom}}
-  - key: right
-  - wait: {until: idle}
-  - expect: {focused: {role: Tab, name: Custom}}
-  - key: space
-  - wait: {until: idle}
-  - expect: {selected: {role: Tab, name: Custom}, unselected: {role: Tab, name: Catalog}}
-- id: connectors.tab-custom@selected
-  title: 'Connectors: settings.connectors#tab:custom in state "selected"'
-  covers: {settings.connectors: [tab-custom]}
-  steps:
-  - open: settings/connectors
-  - act: {click: {role: Tab, name: Custom}}
-  - wait: {until: idle}
-  - expect: {selected: {role: Tab, name: Custom}}
 - id: connectors.connected
   title: 'Connectors, settings.connectors.connected: what it says'
   covers: {settings.connectors.connected: [many]}
@@ -236,6 +205,28 @@ stories:
   - open: settings/connectors/connected
   - expect: {text: {target: settings.connectors, contains: Needs sign-in}}
   - expect: {present: settings.connectors.connected.notes.sign-in, absent: settings.connectors.connected.tracker.sign-in}
+- id: connectors.connected.tracker.more
+  title: 'Connectors, settings.connectors.connected.tracker.more: the row''s menu opens on press, and Details opens the connection'
+  covers: {'settings.connectors.connected.{connection}.more': [rest, hover, pressed, opens-menu]}
+  steps:
+  - open: settings/connectors/connected
+  - expect: {role: {target: settings.connectors.connected.tracker.more, is: Button}, named: settings.connectors.connected.tracker.more, enabled: settings.connectors.connected.tracker.more}
+  - act: {hover: settings.connectors.connected.tracker.more}
+  - act: {click: settings.connectors.connected.tracker.more}
+  - wait: {until: present, target: {role: MenuItem, name: Details}}
+  - expect: {present: [{role: MenuItem, name: Details}, {role: MenuItem, name: "Remove\u2026"}]}
+  - act: {click: {role: MenuItem, name: Details}}
+  - wait: {until: idle}
+  - expect: {route: settings/connectors/connection}
+  backend:
+  - call: {name: connections.remove, times: 0}
+- id: connectors.connected.note
+  title: 'Connectors, settings.connectors.connected.note: the grey note under the list'
+  covers: {settings.connectors.connected.note: [shown]}
+  steps:
+  - open: settings/connectors/connected
+  - expect: {present: settings.connectors.connected.note}
+  - expect: {text: {target: settings.connectors.connected.note, contains: Apps use a connector only when you ask them to}}
 - id: connectors.connected.tracker.sign-in@opens-browser
   title: 'Connectors: settings.connectors.connected.tracker.sign-in in state "opens-browser"'
   covers: {'settings.connectors.connected.{connection}.sign-in': [opens-browser]}
