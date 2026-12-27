@@ -9,10 +9,8 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use futures::future::BoxFuture;
 use isonomic_client::Live;
 use reports::guard::LaunchGuard;
-use shell::logs::LogSource;
 use shell::updates::{UpdateStage, UpdateStatus};
 use shell::Shell;
 use tokio::sync::watch;
@@ -21,18 +19,6 @@ use ui::{AnyWindowHandle, AppContext as _, Entity, TestAppContext, WindowOptions
 use updates::{Stage, State};
 
 use super::{join, relaunch};
-
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 
 const BUTTON: &str = "update-button";
 
@@ -111,7 +97,7 @@ fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Shell>) {
     cx.update(|cx| {
         ui::init(cx);
         ui::open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|cx| Shell::new(live, Arc::new(NoLogs), cx))
+            cx.new(|cx| Shell::new(live, cx))
         })
         .expect("open test window")
     })

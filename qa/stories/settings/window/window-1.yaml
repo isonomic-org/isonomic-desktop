@@ -306,14 +306,17 @@ stories:
 - id: settings.state-opens-where-left
   title: 'Settings window, settings#state:opens-where-left: what it does on press'
   covers: {settings: [drawn]}
-  given: {window: whole}
+  given: {window: whole, tabs: [hello]}
   steps:
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.hello}
+  - wait: {until: present, target: app-com.isonomic.hello}
   - act: {click: bar-settings}
   - wait: {until: present, target: settings.general}
   - act: {click: {role: TreeItem, name: Backups}}
   - wait: {until: idle}
   - expect: {route: settings/backups}
-  - act: {click: {role: Tab, name: Home}}
+  - act: {click: {role: Tab, name: Hello}}
   - wait: {until: idle}
   - expect: {absent: settings.window}
   - act: {click: bar-settings}

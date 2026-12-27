@@ -9,14 +9,7 @@
 //! takes for the app to stand where its placeholder was.
 
 use isonomic_app::Registration;
-use ui::component::empty::{
-    Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyMediaVariant, EmptyTitle,
-};
-use ui::component::Icon;
-use ui::{
-    div, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString,
-    Styled as _, TestSupportExt as _, Window,
-};
+use ui::{Context, IntoElement, Render, Window};
 
 /// An app the window keeps a place for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,29 +72,11 @@ pub(crate) struct Placeholder {
 impl Render for Placeholder {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let Place { id, name, icon } = self.place;
-        let mut header = EmptyHeader::new();
-        if let Some(icon) = crate::view::catalog_icon(icon) {
-            header = header.media(
-                EmptyMedia::new()
-                    .with_variant(EmptyMediaVariant::Icon)
-                    .child(Icon::from(icon)),
-            );
-        }
-        div()
-            .id(SharedString::from(format!("app-soon-{id}")))
-            .test_support()
-            .size_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                Empty::new().header(
-                    header
-                        .title(EmptyTitle::new().child(format!("{name} isn't here yet")))
-                        .description(EmptyDescription::new().child(format!(
-                            "{name} will open in this tab once it is part of Isonomic."
-                        ))),
-                ),
-            )
+        crate::view::empty_state(
+            format!("app-soon-{id}"),
+            icon,
+            format!("{name} isn't here yet"),
+            format!("{name} will open in this tab once it is part of Isonomic."),
+        )
     }
 }

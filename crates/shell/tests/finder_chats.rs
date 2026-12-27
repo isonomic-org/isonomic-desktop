@@ -10,7 +10,6 @@ extern crate ui as gpui;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use futures::future::BoxFuture;
 use isonomic_app::{
     register, App, AppContext, Capabilities, Manifest, MemorySettings, Registration, SettingsStore,
 };
@@ -18,7 +17,6 @@ use isonomic_client::Live;
 use isonomic_proto::agents::{CreateSession, PresetId, SessionId};
 use isonomic_testkit::{Interface, TestEngine};
 use shell::apps::{lineup, AppHost, LINEUP};
-use shell::logs::LogSource;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::test::TestWindowExt as _;
@@ -30,18 +28,6 @@ use ui::{
 
 #[path = "support/going.rs"]
 mod going;
-
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 
 /// The links the apps were handed, by any test.
 static LINKS: Mutex<Vec<String>> = Mutex::new(Vec::new());
@@ -118,7 +104,7 @@ fn open(cx: &mut TestAppContext) -> Harness {
         };
         ui::open_window(options, cx, |_, cx| {
             cx.new(|cx| {
-                let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                let mut shell = Shell::new(live, cx);
                 let apps: Vec<Registration> = vec![register::<Chat>(), register::<Docs>()];
                 shell.mount_lineup(lineup(&LINEUP, apps), &host, cx);
                 shell.find_sessions(client.agents(), link);
@@ -253,7 +239,7 @@ fn a_chat_is_found_by_its_title_and_opened_by_its_link(cx: &mut TestAppContext) 
     assert!(!h.listed(cx).contains(&"Launch plan".to_owned()));
     h.keys(cx, "escape");
     cx.run_until_parked();
-    h.click(cx, "tab-home");
+    h.click(cx, "tab-close-com.isonomic.chat");
     h.find(cx);
     h.answered(cx);
     assert_eq!(h.listed(cx)[0], "Launch plan");
@@ -275,7 +261,7 @@ fn what_an_app_on_screen_may_have_deleted_is_not_shown_from_before(cx: &mut Test
     h.keys(cx, "escape escape");
     cx.run_until_parked();
     h.go(cx, "com.isonomic.chat");
-    h.click(cx, "tab-home");
+    h.click(cx, "tab-close-com.isonomic.chat");
     h.find(cx);
     h.keys(cx, "l a u");
     assert!(h.listed(cx).is_empty());

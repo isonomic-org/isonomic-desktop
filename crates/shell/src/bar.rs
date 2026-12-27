@@ -8,7 +8,9 @@
 //! Back, forward and the sidebar are drawn, and wait: an app does not yet
 //! tell the window where it is or whether its sidebar is open.
 
+use isonomic_app::Attention;
 use ui::base::h_flex;
+use ui::component::badge::Badge;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::key_hint::KeyHint;
 use ui::component::{Disableable as _, Icon, Selectable as _, Sizable as _, TitleBar};
@@ -114,5 +116,20 @@ pub(crate) fn placed(id: &'static str, button: impl IntoElement) -> AnyElement {
         .id(ui::SharedString::from(place))
         .test_support()
         .child(button)
+        .into_any_element()
+}
+
+/// `child` with a badge when `asked` asks for the person, findable as
+/// `attention-<id>`; as it is otherwise.
+pub(crate) fn marked(asked: Attention, id: &str, child: impl IntoElement) -> AnyElement {
+    let badge = match asked {
+        Attention::None | Attention::Count(0) => return child.into_any_element(),
+        Attention::Count(n) => Badge::new().count(n as usize),
+        _ => Badge::new().dot(),
+    };
+    div()
+        .id(ui::SharedString::from(format!("attention-{id}")))
+        .test_support()
+        .child(badge.child(child))
         .into_any_element()
 }

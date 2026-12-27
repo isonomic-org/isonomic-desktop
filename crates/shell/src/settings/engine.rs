@@ -36,7 +36,7 @@ fn unanswered<T: Send + 'static>() -> Answer<T> {
 }
 
 /// What Settings asks the engine. A service's last lines and Retry come
-/// with it (`LogSource`), so the Engine page shares the log view Home uses.
+/// with it (`LogSource`), so the Engine page opens the log view with it.
 pub trait SettingsEngine: LogSource {
     /// Whether the engine is reachable, and what it says about its
     /// services: a watch the client keeps, so a page follows it without

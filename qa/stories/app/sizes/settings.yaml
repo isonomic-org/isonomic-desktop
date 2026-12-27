@@ -226,14 +226,14 @@ stories:
       to: [720, 600]
       by: 20
       expect: {present: settings.dictionary.entry-dialog.save, whole_in_window: settings.dictionary.entry-dialog, no_overlap: settings.dictionary.entry-dialog, no_cut_text: settings.dictionary.entry-dialog}
-- id: sizes.sweep.home
-  title: Resized from wide to the smallest and back, Home stays whole
-  covers: {home: [resized]}
+- id: sizes.sweep.window
+  title: Resized from wide to the smallest and back, the window with no tab open stays whole
+  covers: {no-tabs: [resized]}
   tags: [visual, break-it]
   steps:
-  - open: home
+  - open: window
   - resize_through:
       from: [1440, 900]
       to: [720, 600]
       by: 20
-      expect: {present: [window-bar, home-search, services], inside_the_window: shell, no_overlap: shell, no_cut_text: shell}
+      expect: {present: [window-bar, no-tabs], inside_the_window: shell, no_overlap: shell, no_cut_text: shell}

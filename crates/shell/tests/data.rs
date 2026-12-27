@@ -9,12 +9,9 @@ extern crate ui as gpui;
 
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::Arc;
 
-use futures::future::BoxFuture;
 use isonomic_client::Live;
 use shell::data::{DATA_TAB, SAMPLE};
-use shell::logs::LogSource;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::data_table::{read_delimited, DataTable};
@@ -30,18 +27,6 @@ use ui::{
     TestAppContext, WindowBounds, WindowOptions,
 };
 
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
-
 fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Shell>) {
     let (_, live) = watch::channel(Live::default());
     cx.update(|cx| {
@@ -53,10 +38,8 @@ fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Shell>) {
             })),
             ..Default::default()
         };
-        ui::open_window(options, cx, |_, cx| {
-            cx.new(|cx| Shell::new(live, Arc::new(NoLogs), cx))
-        })
-        .expect("open test window")
+        ui::open_window(options, cx, |_, cx| cx.new(|cx| Shell::new(live, cx)))
+            .expect("open test window")
     })
 }
 
@@ -153,9 +136,13 @@ fn a_table_opens_the_data_tab_and_draws_in_the_grid(cx: &mut TestAppContext) {
     assert_eq!(drawn.as_deref(), Some("Amina"));
     assert!(cx.update(|cx| view.read(cx).painted_cells()) > 0);
 
-    // Home is one click away, and the Data tab stays open.
-    cx.update_window(window, |_, window, cx| window.click("tab-home", cx))
-        .unwrap();
+    // Another tab is shown, and the Data tab stays open.
+    cx.update_window(window, |_, window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.open_preview("Plan", shell::preview::SAMPLE, window, cx);
+        })
+    })
+    .unwrap();
     assert!(shown(cx, window, "tab-data"));
     assert!(!shown(cx, window, "data-table"));
 }

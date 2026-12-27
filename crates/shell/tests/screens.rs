@@ -9,13 +9,12 @@ extern crate ui as gpui;
 
 use std::sync::Arc;
 
-use futures::future::BoxFuture;
 use isonomic_app::{register, App, AppContext, Capabilities, Manifest, MemorySettings};
 use isonomic_client::Live;
 use isonomic_testkit::TestEngine;
 use shell::apps::AppHost;
-use shell::logs::LogSource;
 use shell::state::ReportState;
+use shell::tabs::NO_TABS;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::component::theme::{Theme, ThemeMode};
@@ -25,18 +24,6 @@ use ui::{
     div, px, size, AnyView, AnyWindowHandle, AppContext as _, Bounds, Context, Entity, IntoElement,
     ParentElement as _, Point, Render, TestAppContext, Window, WindowBounds, WindowOptions,
 };
-
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 
 macro_rules! probe {
     ($name:ident, $id:literal) => {
@@ -104,7 +91,7 @@ fn open(cx: &mut TestAppContext, apps: usize, height: f32) -> Harness {
         };
         ui::open_window(options, cx, |_, cx| {
             cx.new(|cx| {
-                let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                let mut shell = Shell::new(live, cx);
                 let all = [
                     register::<Alpha>(),
                     register::<Beta>(),
@@ -172,7 +159,7 @@ fn the_bar_is_reachable_by_keyboard(cx: &mut TestAppContext) {
     let tabs = h
         .shell
         .read_with(cx, |shell, _| shell.open_tabs().join(" "));
-    assert_eq!(tabs, "home com.isonomic.test-alpha");
+    assert_eq!(tabs, "com.isonomic.test-alpha");
 }
 
 #[ui::test]
@@ -185,7 +172,7 @@ fn every_screen_draws_in_both_themes(cx: &mut TestAppContext) {
         let shown = cx
             .update_window(h.window, |_, window, cx| {
                 window.render_frame(cx);
-                window.try_find("tab-home").map(|e| e.visible())
+                window.try_find(NO_TABS).map(|e| e.visible())
             })
             .unwrap();
         assert_eq!(shown, Some(true), "{mode:?}");
@@ -210,15 +197,17 @@ fn settings_stands_in_until_a_tab_is_chosen(cx: &mut TestAppContext) {
     });
     assert!(finds(cx, "bar-settings"));
     cx.update_window(h.window, |_, window, cx| {
-        h.shell
-            .update(cx, |shell, cx| shell.show_settings(window, cx))
+        h.shell.update(cx, |shell, cx| {
+            assert!(shell.open_app("com.isonomic.test-alpha", window, cx));
+            shell.show_settings(window, cx)
+        })
     })
     .unwrap();
     assert!(finds(cx, "settings.general"));
     // Choose a tab.
     cx.update_window(h.window, |_, window, cx| {
         window.render_frame(cx);
-        window.click("tab-home", cx);
+        window.click("tab-com.isonomic.test-alpha", cx);
     })
     .unwrap();
     assert!(h.shell.read_with(cx, |shell, _| shell.settings().is_none()));
@@ -236,7 +225,7 @@ fn the_window_reports_its_state_for_checks(cx: &mut TestAppContext) {
         .unwrap()
     };
     let first = report(cx);
-    assert_eq!(first.route, "tab/home");
+    assert_eq!(first.route, format!("tab/{NO_TABS}"));
     assert_eq!(first.dialog, None);
     assert!(!first.engine.connected);
     assert!(first.downloads.is_empty());

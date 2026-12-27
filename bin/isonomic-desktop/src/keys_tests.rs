@@ -17,8 +17,8 @@ use isonomic_testkit::TestEngine;
 use shell::apps::{lineup, AppHost, AppState, LINEUP};
 use shell::finder::{DIALOG, KEY};
 use shell::install::ModelSource;
-use shell::logs::LogSource;
 use shell::state::ReportState as _;
+use shell::tabs::NO_TABS;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::component::WindowExt as _;
@@ -36,16 +36,6 @@ use crate::window_settings::{ask_to_quit, closed};
 use crate::{Hide, Quit};
 
 struct Idle;
-
-impl LogSource for Idle {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 
 impl ModelSource for Idle {
     fn installed(&self, _: &str) -> BoxFuture<'static, Result<bool, String>> {
@@ -94,7 +84,7 @@ impl Keys {
             ui::init(cx);
             let (window, shell) = ui::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|cx| {
-                    let mut shell = Shell::new(live, Arc::new(Idle), cx);
+                    let mut shell = Shell::new(live, cx);
                     shell.mount_lineup(lineup(&LINEUP, apps), &host, cx);
                     shell.offer_settings(Arc::new(MemorySettings::default()), cx);
                     shell.find_sessions(client.agents(), session_link);
@@ -123,7 +113,7 @@ impl Keys {
             })
             .unwrap();
         }
-        assert_eq!(keys.now(cx), ("docs".into(), 3));
+        assert_eq!(keys.now(cx), ("docs".into(), 2));
         keys
     }
 
@@ -199,12 +189,15 @@ impl Keys {
 #[ui::test]
 fn the_keys_go_round_the_tabs_and_close_the_one_on_screen(cx: &mut TestAppContext) {
     let keys = Keys::new(cx);
-    assert_eq!(keys.press(cx, NEXT_TAB_KEY), ("home".into(), 3));
-    assert_eq!(keys.press(cx, PREVIOUS_TAB_KEY), ("docs".into(), 3));
-    assert_eq!(keys.press(cx, PREVIOUS_TAB_KEY), ("agent".into(), 3));
-    assert_eq!(keys.press(cx, CLOSE_TAB_KEY), ("docs".into(), 2));
-    assert_eq!(keys.press(cx, CLOSE_TAB_KEY), ("home".into(), 1));
-    assert_eq!(keys.press(cx, CLOSE_TAB_KEY), ("home".into(), 1));
+    assert_eq!(keys.press(cx, NEXT_TAB_KEY), ("agent".into(), 2));
+    assert_eq!(keys.press(cx, PREVIOUS_TAB_KEY), ("docs".into(), 2));
+    assert_eq!(keys.press(cx, PREVIOUS_TAB_KEY), ("agent".into(), 2));
+    assert_eq!(keys.press(cx, CLOSE_TAB_KEY), ("docs".into(), 1));
+    // The last: no tab is open, and the keys have none to move to.
+    assert_eq!(keys.press(cx, CLOSE_TAB_KEY), (NO_TABS.into(), 0));
+    assert_eq!(keys.press(cx, CLOSE_TAB_KEY), (NO_TABS.into(), 0));
+    assert_eq!(keys.press(cx, NEXT_TAB_KEY), (NO_TABS.into(), 0));
+    assert_eq!(keys.press(cx, PREVIOUS_TAB_KEY), (NO_TABS.into(), 0));
 }
 
 #[ui::test]
@@ -218,21 +211,21 @@ fn a_dialog_keeps_the_keys_from_the_tabs(cx: &mut TestAppContext) {
     keys.nothing_moves(cx);
     cx.update_window(keys.window, |_, window, cx| window.close_dialog(cx))
         .unwrap();
-    assert_eq!(keys.press(cx, CLOSE_TAB_KEY), ("agent".into(), 2));
+    assert_eq!(keys.press(cx, CLOSE_TAB_KEY), ("agent".into(), 1));
 }
 
 #[ui::test]
 fn a_drawer_keeps_the_keys_from_the_tabs(cx: &mut TestAppContext) {
     let keys = Keys::new(cx);
     cx.update_window(keys.window, |_, window, cx| {
-        window.open_drawer(cx, |drawer, _, _| drawer.title("Folders"));
+        window.open_drawer(cx, |drawer, _, _| drawer.title("Details"));
         window.render_frame(cx);
     })
     .unwrap();
     keys.nothing_moves(cx);
     cx.update_window(keys.window, |_, window, cx| window.close_drawer(cx))
         .unwrap();
-    assert_eq!(keys.press(cx, CLOSE_TAB_KEY), ("agent".into(), 2));
+    assert_eq!(keys.press(cx, CLOSE_TAB_KEY), ("agent".into(), 1));
 }
 
 #[ui::test]
@@ -249,14 +242,14 @@ fn the_search_box_opens_by_its_key_and_runs_the_windows_commands(cx: &mut TestAp
     let keys = Keys::new(cx);
     // A drawer goes first, or the tab would stay.
     cx.update_window(keys.window, |_, window, cx| {
-        window.open_drawer(cx, |drawer, _, _| drawer.title("Folders"));
+        window.open_drawer(cx, |drawer, _, _| drawer.title("Details"));
     })
     .unwrap();
     keys.press(cx, KEY);
     for key in "c l o s e space t h e enter".split(' ') {
         keys.press(cx, key);
     }
-    assert_eq!(keys.now(cx), ("agent".into(), 2));
+    assert_eq!(keys.now(cx), ("agent".into(), 1));
 }
 
 #[ui::test]

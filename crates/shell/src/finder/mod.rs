@@ -20,7 +20,6 @@ mod sources;
 mod view;
 
 use ui::component::dialog::DialogEntrance;
-use ui::component::key_hint::KeyHint;
 use ui::component::WindowExt as _;
 use ui::{
     tokens, Action, AppContext as _, Context, Entity, Keystroke, ParentElement as _, Styled as _,
@@ -43,13 +42,8 @@ pub const KEY: &str = "cmd-k";
 #[cfg(not(target_os = "macos"))]
 pub const KEY: &str = "ctrl-k";
 
-/// What the box can find, said in its empty field and on Home's.
+/// What the box can find, said in its empty field.
 pub(crate) const PLACEHOLDER: &str = "Search apps, chats, settings and commands";
-
-/// The key that opens the box, drawn as a key.
-pub(crate) fn key_hint() -> Option<KeyHint> {
-    Keystroke::parse(KEY).ok().map(KeyHint::new)
-}
 
 /// Something the window can do from anywhere.
 pub struct Command {

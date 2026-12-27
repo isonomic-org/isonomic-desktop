@@ -33,7 +33,6 @@ use std::sync::Arc;
 use isonomic_app::{AppContext, Attention, LoadedApp, Registration, SettingsStore, WindowRequests};
 use isonomic_client::{AppClient, Client};
 
-use crate::folders::{self, Folders};
 use crate::lifecycle::{ASK_AGAIN, ASK_AGAIN_MOST};
 use crate::user_input::UserInput;
 pub(crate) use lineup::Placeholder;
@@ -41,7 +40,7 @@ pub use lineup::{lineup, place_of, Entry, Place, LINEUP};
 use links::keep_link;
 pub use links::{link_label, link_segment, link_target, LINK_MAX, PENDING_LINKS_MAX};
 use tokio::sync::watch;
-use ui::base::{h_flex, v_flex};
+use ui::base::h_flex;
 use ui::component::alert::Alert;
 use ui::component::spinner::Spinner;
 use ui::component::theme::ActiveTheme as _;
@@ -140,9 +139,6 @@ pub struct AppTab {
     pending_links: Vec<String>,
     /// Being built without its tab being opened.
     behind: bool,
-    /// The folders linked to the app, for an app offered the files kit.
-    /// Made when the app first opens.
-    folders: Option<ui::Entity<Folders>>,
 }
 
 impl AppTab {
@@ -155,7 +151,6 @@ impl AppTab {
             client: Rc::default(),
             pending_links: Vec::new(),
             behind: false,
-            folders: None,
         }
     }
 
@@ -219,11 +214,6 @@ impl AppTab {
 
     pub fn state(&self) -> &AppState {
         &self.state
-    }
-
-    /// The app's linked folders, once it has opened, if it may have any.
-    pub fn folders(&self) -> Option<&ui::Entity<Folders>> {
-        self.folders.as_ref()
     }
 
     /// What the app last asked of the window.
@@ -392,13 +382,6 @@ impl AppTab {
             }
         }
         self.state = AppState::Open(app);
-        if self.folders.is_none() && folders::offered(self.registration.manifest()) {
-            let (client, name) = (
-                self.host.client.clone(),
-                self.registration.manifest().name.clone(),
-            );
-            self.folders = Some(cx.new(|cx| Folders::new(&id, &name, client, cx)));
-        }
         self.follow(attention, cx);
         cx.notify();
     }
@@ -439,8 +422,7 @@ impl Render for AppTab {
                 };
                 let (down, up) = (arm(&self.host.input, &id), arm(&self.host.input, &id));
                 let (key, key_up) = (arm(&self.host.input, &id), arm(&self.host.input, &id));
-                let host = host
-                    .capture_any_mouse_down(move |_, window, cx| down(window, cx))
+                host.capture_any_mouse_down(move |_, window, cx| down(window, cx))
                     .capture_any_mouse_up(move |_, window, cx| up(window, cx))
                     .capture_key_down(move |event, window, cx| {
                         if !event.is_held {
@@ -449,19 +431,8 @@ impl Render for AppTab {
                     })
                     // A focused button clicks on the release of Enter or Space.
                     .capture_key_up(move |_, window, cx| key_up(window, cx))
-                    .child(app.view());
-                // The folders bar is the window's, outside the app's root,
-                // so a click on it is never the person acting in the app. It
-                // sits below the app: an app that hosts the window's header
-                // keeps the top edge for it and the window's controls.
-                match &self.folders {
-                    Some(folders) => v_flex()
-                        .size_full()
-                        .child(host.flex_1().min_h_0())
-                        .child(folders::bar(folders, &name, cx))
-                        .into_any_element(),
-                    None => host.into_any_element(),
-                }
+                    .child(app.view())
+                    .into_any_element()
             }
             AppState::Closed | AppState::Granting => host
                 .child(

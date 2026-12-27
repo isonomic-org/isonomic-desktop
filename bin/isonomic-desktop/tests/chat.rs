@@ -8,29 +8,15 @@ extern crate ui as gpui;
 
 use std::sync::Arc;
 
-use futures::future::BoxFuture;
 use isonomic_app::testing::wait_until;
 use isonomic_app::{register, App as _, MemorySettings};
 use isonomic_client::Live;
 use isonomic_testkit::TestEngine;
 use shell::apps::{AppHost, AppState};
-use shell::logs::LogSource;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::test::TestWindowExt as _;
 use ui::{px, size, AppContext as _, Bounds, Point, TestAppContext, WindowBounds, WindowOptions};
-
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 
 #[ui::test]
 fn chat_mounts_and_opens(cx: &mut TestAppContext) {
@@ -59,7 +45,7 @@ fn chat_mounts_and_opens(cx: &mut TestAppContext) {
         };
         ui::open_window(options, cx, |_, cx| {
             cx.new(|cx| {
-                let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                let mut shell = Shell::new(live, cx);
                 shell.mount(register::<isonomic_chat::Chat>(), host, cx);
                 shell
             })
@@ -105,7 +91,7 @@ fn a_draft_and_enter_start_a_chat(cx: &mut TestAppContext) {
         let options = WindowOptions::default();
         ui::open_window(options, cx, |_, cx| {
             cx.new(|cx| {
-                let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                let mut shell = Shell::new(live, cx);
                 shell.mount(register::<isonomic_chat::Chat>(), host, cx);
                 shell
             })
@@ -156,7 +142,7 @@ fn chat_asks_the_window_to_install_a_missing_model(cx: &mut TestAppContext) {
         engine.models().uninstall(model);
     }
     let client = engine.client_on(runtime.handle());
-    let (requests, queued) = shell::install::requests();
+    let (requests, queued) = shell::requests::requests();
     let host =
         AppHost::new(client.clone(), Arc::new(MemorySettings::default())).with_requests(requests);
     let (_, live) = watch::channel(Live::default());
@@ -164,7 +150,7 @@ fn chat_asks_the_window_to_install_a_missing_model(cx: &mut TestAppContext) {
         ui::init(cx);
         ui::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
-                let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                let mut shell = Shell::new(live, cx);
                 shell.serve_requests(queued, Arc::new(client), cx);
                 shell.mount(register::<isonomic_chat::Chat>(), host, cx);
                 shell
@@ -188,7 +174,7 @@ fn chat_asks_the_window_to_install_a_missing_model(cx: &mut TestAppContext) {
         _ => None,
     });
     let chat_shell = chat.unwrap().read_with(cx, |chat, _| chat.shell().clone());
-    // Home's "Install" button, as the person would press it.
+    // The "Install" button on Chat's start screen, as the person would press it.
     let taken = chat_shell.update(cx, |s, cx| s.install_model("chat-small", cx));
     assert!(taken, "the window took the request");
     wait_until(cx, &shell, |shell| shell.model_install().is_some());

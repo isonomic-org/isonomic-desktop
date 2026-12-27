@@ -5,12 +5,13 @@ page: search
 fixture: main-window
 stories:
 - id: search.none
-  title: Home's search button opens the search box, words that nothing answers are said back, and Escape closes it
-  covers: {home-search: [rest], home-search-button: [pressed], finder: [open], finder-nothing: [known]}
+  title: The bar's search button opens the search box, words that nothing answers are said back, and Escape closes it
+  covers: {finder: [open], finder-nothing: [known]}
+  given: {tabs: [hello]}
   steps:
-  - open: home
+  - open: window
   - expect: {absent: finder}
-  - act: {click: home-search-button}
+  - act: {click: search-button}
   - wait: {until: present, target: finder}
   - expect: {absent: finder-nothing}
   - type: zebra
@@ -18,36 +19,36 @@ stories:
   - key: [backspace, backspace, backspace, backspace, backspace]
   - expect: {absent: finder-nothing, present: finder}
   - key: escape
-  - expect: {absent: finder, present: home}
+  - expect: {absent: finder, present: no-tabs}
 - id: search.hit
   title: Part of an app's name finds it, and Enter opens it
   covers: {finder: [chosen]}
   given: {tabs: [hello]}
   steps:
-  - open: home
-  - act: {click: home-search-button}
+  - open: window
+  - act: {click: search-button}
   - wait: {until: present, target: finder}
   - type: hell
   - expect: {absent: finder-nothing}
   - key: enter
-  - expect: {absent: [home, finder], present: app-com.isonomic.hello}
+  - expect: {absent: [no-tabs, finder], present: app-com.isonomic.hello}
 - id: search.app-from-the-plus
   title: An app picked from the plus opens it
   covers: {new-tab-com.isonomic.hello: [pressed]}
   given: {tabs: [hello]}
   steps:
-  - open: home
+  - open: window
   - act: {click: new-tab-button}
   - act: {click: {role: MenuItem, name: Hello}}
-  - expect: {absent: home, present: app-com.isonomic.hello}
+  - expect: {absent: no-tabs, present: app-com.isonomic.hello}
 - id: search.long
   title: A line far longer than the box, emoji and right-to-left words do no harm
   covers: {finder: [worst-text]}
   tags: [break-it]
   steps:
   - window: {size: [720, 600]}
-  - open: home
-  - act: {click: home-search-button}
+  - open: window
+  - act: {click: search-button}
   - wait: {until: present, target: finder}
   - type: 'مرحبا بالعالم 👩‍👩‍👧‍👦 שלום wordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordwordword'
   - expect: {present: finder-nothing, inside_the_window: finder, no_overlap: finder}

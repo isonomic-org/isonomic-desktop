@@ -15,7 +15,7 @@ use futures::stream::BoxStream;
 use isonomic_client::Live;
 use isonomic_proto::models::{DownloadOutcome, DownloadProgress};
 use shell::install::{InstallOutcome, ModelSource};
-use shell::logs::LogSource;
+use shell::tabs::NO_TABS;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::test::TestWindowExt as _;
@@ -25,18 +25,6 @@ use ui::{
 };
 
 const MODEL: &str = "chat-medium";
-
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 
 struct Scripted {
     installed: Result<bool, String>,
@@ -91,7 +79,7 @@ fn open(
         };
         ui::open_window(options, cx, |_, cx| {
             cx.new(|cx| {
-                let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                let mut shell = Shell::new(live, cx);
                 asked = Some(shell.install_model(MODEL.into(), "Chat".into(), source, cx));
                 shell
             })
@@ -162,7 +150,8 @@ fn a_missing_model_downloads_and_the_request_resolves_installed(cx: &mut TestApp
     cx.run_until_parked();
     assert_eq!(asked.try_recv().unwrap(), Some(InstallOutcome::Installed));
     assert!(shell.read_with(cx, |s, _| s.model_install().is_none()));
-    assert!(shown(cx, window, "tab-home"));
+    assert!(shown(cx, window, "tab-strip"));
+    assert!(shown(cx, window, NO_TABS));
 }
 
 #[ui::test]
@@ -190,13 +179,13 @@ fn an_installed_model_resolves_without_showing_anything(cx: &mut TestAppContext)
 fn an_apps_request_shows_the_download_named_for_the_app(cx: &mut TestAppContext) {
     use isonomic_app::{WindowRequest, WindowRequests as _};
     let (source, _senders) = source(Ok(false), 0);
-    let (requests, queued) = shell::install::requests();
+    let (requests, queued) = shell::requests::requests();
     let (_, live) = watch::channel(Live::default());
     let (window, shell) = cx.update(|cx| {
         ui::init(cx);
         ui::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
-                let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                let mut shell = Shell::new(live, cx);
                 shell.serve_requests(queued, source, cx);
                 shell
             })

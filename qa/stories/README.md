@@ -1,6 +1,6 @@
 # Stories
 
-What a person does in the window, step by step, and what must hold after. `settings/` holds the stories of every Settings page, a folder a page, several stories a file. `app/` holds those of the windows around it: first use and sign-in, Home with the window's bar and its search, Chat, updates, and every page at every size; `app/v1/` is the whole first day, from the first window to finding a chat again. A story points at things by the ids listed in `qa/inventory/`, or by role and name; never by a place on the screen.
+What a person does in the window, step by step, and what must hold after. `settings/` holds the stories of every Settings page, a folder a page, several stories a file. `app/` holds those of the windows around it: first use and sign-in, the main window's bar, No tabs open and its search, Chat, updates, and every page at every size; `app/v1/` is the whole first day, from the first window to finding a chat again. A story points at things by the ids listed in `qa/inventory/`, or by role and name; never by a place on the screen.
 
 ## Run them
 
@@ -69,7 +69,7 @@ Stories of `l2` and `l3` are listed as "Needs a Mac". Their steps are written, a
 
 - `covers` names the inventory ids and the states a story shows. Every id in the inventory needs a story, and a test says which has none.
 - `fixture` names a file in `qa/fixtures/app` or `qa/fixtures/settings` (`defaults` when absent); `given` is laid over it.
-- A fixture's `window` is Settings on its own when absent, `whole` for the main window, or `first-use`. `tabs: [chat]` mounts Chat beside Home, and `hello` the SDK's smallest app, over an engine in memory that `restart` keeps.
+- A fixture's `window` is Settings on its own when absent, `whole` for the main window, or `first-use`. `tabs: [chat]` mounts Chat, for the plus to open, and `hello` the SDK's smallest app, over an engine in memory that `restart` keeps.
 - `sizes: all` runs the story once at each of seven sizes, as `id@w1` to `id@w7` (`SIZES` in `story.rs`): from 720 by 600 with the largest text to 3440 by 1440. A fault of some sizes only is marked in `known_at: {w2: {why, fails}}`.
 - `given: {system: true}` runs the story where the file picker and the browser are answered. No painted words are read there.
 - `backend` holds what must be true behind the window: calls made, settings kept, files written, a secret kept nowhere.
@@ -79,7 +79,7 @@ A target is an id, or a map of `role`, `name`, `text` and `within`. `text` is wh
 
 | Verb | Does |
 | --- | --- |
-| `open` | shows a page by its route, `{route, of}` for a page about one thing. `home` is Home, which takes over once first use is done; `first-use/<step>` presses its way to `terms`, `sign-in`, `id`, `models`, `integrations` or `finish` |
+| `open` | shows a page by its route, `{route, of}` for a page about one thing. `window` is the main window as it is, which takes over once first use is done; `first-use/<step>` presses its way to `terms`, `sign-in`, `id`, `models`, `integrations` or `finish` |
 | `act` | `click`, `double`, `right`, `hover`, `press`, `release`, `scroll`, `focus` |
 | `key`, `type` | presses keys, types text where the focus is |
 | `wait` | `{until: idle, present, absent or focused, target}` |

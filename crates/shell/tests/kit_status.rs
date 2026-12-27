@@ -152,18 +152,6 @@ fn the_kit_row_says_it_is_not_saved_or_why_it_cannot_tell(cx: &mut TestAppContex
     assert_eq!(status, "Unknown");
 }
 
-struct NoLogs;
-
-impl shell::logs::LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
-
 #[ui::test]
 fn the_window_asks_each_time_settings_shows(cx: &mut TestAppContext) {
     let asks = Arc::new(AtomicUsize::new(0));
@@ -177,7 +165,7 @@ fn the_window_asks_each_time_settings_shows(cx: &mut TestAppContext) {
         ui::init(cx);
         ui::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
-                let mut shell = shell::Shell::new(live, Arc::new(NoLogs), cx);
+                let mut shell = shell::Shell::new(live, cx);
                 shell.offer_settings(Arc::new(MemorySettings::default()), cx);
                 shell.offer_settings_engine(engine);
                 shell

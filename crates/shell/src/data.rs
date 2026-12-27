@@ -70,7 +70,7 @@ impl Shell {
     }
 
     fn bring_data_on_screen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(of) = self.listed.iter().position(|t| t.id == DATA_TAB) {
+        if let Some(of) = self.openable(DATA_TAB) {
             let at = self.tab_of(of, cx);
             self.select(at, window, cx);
         }

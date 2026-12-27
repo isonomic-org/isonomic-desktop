@@ -205,8 +205,8 @@ stories:
   - expect: {present: onboarding-setting-up, first_use_over: false}
   - act: {click: onboarding-leave-downloading}
   - expect: {first_use_over: true}
-  - open: home
-  - expect: {present: [window-bar, home]}
+  - open: window
+  - expect: {present: [window-bar, no-tabs]}
   - fake: {release: setup.download}
 - id: steps.setting-up.refused
   title: A model that cannot be downloaded does not keep the person out
@@ -221,8 +221,8 @@ stories:
   # Each model that fails is said for 4 s, and both models on fail here.
   - pass: 9
   - play_out: null
-  - open: home
-  - expect: {present: [window-bar, home]}
+  - open: window
+  - expect: {present: [window-bar, no-tabs]}
 - id: steps.setting-up.choices-lost
   title: Choices the engine refuses to keep do not keep the person out
   covers: {onboarding-setting-up: [choices-refused]}
@@ -234,17 +234,17 @@ stories:
   - pass: 6
   - expect: {call: {name: setup.finish, times: 1}}
   - play_out: null
-  - open: home
-  - expect: {present: [window-bar, home]}
+  - open: window
+  - expect: {present: [window-bar, no-tabs]}
 - id: steps.whole
-  title: From the first screen to Home, by pressing nothing but the way on
-  covers: {onboarding: [whole-flow], home: [first-seen]}
+  title: From the first screen to the main window, by pressing nothing but the way on
+  covers: {onboarding: [whole-flow], no-tabs: [first-seen]}
   steps:
   - open: first-use/finish
   - act: {click: onboarding-next}
   - play_out: null
-  - open: home
-  - expect: {present: [window-bar, home, tab-home, settings-button], absent: onboarding}
+  - open: window
+  - expect: {present: [window-bar, no-tabs, new-tab-button, settings-button], absent: onboarding}
   backend:
   - call: {name: setup.accept_terms, times: 1}
   - call: {name: setup.create_id, times: 1}

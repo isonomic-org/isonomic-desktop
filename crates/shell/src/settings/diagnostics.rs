@@ -40,7 +40,7 @@ pub fn compose(live: &Live, logs: &[(String, Result<Vec<String>, String>)]) -> S
         Some(system) => {
             out.push_str("\nServices\n");
             for service in &system.services {
-                let (word, _) = state_word(service.state);
+                let (word, _) = state_word(service);
                 out.push_str(&format!(
                     "- {} ({}): {word}, restarted {} times\n",
                     plain_name(&service.name),

@@ -11,9 +11,7 @@ extern crate ui as gpui;
 
 use std::sync::{Arc, Mutex};
 
-use futures::future::BoxFuture;
 use isonomic_client::Live;
-use shell::logs::LogSource;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::http_client::{FakeHttpClient, Response};
@@ -23,18 +21,6 @@ use ui::{
     point, px, size, AnyWindowHandle, AppContext as _, Bounds, Entity, Point, TestAppContext,
     WindowBounds, WindowOptions,
 };
-
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 
 /// The window, with every address something tried to load written down.
 struct Open {
@@ -61,10 +47,8 @@ fn open(cx: &mut TestAppContext, title: &str, source: &str) -> Open {
             })),
             ..Default::default()
         };
-        ui::open_window(options, cx, |_, cx| {
-            cx.new(|cx| Shell::new(live, Arc::new(NoLogs), cx))
-        })
-        .expect("open test window")
+        ui::open_window(options, cx, |_, cx| cx.new(|cx| Shell::new(live, cx)))
+            .expect("open test window")
     });
     let (title, source) = (title.to_owned(), source.to_owned());
     let preview = cx

@@ -260,14 +260,8 @@ impl Shell {
         }
     }
 
-    /// Tell Settings that a tab took its place. An app's folders can be
-    /// linked and unlinked there, so each app's bar reads them again.
+    /// Tell Settings that a tab took its place.
     pub(crate) fn settings_hidden(&mut self, cx: &mut Context<Self>) {
-        for (_, app) in self.app_views() {
-            if let Some(folders) = app.read(cx).folders().cloned() {
-                folders.update(cx, |folders, cx| folders.refresh(cx));
-            }
-        }
         if let Some(view) = &self.settings.view {
             view.update(cx, |view, _| view.hidden());
         }

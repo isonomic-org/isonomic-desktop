@@ -9,14 +9,13 @@ extern crate ui as gpui;
 
 use std::sync::Arc;
 
-use futures::future::BoxFuture;
 use isonomic_app::{register, App, AppContext, Capabilities, Manifest, MemorySettings};
 use isonomic_client::Live;
 use isonomic_testkit::TestEngine;
 use reports::kept::Kept;
 use reports::store::Store;
 use shell::apps::{AppHost, AppState};
-use shell::logs::LogSource;
+use shell::tabs::NO_TABS;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::component::WindowExt as _;
@@ -25,18 +24,6 @@ use ui::{AnyView, AppContext as _, TestAppContext, Window, WindowOptions};
 
 #[path = "support/going.rs"]
 mod going;
-
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 
 struct Broken;
 
@@ -76,7 +63,7 @@ fn an_app_that_panics_while_building_is_contained(cx: &mut TestAppContext) {
         ui::init(cx);
         ui::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
-                let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                let mut shell = Shell::new(live, cx);
                 shell.mount(register::<Broken>(), host, cx);
                 shell.watch_reports(kept, cx);
                 shell
@@ -115,15 +102,15 @@ fn an_app_that_panics_while_building_is_contained(cx: &mut TestAppContext) {
     );
     cx.update_window(window, |_, window, cx| window.close_dialog(cx))
         .unwrap();
-    // The window is still there: its bar draws and Home still opens.
+    // The window is still there: its bar draws and the tab still closes.
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
         assert!(window.try_find("app-failed").is_some_and(|e| e.visible()));
-        window.click("tab-home", cx);
+        window.click("tab-close-com.isonomic.test-broken", cx);
     })
     .unwrap();
     assert_eq!(
         shell.read_with(cx, |s, _| s.selected_tab().to_string()),
-        "home"
+        NO_TABS
     );
 }

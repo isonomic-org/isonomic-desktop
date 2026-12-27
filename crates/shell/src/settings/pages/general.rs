@@ -73,8 +73,8 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
                 CONFIRM_QUIT,
                 CONFIRM_QUIT_DEFAULT,
             ),
-            // The window does not remember the app used last yet, so only
-            // Home could be chosen.
+            // The window does not remember the app used last yet, so there
+            // is nothing to choose.
             states::not_available(
                 ids::control(PAGE, "open-on"),
                 "Open on",

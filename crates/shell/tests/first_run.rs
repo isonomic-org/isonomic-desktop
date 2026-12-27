@@ -19,7 +19,7 @@ use isonomic_proto::models::{DownloadOutcome, DownloadProgress, Recommendation};
 use isonomic_proto::HardwareProfile;
 use isonomic_testkit::TestEngine;
 use shell::first_run::{Memory, ModelStep, Setup, MEMORY_FLOOR_BYTES};
-use shell::logs::LogSource;
+use shell::tabs::NO_TABS;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::test::TestWindowExt as _;
@@ -27,18 +27,6 @@ use ui::{
     AnyWindowHandle, AppContext as _, Bounds, Entity, Point, TestAppContext, WindowBounds,
     WindowOptions,
 };
-
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 
 /// Answers each profile request with the next scripted answer.
 struct Scripted {
@@ -153,7 +141,7 @@ fn open(cx: &mut TestAppContext, setup: Arc<dyn Setup>) -> (AnyWindowHandle, Ent
         };
         ui::open_window(options, cx, |_, cx| {
             cx.new(|cx| {
-                let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                let mut shell = Shell::new(live, cx);
                 shell.start_first_run(setup, true, cx);
                 shell
             })
@@ -204,7 +192,8 @@ fn first_run_checks_memory_then_shows_the_tabs(cx: &mut TestAppContext) {
     assert_eq!(setup.finished.load(Ordering::SeqCst), 1);
     assert!(shell.read_with(cx, |shell, _| shell.first_run().is_none()));
     assert!(!shown(cx, window, "first-run"));
-    assert!(shown(cx, window, "tab-home"));
+    assert!(shown(cx, window, "tab-strip"));
+    assert!(shown(cx, window, NO_TABS));
 }
 
 #[ui::test]
@@ -330,7 +319,8 @@ fn the_model_downloads_with_progress_then_first_run_can_finish(cx: &mut TestAppC
     assert!(shown(cx, window, "model-installed"));
     click(cx, window, "first-run-continue");
     assert_eq!(setup.finished.load(Ordering::SeqCst), 1);
-    assert!(shown(cx, window, "tab-home"));
+    assert!(shown(cx, window, "tab-strip"));
+    assert!(shown(cx, window, NO_TABS));
 }
 
 #[ui::test]

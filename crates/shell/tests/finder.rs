@@ -10,14 +10,13 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use futures::future::BoxFuture;
 use isonomic_app::{MemorySettings, SettingsStore};
 use isonomic_client::Live;
 use isonomic_testkit::TestEngine;
 use shell::apps::{lineup, AppHost, LINEUP};
 use shell::finder::{Command, SearchStore, DIALOG};
-use shell::logs::LogSource;
 use shell::state::ReportState;
+use shell::tabs::NO_TABS;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::component::WindowExt as _;
@@ -31,18 +30,6 @@ use ui::{
 mod going;
 
 ui::actions!(finder_test, [Ring]);
-
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 
 struct Harness {
     window: AnyWindowHandle,
@@ -74,7 +61,7 @@ fn open(cx: &mut TestAppContext, settings: bool) -> Harness {
         };
         ui::open_window(options, cx, |_, cx| {
             cx.new(|cx| {
-                let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                let mut shell = Shell::new(live, cx);
                 shell.mount_lineup(lineup(&LINEUP, Vec::new()), &host, cx);
                 if settings {
                     shell.offer_settings(kept, cx);
@@ -309,7 +296,7 @@ fn a_drawer_goes_with_the_screen_it_belongs_to(cx: &mut TestAppContext) {
     let h = open(cx, true);
     h.go(cx, "com.isonomic.docs");
     cx.update_window(h.window, |_, window, cx| {
-        window.open_drawer(cx, |drawer, _, _| drawer.title("Folders"));
+        window.open_drawer(cx, |drawer, _, _| drawer.title("Details"));
     })
     .unwrap();
     h.find(cx);
@@ -325,7 +312,7 @@ fn before_anything_is_typed_it_lists_the_apps_and_a_few_commands(cx: &mut TestAp
     let h = open(cx, true);
     h.find(cx);
     let titles = |titles: &[&str]| titles.iter().map(|t| t.to_string()).collect::<Vec<_>>();
-    let apps = titles(&["Home", "Chat", "Agent", "Docs", "Design", "Voice", "Studio"]);
+    let apps = titles(&["Chat", "Agent", "Docs", "Design", "Voice", "Studio"]);
     let suggested = titles(&["Set the bell"]);
     assert_eq!(
         h.listed(cx),
@@ -341,14 +328,14 @@ fn other_names_and_sections_find_a_settings_page(cx: &mut TestAppContext) {
     assert_eq!(h.best(cx), ["Appearance"]);
     h.keys(cx, "enter");
     assert_eq!(h.state(cx).1, "settings/appearance");
-    // The focus is not left in the app behind Settings.
-    let on_home = cx
+    // The focus is not left in what is behind Settings.
+    let behind = cx
         .update_window(h.window, |_, window, cx| {
             let shell = h.shell.read(cx);
-            shell.app_focus("home").unwrap().is_focused(window)
+            shell.app_focus(NO_TABS).unwrap().is_focused(window)
         })
         .unwrap();
-    assert!(!on_home);
+    assert!(!behind);
     h.find(cx);
     h.type_in(cx, "snapshots");
     h.keys(cx, "enter");
@@ -397,10 +384,10 @@ fn its_own_keys_move_open_and_go_no_further(cx: &mut TestAppContext) {
     assert!(h.own(cx, "tab") && h.own(cx, "shift-tab"));
     assert_eq!(h.state(cx).0.as_deref(), Some(DIALOG));
     assert!(h.own(cx, "secondary-enter"));
-    assert_eq!(h.selected(cx), "com.isonomic.chat");
-    // Under the one thing opened before, Home.
+    assert_eq!(h.selected(cx), "com.isonomic.agent");
+    // The third row: Chat, Agent, then Docs.
     h.find(cx);
-    assert!(h.own(cx, "secondary-5"));
+    assert!(h.own(cx, "secondary-3"));
     assert_eq!(h.selected(cx), "com.isonomic.docs");
     assert_eq!(h.state(cx).0, None);
     // A row that isn't there.
@@ -537,7 +524,7 @@ fn closing_a_tab_does_not_count_its_neighbour_as_opened(cx: &mut TestAppContext)
     h.go(cx, "com.isonomic.docs");
     h.go(cx, "com.isonomic.voice");
     h.click(cx, "tab-close-com.isonomic.voice");
-    h.click(cx, "tab-home");
+    h.click(cx, "tab-close-com.isonomic.docs");
     h.find(cx);
     assert_eq!(h.under(cx, "Recent"), ["Voice", "Docs"]);
 }
@@ -592,7 +579,7 @@ fn a_recent_thing_is_forgotten_by_its_key_with_nothing_typed(cx: &mut TestAppCon
     assert!(h.own(cx, "secondary-backspace"));
     // The first app is highlighted now, and an app is not forgotten.
     assert!(h.own(cx, "secondary-backspace"));
-    assert_eq!(h.under(cx, "Apps").len(), 7);
+    assert_eq!(h.under(cx, "Apps").len(), 6);
     h.keys(cx, "escape");
     h.find(cx);
     assert!(h.under(cx, "Recent").is_empty());
