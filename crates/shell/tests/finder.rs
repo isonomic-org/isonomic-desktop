@@ -93,6 +93,12 @@ fn open(cx: &mut TestAppContext, settings: bool) -> Harness {
 }
 
 impl Harness {
+    /// Close the tab of `id` from its close button.
+    fn close(&self, cx: &mut TestAppContext, id: &str) {
+        going::close(cx, self.window, &self.shell, id);
+        cx.run_until_parked();
+    }
+
     fn find(&self, cx: &mut TestAppContext) {
         cx.update_window(self.window, |_, window, cx| {
             window.render_frame(cx);
@@ -523,8 +529,8 @@ fn closing_a_tab_does_not_count_its_neighbour_as_opened(cx: &mut TestAppContext)
     let h = open_with(cx, &Arc::new(Kept::default()));
     h.go(cx, "com.isonomic.docs");
     h.go(cx, "com.isonomic.voice");
-    h.click(cx, "tab-close-com.isonomic.voice");
-    h.click(cx, "tab-close-com.isonomic.docs");
+    h.close(cx, "com.isonomic.voice");
+    h.close(cx, "com.isonomic.docs");
     h.find(cx);
     assert_eq!(h.under(cx, "Recent"), ["Voice", "Docs"]);
 }

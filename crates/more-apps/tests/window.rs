@@ -24,6 +24,9 @@ use ui::{
     TestAppContext, WindowBounds, WindowOptions,
 };
 
+#[path = "../../shell/tests/support/going.rs"]
+mod going;
+
 struct Harness {
     window: AnyWindowHandle,
     shell: Entity<Shell>,
@@ -81,6 +84,12 @@ fn ids() -> Vec<String> {
 }
 
 impl Harness {
+    /// Close the tab of `id` from its close button.
+    fn close(&self, cx: &mut TestAppContext, id: &str) {
+        going::close(cx, self.window, &self.shell, id);
+        cx.run_until_parked();
+    }
+
     fn click(&self, cx: &mut TestAppContext, id: String) {
         cx.update_window(self.window, |_, window, cx| {
             window.render_frame(cx);
@@ -127,7 +136,7 @@ fn every_app_opens_closes_and_opens_again(cx: &mut TestAppContext) {
     }
     assert_eq!(open_tabs(cx), apps.join(" "));
     for app in &apps {
-        h.click(cx, format!("tab-close-{app}"));
+        h.close(cx, app);
     }
     assert_eq!(open_tabs(cx), "");
     for app in &apps {

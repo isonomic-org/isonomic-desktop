@@ -133,6 +133,12 @@ fn open(
 }
 
 impl Harness {
+    /// Close the tab of `id` from its close button.
+    fn close(&self, cx: &mut TestAppContext, id: &str) {
+        going::close(cx, self.window, &self.shell, id);
+        cx.run_until_parked();
+    }
+
     fn click(&self, cx: &mut TestAppContext, id: String) {
         cx.update_window(self.window, |_, window, cx| {
             window.render_frame(cx);
@@ -268,7 +274,7 @@ fn closing_a_tab_unloads_its_app_and_going_to_it_opens_it_again(cx: &mut TestApp
     h.go(cx, AGENT);
     h.go(cx, DOCS);
     // One in the background: the tab on screen stays.
-    h.click(cx, format!("tab-close-{CHAT}"));
+    h.close(cx, CHAT);
     assert_eq!(h.selected(cx), DOCS);
     assert_eq!(h.open_tabs(cx), [AGENT, DOCS]);
     assert_eq!(UNLOADS.load(Ordering::SeqCst), 1);
@@ -276,9 +282,9 @@ fn closing_a_tab_unloads_its_app_and_going_to_it_opens_it_again(cx: &mut TestApp
     assert!(tab.read_with(cx, |tab, _| matches!(tab.state(), AppState::Closed)));
     // The one on screen: the tab that takes its place, or the last.
     h.click(cx, format!("tab-{AGENT}"));
-    h.click(cx, format!("tab-close-{AGENT}"));
+    h.close(cx, AGENT);
     assert_eq!(h.selected(cx), DOCS);
-    h.click(cx, format!("tab-close-{DOCS}"));
+    h.close(cx, DOCS);
     // The last one: the window says no tab is open.
     assert!(h.open_tabs(cx).is_empty());
     assert_eq!(h.selected(cx), NO_TABS);
@@ -317,7 +323,7 @@ fn an_app_closed_while_it_opens_stays_closed(cx: &mut TestAppContext) {
     going::go(cx, h.window, &h.shell, DOCS);
     let tab = h.shell.read_with(cx, |s, _| s.app(DOCS).cloned()).unwrap();
     assert!(tab.read_with(cx, |tab, _| matches!(tab.state(), AppState::Granting)));
-    h.click(cx, format!("tab-close-{DOCS}"));
+    h.close(cx, DOCS);
     // The grant asked for arrives, and builds nothing.
     for _ in 0..20 {
         std::thread::sleep(std::time::Duration::from_millis(10));
@@ -335,7 +341,7 @@ fn the_tabs_come_back_in_the_next_window(cx: &mut TestAppContext) {
     for id in [VOICE, DOCS, AGENT] {
         first.go(cx, id);
     }
-    first.click(cx, format!("tab-close-{DOCS}"));
+    first.close(cx, DOCS);
     // The next build has Docs' app, and the kept list names a stranger.
     let mut value = kept.get("isonomic", TABS_KEY).expect("the tabs are kept");
     value["tabs"]
@@ -359,7 +365,7 @@ fn the_tabs_come_back_in_the_next_window(cx: &mut TestAppContext) {
     );
     // Closing them all is kept too: the next window has none open.
     for id in [VOICE, AGENT] {
-        second.click(cx, format!("tab-close-{id}"));
+        second.close(cx, id);
     }
     let third = open(cx, vec![register::<Docs>()], &kept);
     assert!(third.open_tabs(cx).is_empty());
@@ -394,7 +400,7 @@ fn settings_stays_while_a_tab_behind_it_closes(cx: &mut TestAppContext) {
     h.shell
         .update(cx, |shell, cx| shell.offer_settings(Arc::clone(&kept), cx));
     h.click(cx, "bar-settings".into());
-    h.click(cx, format!("tab-close-{DOCS}"));
+    h.close(cx, DOCS);
     assert!(h.shell.read_with(cx, |shell, _| shell.settings().is_some()));
     assert_eq!(h.selected(cx), NO_TABS);
     // A new tab puts Settings away.
@@ -451,7 +457,7 @@ fn a_link_from_one_app_opens_in_the_others_tab(cx: &mut TestAppContext) {
     let handed = |url: &str| LINKS.lock().unwrap().iter().any(|link| link == url);
     assert!(handed("isonomic://docs/page-7"));
     // Closed, the app is built again for the next link.
-    h.click(cx, format!("tab-close-{DOCS}"));
+    h.close(cx, DOCS);
     assert!(follow(cx, "isonomic://docs/page-8"));
     h.built(cx, DOCS);
     assert!(handed("isonomic://docs/page-8"));
@@ -482,7 +488,7 @@ fn closing_a_tab_leaves_the_other_apps_loaded(cx: &mut TestAppContext) {
         h.built(cx, id);
     }
     assert!(!loaded(cx, DOCS) && loaded(cx, VOICE) && loaded(cx, EXTRA));
-    h.click(cx, format!("tab-close-{EXTRA}"));
+    h.close(cx, EXTRA);
     // Voice took its place; Docs is next when Voice goes.
     assert_eq!(h.selected(cx), VOICE);
     h.go(cx, EXTRA);
@@ -490,7 +496,7 @@ fn closing_a_tab_leaves_the_other_apps_loaded(cx: &mut TestAppContext) {
     h.click(cx, format!("tab-{DOCS}"));
     h.built(cx, DOCS);
     assert!(!loaded(cx, VOICE) && loaded(cx, EXTRA));
-    h.click(cx, format!("tab-close-{DOCS}"));
+    h.close(cx, DOCS);
     assert_eq!(h.selected(cx), VOICE);
     h.built(cx, VOICE);
     assert!(loaded(cx, EXTRA), "an app nobody touched was unloaded");
