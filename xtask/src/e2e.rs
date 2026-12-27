@@ -163,6 +163,8 @@ struct Database {
 enum Fault {
     Missing,
     Empty,
+    // Only Unix marks a file as runnable.
+    #[cfg_attr(not(unix), allow(dead_code))]
     NotExecutable,
 }
 

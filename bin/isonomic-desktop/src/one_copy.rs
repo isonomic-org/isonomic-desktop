@@ -15,11 +15,14 @@ pub const SHOW: &str = "isonomic://show";
 
 /// The lock file, in the Capsule, and the socket a later copy calls, in
 /// the Capsule's folder for sockets.
+#[cfg(all(unix, not(target_os = "macos")))]
 const LOCK: &str = "window.lock";
+#[cfg(all(unix, not(target_os = "macos")))]
 const CALL: &str = "window.call";
 
 /// Where the socket a later copy calls is: beside the engine's, which
 /// moves to a short folder when the Capsule's path is too long for one.
+#[cfg(all(unix, not(target_os = "macos")))]
 fn call(root: &Path, user_id: u32) -> std::path::PathBuf {
     isonomic_proto::locate::run_dir(root, user_id).join(CALL)
 }

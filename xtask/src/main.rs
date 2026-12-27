@@ -58,7 +58,8 @@ mod added_apps;
 mod bundle;
 #[cfg(all(test, unix))]
 mod check_script;
-#[cfg(test)]
+// The CI scripts' tests run shell stand-ins, the Unix way.
+#[cfg(all(test, unix))]
 mod ci_scripts;
 mod developer_id;
 mod dist;
