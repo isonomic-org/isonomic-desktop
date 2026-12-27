@@ -40,9 +40,32 @@ pub struct Model {
     /// Does this Mac's memory admit it, and why, in a sentence or two.
     pub fits: bool,
     pub fit_reason: Option<String>,
+    /// Who trained it, where the catalogue says.
+    pub maker: Option<MakerMark>,
+}
+
+/// A model's maker, as its mark shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MakerMark {
+    /// The catalogue's id for it, the key of its kept logo.
+    pub id: String,
+    pub name: String,
+    /// The maker said yes to its logo being shown here. Without that
+    /// its first letter is drawn, whatever its own terms allow.
+    pub granted: bool,
 }
 
 impl Model {
+    /// The name whose first letter its mark shows: its maker's, else its
+    /// publisher's, else its own.
+    pub fn mark_name(&self) -> &str {
+        self.maker
+            .as_ref()
+            .map(|maker| maker.name.as_str())
+            .or(self.publisher.as_deref())
+            .unwrap_or(&self.name)
+    }
+
     /// The line under its name: its publisher, what it is, and its size.
     pub fn line(&self) -> String {
         let size = if self.installed {
@@ -187,6 +210,7 @@ mod tests {
             downloading: false,
             fits,
             fit_reason: None,
+            maker: None,
         }
     }
 
