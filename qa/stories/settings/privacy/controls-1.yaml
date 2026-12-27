@@ -79,13 +79,27 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: privacy.app.chat
-  title: 'Privacy & permissions, settings.privacy.app.com-isonomic-chat: a link row: hover and press'
-  covers: {'settings.privacy.app.{app}': [rest, hover, pressed]}
+  title: 'Privacy & permissions, settings.privacy.app.com-isonomic-chat: a link row: hover, press, Tab to it, Enter and Space'
+  covers: {'settings.privacy.app.{app}': [rest, hover, pressed, focused]}
   steps:
   - open: settings/privacy
   - expect: {role: {target: settings.privacy.app.com-isonomic-chat, is: Link}, enabled: settings.privacy.app.com-isonomic-chat}
   - act: {hover: settings.privacy.app.com-isonomic-chat}
   - act: {click: settings.privacy.app.com-isonomic-chat}
+  - wait: {until: idle}
+  - expect: {route: settings/app/com.isonomic.chat}
+  - open: settings/privacy
+  - act: {focus: settings.privacy.clear-approvals}
+  - wait: {until: focused, target: settings.privacy.clear-approvals}
+  - key: shift-tab
+  - key: enter
+  - wait: {until: idle}
+  - expect: {route: settings/app/com.isonomic.chat}
+  - open: settings/privacy
+  - act: {focus: settings.privacy.clear-approvals}
+  - wait: {until: focused, target: settings.privacy.clear-approvals}
+  - key: shift-tab
+  - key: space
   - wait: {until: idle}
   - expect: {route: settings/app/com.isonomic.chat}
 - id: privacy.app.chat@opens-app-page
@@ -259,13 +273,27 @@ stories:
   - open: settings/privacy
   - expect: {text: {target: settings.privacy, contains: [On this computer only, 'On the Isonomic chain, in public', sign-in service]}}
 - id: privacy.open-account
-  title: 'Privacy & permissions, settings.privacy.open-account: a link row: hover and press'
-  covers: {settings.privacy.open-account: [rest, hover, pressed]}
+  title: 'Privacy & permissions, settings.privacy.open-account: a link row: hover, press, Tab to it, Enter and Space'
+  covers: {settings.privacy.open-account: [rest, hover, pressed, focused]}
   steps:
   - open: settings/privacy
   - expect: {role: {target: settings.privacy.open-account, is: Link}, enabled: settings.privacy.open-account}
   - act: {hover: settings.privacy.open-account}
   - act: {click: settings.privacy.open-account}
+  - wait: {until: idle}
+  - expect: {route: settings/account}
+  - open: settings/privacy
+  - act: {focus: settings.privacy.analytics-sent}
+  - wait: {until: focused, target: settings.privacy.analytics-sent}
+  - key: tab
+  - key: enter
+  - wait: {until: idle}
+  - expect: {route: settings/account}
+  - open: settings/privacy
+  - act: {focus: settings.privacy.analytics-sent}
+  - wait: {until: focused, target: settings.privacy.analytics-sent}
+  - key: tab
+  - key: space
   - wait: {until: idle}
   - expect: {route: settings/account}
 - id: privacy.reports
