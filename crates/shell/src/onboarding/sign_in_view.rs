@@ -33,12 +33,13 @@ use super::flow_view::TUCKED;
 use super::stage::Drawn;
 use super::steps::sign_in as words;
 use super::{flow, sign_in, Onboarding};
-use crate::settings::account_port::{AccountInfo, SignInWith, NO_SIGN_IN};
+use crate::settings::account_port::{AccountInfo, SignInWith, WalletStatus, NO_SIGN_IN};
 use crate::settings::dialogs::wallet;
 use crate::settings::wallet_pairing::{PairFor, WalletFlow};
 
 /// While the engine makes the pairing.
 const STARTING: &str = "Starting\u{2026}";
+const SIGNING_IN: &str = "Signing in\u{2026}";
 
 /// A row of the card: something in its tile, a name with a line about it,
 /// and what can be pressed.
@@ -244,6 +245,10 @@ impl Onboarding {
                             .child(cancel),
                     )
                     .into_any_element()
+            }
+            // Signed by the phone: this Mac's account is being read.
+            (Some(_), None) if matches!(flow.status, WalletStatus::Done(_)) => {
+                row(true, turning(), named(words::WALLET.0, SIGNING_IN), vec![]).into_any_element()
             }
             (Some(_), None) => row(
                 true,

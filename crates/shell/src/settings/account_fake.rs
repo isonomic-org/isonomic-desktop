@@ -49,6 +49,8 @@ struct State {
     wallet_cancelled: bool,
     /// No phone wallet can be paired: the relay can't be reached.
     no_relay: bool,
+    /// The pairing's status can't be read.
+    wallet_lost: bool,
     calls: Vec<String>,
     /// "Only this device" is on; and whether turning it off is refused.
     only_here: bool,
@@ -108,6 +110,16 @@ impl Scripted {
     }
 
     /// Pairing a phone wallet begins with the relay out of reach.
+    /// From now on the pairing's status can't be read.
+    pub fn wallet_lost(&self) {
+        self.state.lock().unwrap().wallet_lost = true;
+    }
+
+    /// The phone signed, though no status said so yet.
+    pub fn phone_signed(&self) {
+        self.state.lock().unwrap().account = Some(account(AccountKind::Wallet));
+    }
+
     pub fn without_relay(self) -> Self {
         self.state.lock().unwrap().no_relay = true;
         self
@@ -425,6 +437,9 @@ impl AccountPort for Scripted {
     fn wallet_status(&self, id: String, after: Option<u32>) -> Answer<PairingStep> {
         let _ = after;
         self.answer(&format!("wallet_status {id}"), |state| {
+            if state.wallet_lost {
+                return Err("The pairing can't be read.".into());
+            }
             let next = match state.wallet_cancelled {
                 true => Some(WalletStatus::Declined),
                 false => state.wallet.pop_front(),

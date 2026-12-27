@@ -311,6 +311,13 @@ fn a_phone_wallet_with_no_relay_says_so_plainly() {
     rig.service().set_reachable(false);
     let said = rig.wait(rig.accounts.wallet_begin(PairFor::NewAccount));
     assert_eq!(said, Err(NO_PHONE_WALLET.to_owned()));
+    // Lost once the pairing is under way: said the same.
+    rig.service().set_reachable(true);
+    rig.service().hold_pairings(true);
+    let pairing = rig.wait(rig.accounts.wallet_begin(PairFor::NewAccount));
+    rig.service().set_reachable(false);
+    let said = rig.wait(rig.accounts.wallet_status(pairing.unwrap().id, None));
+    assert_eq!(said.map(|now| now.status), Err(NO_PHONE_WALLET.to_owned()));
 }
 
 #[test]

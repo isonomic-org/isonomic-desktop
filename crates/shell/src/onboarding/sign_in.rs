@@ -176,7 +176,11 @@ impl Onboarding {
                     let _ = view.update(cx, |view, cx| match got {
                         Ok(Some(account)) => view.sign_in_done(ask, account, cx),
                         Ok(None) => view.sign_in_failed(ask, words::NOT_FINISHED.into(), cx),
-                        Err(why) => view.sign_in_failed(ask, why, cx),
+                        // Signed in all the same: look again once the ways are back.
+                        Err(why) => {
+                            view.sign_in_failed(ask, why, cx);
+                            view.find_account(cx);
+                        }
                     });
                 })
                 .detach();
@@ -237,7 +241,8 @@ impl Onboarding {
     }
 
     /// "Cancel" while a wallet is being connected: a pairing still open is
-    /// cancelled, so a phone that signs later signs nothing in.
+    /// cancelled, so a phone that signs later signs nothing in; then the
+    /// account is read again, in case the phone signed just before.
     pub fn cancel_sign_in(&mut self, cx: &mut Context<Self>) {
         let Some(flow) = self.wallet.take() else {
             return;
@@ -245,10 +250,12 @@ impl Onboarding {
         self.sign_in_ask += 1;
         if let Some(pairing) = flow.open() {
             let cancelled = self.accounts.wallet_cancel(pairing.id.clone());
-            cx.spawn(async move |_, _| {
+            cx.spawn(async move |view, cx| {
                 if let Err(said) = cancelled.await {
                     reports::log::line(&format!("onboarding: wallet not cancelled: {said}"));
                 }
+                // The phone may have signed a moment before Cancel.
+                let _ = view.update(cx, |view, cx| view.find_account(cx));
             })
             .detach();
         }

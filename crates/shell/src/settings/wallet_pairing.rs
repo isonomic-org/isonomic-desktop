@@ -146,6 +146,9 @@ pub fn follow<V: 'static>(
         let mut after = None;
         loop {
             let answer = port.wallet_status(id.clone(), after).await;
+            // Its status unread, the pairing is let go: no phone can sign
+            // this computer in after the window said it failed.
+            let lost = answer.is_err();
             let fresh = answer.as_ref().map_or(true, |now| Some(now.step) != after);
             let ended = answer.as_ref().map_or(true, |now| now.status.ended());
             if let Ok(now) = &answer {
@@ -159,6 +162,10 @@ pub fn follow<V: 'static>(
                 }
                 kept
             });
+            if lost {
+                let _ = port.wallet_cancel(id).await;
+                return;
+            }
             if ended || !matches!(kept, Ok(true)) {
                 return;
             }

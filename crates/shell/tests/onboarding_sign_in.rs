@@ -197,6 +197,35 @@ fn cancel_ends_the_pairing_and_the_other_ways_are_offered(cx: &mut TestAppContex
 }
 
 #[ui::test]
+fn a_phone_that_signed_just_before_cancel_is_signed_in(cx: &mut TestAppContext) {
+    let run = Run::over(waiting(), cx);
+    run.connect(cx, "onboarding-wallet-join");
+    run.accounts.phone_signed();
+    run.click(cx, "onboarding-cancel");
+    assert!(run.called("wallet_cancel wallet-1"));
+    // Read again: the screen says this Mac is in, and Stay local is not
+    // what it offers.
+    assert!(run.shown(cx, "onboarding-signed-in"));
+    assert!(!run.shown(cx, "onboarding-local"));
+}
+
+#[ui::test]
+fn a_pairing_whose_status_is_lost_is_let_go(cx: &mut TestAppContext) {
+    let run = Run::over(waiting(), cx);
+    run.connect(cx, "onboarding-wallet-new");
+    run.accounts.wallet_lost();
+    run.later(cx);
+    assert_eq!(
+        run.trouble(cx).as_deref(),
+        Some("The pairing can't be read.")
+    );
+    assert!(
+        run.called("wallet_cancel wallet-1"),
+        "no phone signs in later"
+    );
+}
+
+#[ui::test]
 fn a_mac_signed_in_already_is_not_asked_again(cx: &mut TestAppContext) {
     let run = Run::over(Scripted::signed_in(), cx);
     assert!(run.shown(cx, "onboarding-signed-in"));

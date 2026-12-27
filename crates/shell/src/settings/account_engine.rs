@@ -177,6 +177,17 @@ async fn read(calls: &AccountCalls) -> Result<Option<AccountInfo>, ClientError> 
     }))
 }
 
+/// No relay to carry the phone's answers, at the start or mid-pairing:
+/// none set up in this version, or none reached. Said plainly.
+fn no_relay(error: ClientError) -> ClientError {
+    match error {
+        ClientError::Engine(wire) if wire.code == ErrorCode::ServiceUnreachable => {
+            ClientError::Engine(WireError::new(wire.code, NO_PHONE_WALLET))
+        }
+        error => error,
+    }
+}
+
 fn chain(anchor: Anchor) -> ChainStatus {
     match anchor {
         Anchor::NotAnchored => ChainStatus::NotOnChainYet,
@@ -396,27 +407,22 @@ impl AccountPort for EngineAccounts {
                 PairFor::NewAccount => PairingPurpose::SignUp,
                 PairFor::Join => PairingPurpose::Join,
             };
-            match calls.wallet_pair_begin(purpose).await {
-                Ok(pairing) => Ok(Pairing {
-                    id: pairing.session,
-                    uri: pairing.uri,
-                    computer_name: pairing.computer_name,
-                    fingerprint: pairing.fingerprint,
-                }),
-                // No relay to carry the phone's answers: none set up in
-                // this version, or none reached.
-                Err(ClientError::Engine(wire)) if wire.code == ErrorCode::ServiceUnreachable => {
-                    let unreachable = WireError::new(wire.code, NO_PHONE_WALLET);
-                    Err(ClientError::Engine(unreachable))
-                }
-                Err(error) => Err(error),
-            }
+            let pairing = calls.wallet_pair_begin(purpose).await.map_err(no_relay)?;
+            Ok(Pairing {
+                id: pairing.session,
+                uri: pairing.uri,
+                computer_name: pairing.computer_name,
+                fingerprint: pairing.fingerprint,
+            })
         })
     }
 
     fn wallet_status(&self, id: String, after: Option<u32>) -> Answer<PairingStep> {
         self.ask(move |_, calls| async move {
-            let now = calls.wallet_pair_status(&id, after).await?;
+            let now = calls
+                .wallet_pair_status(&id, after)
+                .await
+                .map_err(no_relay)?;
             let status = match now.state {
                 PairingState::Connected {
                     wallet,
