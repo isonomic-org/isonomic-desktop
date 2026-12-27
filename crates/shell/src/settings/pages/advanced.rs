@@ -7,7 +7,6 @@
 
 use std::rc::Rc;
 
-use ui::component::alert::Alert;
 use ui::component::button::Button;
 use ui::component::description_list::DescriptionList;
 use ui::component::setting::{SettingField, SettingItem};
@@ -41,7 +40,7 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     let items = match title {
         "Developer" => vec![
             SettingItem::render(|_, _, _| {
-                states::findable(ids::control(PAGE, FIRST), Alert::new("note", NOTE))
+                states::findable(ids::control(PAGE, FIRST), states::note("note", NOTE))
             })
             .keywords(["Advanced", "Developer"]),
             switch(
