@@ -59,6 +59,8 @@ struct State {
     unreadable: bool,
     /// A right code signs in to nothing.
     unfinished: bool,
+    /// The engine hasn't answered yet, so what it serves isn't known.
+    silent: bool,
     /// Who waits for the email calls' answers, while those are held.
     email_held: Option<Vec<oneshot::Sender<()>>>,
     /// The web attempts so far; whether they wait to be answered; the page
@@ -154,6 +156,17 @@ impl Scripted {
     /// Reading the account fails, or works again.
     pub fn unreadable(&self, unreadable: bool) {
         self.state.lock().unwrap().unreadable = unreadable;
+    }
+
+    /// The engine hasn't answered yet, until `engine_answers`.
+    pub fn engine_silent(self) -> Self {
+        self.state.lock().unwrap().silent = true;
+        self
+    }
+
+    /// The engine answers: signing in is known to be served.
+    pub fn engine_answers(&self) {
+        self.state.lock().unwrap().silent = false;
     }
 
     /// A right code is taken, and signs in to no account.
@@ -266,7 +279,11 @@ fn account(kind: AccountKind) -> AccountInfo {
 
 impl AccountPort for Scripted {
     fn available(&self) -> bool {
-        true
+        !self.state.lock().unwrap().silent
+    }
+
+    fn known(&self) -> bool {
+        !self.state.lock().unwrap().silent
     }
 
     fn offers_wallet(&self) -> bool {
