@@ -139,6 +139,9 @@ impl std::fmt::Debug for RestoreFlow {
 /// Signing in with an email address.
 #[derive(Debug, Clone, Default)]
 pub struct EmailFlow {
+    /// Adding an email to the account this computer is in, rather than
+    /// signing in with one.
+    pub adding: bool,
     pub email: String,
     /// The code was sent, when; `None` again on "Use a different email".
     pub sent: Option<Instant>,

@@ -143,8 +143,12 @@ fn an_engine_that_lists_no_computers_still_shows_the_account() {
     rig.engine.fail_next("account.devices", locked);
     let listed = rig.wait(rig.accounts.devices());
     assert!(listed.is_err_and(|why| why.contains("The key store is locked.")));
-    // What the pinned engine can't do is not offered.
-    assert_eq!(rig.accounts.serves(), Serves::default());
+    // What the pinned engine can't do is not offered: only adding an email.
+    let only_adding = Serves {
+        add_email: true,
+        ..Serves::default()
+    };
+    assert_eq!(rig.accounts.serves(), only_adding);
     rig.engine.fail_next("account.export", unknown);
     assert_eq!(rig.wait(rig.accounts.export()), Err(NOT_YET.to_owned()));
 }
@@ -224,6 +228,38 @@ fn a_wallet_signs_in_on_the_page() {
     assert_eq!(stands, WalletStatus::Done(account.address));
     assert_eq!(account.kind, AccountKind::Wallet);
     assert!(account.wallet.is_some() && account.email.is_none());
+}
+
+#[test]
+fn a_wallet_account_adds_an_email() {
+    let rig = Rig::new();
+    assert!(rig.accounts.serves().add_email);
+    let page = rig.wait(rig.accounts.wallet_begin()).unwrap();
+    rig.wait(rig.accounts.wallet_status(page.id)).unwrap();
+    rig.wait(rig.accounts.email_add_begin(PERSON.into()))
+        .unwrap();
+    let wrong = rig.wait(
+        rig.accounts
+            .email_add_finish(PERSON.into(), "000000".into()),
+    );
+    assert!(wrong.is_err_and(|why| !why.is_empty()));
+    let other = rig.wait(
+        rig.accounts
+            .email_add_finish("other@example.com".into(), RIGHT.into()),
+    );
+    assert!(other.is_err(), "a code is for the address it was sent to");
+    rig.wait(rig.accounts.email_add_finish(PERSON.into(), RIGHT.into()))
+        .unwrap();
+    let account = rig.wait(rig.accounts.get()).unwrap().unwrap();
+    assert_eq!(
+        account.kind,
+        AccountKind::Wallet,
+        "still the wallet's account"
+    );
+    assert_eq!(account.email.as_deref(), Some(PERSON));
+    // An account that has an email is refused another, in the engine's words.
+    let again = rig.wait(rig.accounts.email_add_begin("second@example.com".into()));
+    assert!(again.is_err_and(|why| !why.is_empty()));
 }
 
 #[test]

@@ -389,6 +389,39 @@ fn signing_in_with_an_email_code(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
+fn a_wallet_account_adds_an_email(cx: &mut TestAppContext) {
+    let port = Arc::new(Scripted::signed_in_with(
+        AccountKind::Wallet,
+        ChainStatus::NotOnChainYet,
+    ));
+    let h = open(cx, port.clone());
+    let adding = |cx: &mut TestAppContext| h.view.read_with(cx, |v, _| v.account().email.clone());
+    h.view.update(cx, |v, cx| v.start_adding_email(cx));
+    assert!(adding(cx).is_some_and(|flow| flow.adding));
+    h.view
+        .update(cx, |v, cx| v.send_code("person@example.com", cx));
+    cx.run_until_parked();
+    h.view.update(cx, |v, cx| v.verify_code("000000", cx));
+    cx.run_until_parked();
+    let flow = adding(cx).unwrap();
+    assert_eq!(flow.code_error.as_deref(), Some("That code is not right."));
+    h.view.update(cx, |v, cx| v.verify_code("123456", cx));
+    cx.run_until_parked();
+    assert_eq!(adding(cx).unwrap().done, Some(EmailSignedIn::Added));
+    let calls = port.calls();
+    assert!(calls.iter().any(|c| c == "email_begin"), "{calls:?}");
+    assert!(calls.iter().any(|c| c == "email_add_finish"), "{calls:?}");
+    assert!(
+        !calls.iter().any(|c| c == "email_verify"),
+        "never a sign-in"
+    );
+    let account = h.view.read_with(cx, |v, _| v.account().clone());
+    let account = account.signed_in().unwrap();
+    assert_eq!(account.kind, AccountKind::Wallet);
+    assert_eq!(account.email.as_deref(), Some("person@example.com"));
+}
+
+#[ui::test]
 fn signing_out_waits_for_the_kit_and_closing_ends_the_account(cx: &mut TestAppContext) {
     let port = Arc::new(Scripted::signed_in());
     let h = open(cx, port.clone());

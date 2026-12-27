@@ -67,6 +67,8 @@ pub fn open(view: WeakEntity<Settings>, which: Which, window: &mut Window, cx: &
     settings.update(cx, |settings, cx| match &which {
         Which::Kit => settings.save_kit(cx),
         Which::Restore => settings.start_restore(cx),
+        // Signed in, the email step adds one to the account.
+        Which::Email if settings.account().signed_in().is_some() => settings.start_adding_email(cx),
         Which::Email => settings.ask_to_sign_in(SignInWith::Email, cx),
         Which::Wallet => settings.ask_to_sign_in(SignInWith::Wallet, cx),
         Which::SignOut => settings.start_sign_out(cx),

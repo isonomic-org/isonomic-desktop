@@ -161,6 +161,7 @@ pub const KEEPS_DATA: &str = "Deleting the data on this computer isn\u{2019}t av
 
 const EMAIL_TITLE: &str = "Sign in with email";
 const WALLET_TITLE: &str = "Connect a wallet";
+const ADD_TITLE: &str = "Add an email";
 
 /// The body of the dialog `which`.
 pub fn body(
@@ -187,7 +188,8 @@ pub fn body(
 
 fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mut App) -> Shown {
     let id = Which::Email.id();
-    let title: SharedString = EMAIL_TITLE.into();
+    let adding = data.email.as_ref().is_some_and(|flow| flow.adding);
+    let title: SharedString = if adding { ADD_TITLE } else { EMAIL_TITLE }.into();
     let Some(flow) = &data.email else {
         return (
             title,
@@ -202,6 +204,7 @@ fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mu
             }
             EmailSignedIn::SignedIn => "You\u{2019}re signed in.",
             EmailSignedIn::Joined => "You\u{2019}re signed in. This computer is in your account.",
+            EmailSignedIn::Added => "Your email is added. It also signs in to this account now.",
         };
         return (
             title,
