@@ -6,10 +6,10 @@
 //! picked. Version 1 is this device only, on the calls the engine has:
 //! memory from its hardware profile (`system.profile`), the installed
 //! models from the catalogue (`models.catalogue`), and the disk from the
-//! system. Live figures, the chip and GPU, other devices, links, moving a
-//! model and the sharing settings wait on the engine's `compute` interface
-//! (G10): those rows say "Not available yet" or "Later", and no figure on
-//! the page is made up. Flow is empty until there is something to show.
+//! system. Live figures, the chip and GPU, other devices, links and moving
+//! a model wait on the engine's `compute` interface (G10): those rows say
+//! "Not available yet", and no figure on the page is made up. The sharing
+//! settings are for a later version and are left out of the window. Flow is empty until there is something to show.
 
 use isonomic_proto::models::CatalogueEntry;
 use ui::component::button::Button;
