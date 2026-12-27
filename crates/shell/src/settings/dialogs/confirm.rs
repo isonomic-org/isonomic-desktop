@@ -7,7 +7,7 @@
 
 use std::rc::Rc;
 
-use ui::component::button::{Button, ButtonVariants as _};
+use ui::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use ui::component::dialog::DialogFooter;
 use ui::component::{Sizable as _, WindowExt as _};
 use ui::{
@@ -64,11 +64,14 @@ pub fn open(
 /// What a page's own Reset button says.
 pub const RESET: &str = "Reset\u{2026}";
 
-/// The soft red "Reset…" that ends a page's Reset row. It asks first, as
-/// [`open`] does with `title` and `sentence`, and only Reset does `act`.
+/// The small "Reset…" that ends a page's Reset row, in the look `tone`
+/// gives it: [`ButtonVariant::Default`] for a plain one, `Danger` for a soft
+/// red one. It asks first, as [`open`] does with `title` and `sentence`,
+/// and only Reset does `act`.
 pub fn reset_button(
     id: SharedString,
     dialog: SharedString,
+    tone: ButtonVariant,
     title: &'static str,
     sentence: &'static str,
     act: Action,
@@ -76,7 +79,7 @@ pub fn reset_button(
     Button::new(id)
         .label(RESET)
         .small()
-        .danger()
+        .with_variant(tone)
         .on_click(move |_, window, cx| {
             open(
                 dialog.clone(),

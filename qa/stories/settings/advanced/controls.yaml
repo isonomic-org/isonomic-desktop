@@ -243,7 +243,7 @@ stories:
   - act: {click: settings.advanced.reset-dialog.confirm}
   - wait: {until: absent, target: settings.advanced.reset-dialog}
   - open: settings/appearance
-  - expect: {selected: {role: Tab, name: Match system}}
+  - expect: {selected: {role: Tab, name: System}}
   - open: settings/notifications
   - expect: {'on': {role: Switch, name: Play a sound}}
   - open: settings/dictionary

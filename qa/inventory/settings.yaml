@@ -91,7 +91,7 @@ screens:
     controls:
       - {id: mode, kind: choice, status: built, states: [light, dark, match-system]}
       - {id: mode.segments, kind: choice, status: built}
-      - {id: text-size, kind: choice, status: kit}
+      - {id: text-size, kind: choice, status: built, note: "a slider with a stop for each of the four sizes"}
       - {id: reduce-motion, kind: switch, status: kit, states: [follows-system]}
       - {id: increase-contrast, kind: switch, status: built, states: [not-available]}
       - {id: reset, kind: pressable, status: built}

@@ -159,6 +159,7 @@ pub fn build(page: &'static Page, inputs: &PageInputs) -> SettingPage {
         .key(page.key)
         .icon(icons::icon(page.icon));
     match page.key {
+        appearance::PAGE => built = built.description(appearance::LINE),
         privacy::PAGE => built = built.description(privacy::LINE),
         connectors::PAGE => built = built.description(connectors::LINE),
         _ => {}
