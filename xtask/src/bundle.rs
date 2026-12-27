@@ -373,7 +373,8 @@ fn assemble(
     let macos = contents.join("MacOS");
     let engine_macos = crate::engine_app::contents(app).join("MacOS");
     let sidecars = crate::engine_app::sidecars(app);
-    for dir in [&macos, &engine_macos, &sidecars] {
+    let resources = contents.join("Resources");
+    for dir in [&macos, &resources, &engine_macos, &sidecars] {
         std::fs::create_dir_all(dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
     }
 
@@ -396,10 +397,10 @@ fn assemble(
     }
 
     crate::sidecars::ship(capsule, targets, &sidecars)?;
-    crate::sidecars::ship_notices(capsule, &contents.join("Resources"))?;
-    crate::selfcheck::ship_script(desktop, &contents.join("Resources"))?;
+    crate::sidecars::ship_notices(capsule, &resources)?;
+    crate::selfcheck::ship_script(desktop, &resources)?;
 
-    let icon = crate::release::icon(desktop, &contents.join("Resources"))?;
+    let icon = crate::release::icon(desktop, &resources)?;
     let build = crate::release::build_number(desktop);
     println!("version {} (build {build})", env!("CARGO_PKG_VERSION"));
     let added = crate::added::plist_lines(desktop)?;
