@@ -74,7 +74,7 @@ pub fn leaving(account: Option<&AccountInfo>) -> &'static str {
     let kind = account.map(|account| account.kind);
     match (account.and_then(|account| account.computers), kind) {
         (Some(2..), _) => "This computer leaves your account. Your other computers stay signed in.",
-        (_, Some(AccountKind::Device)) => {
+        (_, Some(AccountKind::Device | AccountKind::BuiltIn)) => {
             "This computer leaves your account. Sign in with your email again to come back to it."
         }
         (_, Some(AccountKind::Wallet)) => {
@@ -101,6 +101,9 @@ pub enum AccountKind {
     Device,
     /// At a wallet's own address.
     Wallet,
+    /// Isonomic's built-in wallet, made by email: this computer's own key
+    /// signs for it, and the email brings it back.
+    BuiltIn,
 }
 
 /// The account this computer is signed in to.
@@ -152,6 +155,21 @@ pub enum EmailSignedIn {
 }
 
 impl EmailSignedIn {
+    /// What the email step says once done, the account now of `kind`.
+    pub fn said(self, kind: Option<AccountKind>) -> &'static str {
+        match (self, kind) {
+            (Self::NewAccount, Some(AccountKind::BuiltIn)) => {
+                "Your Isonomic wallet is ready. Your email brings it back on a new computer."
+            }
+            (Self::NewAccount, _) => {
+                "You\u{2019}re signed in. Your account is not on the chain yet."
+            }
+            (Self::SignedIn, _) => "You\u{2019}re signed in.",
+            (Self::Joined, _) => "You\u{2019}re signed in. This computer is in your account.",
+            (Self::Added, _) => "Your email is added. It also signs in to this account now.",
+        }
+    }
+
     /// What it did, going by how many computers the account has now.
     pub fn among(computers: Option<usize>) -> Self {
         match computers {

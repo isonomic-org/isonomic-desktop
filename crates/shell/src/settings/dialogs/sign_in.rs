@@ -24,9 +24,7 @@ use ui::{
     ParentElement as _, SharedString, Styled as _, TestSupportExt as _, WeakEntity, Window,
 };
 
-use super::super::account_port::{
-    leaving, no_mail, EmailSignedIn, SignInWith, WalletStatus, NO_SIGN_IN,
-};
+use super::super::account_port::{leaving, no_mail, SignInWith, WalletStatus, NO_SIGN_IN};
 use super::super::data::Loaded;
 use super::super::data_account::{well_formed, AccountData, ONE_AT_A_TIME};
 use super::super::{ids, only_here, Settings};
@@ -212,14 +210,7 @@ fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mu
         );
     };
     if let Some(done) = flow.done {
-        let said = match done {
-            EmailSignedIn::NewAccount => {
-                "You\u{2019}re signed in. Your account is not on the chain yet."
-            }
-            EmailSignedIn::SignedIn => "You\u{2019}re signed in.",
-            EmailSignedIn::Joined => "You\u{2019}re signed in. This computer is in your account.",
-            EmailSignedIn::Added => "Your email is added. It also signs in to this account now.",
-        };
+        let said = done.said(data.signed_in().map(|account| account.kind));
         return (
             title,
             line(ids::part(&id, "signed-in"), said),

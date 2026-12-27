@@ -159,3 +159,17 @@ fn the_dialog_keeps_its_title_once_done(cx: &mut TestAppContext) {
         assert_eq!(title(cx, &view), said);
     }
 }
+
+#[ui::test]
+fn a_new_account_by_email_can_be_a_built_in_wallet(cx: &mut TestAppContext) {
+    let port = Arc::new(Scripted::default().built_in());
+    let (_, view) = at_the_code(cx, &port);
+    view.update(cx, |v, cx| v.verify_code(RIGHT, cx));
+    cx.run_until_parked();
+    assert_eq!(done(cx, &view), Some(Some(EmailSignedIn::NewAccount)));
+    let account = view.read_with(cx, |v, _| v.account().signed_in().cloned());
+    let account = account.expect("signed in");
+    assert_eq!(account.kind, AccountKind::BuiltIn);
+    let said = EmailSignedIn::NewAccount.said(Some(account.kind));
+    assert!(said.contains("Isonomic wallet"), "{said}");
+}

@@ -46,6 +46,7 @@ screens:
       - {id: wallet.unlink, kind: pressable, status: built, states: [own-wallet-says-why]}
       - {id: wallet.unlink-dialog, kind: dialog}
       - {id: wallet.link, kind: pressable, status: built}
+      - {id: wallet.built-in, kind: value, status: built, note: "a built-in wallet: its address, and that this computer signs for it"}
       - {id: computers, kind: pressable, status: built, states: [opens-devices]}
       - {id: export, kind: pressable, status: built}
       - {id: sign-out, kind: pressable, status: built}

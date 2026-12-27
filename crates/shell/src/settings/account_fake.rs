@@ -59,6 +59,8 @@ struct State {
     unreadable: bool,
     /// A right code signs in to nothing.
     unfinished: bool,
+    /// A new account by email is a built-in wallet.
+    built_in: bool,
     /// The engine hasn't answered yet, so what it serves isn't known.
     silent: bool,
     /// Who waits for the email calls' answers, while those are held.
@@ -169,6 +171,13 @@ impl Scripted {
         self.state.lock().unwrap().silent = false;
     }
 
+    /// A new account by email is a built-in wallet, as where the engine
+    /// makes them.
+    pub fn built_in(self) -> Self {
+        self.state.lock().unwrap().built_in = true;
+        self
+    }
+
     /// A right code is taken, and signs in to no account.
     pub fn unfinished(self) -> Self {
         self.state.lock().unwrap().unfinished = true;
@@ -265,13 +274,13 @@ impl State {
 fn account(kind: AccountKind) -> AccountInfo {
     AccountInfo {
         address: match kind {
-            AccountKind::Device => TEST_ADDRESS.into(),
+            AccountKind::Device | AccountKind::BuiltIn => TEST_ADDRESS.into(),
             AccountKind::Wallet => TEST_WALLET.into(),
         },
         kind,
         created_at: 1_796_256_000,
         chain: ChainStatus::NotOnChainYet,
-        email: (kind == AccountKind::Device).then(|| "person@example.com".into()),
+        email: (kind != AccountKind::Wallet).then(|| "person@example.com".into()),
         wallet: (kind == AccountKind::Wallet).then(|| TEST_WALLET.into()),
         computers: Some(1),
     }
@@ -437,7 +446,11 @@ impl AccountPort for Scripted {
             "000000" => Err("That code is not right.".into()),
             "111111" => Err("That code has expired.".into()),
             _ => {
-                let mut account = account(AccountKind::Device);
+                let kind = match state.built_in {
+                    true => AccountKind::BuiltIn,
+                    false => AccountKind::Device,
+                };
+                let mut account = account(kind);
                 account.email = Some(email.clone());
                 let joined = email.starts_with("joined");
                 if joined {

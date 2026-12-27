@@ -26,6 +26,10 @@ use super::PageInputs;
 pub const OWN_WALLET: &str =
     "This account lives at this wallet's address, so it can't be unlinked.";
 
+/// What the built-in wallet is.
+pub const BUILT_IN: &str =
+    "Isonomic\u{2019}s built-in wallet. This computer\u{2019}s own key signs for it.";
+
 /// The rows of the signed-in sections; `None` when `title` is not one.
 pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     let Some(account) = inputs.account.signed_in().cloned() else {
@@ -83,6 +87,7 @@ fn account_rows(account: &AccountInfo) -> Vec<SettingItem> {
     let kind = match account.kind {
         AccountKind::Device => "Email account",
         AccountKind::Wallet => "Wallet account",
+        AccountKind::BuiltIn => "Isonomic wallet",
     };
     let kind_line = format!("{kind}, created {}", day(account.created_at));
     let kind_row = SettingItem::new(
@@ -176,7 +181,8 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
             }),
         )
         .description(SharedString::from(address.clone())),
-        (Some(address), AccountKind::Device) => {
+        // A wallet linked to an email account or a built-in wallet.
+        (Some(address), AccountKind::Device | AccountKind::BuiltIn) => {
             let unlink = button(
                 ids::control(PAGE, "wallet.unlink"),
                 "Unlink",
@@ -204,6 +210,16 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
                 },
             )
         }
+        (None, AccountKind::BuiltIn) => SettingItem::new(
+            "Wallet",
+            SettingField::render(|_, _, _| {
+                states::findable(
+                    ids::control(PAGE, "wallet.built-in"),
+                    ui::div().child(BUILT_IN),
+                )
+            }),
+        )
+        .description(SharedString::from(account.address.clone())),
         (None, _) => {
             // Linking needs `account.wallet_link`, not the sign-in flow.
             let link = opens(inputs, "wallet.link", "Link a wallet", false, Which::Wallet);
