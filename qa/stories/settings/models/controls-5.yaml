@@ -21,7 +21,7 @@ stories:
   - wait: {until: idle}
   - expect: {route: settings/models/available, present: settings.models.available.small}
 - id: models.flow.remove-double
-  title: Two quick confirms make one models.remove
+  title: Two quick confirms make one models.remove; the row shows a spinner while it runs
   covers: {'settings.models.installed.{model}.remove': ['flow:remove-double']}
   steps:
   - fake: {hold: models.remove}
@@ -31,6 +31,7 @@ stories:
   - act: {click: settings.models.installed.small.remove}
   - wait: {until: present, target: settings.models.remove-dialog}
   - act: {double: settings.models.remove-dialog.confirm}
+  - wait: {until: present, target: settings.models.installed.small.removing}
   - fake: {release: models.remove}
   - wait: {until: idle}
   - expect: {absent: settings.models.installed.small, present: settings.models.installed.medium}

@@ -15,6 +15,7 @@ use ui::base::h_flex;
 use ui::component::button::Button;
 use ui::component::progress::Progress;
 use ui::component::setting::{SettingField, SettingItem};
+use ui::component::spinner::Spinner;
 use ui::component::switch::Switch;
 use ui::component::{Disableable as _, Sizable as _};
 use ui::extra::common::Tone;
@@ -236,7 +237,7 @@ fn installed_row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> Se
     let usable = !inputs.offline;
     let view = inputs.view.clone();
     let shown = name.clone();
-    let end = move |_: &mut ui::Window, cx: &mut ui::App| {
+    let end = move |window: &mut ui::Window, cx: &mut ui::App| {
         let (view, model, shown) = (view.clone(), model.clone(), shown.clone());
         let remove: states::Action = {
             let shown = shown.clone();
@@ -267,17 +268,30 @@ fn installed_row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> Se
                 .disabled(busy || !usable)
                 .destructive(),
         ];
+        // While a removal runs, the library's spinner says so at the row's end.
+        let removing = busy.then(|| {
+            let id = row_id("installed", &model, "removing");
+            states::findable(
+                id.clone(),
+                Spinner::new()
+                    .small()
+                    .loading_label(id, format!("Removing {shown}")),
+            )
+            .into_any_element()
+        });
         states::row_end(
             Some(row_id("installed", &model, "")),
             first.then(|| ids::section(PAGE, "Installed")),
-            [
+            removing.into_iter().chain([
                 states::badge("state", word, tone, cx).into_any_element(),
                 listing::more(
                     row_id("installed", &model, "more"),
                     format!("More for {shown}"),
                     choices,
+                    window,
+                    cx,
                 ),
-            ],
+            ]),
         )
     };
     let failed = inputs
