@@ -10,7 +10,7 @@ stories:
   steps:
   - open: home
   - act: {click: rail-com.isonomic.chat}
-  - wait: {until: present, target: {text: 'How can I help you today?'}}
+  - wait: {until: present, target: {text: 'How can I help?'}}
   - wait: {until: present, target: {role: Button, name: 'Model: chat-small'}}
   - expect:
       present: [app-com.isonomic.chat, greeting, {role: Button, name: 'Model: chat-small'}]
@@ -221,13 +221,13 @@ stories:
   - act: {click: sidebar-toggle}
   - wait: {until: present, target: {role: TreeItem, name: New chat}}
 - id: chat.settings
-  title: The gear beside the chats opens Chat's own settings
+  title: Settings in Chat's sidebar opens Chat's own settings
   covers: {chat_rail: [settings]}
   steps:
   - open: home
   - act: {click: rail-com.isonomic.chat}
   - wait: {until: present, target: composer}
-  - act: {click: {role: Button, name: Settings, within: app-com.isonomic.chat}}
+  - act: {click: chat-settings}
   - wait: {until: present, target: {role: TreeItem, name: General, within: app-com.isonomic.chat}}
   - expect: {absent: composer}
 - id: chat.no-model
@@ -328,7 +328,10 @@ stories:
   - wait: {until: present, target: {text: 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW שלום العالم 🧳🧳🧳', within: turn-0}}
   - wait: {until: absent, target: stop}
   - expect: {present: {role: Button, name: Copy prompt, within: turn-0}}
+  # The conversation scrolls, and a question's own buttons show only while
+  # the pointer is over it: nothing may run off the side.
   - expect:
       no_overlap: app-com.isonomic.chat
-      whole_in_window: app-com.isonomic.chat
+      inside_the_window: app-com.isonomic.chat
+      whole_in_window: composer
       no_cut_text: app-com.isonomic.chat

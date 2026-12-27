@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The connectors chosen on "Integrations and connected apps", and their
-//! connecting at "Setting up your workspace": each is added with
+//! connecting at "Getting Isonomic ready": each is added with
 //! `connections.add`; one that answers that it needs a sign-in has the
 //! engine's sign-in page opened in the browser.
 //!
