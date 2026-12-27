@@ -14,25 +14,12 @@ use reports::kept::Kept;
 use reports::settings::{self, Mode, ReportSettings};
 use reports::store::Store;
 use serde_json::json;
-use shell::logs::LogSource;
 use shell::problems::ProblemReports;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::component::WindowExt as _;
 use ui::test::TestWindowExt as _;
 use ui::{AnyWindowHandle, AppContext as _, Entity, TestAppContext, WindowOptions};
-
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 
 fn keep_report(capsule: &std::path::Path, kind: &str, at: u128) {
     let document = json!({ "format": 1, "kind": kind, "component": { "id": "window" } });
@@ -49,7 +36,7 @@ fn open(
         ui::init(cx);
         ui::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
-                let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                let mut shell = Shell::new(live, cx);
                 shell.watch_reports(kept, cx);
                 shell
             })
@@ -150,7 +137,6 @@ fn never_send_deletes_quietly_and_the_choice_is_kept(cx: &mut TestAppContext) {
     draw(cx, window);
     assert!(!dialog_open(cx, window));
     assert!(Kept::in_capsule(capsule.path()).pending().is_empty());
-    assert!(shown(cx, window, "report-setting"));
 
     // Send automatically, with nowhere to send: kept, and nothing asked.
     reports.update(cx, |r, cx| r.set_mode(Mode::Always, cx));
@@ -371,7 +357,6 @@ fn send_posts_exactly_what_show_report_shows_and_deletes_it(cx: &mut TestAppCont
     let (window, reports) = with_sender(cx, capsule.path(), sender.clone());
     assert!(dialog_open(cx, window));
     assert!(shown(cx, window, "report-send"));
-    assert!(shown(cx, window, "report-setting"));
     let shown_bytes = reports.read_with(cx, |r, _| r.outgoing()).unwrap();
     let file = Kept::in_capsule(capsule.path()).pending().remove(0);
     let id = Kept::in_capsule(capsule.path()).report_id(&file);

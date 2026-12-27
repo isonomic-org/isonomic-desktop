@@ -209,7 +209,6 @@ fn main() {
         let open_app = move |cx: &mut ui::App| {
             let options = lifecycle::window_options(cx, remembered);
             let live = client.live();
-            let logs = client.clone();
             // Settings live in the Capsule until the engine stores them.
             // Apps' window requests (installing a model) queue here until the
             // shell exists to serve them.
@@ -229,7 +228,7 @@ fn main() {
                         sizes.keep(window.bounds().size)
                     })
                     .detach();
-                    let mut shell = Shell::new(live, Arc::new(logs), cx);
+                    let mut shell = Shell::new(live, cx);
                     // Edits in the Data tab are kept in the engine.
                     shell.keep_data_in(Arc::new(shell::data_store::EngineTables::new(data_client)));
                     window_settings::offer(
@@ -249,11 +248,11 @@ fn main() {
                     shell.serve_requests(queued, Arc::new(request_client), cx);
                     let problems = link.problems();
                     shell
-                        .home()
-                        .update(cx, |home, cx| home.follow_problems(problems, cx));
+                        .no_tabs()
+                        .update(cx, |no_tabs, cx| no_tabs.follow_problems(problems, cx));
                     if translocated {
-                        shell.home().update(cx, |home, cx| {
-                            home.add_notice(
+                        shell.no_tabs().update(cx, |no_tabs, cx| {
+                            no_tabs.add_notice(
                                 "Move Isonomic to Applications",
                                 "Move Isonomic to the Applications folder and open it from there. \
                              Until then it can't start at login."
@@ -263,14 +262,16 @@ fn main() {
                         });
                     }
                     if safe {
-                        // The crash-loop guard: no app this time, and Home says why.
-                        shell.home().update(cx, |home, cx| {
-                            home.add_notice(problems::SAFE_TITLE, problems::SAFE_NOTICE.into(), cx)
+                        // The crash-loop guard: no app this time, and the window says why.
+                        shell.no_tabs().update(cx, |no_tabs, cx| {
+                            let notice = problems::SAFE_NOTICE.into();
+                            no_tabs.add_notice(problems::SAFE_TITLE, notice, cx)
                         });
                     } else {
                         shell.mount_lineup(lineup(&LINEUP, first_party()), &host, cx);
                         shell.load_at_start(&more_apps::at_start(), window, cx);
-                        shell.keep_tabs_in(Arc::new(SettingsTabs(Arc::clone(&settings))), cx);
+                        let kept_tabs = Arc::new(SettingsTabs(Arc::clone(&settings)));
+                        shell.keep_tabs_in(kept_tabs, window, cx);
                     }
                     shell.find_sessions(search_client.agents(), commands::session_link);
                     shell.keep_search_in(Arc::new(SettingsSearch(Arc::clone(&settings))));
@@ -389,8 +390,8 @@ fn main() {
                     .await;
                 if let Some(message) = found {
                     notice_shell.update(cx, |shell, cx| {
-                        shell.home().update(cx, |home, cx| {
-                            home.add_notice(engine_notices::SET_ASIDE_TITLE, message, cx)
+                        shell.no_tabs().update(cx, |no_tabs, cx| {
+                            no_tabs.add_notice(engine_notices::SET_ASIDE_TITLE, message, cx)
                         })
                     });
                 }

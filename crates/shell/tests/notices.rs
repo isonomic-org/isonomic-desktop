@@ -121,7 +121,7 @@ fn open(cx: &mut TestAppContext) -> Harness {
         ui::init(cx);
         ui::open_window(WindowOptions::default(), cx, |window, cx| {
             cx.new(|cx| {
-                let mut shell = Shell::new(live.clone(), source.clone(), cx);
+                let mut shell = Shell::new(live.clone(), cx);
                 shell.offer_settings(Arc::new(MemorySettings::default()), cx);
                 shell.offer_settings_engine(source);
                 shell.mount(register::<Notes>(), apps, cx);

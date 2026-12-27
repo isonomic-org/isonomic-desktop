@@ -324,3 +324,77 @@ impl isonomic_app::WindowRequests for ShellRequests {
         }
     }
 }
+
+impl crate::Shell {
+    /// An app asked for `model`: show its download in place of the tab on
+    /// screen. Resolves with how it ended. A second request while one is
+    /// showing replaces it, and the first resolves `Declined`.
+    pub fn install_model(
+        &mut self,
+        model: String,
+        app: String,
+        source: Arc<dyn ModelSource>,
+        cx: &mut Context<Self>,
+    ) -> futures::channel::oneshot::Receiver<InstallOutcome> {
+        let (answer, answered) = futures::channel::oneshot::channel();
+        let view = cx.new(|cx| ModelInstall::new(source, model, app, cx));
+        let mut answer = Some(answer);
+        cx.subscribe(&view, move |shell, view, outcome: &InstallOutcome, cx| {
+            if let Some(answer) = answer.take() {
+                let _ = answer.send(outcome.clone());
+            }
+            if shell.install.as_ref() == Some(&view) {
+                shell.install = None;
+                cx.notify();
+            }
+        })
+        .detach();
+        self.install = Some(view);
+        cx.notify();
+        answered
+    }
+
+    /// Serve apps' window requests from `queued` (see [`install::requests`]).
+    /// Installing a model shows its download with the app's name; the app
+    /// learns the outcome from the engine (`models.info`). A reported
+    /// problem is written as `app_error` and asked about.
+    pub fn serve_requests(
+        &mut self,
+        mut queued: futures::channel::mpsc::UnboundedReceiver<(
+            String,
+            isonomic_app::WindowRequest,
+        )>,
+        source: Arc<dyn ModelSource>,
+        cx: &mut Context<Self>,
+    ) {
+        use futures::StreamExt as _;
+        cx.spawn(async move |shell, cx| {
+            while let Some((app, request)) = queued.next().await {
+                let served = shell.update(cx, |shell, cx| {
+                    if let isonomic_app::WindowRequest::Report(problem) = request {
+                        return shell.app_reported(&app, problem, cx);
+                    }
+                    if let isonomic_app::WindowRequest::InstallModel { model } = request {
+                        let name = shell
+                            .listed
+                            .iter()
+                            .find(|entry| entry.id == app)
+                            .map(|entry| entry.title.to_string())
+                            .unwrap_or(app);
+                        // The app reads the outcome from the engine, not from here.
+                        drop(shell.install_model(model, name, Arc::clone(&source), cx));
+                    }
+                });
+                if served.is_err() {
+                    break; // the shell is gone
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// The model install on screen, if any.
+    pub fn model_install(&self) -> Option<&ui::Entity<ModelInstall>> {
+        self.install.as_ref()
+    }
+}

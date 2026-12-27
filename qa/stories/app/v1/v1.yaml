@@ -27,7 +27,7 @@ stories:
   - expect: {present: onboarding-finish}
   - act: {click: onboarding-next}
   - play_out: null
-  - open: home
+  - open: window
   - act: {click: new-tab-button}
   - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: install-model}
@@ -50,7 +50,7 @@ stories:
   - act: {click: {role: Button, name: Stop}}
   - wait: {until: present, target: {text: You stopped this response}}
   - restart: null
-  - open: home
+  - open: window
   - act: {click: new-tab-button}
   - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: {role: TreeItem, name: One day in Lisbon}}
@@ -86,7 +86,7 @@ stories:
   - expect: {present: onboarding-finish}
   - act: {click: onboarding-next}
   - play_out: null
-  - open: home
+  - open: window
   - act: {click: new-tab-button}
   - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: install-model}
@@ -109,7 +109,7 @@ stories:
   - act: {click: {role: Button, name: Stop}}
   - wait: {until: present, target: {text: You stopped this response}}
   - restart: null
-  - open: home
+  - open: window
   - act: {click: new-tab-button}
   - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: {role: TreeItem, name: One day in Lisbon}}
@@ -141,7 +141,7 @@ stories:
   - expect: {present: onboarding-finish}
   - act: {click: onboarding-next}
   - play_out: null
-  - open: home
+  - open: window
   - act: {click: new-tab-button}
   - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: install-model}
@@ -164,7 +164,7 @@ stories:
   - act: {click: {role: Button, name: Stop}}
   - wait: {until: present, target: {text: You stopped this response}}
   - restart: null
-  - open: home
+  - open: window
   - act: {click: new-tab-button}
   - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: {role: TreeItem, name: One day in Lisbon}}

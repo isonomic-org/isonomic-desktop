@@ -9,8 +9,6 @@ use isonomic_client::Live;
 use isonomic_proto::ServiceState;
 use ui::tokens::light;
 
-use crate::home::headline;
-
 /// Light color for what the engine reports. No snapshot yet counts as
 /// stopped: the window is still connecting.
 pub fn color(live: &Live) -> [u8; 4] {
@@ -19,6 +17,17 @@ pub fn color(live: &Live) -> [u8; 4] {
         Some(ServiceState::Starting) => light::STARTING,
         Some(ServiceState::Degraded) => light::DEGRADED,
         Some(ServiceState::Stopped) | None => light::STOPPED,
+    }
+}
+
+/// One line for the whole engine.
+pub fn headline(live: &Live) -> &'static str {
+    match live.system.as_ref().map(|system| system.aggregate) {
+        None => "Connecting to the engine",
+        Some(ServiceState::Healthy) => "All services healthy",
+        Some(ServiceState::Starting) => "Services starting",
+        Some(ServiceState::Degraded) => "A service needs attention",
+        Some(ServiceState::Stopped) => "Services stopped",
     }
 }
 
@@ -51,6 +60,7 @@ mod tests {
         assert_eq!(color(&live(ServiceState::Starting)), light::STARTING);
         assert_eq!(color(&live(ServiceState::Degraded)), light::DEGRADED);
         assert_eq!(color(&Live::default()), light::STOPPED);
+        assert_eq!(headline(&Live::default()), "Connecting to the engine");
         assert_eq!(
             status_line(&live(ServiceState::Healthy)),
             "Isonomic: All services healthy"

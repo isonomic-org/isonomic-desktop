@@ -7,12 +7,10 @@
 
 extern crate ui as gpui;
 
-use std::sync::Arc;
-
-use futures::future::BoxFuture;
 use isonomic_client::Live;
-use shell::logs::LogSource;
+use shell::data::DATA_TAB;
 use shell::preview::{PREVIEW_TAB, SAMPLE};
+use shell::tabs::NO_TABS;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::preview::Preview;
@@ -22,18 +20,6 @@ use ui::{
     px, size, AnyWindowHandle, AppContext as _, Bounds, Entity, Point, TestAppContext,
     WindowBounds, WindowOptions,
 };
-
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 
 fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Shell>) {
     let (_, live) = watch::channel(Live::default());
@@ -46,10 +32,8 @@ fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Shell>) {
             })),
             ..Default::default()
         };
-        ui::open_window(options, cx, |_, cx| {
-            cx.new(|cx| Shell::new(live, Arc::new(NoLogs), cx))
-        })
-        .expect("open test window")
+        ui::open_window(options, cx, |_, cx| cx.new(|cx| Shell::new(live, cx)))
+            .expect("open test window")
     })
 }
 
@@ -100,7 +84,7 @@ fn text_of(cx: &mut TestAppContext, preview: &Entity<Preview>, tag: &str) -> Opt
 #[ui::test]
 fn a_document_opens_the_preview_tab_and_draws(cx: &mut TestAppContext) {
     let (window, shell) = open(cx);
-    assert!(shown(cx, window, "tab-home"));
+    assert!(shown(cx, window, NO_TABS));
     assert!(!shown(cx, window, "tab-preview"));
 
     let preview = preview(cx, window, &shell, "Team plan", SAMPLE);
@@ -119,12 +103,16 @@ fn a_document_opens_the_preview_tab_and_draws(cx: &mut TestAppContext) {
     // Nothing went wrong, so there is no line under the view.
     assert!(!shown(cx, window, "preview-status"));
 
-    // Home is still one click away, and the preview tab stays open.
-    cx.update_window(window, |_, window, cx| window.click("tab-home", cx))
-        .unwrap();
+    // Another tab is shown, and the preview tab stays open.
+    cx.update_window(window, |_, window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.open_data("Orders", Err("Not read.".into()), window, cx);
+        })
+    })
+    .unwrap();
     assert_eq!(
         shell.read_with(cx, |shell, _| shell.selected_tab().to_string()),
-        "home"
+        DATA_TAB
     );
     assert!(shown(cx, window, "tab-preview"));
 }

@@ -17,7 +17,7 @@ use reports::store::Store;
 use reports::watchdog::{self, Beat};
 use reports::{Build, System};
 
-/// Home's notice after a safe start: its title, then what it says.
+/// The notice after a safe start: its title, then what it says.
 pub const SAFE_TITLE: &str = "Isonomic opened without its apps";
 pub const SAFE_NOTICE: &str = "Isonomic stopped as it started three times in a row, so it opened \
 without its apps this time. Quit and open it again to bring them back.";
@@ -102,7 +102,7 @@ pub fn start(root: &Path, apps: Vec<AppCrate>, check: bool) -> Problems {
         }),
         home: std::env::var("HOME").ok(),
         apps,
-        tab: Mutex::new(Some("home".into())),
+        tab: Mutex::new(Some(shell::tabs::NO_TABS.into())),
         started: Instant::now(),
     });
     reports::panic::install(Arc::clone(&context));

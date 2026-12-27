@@ -19,7 +19,6 @@ use isonomic_proto::{ErrorCode, WireError};
 use isonomic_testkit::TestEngine;
 use shell::apps::{loaded_cap, AppHost};
 use shell::lifecycle::ASK_AGAIN;
-use shell::logs::LogSource;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::{
@@ -30,18 +29,6 @@ use ui::{
 
 #[path = "support/going.rs"]
 mod going;
-
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 
 macro_rules! probe {
     ($name:ident, $id:literal, $unloads:ident) => {
@@ -118,7 +105,7 @@ fn open(cx: &mut TestAppContext) -> Harness {
         };
         ui::open_window(options, cx, |_, cx| {
             cx.new(|cx| {
-                let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                let mut shell = Shell::new(live, cx);
                 shell.mount(register::<Alpha>(), host.clone(), cx);
                 shell.mount(register::<Beta>(), host.clone(), cx);
                 shell.mount(register::<Gamma>(), host.clone(), cx);

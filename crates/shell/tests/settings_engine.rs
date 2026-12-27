@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The Engine page against the SDK's in-memory engine over the real
-//! client: services shown live, Retry on a degraded one, Restart asking
-//! the engine to stop in order, and the recovery kit's row when the engine
-//! goes away while it is still being asked.
+//! client: services shown live, Retry on a degraded one, each service's
+//! log following its status, Restart asking the engine to stop in order,
+//! and the recovery kit's row when the engine goes away while it is still
+//! being asked.
 //!
-//! As in the logs tests, the engine and client run on their own Tokio
+//! The engine and client run on their own Tokio
 //! runtime and the test relays what the client sees to the window, since
 //! GPUI's test scheduler refuses wakeups from other threads.
 
@@ -230,6 +231,67 @@ fn a_refused_retry_says_why(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
+fn a_service_s_log_follows_its_status_and_not_a_clock(cx: &mut TestAppContext) {
+    let h = open(cx);
+    h.click(cx, &service_id("postgres", "log"));
+    assert!(h.shown(cx, "logs-title-postgres"));
+    assert!(h.shown(cx, "log-line-0"));
+
+    // New lines arrive with the next status event, not before.
+    h.engine.set_logs(
+        "postgres",
+        &["ready to accept connections", "terminated by signal 9"],
+    );
+    cx.run_until_parked();
+    assert!(!h.shown(cx, "log-line-1"), "no polling");
+    h.engine.set_state("postgres", ServiceState::Starting);
+    h.settle(cx);
+    assert!(h.shown(cx, "log-line-1"));
+
+    h.click(
+        cx,
+        &ids::part(&ids::control(page::PAGE, "log-dialog"), "done"),
+    );
+    assert!(!h.shown(cx, "log-line-0"));
+}
+
+#[ui::test]
+fn a_degraded_service_s_log_says_so_and_retry_starts_it_again(cx: &mut TestAppContext) {
+    let h = open(cx);
+    h.engine.set_logs("postgres", &["too many restarts"]);
+    h.engine.set_state("postgres", ServiceState::Degraded);
+    h.engine.on_retry("postgres", ServiceState::Healthy);
+    h.settle(cx);
+    h.click(cx, &service_id("postgres", "log"));
+    assert!(h.shown(cx, "logs-degraded"));
+    assert!(h.shown(cx, "logs-retry"));
+
+    h.engine
+        .set_logs("postgres", &["ready to accept connections"]);
+    h.click(cx, "logs-retry");
+    assert_eq!(h.engine.retries(), ["postgres"]);
+    h.settle(cx);
+    assert!(!h.shown(cx, "logs-retry"), "healthy again: no Retry");
+    assert!(!h.shown(cx, "logs-degraded"));
+    assert!(h.shown(cx, "log-line-0"));
+}
+
+#[ui::test]
+fn a_retry_refused_in_a_log_says_why(cx: &mut TestAppContext) {
+    let h = open(cx);
+    // The log believes postgres is degraded; the engine knows better.
+    h.relay.send_modify(|live| {
+        if let Some(system) = live.system.as_mut() {
+            system.services[0].state = ServiceState::Degraded;
+        }
+    });
+    cx.run_until_parked();
+    h.click(cx, &service_id("postgres", "log"));
+    h.click(cx, "logs-retry");
+    assert!(h.shown(cx, "logs-retry-failed"));
+}
+
+#[ui::test]
 fn restart_asks_first_then_stops_the_engine_in_order(cx: &mut TestAppContext) {
     let h = open(cx);
     h.click(
@@ -276,13 +338,14 @@ fn diagnostics_and_words_are_saved_in_the_folder_chosen_on_general(cx: &mut Test
     let opened_in = |cx: &mut TestAppContext| {
         h.view.update(cx, |view, cx| view.collect_diagnostics(cx));
         cx.run_until_parked();
-        let seen = std::cell::RefCell::new(None);
+        let seen = std::sync::Mutex::new(None);
         cx.simulate_new_path_selection(|folder| {
-            *seen.borrow_mut() = Some(folder.to_path_buf());
+            *seen.lock().unwrap() = Some(folder.to_path_buf());
             None
         });
         cx.run_until_parked();
-        seen.into_inner().expect("a save dialog opened")
+        let seen = seen.into_inner().unwrap();
+        seen.expect("a save dialog opened")
     };
     let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
     assert_eq!(Some(opened_in(cx)), home);

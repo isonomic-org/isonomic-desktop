@@ -8,13 +8,13 @@ stories:
   title: With nothing newer there is no button
   covers: {bar-update: [absent]}
   steps:
-  - open: home
+  - open: window
   - expect: {absent: bar-update}
 - id: updates.available
   title: While a newer version is fetched the button says so and does nothing
   covers: {bar-update: [available], update-button: [available]}
   steps:
-  - open: home
+  - open: window
   - updates: {stage: available, version: 9.9.9}
   - expect: {present: [bar-update, {role: Button, name: Update available}]}
   - act: {click: update-button}
@@ -24,7 +24,7 @@ stories:
   title: Once it is ready one press relaunches into it
   covers: {bar-update: [ready], update-button: [pressed]}
   steps:
-  - open: home
+  - open: window
   - updates: {stage: ready, version: 9.9.9}
   - expect: {present: {role: Button, name: Relaunch to update}, no_overlap: window-bar}
   - act: {click: update-button}
@@ -35,23 +35,23 @@ stories:
   covers: {update-button: [focused]}
   tags: [a11y]
   steps:
-  - open: home
+  - open: window
   - updates: {stage: ready, version: 9.9.9}
-  - tab_through: {in: shell, from: {role: Tab, name: Home}}
+  - tab_through: {in: shell, from: new-tab-button}
   - act: {focus: update-button}
   - key: enter
   backend:
   - relaunched: 1
 - id: updates.problem
-  title: An update that went wrong is said on Home while it holds, and the services stay on show
-  covers: {home-notice: [problem]}
+  title: An update that went wrong is said above No tabs open while it holds
+  covers: {notices: [problem]}
   tags: [break-it]
   steps:
-  - open: home
+  - open: window
   - updates: {stage: none, version: '', problem: The update could not be checked.}
-  - expect: {present: [home-notice, {text: Update not installed}, {text: The update could not be checked.}, services], absent: bar-update}
+  - expect: {present: [notices, {text: Update not installed}, {text: The update could not be checked.}, no-tabs], absent: bar-update}
   - updates: {stage: none, version: ''}
-  - expect: {absent: home-notice}
+  - expect: {absent: notices}
 - id: updates.click-failed
   title: A press that could not relaunch is said over the window
   covers: {update-button: [refused]}
@@ -64,18 +64,18 @@ stories:
 - id: updates.sizes
   title: The update button and its notice fit at every size
   sizes: all
-  covers: {home-notice: [problem], bar-update: [ready]}
+  covers: {notices: [problem], bar-update: [ready]}
   steps:
-  - open: home
+  - open: window
   - updates: {stage: ready, version: 9.9.9, problem: The update could not be put in place because the disk is full. Make some room and press Relaunch to update again.}
-  - expect: {present: [bar-update, home-notice, {text: Update not installed}], no_overlap: shell, inside_the_window: shell, no_cut_text: shell, all_named: shell}
+  - expect: {present: [bar-update, notices, {text: Update not installed}], no_overlap: shell, inside_the_window: shell, no_cut_text: shell, all_named: shell}
 - id: updates.contrast.light
   title: What went wrong with an update stands out in the light theme
-  covers: {home-notice: [light]}
+  covers: {notices: [light]}
   tags: [a11y]
   known: {why: 'In the light theme the words of a warning stand out less than 4.5 to 1', fails: 'contrast: 2: "Update not installed" at 4.4; "The update could not be checked." at 4.4'}
   steps:
   - window: {theme: light}
-  - open: home
+  - open: window
   - updates: {stage: none, version: '', problem: The update could not be checked.}
-  - expect: {contrast: home-notice}
+  - expect: {contrast: notices}

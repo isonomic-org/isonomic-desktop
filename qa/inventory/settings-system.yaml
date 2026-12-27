@@ -91,7 +91,7 @@ screens:
       - {id: "service.{service}", kind: value, states: [healthy, starting, degraded, stopped]}
       - {id: "service.{service}.retry", kind: pressable}
       - {id: "service.{service}.log", kind: pressable}
-      - {id: log-dialog, kind: dialog, states: [copied]}
+      - {id: log-dialog, kind: dialog, states: [copied, refused]}
       - {id: log-dialog.done, kind: pressable}
       - {id: start-at-login, kind: switch, status: built, states: [not-installed]}
       - {id: keep-running, kind: switch, status: kit, note: "the same value as General's"}

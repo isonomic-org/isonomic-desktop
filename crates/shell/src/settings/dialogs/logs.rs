@@ -1,8 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A service's last lines, in a dialog: the log view Home uses, which
-//! follows the service and offers Retry while it is degraded.
+//! A service's last lines, in a dialog: the log view, which follows the
+//! service and offers Retry while it is degraded.
 
 use std::sync::Arc;
 

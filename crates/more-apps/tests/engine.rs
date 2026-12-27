@@ -7,11 +7,9 @@
 //! `ISONOMIC_SHOTS=<folder>` keeps a picture of each step.
 
 extern crate ui as gpui;
-use futures::future::BoxFuture;
 use isonomic_app::{MemorySettings, Registration, SettingsStore};
 use shell::{
     apps::{lineup, AppHost, AppState, LINEUP},
-    logs::LogSource,
     Shell,
 };
 use std::sync::Arc;
@@ -22,16 +20,6 @@ use ui::{
     px, size, AppContext as _, Bounds, HeadlessAppContext, Point, WindowBounds, WindowOptions,
 };
 
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(vec![]) })
-    }
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 #[path = "../../shell/tests/features/rig.rs"]
 #[allow(dead_code)]
 mod rig;
@@ -76,7 +64,7 @@ fn main() {
             cx,
             |_, cx| {
                 cx.new(|cx| {
-                    let mut s = Shell::new(live, Arc::new(NoLogs), cx);
+                    let mut s = Shell::new(live, cx);
                     s.mount_lineup(lineup(&LINEUP, all()), &host, cx);
                     s
                 })

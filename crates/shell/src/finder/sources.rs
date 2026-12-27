@@ -127,23 +127,28 @@ pub(crate) fn on_screen(shell: &Shell, cx: &App) -> ItemKey {
 
 /// The lineup, so an app that only has its place here is in it too.
 fn apps(shell: &Shell) -> Vec<Item> {
-    let listed = shell.listed.iter().enumerate().map(|(at, tab)| Item {
-        candidate: Candidate {
-            key: app_key(&tab.id),
-            ..item(APP, "", tab.title.as_ref(), &[])
-        },
-        kind: Kind::App,
-        icon: tab.icon.clone(),
-        // Home is always open.
-        note: if at > 0 && shell.last_shown(at).is_some() {
-            "Open".into()
-        } else {
-            "App".into()
-        },
-        keys: None,
-        suggested: false,
-        target: Target::Tab(tab.id.clone()),
-    });
+    // Not "No tabs open", which is first and is not a tab.
+    let listed = shell
+        .listed
+        .iter()
+        .enumerate()
+        .skip(1)
+        .map(|(at, tab)| Item {
+            candidate: Candidate {
+                key: app_key(&tab.id),
+                ..item(APP, "", tab.title.as_ref(), &[])
+            },
+            kind: Kind::App,
+            icon: tab.icon.clone(),
+            note: if shell.last_shown(at).is_some() {
+                "Open".into()
+            } else {
+                "App".into()
+            },
+            keys: None,
+            suggested: false,
+            target: Target::Tab(tab.id.clone()),
+        });
     listed.collect()
 }
 

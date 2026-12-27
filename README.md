@@ -2,6 +2,8 @@
 
 The Isonomic window: a GPUI app with one bar on top that holds the window's buttons, its tabs and a plus to open a new tab of any app. It starts the engine (`isonomic-capsule`) and talks to it over one Unix socket through `isonomic-sdk`.
 
+With no tab open the window says "No tabs open" and shows its notices above that; there is no Home tab. Folders are linked to an app on its page in Settings.
+
 Where the work stands: `docs/PROGRESS.md`. What a service must do to receive problem reports: `docs/report-receiver.md`.
 
 ## Layout

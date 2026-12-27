@@ -153,6 +153,19 @@ stories:
   - wait: {until: absent, target: {role: Dialog}}
   backend:
   - engine_calls: reads
+- id: engine.log-dialog@refused
+  title: 'Engine: a log that cannot be read says so, and Done still closes it'
+  covers: {settings.engine.log-dialog: [refused]}
+  tags: [break-it]
+  steps:
+  - open: settings/engine
+  - fake: {fail: system.logs, with: The log could not be read.}
+  - act: {click: settings.engine.service.models.log}
+  - wait: {until: present, target: {role: Dialog}}
+  - wait: {until: idle}
+  - expect: {text: {target: {role: Dialog}, contains: The log could not be read.}}
+  - act: {click: settings.engine.log-dialog.done}
+  - wait: {until: absent, target: {role: Dialog}}
 - id: engine.log-dialog@copied
   title: 'Engine: settings.engine.log-dialog in state "copied"'
   covers: {settings.engine.log-dialog: [copied]}

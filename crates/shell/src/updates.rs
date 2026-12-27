@@ -12,7 +12,8 @@
 //! With nothing newer there is no button. Its name is its accessibility
 //! label and, with the version after it, its tooltip.
 //!
-//! Something that went wrong is a notice on Home for as long as it holds:
+//! Something that went wrong is a notice for as long as it holds, shown
+//! above "No tabs open":
 //! it stops nothing, and the window goes on running the version it
 //! started with. A click that fails is also said where the person is, in
 //! a passing message over whichever tab is open, every time it fails:
@@ -35,7 +36,7 @@ use crate::Shell;
 pub const AVAILABLE: &str = "Update available";
 /// The button's name once a click opens the new version.
 pub const RELAUNCH: &str = "Relaunch to update";
-/// The title of Home's notice when an update went wrong.
+/// The title of the notice when an update went wrong.
 pub const PROBLEM_TITLE: &str = "Update not installed";
 
 /// How far an update has come.
@@ -104,7 +105,7 @@ impl Shell {
         self.updates.relaunch = Some(Rc::new(relaunch));
     }
 
-    /// Show `status`: the button follows its stage and Home's notice
+    /// Show `status`: the button follows its stage and the notice
     /// follows its problem, there while the problem holds and gone with
     /// it. A problem that answers a click (the count of failed clicks
     /// has moved) is also said over the window, each time, the same
@@ -120,8 +121,8 @@ impl Shell {
         let said = status.problems != shown.problems;
         if said || status.problem != shown.problem {
             let problem = status.problem.clone();
-            self.home.update(cx, |home, cx| {
-                home.replace_notice(PROBLEM_TITLE, problem, cx)
+            self.no_tabs.update(cx, |no_tabs, cx| {
+                no_tabs.replace_notice(PROBLEM_TITLE, problem, cx)
             });
         }
         if status.failed_clicks != shown.failed_clicks {

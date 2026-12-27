@@ -5,10 +5,14 @@
 //! and under it the selected tab, first run, a model install or Settings.
 
 use ui::base::v_flex;
+use ui::component::empty::{
+    Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyMediaVariant, EmptyTitle,
+};
 use ui::component::theme::ActiveTheme as _;
+use ui::component::Icon;
 use ui::{
-    div, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, Styled as _,
-    TestSupportExt as _, Window,
+    div, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString,
+    Styled as _, TestSupportExt as _, Window,
 };
 
 use crate::Shell;
@@ -20,6 +24,35 @@ pub(crate) fn catalog_icon(name: &str) -> Option<ui::assets::IconName> {
         .iter()
         .copied()
         .find(|icon| icon.path().as_ref() == path)
+}
+
+/// The kit's empty state, centred in what it fills and findable as `id`:
+/// the catalog icon `icon` when there is one, `title`, and `description`.
+pub(crate) fn empty_state(
+    id: impl Into<SharedString>,
+    icon: &str,
+    title: impl Into<SharedString>,
+    description: impl Into<SharedString>,
+) -> impl IntoElement {
+    let mut header = EmptyHeader::new();
+    if let Some(icon) = catalog_icon(icon) {
+        header = header.media(
+            EmptyMedia::new()
+                .with_variant(EmptyMediaVariant::Icon)
+                .child(Icon::from(icon)),
+        );
+    }
+    let header = header
+        .title(EmptyTitle::new().child(title.into()))
+        .description(EmptyDescription::new().child(description.into()));
+    div()
+        .id(id.into())
+        .test_support()
+        .size_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(Empty::new().header(header))
 }
 
 impl Render for Shell {

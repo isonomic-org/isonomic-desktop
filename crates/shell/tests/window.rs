@@ -7,12 +7,10 @@
 
 extern crate ui as gpui;
 
-use std::sync::Arc;
-
-use futures::future::BoxFuture;
 use isonomic_client::Live;
 use isonomic_proto::{ServiceState, ServiceStatus, SystemStatus};
-use shell::logs::LogSource;
+use shell::state::ReportState as _;
+use shell::tabs::NO_TABS;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::test::TestWindowExt as _;
@@ -20,19 +18,6 @@ use ui::{
     px, size, AnyWindowHandle, AppContext as _, Bounds, Entity, Point, TestAppContext,
     WindowBounds, WindowOptions,
 };
-
-/// No lines for any service: these tests are about status.
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 
 fn open(cx: &mut TestAppContext, live: watch::Receiver<Live>) -> (AnyWindowHandle, Entity<Shell>) {
     cx.update(|cx| {
@@ -44,10 +29,8 @@ fn open(cx: &mut TestAppContext, live: watch::Receiver<Live>) -> (AnyWindowHandl
             })),
             ..Default::default()
         };
-        ui::open_window(options, cx, |_, cx| {
-            cx.new(|cx| Shell::new(live, Arc::new(NoLogs), cx))
-        })
-        .expect("open test window")
+        ui::open_window(options, cx, |_, cx| cx.new(|cx| Shell::new(live, cx)))
+            .expect("open test window")
     })
 }
 
@@ -90,61 +73,54 @@ fn shown(
 }
 
 #[ui::test]
-fn the_window_shows_its_bar_and_follows_the_engine_untouched(cx: &mut TestAppContext) {
+fn the_window_says_no_tab_is_open_and_follows_the_engine_untouched(cx: &mut TestAppContext) {
     let (publish, live) = watch::channel(Live::default());
     let (window, shell) = open(cx, live);
+    let services = |cx: &mut TestAppContext| {
+        let engine = cx
+            .update_window(window, |_, window, cx| {
+                window.render_frame(cx);
+                Shell::report_state(&shell, window, cx).engine
+            })
+            .unwrap();
+        let named = engine.services.iter().map(|(n, s)| format!("{n} {s}"));
+        (engine.connected, named.collect::<Vec<_>>())
+    };
 
-    // Before the engine answers: the bar is there, no services yet.
+    // Before the engine answers: the bar is there, and no tab is open.
     assert!(shown(cx, window, None, "window-bar"));
-    assert!(shown(cx, window, None, "tab-home"));
-    assert!(shown(cx, window, None, "engine-connecting"));
-    assert!(!shown(cx, window, None, "service-postgres"));
+    assert!(shown(cx, window, None, NO_TABS));
     assert_eq!(
         shell.read_with(cx, |shell, _| shell.selected_tab().to_string()),
-        "home"
+        NO_TABS
     );
+    assert_eq!(services(cx), (false, vec![]));
 
     // The database is reported healthy.
     publish
         .send(engine_reports(ServiceState::Healthy, 0))
         .unwrap();
     cx.run_until_parked();
-    assert!(shown(cx, window, None, "aggregate-healthy"));
-    assert!(shown(cx, window, Some("service-postgres"), "state-healthy"));
-    assert!(!shown(cx, window, None, "engine-connecting"));
+    assert_eq!(services(cx), (true, vec!["postgres healthy".into()]));
 
-    // It is force-killed: the window shows it restarting, then healthy
+    // It is force-killed: the window follows it restarting, then healthy
     // again, with nobody touching the window.
     publish
         .send(engine_reports(ServiceState::Starting, 0))
         .unwrap();
     cx.run_until_parked();
-    assert!(shown(cx, window, None, "aggregate-starting"));
-    assert!(shown(
-        cx,
-        window,
-        Some("service-postgres"),
-        "state-starting"
-    ));
-    assert!(!shown(
-        cx,
-        window,
-        Some("service-postgres"),
-        "state-healthy"
-    ));
-
+    assert_eq!(services(cx), (true, vec!["postgres starting".into()]));
     publish
         .send(engine_reports(ServiceState::Healthy, 1))
         .unwrap();
     cx.run_until_parked();
-    assert!(shown(cx, window, None, "aggregate-healthy"));
-    assert!(shown(cx, window, Some("service-postgres"), "state-healthy"));
+    assert_eq!(services(cx), (true, vec!["postgres healthy".into()]));
 
-    // The engine goes away: back to connecting, no stale services.
+    // The engine goes away: no stale services.
     publish.send(Live::default()).unwrap();
     cx.run_until_parked();
-    assert!(shown(cx, window, None, "engine-connecting"));
-    assert!(!shown(cx, window, None, "service-postgres"));
+    assert_eq!(services(cx), (false, vec![]));
+    assert!(shown(cx, window, None, NO_TABS));
 }
 
 #[ui::test]
@@ -152,15 +128,19 @@ fn clicking_the_shown_tab_keeps_it(cx: &mut TestAppContext) {
     let (_publish, live) = watch::channel(engine_reports(ServiceState::Healthy, 0));
     let (window, shell) = open(cx, live);
     cx.update_window(window, |_, window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.open_preview("Plan", shell::preview::SAMPLE, window, cx);
+        });
         window.render_frame(cx);
-        window.click("tab-home", cx);
+        window.click("tab-preview", cx);
     })
     .unwrap();
     assert_eq!(
         shell.read_with(cx, |shell, _| shell.selected_tab().to_string()),
-        "home"
+        shell::preview::PREVIEW_TAB
     );
-    assert!(shown(cx, window, Some("service-postgres"), "state-healthy"));
+    assert!(shown(cx, window, None, "preview"));
+    assert!(!shown(cx, window, None, NO_TABS));
 }
 
 #[ui::test]
@@ -170,8 +150,8 @@ fn a_problem_reaching_the_engine_shows_until_it_connects(cx: &mut TestAppContext
     let (report, problems) = watch::channel(None::<String>);
     shell.update(cx, |shell, cx| {
         shell
-            .home()
-            .update(cx, |home, cx| home.follow_problems(problems, cx))
+            .no_tabs()
+            .update(cx, |no_tabs, cx| no_tabs.follow_problems(problems, cx))
     });
     assert!(!shown(cx, window, None, "engine-problem"));
 
@@ -181,7 +161,6 @@ fn a_problem_reaching_the_engine_shows_until_it_connects(cx: &mut TestAppContext
         ))
         .unwrap();
     cx.run_until_parked();
-    assert!(shown(cx, window, None, "engine-connecting"));
     assert!(shown(cx, window, None, "engine-problem"));
 
     // Connected: the problem is old news, even before the link clears it.
@@ -196,10 +175,10 @@ fn a_problem_reaching_the_engine_shows_until_it_connects(cx: &mut TestAppContext
 fn a_notice_asks_to_move_the_app_in_plain_words(cx: &mut TestAppContext) {
     let (_publish, live) = watch::channel(Live::default());
     let (window, shell) = open(cx, live);
-    assert!(!shown(cx, window, None, "home-notice"));
+    assert!(!shown(cx, window, None, "notice-0"));
     shell.update(cx, |shell, cx| {
-        shell.home().update(cx, |home, cx| {
-            home.add_notice(
+        shell.no_tabs().update(cx, |no_tabs, cx| {
+            no_tabs.add_notice(
                 "Move Isonomic to Applications",
                 "Move Isonomic to the Applications folder and open it from there.".into(),
                 cx,
@@ -207,7 +186,16 @@ fn a_notice_asks_to_move_the_app_in_plain_words(cx: &mut TestAppContext) {
         })
     });
     cx.run_until_parked();
-    assert!(shown(cx, window, None, "home-notice"));
+    // Above "No tabs open".
+    assert!(shown(cx, window, None, "notice-0"));
+    let (notice, empty) = cx
+        .update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            let bounds = |id: &'static str| window.find(id).bounds();
+            (bounds("notice-0"), bounds(NO_TABS))
+        })
+        .unwrap();
+    assert!(notice.bottom() <= empty.top());
 }
 
 /// The headless test window can't read a title back (it keeps none), so

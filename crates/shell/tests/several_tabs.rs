@@ -10,7 +10,6 @@ extern crate ui as gpui;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
-use futures::future::BoxFuture;
 use isonomic_app::{
     register, App, AppContext, Capabilities, Manifest, MemorySettings, Registration, SettingsStore,
 };
@@ -19,7 +18,6 @@ use isonomic_proto::auth::Interface;
 use isonomic_proto::{ErrorCode, WireError};
 use isonomic_testkit::TestEngine;
 use shell::apps::{lineup, AppHost, AppState, LINEUP};
-use shell::logs::LogSource;
 use shell::tabs::SettingsTabs;
 use shell::Shell;
 use tokio::sync::watch;
@@ -32,18 +30,6 @@ use ui::{
 
 #[path = "support/going.rs"]
 mod going;
-
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 
 thread_local! {
     /// How many times the app was built, and unloaded, by this test: each
@@ -156,11 +142,11 @@ fn open(
             })),
             ..Default::default()
         };
-        ui::open_window(options, cx, |_, cx| {
+        ui::open_window(options, cx, |window, cx| {
             cx.new(|cx| {
-                let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                let mut shell = Shell::new(live, cx);
                 shell.mount_lineup(lineup(&LINEUP, built), &host, cx);
-                shell.keep_tabs_in(Arc::new(SettingsTabs(Arc::clone(kept))), cx);
+                shell.keep_tabs_in(Arc::new(SettingsTabs(Arc::clone(kept))), window, cx);
                 shell
             })
         })
@@ -243,7 +229,7 @@ fn the_plus_opens_a_new_tab_each_time_and_each_is_its_own(cx: &mut TestAppContex
     h.plus(cx, CHAT);
     h.built(cx);
     let second = format!("{CHAT}-2");
-    assert_eq!(h.open_tabs(cx), ["home", CHAT, VOICE, &second]);
+    assert_eq!(h.open_tabs(cx), [CHAT, VOICE, &second]);
     assert_eq!(h.selected(cx), second, "the new tab is shown");
     assert_eq!(built() - before, 2, "built once per tab");
     let (one, two) = (
@@ -257,7 +243,7 @@ fn the_plus_opens_a_new_tab_each_time_and_each_is_its_own(cx: &mut TestAppContex
     h.click(cx, format!("tab-{VOICE}"));
     h.go(cx, CHAT);
     assert_eq!(h.selected(cx), CHAT);
-    assert_eq!(h.open_tabs(cx).len(), 4);
+    assert_eq!(h.open_tabs(cx).len(), 3);
 }
 
 #[ui::test]
@@ -270,16 +256,16 @@ fn closing_one_tab_of_an_app_leaves_the_other(cx: &mut TestAppContext) {
     h.built(cx);
     let second = format!("{CHAT}-2");
     h.click(cx, format!("tab-close-{second}"));
-    assert_eq!(h.open_tabs(cx), ["home", CHAT]);
+    assert_eq!(h.open_tabs(cx), [CHAT]);
     assert_eq!(h.selected(cx), CHAT, "its neighbour is shown");
     assert_eq!(unloads() - before.1, 1);
     assert!(h.shown(cx, format!("built-{}", before.0 + 1)));
     // A new one takes the free name again, and the first is not rebuilt.
     h.plus(cx, CHAT);
     h.built(cx);
-    assert_eq!(h.open_tabs(cx), ["home", CHAT, &second]);
+    assert_eq!(h.open_tabs(cx), [CHAT, &second]);
     h.click(cx, format!("tab-close-{CHAT}"));
-    assert_eq!(h.open_tabs(cx), ["home", &second]);
+    assert_eq!(h.open_tabs(cx), [second]);
     assert!(h.shown(cx, format!("built-{}", before.0 + 3)));
 }
 
@@ -293,7 +279,7 @@ fn every_tab_of_an_app_comes_back_in_the_next_window(cx: &mut TestAppContext) {
     first.plus(cx, DOCS);
     let second = open(cx, built(), &kept);
     let docs = format!("{DOCS}-2");
-    assert_eq!(second.open_tabs(cx), ["home", DOCS, CHAT, &docs]);
+    assert_eq!(second.open_tabs(cx), [DOCS, CHAT, &docs]);
 }
 
 #[ui::test]
@@ -317,9 +303,9 @@ fn the_plus_offers_every_app_and_a_placeholder_opens_once(cx: &mut TestAppContex
     assert!(h.shown(cx, format!("new-tab-{CHAT}")));
     assert!(h.shown(cx, format!("new-tab-{VOICE}")));
     h.click(cx, format!("new-tab-{VOICE}"));
-    // Picked again, a placeholder is shown where it is, as Home is.
+    // Picked again, a placeholder is shown where it is.
     h.plus(cx, VOICE);
-    assert_eq!(h.open_tabs(cx), ["home", VOICE]);
+    assert_eq!(h.open_tabs(cx), [VOICE]);
 }
 
 #[ui::test]
@@ -360,7 +346,7 @@ fn a_tab_closed_while_its_grant_is_on_its_way_leaves_the_app_working(cx: &mut Te
     h.click(cx, format!("tab-close-{CHAT}-2"));
     h.plus(cx, CHAT);
     h.built(cx);
-    assert_eq!(h.open_tabs(cx), ["home", CHAT]);
+    assert_eq!(h.open_tabs(cx), [CHAT]);
 }
 
 #[ui::test]
