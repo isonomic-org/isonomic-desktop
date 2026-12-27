@@ -68,13 +68,14 @@ pub fn unread_offline(id: impl Into<SharedString>, title: impl Into<SharedString
     unusable(id.into(), title.into(), UNREAD, UNREAD_OFFLINE.into())
 }
 
-/// A row for a later version, drawn only where the design draws it.
+/// A row for a later version. The window leaves it out, as the design
+/// has no such rows; only its tests draw it (`Settings::show_left_out`).
 pub fn later(
     id: impl Into<SharedString>,
     title: impl Into<SharedString>,
     why: impl Into<SharedString>,
 ) -> SettingItem {
-    unusable(id.into(), title.into(), LATER, why.into())
+    unusable(id.into(), title.into(), LATER, why.into()).id(ElementId::Integer(LATER_MARK))
 }
 
 fn unusable(
@@ -99,6 +100,21 @@ fn unusable(
     SettingItem::new(title, field)
         .disabled(true)
         .keywords(keywords)
+}
+
+/// What marks a row for a later version, so the window can leave it out.
+/// The library gives a row of drawn content no element id of its own, so
+/// the mark names nothing on screen.
+const LATER_MARK: u64 = u64::MAX;
+
+/// Is `item` a row for a later version ([`later`])?
+pub fn is_placeholder(item: &SettingItem) -> bool {
+    let id = match item {
+        SettingItem::Item { id, .. }
+        | SettingItem::Element { id, .. }
+        | SettingItem::Link { id, .. } => id,
+    };
+    matches!(id, Some(ElementId::Integer(LATER_MARK)))
 }
 
 /// A status in a word. The tone is in its fill and its dot, and the word
