@@ -2,9 +2,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Puts the files of one "Website build" run on a test build's release,
-# published as a pre-release with no press by hand: GitHub marks it as not
-# ready, so it is never the repository's latest release. WEBSITE_BUILD_RUN
+# published as a pre-release with no press by hand: it is marked as not
+# ready, and never as the repository's latest release. WEBSITE_BUILD_RUN
 # names the run and WEBSITE_BUILD_COMMIT its commit, on the branch.
+#
+# The run's token may not tag a commit whose workflow files differ from
+# main's, so a build is made from a commit whose workflows main also has
+# (website-build.yml is kept on main for that).
 #
 # Only the release job may write, with the run's own token. A tag made with
 # that token starts no other workflow, so the release workflow does not run
@@ -33,6 +37,12 @@ jobs:
         run: |
           echo "RUN=$(tr -d '[:space:]' < .github/WEBSITE_BUILD_RUN)" >> "$GITHUB_ENV"
           echo "COMMIT=$(tr -d '[:space:]' < .github/WEBSITE_BUILD_COMMIT)" >> "$GITHUB_ENV"
+      - name: The run built that commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          built=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq .head_sha)
+          test "$built" = "$COMMIT" || { echo "run $RUN built $built, not $COMMIT"; exit 1; }
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           run-id: ${{ env.RUN }}
