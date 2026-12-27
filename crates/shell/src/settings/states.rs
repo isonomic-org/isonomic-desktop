@@ -274,8 +274,6 @@ pub fn not_built(id: SharedString) -> impl IntoElement {
     )
 }
 
-/// `child` under the id `id`, so that checks find it by that id. The
-/// library's badges, alerts and panels are not found by their own ids.
 /// The end of a row in a list: its state and its buttons, side by side.
 /// `row` names it for tests; the list's first row also carries `list`, so
 /// the search lands on the list.
@@ -295,6 +293,8 @@ pub fn row_end(
     }
 }
 
+/// `child` under the id `id`, so that checks find it by that id. The
+/// library's badges, alerts and panels are not found by their own ids.
 pub fn findable(id: impl Into<SharedString>, child: impl IntoElement) -> impl IntoElement {
     ui::div()
         .id(ElementId::from(id.into()))
