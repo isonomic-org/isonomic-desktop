@@ -22,7 +22,6 @@ use std::sync::Arc;
 use isonomic_proto::identity::KitStatus;
 
 use ui::base::{h_flex, v_flex};
-use ui::component::alert::Alert;
 use ui::component::avatar::Avatar;
 use ui::component::button::Button;
 use ui::component::copy_button::CopyButton;
@@ -182,7 +181,6 @@ pub(super) fn button(
         Button::new(id.clone())
             .label(label.clone())
             .small()
-            .outline()
             .disabled(!enabled)
             .on_click(move |_, window, cx| act(window, cx))
     })
@@ -413,7 +411,7 @@ fn no_password(inputs: &PageInputs) -> SettingItem {
     SettingItem::render(move |_, _, _| {
         states::findable(
             ids::control(PAGE, "no-password-note"),
-            Alert::info("alert", says),
+            states::note("alert", says),
         )
     })
     .keywords(["password", "Account"])

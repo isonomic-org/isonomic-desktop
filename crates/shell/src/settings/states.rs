@@ -199,7 +199,6 @@ pub fn failed(
             Button::new(ElementId::from(ids::part(&id, "retry")))
                 .label("Retry")
                 .small()
-                .outline()
                 .on_click(move |_, window, cx| retry(window, cx)),
         )
 }
@@ -225,7 +224,6 @@ pub fn offline(key: &str, open_engine: Action) -> impl IntoElement {
             Button::new(ids::part(&id, "open-engine"))
                 .label(OPEN_ENGINE)
                 .small()
-                .outline()
                 .on_click(move |_, window, cx| open_engine(window, cx)),
         )
 }
@@ -239,6 +237,13 @@ pub const SAVE_FAILED: &str = "Your last change couldn't be saved, so the settin
 pub fn save_failed(reason: &str) -> impl IntoElement {
     let message: SharedString = format!("{SAVE_FAILED} ({reason}).").into();
     findable(ids::SAVE_FAILED, Alert::error("alert", message))
+}
+
+/// A quiet note on a page: the library's plain alert, grey with the "i",
+/// as the design draws a note. Alerts in colour are kept for what went
+/// wrong or needs care.
+pub fn note(id: impl Into<ElementId>, words: impl Into<ui::component::text::Text>) -> Alert {
+    Alert::new(id, words)
 }
 
 /// A section that holds nothing yet, found in tests by `id`.

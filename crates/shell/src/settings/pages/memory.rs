@@ -6,7 +6,6 @@
 //! and every row that would read or change memory says "Not available
 //! yet". The window keeps no memory of its own.
 
-use ui::component::alert::Alert;
 use ui::component::setting::SettingItem;
 
 use super::super::{engine::NEEDS_UPDATE, ids, states};
@@ -47,7 +46,9 @@ fn later(name: &str, title: &'static str) -> SettingItem {
 fn words(name: &str, title: &'static str, said: &'static str) -> SettingItem {
     let id = ids::control(PAGE, name);
     tag(
-        SettingItem::render(move |_, _, _| states::findable(id.clone(), Alert::info("note", said))),
+        SettingItem::render(move |_, _, _| {
+            states::findable(id.clone(), states::note("note", said))
+        }),
         title,
     )
 }
