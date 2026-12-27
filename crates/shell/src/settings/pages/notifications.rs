@@ -35,7 +35,8 @@ pub fn app_field(id: &str) -> String {
 
 /// Said at the top of the page while some of its switches wait.
 pub const NOT_SENT_YET: &str = "Isonomic notifies you while you are in another app. Approvals, \
-backups, account changes, the sound and the badge come later. Your choices are saved.";
+backups, a computer leaving, sign-in changes, the sound and the badge come later. Your choices \
+are saved.";
 
 /// The control first on the page, for tests.
 pub const FIRST: &str = "not-sent-yet";
@@ -77,8 +78,8 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
                 "When a backup could not be made.",
                 BACKUPS,
             ),
-            // Saved now; no notice is raised until the engine reports
-            // these changes (G13).
+            // A computer joining is told (`notices`); one leaving and
+            // sign-in changes wait until the engine reports them (G13).
             on(
                 "Account changes",
                 "A computer joined or left, or a sign-in method changed.",

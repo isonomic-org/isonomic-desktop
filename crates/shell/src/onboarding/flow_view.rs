@@ -17,7 +17,7 @@ use ui::{
 
 use super::art::Sprite;
 use super::flow::{self, Flow, Slip};
-use super::steps::{self, STEPS};
+use super::steps::{self, sign_in as words, STEPS};
 use super::Onboarding;
 
 /// How far out from under its panel a piece is before it is drawn.
@@ -146,8 +146,10 @@ impl Onboarding {
     fn step_panel(&self, index: usize, slid: f32, cx: &mut Context<Self>) -> impl IntoElement {
         let step = &STEPS[index];
         let (step_heading, step_lead) = if index == steps::CREATED {
-            let says = self.created_says();
-            (says.heading, says.lead)
+            match self.signed_in_fresh() {
+                Some(account) => (words::DONE, words::signed_in_with(account).0),
+                None => (self.created_says().heading, self.created_says().lead),
+            }
         } else {
             (step.heading, step.lead)
         };

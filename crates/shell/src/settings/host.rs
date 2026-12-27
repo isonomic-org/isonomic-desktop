@@ -191,6 +191,11 @@ impl Shell {
         self.settings.engine = Some(engine);
     }
 
+    /// What Settings asks the engine, where it has been offered.
+    pub(crate) fn settings_engine(&self) -> Option<Arc<dyn SettingsEngine>> {
+        self.settings.engine.clone()
+    }
+
     /// Show Settings in the place of the tabs, where it has been offered,
     /// on the page it was left on (General the first time).
     pub fn show_settings(&mut self, _: &mut Window, cx: &mut Context<Self>) {
