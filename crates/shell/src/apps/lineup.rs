@@ -30,8 +30,8 @@ pub const LINEUP: [Place; 6] = [
     place("com.isonomic.chat", "Chat", "chat"),
     place("com.isonomic.agent", "Agent", "ai-agent"),
     place("com.isonomic.docs", "Docs", "document"),
-    place("com.isonomic.design", "Design", "color-palette"),
     place("com.isonomic.voice", "Voice", "microphone"),
+    place("com.isonomic.design", "Design", "color-palette"),
     place("com.isonomic.studio", "Studio", "image"),
 ];
 

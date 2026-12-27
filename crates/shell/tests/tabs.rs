@@ -254,7 +254,7 @@ fn all_six_open_as_tabs_and_switch(cx: &mut TestAppContext) {
     assert_eq!(h.open_tabs(cx).len(), 6);
     assert!(!h.shown(cx, NO_TABS.into()));
     // Round the strip, both ways.
-    assert_eq!(h.step(cx, false), "com.isonomic.design");
+    assert_eq!(h.step(cx, false), "com.isonomic.voice");
     h.click(cx, format!("tab-{CHAT}"));
     assert_eq!(h.step(cx, true), "com.isonomic.studio");
     assert_eq!(h.step(cx, false), CHAT);
@@ -345,8 +345,18 @@ fn the_tabs_come_back_in_the_next_window(cx: &mut TestAppContext) {
     kept.set("isonomic", TABS_KEY, value);
     let second = open(cx, vec![register::<Docs>()], &kept);
     assert_eq!(second.open_tabs(cx), [VOICE, AGENT]);
-    assert_eq!(second.selected(cx), VOICE, "the window starts on the first");
-    assert!(second.shown(cx, format!("app-soon-{VOICE}")));
+    assert_eq!(
+        second.selected(cx),
+        AGENT,
+        "the window starts on the tab that was on screen"
+    );
+    assert!(second.shown(cx, format!("app-soon-{AGENT}")));
+    let kept_now = kept.get("isonomic", TABS_KEY).unwrap();
+    assert_eq!(
+        kept_now["tabs"].as_array().map(Vec::len),
+        Some(3),
+        "starting alone drops no kept tab"
+    );
     // Closing them all is kept too: the next window has none open.
     for id in [VOICE, AGENT] {
         second.click(cx, format!("tab-close-{id}"));
@@ -354,6 +364,26 @@ fn the_tabs_come_back_in_the_next_window(cx: &mut TestAppContext) {
     let third = open(cx, vec![register::<Docs>()], &kept);
     assert!(third.open_tabs(cx).is_empty());
     assert!(third.shown(cx, NO_TABS.into()));
+}
+
+#[ui::test]
+fn a_record_that_kept_no_tab_on_screen_starts_on_the_first(cx: &mut TestAppContext) {
+    let kept = settings();
+    let before = serde_json::json!({
+        "version": 1,
+        "tabs": [{ "app": VOICE }, { "app": AGENT }],
+    });
+    kept.set("isonomic", TABS_KEY, before);
+    let h = open(cx, vec![], &kept);
+    assert_eq!(h.open_tabs(cx), [VOICE, AGENT]);
+    assert_eq!(h.selected(cx), VOICE);
+    // Going to another tab is kept at once, in the new form.
+    h.go(cx, AGENT);
+    let now = kept.get("isonomic", TABS_KEY).unwrap();
+    assert_eq!(
+        (now["version"].as_u64(), now["shown"].as_u64()),
+        (Some(2), Some(1))
+    );
 }
 
 #[ui::test]

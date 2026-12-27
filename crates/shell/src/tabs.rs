@@ -14,14 +14,12 @@
 //! view of the app, as the cap on loaded apps does: its work is in the
 //! engine and goes on there.
 //!
-//! What is kept is one [`OpenTabs`] record behind a [`TabStore`]. The
-//! shell never says where it is, so the record can move, or there can be
-//! one per set of tabs, by handing the shell another store.
+//! What is kept, and where, is in [`crate::kept_tabs`]: the tabs in
+//! order and the one on screen, which is on screen again at the next run.
 
 use std::sync::Arc;
 
-use isonomic_app::{Attention, SettingsStore};
-use serde_json::{json, Value};
+use isonomic_app::Attention;
 use ui::base::h_flex;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::menu::{DropdownMenu as _, PopupMenuItem};
@@ -33,6 +31,7 @@ use ui::{
 };
 
 use crate::apps::{AppHost, AppTab, Entry, Place, Placeholder};
+pub use crate::kept_tabs::{OpenTabs, SettingsTabs, TabStore, TABS_KEY};
 use crate::{Listed, Shell};
 
 /// An open tab.
@@ -45,59 +44,6 @@ pub(crate) struct OpenTab {
     pub(crate) view: AnyView,
     /// Set for an app's tab: this tab's own view of the app.
     pub(crate) app: Option<Entity<AppTab>>,
-}
-
-/// The open tabs, left to right: what is kept between runs.
-/// A tab is a record of its own, so that more can be kept of it later.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct OpenTabs {
-    /// The id of the app each tab is of. An app with several is there
-    /// several times.
-    pub apps: Vec<String>,
-}
-
-/// The record's form. A record of another form is left unread.
-const VERSION: u64 = 1;
-
-impl OpenTabs {
-    pub fn to_value(&self) -> Value {
-        let tabs: Vec<Value> = self.apps.iter().map(|app| json!({ "app": app })).collect();
-        json!({ "version": VERSION, "tabs": tabs })
-    }
-
-    /// The record in `value`; `None` when it isn't one this build reads.
-    pub fn from_value(value: &Value) -> Option<Self> {
-        if value.get("version")?.as_u64()? != VERSION {
-            return None;
-        }
-        let tabs = value.get("tabs")?.as_array()?;
-        let app = |tab: &Value| Some(tab.get("app")?.as_str()?.to_owned());
-        Some(Self {
-            apps: tabs.iter().filter_map(app).collect(),
-        })
-    }
-}
-
-/// Keeps one window's open tabs between runs.
-pub trait TabStore: 'static {
-    fn load(&self) -> Option<OpenTabs>;
-    fn save(&self, open: &OpenTabs);
-}
-
-/// The open tabs in the window's own settings, under a key of their own.
-pub struct SettingsTabs(pub Arc<dyn SettingsStore>);
-
-/// The key the open tabs are kept under.
-pub const TABS_KEY: &str = "tabs";
-
-impl TabStore for SettingsTabs {
-    fn load(&self) -> Option<OpenTabs> {
-        OpenTabs::from_value(&self.0.get(crate::settings::APP, TABS_KEY)?)
-    }
-
-    fn save(&self, open: &OpenTabs) {
-        self.0.set(crate::settings::APP, TABS_KEY, open.to_value());
-    }
 }
 
 /// What the window shows while no tab is open, as tab ids name it. It is
@@ -184,19 +130,30 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        for app in store.load().unwrap_or_default().apps {
+        let kept = store.load().unwrap_or_default();
+        // Where the tab that was on screen is now, if it is open again.
+        let mut shown = None;
+        for (at, app) in kept.apps.iter().enumerate() {
             let found = self.openable(app.as_str());
             let Some(of) = found else {
                 continue;
             };
-            if self.listed[of].app.is_some() || self.last_shown(of).is_none() {
-                self.add_tab(of, cx);
+            let tab = match self.listed[of].app.is_some() || self.last_shown(of).is_none() {
+                true => Some(self.add_tab(of, cx)),
+                // A placeholder's one tab stands for all of its kept tabs.
+                false => self.last_shown(of),
+            };
+            if kept.shown == Some(at) {
+                shown = tab;
             }
         }
-        self.tab_store = Some(store);
-        if let Some(first) = (0..self.open.len()).find(|&at| self.is_tab(at)) {
-            self.bring(first, window, cx);
+        let first = (0..self.open.len()).find(|&at| self.is_tab(at));
+        if let Some(at) = shown.or(first) {
+            self.bring(at, window, cx);
         }
+        // Kept from here on: starting alone changes nothing kept, so tabs
+        // of an app this build lacks stay until the person changes a tab.
+        self.tab_store = Some(store);
         cx.notify();
     }
 
@@ -287,18 +244,20 @@ impl Shell {
         self.open.len() - 1
     }
 
-    fn save_tabs(&self) {
+    pub(crate) fn save_tabs(&self) {
         let Some(store) = &self.tab_store else {
             return;
         };
         // The Preview and Data tabs show what they were handed in this run.
         let kept = |id: &str| ![crate::preview::PREVIEW_TAB, crate::data::DATA_TAB].contains(&id);
+        let tabs = self.tabs().filter(|(_, tab)| kept(&self.listed[tab.of].id));
+        let tabs: Vec<(usize, &OpenTab)> = tabs.collect();
         store.save(&OpenTabs {
-            apps: self
-                .tabs()
+            apps: tabs
+                .iter()
                 .map(|(_, tab)| self.listed[tab.of].id.to_string())
-                .filter(|id| kept(id))
                 .collect(),
+            shown: tabs.iter().position(|(at, _)| *at == self.selected),
         });
     }
 
@@ -316,7 +275,6 @@ impl Shell {
         if self.open.is_empty() {
             self.open.push(no_tab(&self.listed));
         }
-        self.save_tabs();
         // Before the next tab is shown: an app on its way out must not
         // count towards the cap on loaded apps, or another would go too.
         self.recent.retain(|id| *id != closed.id);
@@ -337,6 +295,8 @@ impl Shell {
                 self.focus_shown(window, cx);
             }
         }
+        // Once the tab on screen is settled, so it is kept too.
+        self.save_tabs();
         cx.notify();
         true
     }
@@ -473,33 +433,5 @@ impl Shell {
             .gap_1()
             .child(div().min_w_0().child(bar))
             .child(self.plus(cx))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_record_reads_back_as_it_was_kept() {
-        let open = OpenTabs {
-            apps: vec!["com.isonomic.docs".into(), "com.isonomic.chat".into()],
-        };
-        assert_eq!(OpenTabs::from_value(&open.to_value()), Some(open));
-    }
-
-    #[test]
-    fn what_a_tab_gains_later_is_passed_over_and_another_form_is_left() {
-        let later = json!({
-            "version": 1,
-            "tabs": [{ "app": "a", "place": "isonomic://a/1" }, { "app": 7 }, "b"],
-        });
-        let read = OpenTabs::from_value(&later).unwrap();
-        assert_eq!(read.apps, ["a"]);
-        assert_eq!(
-            OpenTabs::from_value(&json!({ "version": 2, "tabs": [] })),
-            None
-        );
-        assert_eq!(OpenTabs::from_value(&json!("tabs")), None);
     }
 }

@@ -67,6 +67,7 @@ pub mod finder;
 pub mod first_run;
 pub mod folders;
 pub mod install;
+pub mod kept_tabs;
 pub mod lifecycle;
 pub mod light;
 pub mod lists;
@@ -493,6 +494,8 @@ impl Shell {
             self.recent.retain(|recent| *recent != id);
             self.recent.push(id);
         }
+        // Which tab is on screen is kept too.
+        self.save_tabs();
         if let Some(app) = app {
             app.update(cx, |app, cx| app.activate(window, cx));
             self.enforce_cap(cx);
