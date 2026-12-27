@@ -108,7 +108,7 @@ screens:
     engine: true
     rows: own
     tabs: {installed: kit, available: kit, providers: kit}
-    sections: [installed, available, providers, defaults, privacy-performance]
+    sections: [on-this-computer, installed, available, providers, defaults]
     controls:
       - {id: installed, kind: list, status: built, states: [ready, idle, downloading, loading, error, empty]}
       - {id: installed.loading, kind: value, status: built}
@@ -116,10 +116,10 @@ screens:
       - {id: installed.error.retry, kind: pressable, status: built}
       - {id: installed.empty, kind: value, status: built}
       - {id: "installed.{model}", kind: value, status: built}
-      - {id: "installed.{model}.remove", kind: pressable, status: built}
+      - {id: "installed.{model}.remove", kind: pressable, note: "in the row's menu, drawn while it is open"}
       - {id: remove-dialog, kind: dialog}
-      - {id: "installed.{model}.default-for", kind: pressable, status: built, states: [not-available]}
-      - {id: "installed.{model}.default-for-why", kind: tooltip, status: built}
+      - {id: "installed.{model}.more", kind: pressable, status: built, states: [opens-menu]}
+      - {id: "installed.{model}.default-for", kind: pressable, states: [not-available], note: "in the row's menu, drawn while it is open"}
       - {id: installed.pick-one, kind: pressable, status: built, states: [opens-available]}
       - {id: available, kind: list, status: built, states: [loading, error, empty]}
       - {id: available.loading, kind: value, status: built}
