@@ -42,7 +42,7 @@ impl Launchctl for Recorded {
 }
 
 fn engine_in(app: &Path) -> PathBuf {
-    app.join("Isonomic.app/Contents/MacOS/isonomic-capsule")
+    app.join("Isonomic.app/Contents/Helpers/Isonomic Engine.app/Contents/MacOS/isonomic-capsule")
 }
 
 fn agent(dir: &Path, engine: PathBuf, launchctl: &Arc<Recorded>) -> LoginAgent {

@@ -26,7 +26,7 @@ pub mod starts;
 pub mod test_version;
 
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -42,6 +42,19 @@ use starts::Starts;
 pub const ENV_ENGINE_BIN: &str = "ISONOMIC_ENGINE_BIN";
 /// File name of the engine binary beside the window binary.
 pub const ENGINE_BIN_NAME: &str = "isonomic-capsule";
+/// The engine's own helper app, in the app's `Contents/Helpers`.
+pub const ENGINE_APP: &str = "Isonomic Engine.app";
+
+/// The engine for the window at `exe`: in the app's engine helper when the
+/// window is in an app, otherwise beside it, where both were built.
+fn engine_for(exe: &Path) -> Option<PathBuf> {
+    let dir = exe.parent()?;
+    if !dir.ends_with("Contents/MacOS") {
+        return Some(dir.join(ENGINE_BIN_NAME));
+    }
+    let helper = dir.parent()?.join("Helpers").join(ENGINE_APP);
+    Some(helper.join("Contents/MacOS").join(ENGINE_BIN_NAME))
+}
 /// Do not try to start the engine more often than this.
 pub const RELAUNCH_AFTER: Duration = Duration::from_secs(10);
 
@@ -302,8 +315,7 @@ impl LinkConfig {
     ) -> Result<Self, LinkError> {
         let root = locate::capsule_root(capsule_override.as_deref(), home.as_deref())
             .ok_or(LinkError::NoCapsuleDir)?;
-        let beside_window =
-            window_binary.and_then(|exe| exe.parent().map(|dir| dir.join(ENGINE_BIN_NAME)));
+        let beside_window = window_binary.and_then(|exe| engine_for(&exe));
         Ok(Self {
             socket: locate::window_socket(&root, user_id),
             root,
