@@ -60,6 +60,7 @@ pub const CONTROLS: &[&str] = &[
     "CheckBox",
     "RadioButton",
     "ComboBox",
+    "EditableComboBox",
     "TextInput",
     "MultilineTextInput",
     "PasswordInput",

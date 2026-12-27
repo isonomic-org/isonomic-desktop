@@ -246,7 +246,7 @@ stories:
   - type: 12a3
   - wait: {until: idle}
   - expect: {text: {target: settings.account.email-dialog.code, contains: ['1', '2', '3']}}
-  - expect: {text: {target: settings.account.email-dialog.code, lacks: a}}
+  - expect: {text: {target: settings.account.email-dialog.code, contains: ['3 of 6 digits']}}
 - id: account.email-dialog.code-sent
   title: 'Account: dialog part settings.account.email-dialog.code-sent is drawn in its step'
   covers: {'settings.account.email-dialog.{part}': [code-sent]}
