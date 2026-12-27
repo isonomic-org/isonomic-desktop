@@ -13,7 +13,7 @@
 #         kit     drawn by Isonomic UI's settings window, which gives it no
 #                 id of ours yet
 # A screen with `rows: own` draws its own rows in place of the shared
-# not-built sections. Its `later` rows are drawn too, each under its id.
+# not-built sections. Its `later` rows are listed too, each under its id.
 # An item with no status is pending. A row marked later is left out of
 # the window and drawn, dimmed with its "Later" word, only by tests; a
 # row marked not-available is part of version 1 but waits on the

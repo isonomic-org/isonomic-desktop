@@ -66,6 +66,22 @@ fn open_with(
     store: Arc<MemorySettings>,
     engine: Option<Arc<dyn SettingsEngine>>,
 ) -> Harness {
+    open_drawing(cx, store, engine, true)
+}
+
+/// The window as people get it, without what this version leaves out.
+fn open_shipped(cx: &mut TestAppContext) -> Harness {
+    open_drawing(cx, Arc::new(MemorySettings::default()), None, false)
+}
+
+/// The window; `left_out` draws what this version leaves out too, as most
+/// of these tests check those rows.
+fn open_drawing(
+    cx: &mut TestAppContext,
+    store: Arc<MemorySettings>,
+    engine: Option<Arc<dyn SettingsEngine>>,
+    left_out: bool,
+) -> Harness {
     let (window, view) = cx.update(|cx| {
         ui::init(cx);
         let options = WindowOptions {
@@ -76,7 +92,13 @@ fn open_with(
             ..Default::default()
         };
         ui::open_window(options, cx, |_, cx| {
-            cx.new(|cx| Settings::new(store, engine, cx).showing_left_out())
+            cx.new(|cx| {
+                let view = Settings::new(store, engine, cx);
+                match left_out {
+                    true => view.showing_left_out(),
+                    false => view,
+                }
+            })
         })
         .expect("open test window")
     });
@@ -416,19 +438,17 @@ fn the_kit_row_says_the_engine_is_not_running_and_asks_once_it_is(cx: &mut TestA
 }
 
 #[ui::test]
-fn rows_that_wait_are_left_out_of_the_window(cx: &mut TestAppContext) {
-    let (window, view) = cx.update(|cx| {
-        ui::init(cx);
-        ui::open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|cx| Settings::new(Arc::new(MemorySettings::default()), None, cx))
-        })
-        .expect("open test window")
-    });
-    cx.run_until_parked();
-    let h = Harness { window, view };
+fn rows_for_a_later_version_are_left_out_of_the_window(cx: &mut TestAppContext) {
+    let h = open_shipped(cx);
     assert!(shows(cx, &h, &ids::control("general", "files-folder")));
-    for waits in ["apps-kept-loaded", "time-format", "first-day-of-week"] {
-        let why = format!("{}.why", ids::control("general", waits));
-        assert!(!shows(cx, &h, &why), "{waits}");
+    // A row that waits on the engine stays, with its reason.
+    assert!(shows(
+        cx,
+        &h,
+        &format!("{}.why", ids::control("general", "open-on"))
+    ));
+    for later in ["apps-kept-loaded", "time-format", "first-day-of-week"] {
+        let why = format!("{}.why", ids::control("general", later));
+        assert!(!shows(cx, &h, &why), "{later}");
     }
 }
