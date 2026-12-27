@@ -422,7 +422,7 @@ fn hardware(inputs: &PageInputs) -> SettingItem {
         .keywords(["Hardware", "Memory", "Models"])
 }
 
-fn capitalised(word: &str) -> String {
+pub(super) fn capitalised(word: &str) -> String {
     let mut chars = word.chars();
     match chars.next() {
         Some(first) => first.to_uppercase().chain(chars).collect(),
