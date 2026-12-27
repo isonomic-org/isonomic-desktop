@@ -221,7 +221,7 @@ fn told(cx: &TestAppContext) -> Vec<(String, String)> {
 }
 
 fn own(says: &str) -> (String, String) {
-    ("Isonomic".into(), says.into())
+    (shell::APP_NAME.into(), says.into())
 }
 
 #[ui::test]
