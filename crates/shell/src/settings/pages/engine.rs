@@ -3,8 +3,8 @@
 
 //! Engine: its services as the engine reports them, live; Retry on a
 //! degraded one and its last lines; starting at login and staying when the
-//! window closes (the same settings as General's); the versions; a file of
-//! diagnostics; and restarting the engine.
+//! window closes (the same settings as General's); a file of diagnostics;
+//! and restarting the engine. The versions are on About.
 //!
 //! The services come from the client's watch on `system.subscribe`, so the
 //! page follows them without asking. Everything goes through the SDK's
@@ -37,7 +37,6 @@ pub const PAGE: &str = "engine";
 pub const VERSIONS: &str = "versions";
 pub const DIAGNOSTICS: &str = "diagnostics";
 pub const RESTART: &str = "restart";
-pub const FIRST: &str = VERSIONS;
 
 /// The id the services are drawn under: `settings.engine.services`.
 pub fn services_id() -> SharedString {
@@ -110,12 +109,7 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
             ),
             general::keep_running(&inputs.model),
         ],
-        "Performance" => vec![states::later(
-            ids::control(PAGE, "resource-profile"),
-            "Resource profile",
-            "Comes in a later version.",
-        )],
-        "Diagnostics" => vec![versions(PAGE, inputs), diagnostics(inputs), restart(inputs)],
+        "Diagnostics" => vec![diagnostics(inputs), restart(inputs)],
         _ => return None,
     };
     Some(items)
@@ -228,17 +222,24 @@ fn service_row(first: bool, status: &ServiceStatus, inputs: &PageInputs) -> Sett
             parts,
         )
     });
+    // The engine reports no start time yet, so there is no "Since".
     let description = match failed {
-        Some(why) => SharedString::from(why),
-        None if status.restart_count > 0 => SharedString::from(format!(
-            "Runs as {}. Restarted {} times.",
-            status.name, status.restart_count
-        )),
-        None => SharedString::from(format!("Runs as {}.", status.name)),
+        Some(why) => Some(SharedString::from(why)),
+        None if status.restart_count > 0 => Some(SharedString::from(format!(
+            "Restarted {} times.",
+            status.restart_count
+        ))),
+        None => None,
     };
-    SettingItem::new(name.clone(), field)
-        .description(description)
-        .keywords([name, status.name.clone(), "Services".into()])
+    let item = SettingItem::new(name.clone(), field).keywords([
+        name,
+        status.name.clone(),
+        "Services".into(),
+    ]);
+    match description {
+        Some(said) => item.description(said),
+        None => item,
+    }
 }
 
 /// The window's and the engine's versions, with a way to copy them.
@@ -285,7 +286,7 @@ fn diagnostics(inputs: &PageInputs) -> SettingItem {
             .test_support()
             .child(
                 Button::new(ids::part(&ids::control(PAGE, DIAGNOSTICS), "button"))
-                    .label("Collect diagnostics")
+                    .label("Collect\u{2026}")
                     .loading(busy)
                     .disabled(busy || !usable)
                     .on_click(move |_, _, cx| {
@@ -310,7 +311,8 @@ fn restart(inputs: &PageInputs) -> SettingItem {
         let view = view.clone();
         div().id(ids::control(PAGE, RESTART)).test_support().child(
             Button::new(ids::part(&ids::control(PAGE, RESTART), "button"))
-                .label("Restart the engine")
+                .label("Restart\u{2026}")
+                .danger()
                 .loading(busy)
                 .disabled(busy || !usable)
                 .on_click(move |_, window, cx| {

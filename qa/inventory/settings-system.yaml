@@ -81,7 +81,7 @@ screens:
     id: settings.engine
     status: built
     rows: own
-    sections: [services, startup, performance, diagnostics]
+    sections: [services, startup, diagnostics]
     controls:
       - {id: services, kind: list, status: built, note: "the services, or why there are none"}
       - {id: services.offline, kind: banner, status: built, note: "this page is where the engine is started, so it has no Open Engine"}
@@ -95,8 +95,6 @@ screens:
       - {id: log-dialog.done, kind: pressable}
       - {id: start-at-login, kind: switch, status: built, states: [not-installed]}
       - {id: keep-running, kind: switch, status: kit, note: "the same value as General's"}
-      - {id: versions, kind: value, status: built}
-      - {id: versions.copy, kind: pressable, status: built}
       - {id: diagnostics, kind: pressable, status: built}
       - {id: diagnostics.button, kind: pressable, status: built}
       - {id: restart, kind: pressable, status: built}
@@ -104,7 +102,6 @@ screens:
       - {id: restart-dialog, kind: dialog}
       - {id: restart-dialog.cancel, kind: pressable}
       - {id: restart-dialog.confirm, kind: pressable}
-    later: [resource-profile]
 
   advanced:
     id: settings.advanced

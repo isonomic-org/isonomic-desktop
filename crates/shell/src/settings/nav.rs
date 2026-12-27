@@ -295,7 +295,7 @@ pub const SECTIONS: &[Section] = &[
                 "engine",
                 "Engine",
                 "cpu",
-                &["Services", "Startup", "Performance", "Diagnostics"],
+                &["Services", "Startup", "Diagnostics"],
                 false,
             ),
             page(
