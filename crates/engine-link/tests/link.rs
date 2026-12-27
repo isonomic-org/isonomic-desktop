@@ -400,9 +400,20 @@ fn the_socket_and_the_engine_binary_come_from_plain_inputs() {
     assert_eq!(
         config.engine,
         Some(absolute(
-            "/Applications/Isonomic.app/Contents/MacOS/isonomic-capsule"
+            "/Applications/Isonomic.app/Contents/Helpers/Isonomic Engine.app/Contents/MacOS/isonomic-capsule"
         ))
     );
+    // Where both were built, the engine is beside the window.
+    let built = LinkConfig::resolve(
+        Some(absolute("/c").into()),
+        None,
+        None,
+        Some(absolute("/w/target/release/isonomic-desktop")),
+        501,
+    )
+    .unwrap();
+    let beside = absolute("/w/target/release/isonomic-capsule");
+    assert_eq!(built.engine, Some(beside));
 
     let overridden = LinkConfig::resolve(
         Some(absolute("/c").into()),
