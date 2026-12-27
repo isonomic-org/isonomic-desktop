@@ -80,7 +80,9 @@ stories:
   steps:
   - open: settings/app/com.isonomic.chat
   - expect: {present: settings.app.com-isonomic-chat.folders}
-  - expect: {text: {target: settings.app.com-isonomic-chat, contains: [Design, Old disk]}}
+  - expect: {present: settings.app.com-isonomic-chat.folders.design.unlink}
+  - expect: {present: settings.app.com-isonomic-chat.folders.old-disk.unlink}
+  - expect: {text: {target: settings.app.com-isonomic-chat, contains: [/home/me/Design, Old disk]}}
   backend:
   - engine_calls: reads
   - store_writes: 0
