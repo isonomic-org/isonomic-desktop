@@ -122,12 +122,22 @@ impl Settings {
     /// A code whose check seemed to fail signed this computer in after
     /// all: the dialog that still shows the failure says so.
     fn settle_email(&mut self) {
-        let Some(computers) = self.account.signed_in().map(|a| a.computers) else {
+        let Some(account) = self.account.signed_in() else {
             return;
         };
+        // Adding an email: done only once the account has one.
+        let computers = account.computers;
+        let Some(flow) = &self.account.email else {
+            return;
+        };
+        let has_email = account.has_email(&flow.email);
         if let Some(flow) = &mut self.account.email {
-            if flow.code_error.take().is_some() {
-                flow.done = Some(EmailSignedIn::among(computers));
+            let done = match flow.adding {
+                true => has_email.then_some(EmailSignedIn::Added),
+                false => Some(EmailSignedIn::among(computers)),
+            };
+            if done.is_some() && flow.code_error.take().is_some() {
+                flow.done = done;
             }
         }
     }

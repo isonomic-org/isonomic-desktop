@@ -73,7 +73,7 @@ impl Settings {
         flow.busy = true;
         flow.error = None;
         cx.notify();
-        let sent = self.account_port.email_begin(email);
+        let sent = self.code_sent_by(email);
         let ask = self.account.flow_ask;
         cx.spawn(async move |view, cx| {
             let sent = sent.await;
@@ -111,7 +111,7 @@ impl Settings {
     }
 
     /// Redraw each second while Resend counts down.
-    fn tick_resend(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn tick_resend(&mut self, cx: &mut Context<Self>) {
         self.email_tick = Some(cx.spawn(async move |view, cx| loop {
             cx.background_executor().timer(TICK).await;
             let waiting = view.update(cx, |view, cx| {
@@ -139,8 +139,12 @@ impl Settings {
         flow.checking = true;
         flow.code_error = None;
         cx.notify();
-        let port = Arc::clone(&self.account_port);
-        let checked = in_time(port.email_verify(flow.email.clone(), code.to_string()), cx);
+        let (port, adding, email) = (
+            Arc::clone(&self.account_port),
+            flow.adding,
+            flow.email.clone(),
+        );
+        let checked = in_time(self.code_checked_by(code.to_string()), cx);
         let ask = self.account.flow_ask;
         cx.spawn(async move |view, cx| {
             let checked = match checked.await {
@@ -151,7 +155,8 @@ impl Settings {
                         return;
                     };
                     match read.await {
-                        Ok(Some(account)) => Ok(EmailSignedIn::among(account.computers)),
+                        Ok(Some(account)) if !adding => Ok(EmailSignedIn::among(account.computers)),
+                        Ok(Some(account)) if account.has_email(&email) => Ok(EmailSignedIn::Added),
                         _ => Err(why),
                     }
                 }
@@ -350,7 +355,7 @@ impl Settings {
         let Some(account) = self.account.signed_in().filter(|_| self.left_out) else {
             return false;
         };
-        account.kind == AccountKind::Device
+        matches!(account.kind, AccountKind::Device | AccountKind::BuiltIn)
             && account.computers.is_none_or(|n| n <= 1)
             && !self.recovery_kit_saved()
     }

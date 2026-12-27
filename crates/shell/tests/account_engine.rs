@@ -143,14 +143,18 @@ fn an_engine_that_lists_no_computers_still_shows_the_account() {
     rig.engine.fail_next("account.devices", locked);
     let listed = rig.wait(rig.accounts.devices());
     assert!(listed.is_err_and(|why| why.contains("The key store is locked.")));
-    // What the pinned engine can't do is not offered.
-    assert_eq!(rig.accounts.serves(), Serves::default());
+    // What the pinned engine can't do is not offered: only adding an email.
+    let only_adding = Serves {
+        add_email: true,
+        ..Serves::default()
+    };
+    assert_eq!(rig.accounts.serves(), only_adding);
     rig.engine.fail_next("account.export", unknown);
     assert_eq!(rig.wait(rig.accounts.export()), Err(NOT_YET.to_owned()));
 }
 
 #[test]
-fn an_email_makes_an_account_from_this_computer() {
+fn an_email_makes_a_built_in_wallet_on_this_computer() {
     let rig = Rig::new();
     let accounts = &rig.accounts;
     // Nothing was sent: no code can be right.
@@ -166,7 +170,8 @@ fn an_email_makes_an_account_from_this_computer() {
     let done = rig.wait(accounts.email_verify(PERSON.into(), RIGHT.into()));
     assert_eq!(done, Ok(EmailSignedIn::NewAccount));
     let account = rig.wait(accounts.get()).unwrap().expect("signed in");
-    assert_eq!(account.kind, AccountKind::Device);
+    // The engine makes built-in wallets: the email is its way back.
+    assert_eq!(account.kind, AccountKind::BuiltIn);
     assert_eq!(account.email.as_deref(), Some(PERSON));
     assert_eq!(account.chain, ChainStatus::NotOnChainYet);
     assert_eq!(account.computers, Some(1));
@@ -180,6 +185,19 @@ fn an_email_makes_an_account_from_this_computer() {
             .count(),
         1
     );
+}
+
+#[test]
+fn an_engine_without_built_in_wallets_makes_an_email_account() {
+    let unknown = WireError::new(ErrorCode::UnknownMethod, "no such method");
+    let rig = Rig::new();
+    rig.engine.fail_next("account.wallet_create", unknown);
+    assert_eq!(rig.wait(rig.accounts.get()), Ok(None));
+    rig.wait(rig.accounts.email_begin(PERSON.into())).unwrap();
+    let done = rig.wait(rig.accounts.email_verify(PERSON.into(), RIGHT.into()));
+    assert_eq!(done, Ok(EmailSignedIn::NewAccount));
+    let account = rig.wait(rig.accounts.get()).unwrap().expect("signed in");
+    assert_eq!(account.kind, AccountKind::Device);
 }
 
 #[test]
@@ -224,6 +242,38 @@ fn a_wallet_signs_in_on_the_page() {
     assert_eq!(stands, WalletStatus::Done(account.address));
     assert_eq!(account.kind, AccountKind::Wallet);
     assert!(account.wallet.is_some() && account.email.is_none());
+}
+
+#[test]
+fn a_wallet_account_adds_an_email() {
+    let rig = Rig::new();
+    assert!(rig.accounts.serves().add_email);
+    let page = rig.wait(rig.accounts.wallet_begin()).unwrap();
+    rig.wait(rig.accounts.wallet_status(page.id)).unwrap();
+    rig.wait(rig.accounts.email_add_begin(PERSON.into()))
+        .unwrap();
+    let wrong = rig.wait(
+        rig.accounts
+            .email_add_finish(PERSON.into(), "000000".into()),
+    );
+    assert!(wrong.is_err_and(|why| !why.is_empty()));
+    let other = rig.wait(
+        rig.accounts
+            .email_add_finish("other@example.com".into(), RIGHT.into()),
+    );
+    assert!(other.is_err(), "a code is for the address it was sent to");
+    rig.wait(rig.accounts.email_add_finish(PERSON.into(), RIGHT.into()))
+        .unwrap();
+    let account = rig.wait(rig.accounts.get()).unwrap().unwrap();
+    assert_eq!(
+        account.kind,
+        AccountKind::Wallet,
+        "still the wallet's account"
+    );
+    assert_eq!(account.email.as_deref(), Some(PERSON));
+    // An account that has an email is refused another, in the engine's words.
+    let again = rig.wait(rig.accounts.email_add_begin("second@example.com".into()));
+    assert!(again.is_err_and(|why| !why.is_empty()));
 }
 
 #[test]

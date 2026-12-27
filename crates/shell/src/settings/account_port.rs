@@ -74,7 +74,7 @@ pub fn leaving(account: Option<&AccountInfo>) -> &'static str {
     let kind = account.map(|account| account.kind);
     match (account.and_then(|account| account.computers), kind) {
         (Some(2..), _) => "This computer leaves your account. Your other computers stay signed in.",
-        (_, Some(AccountKind::Device)) => {
+        (_, Some(AccountKind::Device | AccountKind::BuiltIn)) => {
             "This computer leaves your account. Sign in with your email again to come back to it."
         }
         (_, Some(AccountKind::Wallet)) => {
@@ -101,6 +101,9 @@ pub enum AccountKind {
     Device,
     /// At a wallet's own address.
     Wallet,
+    /// Isonomic's built-in wallet, made by email: this computer's own key
+    /// signs for it, and the email brings it back.
+    BuiltIn,
 }
 
 /// The account this computer is signed in to.
@@ -114,6 +117,15 @@ pub struct AccountInfo {
     pub wallet: Option<String>,
     /// How many computers the account has, where the engine says.
     pub computers: Option<usize>,
+}
+
+impl AccountInfo {
+    /// Whether `email` finds this account, whatever its letters' case.
+    pub fn has_email(&self, email: &str) -> bool {
+        self.email
+            .as_deref()
+            .is_some_and(|own| own.eq_ignore_ascii_case(email))
+    }
 }
 
 /// A computer in the account.
@@ -138,9 +150,26 @@ pub enum EmailSignedIn {
     Joined,
     /// One of the two, and it is not known which.
     SignedIn,
+    /// The email was added to the account this computer is in.
+    Added,
 }
 
 impl EmailSignedIn {
+    /// What the email step says once done, the account now of `kind`.
+    pub fn said(self, kind: Option<AccountKind>) -> &'static str {
+        match (self, kind) {
+            (Self::NewAccount, Some(AccountKind::BuiltIn)) => {
+                "Your Isonomic wallet is ready. Your email brings it back on a new computer."
+            }
+            (Self::NewAccount, _) => {
+                "You\u{2019}re signed in. Your account is not on the chain yet."
+            }
+            (Self::SignedIn, _) => "You\u{2019}re signed in.",
+            (Self::Joined, _) => "You\u{2019}re signed in. This computer is in your account.",
+            (Self::Added, _) => "Your email is added. It also signs in to this account now.",
+        }
+    }
+
     /// What it did, going by how many computers the account has now.
     pub fn among(computers: Option<usize>) -> Self {
         match computers {
@@ -225,6 +254,8 @@ fn own_page(rest: &str) -> bool {
 /// presses it, or answers a question, to be told so.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Serves {
+    /// An account without an email, as a wallet's, can add one.
+    pub add_email: bool,
     pub remove_email: bool,
     pub unlink_wallet: bool,
     pub export: bool,
@@ -235,6 +266,7 @@ pub struct Serves {
 
 impl Serves {
     pub const ALL: Self = Self {
+        add_email: true,
         remove_email: true,
         unlink_wallet: true,
         export: true,
@@ -345,6 +377,18 @@ pub trait AccountPort: Send + Sync {
 
     /// Check the code sent to `email`.
     fn email_verify(&self, email: String, code: String) -> Answer<EmailSignedIn> {
+        let _ = (email, code);
+        not_yet()
+    }
+
+    /// Send a code to `email`, to add it to an account that has none.
+    fn email_add_begin(&self, email: String) -> Answer<()> {
+        let _ = email;
+        not_yet()
+    }
+
+    /// Check the code sent to `email` and add it to the account.
+    fn email_add_finish(&self, email: String, code: String) -> Answer<()> {
         let _ = (email, code);
         not_yet()
     }

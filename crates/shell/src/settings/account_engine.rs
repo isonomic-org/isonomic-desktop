@@ -16,7 +16,9 @@ use std::sync::{Arc, Mutex};
 use futures::stream::BoxStream;
 use futures::StreamExt as _;
 use isonomic_client::{AccountCalls, Client, ClientError};
-use isonomic_proto::account::{self as wire, Anchor, EmailOutcome, OneTimeCode, SignInMethod};
+use isonomic_proto::account::{
+    self as wire, Anchor, EmailOutcome, OneTimeCode, SignInMethod, WalletCreate,
+};
 use isonomic_proto::{ErrorCode, WireError};
 
 use super::account_port::{
@@ -48,10 +50,12 @@ struct Sent {
 
 #[derive(Default)]
 struct Offers {
-    /// Whether the engine answered at all, so the two below are known.
+    /// Whether the engine answered at all, so the three below are known.
     known: AtomicBool,
     accounts: AtomicBool,
     pages: AtomicBool,
+    /// It makes built-in wallets.
+    wallets: AtomicBool,
 }
 
 /// Whether an answer shows that the engine knows the call; `None` when it
@@ -85,15 +89,41 @@ impl EngineAccounts {
 
     /// Which ways to sign in this engine serves. It may keep the account
     /// and serve neither, so each is asked something that sends nothing
-    /// and changes nothing: about a sign-in that was never begun.
+    /// and changes nothing: about a sign-in that was never begun, or for a
+    /// wallet with no way back.
     async fn learn(&self, calls: &AccountCalls) {
         let code = OneTimeCode::new("000000".to_owned());
         if let Some(emails) = knows(&calls.email_verify(NEVER_BEGUN, code).await) {
             self.offers.accounts.store(emails, Ordering::Relaxed);
         }
+        // Asked for nothing, it is refused without making anything.
+        if let Some(wallets) = knows(&calls.wallet_create(WalletCreate::default()).await) {
+            self.offers.wallets.store(wallets, Ordering::Relaxed);
+        }
         if let Some(pages) = knows(&calls.sign_in_cancel(NEVER_BEGUN).await) {
             self.offers.pages.store(pages, Ordering::Relaxed);
         }
+    }
+
+    /// The challenge of the code last sent to `email`.
+    fn challenge_for(&self, email: &str) -> Option<String> {
+        let sent = self.sent.lock().unwrap();
+        sent.as_ref()
+            .filter(|sent| sent.email == email)
+            .map(|sent| sent.challenge.clone())
+    }
+
+    /// Keep the code just sent to `email`, and in a test build the code too.
+    async fn keep_sent(&self, email: String, challenge: String) {
+        #[cfg(feature = "test-sign-in")]
+        let shown = super::test_code::sent_to(&email).await;
+        #[cfg(not(feature = "test-sign-in"))]
+        let shown = None;
+        *self.sent.lock().unwrap() = Some(Sent {
+            email,
+            challenge,
+            shown,
+        });
     }
 
     /// `call` once the engine is reachable, its error in words.
@@ -132,6 +162,7 @@ async fn read(calls: &AccountCalls) -> Result<Option<AccountInfo>, ClientError> 
         address: account.address,
         kind: match account.kind {
             wire::AccountKind::Wallet => AccountKind::Wallet,
+            wire::AccountKind::IsonomicWallet => AccountKind::BuiltIn,
             _ => AccountKind::Device,
         },
         created_at: account.created,
@@ -186,11 +217,14 @@ impl AccountPort for EngineAccounts {
         )
     }
 
-    /// What the engine at `CAPSULE_REF` serves: none of it. Most can't be
-    /// asked about without doing it, so turn each on here with the pin that
-    /// brings it.
+    /// What the engine at `CAPSULE_REF` serves: adding an email, and none
+    /// of the rest. Most can't be asked about without doing it, so turn each
+    /// on here with the pin that brings it.
     fn serves(&self) -> Serves {
-        Serves::default()
+        Serves {
+            add_email: true,
+            ..Serves::default()
+        }
     }
 
     fn only_this_device(&self) -> Answer<bool> {
@@ -323,15 +357,7 @@ impl AccountPort for EngineAccounts {
     fn email_begin(&self, email: String) -> Answer<()> {
         self.ask(move |this, calls| async move {
             let challenge = calls.email_begin(&email).await?.challenge;
-            #[cfg(feature = "test-sign-in")]
-            let shown = super::test_code::sent_to(&email).await;
-            #[cfg(not(feature = "test-sign-in"))]
-            let shown = None;
-            *this.sent.lock().unwrap() = Some(Sent {
-                email,
-                challenge,
-                shown,
-            });
+            this.keep_sent(email, challenge).await;
             Ok(())
         })
     }
@@ -343,13 +369,7 @@ impl AccountPort for EngineAccounts {
     }
 
     fn email_verify(&self, email: String, code: String) -> Answer<EmailSignedIn> {
-        let sent = {
-            let sent = self.sent.lock().unwrap();
-            sent.as_ref()
-                .filter(|sent| sent.email == email)
-                .map(|sent| sent.challenge.clone())
-        };
-        let Some(challenge) = sent else {
+        let Some(challenge) = self.challenge_for(&email) else {
             return Box::pin(async { Err(NO_CODE.to_owned()) });
         };
         self.ask(move |this, _| async move {
@@ -358,6 +378,17 @@ impl AccountPort for EngineAccounts {
                 .email_verify(&challenge, OneTimeCode::new(code))
                 .await?;
             let done = match checked.outcome {
+                // Where the engine makes them, a new account is a built-in
+                // wallet, the email its way back.
+                EmailOutcome::New if this.offers.wallets.load(Ordering::Relaxed) => {
+                    let email_challenge = Some(checked.challenge);
+                    let create = WalletCreate {
+                        email_challenge,
+                        ..WalletCreate::default()
+                    };
+                    calls.wallet_create(create).await?;
+                    EmailSignedIn::NewAccount
+                }
                 EmailOutcome::New => {
                     calls.email_create(&checked.challenge).await?;
                     EmailSignedIn::NewAccount
@@ -376,6 +407,27 @@ impl AccountPort for EngineAccounts {
 
     fn email_remove(&self) -> Answer<()> {
         self.ask(|_, calls| async move { calls.email_remove().await.map(drop) })
+    }
+
+    fn email_add_begin(&self, email: String) -> Answer<()> {
+        self.ask(move |this, calls| async move {
+            let challenge = calls.email_add_begin(&email).await?.challenge;
+            this.keep_sent(email, challenge).await;
+            Ok(())
+        })
+    }
+
+    fn email_add_finish(&self, email: String, code: String) -> Answer<()> {
+        let Some(challenge) = self.challenge_for(&email) else {
+            return Box::pin(async { Err(NO_CODE.to_owned()) });
+        };
+        self.ask(move |this, calls| async move {
+            calls
+                .email_add_finish(&challenge, OneTimeCode::new(code))
+                .await?;
+            *this.sent.lock().unwrap() = None;
+            Ok(())
+        })
     }
 
     fn wallet_begin(&self) -> Answer<WebPage> {

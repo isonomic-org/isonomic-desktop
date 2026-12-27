@@ -120,16 +120,27 @@ stories:
   backend:
   - call: {name: account.email_remove, times: 1}
 - id: account.email.add
-  title: 'Account, settings.account.email.add: press by pointer'
-  covers: {settings.account.email.add: [disabled]}
+  title: 'Account, settings.account.email.add: a wallet account opens the email step to add one, and Escape closes it'
+  covers: {settings.account.email.add: [rest, pressed]}
   given: {account: {signed_in: wallet}}
   steps:
   - open: settings/account
-  - expect: {disabled: settings.account.email.add}
-  - expect: {text: {target: settings.account, contains: 'No email finds this account. Adding one: Not available yet'}}
+  - expect: {enabled: settings.account.email.add}
+  - expect: {text: {target: settings.account, contains: 'No email finds this account yet. Adding one lets it sign in too.'}}
   - act: {click: settings.account.email.add}
   - wait: {until: idle}
-  - expect: {absent: settings.account.email-dialog}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - key: escape
+  - wait: {until: absent, target: settings.account.email-dialog}
+- id: account.wallet.built-in
+  title: 'Account, settings.account.wallet.built-in: a built-in wallet shows its kind and address, with nothing to unlink'
+  covers: {settings.account.wallet.built-in: [known]}
+  given: {account: {signed_in: built-in}}
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.wallet.built-in, absent: settings.account.wallet.unlink}
+  - expect: {text: {target: settings.account.kind, contains: 'Isonomic wallet'}}
+  - expect: {text: {target: settings.account, contains: 'own key signs for it'}}
 - id: account.wallet.unlink
   title: 'Account, settings.account.wallet.unlink: hover, press by pointer, focus, Enter and Space'
   covers: {settings.account.wallet.unlink: [rest, hover, pressed, focused]}
