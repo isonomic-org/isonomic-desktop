@@ -244,18 +244,15 @@ fn installed_row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> Se
                     cx,
                 );
             });
-        let row = h_flex()
-            .gap_2()
-            .items_center()
-            .child(states::badge("state", word, tone, cx))
-            .child(default_for)
-            .child(remove);
-        let row = states::findable(row_id_of, row);
-        if first {
-            states::findable(ids::section(PAGE, "Installed"), row).into_any_element()
-        } else {
-            row.into_any_element()
-        }
+        states::row_end(
+            Some(row_id_of),
+            first.then(|| ids::section(PAGE, "Installed")),
+            [
+                states::badge("state", word, tone, cx).into_any_element(),
+                default_for.into_any_element(),
+                remove.into_any_element(),
+            ],
+        )
     });
     let failed = inputs
         .models
