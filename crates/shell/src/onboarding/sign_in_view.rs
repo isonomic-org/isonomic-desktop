@@ -27,6 +27,7 @@ use ui::{
     IntoElement, ParentElement as _, SharedString, Styled as _, TestSupportExt as _,
 };
 
+use super::calls::NO_ANSWER;
 use super::flow_bodies::{card, held, icon, named, outlined};
 use super::flow_view::TUCKED;
 use super::stage::Drawn;
@@ -262,6 +263,7 @@ impl Onboarding {
             return (words::CODE_TITLE, self.code_lead(entry));
         }
         let lead = match (self.accounts.available(), self.restored) {
+            (false, _) if !self.accounts.known() => words::ENGINE_WAITS_LEAD,
             (true, false) => words::LEAD,
             (true, true) if self.accounts.offers_wallet() => words::RESTORED_LEAD,
             (true, true) => words::RESTORED_EMAIL_LEAD,
@@ -313,6 +315,8 @@ impl Onboarding {
         let away = page::WIDTH - shared::SIDEBAR + 8.;
         let (id, note) = if self.accounts.available() {
             ("onboarding-sign-in-note", Alert::new("note", words::NOTE))
+        } else if !self.accounts.known() {
+            ("onboarding-engine-waits", Alert::new("note", NO_ANSWER))
         } else {
             let note = Alert::new("note", words::STAY_FOR_NOW).title(NO_SIGN_IN);
             ("onboarding-no-sign-in", note)

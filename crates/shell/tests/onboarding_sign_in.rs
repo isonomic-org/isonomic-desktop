@@ -223,6 +223,22 @@ fn a_build_that_cannot_sign_in_offers_staying_local(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
+fn an_engine_that_has_not_answered_is_not_called_a_build_without_sign_in(cx: &mut TestAppContext) {
+    let accounts = Arc::new(Scripted::default().engine_silent());
+    let sample = Sample::default().with_accounts(accounts.clone());
+    let run = Run::at_sign_in(sample, accounts, cx);
+    assert!(run.shown(cx, "onboarding-engine-waits"));
+    assert!(!run.shown(cx, "onboarding-no-sign-in"));
+    assert!(!run.shown(cx, "onboarding-email-address"));
+    // Once it answers, signing in is offered.
+    run.accounts.engine_answers();
+    run.view.update(cx, |_, cx| cx.notify());
+    cx.run_until_parked();
+    assert!(run.shown(cx, "onboarding-email-address"));
+    assert!(!run.shown(cx, "onboarding-engine-waits"));
+}
+
+#[ui::test]
 fn a_person_with_an_account_gets_back_in_by_signing_in(cx: &mut TestAppContext) {
     let accounts = Arc::new(Scripted::default());
     let backend = Arc::new(Sample::default().with_accounts(accounts));
