@@ -38,7 +38,7 @@ stories:
   steps:
   - open: settings/notifications
   - expect: {present: settings.notifications.not-sent-yet}
-  - expect: {text: {target: settings.notifications.not-sent-yet, contains: 'Approvals, backups, account changes, the sound and the badge come later.'}}
+  - expect: {text: {target: settings.notifications.not-sent-yet, contains: 'Approvals, backups, a computer leaving, sign-in changes, the sound and the badge come later.'}}
   backend:
   - engine_calls: reads
   - store_writes: 0

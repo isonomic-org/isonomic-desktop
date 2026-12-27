@@ -30,7 +30,7 @@ impl Onboarding {
         cx: &mut Context<Self>,
     ) {
         let offered = with != SignInWith::Wallet || self.accounts.offers_wallet();
-        if !self.may_sign_in() || !offered || self.email.is_some() {
+        if !self.may_sign_in() || !offered || self.emailing() {
             return;
         }
         self.trouble = None;
@@ -112,7 +112,7 @@ impl Onboarding {
     fn start_way(&mut self, with: SignInWith, window: &mut Window, cx: &mut Context<Self>) {
         self.forget_only_here(cx);
         match with {
-            SignInWith::Email => self.start_email(window, cx),
+            SignInWith::Email => self.send_code(window, cx),
             SignInWith::Wallet => self.sign_in(with, cx),
         }
     }
@@ -121,11 +121,11 @@ impl Onboarding {
     pub(super) fn only_here_card(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let only = self.only_here.as_ref().filter(|only| only.asks())?;
         let busy = only.stands == Stands::TurningOff;
-        let off = outlined("onboarding-only-here-off", TURN_OFF, None)
+        let off = outlined("onboarding-only-here-off", TURN_OFF)
             .tab_stop(self.sign_in_live())
             .disabled(busy)
             .on_click(cx.listener(|view, _, window, cx| view.leave_only_here(window, cx)));
-        let keep = outlined("onboarding-only-here-keep", KEEP_ON, None)
+        let keep = outlined("onboarding-only-here-keep", KEEP_ON)
             .tab_stop(self.sign_in_live())
             .disabled(busy)
             .on_click(cx.listener(|view, _, _, cx| {

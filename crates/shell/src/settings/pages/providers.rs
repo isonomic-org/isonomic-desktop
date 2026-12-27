@@ -11,7 +11,6 @@ use std::rc::Rc;
 
 use isonomic_proto::providers::{ModelProvider, ProviderFormat, ProviderState};
 use ui::base::h_flex;
-use ui::component::alert::Alert;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::setting::{SettingField, SettingItem};
 use ui::component::{Disableable as _, Sizable as _};
@@ -128,7 +127,6 @@ fn row(first: bool, provider: &ModelProvider, inputs: &PageInputs) -> SettingIte
         let remove = Button::new(row_id(&id, "remove"))
             .label("Remove")
             .small()
-            .outline()
             .loading(busy)
             .disabled(busy || !usable)
             .on_click(move |_, window, cx| {
@@ -190,7 +188,6 @@ fn add(inputs: &PageInputs) -> SettingItem {
         Button::new(ids::control(PAGE, "providers.add"))
             .label("Add a provider")
             .small()
-            .outline()
             .disabled(!usable)
             .on_click(move |_, window, cx| add_provider::open(view.clone(), window, cx))
     });
@@ -203,7 +200,7 @@ fn keys_note() -> SettingItem {
     SettingItem::render(|_, _, _| {
         states::findable(
             ids::control(PAGE, "providers.keys-note"),
-            Alert::info("keys-note", KEYS_NOTE),
+            states::note("keys-note", KEYS_NOTE),
         )
         .into_any_element()
     })

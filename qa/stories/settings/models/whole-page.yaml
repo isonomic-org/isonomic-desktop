@@ -115,6 +115,21 @@ stories:
   - expect: {route: settings/engine}
   backend:
   - engine_calls: none
+- id: models.x.engine-offline-rows
+  title: 'Models: engine not running: Installed, Only this device and the hardware profile say they could not be read, and nothing loads for ever'
+  covers: {settings.models: [engine-offline]}
+  steps:
+  - engine: stop
+  - open: settings/models
+  - wait: {until: present, target: settings.models.offline}
+  - wait: {until: idle}
+  - expect: {alive: true, no_spinner: true}
+  - expect: {lacks_words: ["Checking\u2026", "Reading\u2026"]}
+  - expect: {text: {target: settings.models.only-this-device, contains: "Couldn\u2019t be read"}}
+  - expect: {text: {target: settings.models.hardware, contains: "Couldn\u2019t be read"}}
+  - expect: {text: {target: settings.models.installed, contains: "Couldn\u2019t be read"}}
+  backend:
+  - engine_calls: none
 - id: models.x.engine-too-old
   title: 'Models: engine reachable but lacks a call: the row says "This needs an engine update." and nothing spins for ever'
   covers: {settings.models: [engine-too-old]}

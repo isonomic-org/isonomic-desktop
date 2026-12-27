@@ -27,6 +27,26 @@ macro_rules! computer {
     };
 }
 
+/// The app's own name: "Isonomic Test" in a build made with `test-sign-in`,
+/// which is an app of its own beside Isonomic, and "Isonomic" otherwise.
+#[cfg(feature = "test-sign-in")]
+macro_rules! app_name {
+    () => {
+        "Isonomic Test"
+    };
+}
+/// The app's own name: "Isonomic Test" in a build made with `test-sign-in`,
+/// which is an app of its own beside Isonomic, and "Isonomic" otherwise.
+#[cfg(not(feature = "test-sign-in"))]
+macro_rules! app_name {
+    () => {
+        "Isonomic"
+    };
+}
+
+/// The app's own name, as [`app_name`] gives it.
+pub const APP_NAME: &str = app_name!();
+
 pub mod acknowledgements;
 pub mod apps;
 mod bar;
@@ -225,40 +245,6 @@ impl Shell {
         }
     }
 
-    /// What the app the lineup holds at `of` asks for, in any of its tabs:
-    /// the highest count, or else a dot.
-    pub(crate) fn attention(&self, of: usize, cx: &Context<Self>) -> Attention {
-        let more = self.more_views().filter(|(tab, _)| tab.of == of);
-        let views = self.listed[of].app.iter().chain(more.map(|(_, app)| app));
-        let asked = views.map(|app| match app.read(cx).attention() {
-            Attention::Count(0) => Attention::None,
-            asked => asked,
-        });
-        asked.fold(Attention::None, strongest)
-    }
-
-    /// Every view of an app the window holds, by the id of the tab that
-    /// shows it: the first of each app, open or not, then the others.
-    fn app_views(&self) -> Vec<(SharedString, Entity<AppTab>)> {
-        let first = self
-            .listed
-            .iter()
-            .filter_map(|e| Some((e.id.clone(), e.app.clone()?)));
-        let more = self
-            .more_views()
-            .map(|(tab, app)| (tab.id.clone(), app.clone()));
-        first.chain(more).collect()
-    }
-
-    /// The open tabs with a view of an app other than its first.
-    fn more_views(&self) -> impl Iterator<Item = (&OpenTab, &Entity<AppTab>)> {
-        self.open.iter().filter_map(|tab| {
-            let app = tab.app.as_ref()?;
-            let first = self.listed[tab.of].app.as_ref();
-            (first != Some(app)).then_some((tab, app))
-        })
-    }
-
     /// Show the first-run flow until it finishes. `created`: the Capsule
     /// was made at this launch.
     pub fn start_first_run(
@@ -285,6 +271,40 @@ impl Shell {
     /// What is shown with no tab open, which holds the notices.
     pub fn no_tabs(&self) -> &Entity<NoTabs> {
         &self.no_tabs
+    }
+
+    /// What the app listed at `of` asks for, in any of its tabs:
+    /// the highest count, or else a dot.
+    pub(crate) fn attention(&self, of: usize, cx: &Context<Self>) -> Attention {
+        let more = self.more_views().filter(|(tab, _)| tab.of == of);
+        let views = self.listed[of].app.iter().chain(more.map(|(_, app)| app));
+        let asked = views.map(|app| match app.read(cx).attention() {
+            Attention::Count(0) => Attention::None,
+            asked => asked,
+        });
+        asked.fold(Attention::None, crate::strongest)
+    }
+
+    /// Every view of an app the window holds, by the id of the tab that
+    /// shows it: the first of each app, open or not, then the others.
+    pub(crate) fn app_views(&self) -> Vec<(SharedString, Entity<AppTab>)> {
+        let first = self
+            .listed
+            .iter()
+            .filter_map(|e| Some((e.id.clone(), e.app.clone()?)));
+        let more = self
+            .more_views()
+            .map(|(tab, app)| (tab.id.clone(), app.clone()));
+        first.chain(more).collect()
+    }
+
+    /// The open tabs with a view of an app other than its first.
+    pub(crate) fn more_views(&self) -> impl Iterator<Item = (&OpenTab, &Entity<AppTab>)> {
+        self.open.iter().filter_map(|tab| {
+            let app = tab.app.as_ref()?;
+            let first = self.listed[tab.of].app.as_ref();
+            (first != Some(app)).then_some((tab, app))
+        })
     }
 
     /// Put keyboard focus where a keyboard user starts: the tab on screen,

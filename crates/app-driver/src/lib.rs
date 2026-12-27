@@ -21,8 +21,11 @@ const STARTS_IN: Duration = Duration::from_secs(60);
 const ANSWERS_IN: Duration = Duration::from_secs(60);
 /// How long an app may take to end once it is asked to.
 const ENDS_IN: Duration = Duration::from_secs(30);
-/// The window's key for Quit, on every system.
+/// The window's key for Quit: Cmd-Q on the Mac, Ctrl-Q elsewhere.
+#[cfg(target_os = "macos")]
 const QUIT: &str = "cmd-q";
+#[cfg(not(target_os = "macos"))]
+const QUIT: &str = "ctrl-q";
 /// Between two looks at something outside the app.
 const LOOK_AGAIN: Duration = Duration::from_millis(20);
 

@@ -281,10 +281,16 @@ pub fn set_menus(cx: &mut ui::App) {
     ])]);
 }
 
-/// The key that quits.
+/// The key that quits: Cmd-Q on the Mac, Ctrl-Q elsewhere.
+#[cfg(target_os = "macos")]
 pub const QUIT_KEY: &str = "cmd-q";
-/// The key that hides the window.
+#[cfg(not(target_os = "macos"))]
+pub const QUIT_KEY: &str = "ctrl-q";
+/// The key that hides the window: Cmd-W on the Mac, Ctrl-W elsewhere.
+#[cfg(target_os = "macos")]
 pub const HIDE_KEY: &str = "cmd-w";
+#[cfg(not(target_os = "macos"))]
+pub const HIDE_KEY: &str = "ctrl-w";
 
 /// The keys that show the open tab after and before the one on screen.
 pub const NEXT_TAB_KEY: &str = "ctrl-tab";

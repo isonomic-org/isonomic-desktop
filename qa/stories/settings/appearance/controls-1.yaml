@@ -304,6 +304,21 @@ stories:
   - act: {click: settings.appearance.reset-dialog.confirm}
   - wait: {until: idle}
   - expect: {absent: settings.appearance.reset-dialog, selected: {role: Tab, name: Match system}, store_lacks: [appearance.mode]}
+- id: appearance.reset-dialog.confirm.motion
+  title: 'Appearance: Reset puts Reduce motion back to following the computer at once, not after a restart (#273)'
+  covers: {settings.appearance.reset-dialog.confirm: [pressed]}
+  known: {why: 'The kit''s set_reduce_motion_preference(System) keeps the app''s last choice while it has no reading of the computer''s own (Linux without the settings portal, and every headless run), so Reset leaves motion reduced', fails: 'off: Switch Some("Reduce motion")'}
+  steps:
+  - open: settings/appearance
+  - act: {click: {role: Switch, name: Reduce motion}}
+  - wait: {until: idle}
+  - expect: {'on': {role: Switch, name: Reduce motion}, store: {appearance.reduce_motion: true}}
+  - act: {click: settings.appearance.reset.button}
+  - wait: {until: present, target: settings.appearance.reset-dialog}
+  - act: {click: settings.appearance.reset-dialog.confirm}
+  - wait: {until: idle}
+  - expect: {store_lacks: [appearance.reduce_motion]}
+  - expect: {'off': {role: Switch, name: Reduce motion}}
 - id: appearance.code-font
   title: 'Appearance, settings.appearance.code-font: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.appearance.code-font: [drawn]}

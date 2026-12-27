@@ -59,11 +59,8 @@ fn sign_in(app: &mut App) -> Result<(), String> {
         "onboarding-terms",
     )?;
     go_on(app, ("onboarding-terms", "onboarding-accept"), SIGN_IN)?;
-    go_on(
-        app,
-        (SIGN_IN, "onboarding-email"),
-        "onboarding-email-address",
-    )?;
+    // The address field is there, with the cursor in it.
+    until("the address", || shows(app, "onboarding-email-address"))?;
     type_in(app, EMAIL)?;
     go_on(
         app,
