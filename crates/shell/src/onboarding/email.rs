@@ -177,6 +177,7 @@ impl Onboarding {
         if self.checking_code() {
             return;
         }
+        self.made = None;
         self.close_email(cx);
         self.refocus_email(window, cx);
         self.count_down(cx);
