@@ -9,7 +9,6 @@
 
 use isonomic_proto::connections::{Connection, ConnectionState};
 use ui::assets::IconName;
-use ui::base::h_flex;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::setting::{SettingField, SettingItem};
 use ui::component::{Disableable as _, Sizable as _};
@@ -157,17 +156,11 @@ fn connected_row(first: bool, connection: &Connection, inputs: &PageInputs) -> S
                     let _ = view.update(cx, |view, cx| view.open_connection(id, cx));
                 })
         };
-        let row = h_flex()
-            .gap_2()
-            .items_center()
-            .child(states::badge("state", word, tone, cx))
-            .children(sign_in)
-            .child(open);
-        if first {
-            states::findable(ids::section(PAGE, "Connected"), row).into_any_element()
-        } else {
-            row.into_any_element()
-        }
+        let badge = states::badge("state", word, tone, cx).into_any_element();
+        let parts = std::iter::once(badge)
+            .chain(sign_in.map(IntoElement::into_any_element))
+            .chain([open.into_any_element()]);
+        states::row_end(None, first.then(|| ids::section(PAGE, "Connected")), parts)
     });
     let failed = inputs
         .connectors
