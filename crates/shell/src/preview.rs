@@ -12,7 +12,7 @@ use ui::preview::Preview;
 use ui::views::{Edit, EditError};
 use ui::{AppContext as _, Context, Entity, SharedString, Window};
 
-use crate::{Shell, Tab};
+use crate::{Listed, Shell};
 
 /// The Preview tab's id in the rail.
 pub const PREVIEW_TAB: &str = "preview";
@@ -32,8 +32,9 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Entity<Preview> {
         let preview = self.show_preview(title, source, cx);
-        if let Some(index) = self.tabs.iter().position(|t| t.id == PREVIEW_TAB) {
-            self.select(index, window, cx);
+        if let Some(of) = self.listed.iter().position(|t| t.id == PREVIEW_TAB) {
+            let at = self.tab_of(of, cx);
+            self.select(at, window, cx);
         }
         preview
     }
@@ -53,7 +54,7 @@ impl Shell {
         }
         let preview = cx.new(|cx| Preview::new(title, source, cx));
         self.preview = Some(preview.clone());
-        self.tabs.push(Tab {
+        self.listed.push(Listed {
             id: PREVIEW_TAB.into(),
             title: "Preview".into(),
             icon: "eye".into(),
