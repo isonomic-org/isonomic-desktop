@@ -60,7 +60,7 @@ use ui::{
     WindowBounds, WindowOptions,
 };
 
-use crate::settings::account_port::{AccountInfo, AccountPort};
+use crate::settings::account_port::{AccountInfo, AccountPort, EmailSignedIn};
 use crate::settings::only_here::OnlyHere;
 use backend::Backend;
 pub use laptop::still;
@@ -135,6 +135,8 @@ pub struct Onboarding {
     sign_in_ask: u64,
     staying: bool,
     signed_in: Option<AccountInfo>,
+    /// What the email code just checked did: a new account, or a join.
+    made: Option<EmailSignedIn>,
     /// "Only this device" is read, or asked about, before signing in.
     only_here: Option<OnlyHere>,
     only_here_ask: u64,
@@ -263,6 +265,7 @@ impl Onboarding {
             sign_in_ask: 0,
             staying: false,
             signed_in: None,
+            made: None,
             only_here: None,
             only_here_ask: 0,
             email: None,

@@ -147,7 +147,7 @@ impl Onboarding {
         let step = &STEPS[index];
         let (step_heading, step_lead) = if index == steps::CREATED {
             match self.signed_in_fresh() {
-                Some(account) => words::signed_in_says(account),
+                Some(account) => words::signed_in_says(account, self.made),
                 None => (self.created_says().heading, self.created_says().lead),
             }
         } else {

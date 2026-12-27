@@ -285,6 +285,7 @@ impl Onboarding {
         let checking = self.accounts.email_verify(entry.flow.email.clone(), code);
         self.unread = true;
         self.ask(checking, cx, |view, checked, cx| {
+            view.made = checked.as_ref().ok().copied();
             view.read_account(checked.err(), cx);
         });
         cx.notify();

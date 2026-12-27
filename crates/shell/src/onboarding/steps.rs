@@ -194,12 +194,13 @@ pub mod sign_in {
         "No account had this address yet, so a new one was made. If you meant to join your account, check the address: you can sign out in Settings and sign in again.",
     );
 
-    /// The signed-in screen's heading and lead. A new account made by email
-    /// is told apart the way Settings' sign-in tells it.
-    pub fn signed_in_says(account: &AccountInfo) -> (&'static str, &'static str) {
-        let new = account.email.is_some()
-            && EmailSignedIn::among(account.computers) == EmailSignedIn::NewAccount;
-        if new {
+    /// The signed-in screen's heading and lead. A new account just made by
+    /// email, as its code's check answered, is told apart.
+    pub fn signed_in_says(
+        account: &AccountInfo,
+        made: Option<EmailSignedIn>,
+    ) -> (&'static str, &'static str) {
+        if made == Some(EmailSignedIn::NewAccount) {
             NEW_ACCOUNT
         } else {
             (DONE, signed_in_with(account).0)

@@ -181,23 +181,21 @@ stories:
   covers: {onboarding-created: [new-account]}
   steps:
   - open: first-use/sign-in
-  - act: {click: onboarding-email}
   - type: person@example.com
   - key: enter
   - type: '123456'
   - play_out: null
-  - expect: {present: [onboarding-created, {text: You made a new account.}, {text: check the address}], no_cut_text: onboarding-created}
+  - expect: {present: [onboarding-created, {text: You made a new account}, {text: check the address}], no_cut_text: onboarding-created}
 - id: sign-in.email.joined
   title: Joining an account by email is not taken for a new one
   covers: {onboarding-created: [joined]}
   steps:
   - open: first-use/sign-in
-  - act: {click: onboarding-email}
   - type: joined@example.com
   - key: enter
   - type: '123456'
   - play_out: null
-  - expect: {present: [onboarding-created, {text: You’re signed in.}], absent: {text: You made a new account.}}
+  - expect: {present: [onboarding-created, {text: You are signed in}], absent: {text: You made a new account}}
 - id: sign-in.email.words
   title: The email's two steps read well, with nothing cut or laid over
   covers: {onboarding-email-address: [empty], onboarding-email-code: [sent]}

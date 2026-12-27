@@ -251,7 +251,7 @@ impl Onboarding {
     /// The heading and the lead, as things stand.
     fn sign_in_says(&self) -> (&'static str, String) {
         if let Some(account) = &self.signed_in {
-            let (heading, lead) = words::signed_in_says(account);
+            let (heading, lead) = words::signed_in_says(account, self.made);
             return (heading, lead.to_owned());
         }
         if let Some(entry) = self
