@@ -48,12 +48,7 @@ fn open(
             ..Default::default()
         };
         ui::open_window(options, cx, |_, cx| {
-            cx.new(|cx| {
-                // These tests check the rows that wait too.
-                let mut view = Settings::new(store, engine, cx);
-                view.show_left_out(cx);
-                view
-            })
+            cx.new(|cx| Settings::new(store, engine, cx).showing_left_out())
         })
         .expect("open test window")
     });

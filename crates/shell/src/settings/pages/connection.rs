@@ -66,19 +66,23 @@ pub fn sub_page(inputs: &PageInputs) -> SettingPage {
             .title("Remove")
             .item(remove(&connection.id, &connection.name, inputs)),
     ];
-    groups.push(SettingGroup::new().title("Later").items([
-        states::later(part_id("sign-out"), "Sign out", "Comes in a later version."),
-        states::later(
-            part_id("recent-calls"),
-            "Recent calls",
-            "Comes in a later version.",
-        ),
-        states::later(
-            part_id("server-log"),
-            "Server log",
-            "Comes in a later version.",
-        ),
-    ]));
+    // Rows for a later version are left out, as on every other page.
+    let later = inputs.left_out.then(|| {
+        SettingGroup::new().title("Later").items([
+            states::later(part_id("sign-out"), "Sign out", "Comes in a later version."),
+            states::later(
+                part_id("recent-calls"),
+                "Recent calls",
+                "Comes in a later version.",
+            ),
+            states::later(
+                part_id("server-log"),
+                "Server log",
+                "Comes in a later version.",
+            ),
+        ])
+    });
+    groups.extend(later);
     page.groups(groups)
 }
 

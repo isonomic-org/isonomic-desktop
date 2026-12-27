@@ -6,7 +6,7 @@
 //! not list the account's computers yet (`account.devices`), the list is
 //! one row, this computer, built from its identity and hardware. Its key's fingerprint and where the key is kept
 //! are "Not available yet". Pairing, sync, the network and the history
-//! come later and are drawn as such.
+//! come later and are left out.
 
 use ui::base::{h_flex, v_flex};
 use ui::component::setting::{SettingField, SettingItem};

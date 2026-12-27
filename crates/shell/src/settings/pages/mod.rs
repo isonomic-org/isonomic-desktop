@@ -282,7 +282,7 @@ fn section_items(
         _ => None,
     };
     if let Some(mut items) = built {
-        // Rows that can't be used yet are left out, as the design has no
+        // Rows for a later version are left out, as the design has no
         // such rows; only their tests draw them.
         if !inputs.left_out {
             items.retain(|item| !states::is_placeholder(item));
