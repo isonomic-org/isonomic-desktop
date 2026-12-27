@@ -32,7 +32,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Entity<Preview> {
         let preview = self.show_preview(title, source, cx);
-        if let Some(of) = self.listed.iter().position(|t| t.id == PREVIEW_TAB) {
+        if let Some(of) = self.openable(PREVIEW_TAB) {
             let at = self.tab_of(of, cx);
             self.select(at, window, cx);
         }

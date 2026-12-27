@@ -16,8 +16,8 @@ use tokio::sync::watch;
 use ui::base::v_flex;
 use ui::component::alert::Alert;
 use ui::{
-    div, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString,
-    Styled as _, TestSupportExt as _, Window,
+    div, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Render,
+    SharedString, Styled as _, TestSupportExt as _, Window,
 };
 
 pub struct NoTabs {
@@ -27,6 +27,10 @@ pub struct NoTabs {
     /// Things the person should know or do, each with its title, shown
     /// until the next launch.
     notices: Vec<(SharedString, String)>,
+    /// The titles of notices that follow something's state
+    /// ([`NoTabs::replace_notice`]): they stay until it changes, where the
+    /// others can be closed.
+    following: Vec<SharedString>,
 }
 
 /// A warning when the engine writes agent sessions in a schema version this
@@ -66,6 +70,7 @@ impl NoTabs {
             live: current,
             problem: None,
             notices: Vec::new(),
+            following: Vec::new(),
         }
     }
 
@@ -93,8 +98,18 @@ impl NoTabs {
         cx: &mut Context<Self>,
     ) {
         let title = title.into();
+        if !self.following.contains(&title) {
+            self.following.push(title.clone());
+        }
         self.notices.retain(|(t, _)| *t != title);
         self.notices.extend(text.map(|text| (title, text)));
+        cx.notify();
+    }
+
+    /// Take down the notice titled `title` that says `text`, as its close
+    /// button does.
+    pub fn close_notice(&mut self, title: &str, text: &str, cx: &mut Context<Self>) {
+        self.notices.retain(|(t, x)| t != title || x != text);
         cx.notify();
     }
 
@@ -145,14 +160,22 @@ impl NoTabs {
     /// What the person should know or do, as kit alerts, while there is
     /// any. The window draws them above whatever is on screen, a tab or
     /// "No tabs open", so a kept tab never hides them.
-    pub(crate) fn alerts(&self) -> Option<impl IntoElement> {
+    /// `this` is the entity itself, which a notice's close button updates.
+    pub(crate) fn alerts(&self, this: &Entity<Self>) -> Option<impl IntoElement> {
         let notices = self.notices.iter().enumerate().map(|(i, (title, text))| {
             let id = format!("notice-{i}");
-            alert(
-                id.clone().into(),
-                Alert::warning(SharedString::from(format!("{id}-alert")), text.clone())
-                    .title(title.clone()),
-            )
+            let notice = Alert::warning(SharedString::from(format!("{id}-alert")), text.clone())
+                .title(title.clone());
+            let notice = match self.following.contains(title) {
+                true => notice,
+                false => {
+                    let (this, title, text) = (this.clone(), title.clone(), text.clone());
+                    notice.on_close(move |_, _, cx| {
+                        this.update(cx, |no_tabs, cx| no_tabs.close_notice(&title, &text, cx));
+                    })
+                }
+            };
+            alert(id.into(), notice)
         });
         let notices = (!self.notices.is_empty()).then(|| {
             v_flex()

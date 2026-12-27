@@ -67,7 +67,7 @@ impl Shell {
         }
         match chosen.target {
             Target::Tab(id) => {
-                if let Some(of) = self.listed.iter().position(|entry| entry.id == id) {
+                if let Some(of) = self.openable(&id) {
                     let at = self.tab_of(of, cx);
                     self.select(at, window, cx);
                     self.focus_shown(window, cx);

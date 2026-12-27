@@ -251,3 +251,26 @@ fn a_notice_shows_over_a_tab_too(cx: &mut TestAppContext) {
         .unwrap();
     assert!(notice.bottom() <= tab.top(), "it sits above the tab");
 }
+
+#[ui::test]
+fn a_closed_notice_is_taken_down_and_the_others_stay(cx: &mut TestAppContext) {
+    let (_publish, live) = watch::channel(Live::default());
+    let (window, shell) = open(cx, live);
+    shell.update(cx, |shell, cx| {
+        shell.no_tabs().update(cx, |no_tabs, cx| {
+            no_tabs.replace_notice("Couldn't update", Some("Try again later.".into()), cx);
+            no_tabs.add_notice("Move Isonomic", "Move it to Applications.".into(), cx);
+        })
+    });
+    cx.run_until_parked();
+    assert!(shown(cx, window, None, "notice-1"));
+    // As its close button does: the kit's button can't be found by a test.
+    shell.update(cx, |shell, cx| {
+        shell.no_tabs().update(cx, |no_tabs, cx| {
+            no_tabs.close_notice("Move Isonomic", "Move it to Applications.", cx)
+        })
+    });
+    cx.run_until_parked();
+    assert!(shown(cx, window, None, "notice-0"));
+    assert!(!shown(cx, window, None, "notice-1"));
+}

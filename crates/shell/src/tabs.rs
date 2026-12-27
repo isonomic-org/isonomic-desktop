@@ -185,7 +185,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         for app in store.load().unwrap_or_default().apps {
-            let found = self.listed.iter().position(|e| e.id == app.as_str());
+            let found = self.openable(app.as_str());
             let Some(of) = found else {
                 continue;
             };

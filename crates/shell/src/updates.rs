@@ -13,8 +13,7 @@
 //! label and, with the version after it, its tooltip.
 //!
 //! Something that went wrong is a notice for as long as it holds, shown
-//! above "No tabs open":
-//! it stops nothing, and the window goes on running the version it
+//! above whatever is on screen: it stops nothing, and the window goes on running the version it
 //! started with. A click that fails is also said where the person is, in
 //! a passing message over whichever tab is open, every time it fails:
 //! the button never just goes busy and comes back.

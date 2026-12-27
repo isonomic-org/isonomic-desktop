@@ -71,7 +71,10 @@ impl Render for Shell {
         }
         let alerts = match self.first_run {
             Some(_) => None,
-            None => self.no_tabs.read(cx).alerts().map(|a| a.into_any_element()),
+            None => {
+                let no_tabs = self.no_tabs.read(cx);
+                no_tabs.alerts(&self.no_tabs).map(|a| a.into_any_element())
+            }
         };
         let theme = cx.theme();
         let shown = match (&self.first_run, &self.install) {
