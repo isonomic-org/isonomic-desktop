@@ -41,9 +41,10 @@ impl Onboarding {
             return;
         }
         self.screen_on = Some(screen);
-        // The welcome, the terms and the later steps have a main button,
-        // which takes it; the sign-in step starts on its first control.
-        let main = !screen.sign_in || screen.step.is_some();
+        // The welcome, the terms, the later steps and the sign-in step once
+        // signed in have a main button, which takes it; the sign-in step
+        // otherwise starts on its first control, the email address.
+        let main = !screen.sign_in || screen.step.is_some() || screen.signed_in;
         let start = self.start.clone();
         // Once this draw is over: its frame holds the new screen's controls.
         window.defer(cx, move |window, cx| {

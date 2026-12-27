@@ -62,6 +62,8 @@ stories:
   - key: enter
   - play_out: null
   - expect: {present: onboarding-sign-in}
+  - wait: {until: focused, target: onboarding-email-address}
+  - key: tab
   - wait: {until: focused, target: onboarding-wallet}
   - key: enter
   - wait: {until: idle}

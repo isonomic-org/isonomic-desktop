@@ -278,6 +278,9 @@ impl Onboarding {
             let go = Self::footer_button("onboarding-carry-on", "Continue")
                 .primary()
                 .tab_stop(self.sign_in_live())
+                .when(self.sign_in_live(), |button| {
+                    button.track_focus(&self.start)
+                })
                 .child(icon(IconName::ArrowRight))
                 .on_click(cx.listener(|view, _, _, cx| view.carry_on(cx)));
             return Some(held(go));
