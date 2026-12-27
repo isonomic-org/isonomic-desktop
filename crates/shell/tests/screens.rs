@@ -372,11 +372,26 @@ fn tab_goes_on_when_a_row_opens_a_page_of_its_own(cx: &mut TestAppContext) {
             !settings.selection().read(cx).sub_pages().is_empty()
         })
     };
-    // On past the search field and the rows that open nothing.
-    let mut presses = 0;
-    while !opened(cx) && presses < 12 {
-        keys(cx, &h, "tab enter");
-        presses += 1;
+    // The k-th stop after the search field, for each k until one opens a
+    // page of About's own. The sidebar's rows come first and open pages
+    // of their own, so each try starts again on About.
+    for k in 1..80 {
+        cx.update_window(h.window, |_, window, cx| {
+            h.shell.update(cx, |shell, cx| {
+                shell.show_settings_page("about", window, cx)
+            });
+            let settings = h.shell.read(cx).settings().unwrap().clone();
+            settings.read(cx).take_focus().focus(window, cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
+        for _ in 0..k {
+            keys(cx, &h, "tab");
+        }
+        keys(cx, &h, "enter");
+        if opened(cx) {
+            break;
+        }
     }
     assert!(opened(cx), "a row on About opens a page");
     keys(cx, &h, "tab");
