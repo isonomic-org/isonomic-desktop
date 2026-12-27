@@ -79,7 +79,7 @@ pub mod workspace;
 
 use std::sync::Arc;
 
-use isonomic_app::{Attention, Registration};
+use isonomic_app::Registration;
 use isonomic_client::Live;
 use tokio::sync::watch;
 use ui::{
@@ -258,45 +258,6 @@ impl Shell {
         for (_, app) in behind.take(excess) {
             app.update(cx, |app, cx| app.unload(cx));
         }
-    }
-
-    /// What the app the rail lists at `of` asks for, in any of its tabs:
-    /// the highest count, or else a dot.
-    pub(crate) fn attention(&self, of: usize, cx: &Context<Self>) -> Attention {
-        let more = self.more_views().filter(|(tab, _)| tab.of == of);
-        let views = self.listed[of].app.iter().chain(more.map(|(_, app)| app));
-        let asked = views.map(|app| match app.read(cx).attention() {
-            Attention::Count(0) => Attention::None,
-            asked => asked,
-        });
-        asked.fold(Attention::None, |all, asked| match (all, asked) {
-            (Attention::Count(a), Attention::Count(b)) => Attention::Count(a.max(b)),
-            (Attention::Count(n), _) | (_, Attention::Count(n)) => Attention::Count(n),
-            (Attention::Dot, _) | (_, Attention::Dot) => Attention::Dot,
-            _ => Attention::None,
-        })
-    }
-
-    /// Every view of an app the window holds, by the id of the tab that
-    /// shows it: the first of each app, open or not, then the others.
-    fn app_views(&self) -> Vec<(SharedString, Entity<AppTab>)> {
-        let first = self
-            .listed
-            .iter()
-            .filter_map(|e| Some((e.id.clone(), e.app.clone()?)));
-        let more = self
-            .more_views()
-            .map(|(tab, app)| (tab.id.clone(), app.clone()));
-        first.chain(more).collect()
-    }
-
-    /// The open tabs with a view of an app other than its first.
-    fn more_views(&self) -> impl Iterator<Item = (&OpenTab, &Entity<AppTab>)> {
-        self.open.iter().filter_map(|tab| {
-            let app = tab.app.as_ref()?;
-            let first = self.listed[tab.of].app.as_ref();
-            (first != Some(app)).then_some((tab, app))
-        })
     }
 
     /// Show the first-run flow until it finishes. `created`: the Capsule

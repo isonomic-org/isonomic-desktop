@@ -18,7 +18,7 @@
 
 use std::sync::Arc;
 
-use isonomic_app::SettingsStore;
+use isonomic_app::{Attention, SettingsStore};
 use serde_json::{json, Value};
 use ui::base::h_flex;
 use ui::component::button::{Button, ButtonVariants as _};
@@ -100,6 +100,45 @@ impl TabStore for SettingsTabs {
 }
 
 impl Shell {
+    /// What the app listed at `of` asks for, in any of its tabs:
+    /// the highest count, or else a dot.
+    pub(crate) fn attention(&self, of: usize, cx: &Context<Self>) -> Attention {
+        let more = self.more_views().filter(|(tab, _)| tab.of == of);
+        let views = self.listed[of].app.iter().chain(more.map(|(_, app)| app));
+        let asked = views.map(|app| match app.read(cx).attention() {
+            Attention::Count(0) => Attention::None,
+            asked => asked,
+        });
+        asked.fold(Attention::None, |all, asked| match (all, asked) {
+            (Attention::Count(a), Attention::Count(b)) => Attention::Count(a.max(b)),
+            (Attention::Count(n), _) | (_, Attention::Count(n)) => Attention::Count(n),
+            (Attention::Dot, _) | (_, Attention::Dot) => Attention::Dot,
+            _ => Attention::None,
+        })
+    }
+
+    /// Every view of an app the window holds, by the id of the tab that
+    /// shows it: the first of each app, open or not, then the others.
+    pub(crate) fn app_views(&self) -> Vec<(SharedString, Entity<AppTab>)> {
+        let first = self
+            .listed
+            .iter()
+            .filter_map(|e| Some((e.id.clone(), e.app.clone()?)));
+        let more = self
+            .more_views()
+            .map(|(tab, app)| (tab.id.clone(), app.clone()));
+        first.chain(more).collect()
+    }
+
+    /// The open tabs with a view of an app other than its first.
+    pub(crate) fn more_views(&self) -> impl Iterator<Item = (&OpenTab, &Entity<AppTab>)> {
+        self.open.iter().filter_map(|tab| {
+            let app = tab.app.as_ref()?;
+            let first = self.listed[tab.of].app.as_ref();
+            (first != Some(app)).then_some((tab, app))
+        })
+    }
+
     /// Put `entries` on the rail, in order: each app, or its placeholder.
     pub fn mount_lineup(&mut self, entries: Vec<Entry>, host: &AppHost, cx: &mut Context<Self>) {
         for entry in entries {
