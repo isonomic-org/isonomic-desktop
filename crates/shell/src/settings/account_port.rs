@@ -116,6 +116,15 @@ pub struct AccountInfo {
     pub computers: Option<usize>,
 }
 
+impl AccountInfo {
+    /// Whether `email` finds this account, whatever its letters' case.
+    pub fn has_email(&self, email: &str) -> bool {
+        self.email
+            .as_deref()
+            .is_some_and(|own| own.eq_ignore_ascii_case(email))
+    }
+}
+
 /// A computer in the account.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AccountComputer {

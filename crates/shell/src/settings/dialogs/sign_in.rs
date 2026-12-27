@@ -164,11 +164,17 @@ const EMAIL_TITLE: &str = "Sign in with email";
 const WALLET_TITLE: &str = "Connect a wallet";
 const ADD_TITLE: &str = "Add an email";
 
-/// Signed in, the email step adds one.
-fn email_title(data: &AccountData) -> &'static str {
-    match data.signed_in() {
-        Some(_) => ADD_TITLE,
-        None => EMAIL_TITLE,
+/// The email step's title: its flow's, or before one starts (while "Only
+/// this device" is asked), whether signed in.
+pub fn email_title(data: &AccountData) -> &'static str {
+    let adding = match &data.email {
+        Some(flow) => flow.adding,
+        None => data.signed_in().is_some(),
+    };
+    if adding {
+        ADD_TITLE
+    } else {
+        EMAIL_TITLE
     }
 }
 

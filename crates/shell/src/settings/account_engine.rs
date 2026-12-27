@@ -104,6 +104,19 @@ impl EngineAccounts {
             .map(|sent| sent.challenge.clone())
     }
 
+    /// Keep the code just sent to `email`, and in a test build the code too.
+    async fn keep_sent(&self, email: String, challenge: String) {
+        #[cfg(feature = "test-sign-in")]
+        let shown = super::test_code::sent_to(&email).await;
+        #[cfg(not(feature = "test-sign-in"))]
+        let shown = None;
+        *self.sent.lock().unwrap() = Some(Sent {
+            email,
+            challenge,
+            shown,
+        });
+    }
+
     /// `call` once the engine is reachable, its error in words.
     fn ask<T, F>(&self, call: impl FnOnce(Self, AccountCalls) -> F + Send + 'static) -> Answer<T>
     where
@@ -194,9 +207,9 @@ impl AccountPort for EngineAccounts {
         )
     }
 
-    /// What the engine at `CAPSULE_REF` serves: none of it. Most can't be
-    /// asked about without doing it, so turn each on here with the pin that
-    /// brings it.
+    /// What the engine at `CAPSULE_REF` serves: adding an email, and none
+    /// of the rest. Most can't be asked about without doing it, so turn each
+    /// on here with the pin that brings it.
     fn serves(&self) -> Serves {
         Serves {
             add_email: true,
@@ -334,15 +347,7 @@ impl AccountPort for EngineAccounts {
     fn email_begin(&self, email: String) -> Answer<()> {
         self.ask(move |this, calls| async move {
             let challenge = calls.email_begin(&email).await?.challenge;
-            #[cfg(feature = "test-sign-in")]
-            let shown = super::test_code::sent_to(&email).await;
-            #[cfg(not(feature = "test-sign-in"))]
-            let shown = None;
-            *this.sent.lock().unwrap() = Some(Sent {
-                email,
-                challenge,
-                shown,
-            });
+            this.keep_sent(email, challenge).await;
             Ok(())
         })
     }
@@ -386,15 +391,7 @@ impl AccountPort for EngineAccounts {
     fn email_add_begin(&self, email: String) -> Answer<()> {
         self.ask(move |this, calls| async move {
             let challenge = calls.email_add_begin(&email).await?.challenge;
-            #[cfg(feature = "test-sign-in")]
-            let shown = super::test_code::sent_to(&email).await;
-            #[cfg(not(feature = "test-sign-in"))]
-            let shown = None;
-            *this.sent.lock().unwrap() = Some(Sent {
-                email,
-                challenge,
-                shown,
-            });
+            this.keep_sent(email, challenge).await;
             Ok(())
         })
     }

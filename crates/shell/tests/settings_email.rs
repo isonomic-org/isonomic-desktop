@@ -17,6 +17,7 @@ use isonomic_app::MemorySettings;
 use shell::settings::account_fake::Scripted;
 use shell::settings::account_port::{AccountKind, AccountPort as _, ChainStatus, EmailSignedIn};
 use shell::settings::dialogs::account::{self, Which};
+use shell::settings::dialogs::sign_in;
 use shell::settings::Settings;
 use ui::test::TestWindowExt as _;
 use ui::{AnyWindowHandle, AppContext as _, Entity, TestAppContext, WindowOptions};
@@ -57,6 +58,11 @@ fn click(cx: &mut TestAppContext, window: AnyWindowHandle, id: &'static str) {
     })
     .unwrap();
     cx.run_until_parked();
+}
+
+/// The dialog's title.
+fn title(cx: &mut TestAppContext, view: &Entity<Settings>) -> &'static str {
+    view.read_with(cx, |v, _| sign_in::email_title(v.account()))
 }
 
 /// What the dialog's sign-in came to; `None` once it is let go.
@@ -134,4 +140,22 @@ fn a_lost_answer_to_an_added_email_is_settled_by_the_account(cx: &mut TestAppCon
     assert_eq!(done(cx, &view), Some(Some(EmailSignedIn::Added)));
     let calls = port.calls();
     assert!(!calls.iter().any(|c| c == "email_verify"), "{calls:?}");
+}
+
+#[ui::test]
+fn the_dialog_keeps_its_title_once_done(cx: &mut TestAppContext) {
+    let wallet = Scripted::signed_in_with(AccountKind::Wallet, ChainStatus::NotOnChainYet);
+    for (port, said) in [
+        (Scripted::default(), "Sign in with email"),
+        (wallet, "Add an email"),
+    ] {
+        let port = Arc::new(port);
+        let (_, view) = at_the_code(cx, &port);
+        assert_eq!(title(cx, &view), said);
+        view.update(cx, |v, cx| v.verify_code(RIGHT, cx));
+        cx.run_until_parked();
+        assert!(done(cx, &view).is_some_and(|done| done.is_some()), "{said}");
+        assert!(view.read_with(cx, |v, _| v.account().signed_in().is_some()));
+        assert_eq!(title(cx, &view), said);
+    }
 }

@@ -126,7 +126,11 @@ impl Settings {
             return;
         };
         // Adding an email: done only once the account has one.
-        let (computers, has_email) = (account.computers, account.email.is_some());
+        let computers = account.computers;
+        let Some(flow) = &self.account.email else {
+            return;
+        };
+        let has_email = account.has_email(&flow.email);
         if let Some(flow) = &mut self.account.email {
             let done = match flow.adding {
                 true => has_email.then_some(EmailSignedIn::Added),

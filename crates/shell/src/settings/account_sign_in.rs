@@ -139,7 +139,11 @@ impl Settings {
         flow.checking = true;
         flow.code_error = None;
         cx.notify();
-        let (port, adding) = (Arc::clone(&self.account_port), flow.adding);
+        let (port, adding, email) = (
+            Arc::clone(&self.account_port),
+            flow.adding,
+            flow.email.clone(),
+        );
         let checked = in_time(self.code_checked_by(code.to_string()), cx);
         let ask = self.account.flow_ask;
         cx.spawn(async move |view, cx| {
@@ -152,7 +156,7 @@ impl Settings {
                     };
                     match read.await {
                         Ok(Some(account)) if !adding => Ok(EmailSignedIn::among(account.computers)),
-                        Ok(Some(account)) if account.email.is_some() => Ok(EmailSignedIn::Added),
+                        Ok(Some(account)) if account.has_email(&email) => Ok(EmailSignedIn::Added),
                         _ => Err(why),
                     }
                 }
