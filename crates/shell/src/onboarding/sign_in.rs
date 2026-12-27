@@ -204,6 +204,8 @@ impl Onboarding {
     /// The engine says this Mac is signed in. That stands even when the
     /// person pressed Cancel a moment too late: the screen then says so.
     fn sign_in_done(&mut self, ask: u64, account: AccountInfo, cx: &mut Context<Self>) {
+        // Not by an email code: nothing says a new account was made.
+        self.made = None;
         self.signed_in_as(account, self.sign_in_ask == ask, cx);
     }
 
@@ -313,6 +315,7 @@ impl Onboarding {
                     let busy = view.waiting.is_some() || view.staying;
                     if view.choosing() && !busy && view.signed_in.is_none() {
                         view.signed_in = Some(account);
+                        view.made = None;
                         view.close_email(cx);
                         view.trouble = None;
                         cx.notify();

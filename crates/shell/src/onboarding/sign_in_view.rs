@@ -251,7 +251,8 @@ impl Onboarding {
     /// The heading and the lead, as things stand.
     fn sign_in_says(&self) -> (&'static str, String) {
         if let Some(account) = &self.signed_in {
-            return (words::DONE, words::signed_in_with(account).0.to_owned());
+            let (heading, lead) = words::signed_in_says(account, self.made);
+            return (heading, lead.to_owned());
         }
         if let Some(entry) = self
             .email
@@ -277,6 +278,9 @@ impl Onboarding {
             let go = Self::footer_button("onboarding-carry-on", "Continue")
                 .primary()
                 .tab_stop(self.sign_in_live())
+                .when(self.sign_in_live(), |button| {
+                    button.track_focus(&self.start)
+                })
                 .child(icon(IconName::ArrowRight))
                 .on_click(cx.listener(|view, _, _, cx| view.carry_on(cx)));
             return Some(held(go));
