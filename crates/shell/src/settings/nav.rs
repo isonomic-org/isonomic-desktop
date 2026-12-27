@@ -263,9 +263,7 @@ pub const SECTIONS: &[Section] = &[
                 "Capsule & storage",
                 "data-base",
                 &[
-                    "This computer",
                     "What takes space",
-                    "By app",
                     "Location",
                     "Clean up",
                     "Protection",
