@@ -336,7 +336,6 @@ stories:
 - id: chat.long
   title: A question and an answer with very long words, right-to-left ones and emoji stay inside the window
   covers: {turn-0: [worst-text]}
-  known_at: {w3: {why: 'At 720 by 600 the question scrolls up under the header, and the check sees no edge to the scrolled list, so the question''s own buttons count as on top of the header''s', fails: 'no_overlap: 2: Button Some("Open second pane")'}}
   tags: [break-it]
   sizes: all
   steps:
