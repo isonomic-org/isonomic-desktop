@@ -35,7 +35,6 @@ stories:
   title: Tab goes round the two ways to start
   covers: {onboarding-new-account: [focused]}
   tags: [a11y]
-  known: {why: 'Recover existing account cannot be reached with the keyboard', fails: Tab stays on window-backdrop/root/onboarding/onboarding-new-account}
   steps:
   - open: first-use
   - tab_through: {in: onboarding, from: onboarding-new-account}
