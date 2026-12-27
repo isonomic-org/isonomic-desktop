@@ -69,6 +69,7 @@ stories:
   title: 'compute: the whole page fits and reads at every size'
   sizes: all
   covers: {settings.compute: [every-size]}
+  known_at: {w6: {why: 'The UI Kit draws the first scrolled group over the page tabs', fails: 'stop 1: no_overlap: 3: Tab Some("Hardware")'}}
   tags: [visual]
   steps:
   - open: settings/compute
@@ -109,7 +110,6 @@ stories:
   title: 'dictionary: no words are cut off at any size'
   sizes: all
   covers: {settings.dictionary: [every-size]}
-  known_at: {w2: {why: 'At 900 by 700 the line that counts the words is cut off at its side', fails: 'stop 0: no_cut_text: 1: "2 of 200 words. Apps that listen'}}
   tags: [visual]
   steps:
   - open: settings/dictionary

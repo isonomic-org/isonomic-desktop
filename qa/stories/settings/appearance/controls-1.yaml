@@ -254,7 +254,6 @@ stories:
 - id: appearance.reset-dialog@named
   title: 'Appearance: settings.appearance.reset-dialog in state "named"'
   covers: {settings.appearance.reset-dialog: [named]}
-  known: {why: A dialog has no name for a screen reader., fails: 'named: Dialog None at window-backdrop/root/dialog-instance-0/dialog/dialog-0 has no name'}
   steps:
   - open: settings/appearance
   - act: {click: settings.appearance.reset.button}
