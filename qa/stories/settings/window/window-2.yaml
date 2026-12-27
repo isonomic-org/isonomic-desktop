@@ -14,12 +14,12 @@ stories:
   covers: {settings.save-failed: [shown, hidden]}
   steps:
   - open: settings/appearance
-  - expect: {selected: {role: Tab, name: Match system}, absent: settings.save-failed}
+  - expect: {selected: {role: Tab, name: System}, absent: settings.save-failed}
   - fake: {fail: settings.save, with: No space left on device, once: true}
   - act: {click: {role: Tab, name: Dark}}
   - wait: {until: present, target: settings.save-failed}
   - expect: {text: {target: settings.save-failed, contains: No space left on device}}
-  - expect: {selected: {role: Tab, name: Match system}}
+  - expect: {selected: {role: Tab, name: System}}
   - act: {click: {role: Tab, name: Dark}}
   - wait: {until: absent, target: settings.save-failed}
   - expect: {selected: {role: Tab, name: Dark}}

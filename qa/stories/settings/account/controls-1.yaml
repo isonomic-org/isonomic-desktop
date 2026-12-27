@@ -11,7 +11,7 @@ stories:
   - act: {click: {role: TreeItem, name: Account}}
   - wait: {until: idle}
   - expect: {present: settings.account}
-  - expect: {text: {target: settings.account, contains: [Sign in, Profile, This computer’s identity, Recovery kit, Danger zone]}}
+  - expect: {text: {target: settings.account, contains: [Profile, Sign in, This computer]}}
   - expect: {all_named: settings.window}
   backend:
   - engine_calls: reads
@@ -73,7 +73,8 @@ stories:
   steps:
   - open: settings/account
   - expect: {present: settings.account.sign-in}
-  - expect: {text: {target: settings.account.sign-in, contains: [Sign in to Isonomic, Everything on this computer works without an account.]}}
+  - expect: {text: {target: settings.account.sign-in, contains: Continue with email}}
+  - expect: {text: {target: settings.account, contains: [Email, Wallet, Connect a wallet]}}
   backend:
   - engine_calls: reads
   - store_writes: 0

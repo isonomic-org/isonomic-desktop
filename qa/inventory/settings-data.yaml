@@ -81,7 +81,7 @@ screens:
     status: built
     engine: true
     rows: own
-    sections: [this-computer, what-takes-space, by-app, location, clean-up, protection, your-data]
+    sections: [what-takes-space, location, clean-up, protection, your-data]
     controls:
       - {id: disk, kind: value, status: built, states: [reading, unknown]}
       - {id: isonomic-share, kind: value, status: built, states: [not-available]}
@@ -93,7 +93,6 @@ screens:
       - {id: models-folder, kind: value, status: built, states: [not-available]}
       - {id: unused-models, kind: pressable, status: built, states: [opens-sub-page]}
       - {id: encryption, kind: value, status: built, states: [on, off, unknown]}
-      - {id: own-encryption, kind: banner, status: built}
       - {id: delete-all, kind: pressable, status: built, states: [not-available, deleting]}
       - {id: delete-all.failed, kind: banner, note: "the engine's words when it refused"}
       - {id: delete-all.done, kind: banner, note: "once the engine says everything was deleted"}
@@ -108,7 +107,6 @@ screens:
           - {id: list, kind: list, status: built, states: [loading, empty, failed]}
           - {id: "{model}", kind: value, status: built, note: "one row per installed model, with its size"}
           - {id: "{model}.remove", kind: pressable, status: built, states: [asks-first, removing]}
-    later: [old-chats, old-logs, keep-logs-for, export-everything]
 
   backups:
     id: settings.backups

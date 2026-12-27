@@ -20,8 +20,6 @@
 use std::sync::Arc;
 
 use isonomic_app::Attention;
-use ui::base::h_flex;
-use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::menu::{DropdownMenu as _, PopupMenuItem};
 use ui::component::tab::{Tab as StripTab, TabBar};
 use ui::component::{Icon, Sizable as _, WindowExt as _};
@@ -288,7 +286,7 @@ impl Shell {
         } else if at == self.selected {
             // Settings, where it is on show, stays there.
             self.selected = at.min(self.open.len() - 1);
-            self.strip_scroll.scroll_to_item(self.selected);
+            self.reveal_selected();
             self.shown_changed(&from, window, cx);
             // The closed tab's own focus went with it.
             if !self.settings.shown {
@@ -366,6 +364,15 @@ impl Shell {
         div().id("new-tab").test_support().child(button)
     }
 
+    /// Bring the chosen tab into view on the strip. The first goes to the
+    /// strip's very start, so the room the bar keeps before it shows too.
+    pub(crate) fn reveal_selected(&self) {
+        match self.selected {
+            0 => self.strip_scroll.set_offset(ui::Point::default()),
+            at => self.strip_scroll.scroll_to_item(at),
+        }
+    }
+
     /// The strip of open tabs, with the plus after them, in the bar.
     pub(crate) fn strip(&self, cx: &Context<Self>) -> impl IntoElement {
         // "No tabs open" is never one, and is only there without them, so
@@ -384,36 +391,22 @@ impl Shell {
             // What this tab's own view of its app asks for.
             let asked = open.app.as_ref().map(|app| app.read(cx).attention());
             let icon = crate::bar::marked(asked.unwrap_or(Attention::None), &id, icon);
-            let shown = StripTab::new().aria_label(tab.title.clone()).child(
-                h_flex()
-                    .gap_2()
-                    .items_center()
-                    .child(icon)
-                    .child(tab.title.clone()),
-            );
-            let closes = id.clone();
-            let close = Button::new(SharedString::from(format!("tab-close-button-{id}")))
-                .ghost()
-                .xsmall()
-                .icon(Icon::from(ui::assets::IconName::Close))
-                .tooltip("Close tab")
-                .accessibility_label(format!("Close {}", tab.title))
-                .on_click(cx.listener(move |shell, _, window, cx| {
-                    // Or the tab under the button would be chosen.
-                    cx.stop_propagation();
-                    shell.close_tab(&closes, window, cx);
-                }));
-            shown.pr_1().suffix(
-                div()
-                    .id(SharedString::from(format!("tab-close-{id}")))
-                    .test_support()
-                    .child(close),
-            )
+            StripTab::new()
+                .aria_label(tab.title.clone())
+                .prefix(icon)
+                .label(tab.title.clone())
         });
+        let closes = places.clone();
         let mut bar = TabBar::new("tab-strip-bar")
-            .segmented()
+            .window()
             .track_scroll(&self.strip_scroll)
             .children(tabs)
+            .on_close(cx.listener(move |shell, place: &usize, window, cx| {
+                let id = closes.get(*place).map(|&at| shell.open[at].id.clone());
+                if let Some(id) = id {
+                    shell.close_tab(&id, window, cx);
+                }
+            }))
             .on_click(cx.listener(move |shell, place: &usize, window, cx| {
                 if let Some(&at) = places.get(*place) {
                     shell.select(at, window, cx);

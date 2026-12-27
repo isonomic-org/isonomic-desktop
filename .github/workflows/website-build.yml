@@ -69,7 +69,7 @@ jobs:
           plutil -p "$app/Contents/Info.plist"
           codesign --verify --deep --strict --verbose=2 "$app"
           codesign -dv "$app" 2>&1 | grep -i "signature\|authority\|teamidentifier" || true
-          for program in "$app"/Contents/MacOS/*; do echo "$program: $(lipo -archs "$program")"; done
+          for program in "$app"/Contents/MacOS/* "$app"/Contents/Helpers/*.app/Contents/MacOS/*; do echo "$program: $(lipo -archs "$program")"; done
           open "$app"
           sleep 45
           pgrep -fl "MacOS/isonomic-desktop"

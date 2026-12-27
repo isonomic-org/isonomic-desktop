@@ -106,9 +106,9 @@ fn an_app_that_panics_while_building_is_contained(cx: &mut TestAppContext) {
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
         assert!(window.try_find("app-failed").is_some_and(|e| e.visible()));
-        window.click("tab-close-com.isonomic.test-broken", cx);
     })
     .unwrap();
+    going::close(cx, window, &shell, "com.isonomic.test-broken");
     assert_eq!(
         shell.read_with(cx, |s, _| s.selected_tab().to_string()),
         NO_TABS

@@ -65,4 +65,4 @@ stories:
   - act: {click: settings.about.restart-to-update}
   - wait_relaunch: true
   - open: settings/about
-  - expect: {text: {target: settings.about.versions, contains: 9.9.9}}
+  - expect: {text: {target: settings.about, contains: 9.9.9}}

@@ -32,25 +32,6 @@ stories:
   - shot: after
   backend:
   - store: {changed_once_per_step: true}
-- id: engine.versions.copy
-  title: 'Engine, settings.engine.versions.copy: press Copy'
-  covers: {settings.engine.versions.copy: [rest, hover, pressed, focused, disabled]}
-  layer: l2
-  steps:
-  - open: settings/engine
-  - wait: {until: present, target: settings.engine.versions.copy}
-  - expect: {role: {target: settings.engine.versions.copy, is: Button}, named: settings.engine.versions.copy}
-  - act: {hover: settings.engine.versions.copy}
-  - shot: hover
-  - act: {press: settings.engine.versions.copy}
-  - shot: pressed
-  - act: {release: settings.engine.versions.copy}
-  - wait: {until: idle}
-  - act: {focus: settings.engine.versions.copy}
-  - wait: {until: focused, target: settings.engine.versions.copy}
-  - key: enter
-  - wait: {until: idle}
-  - expect: {alive: true}
 - id: engine.diagnostics.button
   title: 'Engine, settings.engine.diagnostics.button: press, pick a place'
   covers: {settings.engine.diagnostics.button: [rest, hover, pressed, focused, disabled]}

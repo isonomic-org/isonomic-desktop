@@ -114,9 +114,7 @@ stories:
   - open: settings/about
   - expect: {absent: {text: needs an update to the updater}}
   - act: {focus: settings.about.versions.copy}
-  - key: tab
-  - key: tab
-  - key: tab
+  - key: shift-tab
   - expect: {present: {text: needs an update to the updater}}
 - id: shared.models.installed.error.retry
   title: 'Settings window, settings.models.installed.error.retry: press by pointer'

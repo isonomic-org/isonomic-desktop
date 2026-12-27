@@ -65,6 +65,7 @@ mod developer_id;
 mod dist;
 mod e2e;
 mod edition;
+mod engine_app;
 // The engine gate signals and inspects processes the Unix way.
 #[cfg(unix)]
 mod gate;

@@ -22,8 +22,7 @@ use tokio::sync::watch;
 use ui::test::TestWindowExt as _;
 use ui::{
     div, px, size, AnyView, AnyWindowHandle, AppContext as _, Bounds, Context, Entity, IntoElement,
-    ParentElement as _, Point, Render, SharedString, TestAppContext, Window, WindowBounds,
-    WindowOptions,
+    ParentElement as _, Point, Render, TestAppContext, Window, WindowBounds, WindowOptions,
 };
 
 #[path = "support/going.rs"]
@@ -122,6 +121,12 @@ fn open(cx: &mut TestAppContext) -> Harness {
 }
 
 impl Harness {
+    /// Close the tab of `id` from its close button.
+    fn close(&self, cx: &mut TestAppContext, id: &str) {
+        going::close(cx, self.window, &self.shell, id);
+        cx.run_until_parked();
+    }
+
     /// A session of `app`, made outside the window.
     fn made<A: App>(&self, title: Option<&str>) -> SessionId {
         let client = self
@@ -158,16 +163,6 @@ impl Harness {
     /// Go to the tab of `id` shown last, or open one, as search does.
     fn go(&self, cx: &mut TestAppContext, id: &str) {
         going::go(cx, self.window, &self.shell, id);
-        cx.run_until_parked();
-    }
-
-    fn click(&self, cx: &mut TestAppContext, id: &str) {
-        cx.update_window(self.window, |_, window, cx| {
-            window.render_frame(cx);
-            window.click(SharedString::from(id.to_owned()), cx);
-            window.render_frame(cx);
-        })
-        .unwrap();
         cx.run_until_parked();
     }
 
@@ -239,7 +234,7 @@ fn a_chat_is_found_by_its_title_and_opened_by_its_link(cx: &mut TestAppContext) 
     assert!(!h.listed(cx).contains(&"Launch plan".to_owned()));
     h.keys(cx, "escape");
     cx.run_until_parked();
-    h.click(cx, "tab-close-com.isonomic.chat");
+    h.close(cx, "com.isonomic.chat");
     h.find(cx);
     h.answered(cx);
     assert_eq!(h.listed(cx)[0], "Launch plan");
@@ -261,7 +256,7 @@ fn what_an_app_on_screen_may_have_deleted_is_not_shown_from_before(cx: &mut Test
     h.keys(cx, "escape escape");
     cx.run_until_parked();
     h.go(cx, "com.isonomic.chat");
-    h.click(cx, "tab-close-com.isonomic.chat");
+    h.close(cx, "com.isonomic.chat");
     h.find(cx);
     h.keys(cx, "l a u");
     assert!(h.listed(cx).is_empty());

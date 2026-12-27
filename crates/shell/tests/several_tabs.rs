@@ -161,6 +161,12 @@ fn open(
 }
 
 impl Harness {
+    /// Close the tab of `id` from its close button.
+    fn close(&self, cx: &mut TestAppContext, id: &str) {
+        going::close(cx, self.window, &self.shell, id);
+        cx.run_until_parked();
+    }
+
     fn click(&self, cx: &mut TestAppContext, id: String) {
         cx.update_window(self.window, |_, window, cx| {
             window.render_frame(cx);
@@ -255,7 +261,7 @@ fn closing_one_tab_of_an_app_leaves_the_other(cx: &mut TestAppContext) {
     h.plus(cx, CHAT);
     h.built(cx);
     let second = format!("{CHAT}-2");
-    h.click(cx, format!("tab-close-{second}"));
+    h.close(cx, &second);
     assert_eq!(h.open_tabs(cx), [CHAT]);
     assert_eq!(h.selected(cx), CHAT, "its neighbour is shown");
     assert_eq!(unloads() - before.1, 1);
@@ -264,7 +270,7 @@ fn closing_one_tab_of_an_app_leaves_the_other(cx: &mut TestAppContext) {
     h.plus(cx, CHAT);
     h.built(cx);
     assert_eq!(h.open_tabs(cx), [CHAT, &second]);
-    h.click(cx, format!("tab-close-{CHAT}"));
+    h.close(cx, CHAT);
     assert_eq!(h.open_tabs(cx), [second]);
     assert!(h.shown(cx, format!("built-{}", before.0 + 3)));
 }
@@ -330,7 +336,7 @@ fn a_tab_closed_while_its_grant_is_on_its_way_leaves_the_app_working(cx: &mut Te
     h.plus(cx, CHAT);
     h.plus(cx, CHAT);
     // Both wait for the one grant; the second goes before it arrives.
-    h.click(cx, format!("tab-close-{CHAT}-2"));
+    h.close(cx, &format!("{CHAT}-2"));
     h.built(cx);
     h.plus(cx, CHAT);
     h.built(cx);
@@ -338,12 +344,12 @@ fn a_tab_closed_while_its_grant_is_on_its_way_leaves_the_app_working(cx: &mut Te
     let grants = calls.iter().filter(|c| c.method == "apps.grant").count();
     assert_eq!(grants, 1, "the first tab still has the grant");
     // With none left to wait, the next tab asks again.
-    h.click(cx, format!("tab-close-{CHAT}-2"));
-    h.click(cx, format!("tab-close-{CHAT}"));
+    h.close(cx, &format!("{CHAT}-2"));
+    h.close(cx, CHAT);
     h.plus(cx, CHAT);
     h.plus(cx, CHAT);
-    h.click(cx, format!("tab-close-{CHAT}"));
-    h.click(cx, format!("tab-close-{CHAT}-2"));
+    h.close(cx, CHAT);
+    h.close(cx, &format!("{CHAT}-2"));
     h.plus(cx, CHAT);
     h.built(cx);
     assert_eq!(h.open_tabs(cx), [CHAT]);

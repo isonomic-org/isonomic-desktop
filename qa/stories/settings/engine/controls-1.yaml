@@ -11,7 +11,7 @@ stories:
   - act: {click: {role: TreeItem, name: Engine}}
   - wait: {until: idle}
   - expect: {present: settings.engine}
-  - expect: {text: {target: settings.engine, contains: [Services, Startup, Performance, Diagnostics]}}
+  - expect: {text: {target: settings.engine, contains: [Services, Startup, Diagnostics]}}
   - expect: {all_named: settings.window}
   backend:
   - engine_calls: reads
@@ -226,16 +226,6 @@ stories:
   backend:
   - store: {general.keep_running: true}
   - engine_calls: reads
-- id: engine.versions
-  title: 'Engine, settings.engine.versions: read only: what it says'
-  covers: {settings.engine.versions: [known]}
-  steps:
-  - open: settings/engine
-  - expect: {present: settings.engine.versions}
-  - expect: {text: {target: settings.engine.versions, contains: [Isonomic Desktop, 0.9.0]}}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
 - id: engine.diagnostics
   title: 'Engine, settings.engine.diagnostics: press by pointer'
   covers: {settings.engine.diagnostics: [rest, pressed]}
@@ -334,22 +324,6 @@ stories:
   - expect: {absent: settings.engine.restart-dialog}
   backend:
   - call: {name: system.shutdown, times: 1}
-- id: engine.resource-profile
-  title: 'Engine, settings.engine.resource-profile: off, says "Later"; its reason shows on hover; pressing it does nothing'
-  covers: {settings.engine.resource-profile: [drawn]}
-  tags: [later]
-  steps:
-  - open: settings/engine
-  - expect: {present: settings.engine.resource-profile, disabled: settings.engine.resource-profile, text: {target: settings.engine.resource-profile, contains: Later}}
-  - act: {hover: settings.engine.resource-profile}
-  - pass: 1
-  - expect: {present: settings.engine.resource-profile.why, changed: {target: settings.engine, state: text}}
-  - act: {click: settings.engine.resource-profile}
-  - wait: {until: idle}
-  - expect: {alive: true}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
 - id: engine.flow.service-states
   title: 'Each service says its state: Healthy, Starting, Degraded, Stopped; a degraded one offers Retry and its last lines'
   covers: {'settings.engine.service.{service}': ['flow:service-states']}
