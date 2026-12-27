@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The apps a story mounts beside Home: Chat, and the SDK's smallest app,
+//! The apps a story mounts in the window: Chat, and the SDK's smallest app,
 //! against an engine in memory that grants their tokens and answers them.
 //! What it holds outlives the window, so a story can close and open it.
 

@@ -221,7 +221,7 @@ impl World {
         Ok(())
     }
 
-    /// Open the first-use window, or the main one at Home. After first use
+    /// Open the first-use window, or the main one with no tab open. After first use
     /// the main window takes over, on the same store.
     fn go_outside_settings(&mut self, route: &str) -> Result<(), String> {
         let (first_use, done) = match &self.opened()?.view {

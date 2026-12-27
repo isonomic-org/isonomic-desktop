@@ -41,7 +41,7 @@ pub struct World {
     pub account: Option<Arc<Account>>,
     /// What answers the first-use window.
     pub first_use: Option<Arc<FirstUse>>,
-    /// The apps mounted beside Home.
+    /// The apps mounted in the window.
     pub tabs: Option<Tabs>,
     pub store: Arc<Store>,
     pub login: Option<Arc<Login>>,
