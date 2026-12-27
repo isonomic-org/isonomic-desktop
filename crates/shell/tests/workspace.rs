@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use futures::StreamExt as _;
 use isonomic_proto::connections::ConnectionState;
+use isonomic_proto::models::{LogoPermission, Maker, MakerLogo, ModelFacts};
 use isonomic_testkit::TestEngine;
 use isonomic_testkit::SIGN_IN_PAGE;
 use shell::connectors;
@@ -58,6 +59,48 @@ fn the_catalogue_says_which_models_fit_and_why() {
     );
     // The tabs are the kinds the catalogue has.
     assert_eq!(catalog.tabs(), ["All models", "Chat", "Embeddings"]);
+}
+
+#[test]
+fn each_model_names_its_maker_and_only_a_granted_logo_counts() {
+    let (runtime, engine, workspace) = engine();
+    let facts = |maker: &str| ModelFacts {
+        maker: Some(maker.into()),
+        ..ModelFacts::default()
+    };
+    engine
+        .models()
+        .catalogue_facts("chat-small", facts("granted-lab"));
+    engine
+        .models()
+        .catalogue_facts("embed-small", facts("open-lab"));
+    let with_logo = |id: &str, name: &str, permission| {
+        let mut maker = Maker::new(id, name);
+        maker.logo = Some(MakerLogo {
+            permission,
+            terms: None,
+        });
+        maker
+    };
+    engine.models().add_maker(with_logo(
+        "granted-lab",
+        "Granted Lab",
+        LogoPermission::Granted,
+    ));
+    engine
+        .models()
+        .add_maker(with_logo("open-lab", "Open Lab", LogoPermission::OpenTerms));
+    let catalog = runtime.block_on(workspace.catalogue()).unwrap();
+    let maker = |id: &str| {
+        let model = catalog.models.iter().find(|m| m.id == id).unwrap();
+        (model.maker.clone().unwrap(), model.mark_name().to_owned())
+    };
+    let (granted, name) = maker("chat-small");
+    assert!(granted.granted);
+    assert_eq!(name, "Granted Lab");
+    let (open, name) = maker("embed-small");
+    assert!(!open.granted, "the maker's own terms are not enough");
+    assert_eq!(name, "Open Lab", "its letter is the maker's");
 }
 
 #[test]

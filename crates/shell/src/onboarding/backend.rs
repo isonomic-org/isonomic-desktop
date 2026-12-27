@@ -213,6 +213,7 @@ impl Workspace for Sample {
                 downloading: false,
                 fits,
                 fit_reason: Some(steps::fit_reason(fits).to_owned()),
+                maker: None,
             })
             .collect();
         let memory = self.short.lock().unwrap().unwrap_or(Memory::Enough);

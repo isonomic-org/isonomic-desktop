@@ -227,10 +227,7 @@ impl Onboarding {
             .filter(|(_, model)| catalog.listed(model, self.tabs[0], &sought))
             .map(|(index, model)| Row {
                 key: index,
-                picture: lists::mark(
-                    logos::model(&model.name, model.publisher.as_deref()),
-                    &model.name,
-                ),
+                picture: lists::mark(logos::maker(model.maker.as_ref()), model.mark_name()),
                 name: model.name.clone().into(),
                 about: model.line().into(),
                 beside: vec![lists::fit_pill(("onboarding-fit", index), model)],

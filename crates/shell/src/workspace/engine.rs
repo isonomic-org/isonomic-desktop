@@ -12,11 +12,11 @@ use futures::StreamExt as _;
 use isonomic_client::{Client, ClientError};
 use isonomic_proto::connections::{AddConnection, Connection};
 use isonomic_proto::models::{
-    CatalogueEntry, DownloadProgress, MemoryRefusal, ModelDetail, ModelState,
+    CatalogueEntry, DownloadProgress, LogoPermission, MemoryRefusal, ModelDetail, ModelState,
 };
 use isonomic_proto::ErrorCode;
 
-use super::{has_memory, Answer, Catalog, Memory, Model, Workspace};
+use super::{has_memory, Answer, Catalog, MakerMark, Memory, Model, Workspace};
 
 #[derive(Clone)]
 pub struct EngineWorkspace {
@@ -74,7 +74,11 @@ fn conversation_name(name: &str) -> String {
     name.split(" (").next().unwrap_or(name).trim().to_owned()
 }
 
-fn row(entry: CatalogueEntry) -> Model {
+fn row(entry: CatalogueEntry, makers: &[MakerMark]) -> Model {
+    let maker = entry.facts.maker.as_deref();
+    let maker = maker
+        .and_then(|id| makers.iter().find(|m| m.id == id))
+        .cloned();
     let detail = entry.detail;
     let state = detail.state;
     Model {
@@ -92,7 +96,33 @@ fn row(entry: CatalogueEntry) -> Model {
         fits: entry.fits,
         fit_reason: entry.fit_reason,
         id: detail.info.id,
+        maker,
     }
+}
+
+/// Each maker the entries name, asked once. One the engine can't say
+/// (unknown, or an engine without the call) is left out, so its models
+/// show their publisher's letter.
+async fn makers(models: &isonomic_client::Models, entries: &[CatalogueEntry]) -> Vec<MakerMark> {
+    let mut ids: Vec<&str> = entries
+        .iter()
+        .filter_map(|e| e.facts.maker.as_deref())
+        .collect();
+    ids.sort_unstable();
+    ids.dedup();
+    let asked = ids.into_iter().map(|id| models.maker(id));
+    futures::future::join_all(asked)
+        .await
+        .into_iter()
+        .filter_map(Result::ok)
+        .map(|maker| MakerMark {
+            granted: maker
+                .logo
+                .is_some_and(|logo| logo.permission == LogoPermission::Granted),
+            id: maker.id,
+            name: maker.name,
+        })
+        .collect()
 }
 
 /// What the engine's refusal says of this computer's memory. One that is
@@ -122,8 +152,9 @@ impl Workspace for EngineWorkspace {
                 _ => Memory::Enough,
             };
             let entries = models.catalogue().await.map_err(said)?;
+            let makers = makers(&models, &entries).await;
             Ok(Catalog {
-                models: entries.into_iter().map(row).collect(),
+                models: entries.into_iter().map(|e| row(e, &makers)).collect(),
                 memory,
             })
         })
