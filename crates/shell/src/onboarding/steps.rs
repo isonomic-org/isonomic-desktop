@@ -36,6 +36,26 @@ const ACCOUNT: (&str, &str, &str, usize) = (
     2,
 );
 
+/// The last step's words on where the app lives once the window closes:
+/// macOS has the menu bar icon; elsewhere the window only minimises and
+/// the quit key stops it.
+#[cfg(target_os = "macos")]
+const FINISH_HEADING: &str = concat!(app_name!(), " lives in your menu bar");
+#[cfg(target_os = "macos")]
+const FINISH_LEAD: &str = concat!(
+    "Closing the window keeps ",
+    app_name!(),
+    " running, so downloads can finish. To stop it, choose Quit from its menu bar icon."
+);
+#[cfg(not(target_os = "macos"))]
+const FINISH_HEADING: &str = concat!(app_name!(), " keeps running");
+#[cfg(not(target_os = "macos"))]
+const FINISH_LEAD: &str = concat!(
+    "Closing the window keeps ",
+    app_name!(),
+    " running, so downloads can finish. To stop it, press Ctrl+Q."
+);
+
 const fn step(
     id: &'static str,
     (label, name, about, bars): (&'static str, &'static str, &'static str, usize),
@@ -102,8 +122,8 @@ pub const STEPS: [Step; 4] = [
             ),
             5,
         ),
-        "Isonomic lives in your menu bar",
-        "Closing the window keeps Isonomic running, so downloads can finish. To stop it, choose Quit from its menu bar icon.",
+        FINISH_HEADING,
+        FINISH_LEAD,
         false,
         "Finish setup",
     ),
@@ -366,5 +386,16 @@ mod tests {
         let long = "did:iso:c6eeabb1d5d2823a365417297615ace4cf5dc74d1ea9f6cfa261b63b77b75353";
         assert_eq!(short(long), "did:iso:c6eeabb1\u{2026}b75353");
         assert_eq!(short("isonomic:7Q4K-M2XD-9PLV"), "isonomic:7Q4K-M2XD-9PLV");
+    }
+
+    #[test]
+    fn the_last_step_names_a_menu_bar_only_where_there_is_one() {
+        let finish = STEPS
+            .iter()
+            .find(|step| step.id == "onboarding-finish")
+            .expect("the last step");
+        let words = format!("{} {}", finish.heading, finish.lead);
+        assert_eq!(words.contains("menu bar"), cfg!(target_os = "macos"));
+        assert!(words.contains(crate::APP_NAME));
     }
 }
