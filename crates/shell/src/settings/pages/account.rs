@@ -21,9 +21,9 @@ use std::sync::Arc;
 
 use isonomic_proto::identity::KitStatus;
 
-use ui::base::{h_flex, v_flex};
+use ui::base::h_flex;
 use ui::component::avatar::Avatar;
-use ui::component::button::Button;
+use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::copy_button::CopyButton;
 use ui::component::setting::{SettingField, SettingItem};
 use ui::component::{Disableable as _, Sizable as _};
@@ -36,7 +36,7 @@ use super::super::data::Loaded;
 use super::super::dialogs::account::{self, Which};
 use super::super::engine::SettingsEngine;
 use super::super::model::SettingsModel;
-use super::super::{ids, states, Settings};
+use super::super::{icons, ids, states, Settings};
 use super::{account_signed_in, PageInputs};
 
 /// The page and section the kit's row is in.
@@ -149,21 +149,20 @@ pub const NO_PASSWORD_KIT: &str =
 pub const NO_PASSWORD: &str =
     "There is no password. On a new computer, the email or the wallet you sign in with finds your account.";
 
+/// The section with this computer's own identity, signing out and erasing.
+pub const THIS_COMPUTER: &str = "This computer";
+
 /// The rows of the section `title`, or `None` when it is not this page's.
 /// A section with no rows in the current state is left out.
 pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     let signed_in = inputs.account.signed_in().is_some();
     Some(match title {
         "Sign in" if signed_in => Vec::new(),
-        "Sign in" => vec![sign_in(inputs)],
-        "Profile" => vec![display_name(inputs), picture(inputs)],
-        "This computer\u{2019}s identity" => match inputs.left_out {
-            true => vec![local_id(inputs)],
-            false => vec![local_id(inputs), no_password(inputs)],
-        },
+        "Sign in" => sign_in(inputs),
+        "Profile" => vec![picture(inputs), display_name(inputs)],
+        THIS_COMPUTER => this_computer(inputs),
         SECTION if !inputs.left_out => Vec::new(),
         SECTION => recovery_kit(inputs),
-        "Danger zone" => danger_zone(inputs),
         other => account_signed_in::items(other, inputs)?,
     })
 }
@@ -214,7 +213,8 @@ pub(super) fn opens_id(
     })
 }
 
-fn sign_in(inputs: &PageInputs) -> SettingItem {
+/// Signed out: a row for each way in, and why one is off.
+fn sign_in(inputs: &PageInputs) -> Vec<SettingItem> {
     let usable = inputs.account.sign_in;
     let email = opens(
         inputs,
@@ -235,29 +235,36 @@ fn sign_in(inputs: &PageInputs) -> SettingItem {
         (true, false) => Some(NO_WALLET),
         (true, true) => None,
     };
-    SettingItem::render(move |_, _, _| {
-        let mut card = v_flex()
-            .w_full()
-            .gap_2()
-            .child(ui::div().child("Sign in to Isonomic"))
-            .child(h_flex().gap_2().child(email()).child(wallet()))
-            .child(ui::div().child("Everything on this computer works without an account."))
-            .child(ui::div().child(
-                "An account adds the same identity on your other computers, \
-                 and a way back in if this one is lost.",
-            ));
-        if usable {
-            card = card.child(ui::div().child(TEST_ACCOUNTS));
-        }
-        if let Some(note) = note {
-            card = card.child(states::findable(
+    let mut rows = vec![
+        SettingItem::new(
+            "Email",
+            SettingField::render(move |_, _, _| {
+                states::findable(ids::control(PAGE, "sign-in"), email().primary())
+            }),
+        )
+        .icon(icons::icon("email"))
+        .description("The same identity on your other computers, and a way back in.")
+        .keywords(["Sign in", "email", "Account"]),
+        SettingItem::new("Wallet", SettingField::render(move |_, _, _| wallet()))
+            .icon(icons::icon("keychain"))
+            .description("Sign in with a wallet you already have.")
+            .keywords(["Sign in", "wallet", "Account"]),
+    ];
+    let notes: Vec<&'static str> = usable
+        .then_some(TEST_ACCOUNTS)
+        .into_iter()
+        .chain(note)
+        .collect();
+    if !notes.is_empty() {
+        let says = notes.join(" ");
+        rows.push(SettingItem::render(move |_, _, _| {
+            states::findable(
                 ids::control(PAGE, "sign-in.note"),
-                ui::div().child(note),
-            ));
-        }
-        states::findable(ids::control(PAGE, "sign-in"), card)
-    })
-    .keywords(["Sign in", "email", "wallet", "Account"])
+                states::note("note", says.clone()),
+            )
+        }));
+    }
+    rows
 }
 
 fn display_name(inputs: &PageInputs) -> SettingItem {
@@ -273,6 +280,7 @@ fn display_name(inputs: &PageInputs) -> SettingItem {
         },
     );
     SettingItem::new("Display name", field)
+        .icon(icons::icon("user-avatar"))
         .description("Kept on this computer and never sent.")
         .keywords(["Display name", "Profile", "Account"])
 }
@@ -295,6 +303,7 @@ fn picture(inputs: &PageInputs) -> SettingItem {
             .child(choose())
     });
     SettingItem::new("Picture", field)
+        .icon(icons::icon("image"))
         .description("Kept on this computer and never sent.")
         .keywords(["Picture", "Profile", "Account"])
 }
@@ -335,6 +344,7 @@ fn local_id(inputs: &PageInputs) -> SettingItem {
         }
     });
     SettingItem::new(title, field)
+        .icon(icons::icon("laptop"))
         .description("This computer\u{2019}s own identity. Copy gives the whole of it.")
         .keywords([title, "identity", "Account"])
 }
@@ -417,8 +427,15 @@ fn no_password(inputs: &PageInputs) -> SettingItem {
     .keywords(["password", "Account"])
 }
 
-fn danger_zone(inputs: &PageInputs) -> Vec<SettingItem> {
-    let mut rows = account_signed_in::danger_zone(inputs);
+/// This computer's identity, then signing out, closing the account and
+/// erasing the identity. Under the recovery kit, the note on passwords
+/// goes with the kit (`show_left_out`).
+fn this_computer(inputs: &PageInputs) -> Vec<SettingItem> {
+    let mut rows = vec![local_id(inputs)];
+    if !inputs.left_out {
+        rows.push(no_password(inputs));
+    }
+    rows.extend(account_signed_in::danger_zone(inputs));
     // `identity.erase` does not exist in the engine yet.
     rows.push(
         states::not_available(
@@ -426,7 +443,7 @@ fn danger_zone(inputs: &PageInputs) -> Vec<SettingItem> {
             "Erase this identity from this computer",
             "This needs an engine update.",
         )
-        .keywords(["Erase this identity", "Danger zone", "Account"]),
+        .keywords(["Erase this identity", THIS_COMPUTER, "Account"]),
     );
     rows
 }

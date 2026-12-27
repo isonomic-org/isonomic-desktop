@@ -1,9 +1,9 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! About & updates: the versions, where updates stand (the same status the
-//! bar's update button shows) with Restart to update once one is ready,
-//! the legal pages, and help.
+//! About & updates: where updates stand for this version (the same status
+//! the bar's update button shows) with Restart to update once one is
+//! ready, the versions with a way to copy them, the legal pages, and help.
 //!
 //! Terms and the privacy policy ship with placeholder text, marked as
 //! such, until the real text is given. What has no way to work yet (a
@@ -14,6 +14,7 @@ use std::rc::Rc;
 
 use ui::base::h_flex;
 use ui::component::button::{Button, ButtonVariants as _};
+use ui::component::copy_button::CopyButton;
 use ui::component::setting::{
     SettingField, SettingGroup, SettingItem, SettingPage, SettingsSelection,
 };
@@ -34,7 +35,7 @@ pub const PAGE: &str = "about";
 /// Controls by name.
 pub const UPDATE_STATUS: &str = "update-status";
 pub const RELAUNCH: &str = "restart-to-update";
-pub const FIRST: &str = engine::VERSIONS;
+pub const FIRST: &str = UPDATE_STATUS;
 
 /// What a build without an update feed says.
 pub const NOT_SET_UP: &str = "Updates are not set up in this build.";
@@ -130,10 +131,6 @@ pub fn update_word(about: &AboutInputs) -> (&'static str, Tone, String) {
 /// The rows of the section `title`, or `None` when it is not About's.
 pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     let items = match title {
-        "Version" => vec![
-            engine::versions(PAGE, inputs),
-            sub_page_link(&inputs.selection, 0),
-        ],
         "Updates" => vec![
             status(&inputs.about),
             // The updater checks on its own schedule and has no way to be
@@ -148,11 +145,8 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
                 "Check now",
                 "Isonomic checks for updates every few hours. Checking by hand needs an update to the updater.",
             ),
-            states::later(
-                ids::control(PAGE, "release-channel"),
-                "Release channel",
-                "Comes in a later version.",
-            ),
+            versions(inputs),
+            sub_page_link(&inputs.selection, 0),
         ],
         "Legal" => vec![
             sub_page_link(&inputs.selection, 1),
@@ -240,9 +234,36 @@ fn status(about: &AboutInputs) -> SettingItem {
             .children(button)
             .into_any_element()
     });
-    SettingItem::new("Status", field)
+    let title = format!("Isonomic Desktop {}", engine::window_version());
+    SettingItem::new(SharedString::from(title), field)
         .description(SharedString::from(line))
-        .keywords(["Updates", "Update", "Status"])
+        .keywords(["Updates", "Update", "Status", "Version", "About & updates"])
+}
+
+/// The window's and the engine's versions on one line, and Copy.
+fn versions(inputs: &PageInputs) -> SettingItem {
+    let engine = inputs
+        .live
+        .engine
+        .clone()
+        .unwrap_or_else(|| states::NOT_AVAILABLE.to_string());
+    let line = format!(
+        "Isonomic Desktop {} \u{b7} Engine {engine}",
+        engine::window_version()
+    );
+    let copied = engine::copied_versions(&engine);
+    let field = SettingField::render(move |_, _, _| {
+        let id = ids::control(PAGE, engine::VERSIONS);
+        states::findable(
+            id.clone(),
+            CopyButton::new(ids::part(&id, "copy"))
+                .label("Copy")
+                .value(copied.clone()),
+        )
+    });
+    SettingItem::new("Versions", field)
+        .description(SharedString::from(line))
+        .keywords(["Version", "Versions", "Engine version", "About & updates"])
 }
 
 fn acknowledgements(about: &AboutInputs) -> SettingItem {

@@ -7,7 +7,8 @@
 //! system, the installed models' total from the catalogue, the Capsule
 //! folder, and whether the system encrypts the disk. Clean up lists every
 //! installed model with its size, since which are unused isn't known yet.
-//! Delete all data is the engine's to do and waits for it.
+//! Delete all data is the engine's to do and waits for it. The space bar
+//! by category waits for the engine's sizes too.
 
 use std::rc::Rc;
 use ui::assets::IconName;
@@ -51,13 +52,6 @@ fn waits(name: &str, title: &'static str) -> SettingItem {
     )
 }
 
-fn later(name: &str, title: &'static str) -> SettingItem {
-    tag(
-        states::later(ids::control(PAGE, name), title, "Comes in a later version."),
-        title,
-    )
-}
-
 /// A value under the id `name`.
 fn value(name: &str, title: &'static str, said: String) -> SettingItem {
     let id = ids::control(PAGE, name);
@@ -73,44 +67,26 @@ fn value(name: &str, title: &'static str, said: String) -> SettingItem {
 /// The rows of the section `title`, or `None` when it is not this page's.
 pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     let items = match title {
-        "This computer" => vec![
+        "What takes space" => vec![
             value(FIRST, "This disk", disk_words(inputs)),
             waits("isonomic-share", "Space Isonomic uses"),
-        ],
-        "What takes space" => vec![
             value("models", "Models", models_words(inputs)),
             waits(
                 "what-takes-space",
                 "App data, documents, memory, logs and backups",
             ),
+            waits("by-app", "Space by app"),
         ],
-        "By app" => vec![waits("by-app", "Space by app")],
         "Location" => vec![
             capsule_folder(inputs),
             waits("models-folder", "Models folder"),
         ],
-        "Clean up" => vec![
-            unused_models(inputs),
-            later("old-chats", "Old chats"),
-            later("old-logs", "Old logs"),
-            later("keep-logs-for", "Keep logs for"),
-        ],
+        "Clean up" => vec![unused_models(inputs)],
         "Protection" => vec![
-            value("encryption", "Disk encryption", encryption_words(inputs)),
-            tag(
-                SettingItem::render(|_, _, _| {
-                    states::findable(
-                        ids::control(PAGE, "own-encryption"),
-                        states::note("note", OWN_ENCRYPTION),
-                    )
-                }),
-                "Protection",
-            ),
+            value("encryption", "Disk encryption", encryption_words(inputs))
+                .description(OWN_ENCRYPTION),
         ],
-        "Your data" => vec![
-            later("export-everything", "Export everything"),
-            delete_all_row(inputs),
-        ],
+        "Your data" => vec![delete_all_row(inputs)],
         _ => return None,
     };
     Some(items)

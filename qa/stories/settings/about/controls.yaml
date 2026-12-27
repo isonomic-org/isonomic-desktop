@@ -9,7 +9,7 @@ stories:
   steps:
   - open: settings/about
   - expect: {present: settings.about}
-  - expect: {text: {target: settings.about, contains: [Version, Updates, Legal, Help]}}
+  - expect: {text: {target: settings.about, contains: [Updates, Legal, Help, Isonomic Desktop, Versions, Copy, What’s new]}}
   - expect: {all_named: settings.window}
   backend:
   - engine_calls: reads
@@ -20,7 +20,7 @@ stories:
   steps:
   - open: settings/about
   - expect: {present: settings.about.versions}
-  - expect: {text: {target: settings.about.versions, contains: [Isonomic Desktop, Engine, 0.9.0]}}
+  - expect: {text: {target: settings.about, contains: [Versions, Isonomic Desktop 0.9.0, Engine]}}
   backend:
   - engine_calls: reads
   - store_writes: 0
@@ -351,22 +351,6 @@ stories:
   - expect: {present: settings.about.documentation, disabled: settings.about.documentation, text: {target: settings.about.documentation, contains: Not available yet}}
   - act: {click: settings.about.documentation}
   - wait: {until: idle}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
-- id: about.release-channel
-  title: 'About, settings.about.release-channel: off, says "Later"; its reason shows on hover; pressing it does nothing'
-  covers: {settings.about.release-channel: [drawn]}
-  tags: [later]
-  steps:
-  - open: settings/about
-  - expect: {present: settings.about.release-channel, disabled: settings.about.release-channel, text: {target: settings.about.release-channel, contains: Later}}
-  - act: {hover: settings.about.release-channel}
-  - pass: 1
-  - expect: {present: settings.about.release-channel.why, changed: {target: settings.about, state: text}}
-  - act: {click: settings.about.release-channel}
-  - wait: {until: idle}
-  - expect: {alive: true}
   backend:
   - engine_calls: reads
   - store_writes: 0
