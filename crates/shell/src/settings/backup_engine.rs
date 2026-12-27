@@ -4,6 +4,7 @@
 //! The backup port over the engine's `backup.*` calls.
 
 use isonomic_client::{BackupCalls, Client, ClientError};
+use isonomic_proto::backup::Destination;
 use isonomic_proto::ErrorCode;
 use tokio::sync::watch;
 
@@ -65,11 +66,13 @@ impl BackupPort for EngineBackups {
     }
 
     fn snapshots(&self, folder: Option<String>) -> Asked<Snapshots> {
-        self.ask(|calls| async move { calls.snapshots(folder.as_deref()).await })
+        let place = folder.map(|path| Destination::Folder { path });
+        self.ask(|calls| async move { calls.snapshots(place.as_ref()).await })
     }
 
     fn restore(&self, folder: String, snapshot: Snapshot) -> Asked<RestoreReady> {
-        self.ask(|calls| async move { calls.restore(&folder, &snapshot).await })
+        let place = Destination::Folder { path: folder };
+        self.ask(|calls| async move { calls.restore(&place, &snapshot).await })
     }
 
     fn restore_cancel(&self) -> Asked<()> {
