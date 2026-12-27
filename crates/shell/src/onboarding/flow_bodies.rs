@@ -19,8 +19,10 @@ use ui::{
     MouseButton, ParentElement as _, SharedString, Styled as _,
 };
 
+use super::sign_in_view::account_row;
 use super::steps;
 use super::Onboarding;
+use crate::settings::account_port::AccountInfo;
 
 pub(super) fn card() -> Div {
     let (pad_x, pad_y) = fourth::CARD_PAD;
@@ -141,15 +143,24 @@ impl Onboarding {
     /// there.
     pub(super) fn created_says(&self) -> &'static steps::Created {
         match (&self.signed_in, self.restored) {
-            (Some(_), true) => &steps::SIGNED_IN_RESTORED,
-            (Some(_), false) => &steps::SIGNED_IN,
+            // Just signed in is "You are signed in", drawn by itself.
+            (Some(_), _) => &steps::SIGNED_IN_RESTORED,
             (None, true) => &steps::RESTORED,
             (None, false) if self.accounts.available() => &steps::LOCAL,
             (None, false) => &steps::LOCAL_ONLY,
         }
     }
 
+    /// The account just signed in to, unless a recovery kit was used too,
+    /// which the step says instead.
+    pub(super) fn signed_in_fresh(&self) -> Option<&AccountInfo> {
+        self.signed_in.as_ref().filter(|_| !self.restored)
+    }
+
     fn created(&self, cx: &mut Context<Self>) -> AnyElement {
+        if let Some(account) = self.signed_in_fresh() {
+            return account_row(account, cx);
+        }
         let says = self.created_says();
         let id = self.id().unwrap_or_default();
         div()
