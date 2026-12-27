@@ -313,7 +313,7 @@ pub const SECTIONS: &[Section] = &[
                 "about",
                 "About & updates",
                 "information",
-                &["Version", "Updates", "Legal", "Help"],
+                &["Updates", "Legal", "Help"],
                 false,
             ),
         ],

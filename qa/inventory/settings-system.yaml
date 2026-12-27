@@ -123,7 +123,7 @@ screens:
     id: settings.about
     status: built
     rows: own
-    sections: [version, updates, legal, help]
+    sections: [updates, legal, help]
     controls:
       - {id: versions, kind: value, status: built}
       - {id: versions.copy, kind: pressable, status: built}
@@ -143,4 +143,3 @@ screens:
       - {id: acknowledgements, kind: pressable, status: built, states: [opens-sub-page, not-available]}
       - {id: report-problem, kind: pressable, status: built, states: [not-available]}
       - {id: documentation, kind: pressable, status: built, states: [not-available]}
-    later: [release-channel]

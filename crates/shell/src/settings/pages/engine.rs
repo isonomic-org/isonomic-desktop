@@ -242,6 +242,11 @@ fn service_row(first: bool, status: &ServiceStatus, inputs: &PageInputs) -> Sett
     }
 }
 
+/// The versions as Copy puts them on the clipboard, one a line.
+pub fn copied_versions(engine: &str) -> String {
+    format!("Isonomic Desktop {}\nEngine {engine}", window_version())
+}
+
 /// The window's and the engine's versions, with a way to copy them.
 pub fn versions(page: &'static str, inputs: &PageInputs) -> SettingItem {
     let id = ids::control(page, VERSIONS);
@@ -254,7 +259,7 @@ pub fn versions(page: &'static str, inputs: &PageInputs) -> SettingItem {
             .columns(1)
             .item("Isonomic Desktop", window_version(), 1)
             .item("Engine", engine.clone(), 1);
-        let copied = format!("Isonomic Desktop {}\nEngine {engine}", window_version());
+        let copied = copied_versions(&engine);
         div()
             .id(id.clone())
             .test_support()
