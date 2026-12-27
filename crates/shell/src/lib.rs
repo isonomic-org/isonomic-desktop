@@ -55,6 +55,14 @@ macro_rules! app_name {
 /// The app's own name, as [`app_name`] gives it.
 pub const APP_NAME: &str = app_name!();
 
+/// What the system knows the app by: on Linux its windows' class, by
+/// which they are grouped. Isonomic Test is an app of its own here too.
+pub const APP_ID: &str = if cfg!(feature = "test-sign-in") {
+    "com.isonomic.desktop.test"
+} else {
+    "com.isonomic.desktop"
+};
+
 pub mod acknowledgements;
 pub mod apps;
 mod bar;
