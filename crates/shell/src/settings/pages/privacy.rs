@@ -11,6 +11,7 @@
 //! nothing is sent. Activity is not built (G15).
 
 use std::rc::Rc;
+use ui::assets::IconName;
 
 use reports::settings::Mode;
 use ui::base::v_flex;
@@ -187,6 +188,7 @@ fn by_app(inputs: &PageInputs) -> Vec<SettingItem> {
         return vec![SettingItem::render(move |_, _, _| {
             states::empty(
                 id.clone(),
+                IconName::Apps,
                 "No apps",
                 "No app here can be given your folders or the web.",
                 None,

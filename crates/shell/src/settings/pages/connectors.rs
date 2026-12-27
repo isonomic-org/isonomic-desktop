@@ -8,6 +8,7 @@
 //! `connections.list`, `add`, `sign_in`, `remove` and `tools`.
 
 use isonomic_proto::connections::{Connection, ConnectionState};
+use ui::assets::IconName;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::setting::{SettingField, SettingItem};
 use ui::component::{Disableable as _, Sizable as _};
@@ -103,6 +104,7 @@ fn connected(inputs: &PageInputs) -> Vec<SettingItem> {
                     .gap_2()
                     .child(states::empty(
                         ids::part(&id, "empty"),
+                        IconName::Plug,
                         "Nothing connected yet",
                         "Connect a tool and your apps can use it when you ask.",
                         None,
@@ -200,6 +202,7 @@ fn catalog(inputs: &PageInputs) -> Vec<SettingItem> {
                 id.clone(),
                 states::empty(
                     ids::part(&id, "empty"),
+                    IconName::Search,
                     "No match",
                     "Try other words.",
                     None,

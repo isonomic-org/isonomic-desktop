@@ -184,15 +184,19 @@ pub fn loading(id: impl Into<SharedString>, what: impl Into<SharedString>) -> im
     findable(id, skeletons)
 }
 
-/// A list with nothing in it: one line and, where it helps, one action.
+/// A list with nothing in it: an icon for what the list holds, one line
+/// and, where it helps, one action.
 pub fn empty(
     id: impl Into<SharedString>,
+    icon: ui::assets::IconName,
     title: impl Into<SharedString>,
     body: impl Into<SharedString>,
     action: Option<(SharedString, Action)>,
 ) -> impl IntoElement {
     let id = id.into();
-    let panel = EmptyStatePanel::new("panel", EmptyReason::Fresh, title, body).compact(true);
+    let panel = EmptyStatePanel::new("panel", EmptyReason::Fresh, title, body)
+        .icon(icon)
+        .bare(true);
     let panel = match action {
         Some((label, act)) => panel.primary(label, move |window, cx| act(window, cx)),
         None => panel,

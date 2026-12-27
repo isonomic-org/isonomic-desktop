@@ -8,6 +8,7 @@
 //! providers change, so the list is read again after each action.
 
 use std::rc::Rc;
+use ui::assets::IconName;
 
 use isonomic_proto::providers::{ModelProvider, ProviderFormat, ProviderState};
 use ui::component::button::{Button, ButtonVariants as _};
@@ -54,6 +55,7 @@ pub fn items(inputs: &PageInputs) -> Vec<SettingItem> {
                         id.clone(),
                         states::empty(
                             ids::part(&id, "empty"),
+                            IconName::Cloud,
                             "No providers",
                             "Add one to use models that run elsewhere.",
                             None,
