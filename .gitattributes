@@ -1,2 +1,4 @@
-# The QA scripts run under bash on Windows too, which does not accept CRLF.
-*.sh text eol=lf
+# Every text file is checked out with LF, on Windows too: the QA scripts run
+# under bash, which does not accept CRLF, and the tests read sources and
+# stories as they are written (notices, sizes, exact lines).
+* text=auto eol=lf

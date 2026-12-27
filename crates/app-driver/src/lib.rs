@@ -6,7 +6,7 @@
 //! and ends it by the keys a person quits with, or as the system does. It knows the port's lines and
 //! nothing of any one app, so every app's stories can use it.
 
-use std::io::{self, BufRead, BufReader, Write};
+use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant, SystemTime};
@@ -17,8 +17,6 @@ const SOCKET: &str = "ISONOMIC_UI_AUTOMATION_SOCKET";
 const LOG: &str = "ISONOMIC_UI_AUTOMATION_LOG";
 /// How long an app may take from its start to an answering port.
 const STARTS_IN: Duration = Duration::from_secs(60);
-/// How long one call may take to be answered.
-const ANSWERS_IN: Duration = Duration::from_secs(60);
 /// How long an app may take to end once it is asked to.
 const ENDS_IN: Duration = Duration::from_secs(30);
 /// The window's key for Quit: Cmd-Q on the Mac, Ctrl-Q elsewhere.
@@ -313,9 +311,11 @@ fn opened(socket: &Path) -> Option<SystemTime> {
 
 #[cfg(unix)]
 fn open(socket: &Path) -> io::Result<(Asks, Answers)> {
+    /// How long one call may take to be answered.
+    const ANSWERS_IN: Duration = Duration::from_secs(60);
     let asks = std::os::unix::net::UnixStream::connect(socket)?;
     asks.set_read_timeout(Some(ANSWERS_IN))?;
-    let answers = BufReader::new(asks.try_clone()?);
+    let answers = io::BufReader::new(asks.try_clone()?);
     Ok((Box::new(asks), Box::new(answers)))
 }
 
