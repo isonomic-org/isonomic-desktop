@@ -126,7 +126,6 @@ stories:
 - id: account.x.large-text-900
   title: 'Account: at 900 by 700 with large text every row stays inside the window (#274)'
   covers: {settings.account: [narrow, large-text]}
-  known: {why: 'The kit''s setting row gives its field a fixed width (w_64) and the field slot never shrinks, so at 900 wide with large text the Display name box runs past the window', fails: 'inside_the_window: 1: TextInput Some("Display name")'}
   tags: [visual]
   steps:
   - window: {size: [900, 700]}

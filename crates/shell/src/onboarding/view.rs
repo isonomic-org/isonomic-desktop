@@ -121,6 +121,7 @@ impl Onboarding {
                     .text_pair(size, line)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(design::ink())
+                    .tab_stop(self.terms_now().is_none())
                     .on_click(cx.listener(|view, _, _, cx| view.choose(Chosen::Recover, cx)))
                     .child("Recover existing account"),
             )
