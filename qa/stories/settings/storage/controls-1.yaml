@@ -11,7 +11,7 @@ stories:
   - act: {click: {role: TreeItem, name: Capsule & storage}}
   - wait: {until: idle}
   - expect: {present: settings.storage}
-  - expect: {text: {target: settings.storage, contains: [This computer, What takes space, By app, Location, Clean up, Protection, Your data]}}
+  - expect: {text: {target: settings.storage, contains: [What takes space, Location, Clean up, Protection, Your data]}}
   - expect: {all_named: settings.window}
   backend:
   - engine_calls: reads
@@ -209,16 +209,6 @@ stories:
   title: 'Capsule & storage: settings.storage.encryption in state "off"'
   covers: {settings.storage.encryption: ['off']}
   blocked: 'Not here: only the system of a Mac says whether its disk is encrypted.'
-- id: storage.own-encryption
-  title: 'Capsule & storage, settings.storage.own-encryption: shown when it applies'
-  covers: {settings.storage.own-encryption: [drawn]}
-  steps:
-  - open: settings/storage
-  - expect: {present: settings.storage.own-encryption}
-  - expect: {text: {target: settings.storage.own-encryption, contains: Isonomic does not encrypt the Capsule itself.}}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
 - id: storage.delete-all@not-available
   title: 'Capsule & storage: settings.storage.delete-all in state "not-available"'
   covers: {settings.storage.delete-all: [not-available]}

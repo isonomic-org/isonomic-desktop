@@ -194,7 +194,7 @@ fn services_show_live_and_retry_starts_a_degraded_one(cx: &mut TestAppContext) {
     assert!(h.shown(cx, &page::services_id()));
     assert!(h.shown(cx, &service_id("postgres", "")));
     assert!(!h.shown(cx, &service_id("postgres", "retry")));
-    assert!(h.shown(cx, &ids::control(page::PAGE, page::VERSIONS)));
+    assert!(!h.shown(cx, &ids::control(page::PAGE, page::VERSIONS)));
 
     h.engine.set_state("postgres", ServiceState::Degraded);
     h.engine.on_retry("postgres", ServiceState::Healthy);

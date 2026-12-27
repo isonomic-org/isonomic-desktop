@@ -20,7 +20,7 @@ stories:
   - wait: {until: present, target: settings.appearance.reset-dialog}
   - act: {click: settings.appearance.reset-dialog.confirm}
   - wait: {until: absent, target: settings.appearance.reset-dialog}
-  - expect: {selected: {role: Tab, name: Match system}}
+  - expect: {selected: {role: Tab, name: System}}
   backend:
   - store_lacks: [appearance.mode]
   - store: {notify.downloads: false}

@@ -18,9 +18,12 @@ use ui::{ParentElement as _, SharedString, Styled as _};
 
 use super::super::account_port::{leaving, AccountInfo, AccountKind, ChainStatus, NOT_YET};
 use super::super::dialogs::{account::Which, confirm};
-use super::super::{ids, states};
+use super::super::{icons, ids, states};
 use super::account::{button, day, opens, PAGE};
 use super::PageInputs;
+
+/// The section with the account's address and where it stands.
+pub const YOUR_ACCOUNT: &str = "Your account";
 
 /// Why a wallet account has no Unlink.
 pub const OWN_WALLET: &str =
@@ -35,12 +38,12 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     let Some(account) = inputs.account.signed_in().cloned() else {
         return matches!(
             title,
-            "Account" | "Sign-in methods" | "Computers" | "Your data"
+            YOUR_ACCOUNT | "Sign-in methods" | "Computers" | "Your data"
         )
         .then(Vec::new);
     };
     Some(match title {
-        "Account" => account_rows(&account),
+        YOUR_ACCOUNT => account_rows(&account),
         "Sign-in methods" => methods(&account, inputs),
         "Computers" => vec![computers(&account, inputs)],
         "Your data" => your_data(inputs),
@@ -67,6 +70,7 @@ fn account_rows(account: &AccountInfo) -> Vec<SettingItem> {
                 )
         }),
     )
+    .icon(icons::icon("account"))
     .keywords(["Account address", "Account"]);
     let chain = account.chain;
     let tone = match chain {
@@ -231,8 +235,12 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
         }
     };
     vec![
-        email.keywords(["Email", "Sign-in methods", "Account"]),
-        wallet.keywords(["Wallet", "Sign-in methods", "Account"]),
+        email
+            .icon(icons::icon("email"))
+            .keywords(["Email", "Sign-in methods", "Account"]),
+        wallet
+            .icon(icons::icon("keychain"))
+            .keywords(["Wallet", "Sign-in methods", "Account"]),
     ]
 }
 
@@ -251,11 +259,9 @@ fn computers(account: &AccountInfo, inputs: &PageInputs) -> SettingItem {
         Some(1) => "1 computer in this account".to_string(),
         Some(n) => format!("{n} computers in this account"),
     };
-    SettingItem::new(count, SettingField::render(move |_, _, _| open())).keywords([
-        "Computers",
-        "devices",
-        "Account",
-    ])
+    SettingItem::new(count, SettingField::render(move |_, _, _| open()))
+        .icon(icons::icon("devices"))
+        .keywords(["Computers", "devices", "Account"])
 }
 
 fn your_data(inputs: &PageInputs) -> Vec<SettingItem> {
@@ -288,6 +294,7 @@ fn your_data(inputs: &PageInputs) -> Vec<SettingItem> {
             "Export account data",
             SettingField::render(move |_, _, _| export()),
         )
+        .icon(icons::icon("export"))
         .description(SharedString::from(said))
         .keywords(["Export account data", "Account"]),
         later("sign-in-with-isonomic", "Sign in with Isonomic"),
@@ -321,16 +328,18 @@ pub fn danger_zone(inputs: &PageInputs) -> Vec<SettingItem> {
             "Sign out on this computer",
             SettingField::render(move |_, _, _| sign_out()),
         )
+        .icon(icons::icon("logout"))
         .description(failed("sign-out").unwrap_or_else(|| leaving(Some(account)).into()))
-        .keywords(["Sign out", "Danger zone", "Account"]),
+        .keywords(["Sign out", "This computer", "Account"]),
         SettingItem::new(
             "Close account",
             SettingField::render(move |_, _, _| close()),
         )
+        .icon(icons::icon("trash-can"))
         .description(failed("close").unwrap_or_else(|| match closes {
             true => "Ends the account on every computer.".into(),
             false => format!("Ends the account on every computer. {NOT_YET}").into(),
         }))
-        .keywords(["Close account", "Danger zone", "Account"]),
+        .keywords(["Close account", "This computer", "Account"]),
     ]
 }

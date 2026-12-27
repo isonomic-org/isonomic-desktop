@@ -92,7 +92,7 @@ stories:
   - expect: {present: settings, absent: no-tabs}
 - id: main-window.close-the-last
   title: Closing the last tab says no tab is open, and the plus still opens an app
-  covers: {no-tabs: [after-the-last], tab-close-button-com.isonomic.hello: [pressed]}
+  covers: {no-tabs: [after-the-last], tab-close-0: [pressed]}
   given: {tabs: [hello]}
   steps:
   - open: window
@@ -100,7 +100,7 @@ stories:
   - act: {click: new-tab-com.isonomic.hello}
   - wait: {until: present, target: app-com.isonomic.hello}
   - expect: {absent: no-tabs}
-  - act: {click: tab-close-button-com.isonomic.hello}
+  - act: {click: {role: Button, name: Close Hello}}
   - expect: {present: [no-tabs, {text: No tabs open}], absent: [app-com.isonomic.hello, {role: Tab, name: Hello}]}
   - act: {click: new-tab-button}
   - act: {click: new-tab-com.isonomic.hello}

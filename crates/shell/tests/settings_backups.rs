@@ -15,7 +15,7 @@ use std::sync::Arc;
 use futures::future::BoxFuture;
 use isonomic_app::MemorySettings;
 use isonomic_client::Live;
-use isonomic_proto::backup::{Every, RestoreReady, Snapshot, Snapshots};
+use isonomic_proto::backup::{Destination, Every, RestoreReady, Snapshot, Snapshots};
 use isonomic_proto::identity::KitStatus;
 use isonomic_testkit::{TestEngine, OTHER_COMPUTER};
 use shell::logs::LogSource;
@@ -34,6 +34,13 @@ use ui::{
 };
 
 const FOLDER: &str = "/Volumes/Backup Disk/Isonomic";
+
+/// The folder, as the test engine names a place backups go.
+fn place() -> Destination {
+    Destination::Folder {
+        path: FOLDER.into(),
+    }
+}
 
 /// The engine's answers, waited for at once: the test's executor can't
 /// see the client's own threads.
@@ -224,7 +231,7 @@ fn a_folder_turns_backups_on_and_back_up_now_saves(cx: &mut TestAppContext) {
     h.act(cx, |v, cx| v.back_up_now(None, cx));
     assert!(!h.shows(cx, &none), "a snapshot is saved");
     assert!(h.says(cx).contains("Saved"), "{}", h.says(cx));
-    assert_eq!(h.engine.backup().snapshots_in(FOLDER).len(), 1);
+    assert_eq!(h.engine.backup().snapshots_in(&place()).len(), 1);
 }
 
 #[ui::test]
@@ -232,7 +239,7 @@ fn another_computers_backup_is_named_and_saved_on_top_of(cx: &mut TestAppContext
     let h = open(cx);
     h.act(cx, |v, cx| v.set_backup_folder(FOLDER.into(), cx));
     h.act(cx, |v, cx| v.back_up_now(None, cx));
-    h.engine.backup().other_computer_saves(FOLDER);
+    h.engine.backup().other_computer_saves(&place());
     h.act(cx, |v, cx| v.back_up_now(None, cx));
     let conflict = ids::control(backups::PAGE, "conflict");
     assert!(h.shows(cx, &conflict));
@@ -243,7 +250,7 @@ fn another_computers_backup_is_named_and_saved_on_top_of(cx: &mut TestAppContext
     );
     h.act(cx, |v, cx| v.back_up_now(Some(2), cx));
     assert!(!h.shows(cx, &conflict));
-    assert_eq!(h.engine.backup().snapshots_in(FOLDER).len(), 3);
+    assert_eq!(h.engine.backup().snapshots_in(&place()).len(), 3);
 }
 
 #[ui::test]
@@ -257,7 +264,7 @@ fn a_restore_is_fetched_then_the_engine_restarts(cx: &mut TestAppContext) {
         h.shows(cx, &ids::part(&from, "0")),
         "the snapshot is offered"
     );
-    let snapshot = h.engine.backup().snapshots_in(FOLDER)[0].clone();
+    let snapshot = h.engine.backup().snapshots_in(&place())[0].clone();
     // Without the key: the recovery kit is named, nothing is fetched.
     h.engine.backup().set_key(false);
     h.act(cx, |v, cx| v.restore_snapshot(snapshot.clone(), cx));
@@ -283,7 +290,7 @@ fn a_fetched_restore_is_offered_in_a_new_window(cx: &mut TestAppContext) {
     h.act(cx, |v, cx| v.set_backup_folder(FOLDER.into(), cx));
     h.act(cx, |v, cx| v.back_up_now(None, cx));
     h.act(cx, |v, cx| v.list_restore_folder(FOLDER.into(), cx));
-    let snapshot = h.engine.backup().snapshots_in(FOLDER)[0].clone();
+    let snapshot = h.engine.backup().snapshots_in(&place())[0].clone();
     h.act(cx, |v, cx| v.restore_snapshot(snapshot, cx));
     let (window, view) = window_on(cx, Arc::clone(&h.source));
     let again = Harness { window, view, ..h };
@@ -299,7 +306,7 @@ fn reading_again_brings_newer_snapshots(cx: &mut TestAppContext) {
     let h = open(cx);
     h.act(cx, |v, cx| v.set_backup_folder(FOLDER.into(), cx));
     h.act(cx, |v, cx| v.back_up_now(None, cx));
-    h.engine.backup().other_computer_saves(FOLDER);
+    h.engine.backup().other_computer_saves(&place());
     let count = |h: &Harness, cx: &mut TestAppContext| {
         h.view.read_with(cx, |v, _| {
             v.backups().snapshots.ready().map(|s| s.items.len())
@@ -315,7 +322,7 @@ fn a_new_folder_forgets_the_old_folders_conflict(cx: &mut TestAppContext) {
     let h = open(cx);
     h.act(cx, |v, cx| v.set_backup_folder(FOLDER.into(), cx));
     h.act(cx, |v, cx| v.back_up_now(None, cx));
-    h.engine.backup().other_computer_saves(FOLDER);
+    h.engine.backup().other_computer_saves(&place());
     h.act(cx, |v, cx| v.back_up_now(None, cx));
     assert!(h.view.read_with(cx, |v, _| v.backups().conflict.is_some()));
     h.act(cx, |v, cx| v.set_backup_folder("/Volumes/Other".into(), cx));
@@ -328,7 +335,7 @@ fn a_restore_can_be_cancelled(cx: &mut TestAppContext) {
     h.act(cx, |v, cx| v.set_backup_folder(FOLDER.into(), cx));
     h.act(cx, |v, cx| v.back_up_now(None, cx));
     h.act(cx, |v, cx| v.list_restore_folder(FOLDER.into(), cx));
-    let snapshot = h.engine.backup().snapshots_in(FOLDER)[0].clone();
+    let snapshot = h.engine.backup().snapshots_in(&place())[0].clone();
     h.act(cx, |v, cx| v.restore_snapshot(snapshot, cx));
     h.act(cx, |v, cx| v.cancel_restore(cx));
     let from = ids::control(backups::PAGE, "restore-from");
@@ -341,7 +348,7 @@ fn a_folder_that_cant_be_read_says_why_once(cx: &mut TestAppContext) {
     let h = open(cx);
     h.act(cx, |v, cx| v.set_backup_folder(FOLDER.into(), cx));
     h.act(cx, |v, cx| v.back_up_now(None, cx));
-    h.engine.backup().unplug(FOLDER);
+    h.engine.backup().unplug(&place());
     h.act(cx, |v, cx| v.list_restore_folder(FOLDER.into(), cx));
     let (said, listed) = h.view.read_with(cx, |v, _| {
         let data = v.backups();

@@ -5,6 +5,7 @@
 //! its default.
 
 use std::rc::Rc;
+use ui::component::button::ButtonVariant;
 
 use ui::component::button::Button;
 use ui::component::setting::{SettingField, SettingItem};
@@ -74,6 +75,7 @@ fn reset(inputs: &PageInputs) -> SettingItem {
         confirm::reset_button(
             ids::control(PAGE, "reset"),
             ids::control(PAGE, "reset-dialog"),
+            ButtonVariant::Danger,
             "Reset all settings?",
             RESET_SAYS,
             Rc::new(move |_, cx| {

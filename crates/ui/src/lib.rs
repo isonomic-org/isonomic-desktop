@@ -56,6 +56,11 @@ pub mod tokens {
         size(px(720.), px(600.))
     }
 
+    /// How wide a slider is at the end of a settings row.
+    pub fn setting_slider_width() -> Pixels {
+        px(300.)
+    }
+
     /// The widest a page of text and controls grows, so lines stay
     /// readable on a wide window.
     pub fn content_width() -> Pixels {

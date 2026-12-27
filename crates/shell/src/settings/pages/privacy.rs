@@ -3,13 +3,13 @@
 
 //! Privacy & permissions: what stays on this computer, what each app may
 //! reach (on its own page, `app_page`), remembered approvals, problem
-//! reports and usage analytics. What an app holds is the engine's
-//! (`permissions.*`); problem reports are the window's own.
+//! reports and usage analytics, and what is kept where. What an app holds
+//! is the engine's (`permissions.*`); problem reports are the window's own.
 //!
 //! "Only this device" is left out, as the design has no such control; its
 //! Models row and the summary's link to it are drawn only by tests. No
 //! analytics sender exists (G9): the switch is saved, off by default, and
-//! nothing is sent. Activity is not built (G15).
+//! nothing is sent.
 
 use std::rc::Rc;
 use ui::assets::IconName;
@@ -54,17 +54,26 @@ pub const SUMMARY: &str = "Everything stays on this computer unless you turn som
 pub const COLLECTED: &str = "Which features are used and how often, the app version and the \
      system version. Never your chats, files, memory, prompts, keys or anything you type.";
 
-/// Said under Your account while no account is signed in.
+/// Said under What is kept where while no account is signed in.
 pub const NO_ACCOUNT: &str = "You are not signed in. Everything you keep stays on this computer.";
 
-/// What is kept where, once signed in.
-pub const KEPT_WHERE: [&str; 3] = [
-    "On this computer only: display name and picture, the names of your computers, chats, \
-     files, memory, provider and connector keys.",
-    "On the Isonomic chain, in public: the account address, that its keys changed and when, \
-     the public keys, and a linked wallet\u{2019}s address. No name, email, device model or content.",
-    "With Isonomic\u{2019}s sign-in service: the email address and the account address it \
-     points to. Deleted when you close the account.",
+/// What is kept where, once signed in: where, then what.
+pub const KEPT_WHERE: [(&str, &str); 3] = [
+    (
+        "On this computer only",
+        "Display name and picture, the names of your computers, chats, files, memory, \
+         provider and connector keys.",
+    ),
+    (
+        "On the Isonomic chain, in public",
+        "The account address, that its keys changed and when, the public keys, and a linked \
+         wallet\u{2019}s address. No name, email, device model or content.",
+    ),
+    (
+        "With Isonomic\u{2019}s sign-in service",
+        "The email address and the account address it points to. Deleted when you close the \
+         account.",
+    ),
 ];
 
 /// The control first on the page, for tests.
@@ -77,27 +86,21 @@ pub const MODES: [(Mode, &str); 3] = [
     (Mode::Never, "Never send"),
 ];
 
+/// The section of problem reports and usage analytics.
+pub const REPORTS: &str = "Reports and analytics";
+
+/// The section of what is kept where.
+pub const KEPT: &str = "What is kept where";
+
 /// The rows of the section `title`, or `None` when it is not this page's.
 pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     let items = match title {
         "Summary" => vec![summary(inputs)],
-        "What each app can reach" => by_app(inputs),
+        APPS => by_app(inputs),
         "Remembered approvals" => vec![clear_approvals(inputs)],
-        "Your account" => vec![your_account(inputs)],
-        "Screen and sound" => vec![
-            states::later(
-                ids::control(PAGE, "screen-and-sound"),
-                "Read my screen, click and type, microphone and sound",
-                "Comes in a later version.",
-            ),
-            states::later(
-                ids::control(PAGE, "apps-never-read"),
-                "Apps that are never read",
-                "Comes in a later version.",
-            ),
-        ],
-        "Problem reports" => vec![report_mode(inputs), privacy_reports::kept_link(inputs)],
-        "Usage analytics" => vec![
+        REPORTS => vec![
+            report_mode(inputs),
+            privacy_reports::kept_link(inputs),
             switch(
                 &inputs.model,
                 "Share anonymous usage data to help improve Isonomic",
@@ -108,11 +111,7 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
             .keywords(["Usage analytics", "Privacy & permissions"]),
             privacy_reports::sent_link(inputs),
         ],
-        "Activity" => vec![states::not_available(
-            ids::control(PAGE, "open-activity"),
-            "Open Activity",
-            "Activity is not in this version of Isonomic yet.",
-        )],
+        KEPT => kept_where(inputs),
         _ => return None,
     };
     Some(items)
@@ -179,7 +178,7 @@ fn summary(inputs: &PageInputs) -> SettingItem {
             v_flex()
                 .w_full()
                 .gap_2()
-                .child(states::note("summary", SUMMARY))
+                .child(states::note("summary", SUMMARY).icon(IconName::Security))
                 .when(left_out, |this| this.child(open)),
         )
     })
@@ -193,7 +192,7 @@ fn summary(inputs: &PageInputs) -> SettingItem {
 fn by_app(inputs: &PageInputs) -> Vec<SettingItem> {
     let apps: Vec<_> = inputs.apps.iter().filter(|app| app.has_page()).collect();
     if apps.is_empty() {
-        let id = ids::section(PAGE, "What each app can reach");
+        let id = ids::section(PAGE, APPS);
         return vec![SettingItem::render(move |_, _, _| {
             states::empty(
                 id.clone(),
@@ -220,42 +219,42 @@ fn by_app(inputs: &PageInputs) -> Vec<SettingItem> {
                 && inputs.engine.is_some()
                 && !inputs.offline;
             let (view, id) = (inputs.view.clone(), app.id.clone());
+            let row = ids::control(PAGE, &format!("app.{}", slug(&id)));
+            let keywords = [
+                app.name.as_str(),
+                "What each app can reach",
+                "Privacy & permissions",
+            ];
+            let name = SharedString::from(app.name.clone());
+            let description = SharedString::from(description);
+            if !failed {
+                // A row that opens the app's page, with the library's chevron.
+                return SettingItem::link(name, move |_, cx| {
+                    let _ = view.update(cx, |view, cx| view.open_app_page(&id, cx));
+                })
+                .id(row)
+                .description(description)
+                .keywords(keywords);
+            }
+            // The engine's words are the row's description.
             let field = SettingField::render(move |_, _, _| {
                 let (view, id) = (view.clone(), id.clone());
-                let row = ids::control(PAGE, &format!("app.{}", slug(&id)));
-                let button = if failed {
-                    // The engine's words are the row's description.
-                    Button::new(ids::part(&row, "retry"))
-                        .label("Retry")
-                        .small()
-                        .on_click(move |_, _, cx| {
-                            let id = id.clone();
-                            let _ = view.update(cx, |view, cx| view.read_held(id, cx));
-                        })
-                } else {
-                    Button::new(row)
-                        .label("Open")
-                        .small()
-                        .ghost()
-                        .on_click(move |_, _, cx| {
-                            let id = id.clone();
-                            let _ = view.update(cx, |view, cx| view.open_app_page(&id, cx));
-                        })
-                };
+                let button = Button::new(ids::part(&row, "retry"))
+                    .label("Retry")
+                    .small()
+                    .on_click(move |_, _, cx| {
+                        let id = id.clone();
+                        let _ = view.update(cx, |view, cx| view.read_held(id, cx));
+                    });
                 if ix == 0 {
-                    states::findable(ids::section(PAGE, "What each app can reach"), button)
-                        .into_any_element()
+                    states::findable(ids::section(PAGE, APPS), button).into_any_element()
                 } else {
                     button.into_any_element()
                 }
             });
-            SettingItem::new(SharedString::from(app.name.clone()), field)
-                .description(SharedString::from(description))
-                .keywords([
-                    app.name.as_str(),
-                    "What each app can reach",
-                    "Privacy & permissions",
-                ])
+            SettingItem::new(name, field)
+                .description(description)
+                .keywords(keywords)
         })
         .collect()
 }
@@ -268,8 +267,9 @@ fn clear_approvals(inputs: &PageInputs) -> SettingItem {
     let field = SettingField::render(move |_, _, _| {
         let view = view.clone();
         Button::new(ids::control(PAGE, "clear-approvals"))
-            .label("Clear all")
+            .label("Clear all\u{2026}")
             .small()
+            .danger()
             .loading(busy)
             .disabled(busy || !usable)
             .on_click(move |_, window, cx| {
@@ -299,32 +299,38 @@ fn clear_approvals(inputs: &PageInputs) -> SettingItem {
         .keywords(["Remembered approvals", "Clear", "Privacy & permissions"])
 }
 
-fn your_account(inputs: &PageInputs) -> SettingItem {
+/// What is kept where: a row for each place, or that nothing leaves this
+/// computer while no account is signed in, then a way to Account.
+fn kept_where(inputs: &PageInputs) -> Vec<SettingItem> {
+    // Signing in needs the engine's account calls (G5); only the
+    // scripted account port signs in until then.
+    let said: Vec<(&str, &str)> = match inputs.account.signed_in() {
+        Some(_) => KEPT_WHERE.to_vec(),
+        None => vec![("Not signed in", NO_ACCOUNT)],
+    };
     let view = inputs.view.clone();
-    let signed_in = inputs.account.signed_in().is_some();
-    SettingItem::render(move |_, _, _| {
-        let open = go_to(
-            &view,
-            ids::control(PAGE, "open-account"),
-            "Open Account",
-            "account",
-        );
-        // Signing in needs the engine's account calls (G5); only the
-        // scripted account port signs in until then.
-        let said = if signed_in {
-            v_flex()
-                .gap_1()
-                .children(KEPT_WHERE.map(|line| ui::div().child(line)))
-        } else {
-            v_flex().child(NO_ACCOUNT)
-        };
-        v_flex()
-            .w_full()
-            .gap_2()
-            .child(states::findable(ids::control(PAGE, "your-account"), said))
-            .child(open)
+    let open = SettingItem::link("Open Account", move |_, cx| {
+        let _ = view.update(cx, |view, cx| view.open("account", cx));
     })
-    .keywords(["Your account", "Account", "Privacy & permissions"])
+    .id(ids::control(PAGE, "open-account"))
+    .keywords(["Account", "Privacy & permissions"]);
+    said.into_iter()
+        .enumerate()
+        .map(|(ix, (title, body))| {
+            // The first row carries the section's id, so tests read it.
+            let id = (ix == 0).then(|| ids::control(PAGE, "your-account"));
+            let field = SettingField::render(move |_, _, _| match id.clone() {
+                Some(id) => states::findable(id, ui::div()).into_any_element(),
+                None => ui::div().into_any_element(),
+            });
+            SettingItem::new(title, field).description(body).keywords([
+                title,
+                "What is kept where",
+                "Your account",
+            ])
+        })
+        .chain(std::iter::once(open))
+        .collect()
 }
 
 fn report_mode(inputs: &PageInputs) -> SettingItem {

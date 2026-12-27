@@ -11,26 +11,25 @@ screens:
     status: built
     engine: true
     rows: own
-    sections: [summary, what-each-app-can-reach, remembered-approvals, your-account, screen-and-sound, problem-reports, usage-analytics, activity]
+    sections: [summary, what-each-app-can-reach, remembered-approvals, reports-and-analytics, what-is-kept-where]
     controls:
       - {id: summary, kind: banner, status: built}
       - {id: summary.only-this-device, kind: pressable, status: built, states: [opens-models]}
       - {id: what-each-app-can-reach, kind: list, status: built, states: [empty]}
-      - {id: "app.{app}", kind: pressable, status: built, states: [opens-app-page, loading]}
-      - {id: "app.{app}.retry", kind: pressable, status: built, note: "in place of Open when the app could not be read"}
+      - {id: "app.{app}", kind: pressable, status: kit, states: [opens-app-page, loading], note: "the library's link row"}
+      - {id: "app.{app}.retry", kind: pressable, status: built, note: "in place of the link when the app could not be read"}
       - {id: clear-approvals, kind: pressable, status: built, states: [busy, failed]}
       - {id: clear-approvals-dialog, kind: dialog}
       - {id: clear-approvals-dialog.cancel, kind: pressable}
       - {id: clear-approvals-dialog.confirm, kind: pressable}
       - {id: your-account, kind: value, status: built, states: [signed-out, signed-in]}
-      - {id: open-account, kind: pressable, status: built}
+      - {id: open-account, kind: pressable, status: kit, note: "the library's link row"}
       - {id: reports, kind: choice, status: built, states: [ask, automatic, never, not-kept]}
       - {id: reports.segments, kind: choice, status: built}
       - {id: reports-kept, kind: pressable, status: built, states: [opens-sub-page]}
       - {id: analytics, kind: switch, status: kit, states: [paused]}
       - {id: analytics.learn-more, kind: pressable}
       - {id: analytics-sent, kind: pressable, status: built, states: [opens-sub-page]}
-      - {id: open-activity, kind: pressable, status: built, states: [not-available]}
     sub-pages:
       reports:
         id: settings.privacy.reports-kept
@@ -47,7 +46,6 @@ screens:
         controls:
           - {id: list, kind: list, status: built, states: [empty]}
           - {id: list.empty, kind: value, status: built}
-    later: [screen-and-sound, apps-never-read]
 
   apps:
     id: settings.apps
@@ -81,7 +79,7 @@ screens:
     id: settings.engine
     status: built
     rows: own
-    sections: [services, startup, performance, diagnostics]
+    sections: [services, startup, diagnostics]
     controls:
       - {id: services, kind: list, status: built, note: "the services, or why there are none"}
       - {id: services.offline, kind: banner, status: built, note: "this page is where the engine is started, so it has no Open Engine"}
@@ -95,8 +93,6 @@ screens:
       - {id: log-dialog.done, kind: pressable}
       - {id: start-at-login, kind: switch, status: built, states: [not-installed]}
       - {id: keep-running, kind: switch, status: kit, note: "the same value as General's"}
-      - {id: versions, kind: value, status: built}
-      - {id: versions.copy, kind: pressable, status: built}
       - {id: diagnostics, kind: pressable, status: built}
       - {id: diagnostics.button, kind: pressable, status: built}
       - {id: restart, kind: pressable, status: built}
@@ -104,7 +100,6 @@ screens:
       - {id: restart-dialog, kind: dialog}
       - {id: restart-dialog.cancel, kind: pressable}
       - {id: restart-dialog.confirm, kind: pressable}
-    later: [resource-profile]
 
   advanced:
     id: settings.advanced
@@ -123,7 +118,7 @@ screens:
     id: settings.about
     status: built
     rows: own
-    sections: [version, updates, legal, help]
+    sections: [updates, legal, help]
     controls:
       - {id: versions, kind: value, status: built}
       - {id: versions.copy, kind: pressable, status: built}
@@ -143,4 +138,3 @@ screens:
       - {id: acknowledgements, kind: pressable, status: built, states: [opens-sub-page, not-available]}
       - {id: report-problem, kind: pressable, status: built, states: [not-available]}
       - {id: documentation, kind: pressable, status: built, states: [not-available]}
-    later: [release-channel]
