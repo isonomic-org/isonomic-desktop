@@ -17,7 +17,7 @@ stories:
   backend:
   - call: {name: connections.list, times: 2}
 - id: connectors.flow.empty-to-catalog
-  title: 'No connections: the empty panel offers Open Catalog, which opens the Catalog tab'
+  title: 'No connections: the empty panel offers See the catalog, which opens the Catalog tab'
   covers: {settings.connectors.connected.browse: ['flow:empty-to-catalog']}
   given: {engine: {connections: []}}
   steps:
