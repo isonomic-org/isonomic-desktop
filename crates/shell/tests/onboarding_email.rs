@@ -369,13 +369,13 @@ fn leaving_the_screen_closes_the_email(cx: &mut TestAppContext) {
     assert!(!run.shown(cx, "onboarding-email-code") && run.shown(cx, "onboarding-local"));
 }
 
-/// A double-click on Continue sends one code and stays on it: its second
-/// press lands on "Use a different email", drawn where Continue was.
+/// A double-click on "Continue with email" sends one code and stays on it:
+/// its second press lands where the footer's button was, and nothing drawn
+/// there once the code is asked for may take the screen back.
 #[ui::test]
 fn a_double_click_on_continue_stays_on_the_code(cx: &mut TestAppContext) {
     use ui::{MouseButton::Left, MouseDownEvent, MouseUpEvent};
     let run = Run::over(Scripted::default(), cx);
-    run.click(cx, "onboarding-email");
     run.keys(cx, PERSON);
     let at = cx
         .update_window(run.window, |_, window, cx| {
