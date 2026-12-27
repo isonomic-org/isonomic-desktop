@@ -1,0 +1,58 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Puts the files of one "Website build" run on a test build's release,
+# published as a pre-release with no press by hand: GitHub marks it as not
+# ready, so it is never the repository's latest release. WEBSITE_BUILD_RUN
+# names the run and WEBSITE_BUILD_COMMIT its commit, on the branch.
+#
+# Only the release job may write, with the run's own token. A tag made with
+# that token starts no other workflow, so the release workflow does not run
+# for it. Real public builds still go through publish.yml and its approval.
+name: Website test release
+
+on:
+  push:
+    branches: [ci/website-release]
+
+permissions:
+  contents: read
+
+jobs:
+  prerelease:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Which run
+        run: |
+          echo "RUN=$(tr -d '[:space:]' < .github/WEBSITE_BUILD_RUN)" >> "$GITHUB_ENV"
+          echo "COMMIT=$(tr -d '[:space:]' < .github/WEBSITE_BUILD_COMMIT)" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          run-id: ${{ env.RUN }}
+          github-token: ${{ github.token }}
+          path: files
+      - name: The pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          find files -type f -exec ls -la {} \;
+          (cd files && find . -type f \( -name '*.dmg' -o -name '*.tar.gz' \) -exec sha256sum {} \;)
+          json=$(ls files/isonomic-macos-universal/Isonomic-*.json | head -1)
+          cat "$json"
+          version=$(jq -r .version "$json")
+          build=$(jq -r .build "$json")
+          tag="v${version}-${build}-test"
+          note=$(find files/isonomic-macos-universal -name '*.md' | head -1)
+          mapfile -t assets < <(find files -type f)
+          gh release create "$tag" --prerelease --latest=false \
+            --repo "$GITHUB_REPOSITORY" --target "$COMMIT" \
+            --title "Isonomic ${version} (build ${build}), test build" \
+            --notes-file "$note" "${assets[@]}"
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url,assets --jq '.url, (.assets[] | [.name, .size, .url] | @tsv)'
