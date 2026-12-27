@@ -159,12 +159,18 @@ pub fn build(page: &'static Page, inputs: &PageInputs) -> SettingPage {
         .key(page.key)
         .icon(icons::icon(page.icon));
     match page.key {
+        appearance::PAGE => built = built.description(appearance::LINE),
         privacy::PAGE => built = built.description(privacy::LINE),
         connectors::PAGE => built = built.description(connectors::LINE),
         _ => {}
     }
     if !page.tabs.is_empty() {
         built = built.tabs(page.tabs.iter().copied());
+    }
+    // A page with a Reset section of its own has no second reset in its
+    // header.
+    if page.sections.contains(&"Reset") {
+        built = built.resettable(false);
     }
     let tabs = page.tabs.len().max(1);
     if page.engine && inputs.offline {
