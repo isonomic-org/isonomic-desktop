@@ -132,6 +132,15 @@ stories:
   - wait: {until: present, target: settings.account.email-dialog}
   - key: escape
   - wait: {until: absent, target: settings.account.email-dialog}
+- id: account.wallet.built-in
+  title: 'Account, settings.account.wallet.built-in: a built-in wallet shows its kind and address, with nothing to unlink'
+  covers: {settings.account.wallet.built-in: [known]}
+  given: {account: {signed_in: built-in}}
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.wallet.built-in, absent: settings.account.wallet.unlink}
+  - expect: {text: {target: settings.account.kind, contains: 'Isonomic wallet'}}
+  - expect: {text: {target: settings.account, contains: 'own key signs for it'}}
 - id: account.wallet.unlink
   title: 'Account, settings.account.wallet.unlink: hover, press by pointer, focus, Enter and Space'
   covers: {settings.account.wallet.unlink: [rest, hover, pressed, focused]}

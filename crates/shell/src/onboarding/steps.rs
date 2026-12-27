@@ -215,12 +215,13 @@ pub mod sign_in {
     pub const NOT_FINISHED: &str =
         "Signing in didn\u{2019}t finish. Choose Continue with email to start again.";
     pub const DONE: &str = "You are signed in";
-    /// Signed in by email to an account nobody had before: said, so a
-    /// mistyped address is noticed by someone who meant to join theirs.
+    /// The same, where the new account is a built-in wallet.
     pub const NEW_WALLET: (&str, &str) = (
         "Your Isonomic wallet is ready",
         "No account had this address yet, so a new one was made: a wallet this computer signs for. Your email brings it back on a new computer. If you meant to join your account, check the address: you can sign out in Settings and sign in again.",
     );
+    /// Signed in by email to an account nobody had before: said, so a
+    /// mistyped address is noticed by someone who meant to join theirs.
     pub const NEW_ACCOUNT: (&str, &str) = (
         "You made a new account",
         "No account had this address yet, so a new one was made. If you meant to join your account, check the address: you can sign out in Settings and sign in again.",

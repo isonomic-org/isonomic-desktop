@@ -181,7 +181,8 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
             }),
         )
         .description(SharedString::from(address.clone())),
-        (Some(address), AccountKind::Device) => {
+        // A wallet linked to an email account or a built-in wallet.
+        (Some(address), AccountKind::Device | AccountKind::BuiltIn) => {
             let unlink = button(
                 ids::control(PAGE, "wallet.unlink"),
                 "Unlink",
@@ -209,7 +210,7 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
                 },
             )
         }
-        (_, AccountKind::BuiltIn) => SettingItem::new(
+        (None, AccountKind::BuiltIn) => SettingItem::new(
             "Wallet",
             SettingField::render(|_, _, _| {
                 states::findable(

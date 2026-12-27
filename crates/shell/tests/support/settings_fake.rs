@@ -303,6 +303,10 @@ pub fn signed_in() -> Vec<std::sync::Arc<dyn shell::settings::account_port::Acco
             AccountKind::Wallet,
             ChainStatus::OnChain,
         )),
+        std::sync::Arc::new(Scripted::signed_in_with(
+            AccountKind::BuiltIn,
+            ChainStatus::NotOnChainYet,
+        )),
         std::sync::Arc::new(Scripted::default()),
     ]
 }

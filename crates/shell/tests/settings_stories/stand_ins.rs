@@ -58,7 +58,7 @@ fn wallet(name: &str) -> Result<WalletStatus, String> {
 
 impl Account {
     /// The service as a fixture's `account` writes it: `signed_in` is
-    /// `email`, `wallet` or absent, with `chain`, `wallet` (the answers a
+    /// `email`, `wallet`, `built-in` or absent, with `chain`, `wallet` (the answers a
     /// wallet gives, or `none` where no wallet is offered), `computers`
     /// (or `none` where the engine doesn't list them), `linked_wallet` for
     /// an email account that a wallet also signs in to,
@@ -79,6 +79,7 @@ impl Account {
         let inner = match has["signed_in"].as_str() {
             Some("email") => Scripted::signed_in_with(AccountKind::Device, stands),
             Some("wallet") => Scripted::signed_in_with(AccountKind::Wallet, stands),
+            Some("built-in") => Scripted::signed_in_with(AccountKind::BuiltIn, stands),
             None => Scripted::default(),
             Some(other) => return Err(format!("no account {other:?}")),
         };
