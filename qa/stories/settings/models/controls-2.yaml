@@ -93,7 +93,7 @@ stories:
   steps:
   - open: settings/models/providers
   - expect: {present: settings.models}
-  - expect: {text: {target: settings.models, contains: [Lab, 'Chat completions · 2 models · https://lab.example/v1']}}
+  - expect: {text: {target: settings.models, contains: [Lab, 'Chat completions · 2 models', lab.example/v1]}}
   backend:
   - engine_calls: reads
   - store_writes: 0

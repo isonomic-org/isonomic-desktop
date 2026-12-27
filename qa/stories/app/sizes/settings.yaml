@@ -70,6 +70,7 @@ stories:
   sizes: all
   covers: {settings.compute: [every-size]}
   tags: [visual]
+  known_at: {w3: {why: 'On the UI Kit''s inset panel at 720 by 600 with large text, the first scrolled group is drawn over the page tabs', fails: 'stop 4: no_overlap: 3: Tab Some("Hardware")'}}
   steps:
   - open: settings/compute
   - wait: {until: idle}

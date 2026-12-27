@@ -508,7 +508,7 @@ impl Render for Settings {
             can_delete_all: self.can_delete_all_data(),
             compute: self.compute.clone(),
         };
-        let mut window = SettingsWindow::new(ids::WINDOW).selection(&self.selection);
+        let mut window = nav::window(SettingsWindow::new(ids::WINDOW).selection(&self.selection));
         for section in nav::SECTIONS {
             window = window.section(section.title, pages::section_pages(section, &inputs));
         }

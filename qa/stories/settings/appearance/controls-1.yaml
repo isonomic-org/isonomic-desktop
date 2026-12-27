@@ -158,7 +158,7 @@ stories:
   steps:
   - open: settings/appearance
   - expect: {'off': {role: Switch, name: Reduce motion}, store_lacks: [appearance.reduce_motion]}
-  - expect: {text: {target: settings.appearance, contains: follows the computer’s setting}}
+  - expect: {text: {target: settings.appearance, contains: [Until you change it, this follows the computer’s]}}
 - id: appearance.increase-contrast
   title: 'Appearance, settings.appearance.increase-contrast: off, says "Not available yet"; its reason shows on hover; pressing it does nothing'
   covers: {settings.appearance.increase-contrast: [hover, pressed, disabled]}
