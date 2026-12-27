@@ -378,7 +378,8 @@ mod tests {
         );
         let message = database().not_ready(&bundle, TRIPLE, &unusable);
         assert!(message.contains("database for aarch64-unknown-linux-gnu"));
-        assert!(message.contains("db-aarch64-unknown-linux-gnu/bin/setup (missing)"));
+        let setup = Path::new("db-aarch64-unknown-linux-gnu/bin").join("setup");
+        assert!(message.contains(&format!("{} (missing)", setup.display())));
         assert!(message.contains("no db for aarch64-unknown-linux-gnu"));
         assert!(message.contains(BUNDLE_VAR));
         std::fs::remove_dir_all(&bundle).unwrap();
