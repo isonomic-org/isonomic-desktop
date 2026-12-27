@@ -57,8 +57,9 @@ impl Settings {
         self.account.serves = self.account_port.serves();
     }
 
-    /// Draw what this version leaves out: saving and restoring a recovery
-    /// kit, with its hold on signing out, and removing another computer.
+    /// Draw what this version leaves out: the rows for a later version,
+    /// saving and restoring a recovery kit, with its hold on signing out,
+    /// and removing another computer.
     /// People get back into an account with their email or their wallet.
     /// The parts are kept working for a later version, and only their
     /// tests ask for them, the check build through
@@ -66,6 +67,13 @@ impl Settings {
     pub fn show_left_out(&mut self, cx: &mut Context<Self>) {
         self.left_out = true;
         cx.notify();
+    }
+
+    /// The window, drawing what this version leaves out from the start
+    /// ([`Self::show_left_out`]).
+    pub fn showing_left_out(mut self) -> Self {
+        self.left_out = true;
+        self
     }
 
     /// What Account and Devices & sync show.

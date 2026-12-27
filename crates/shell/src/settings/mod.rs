@@ -106,8 +106,9 @@ pub struct Settings {
     about: AboutInputs,
     /// The recovery kit's row, once Settings follows the engine.
     kit: Option<KitRow>,
-    /// Whether what this version leaves out is drawn all the same: saving
-    /// and restoring a recovery kit, and removing another computer.
+    /// Whether what this version leaves out is drawn all the same: rows
+    /// for a later version, saving and restoring a recovery kit, and
+    /// removing another computer.
     left_out: bool,
     /// The kit's status still being asked for; replacing it drops it.
     kit_ask: Option<Task<()>>,

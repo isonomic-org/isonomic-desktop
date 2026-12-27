@@ -66,6 +66,22 @@ fn open_with(
     store: Arc<MemorySettings>,
     engine: Option<Arc<dyn SettingsEngine>>,
 ) -> Harness {
+    open_drawing(cx, store, engine, true)
+}
+
+/// The window as people get it, without what this version leaves out.
+fn open_shipped(cx: &mut TestAppContext) -> Harness {
+    open_drawing(cx, Arc::new(MemorySettings::default()), None, false)
+}
+
+/// The window; `left_out` draws what this version leaves out too, as most
+/// of these tests check those rows.
+fn open_drawing(
+    cx: &mut TestAppContext,
+    store: Arc<MemorySettings>,
+    engine: Option<Arc<dyn SettingsEngine>>,
+    left_out: bool,
+) -> Harness {
     let (window, view) = cx.update(|cx| {
         ui::init(cx);
         let options = WindowOptions {
@@ -76,7 +92,13 @@ fn open_with(
             ..Default::default()
         };
         ui::open_window(options, cx, |_, cx| {
-            cx.new(|cx| Settings::new(store, engine, cx))
+            cx.new(|cx| {
+                let view = Settings::new(store, engine, cx);
+                match left_out {
+                    true => view.showing_left_out(),
+                    false => view,
+                }
+            })
         })
         .expect("open test window")
     });
@@ -317,7 +339,7 @@ fn a_change_made_before_the_kept_settings_arrive_wins(cx: &mut TestAppContext) {
         ui::init(cx);
         let kept = Arc::clone(&store);
         ui::open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|cx| Settings::new(kept, None, cx))
+            cx.new(|cx| Settings::new(kept, None, cx).showing_left_out())
         })
         .expect("open test window")
     });
@@ -342,7 +364,7 @@ fn nothing_kept_is_lost_to_a_change_before_it_is_read(cx: &mut TestAppContext) {
         ui::init(cx);
         let kept = Arc::clone(&store);
         ui::open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|cx| Settings::new(kept, None, cx))
+            cx.new(|cx| Settings::new(kept, None, cx).showing_left_out())
         })
         .expect("open test window")
         .1
@@ -370,7 +392,7 @@ fn a_reset_before_the_kept_settings_arrive_is_kept(cx: &mut TestAppContext) {
         ui::init(cx);
         let kept = Arc::clone(&store);
         ui::open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|cx| Settings::new(kept, None, cx))
+            cx.new(|cx| Settings::new(kept, None, cx).showing_left_out())
         })
         .expect("open test window")
         .1
@@ -413,4 +435,20 @@ fn the_kit_row_says_the_engine_is_not_running_and_asks_once_it_is(cx: &mut TestA
         h.view.read_with(cx, |view, _| view.kit().cloned()),
         Some(KitRow::Known(KitStatus::default()))
     );
+}
+
+#[ui::test]
+fn rows_for_a_later_version_are_left_out_of_the_window(cx: &mut TestAppContext) {
+    let h = open_shipped(cx);
+    assert!(shows(cx, &h, &ids::control("general", "files-folder")));
+    // A row that waits on the engine stays, with its reason.
+    assert!(shows(
+        cx,
+        &h,
+        &format!("{}.why", ids::control("general", "open-on"))
+    ));
+    for later in ["apps-kept-loaded", "time-format", "first-day-of-week"] {
+        let why = format!("{}.why", ids::control("general", later));
+        assert!(!shows(cx, &h, &why), "{later}");
+    }
 }

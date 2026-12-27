@@ -42,7 +42,7 @@ fn open(cx: &mut TestAppContext, store: Arc<dyn SettingsStore>) -> Harness {
             ..Default::default()
         };
         ui::open_window(options, cx, |_, cx| {
-            cx.new(|cx| Settings::new(store, None, cx))
+            cx.new(|cx| Settings::new(store, None, cx).showing_left_out())
         })
         .expect("open test window")
     });
@@ -299,7 +299,7 @@ fn a_reset_before_loading_that_changes_nothing_writes_nothing(cx: &mut TestAppCo
         ui::init(cx);
         let kept: Arc<dyn SettingsStore> = store.clone();
         ui::open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|cx| Settings::new(kept, None, cx))
+            cx.new(|cx| Settings::new(kept, None, cx).showing_left_out())
         })
         .expect("open test window")
         .1
