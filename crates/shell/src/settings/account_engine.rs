@@ -16,7 +16,9 @@ use std::sync::{Arc, Mutex};
 use futures::stream::BoxStream;
 use futures::StreamExt as _;
 use isonomic_client::{AccountCalls, Client, ClientError};
-use isonomic_proto::account::{self as wire, Anchor, EmailOutcome, OneTimeCode, SignInMethod};
+use isonomic_proto::account::{
+    self as wire, Anchor, EmailOutcome, OneTimeCode, SignInMethod, WalletCreate,
+};
 use isonomic_proto::{ErrorCode, WireError};
 
 use super::account_port::{
@@ -48,10 +50,12 @@ struct Sent {
 
 #[derive(Default)]
 struct Offers {
-    /// Whether the engine answered at all, so the two below are known.
+    /// Whether the engine answered at all, so the three below are known.
     known: AtomicBool,
     accounts: AtomicBool,
     pages: AtomicBool,
+    /// It makes built-in wallets.
+    wallets: AtomicBool,
 }
 
 /// Whether an answer shows that the engine knows the call; `None` when it
@@ -85,11 +89,16 @@ impl EngineAccounts {
 
     /// Which ways to sign in this engine serves. It may keep the account
     /// and serve neither, so each is asked something that sends nothing
-    /// and changes nothing: about a sign-in that was never begun.
+    /// and changes nothing: about a sign-in that was never begun, or for a
+    /// wallet with no way back.
     async fn learn(&self, calls: &AccountCalls) {
         let code = OneTimeCode::new("000000".to_owned());
         if let Some(emails) = knows(&calls.email_verify(NEVER_BEGUN, code).await) {
             self.offers.accounts.store(emails, Ordering::Relaxed);
+        }
+        // Asked for nothing, it is refused without making anything.
+        if let Some(wallets) = knows(&calls.wallet_create(WalletCreate::default()).await) {
+            self.offers.wallets.store(wallets, Ordering::Relaxed);
         }
         if let Some(pages) = knows(&calls.sign_in_cancel(NEVER_BEGUN).await) {
             self.offers.pages.store(pages, Ordering::Relaxed);
@@ -153,6 +162,7 @@ async fn read(calls: &AccountCalls) -> Result<Option<AccountInfo>, ClientError> 
         address: account.address,
         kind: match account.kind {
             wire::AccountKind::Wallet => AccountKind::Wallet,
+            wire::AccountKind::IsonomicWallet => AccountKind::BuiltIn,
             _ => AccountKind::Device,
         },
         created_at: account.created,
@@ -368,6 +378,17 @@ impl AccountPort for EngineAccounts {
                 .email_verify(&challenge, OneTimeCode::new(code))
                 .await?;
             let done = match checked.outcome {
+                // Where the engine makes them, a new account is a built-in
+                // wallet, the email its way back.
+                EmailOutcome::New if this.offers.wallets.load(Ordering::Relaxed) => {
+                    let email_challenge = Some(checked.challenge);
+                    let create = WalletCreate {
+                        email_challenge,
+                        ..WalletCreate::default()
+                    };
+                    calls.wallet_create(create).await?;
+                    EmailSignedIn::NewAccount
+                }
                 EmailOutcome::New => {
                     calls.email_create(&checked.challenge).await?;
                     EmailSignedIn::NewAccount

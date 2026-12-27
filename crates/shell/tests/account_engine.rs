@@ -154,7 +154,7 @@ fn an_engine_that_lists_no_computers_still_shows_the_account() {
 }
 
 #[test]
-fn an_email_makes_an_account_from_this_computer() {
+fn an_email_makes_a_built_in_wallet_on_this_computer() {
     let rig = Rig::new();
     let accounts = &rig.accounts;
     // Nothing was sent: no code can be right.
@@ -170,7 +170,8 @@ fn an_email_makes_an_account_from_this_computer() {
     let done = rig.wait(accounts.email_verify(PERSON.into(), RIGHT.into()));
     assert_eq!(done, Ok(EmailSignedIn::NewAccount));
     let account = rig.wait(accounts.get()).unwrap().expect("signed in");
-    assert_eq!(account.kind, AccountKind::Device);
+    // The engine makes built-in wallets: the email is its way back.
+    assert_eq!(account.kind, AccountKind::BuiltIn);
     assert_eq!(account.email.as_deref(), Some(PERSON));
     assert_eq!(account.chain, ChainStatus::NotOnChainYet);
     assert_eq!(account.computers, Some(1));
@@ -184,6 +185,19 @@ fn an_email_makes_an_account_from_this_computer() {
             .count(),
         1
     );
+}
+
+#[test]
+fn an_engine_without_built_in_wallets_makes_an_email_account() {
+    let unknown = WireError::new(ErrorCode::UnknownMethod, "no such method");
+    let rig = Rig::new();
+    rig.engine.fail_next("account.wallet_create", unknown);
+    assert_eq!(rig.wait(rig.accounts.get()), Ok(None));
+    rig.wait(rig.accounts.email_begin(PERSON.into())).unwrap();
+    let done = rig.wait(rig.accounts.email_verify(PERSON.into(), RIGHT.into()));
+    assert_eq!(done, Ok(EmailSignedIn::NewAccount));
+    let account = rig.wait(rig.accounts.get()).unwrap().expect("signed in");
+    assert_eq!(account.kind, AccountKind::Device);
 }
 
 #[test]

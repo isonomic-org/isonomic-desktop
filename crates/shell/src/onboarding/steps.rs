@@ -133,6 +133,7 @@ pub const STEPS: [Step; 4] = [
 /// its button.
 pub mod sign_in {
     use super::{short, AccountInfo, EmailSignedIn};
+    use crate::settings::account_port::AccountKind;
 
     pub const TITLE: &str = "Sign in to Isonomic";
     /// The lead while an email can be typed.
@@ -216,6 +217,10 @@ pub mod sign_in {
     pub const DONE: &str = "You are signed in";
     /// Signed in by email to an account nobody had before: said, so a
     /// mistyped address is noticed by someone who meant to join theirs.
+    pub const NEW_WALLET: (&str, &str) = (
+        "Your Isonomic wallet is ready",
+        "No account had this address yet, so a new one was made: a wallet this computer signs for. Your email brings it back on a new computer. If you meant to join your account, check the address: you can sign out in Settings and sign in again.",
+    );
     pub const NEW_ACCOUNT: (&str, &str) = (
         "You made a new account",
         "No account had this address yet, so a new one was made. If you meant to join your account, check the address: you can sign out in Settings and sign in again.",
@@ -227,7 +232,9 @@ pub mod sign_in {
         account: &AccountInfo,
         made: Option<EmailSignedIn>,
     ) -> (&'static str, &'static str) {
-        if made == Some(EmailSignedIn::NewAccount) {
+        if made == Some(EmailSignedIn::NewAccount) && account.kind == AccountKind::BuiltIn {
+            NEW_WALLET
+        } else if made == Some(EmailSignedIn::NewAccount) {
             NEW_ACCOUNT
         } else {
             (DONE, signed_in_with(account).0)
@@ -386,6 +393,29 @@ mod tests {
         let long = "did:iso:c6eeabb1d5d2823a365417297615ace4cf5dc74d1ea9f6cfa261b63b77b75353";
         assert_eq!(short(long), "did:iso:c6eeabb1\u{2026}b75353");
         assert_eq!(short("isonomic:7Q4K-M2XD-9PLV"), "isonomic:7Q4K-M2XD-9PLV");
+    }
+
+    #[test]
+    fn a_new_built_in_wallet_is_told_apart() {
+        use crate::settings::account_port::{AccountKind, ChainStatus};
+        let mut account = AccountInfo {
+            address: "0x1234".into(),
+            kind: AccountKind::BuiltIn,
+            created_at: 0,
+            chain: ChainStatus::NotOnChainYet,
+            email: Some("person@example.com".into()),
+            wallet: None,
+            computers: Some(1),
+        };
+        let made = Some(EmailSignedIn::NewAccount);
+        assert_eq!(sign_in::signed_in_says(&account, made), sign_in::NEW_WALLET);
+        account.kind = AccountKind::Device;
+        assert_eq!(
+            sign_in::signed_in_says(&account, made),
+            sign_in::NEW_ACCOUNT
+        );
+        let joined = Some(EmailSignedIn::Joined);
+        assert_eq!(sign_in::signed_in_says(&account, joined).0, sign_in::DONE);
     }
 
     #[test]
