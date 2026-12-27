@@ -127,7 +127,6 @@ stories:
   title: 'Account: at 900 by 700 with large text every row stays inside the window (#274)'
   covers: {settings.account: [narrow, large-text]}
   tags: [visual]
-  known: {why: 'The UI Kit''s sidebar search field cuts its placeholder when the search hint is shown with large text at 900 wide', fails: 'no_cut_text: 1: "Search..."'}
   steps:
   - window: {size: [900, 700]}
   - window: {text_size: 24}
