@@ -123,3 +123,14 @@ stories:
   - wait: {until: idle}
   - expect: {alive: true, no_spinner: true}
   - expect: {text: {target: settings.account, contains: engine update}}
+- id: account.x.large-text-900
+  title: 'Account: at 900 by 700 with large text every row stays inside the window (#274)'
+  covers: {settings.account: [narrow, large-text]}
+  known: {why: 'The kit''s setting row gives its field a fixed width (w_64) and the field slot never shrinks, so at 900 wide with large text the Display name box runs past the window', fails: 'inside_the_window: 1: TextInput Some("Display name")'}
+  tags: [visual]
+  steps:
+  - window: {size: [900, 700]}
+  - window: {text_size: 24}
+  - open: settings/account
+  - wait: {until: idle}
+  - expect: {inside_the_window: true, no_cut_text: settings.account}

@@ -297,7 +297,7 @@ pub fn danger_zone(inputs: &PageInputs) -> Vec<SettingItem> {
             "Sign out on this computer",
             SettingField::render(move |_, _, _| sign_out()),
         )
-        .description(failed("sign-out").unwrap_or_else(|| leaving(account.computers).into()))
+        .description(failed("sign-out").unwrap_or_else(|| leaving(Some(account)).into()))
         .keywords(["Sign out", "Danger zone", "Account"]),
         SettingItem::new(
             "Close account",
