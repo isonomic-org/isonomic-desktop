@@ -214,7 +214,6 @@ pub fn first_id(page: &Page) -> String {
     match page.key {
         general::PAGE => ids::control(page.key, general::FIRST).into(),
         appearance::PAGE => ids::control(page.key, appearance::FIRST).into(),
-        engine::PAGE => ids::control(page.key, engine::FIRST).into(),
         about::PAGE => ids::control(page.key, about::FIRST).into(),
         models::PAGE => ids::section(page.key, "Installed").into(),
         connectors::PAGE => ids::section(page.key, "Connected").into(),
