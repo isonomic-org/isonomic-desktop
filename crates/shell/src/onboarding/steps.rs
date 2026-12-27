@@ -6,7 +6,7 @@
 //! (`MODEL_LIST`) are what `backend::Sample` answers with, for tests and
 //! drawings.
 
-use crate::settings::account_port::AccountInfo;
+use crate::settings::account_port::{AccountInfo, EmailSignedIn};
 
 /// A step: what the stepper says for it, what its panel is headed, and
 /// its two footer buttons.
@@ -112,7 +112,7 @@ pub const STEPS: [Step; 4] = [
 /// The words of "Sign in to Isonomic": each way's name, what it means, and
 /// its button.
 pub mod sign_in {
-    use super::{short, AccountInfo};
+    use super::{short, AccountInfo, EmailSignedIn};
 
     pub const TITLE: &str = "Sign in to Isonomic";
     /// The lead while an email can be typed.
@@ -187,6 +187,25 @@ pub mod sign_in {
     pub const NOT_FINISHED: &str =
         "Signing in didn\u{2019}t finish. Choose Continue with email to start again.";
     pub const DONE: &str = "You are signed in";
+    /// Signed in by email to an account nobody had before: said, so a
+    /// mistyped address is noticed by someone who meant to join theirs.
+    pub const NEW_ACCOUNT: (&str, &str) = (
+        "You made a new account",
+        "No account had this address yet, so a new one was made. If you meant to join your account, check the address: you can sign out in Settings and sign in again.",
+    );
+
+    /// The signed-in screen's heading and lead. A new account just made by
+    /// email, as its code's check answered, is told apart.
+    pub fn signed_in_says(
+        account: &AccountInfo,
+        made: Option<EmailSignedIn>,
+    ) -> (&'static str, &'static str) {
+        if made == Some(EmailSignedIn::NewAccount) {
+            NEW_ACCOUNT
+        } else {
+            (DONE, signed_in_with(account).0)
+        }
+    }
     pub const DONE_BADGE: &str = "Signed in";
 
     /// What the signed-in screen says, and its row's name and line: the
@@ -248,7 +267,7 @@ pub const LOCAL: Created = Created {
         computer!(),
         ". You can sign in later in Settings."
     ),
-    caption: "ISONOMIC ID \u{b7} MADE ON THIS MAC",
+    caption: concat!("ISONOMIC ID \u{b7} MADE ON THIS ", computer!(caps)),
     note: concat!(
         "Its keys are in this ",
         computer!(),
@@ -262,7 +281,7 @@ pub const RESTORED: Created = Created {
         computer!(),
         ". It is yours in every Isonomic app, as before."
     ),
-    caption: "ISONOMIC ID \u{b7} RECOVERED ON THIS MAC",
+    caption: concat!("ISONOMIC ID \u{b7} RECOVERED ON THIS ", computer!(caps)),
     note: concat!(
         "The kit you used no longer works. This ",
         computer!(),
