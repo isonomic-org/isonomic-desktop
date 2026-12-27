@@ -265,6 +265,26 @@ fn about_says_where_updates_stand(cx: &mut TestAppContext) {
     assert!(shows(cx, &h, &about::sub_page_id("about/terms")));
 }
 
+/// A later release whose download broke off is not "Up to date".
+#[test]
+fn about_names_a_release_whose_download_broke_off() {
+    let missed = AboutInputs {
+        updates_on: true,
+        status: UpdateStatus {
+            missed: "0.9.1 (231)".into(),
+            ..UpdateStatus::default()
+        },
+        relaunch: None,
+        acknowledgements: None,
+    };
+    let (word, _, line) = about::update_word(&missed);
+    assert_eq!(word, "Available");
+    assert!(
+        line.starts_with("Version 0.9.1 (231) is available"),
+        "{line}"
+    );
+}
+
 #[ui::test]
 fn waiting_for_writes_never_loses_the_last_change(cx: &mut TestAppContext) {
     let store = Arc::new(MemorySettings::default());
