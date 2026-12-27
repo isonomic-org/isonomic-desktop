@@ -240,7 +240,7 @@ pub fn commands() -> Vec<Command> {
     ]
 }
 
-/// List them in the search box of `shell`, once its apps are on the rail:
+/// List them in the search box of `shell`, once its apps are in the lineup:
 /// a new chat needs Chat.
 pub fn offer(shell: &mut shell::Shell) {
     use isonomic_app::App as _;

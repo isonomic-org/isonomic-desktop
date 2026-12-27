@@ -34,7 +34,7 @@ screens:
       - {id: updates, kind: switch, status: kit}
       - {id: backups, kind: switch, status: kit}
       - {id: account, kind: switch, status: kit}
-      - {id: per-app, kind: list, status: built, states: [empty], note: "the empty panel when no app is on the rail"}
+      - {id: per-app, kind: list, status: built, states: [empty], note: "the empty panel when the window has no app"}
       - {id: "app.{app}", kind: switch, status: kit}
       - {id: sound, kind: switch, status: kit}
       - {id: badge, kind: switch, status: kit}

@@ -28,7 +28,7 @@ pub struct Tabs {
 }
 
 impl Tabs {
-    /// The apps `names` lists, in the rail's order.
+    /// The apps `names` lists, in the plus menu's order.
     pub fn new(names: &Value) -> Result<Self, String> {
         let names: Vec<String> =
             serde_json::from_value(names.clone()).map_err(|e| format!("tabs: {e}"))?;

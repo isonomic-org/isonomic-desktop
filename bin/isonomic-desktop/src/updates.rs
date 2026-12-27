@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! In-app updates in the window: the updater (`updates` crate) joined to
-//! the button at the foot of the rail (`shell::updates`).
+//! the button in the window's bar (`shell::updates`).
 //!
 //! Updates are on only for a release that was built with a feed address
 //! and its key, carries a build number, and runs from an installed copy.
@@ -24,7 +24,7 @@ use updates::feed::{numbers, Machine, Version};
 use updates::install::{Install, Os};
 use updates::{Config, Stage, State, States, Updater};
 
-/// What the rail's button shows for the updater's state.
+/// What the bar's button shows for the updater's state.
 fn status(state: &State) -> UpdateStatus {
     UpdateStatus {
         stage: match state.stage {
@@ -140,7 +140,7 @@ async fn join(
     }
 }
 
-/// Start looking for updates, and show them on the shell's rail. `capsule`
+/// Start looking for updates, and show them in the shell's bar. `capsule`
 /// is the Capsule's folder, where a download is kept until it is checked.
 pub fn start(capsule: &Path, client: Client, guard: Arc<LaunchGuard>, cx: &mut Context<Shell>) {
     let downloads = capsule.join("updates");

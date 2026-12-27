@@ -30,6 +30,9 @@ use ui::{
     TestAppContext, TestSupportExt as _, Window, WindowBounds, WindowOptions,
 };
 
+#[path = "support/going.rs"]
+mod going;
+
 struct NoLogs;
 
 impl LogSource for NoLogs {
@@ -191,6 +194,12 @@ impl Harness {
         .unwrap()
     }
 
+    /// Go to the tab of `id` shown last, or open one, as search does.
+    fn go(&self, cx: &mut TestAppContext, id: &str) {
+        going::go(cx, self.window, &self.shell, id);
+        cx.run_until_parked();
+    }
+
     /// Open a new tab from the plus menu.
     fn plus(&self, cx: &mut TestAppContext, id: &str) {
         self.click(cx, "new-tab-button".into());
@@ -230,7 +239,7 @@ fn the_plus_opens_a_new_tab_each_time_and_each_is_its_own(cx: &mut TestAppContex
     let h = open(cx, vec![register::<Chatty>()], &settings());
     h.plus(cx, CHAT);
     h.built(cx);
-    h.click(cx, format!("rail-{VOICE}"));
+    h.go(cx, VOICE);
     h.plus(cx, CHAT);
     h.built(cx);
     let second = format!("{CHAT}-2");
@@ -244,9 +253,9 @@ fn the_plus_opens_a_new_tab_each_time_and_each_is_its_own(cx: &mut TestAppContex
     assert!(h.shown(cx, two.clone()) && !h.shown(cx, one.clone()));
     h.click(cx, format!("tab-{CHAT}"));
     assert!(h.shown(cx, one) && !h.shown(cx, two));
-    // The rail goes to the tab of the app shown last.
+    // Search and links go to the tab of the app shown last.
     h.click(cx, format!("tab-{VOICE}"));
-    h.click(cx, format!("rail-{CHAT}"));
+    h.go(cx, CHAT);
     assert_eq!(h.selected(cx), CHAT);
     assert_eq!(h.open_tabs(cx).len(), 4);
 }
@@ -301,19 +310,15 @@ fn tabs_opened_together_share_one_grant(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
-fn the_plus_offers_only_the_apps_this_build_has(cx: &mut TestAppContext) {
+fn the_plus_offers_every_app_and_a_placeholder_opens_once(cx: &mut TestAppContext) {
     let h = open(cx, vec![register::<Chatty>()], &settings());
     h.click(cx, "new-tab-button".into());
     cx.run_until_parked();
     assert!(h.shown(cx, format!("new-tab-{CHAT}")));
-    assert!(!h.shown(cx, format!("new-tab-{VOICE}")));
-    // Asked anyway, a placeholder is there once, as Home is.
-    for _ in 0..2 {
-        cx.update_window(h.window, |_, window, cx| {
-            h.shell.update(cx, |s, cx| s.new_tab(VOICE, window, cx))
-        })
-        .unwrap();
-    }
+    assert!(h.shown(cx, format!("new-tab-{VOICE}")));
+    h.click(cx, format!("new-tab-{VOICE}"));
+    // Picked again, a placeholder is shown where it is, as Home is.
+    h.plus(cx, VOICE);
     assert_eq!(h.open_tabs(cx), ["home", VOICE]);
 }
 

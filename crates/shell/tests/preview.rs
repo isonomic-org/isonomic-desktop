@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The Preview tab in a headless window: a view document joins the rail,
+//! The Preview tab in a headless window: a view document opens as a tab,
 //! draws live, keeps its state across a new version and an edit, reaches
 //! nothing outside its frame, and says what was wrong with a broken one.
 
@@ -100,15 +100,15 @@ fn text_of(cx: &mut TestAppContext, preview: &Entity<Preview>, tag: &str) -> Opt
 #[ui::test]
 fn a_document_opens_the_preview_tab_and_draws(cx: &mut TestAppContext) {
     let (window, shell) = open(cx);
-    assert!(shown(cx, window, "rail-home"));
-    assert!(!shown(cx, window, "rail-preview"));
+    assert!(shown(cx, window, "tab-home"));
+    assert!(!shown(cx, window, "tab-preview"));
 
     let preview = preview(cx, window, &shell, "Team plan", SAMPLE);
     assert_eq!(
         shell.read_with(cx, |shell, _| shell.selected_tab().to_string()),
         PREVIEW_TAB
     );
-    for id in ["rail-preview", "preview", "preview-header", "preview-view"] {
+    for id in ["tab-preview", "preview", "preview-header", "preview-view"] {
         assert!(shown(cx, window, id), "{id} is not on screen");
     }
     assert_eq!(
@@ -119,14 +119,14 @@ fn a_document_opens_the_preview_tab_and_draws(cx: &mut TestAppContext) {
     // Nothing went wrong, so there is no line under the view.
     assert!(!shown(cx, window, "preview-status"));
 
-    // Home is still one click away, and the preview stays in the rail.
-    cx.update_window(window, |_, window, cx| window.click("rail-home", cx))
+    // Home is still one click away, and the preview tab stays open.
+    cx.update_window(window, |_, window, cx| window.click("tab-home", cx))
         .unwrap();
     assert_eq!(
         shell.read_with(cx, |shell, _| shell.selected_tab().to_string()),
         "home"
     );
-    assert!(shown(cx, window, "rail-preview"));
+    assert!(shown(cx, window, "tab-preview"));
 }
 
 #[ui::test]

@@ -8,15 +8,15 @@ stories:
   covers: {settings.window: [opens-where-left]}
   given: {window: whole}
   steps:
-  - act: {click: rail-settings}
+  - act: {click: bar-settings}
   - wait: {until: present, target: settings.general}
   - act: {click: {role: TreeItem, name: Backups}}
   - wait: {until: idle}
   - expect: {route: settings/backups}
-  - act: {click: {role: Button, name: Home}}
+  - act: {click: {role: Tab, name: Home}}
   - wait: {until: idle}
   - expect: {absent: settings.window}
-  - act: {click: rail-settings}
+  - act: {click: bar-settings}
   - wait: {until: present, target: settings.window}
   - expect: {route: settings/backups}
 - id: window.x.first-open
@@ -24,7 +24,7 @@ stories:
   covers: {settings.window: [first-open]}
   given: {window: whole}
   steps:
-  - act: {click: rail-settings}
+  - act: {click: bar-settings}
   - wait: {until: present, target: settings.general}
   - expect: {route: settings/general, selected: {role: TreeItem, name: General}}
 - id: window.x.sidebar-every-page
@@ -32,7 +32,7 @@ stories:
   covers: {settings.window: [sidebar-every-page]}
   given: {window: whole}
   steps:
-  - act: {click: rail-settings}
+  - act: {click: bar-settings}
   - wait: {until: present, target: settings.general}
   - act: {click: {role: TreeItem, name: General}}
   - wait: {until: present, target: settings.general}

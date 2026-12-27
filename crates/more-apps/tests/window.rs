@@ -105,6 +105,12 @@ impl Harness {
         cx.run_until_parked();
     }
 
+    /// Open a new tab of `app` from the plus, as a person does.
+    fn plus(&self, cx: &mut TestAppContext, app: &str) {
+        self.click(cx, "new-tab-button".into());
+        self.click(cx, format!("new-tab-{app}"));
+    }
+
     fn built(&self, cx: &mut TestAppContext, app: &str) {
         let tab = self
             .shell
@@ -131,7 +137,7 @@ fn every_app_opens_closes_and_opens_again(cx: &mut TestAppContext) {
     let open_tabs =
         |cx: &mut TestAppContext| h.shell.read_with(cx, |s, _| s.open_tabs()[1..].join(" "));
     for app in &apps {
-        h.click(cx, format!("rail-{app}"));
+        h.plus(cx, app);
         h.built(cx, app);
     }
     assert_eq!(open_tabs(cx), apps.join(" "));
@@ -140,7 +146,7 @@ fn every_app_opens_closes_and_opens_again(cx: &mut TestAppContext) {
     }
     assert_eq!(open_tabs(cx), "");
     for app in &apps {
-        h.click(cx, format!("rail-{app}"));
+        h.plus(cx, app);
         h.built(cx, app);
     }
 }
@@ -160,7 +166,7 @@ fn the_apps_for_the_start_are_built_with_no_tab_open(cx: &mut TestAppContext) {
     h.shell
         .read_with(cx, |s, _| assert_eq!(s.open_tabs().len(), 1));
     for app in ids() {
-        h.click(cx, format!("rail-{app}"));
+        h.plus(cx, &app);
         h.built(cx, &app);
     }
 }

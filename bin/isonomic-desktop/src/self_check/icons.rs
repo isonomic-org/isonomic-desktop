@@ -31,8 +31,8 @@ pub(super) fn load(started: Instant, cx: &mut AsyncApp) -> Result<(), String> {
     }
 }
 
-/// The icons draw, in the check build: the rail's Home icon puts pixels
-/// on the screen. The rail is there only once first run is over, so this
+/// The icons draw, in the check build: the Home tab's icon puts pixels
+/// on the screen. The tabs are there only once first run is over, so this
 /// runs at the end of `ready`.
 pub(super) fn drawn(
     window: AnyWindowHandle,
@@ -45,13 +45,13 @@ pub(super) fn drawn(
             say(started, &format!("icons: drawing skipped: {why}"));
             return Ok(());
         }
-        let ink = cx.update(|cx| screens::ink_in(window, "rail-home", cx))?;
+        let ink = cx.update(|cx| screens::ink_in(window, "tab-home", cx))?;
         if ink == 0 {
-            return Err("icons: the rail's Home icon drew no pixels".into());
+            return Err("icons: the Home tab's icon drew no pixels".into());
         }
         say(
             started,
-            &format!("icons: the rail's Home icon drew {ink} pixels"),
+            &format!("icons: the Home tab's icon drew {ink} pixels"),
         );
     }
     #[cfg(not(feature = "check-build"))]

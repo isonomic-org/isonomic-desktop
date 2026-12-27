@@ -162,7 +162,7 @@ fn a_missing_model_downloads_and_the_request_resolves_installed(cx: &mut TestApp
     cx.run_until_parked();
     assert_eq!(asked.try_recv().unwrap(), Some(InstallOutcome::Installed));
     assert!(shell.read_with(cx, |s, _| s.model_install().is_none()));
-    assert!(shown(cx, window, "rail-home"));
+    assert!(shown(cx, window, "tab-home"));
 }
 
 #[ui::test]

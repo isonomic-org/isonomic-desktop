@@ -57,7 +57,7 @@ screens:
     controls:
       - {id: installed, kind: list, status: built, states: [empty]}
       - {id: "{app}", kind: pressable, status: built, states: [opens-app-page], note: "only for an app that has a page"}
-      - {id: "{app}.drag", kind: pressable, states: [reordered], note: "hidden while one app is on the rail"}
+      - {id: "{app}.drag", kind: pressable, states: [reordered], note: "hidden while the window has one app"}
     later: [update-automatically, updates-available, open-files-with, app-catalog, remove-app]
 
   # One page for each app there is, under Apps; no app is named.

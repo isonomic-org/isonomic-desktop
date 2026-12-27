@@ -19,7 +19,7 @@ screens:
       - {id: list, kind: list, status: built, states: [not-available]}
       - {id: add, kind: pressable, status: built, states: [not-available]}
       - {id: never-stored, kind: banner, status: built}
-      - {id: "app.{app}", kind: switch, status: built, states: [not-available], note: "one per app on the rail"}
+      - {id: "app.{app}", kind: switch, status: built, states: [not-available], note: "one per app in the window"}
       - {id: figures, kind: value, status: built, states: [not-available]}
       - {id: reset, kind: pressable, status: built, states: [not-available]}
       - {id: note, kind: banner, status: built}

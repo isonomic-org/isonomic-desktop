@@ -6,39 +6,39 @@ fixture: main-window
 stories:
 - id: updates.none
   title: With nothing newer there is no button
-  covers: {rail-update: [absent]}
+  covers: {bar-update: [absent]}
   steps:
   - open: home
-  - expect: {absent: rail-update}
+  - expect: {absent: bar-update}
 - id: updates.available
   title: While a newer version is fetched the button says so and does nothing
-  covers: {rail-update: [available], rail-button-update: [available]}
+  covers: {bar-update: [available], update-button: [available]}
   steps:
   - open: home
   - updates: {stage: available, version: 9.9.9}
-  - expect: {present: [rail-update, {role: Button, name: Update available}]}
-  - act: {click: rail-button-update}
+  - expect: {present: [bar-update, {role: Button, name: Update available}]}
+  - act: {click: update-button}
   backend:
   - relaunched: 0
 - id: updates.ready
   title: Once it is ready one press relaunches into it
-  covers: {rail-update: [ready], rail-button-update: [pressed]}
+  covers: {bar-update: [ready], update-button: [pressed]}
   steps:
   - open: home
   - updates: {stage: ready, version: 9.9.9}
-  - expect: {present: {role: Button, name: Relaunch to update}, no_overlap: rail}
-  - act: {click: rail-button-update}
+  - expect: {present: {role: Button, name: Relaunch to update}, no_overlap: window-bar}
+  - act: {click: update-button}
   backend:
   - relaunched: 1
 - id: updates.ready.keyboard
   title: The keyboard reaches the update too
-  covers: {rail-button-update: [focused]}
+  covers: {update-button: [focused]}
   tags: [a11y]
   steps:
   - open: home
   - updates: {stage: ready, version: 9.9.9}
-  - tab_through: {in: shell, from: rail-button-home}
-  - act: {focus: rail-button-update}
+  - tab_through: {in: shell, from: {role: Tab, name: Home}}
+  - act: {focus: update-button}
   - key: enter
   backend:
   - relaunched: 1
@@ -49,12 +49,12 @@ stories:
   steps:
   - open: home
   - updates: {stage: none, version: '', problem: The update could not be checked.}
-  - expect: {present: [home-notice, {text: Update not installed}, {text: The update could not be checked.}, services], absent: rail-update}
+  - expect: {present: [home-notice, {text: Update not installed}, {text: The update could not be checked.}, services], absent: bar-update}
   - updates: {stage: none, version: ''}
   - expect: {absent: home-notice}
 - id: updates.click-failed
   title: A press that could not relaunch is said over the window
-  covers: {rail-button-update: [refused]}
+  covers: {update-button: [refused]}
   tags: [break-it]
   steps:
   - open: settings/general
@@ -64,11 +64,11 @@ stories:
 - id: updates.sizes
   title: The update button and its notice fit at every size
   sizes: all
-  covers: {home-notice: [problem], rail-update: [ready]}
+  covers: {home-notice: [problem], bar-update: [ready]}
   steps:
   - open: home
   - updates: {stage: ready, version: 9.9.9, problem: The update could not be put in place because the disk is full. Make some room and press Relaunch to update again.}
-  - expect: {present: [rail-update, home-notice, {text: Update not installed}], no_overlap: shell, inside_the_window: shell, no_cut_text: shell, all_named: shell}
+  - expect: {present: [bar-update, home-notice, {text: Update not installed}], no_overlap: shell, inside_the_window: shell, no_cut_text: shell, all_named: shell}
 - id: updates.contrast.light
   title: What went wrong with an update stands out in the light theme
   covers: {home-notice: [light]}

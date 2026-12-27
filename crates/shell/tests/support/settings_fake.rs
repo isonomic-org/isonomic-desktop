@@ -23,7 +23,7 @@ use shell::settings::Settings;
 use tokio::sync::watch;
 use ui::{AnyWindowHandle, Context, Entity, TestAppContext};
 
-/// The app on the fake rail.
+/// The app in the fake window.
 pub const APP: &str = "com.isonomic.chat";
 
 /// What the fake engine holds.

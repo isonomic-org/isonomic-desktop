@@ -31,13 +31,14 @@ stories:
   - expect: {absent: finder-nothing}
   - key: enter
   - expect: {absent: [home, finder], present: app-com.isonomic.hello}
-- id: search.app-from-the-rail
-  title: An app's own button on the rail opens it
-  covers: {rail-com.isonomic.hello: [pressed]}
+- id: search.app-from-the-plus
+  title: An app picked from the plus opens it
+  covers: {new-tab-com.isonomic.hello: [pressed]}
   given: {tabs: [hello]}
   steps:
   - open: home
-  - act: {click: {role: Button, name: Hello}}
+  - act: {click: new-tab-button}
+  - act: {click: {role: MenuItem, name: Hello}}
   - expect: {absent: home, present: app-com.isonomic.hello}
 - id: search.long
   title: A line far longer than the box, emoji and right-to-left words do no harm

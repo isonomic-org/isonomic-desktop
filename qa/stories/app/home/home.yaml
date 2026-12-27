@@ -7,11 +7,11 @@ stories:
 - id: home.sizes
   title: Home fits, says all it says in full, and lays nothing over anything
   sizes: all
-  covers: {home: [healthy], rail: [known], services: [listed], home-search: [rest]}
+  covers: {home: [healthy], window-bar: [known], services: [listed], home-search: [rest]}
   steps:
   - open: home
   - expect:
-      present: [rail, rail-button-home, rail-button-settings, home, home-search, services, aggregate-healthy]
+      present: [window-bar, tab-home, settings-button, home, home-search, services, aggregate-healthy]
       all_named: shell
       no_overlap: shell
       inside_the_window: shell
@@ -46,38 +46,58 @@ stories:
       no_overlap: shell
       inside_the_window: shell
       no_cut_text: shell
-- id: home.rail.names
-  title: The rail's buttons say what they open
-  covers: {rail-home: [named], rail-button-home: [named], rail-settings: [named], rail-button-settings: [named]}
+- id: home.bar.names
+  title: The bar's buttons say what they open
+  covers: {tab-home: [named], bar-settings: [named], settings-button: [named]}
   tags: [a11y]
   steps:
   - open: home
   - expect:
-      present: [{role: Button, name: Home}, {role: Button, name: Settings}]
-      all_named: rail
-- id: home.rail.keyboard
-  title: Tab goes round the whole window from the rail
-  covers: {rail-button-home: [focused], rail-button-settings: [focused]}
+      present: [{role: Tab, name: Home}, {role: Button, name: Settings}]
+      all_named: window-bar
+- id: home.bar.buttons
+  title: Back, forward and the sidebar are named and off, search opens the box, the plus offers the apps and the picture opens Account
+  covers: {back-button: [off], forward-button: [off], sidebar-button: [off], search-button: [pressed], new-tab-button: [pressed], profile-button: [named, pressed]}
+  tags: [a11y]
+  given: {tabs: [hello]}
+  steps:
+  - open: home
+  - expect:
+      present: [{role: Button, name: Back}, {role: Button, name: Forward}, {role: Button, name: Toggle sidebar}, {role: Button, name: Account}]
+      disabled: [back-button, forward-button, sidebar-button]
+  - act: {click: search-button}
+  - wait: {until: present, target: finder}
+  - key: escape
+  - expect: {absent: finder}
+  - act: {click: new-tab-button}
+  - wait: {until: present, target: {role: MenuItem, name: Hello}}
+  - key: escape
+  - act: {click: profile-button}
+  - wait: {until: present, target: settings}
+  - expect: {present: {text: Account}, absent: home}
+- id: home.bar.keyboard
+  title: Tab goes round the whole window from the tab on show
+  covers: {tab-home: [focused], settings-button: [focused]}
   tags: [a11y]
   steps:
   - open: home
-  - tab_through: {in: shell, from: rail-button-home}
-- id: home.rail.settings
+  - tab_through: {in: shell, from: {role: Tab, name: Home}}
+- id: home.bar.settings
   title: The gear opens Settings, and Home comes back
-  covers: {rail-button-settings: [pressed], rail-button-home: [pressed]}
+  covers: {settings-button: [pressed], tab-home: [pressed]}
   steps:
   - open: home
-  - act: {click: rail-button-settings}
+  - act: {click: settings-button}
   - expect: {present: settings, absent: home}
-  - act: {click: rail-button-home}
+  - act: {click: tab-home}
   - expect: {present: home, absent: settings}
-- id: home.rail.settings.keyboard
+- id: home.bar.settings.keyboard
   title: Space on the gear opens Settings
-  covers: {rail-button-settings: [focused, pressed]}
+  covers: {settings-button: [focused, pressed]}
   tags: [a11y]
   steps:
   - open: home
-  - act: {focus: rail-button-settings}
+  - act: {focus: settings-button}
   - key: space
   - expect: {present: settings}
 - id: home.logs
@@ -129,7 +149,7 @@ stories:
   - open: home
   - expect: {present: aggregate-healthy}
   - engine: stop
-  - expect: {present: [engine-connecting, home-search, rail], absent: aggregate-healthy}
+  - expect: {present: [engine-connecting, home-search, window-bar], absent: aggregate-healthy}
   - engine: start
   - expect: {present: aggregate-healthy, absent: engine-connecting}
 - id: home.engine.flapping

@@ -4,7 +4,7 @@
 //! The check build's icon check, rendered for real: GPUI's headless
 //! renderer (Metal on macOS; on Linux a software Vulkan driver such as
 //! Mesa lavapipe) draws the real shell through first run, and the pixels
-//! of the rail's Home icon are counted the way the self-check counts them.
+//! of the Home tab's icon are counted the way the self-check counts them.
 //! Built only with `--features check-build`, and skipped where no headless
 //! renderer starts.
 
@@ -161,25 +161,25 @@ fn finish_first_run(cx: &mut HeadlessAppContext, window: AnyWindowHandle, shell:
 }
 
 #[test]
-fn the_rail_icon_draws_after_first_run_and_not_without_icons() {
+fn the_home_tab_icon_draws_after_first_run_and_not_without_icons() {
     let Some((mut cx, window, shell)) = open(Arc::new(ui::assets::AllAssets)) else {
         eprintln!("skipped: no headless renderer here");
         return;
     };
-    // While first run is up there is no rail: the check can't run yet,
+    // While first run is up there is no tab: the check can't run yet,
     // which is what failed on the Mac when it ran at connect.
-    let during = cx.update(|cx| ink_in(window, "rail-home", cx));
+    let during = cx.update(|cx| ink_in(window, "tab-home", cx));
     assert!(during.is_err(), "{during:?}");
     finish_first_run(&mut cx, window, &shell);
-    let ink = cx.update(|cx| ink_in(window, "rail-home", cx)).unwrap();
-    eprintln!("the rail's Home icon drew {ink} pixels");
+    let ink = cx.update(|cx| ink_in(window, "tab-home", cx)).unwrap();
+    eprintln!("the Home tab's icon drew {ink} pixels");
     assert!(ink > 0, "the Home icon drew nothing");
 
     let (mut bare, window, shell) = open(Arc::new(NoIcons)).expect("a renderer, as above");
     finish_first_run(&mut bare, window, &shell);
-    let none = bare.update(|cx| ink_in(window, "rail-home", cx)).unwrap();
+    let none = bare.update(|cx| ink_in(window, "tab-home", cx)).unwrap();
     assert_eq!(
         none, 0,
-        "with no icons, nothing should draw in the rail's Home button"
+        "with no icons, nothing should draw in the Home tab's icon"
     );
 }

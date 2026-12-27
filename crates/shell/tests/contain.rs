@@ -23,6 +23,9 @@ use ui::component::WindowExt as _;
 use ui::test::TestWindowExt as _;
 use ui::{AnyView, AppContext as _, TestAppContext, Window, WindowOptions};
 
+#[path = "support/going.rs"]
+mod going;
+
 struct NoLogs;
 
 impl LogSource for NoLogs {
@@ -89,11 +92,7 @@ fn an_app_that_panics_while_building_is_contained(cx: &mut TestAppContext) {
         "component": { "id": "com.isonomic.test-broken", "version": "0.1.0" },
     });
     Store::in_capsule(capsule.path()).save(&failure, 1).unwrap();
-    cx.update_window(window, |_, window, cx| {
-        window.render_frame(cx);
-        window.click("rail-com.isonomic.test-broken", cx);
-    })
-    .unwrap();
+    going::go(cx, window, &shell, "com.isonomic.test-broken");
     let tab = shell
         .read_with(cx, |s, _| s.app("com.isonomic.test-broken").cloned())
         .unwrap();
@@ -116,11 +115,11 @@ fn an_app_that_panics_while_building_is_contained(cx: &mut TestAppContext) {
     );
     cx.update_window(window, |_, window, cx| window.close_dialog(cx))
         .unwrap();
-    // The window is still there: its rail draws and Home still opens.
+    // The window is still there: its bar draws and Home still opens.
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
         assert!(window.try_find("app-failed").is_some_and(|e| e.visible()));
-        window.click("rail-home", cx);
+        window.click("tab-home", cx);
     })
     .unwrap();
     assert_eq!(

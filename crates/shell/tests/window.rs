@@ -90,13 +90,13 @@ fn shown(
 }
 
 #[ui::test]
-fn the_window_shows_the_rail_and_follows_the_engine_untouched(cx: &mut TestAppContext) {
+fn the_window_shows_its_bar_and_follows_the_engine_untouched(cx: &mut TestAppContext) {
     let (publish, live) = watch::channel(Live::default());
     let (window, shell) = open(cx, live);
 
-    // Before the engine answers: the rail is there, no services yet.
-    assert!(shown(cx, window, None, "rail"));
-    assert!(shown(cx, window, None, "rail-home"));
+    // Before the engine answers: the bar is there, no services yet.
+    assert!(shown(cx, window, None, "window-bar"));
+    assert!(shown(cx, window, None, "tab-home"));
     assert!(shown(cx, window, None, "engine-connecting"));
     assert!(!shown(cx, window, None, "service-postgres"));
     assert_eq!(
@@ -148,12 +148,12 @@ fn the_window_shows_the_rail_and_follows_the_engine_untouched(cx: &mut TestAppCo
 }
 
 #[ui::test]
-fn clicking_the_rail_keeps_the_selected_tab(cx: &mut TestAppContext) {
+fn clicking_the_shown_tab_keeps_it(cx: &mut TestAppContext) {
     let (_publish, live) = watch::channel(engine_reports(ServiceState::Healthy, 0));
     let (window, shell) = open(cx, live);
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
-        window.click("rail-home", cx);
+        window.click("tab-home", cx);
     })
     .unwrap();
     assert_eq!(

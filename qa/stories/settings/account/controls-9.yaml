@@ -132,7 +132,7 @@ stories:
   covers: {settings.account.address: [known], settings.account.address.copy: [rest, pressed]}
   given: {account: {signed_in: email}}
   steps:
-  # What the rail and the tabs leave Settings in the smallest window.
+  # What the window's bar leaves Settings in the smallest window.
   - window: {size: [664, 560]}
   - open: settings/account
   - expect: {inside_the_window: settings.account.address.copy}

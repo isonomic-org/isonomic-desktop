@@ -21,7 +21,7 @@ use crate::tree::{Node, Target, Tree};
 
 /// Names the check build's window program.
 pub const PROGRAM: &str = "ISONOMIC_APP";
-/// The gear at the foot of the rail.
+/// The gear in the window's bar.
 const GEAR: &str = "Settings";
 /// How far one turn of the wheel goes, and how many it takes at most to
 /// bring a control into view.

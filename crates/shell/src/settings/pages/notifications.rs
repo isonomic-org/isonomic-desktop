@@ -124,7 +124,7 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     Some(items)
 }
 
-/// One switch per app on the rail, kept under the app's id.
+/// One switch per app in the window, kept under the app's id.
 fn per_app(inputs: &PageInputs) -> Vec<SettingItem> {
     if inputs.apps.is_empty() {
         let id = ids::section(PAGE, "Per app");

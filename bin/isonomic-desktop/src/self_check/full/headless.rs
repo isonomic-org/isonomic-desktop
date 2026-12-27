@@ -130,7 +130,9 @@ pub(super) fn mount(
     });
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
-        window.click("rail-com.isonomic.chat", cx);
+        window.click("new-tab-button", cx);
+        window.render_frame(cx);
+        window.click("new-tab-com.isonomic.chat", cx);
     })
     .unwrap();
     let tab = shell

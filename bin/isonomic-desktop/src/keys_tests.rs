@@ -116,7 +116,9 @@ impl Keys {
         for id in ["agent", "docs"] {
             cx.update_window(window, |_, window, cx| {
                 window.render_frame(cx);
-                window.click(SharedString::from(format!("rail-com.isonomic.{id}")), cx);
+                window.click("new-tab-button", cx);
+                window.render_frame(cx);
+                window.click(SharedString::from(format!("new-tab-com.isonomic.{id}")), cx);
                 window.render_frame(cx);
             })
             .unwrap();
@@ -160,7 +162,7 @@ impl Keys {
         let tab = self
             .shell
             .read_with(cx, |shell, _| shell.app("com.isonomic.chat").cloned())
-            .expect("Chat is on the rail");
+            .expect("Chat has a place in the window");
         for _ in 0..500 {
             cx.run_until_parked();
             let view = tab.read_with(cx, |tab, _| match tab.state() {

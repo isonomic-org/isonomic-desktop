@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The Data tab in a headless window: a table joins the rail and draws in
+//! The Data tab in a headless window: a table opens as a tab and draws in
 //! the grid, scrolls, takes a selection, refuses every edit, is replaced
 //! by a later table, and says why when there is none.
 
@@ -128,7 +128,7 @@ fn cell_at(
 #[ui::test]
 fn a_table_opens_the_data_tab_and_draws_in_the_grid(cx: &mut TestAppContext) {
     let (window, shell) = open(cx);
-    assert!(!shown(cx, window, "rail-data"));
+    assert!(!shown(cx, window, "tab-data"));
 
     let data = data(cx, window, &shell, "Orders", read_delimited(SAMPLE, ','));
     assert_eq!(
@@ -136,7 +136,7 @@ fn a_table_opens_the_data_tab_and_draws_in_the_grid(cx: &mut TestAppContext) {
         DATA_TAB
     );
     for id in [
-        "rail-data",
+        "tab-data",
         "data-table",
         "data-table-header",
         "data-table-grid",
@@ -153,10 +153,10 @@ fn a_table_opens_the_data_tab_and_draws_in_the_grid(cx: &mut TestAppContext) {
     assert_eq!(drawn.as_deref(), Some("Amina"));
     assert!(cx.update(|cx| view.read(cx).painted_cells()) > 0);
 
-    // Home is one click away, and the Data tab stays in the rail.
-    cx.update_window(window, |_, window, cx| window.click("rail-home", cx))
+    // Home is one click away, and the Data tab stays open.
+    cx.update_window(window, |_, window, cx| window.click("tab-home", cx))
         .unwrap();
-    assert!(shown(cx, window, "rail-data"));
+    assert!(shown(cx, window, "tab-data"));
     assert!(!shown(cx, window, "data-table"));
 }
 
@@ -454,10 +454,10 @@ fn a_later_table_replaces_the_first_and_a_problem_is_said(cx: &mut TestAppContex
     let (_, state) = grid(cx, &again);
     assert_eq!(state.update(cx, |s, _| s.row_count()), 1);
     assert_eq!(cx.update(|cx| again.read(cx).title().to_string()), "Scores");
-    let rail = cx
-        .update_window(window, |_, window, _| window.find_all("rail-data").len())
+    let tabs = cx
+        .update_window(window, |_, window, _| window.find_all("tab-data").len())
         .unwrap();
-    assert_eq!(rail, 1, "one Data tab");
+    assert_eq!(tabs, 1, "one Data tab");
 
     let broken = data(
         cx,

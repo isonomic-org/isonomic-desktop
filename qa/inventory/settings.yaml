@@ -6,7 +6,7 @@
 # ids.rs); "{x}" stands for a row's own key (a model id, an app id).
 # Under a screen or sub-page, a control's id is written after its screen's
 # id and a dot: "remove" on settings.models is settings.models.remove. An
-# id that starts with "settings." or "rail-" is written whole.
+# id that starts with "settings." or "bar-" is written whole.
 #
 # status: built   the control is drawn and carries this id now
 #         pending the control is not built yet; the id is reserved for it
@@ -53,7 +53,7 @@ shared:
   - {kind: state, name: undo, note: "a notice with Undo after forgetting or removing"}
 
 window:
-  - {id: rail-settings, kind: pressable, status: built, note: "the gear on the rail opens Settings (rail area)"}
+  - {id: bar-settings, kind: pressable, status: built, note: "the gear in the window's bar opens Settings"}
   - {id: settings, kind: screen, status: built}
   - {id: settings.window, kind: screen, status: built}
   - {id: settings.save-failed, kind: banner, status: built, states: [shown, hidden], note: "a change not saved: the reason over every page, the saved values back, until the next change"}

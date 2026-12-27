@@ -1,6 +1,6 @@
 # Stories
 
-What a person does in the window, step by step, and what must hold after. `settings/` holds the stories of every Settings page, a folder a page, several stories a file. `app/` holds those of the windows around it: first use and sign-in, Home with the rail and its search, Chat, updates, and every page at every size; `app/v1/` is the whole first day, from the first window to finding a chat again. A story points at things by the ids listed in `qa/inventory/`, or by role and name; never by a place on the screen.
+What a person does in the window, step by step, and what must hold after. `settings/` holds the stories of every Settings page, a folder a page, several stories a file. `app/` holds those of the windows around it: first use and sign-in, Home with the window's bar and its search, Chat, updates, and every page at every size; `app/v1/` is the whole first day, from the first window to finding a chat again. A story points at things by the ids listed in `qa/inventory/`, or by role and name; never by a place on the screen.
 
 ## Run them
 

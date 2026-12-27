@@ -1,8 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The window's shell: a rail of apps down the left, a strip of the open
-//! tabs ([`tabs`]) and a host that shows the selected one. An app can have
+//! The window's shell: one bar across the top with the open tabs
+//! ([`bar`], [`tabs`]) and a host that shows the selected one. An app can have
 //! several tabs, each with a view of its own. The shell knows
 //! nothing about the engine beyond the live status watch and the log source
 //! it hands to the Home tab; it never touches a process, a socket or a path.
@@ -57,6 +57,7 @@ pub const APP_NAME: &str = app_name!();
 
 pub mod acknowledgements;
 pub mod apps;
+mod bar;
 pub mod connectors;
 pub mod data;
 pub mod data_store;
@@ -87,7 +88,7 @@ pub mod workspace;
 
 use std::sync::Arc;
 
-use isonomic_app::Registration;
+use isonomic_app::{Attention, Registration};
 use isonomic_client::Live;
 use tokio::sync::watch;
 use ui::{
@@ -102,15 +103,14 @@ use logs::LogSource;
 use problems::ProblemReports;
 use tabs::OpenTab;
 
-/// One entry in the rail: what can be opened, and the view of its first tab.
+/// What can be opened, in the lineup's order, and the view of its first tab.
 struct Listed {
-    /// Stable identifier, used for the rail item's element id: `home`, or
-    /// an app's id.
+    /// Stable identifier: `home`, or an app's id.
     id: SharedString,
     title: SharedString,
     /// The icon's name in Isonomic UI's catalog, as a manifest names it.
     icon: SharedString,
-    /// The rail button's focus, so keyboard focus can be followed.
+    /// Where the keyboard goes while one of its tabs is shown.
     focus: FocusHandle,
     view: AnyView,
     /// Set for an app. It stays while the window does: the app's first tab
@@ -131,7 +131,7 @@ type TabListener = Box<dyn Fn(&str)>;
 
 pub struct Shell {
     home: Entity<HomeTab>,
-    /// What the rail lists. Home is the first.
+    /// What can be opened. Home is the first.
     listed: Vec<Listed>,
     /// The open tabs, left to right. Home is the first.
     open: Vec<OpenTab>,
@@ -142,10 +142,6 @@ pub struct Shell {
     strip_scroll: ScrollHandle,
     /// Told the id of the app on screen whenever it changes.
     on_tab: Option<TabListener>,
-    /// The rail scrolls when it holds more apps than the window is tall.
-    rail_scroll: ScrollHandle,
-    /// The rail button last scrolled into view because it had focus.
-    rail_followed: Option<usize>,
     /// Shown in place of the tabs until it finishes.
     first_run: Option<Entity<FirstRun>>,
     /// A model an app asked for, shown in place of the tab on screen.
@@ -207,8 +203,6 @@ impl Shell {
             tab_store: None,
             strip_scroll: ScrollHandle::new(),
             on_tab: None,
-            rail_scroll: ScrollHandle::new(),
-            rail_followed: None,
             first_run: None,
             install: None,
             cap: None,
@@ -368,10 +362,10 @@ impl Shell {
         &self.home
     }
 
-    /// Put keyboard focus where a keyboard user starts: the selected tab's
-    /// rail button, or first run while it shows. The window calls it when
+    /// Put keyboard focus where a keyboard user starts: the tab on screen,
+    /// or first run while it shows. The window calls it when
     /// it opens.
-    pub fn focus_rail(&self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn focus_start(&self, window: &mut Window, cx: &mut Context<Self>) {
         match &self.first_run {
             // First run stands in for the tabs, so focus starts there.
             Some(first_run) => first_run.read(cx).focus_handle().clone().focus(window, cx),
@@ -379,7 +373,7 @@ impl Shell {
         }
     }
 
-    /// Put the keyboard on the rail button of what is on screen.
+    /// Put the keyboard on what is on screen.
     pub(crate) fn focus_shown(&self, window: &mut Window, cx: &mut Context<Self>) {
         let of = self.open[self.selected].of;
         self.listed[of].focus.focus(window, cx);
@@ -391,8 +385,8 @@ impl Shell {
         self.on_tab = Some(Box::new(tell));
     }
 
-    /// The rail button of `id`, for following keyboard focus.
-    pub fn rail_focus(&self, id: &str) -> Option<&FocusHandle> {
+    /// Where the keyboard goes for the tabs of `id`.
+    pub fn app_focus(&self, id: &str) -> Option<&FocusHandle> {
         Some(&self.listed.iter().find(|entry| entry.id == id)?.focus)
     }
 
@@ -406,7 +400,7 @@ impl Shell {
         &self.listed[self.open[self.selected].of].id
     }
 
-    /// Add an app crate to the rail. The app is built when a tab of it is
+    /// Add an app crate to the lineup. The app is built when a tab of it is
     /// first opened.
     pub fn mount(&mut self, registration: Registration, host: AppHost, cx: &mut Context<Self>) {
         let manifest = registration.manifest();
@@ -430,7 +424,7 @@ impl Shell {
     }
 
     fn watch_app(&self, app: &Entity<AppTab>, cx: &mut Context<Self>) {
-        // The rail redraws when the app asks for attention.
+        // Its tabs redraw when the app asks for attention.
         cx.observe(app, |shell, app, cx| {
             shell.attention_changed(&app, cx);
             cx.notify();
@@ -444,7 +438,7 @@ impl Shell {
     /// Open a deep link: show a tab of the app it names, opening one if
     /// there is none, and hand it the link. A link to an app that only has
     /// its place here opens the placeholder, which says so. `false` if
-    /// nothing on the rail has that name.
+    /// nothing in the lineup has that name.
     pub fn open_link(&mut self, url: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(target) = apps::link_target(url) else {
             return false;
@@ -462,11 +456,10 @@ impl Shell {
         true
     }
 
-    /// Show a tab of the app with `id` and build it if needed, as a click
-    /// on the rail would. `false` if no such app is mounted.
+    /// Show the tab of `id` shown last, or open one, and build its app if
+    /// needed: as search does. `false` if the lineup has no such name.
     pub fn open_app(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let mounted = |entry: &Listed| entry.app.is_some() && entry.id == id;
-        let Some(of) = self.listed.iter().position(mounted) else {
+        let Some(of) = self.listed.iter().position(|entry| entry.id == id) else {
             return false;
         };
         let at = self.tab_of(of, cx);
@@ -540,5 +533,16 @@ impl Shell {
             self.enforce_cap(cx);
         }
         cx.notify();
+    }
+}
+
+/// The stronger of two asks for attention: a count over a dot over none,
+/// and the larger count.
+pub(crate) fn strongest(all: Attention, asked: Attention) -> Attention {
+    match (all, asked) {
+        (Attention::Count(a), Attention::Count(b)) => Attention::Count(a.max(b)),
+        (Attention::Count(n), _) | (_, Attention::Count(n)) => Attention::Count(n),
+        (Attention::Dot, _) | (_, Attention::Dot) => Attention::Dot,
+        _ => Attention::None,
     }
 }

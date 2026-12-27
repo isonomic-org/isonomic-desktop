@@ -1,6 +1,6 @@
 # isonomic-desktop
 
-The Isonomic window: a GPUI app with a rail of app icons on the left. It starts the engine (`isonomic-capsule`) and talks to it over one Unix socket through `isonomic-sdk`.
+The Isonomic window: a GPUI app with one bar on top that holds the window's buttons, its tabs and a plus to open a new tab of any app. It starts the engine (`isonomic-capsule`) and talks to it over one Unix socket through `isonomic-sdk`.
 
 Where the work stands: `docs/PROGRESS.md`. What a service must do to receive problem reports: `docs/report-receiver.md`.
 
@@ -29,7 +29,7 @@ To see a view document in the Preview tab, start the window with `ISONOMIC_PREVI
 
 To see a table in the Data tab, start the window with `ISONOMIC_DATA_VIEW=<file>` (comma-separated text with a header line, or tab-separated for a `.tsv` file), or `ISONOMIC_DATA_VIEW=sample` for the bundled one. Edits to it are kept in the engine (the Data schema, `data_tables`), not written to the file.
 
-The gear at the foot of the rail opens Settings (Cmd+, on the Mac, Ctrl+, elsewhere). The recovery kit and removing another computer are left out of it in this version: their code is kept, and drawn only by tests and by a debug build started with `ISONOMIC_SETTINGS_LEFT_OUT=1`. `ISONOMIC_SETTINGS_SHOTS=<folder> cargo test -p shell --test settings_shots` saves a picture of every Settings page and tab, light and dark, where a headless renderer is available; `ISONOMIC_SETTINGS_SHOTS_ONLY=<key>` keeps the pages whose key holds it.
+The gear in the bar opens Settings (Cmd+, on the Mac, Ctrl+, elsewhere). The recovery kit and removing another computer are left out of it in this version: their code is kept, and drawn only by tests and by a debug build started with `ISONOMIC_SETTINGS_LEFT_OUT=1`. `ISONOMIC_SETTINGS_SHOTS=<folder> cargo test -p shell --test settings_shots` saves a picture of every Settings page and tab, light and dark, where a headless renderer is available; `ISONOMIC_SETTINGS_SHOTS_ONLY=<key>` keeps the pages whose key holds it.
 
 GPUI's macOS backend needs Rust 1.98 or later. The Command Line Tools are enough; Xcode is not needed.
 
@@ -78,7 +78,7 @@ cargo xtask report               # build, then run the Milestone 0 gate
 cargo xtask report --no-build    # use the app already in dist/
 ```
 
-It starts the app's engine against a scratch Capsule, waits for healthy, force-kills PostgreSQL and times the recovery, asks for an ordered shutdown, checks that nothing is left running, and prints one block to paste back (also saved to `dist/report.txt`). The window's own part of the gate (the rail, the light, Quit) is checked by eye. On Linux it runs the engine repo's release build instead, for everything except the app.
+It starts the app's engine against a scratch Capsule, waits for healthy, force-kills PostgreSQL and times the recovery, asks for an ordered shutdown, checks that nothing is left running, and prints one block to paste back (also saved to `dist/report.txt`). The window's own part of the gate (the bar, the light, Quit) is checked by eye. On Linux it runs the engine repo's release build instead, for everything except the app.
 
 ## Test the window
 

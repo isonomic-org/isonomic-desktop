@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The apps the window has a place for, in rail order.
+//! The apps the window has a place for, in lineup order.
 //!
 //! [`LINEUP`] is the one list: change it to add, drop, rename or reorder
 //! an app. An app whose crate is compiled in opens as itself; one that is
@@ -32,7 +32,7 @@ const fn place(id: &'static str, name: &'static str, icon: &'static str) -> Plac
     Place { id, name, icon }
 }
 
-/// The window's apps, in rail order.
+/// The window's apps, in lineup order.
 pub const LINEUP: [Place; 6] = [
     place("com.isonomic.chat", "Chat", "chat"),
     place("com.isonomic.agent", "Agent", "ai-agent"),
@@ -47,7 +47,7 @@ pub fn place_of(id: &str) -> Option<&'static Place> {
     LINEUP.iter().find(|place| place.id == id)
 }
 
-/// What stands at one place on the rail.
+/// What stands at one place in the lineup.
 pub enum Entry {
     /// The app itself.
     App(Box<Registration>),

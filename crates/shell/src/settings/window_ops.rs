@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What the window hands Settings and what Settings changes in the window:
-//! the apps on the rail, the window's keys, the problem reports kept on
+//! the apps in the lineup, the window's keys, the problem reports kept on
 //! this computer and how they are sent, an app's sub-page under Apps, and
 //! putting every window setting back to its default.
 

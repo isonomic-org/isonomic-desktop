@@ -4,7 +4,7 @@
 //! The Data tab: a table of data in the grid, read only or kept by a
 //! store.
 //!
-//! The tab joins the rail the first time a table is shown and stays for
+//! The tab joins the lineup the first time a table is shown and stays for
 //! the rest of the window's life; a later table replaces the one on
 //! screen. Tables are read off the foreground thread by the caller (see
 //! [`ui::data_table::read_delimited`] and
@@ -27,7 +27,7 @@ use ui::{AppContext as _, AsyncApp, Context, Entity, SharedString, WeakEntity, W
 use crate::data_store::{KeptTable, TableStore};
 use crate::{Listed, Shell};
 
-/// The Data tab's id in the rail.
+/// The Data tab's id in the lineup.
 pub const DATA_TAB: &str = "data";
 
 /// A small sample table as comma-separated text, shown when the window is
