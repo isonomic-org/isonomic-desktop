@@ -8,7 +8,7 @@
 //! `connections.list`, `add`, `sign_in`, `remove` and `tools`.
 
 use isonomic_proto::connections::{Connection, ConnectionState};
-use ui::base::h_flex;
+use ui::assets::IconName;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::setting::{SettingField, SettingItem};
 use ui::component::{Disableable as _, Sizable as _};
@@ -104,6 +104,7 @@ fn connected(inputs: &PageInputs) -> Vec<SettingItem> {
                     .gap_2()
                     .child(states::empty(
                         ids::part(&id, "empty"),
+                        IconName::Plug,
                         "Nothing connected yet",
                         "Connect a tool and your apps can use it when you ask.",
                         None,
@@ -155,17 +156,11 @@ fn connected_row(first: bool, connection: &Connection, inputs: &PageInputs) -> S
                     let _ = view.update(cx, |view, cx| view.open_connection(id, cx));
                 })
         };
-        let row = h_flex()
-            .gap_2()
-            .items_center()
-            .child(states::badge("state", word, tone, cx))
-            .children(sign_in)
-            .child(open);
-        if first {
-            states::findable(ids::section(PAGE, "Connected"), row).into_any_element()
-        } else {
-            row.into_any_element()
-        }
+        let badge = states::badge("state", word, tone, cx).into_any_element();
+        let parts = std::iter::once(badge)
+            .chain(sign_in.map(IntoElement::into_any_element))
+            .chain([open.into_any_element()]);
+        states::row_end(None, first.then(|| ids::section(PAGE, "Connected")), parts)
     });
     let failed = inputs
         .connectors
@@ -207,6 +202,7 @@ fn catalog(inputs: &PageInputs) -> Vec<SettingItem> {
                 id.clone(),
                 states::empty(
                     ids::part(&id, "empty"),
+                    IconName::Search,
                     "No match",
                     "Try other words.",
                     None,

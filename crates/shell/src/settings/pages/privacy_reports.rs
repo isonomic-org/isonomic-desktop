@@ -6,6 +6,7 @@
 //! usage analytics has sent, which is nothing: no sender exists (G9).
 
 use reports::store::Pending;
+use ui::assets::IconName;
 use ui::base::{h_flex, v_flex};
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::dialog::DialogFooter;
@@ -106,6 +107,7 @@ pub fn reports_page(inputs: &PageInputs) -> SettingPage {
             Loaded::Failed(why) => div().child(why.clone()).into_any_element(),
             Loaded::Ready(list) if list.is_empty() => states::empty(
                 ids::part(&id, "empty"),
+                IconName::Report,
                 "No reports kept",
                 "Nothing is waiting to be sent.",
                 None,
@@ -219,6 +221,7 @@ pub fn sent_page() -> SettingPage {
             id.clone(),
             states::empty(
                 ids::part(&id, "empty"),
+                IconName::Report,
                 NOTHING_SENT,
                 "Isonomic sends no usage data.",
                 None,

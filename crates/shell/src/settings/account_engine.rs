@@ -48,6 +48,8 @@ struct Sent {
 
 #[derive(Default)]
 struct Offers {
+    /// Whether the engine answered at all, so the two below are known.
+    known: AtomicBool,
     accounts: AtomicBool,
     pages: AtomicBool,
 }
@@ -173,6 +175,10 @@ impl AccountPort for EngineAccounts {
         self.offers.accounts.load(Ordering::Relaxed)
     }
 
+    fn known(&self) -> bool {
+        self.offers.known.load(Ordering::Relaxed)
+    }
+
     fn offers_wallet(&self) -> bool {
         wallet_page_offered(
             cfg!(feature = "test-sign-in"),
@@ -223,9 +229,13 @@ impl AccountPort for EngineAccounts {
                 Some(true) => this.learn(&calls).await,
                 Some(false) => {
                     this.offers.accounts.store(false, Ordering::Relaxed);
+                    this.offers.known.store(true, Ordering::Relaxed);
                     return Err(NOT_YET.to_owned());
                 }
                 None => {}
+            }
+            if knows(&read).is_some() {
+                this.offers.known.store(true, Ordering::Relaxed);
             }
             read.map_err(said)
         })

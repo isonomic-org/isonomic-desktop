@@ -8,14 +8,14 @@
 //! providers change, so the list is read again after each action.
 
 use std::rc::Rc;
+use ui::assets::IconName;
 
 use isonomic_proto::providers::{ModelProvider, ProviderFormat, ProviderState};
-use ui::base::h_flex;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::setting::{SettingField, SettingItem};
 use ui::component::{Disableable as _, Sizable as _};
 use ui::extra::common::Tone;
-use ui::{IntoElement, ParentElement as _, SharedString, Styled as _};
+use ui::{IntoElement, SharedString};
 
 use super::super::dialogs::{add_provider, confirm};
 use super::super::{ids, states};
@@ -55,6 +55,7 @@ pub fn items(inputs: &PageInputs) -> Vec<SettingItem> {
                         id.clone(),
                         states::empty(
                             ids::part(&id, "empty"),
+                            IconName::Cloud,
                             "No providers",
                             "Add one to use models that run elsewhere.",
                             None,
@@ -144,19 +145,16 @@ fn row(first: bool, provider: &ModelProvider, inputs: &PageInputs) -> SettingIte
                     cx,
                 );
             });
-        let row = h_flex()
-            .gap_2()
-            .items_center()
-            .child(states::badge("state", word, tone, cx))
-            .child(states::findable(sent_of, sent))
-            .child(test)
-            .child(remove);
-        let row = states::findable(row_of, row);
-        if first {
-            states::findable(ids::control(PAGE, "providers"), row).into_any_element()
-        } else {
-            row.into_any_element()
-        }
+        states::row_end(
+            Some(row_of),
+            first.then(|| ids::control(PAGE, "providers")),
+            [
+                states::badge("state", word, tone, cx).into_any_element(),
+                states::findable(sent_of, sent).into_any_element(),
+                test.into_any_element(),
+                remove.into_any_element(),
+            ],
+        )
     });
     let format = match provider.format {
         ProviderFormat::Messages => "Messages",
