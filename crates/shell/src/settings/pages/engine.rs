@@ -11,6 +11,7 @@
 //! client: `system.retry`, `system.logs`, `system.shutdown`.
 
 use std::rc::Rc;
+use ui::assets::IconName;
 
 use isonomic_proto::{ServiceState, ServiceStatus};
 use ui::base::h_flex;
@@ -166,6 +167,7 @@ fn services(inputs: &PageInputs) -> Vec<SettingItem> {
                 .w_full()
                 .child(states::empty(
                     ids::part(&services_id(), "empty"),
+                    IconName::ServerDns,
                     "No services",
                     "The engine reports no services.",
                     None,
