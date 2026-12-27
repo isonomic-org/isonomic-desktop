@@ -170,10 +170,7 @@ impl Settings {
                 };
                 if let Some(outcome) = event.outcome {
                     if outcome == DownloadOutcome::Failed {
-                        failed = Some(event.error.map_or_else(
-                            || "The download failed.".to_string(),
-                            |error| error.message,
-                        ));
+                        failed = Some(download_failed(event.error.map(|error| error.message)));
                     }
                     installed = outcome == DownloadOutcome::Installed;
                     break;
@@ -344,5 +341,37 @@ impl Settings {
     /// What the Models page shows, as last read.
     pub fn models_data(&self) -> &super::data::ModelsData {
         &self.models
+    }
+}
+
+/// Why a download failed, in words for its row. The engine's own reason is
+/// kept unless it quotes an address, which only a failed request does: the
+/// network is then the likely cause, and the address means nothing to the
+/// person.
+fn download_failed(reason: Option<String>) -> String {
+    match reason {
+        Some(reason) if !reason.contains("://") => reason,
+        Some(_) => {
+            "The download couldn't reach the internet. Check the connection and try again.".into()
+        }
+        None => "The download failed.".into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::download_failed;
+
+    #[test]
+    fn a_failed_download_says_why_without_an_address() {
+        let broken =
+            "the download stopped: error sending request for url (https://x.example/m.gguf)";
+        let said = download_failed(Some(broken.into()));
+        assert!(!said.contains("://") && said.contains("internet"));
+        assert_eq!(
+            download_failed(Some("The disk is full.".into())),
+            "The disk is full."
+        );
+        assert_eq!(download_failed(None), "The download failed.");
     }
 }
