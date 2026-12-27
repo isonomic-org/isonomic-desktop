@@ -4,10 +4,23 @@
 //! The key that goes to the sidebar's search field: Command-F, or
 //! Control-F elsewhere, wherever the focus is while Settings is on show.
 
+use ui::component::key_hint::KeyHint;
 use ui::component::WindowExt as _;
-use ui::{Context, Modifiers, Window};
+use ui::{Context, Keystroke, Modifiers, Window};
 
 use super::Settings;
+
+/// The key, as the search field's hint shows it.
+pub const KEY: &str = if cfg!(target_os = "macos") {
+    "cmd-f"
+} else {
+    "ctrl-f"
+};
+
+/// The hint at the end of the sidebar's search field.
+pub fn hint() -> Option<KeyHint> {
+    Keystroke::parse(KEY).ok().map(KeyHint::new)
+}
 
 impl Settings {
     /// Listen for the key, from the first time Settings is drawn.

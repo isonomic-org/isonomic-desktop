@@ -70,6 +70,7 @@ stories:
   sizes: all
   covers: {settings.compute: [every-size]}
   tags: [visual]
+  known_at: {w3: {why: 'At 720 by 600 with large text, the first scrolled group passes under the page tabs; the kit clips it, but the in-view check only knows clips with a -viewport id, which the kit page list has none of', fails: 'stop 4: no_overlap: 3: Tab Some("Hardware")'}}
   steps:
   - open: settings/compute
   - wait: {until: idle}

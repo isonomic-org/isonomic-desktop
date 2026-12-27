@@ -353,6 +353,19 @@ impl Page {
     }
 }
 
+/// The design's window: the pages on an inset panel in a centred column, a
+/// flat sidebar, and the search key at the end of the search field.
+pub fn window(window: ui::component::setting::Settings) -> ui::component::setting::Settings {
+    window
+        .panel(true)
+        .column_width(ui::component::setting::SETTINGS_COLUMN_WIDTH)
+        .flat_sidebar(true)
+        .search_hint(|_, _| {
+            use ui::ParentElement as _;
+            ui::div().children(super::search_key::hint())
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::HashSet;
