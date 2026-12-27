@@ -99,3 +99,14 @@ stories:
   steps:
   - open: settings/dictionary
   - expect: {lacks_words: [Sign up, Password, Session, fee]}
+- id: dictionary.x.large-text-900
+  title: 'Dictionary: at 900 by 700 with large text every row stays inside the window (#275)'
+  covers: {settings.dictionary: [narrow, large-text]}
+  known: {why: 'The kit''s setting row field slot never shrinks or wraps, so a sentence there is cut at the window''s edge', fails: 'no_cut_text: 1: "2 of 200 words.'}
+  tags: [visual]
+  steps:
+  - window: {size: [900, 700]}
+  - window: {text_size: 24}
+  - open: settings/dictionary
+  - wait: {until: idle}
+  - expect: {inside_the_window: true, no_cut_text: settings.dictionary}

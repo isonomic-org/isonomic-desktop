@@ -123,6 +123,9 @@ pub fn not_listed<T>(
                 .keywords([what, page]),
         );
     }
+    if inputs.offline && loaded.ready().is_none() {
+        return Some(states::unread_offline(id, what).keywords([what, page]));
+    }
     let view = inputs.view.clone();
     let failed = match loaded {
         Loaded::Ready(_) => return None,
@@ -342,6 +345,7 @@ fn only_this_device(inputs: &PageInputs) -> SettingItem {
     }
     let on = match &inputs.models.only_here {
         Loaded::Ready(on) => *on,
+        _ if inputs.offline => return states::unread_offline(id, title),
         Loaded::Waiting => return unread("Checking\u{2026}", "The engine keeps this.".into()),
         Loaded::Failed(why) if why == NEEDS_UPDATE || why == OLDER_ENGINE => {
             return states::not_available(
@@ -350,7 +354,7 @@ fn only_this_device(inputs: &PageInputs) -> SettingItem {
                 "This needs an engine update. Downloads and update checks would still work; they carry no content.",
             );
         }
-        Loaded::Failed(why) => return unread("Couldn\u{2019}t be read", why.clone().into()),
+        Loaded::Failed(why) => return unread(states::UNREAD, why.clone().into()),
     };
     let view = inputs.view.clone();
     let field = SettingField::render(move |_, _, _| {
@@ -406,6 +410,9 @@ fn hardware(inputs: &PageInputs) -> SettingItem {
     let id = ids::control(PAGE, "hardware");
     let words = match (&inputs.engine, &inputs.models.profile) {
         (None, _) => states::NOT_AVAILABLE.to_string(),
+        (_, Loaded::Waiting | Loaded::Failed(_)) if inputs.offline => {
+            format!("{}. {}", states::UNREAD, states::UNREAD_OFFLINE)
+        }
         (_, Loaded::Ready(profile)) => format!(
             "{} profile \u{b7} {} memory, {} free",
             capitalised(&profile.profile),

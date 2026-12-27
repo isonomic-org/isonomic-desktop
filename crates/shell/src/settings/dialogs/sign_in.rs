@@ -155,7 +155,7 @@ fn typed_dialog(
 }
 
 /// Said at the code itself when it did not sign the person in.
-const CODE_FAILED: &str = "That didn\u{2019}t work.";
+const CODE_FAILED: &str = "You weren\u{2019}t signed in.";
 /// Said where signing out can't delete the data on this computer.
 pub const KEEPS_DATA: &str = "Deleting the data on this computer isn\u{2019}t available yet.";
 
@@ -409,7 +409,7 @@ fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: 
     let mut body = v_flex()
         .gap_3()
         .w_full()
-        .child(leaving(data.signed_in().and_then(|a| a.computers)))
+        .child(leaving(data.signed_in()))
         .child(choice("keep-data", "Keep my data on this computer", false))
         .child(choice(
             "delete-data",
