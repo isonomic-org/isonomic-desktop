@@ -55,12 +55,19 @@ impl Render for Shell {
                 div()
                     .id("tab-host")
                     .test_support()
-                    .track_focus(&self.listed[of].focus)
                     .flex_1()
                     .min_h_0()
                     .w_full()
                     .overflow_hidden()
-                    .child(shown),
+                    // The keyboard's place sits inside, unseen by the test
+                    // port, so the host never claims the focus of a control
+                    // in the app that doesn't report its own.
+                    .child(
+                        div()
+                            .track_focus(&self.listed[of].focus)
+                            .size_full()
+                            .child(shown),
+                    ),
             )
     }
 }
