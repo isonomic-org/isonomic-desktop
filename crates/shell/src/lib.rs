@@ -484,7 +484,7 @@ impl Shell {
             self.selected = at;
             self.shown_changed(&from, window, cx);
         }
-        self.strip_scroll.scroll_to_item(self.selected);
+        self.reveal_selected();
     }
 
     /// Another tab is on screen, after one of the app `from`: say so, and

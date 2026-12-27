@@ -212,13 +212,13 @@ stories:
   - expect: {value: {target: {role: MultilineTextInput, name: Message}, equals: Where should I go}}
 - id: chat.close-tab
   title: Closing Chat's tab says no tab is open, and the plus opens Chat again
-  covers: {tab-close-button-com.isonomic.chat: [pressed]}
+  covers: {tab-close-0: [pressed]}
   steps:
   - open: window
   - act: {click: new-tab-button}
   - act: {click: new-tab-com.isonomic.chat}
   - wait: {until: present, target: composer}
-  - act: {click: tab-close-button-com.isonomic.chat}
+  - act: {click: {role: Button, name: Close Chat}}
   - expect: {present: no-tabs, absent: [app-com.isonomic.chat, tab-com.isonomic.chat]}
   - act: {click: new-tab-button}
   - act: {click: new-tab-com.isonomic.chat}

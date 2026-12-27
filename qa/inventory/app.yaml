@@ -89,7 +89,7 @@ screens:
       - {id: search-button, kind: pressable, status: built, states: [pressed]}
       - {id: profile-button, kind: pressable, status: built, states: [named, pressed]}
       - {id: new-tab-button, kind: pressable, status: built, states: [pressed, focused]}
-      - {id: tab-close-button-com.isonomic.hello, kind: pressable, status: built, states: [pressed]}
+      - {id: tab-close-0, kind: pressable, status: built, states: [pressed]}
   search: # the search box, over whatever is on show
     controls:
       - {id: finder, kind: dialog, status: built, states: [open, chosen, worst-text]}
@@ -116,7 +116,6 @@ screens:
       - {id: chat-title-menu, kind: pressable, status: built, states: [named]}
       - {id: stop, kind: pressable, status: built, states: [shown, pressed]}
       - {id: conversation-status, kind: banner, status: built, states: [stopped, working]}
-      - {id: tab-close-button-com.isonomic.chat, kind: pressable, status: built, states: [pressed]}
       - {id: chat_rail, kind: value, status: built, states: [settings]}
       - {id: home-install, kind: banner, status: built, states: [known]}
       - {id: install-model, kind: pressable, status: built, states: [rest, pressed, asked-again]}
