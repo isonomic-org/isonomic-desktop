@@ -364,7 +364,6 @@ impl Shell {
         div().id("new-tab").test_support().child(button)
     }
 
-    /// The strip of open tabs, with the plus after them, in the bar.
     /// Bring the chosen tab into view on the strip. The first goes to the
     /// strip's very start, so the room the bar keeps before it shows too.
     pub(crate) fn reveal_selected(&self) {
@@ -374,6 +373,7 @@ impl Shell {
         }
     }
 
+    /// The strip of open tabs, with the plus after them, in the bar.
     pub(crate) fn strip(&self, cx: &Context<Self>) -> impl IntoElement {
         // "No tabs open" is never one, and is only there without them, so
         // the strip counts its own places and they are mapped to `open`.
