@@ -16,9 +16,9 @@ screens:
     engine: true
     rows: own
     states: [signed-out, signed-in, not-on-the-chain-yet, on-the-chain, checking, paused, fork-found]
-    sections: [sign-in, account, sign-in-methods, computers, your-data, profile, this-computer-s-identity, recovery-kit, danger-zone]
+    sections: [profile, sign-in, your-account, sign-in-methods, computers, this-computer, your-data, recovery-kit]
     controls:
-      - {id: sign-in, kind: value, status: built, note: "the sign-in card, signed out only"}
+      - {id: sign-in, kind: value, status: built, note: "the Email row's end, signed out only"}
       - {id: sign-in.email, kind: pressable, status: built, states: [not-available]}
       - {id: sign-in.wallet, kind: pressable, status: built, states: [not-available, not-yet]}
       - {id: sign-in.note, kind: value, status: built, note: "Sign-in is not available in this build yet"}
