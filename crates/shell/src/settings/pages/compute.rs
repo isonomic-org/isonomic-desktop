@@ -12,6 +12,7 @@
 //! settings are for a later version and are left out of the window. Flow is empty until there is something to show.
 
 use isonomic_proto::models::CatalogueEntry;
+use ui::assets::IconName;
 use ui::component::button::Button;
 use ui::component::setting::{SettingField, SettingItem};
 use ui::component::Sizable as _;
@@ -220,6 +221,7 @@ fn running_here(inputs: &PageInputs) -> Vec<SettingItem> {
             SettingItem::render(move |_, _, _| {
                 states::empty(
                     ids::part(&id, "empty"),
+                    IconName::Chip,
                     "Nothing runs here yet",
                     "Install a model in Models to run it on this computer.",
                     None,
@@ -277,6 +279,7 @@ fn flow(inputs: &PageInputs) -> SettingItem {
             });
             states::empty(
                 id.clone(),
+                IconName::Chip,
                 "Nothing to show yet",
                 FLOW_EMPTY,
                 Some(("Add a device".into(), add)),

@@ -10,6 +10,7 @@
 //! revoking need no dialog: the app asks again next time.
 
 use std::rc::Rc;
+use ui::assets::IconName;
 
 use isonomic_proto::agents::kits::Effect;
 use isonomic_proto::permissions::{
@@ -158,6 +159,7 @@ fn folders(app: &InstalledApp, held: &Permissions, inputs: &PageInputs) -> Vec<S
         if list.is_empty() {
             return states::empty(
                 part_id(&app_id, "folders"),
+                IconName::Folder,
                 "No folders linked",
                 "The app can\u{2019}t read any of your files.",
                 None,
@@ -262,6 +264,7 @@ fn approvals(app: &InstalledApp, held: &Permissions, inputs: &PageInputs) -> Set
         if list.is_empty() {
             return states::empty(
                 part_id(&app_id, "approvals"),
+                IconName::CheckmarkOutline,
                 "Nothing remembered",
                 "The app asks each time it needs your yes.",
                 None,

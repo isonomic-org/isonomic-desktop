@@ -10,6 +10,7 @@
 //! Delete all data is the engine's to do and waits for it.
 
 use std::rc::Rc;
+use ui::assets::IconName;
 
 use isonomic_proto::models::CatalogueEntry;
 use ui::component::alert::Alert;
@@ -260,7 +261,13 @@ pub fn sub_page(inputs: &PageInputs) -> SettingPage {
         (_, Some(models)) if models.is_empty() => {
             let id = list_id.clone();
             vec![SettingItem::render(move |_, _, _| {
-                states::empty(id.clone(), "No models", "No model is installed.", None)
+                states::empty(
+                    id.clone(),
+                    IconName::Model,
+                    "No models",
+                    "No model is installed.",
+                    None,
+                )
             })]
         }
         (_, Some(models)) => models

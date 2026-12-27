@@ -8,6 +8,7 @@
 //! this version, and said.
 
 use std::rc::Rc;
+use ui::assets::IconName;
 
 use ui::base::{h_flex, v_flex};
 use ui::component::button::ButtonVariants as _;
@@ -186,7 +187,13 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
             if backup.last.is_none() && !has_folder {
                 items.push(tag(
                     SettingItem::render(|_, _, _| {
-                        states::empty(ids::control(PAGE, NONE), "No backups", CHOOSE_FIRST, None)
+                        states::empty(
+                            ids::control(PAGE, NONE),
+                            IconName::Archive,
+                            "No backups",
+                            CHOOSE_FIRST,
+                            None,
+                        )
                     }),
                     "Automatic backups",
                 ));
@@ -480,7 +487,13 @@ fn waiting(title: &str, why: &str) -> Option<Vec<SettingItem>> {
         "Automatic backups" => vec![
             tag(
                 SettingItem::render(|_, _, _| {
-                    states::empty(ids::control(PAGE, NONE), "No backups", NONE_YET, None)
+                    states::empty(
+                        ids::control(PAGE, NONE),
+                        IconName::Archive,
+                        "No backups",
+                        NONE_YET,
+                        None,
+                    )
                 }),
                 "Automatic backups",
             ),

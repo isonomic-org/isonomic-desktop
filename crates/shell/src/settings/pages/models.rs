@@ -8,6 +8,7 @@
 //! SDK has no call yet the row says "Not available yet" and names the gap.
 
 use std::rc::Rc;
+use ui::assets::IconName;
 
 use isonomic_proto::models::{CatalogueEntry, ModelState};
 use ui::base::h_flex;
@@ -173,6 +174,7 @@ fn installed(inputs: &PageInputs) -> Vec<SettingItem> {
                     .gap_2()
                     .child(states::empty(
                         ids::part(&id, "empty"),
+                        IconName::Model,
                         "No models installed",
                         "Pick one in Available.",
                         None,
