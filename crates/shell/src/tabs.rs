@@ -23,6 +23,7 @@ use std::sync::Arc;
 use isonomic_app::{Attention, SettingsStore};
 use serde_json::{json, Value};
 use ui::base::h_flex;
+use ui::component::badge::Badge;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::menu::{DropdownMenu as _, PopupMenuItem};
 use ui::component::tab::{Tab as StripTab, TabBar};
@@ -474,6 +475,21 @@ impl Shell {
             .child(div().min_w_0().child(bar))
             .child(self.plus(cx))
     }
+}
+
+/// `child` with a badge when `asked` asks for the person, findable as
+/// `attention-<id>`; as it is otherwise.
+fn marked(asked: Attention, id: &str, child: impl IntoElement) -> AnyElement {
+    let badge = match asked {
+        Attention::None | Attention::Count(0) => return child.into_any_element(),
+        Attention::Count(n) => Badge::new().count(n as usize),
+        _ => Badge::new().dot(),
+    };
+    div()
+        .id(SharedString::from(format!("attention-{id}")))
+        .test_support()
+        .child(badge.child(child))
+        .into_any_element()
 }
 
 #[cfg(test)]
