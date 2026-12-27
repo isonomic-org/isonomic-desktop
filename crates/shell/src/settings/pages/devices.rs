@@ -8,6 +8,7 @@
 //! are "Not available yet". Pairing, sync, the network and the history
 //! come later and are left out.
 
+use ui::assets::IconName;
 use ui::base::{h_flex, v_flex};
 use ui::component::setting::{SettingField, SettingItem};
 use ui::extra::common::Tone;
@@ -48,6 +49,7 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
             SettingItem::render(|_, _, _| {
                 states::empty(
                     ids::control(PAGE, "other-devices"),
+                    IconName::Devices,
                     "No other devices yet",
                     "Phones and other devices join once pairing comes.",
                     None,
