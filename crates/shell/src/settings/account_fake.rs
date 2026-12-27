@@ -409,6 +409,29 @@ impl AccountPort for Scripted {
         self.when_let_go(answer)
     }
 
+    fn email_add_begin(&self, email: String) -> Answer<()> {
+        let answer = self.answer("email_add_begin", move |_| {
+            if email.contains("offline") {
+                Err("The sign-in service can't be reached.".into())
+            } else {
+                Ok(())
+            }
+        });
+        self.when_let_go(answer)
+    }
+
+    fn email_add_finish(&self, email: String, code: String) -> Answer<()> {
+        self.answer("email_add_finish", move |state| match code.as_str() {
+            "000000" => Err("That code is not right.".into()),
+            _ => {
+                if let Some(account) = &mut state.account {
+                    account.email = Some(email.clone());
+                }
+                Ok(())
+            }
+        })
+    }
+
     fn email_verify(&self, email: String, code: String) -> Answer<EmailSignedIn> {
         let answer = self.answer("email_verify", move |state| match code.as_str() {
             "000000" => Err("That code is not right.".into()),

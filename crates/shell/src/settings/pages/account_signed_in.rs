@@ -148,11 +148,19 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
             })
         }
         None => {
-            let add = opens(inputs, "email.add", "Add an email", false, Which::Email);
+            let add = opens(
+                inputs,
+                "email.add",
+                "Add an email",
+                serves.add_email,
+                Which::Email,
+            );
             SettingItem::new("Email", SettingField::render(move |_, _, _| add())).description(
-                SharedString::from(format!(
-                    "No email finds this account. Adding one: {NOT_YET}"
-                )),
+                SharedString::from(match serves.add_email {
+                    true => "No email finds this account yet. Adding one lets it sign in too."
+                        .to_owned(),
+                    false => format!("No email finds this account. Adding one: {NOT_YET}"),
+                }),
             )
         }
     };

@@ -116,6 +116,15 @@ pub struct AccountInfo {
     pub computers: Option<usize>,
 }
 
+impl AccountInfo {
+    /// Whether `email` finds this account, whatever its letters' case.
+    pub fn has_email(&self, email: &str) -> bool {
+        self.email
+            .as_deref()
+            .is_some_and(|own| own.eq_ignore_ascii_case(email))
+    }
+}
+
 /// A computer in the account.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AccountComputer {
@@ -138,6 +147,8 @@ pub enum EmailSignedIn {
     Joined,
     /// One of the two, and it is not known which.
     SignedIn,
+    /// The email was added to the account this computer is in.
+    Added,
 }
 
 impl EmailSignedIn {
@@ -225,6 +236,8 @@ fn own_page(rest: &str) -> bool {
 /// presses it, or answers a question, to be told so.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Serves {
+    /// An account without an email, as a wallet's, can add one.
+    pub add_email: bool,
     pub remove_email: bool,
     pub unlink_wallet: bool,
     pub export: bool,
@@ -235,6 +248,7 @@ pub struct Serves {
 
 impl Serves {
     pub const ALL: Self = Self {
+        add_email: true,
         remove_email: true,
         unlink_wallet: true,
         export: true,
@@ -345,6 +359,18 @@ pub trait AccountPort: Send + Sync {
 
     /// Check the code sent to `email`.
     fn email_verify(&self, email: String, code: String) -> Answer<EmailSignedIn> {
+        let _ = (email, code);
+        not_yet()
+    }
+
+    /// Send a code to `email`, to add it to an account that has none.
+    fn email_add_begin(&self, email: String) -> Answer<()> {
+        let _ = email;
+        not_yet()
+    }
+
+    /// Check the code sent to `email` and add it to the account.
+    fn email_add_finish(&self, email: String, code: String) -> Answer<()> {
         let _ = (email, code);
         not_yet()
     }
