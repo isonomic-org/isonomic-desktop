@@ -6,7 +6,8 @@
 //! reports and usage analytics. What an app holds is the engine's
 //! (`permissions.*`); problem reports are the window's own.
 //!
-//! "Only this device" is on Models, so the summary links there. No
+//! "Only this device" is left out, as the design has no such control; its
+//! Models row and the summary's link to it are drawn only by tests. No
 //! analytics sender exists (G9): the switch is saved, off by default, and
 //! nothing is sent. Activity is not built (G15).
 
@@ -19,6 +20,7 @@ use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::setting::{SettingField, SettingItem, SettingPage};
 use ui::component::{Disableable as _, Sizable as _};
 use ui::extra::segmented_switcher::{Segment, SegmentedSwitcher};
+use ui::prelude::FluentBuilder as _;
 use ui::Axis;
 use ui::{IntoElement, ParentElement as _, SharedString, Styled as _};
 
@@ -144,6 +146,9 @@ pub const ONLY_HERE_NOT_YET: &str =
 
 fn summary(inputs: &PageInputs) -> SettingItem {
     let view = inputs.view.clone();
+    // The design has no "Only this device" control, so the button to it is
+    // drawn only where the Models row is (`show_left_out`).
+    let left_out = inputs.left_out;
     // Models' switch can be turned on only once the engine has said what it
     // keeps; until then the button would lead to a row that is off.
     let off: Option<SharedString> = match &inputs.models.only_here {
@@ -175,10 +180,14 @@ fn summary(inputs: &PageInputs) -> SettingItem {
                 .w_full()
                 .gap_2()
                 .child(states::note("summary", SUMMARY))
-                .child(open),
+                .when(left_out, |this| this.child(open)),
         )
     })
-    .keywords(["Summary", "Only this device", "Privacy & permissions"])
+    .keywords(
+        ["Summary", "Privacy & permissions"]
+            .into_iter()
+            .chain(left_out.then_some("Only this device")),
+    )
 }
 
 fn by_app(inputs: &PageInputs) -> Vec<SettingItem> {

@@ -373,32 +373,37 @@ fn only_this_device(inputs: &PageInputs) -> SettingItem {
 }
 
 fn privacy(inputs: &PageInputs) -> Vec<SettingItem> {
-    vec![
-        only_this_device(inputs),
-        // G8: idle unload (isonomic-sdk#108).
-        states::not_available(
-            ids::control(PAGE, "unload-idle"),
-            "Unload idle models after",
-            "This needs an engine update.",
-        ),
-        states::later(
-            ids::control(PAGE, "keep-loaded"),
-            "Keep a model loaded",
-            "Comes in a later version.",
-        ),
-        hardware(inputs),
-        states::later(
-            ids::control(PAGE, "disk-space"),
-            "Disk space models may use",
-            "Comes in a later version.",
-        ),
-        // G8: no call reports or moves the models folder.
-        states::not_available(
-            ids::control(PAGE, "folder"),
-            "Where models are stored",
-            "This needs an engine update.",
-        ),
-    ]
+    // The design has no "Only this device" control: signing in asks to turn
+    // it off, and the row is kept only for the tests (`show_left_out`).
+    let only_here = inputs.left_out.then(|| only_this_device(inputs));
+    only_here
+        .into_iter()
+        .chain([
+            // G8: idle unload (isonomic-sdk#108).
+            states::not_available(
+                ids::control(PAGE, "unload-idle"),
+                "Unload idle models after",
+                "This needs an engine update.",
+            ),
+            states::later(
+                ids::control(PAGE, "keep-loaded"),
+                "Keep a model loaded",
+                "Comes in a later version.",
+            ),
+            hardware(inputs),
+            states::later(
+                ids::control(PAGE, "disk-space"),
+                "Disk space models may use",
+                "Comes in a later version.",
+            ),
+            // G8: no call reports or moves the models folder.
+            states::not_available(
+                ids::control(PAGE, "folder"),
+                "Where models are stored",
+                "This needs an engine update.",
+            ),
+        ])
+        .collect()
 }
 
 /// This computer's hardware profile, as the engine reads it.

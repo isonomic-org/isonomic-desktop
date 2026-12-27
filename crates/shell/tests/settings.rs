@@ -452,3 +452,17 @@ fn rows_for_a_later_version_are_left_out_of_the_window(cx: &mut TestAppContext) 
         assert!(!shows(cx, &h, &why), "{later}");
     }
 }
+
+#[gpui::test]
+fn only_this_device_is_left_out_of_the_window(cx: &mut TestAppContext) {
+    let link = ids::control("privacy", "summary.only-this-device");
+    // Drawn where the window shows what this version leaves out...
+    let h = open_with(cx, Arc::new(MemorySettings::default()), None);
+    go(cx, &h, "privacy");
+    assert!(shows(cx, &h, &link));
+    // ...and not in the window people get, though the note stays.
+    let h = open_shipped(cx);
+    go(cx, &h, "privacy");
+    assert!(!shows(cx, &h, &link));
+    assert!(shows(cx, &h, &ids::control("privacy", "summary")));
+}
