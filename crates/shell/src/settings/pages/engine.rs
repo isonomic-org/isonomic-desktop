@@ -13,7 +13,6 @@
 use std::rc::Rc;
 
 use isonomic_proto::{ServiceState, ServiceStatus};
-use ui::base::h_flex;
 use ui::component::alert::Alert;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::copy_button::CopyButton;
@@ -218,23 +217,14 @@ fn service_row(first: bool, status: &ServiceStatus, inputs: &PageInputs) -> Sett
                     logs::open(service.clone(), label.clone(), source, live, window, cx);
                 })
         });
-        let row = h_flex()
-            .id(service_id(&service, ""))
-            .test_support()
-            .gap_2()
-            .items_center()
-            .child(badge)
-            .children(retry)
-            .children(open_log);
-        if first {
-            div()
-                .id(services_id())
-                .test_support()
-                .child(row)
-                .into_any_element()
-        } else {
-            row.into_any_element()
-        }
+        let parts = std::iter::once(badge.into_any_element())
+            .chain(retry.map(IntoElement::into_any_element))
+            .chain(open_log.map(IntoElement::into_any_element));
+        states::row_end(
+            Some(service_id(&service, "")),
+            first.then(services_id),
+            parts,
+        )
     });
     let description = match failed {
         Some(why) => SharedString::from(why),

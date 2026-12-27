@@ -20,8 +20,8 @@ use ui::extra::empty_state_panel::{EmptyReason, EmptyStatePanel};
 use ui::extra::explained_tooltip::ExplainedTooltip;
 use ui::extra::status_badge::StatusBadge;
 use ui::{
-    App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    Styled as _, TestSupportExt as _, Window,
+    AnyElement, App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
+    SharedString, Styled as _, TestSupportExt as _, Window,
 };
 
 /// What a press does.
@@ -276,6 +276,25 @@ pub fn not_built(id: SharedString) -> impl IntoElement {
 
 /// `child` under the id `id`, so that checks find it by that id. The
 /// library's badges, alerts and panels are not found by their own ids.
+/// The end of a row in a list: its state and its buttons, side by side.
+/// `row` names it for tests; the list's first row also carries `list`, so
+/// the search lands on the list.
+pub fn row_end(
+    row: Option<SharedString>,
+    list: Option<SharedString>,
+    parts: impl IntoIterator<Item = AnyElement>,
+) -> AnyElement {
+    let end = ui::base::h_flex().gap_2().items_center().children(parts);
+    let end = match row {
+        Some(id) => findable(id, end).into_any_element(),
+        None => end.into_any_element(),
+    };
+    match list {
+        Some(id) => findable(id, end).into_any_element(),
+        None => end,
+    }
+}
+
 pub fn findable(id: impl Into<SharedString>, child: impl IntoElement) -> impl IntoElement {
     ui::div()
         .id(ElementId::from(id.into()))
