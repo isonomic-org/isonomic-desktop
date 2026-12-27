@@ -378,19 +378,14 @@ fn assemble(
     }
 
     let service = sign_in_service(capsule);
-    // The engine finds the sign-in service beside itself.
+    // The window starts the sign-in service from beside itself.
     let mut programs = vec![
         (desktop, WINDOW_BIN, window, &macos),
         (capsule, ENGINE_BIN, profile::RELEASE, &engine_macos),
     ];
     if edition.test_sign_in {
         let service = service.as_path();
-        programs.push((
-            service,
-            edition::SIGN_IN_SERVICE,
-            profile::RELEASE,
-            &engine_macos,
-        ));
+        programs.push((service, edition::SIGN_IN_SERVICE, profile::RELEASE, &macos));
     }
     for (repo, name, profile, into) in programs {
         let slices: Vec<PathBuf> = targets

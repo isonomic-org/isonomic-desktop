@@ -7,7 +7,6 @@
 //! Isonomic.app/Contents/Helpers/Isonomic Engine.app/Contents/
 //!   Info.plist                     its own identifier, the app's + ".engine"
 //!   MacOS/isonomic-capsule         the engine
-//!   MacOS/<sign-in service>        in a test version only
 //!   Resources/sidecars/...         the services the engine runs
 //!   embedded.provisionprofile      in a signed release only
 //! ```
@@ -32,9 +31,7 @@ pub const ENV_ENGINE_PROFILE: &str = "ISONOMIC_ENGINE_PROFILE";
 
 /// The helper's `Contents` in `app`.
 pub fn contents(app: &Path) -> PathBuf {
-    app.join("Contents/Helpers")
-        .join(ENGINE_APP)
-        .join("Contents")
+    bundle(app).join("Contents")
 }
 
 /// The helper bundle in `app`.
@@ -151,10 +148,12 @@ pub fn embed_profile(app: &Path, team: &str, helper_id: &str) -> Result<(), Stri
     Ok(())
 }
 
-/// Whether a decoded profile is for `own` and allows keychain groups.
+/// Whether a decoded profile is a Developer ID one (for every Mac, not a
+/// list of devices) for `own`, and allows keychain groups.
 fn profile_allows(decoded: &str, own: &str) -> bool {
     decoded.contains(&format!("<string>{own}</string>"))
         && decoded.contains("<key>keychain-access-groups</key>")
+        && decoded.contains("<key>ProvisionsAllDevices</key>")
 }
 
 #[cfg(test)]
@@ -198,9 +197,13 @@ mod tests {
         let own = "TEAM123.com.isonomic.desktop.engine";
         let good = format!(
             "<key>application-identifier</key><string>{own}</string>\
-             <key>keychain-access-groups</key><array><string>TEAM123.*</string></array>"
+             <key>keychain-access-groups</key><array><string>TEAM123.*</string></array>\
+             <key>ProvisionsAllDevices</key><true/>"
         );
         assert!(profile_allows(&good, own));
+        // A development profile, for a list of Macs, is not a release's.
+        let listed = good.replace("ProvisionsAllDevices", "ProvisionedDevices");
+        assert!(!profile_allows(&listed, own));
         assert!(!profile_allows(&good.replace(".engine", ".other"), own));
         let no_groups = format!("<key>application-identifier</key><string>{own}</string>");
         assert!(!profile_allows(&no_groups, own));
