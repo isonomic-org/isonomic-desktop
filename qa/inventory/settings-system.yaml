@@ -11,26 +11,25 @@ screens:
     status: built
     engine: true
     rows: own
-    sections: [summary, what-each-app-can-reach, remembered-approvals, your-account, screen-and-sound, problem-reports, usage-analytics, activity]
+    sections: [summary, what-each-app-can-reach, remembered-approvals, reports-and-analytics, what-is-kept-where]
     controls:
       - {id: summary, kind: banner, status: built}
       - {id: summary.only-this-device, kind: pressable, status: built, states: [opens-models]}
       - {id: what-each-app-can-reach, kind: list, status: built, states: [empty]}
-      - {id: "app.{app}", kind: pressable, status: built, states: [opens-app-page, loading]}
-      - {id: "app.{app}.retry", kind: pressable, status: built, note: "in place of Open when the app could not be read"}
+      - {id: "app.{app}", kind: pressable, status: kit, states: [opens-app-page, loading], note: "the library's link row"}
+      - {id: "app.{app}.retry", kind: pressable, status: built, note: "in place of the link when the app could not be read"}
       - {id: clear-approvals, kind: pressable, status: built, states: [busy, failed]}
       - {id: clear-approvals-dialog, kind: dialog}
       - {id: clear-approvals-dialog.cancel, kind: pressable}
       - {id: clear-approvals-dialog.confirm, kind: pressable}
       - {id: your-account, kind: value, status: built, states: [signed-out, signed-in]}
-      - {id: open-account, kind: pressable, status: built}
+      - {id: open-account, kind: pressable, status: kit, note: "the library's link row"}
       - {id: reports, kind: choice, status: built, states: [ask, automatic, never, not-kept]}
       - {id: reports.segments, kind: choice, status: built}
       - {id: reports-kept, kind: pressable, status: built, states: [opens-sub-page]}
       - {id: analytics, kind: switch, status: kit, states: [paused]}
       - {id: analytics.learn-more, kind: pressable}
       - {id: analytics-sent, kind: pressable, status: built, states: [opens-sub-page]}
-      - {id: open-activity, kind: pressable, status: built, states: [not-available]}
     sub-pages:
       reports:
         id: settings.privacy.reports-kept
@@ -47,7 +46,6 @@ screens:
         controls:
           - {id: list, kind: list, status: built, states: [empty]}
           - {id: list.empty, kind: value, status: built}
-    later: [screen-and-sound, apps-never-read]
 
   apps:
     id: settings.apps
