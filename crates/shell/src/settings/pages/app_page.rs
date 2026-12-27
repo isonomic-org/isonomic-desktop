@@ -152,51 +152,46 @@ fn folders(app: &InstalledApp, held: &Permissions, inputs: &PageInputs) -> Vec<S
     let link = SettingItem::new("Link a folder", link)
         .description("The app reads it without asking, and asks before each change.")
         .keywords(words(app, FOLDERS));
-    let list: Vec<LinkedFolder> = held.folders.clone();
-    let (view, app_id) = (inputs.view.clone(), app.id.clone());
-    let shown = SettingItem::render(move |_, _, _| {
-        if list.is_empty() {
-            return states::empty(
+    if held.folders.is_empty() {
+        let app_id = app.id.clone();
+        let none = SettingItem::render(move |_, _, _| {
+            states::empty(
                 part_id(&app_id, "folders"),
                 "No folders linked",
                 "The app can\u{2019}t read any of your files.",
                 None,
             )
-            .into_any_element();
-        }
-        let mut rows = v_flex().w_full().gap_2();
-        for folder in &list {
-            let unlink_id = part_id(&app_id, &format!("folders.{}.unlink", slug(&folder.id)));
-            let (view, app_id, folder_id) = (view.clone(), app_id.clone(), folder.id.clone());
-            let waiting = busy.contains(&folder.id);
-            let unlink = Button::new(unlink_id)
+            .into_any_element()
+        });
+        return vec![link, none.keywords(words(app, FOLDERS))];
+    }
+    let rows = held.folders.iter().enumerate().map(|(ix, folder)| {
+        let unlink_id = part_id(&app.id, &format!("folders.{}.unlink", slug(&folder.id)));
+        let (view, app_id, folder_id) = (inputs.view.clone(), app.id.clone(), folder.id.clone());
+        let waiting = busy.contains(&folder.id);
+        let field = SettingField::render(move |_, _, _| {
+            let (view, app, id) = (view.clone(), app_id.clone(), folder_id.clone());
+            let unlink = Button::new(unlink_id.clone())
                 .label("Unlink")
                 .small()
                 .loading(waiting)
                 .disabled(waiting || !usable)
                 .on_click(move |_, _, cx| {
-                    let (app, id) = (app_id.clone(), folder_id.clone());
+                    let (app, id) = (app.clone(), id.clone());
                     let _ = view.update(cx, |view, cx| view.unlink_folder(app, id, cx));
                 });
-            rows = rows.child(
-                h_flex()
-                    .w_full()
-                    .gap_2()
-                    .justify_between()
-                    .child(
-                        // A long path wraps, so Unlink stays in view.
-                        v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .child(div().child(folder.name.clone()))
-                            .child(div().text_sm().child(folder_line(folder))),
-                    )
-                    .child(unlink),
-            );
-        }
-        states::findable(part_id(&app_id, "folders"), rows).into_any_element()
+            // The first row carries the list's id, so the search lands on it.
+            if ix == 0 {
+                states::findable(part_id(&app_id, "folders"), unlink).into_any_element()
+            } else {
+                unlink.into_any_element()
+            }
+        });
+        SettingItem::new(folder.name.clone(), field)
+            .description(folder_line(folder))
+            .keywords(words(app, FOLDERS))
     });
-    vec![link, shown.keywords(words(app, FOLDERS))]
+    std::iter::once(link).chain(rows).collect()
 }
 
 /// A folder's path, access and whether it can be reached now.
