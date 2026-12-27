@@ -133,7 +133,6 @@ fn go_to(
     Button::new(id)
         .label(label)
         .small()
-        .outline()
         .on_click(move |_, _, cx| {
             let _ = view.update(cx, |view, cx| view.open(key, cx));
         })
@@ -219,7 +218,6 @@ fn by_app(inputs: &PageInputs) -> Vec<SettingItem> {
                     Button::new(ids::part(&row, "retry"))
                         .label("Retry")
                         .small()
-                        .outline()
                         .on_click(move |_, _, cx| {
                             let id = id.clone();
                             let _ = view.update(cx, |view, cx| view.read_held(id, cx));
@@ -262,7 +260,6 @@ fn clear_approvals(inputs: &PageInputs) -> SettingItem {
         Button::new(ids::control(PAGE, "clear-approvals"))
             .label("Clear all")
             .small()
-            .outline()
             .loading(busy)
             .disabled(busy || !usable)
             .on_click(move |_, window, cx| {

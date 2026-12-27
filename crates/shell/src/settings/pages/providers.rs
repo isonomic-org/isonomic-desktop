@@ -128,7 +128,6 @@ fn row(first: bool, provider: &ModelProvider, inputs: &PageInputs) -> SettingIte
         let remove = Button::new(row_id(&id, "remove"))
             .label("Remove")
             .small()
-            .outline()
             .loading(busy)
             .disabled(busy || !usable)
             .on_click(move |_, window, cx| {
@@ -190,7 +189,6 @@ fn add(inputs: &PageInputs) -> SettingItem {
         Button::new(ids::control(PAGE, "providers.add"))
             .label("Add a provider")
             .small()
-            .outline()
             .disabled(!usable)
             .on_click(move |_, window, cx| add_provider::open(view.clone(), window, cx))
     });

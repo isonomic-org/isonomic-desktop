@@ -198,7 +198,6 @@ fn service_row(first: bool, status: &ServiceStatus, inputs: &PageInputs) -> Sett
             Button::new(service_id(&service, "retry"))
                 .label("Retry")
                 .small()
-                .outline()
                 .loading(retrying)
                 .disabled(retrying)
                 .on_click(move |_, _, cx| {
@@ -293,7 +292,6 @@ fn diagnostics(inputs: &PageInputs) -> SettingItem {
             .child(
                 Button::new(ids::part(&ids::control(PAGE, DIAGNOSTICS), "button"))
                     .label("Collect diagnostics")
-                    .outline()
                     .loading(busy)
                     .disabled(busy || !usable)
                     .on_click(move |_, _, cx| {
@@ -319,7 +317,6 @@ fn restart(inputs: &PageInputs) -> SettingItem {
         div().id(ids::control(PAGE, RESTART)).test_support().child(
             Button::new(ids::part(&ids::control(PAGE, RESTART), "button"))
                 .label("Restart the engine")
-                .outline()
                 .loading(busy)
                 .disabled(busy || !usable)
                 .on_click(move |_, window, cx| {

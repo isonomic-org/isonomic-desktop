@@ -211,9 +211,10 @@ fn a_build_that_cannot_sign_in_offers_staying_local(cx: &mut TestAppContext) {
     let accounts = Arc::new(Scripted::default());
     let run = Run::at_sign_in(Sample::default(), accounts, cx);
     assert!(run.shown(cx, "onboarding-no-sign-in"));
-    run.click(cx, "onboarding-wallet");
-    run.click(cx, "onboarding-email");
+    // Neither a wallet nor an email is offered.
+    assert!(!run.shown(cx, "onboarding-wallet"));
     assert!(!run.shown(cx, "onboarding-email-address"));
+    assert!(!run.shown(cx, "onboarding-email-continue"));
     assert_eq!(cx.opened_url(), None);
     assert!(!run.shown(cx, "onboarding-waiting"));
     run.click(cx, "onboarding-local");
