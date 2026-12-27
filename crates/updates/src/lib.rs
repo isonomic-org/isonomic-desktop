@@ -149,6 +149,7 @@ impl Updater {
             }
             state.stage = stage;
             state.version = version.to_string();
+            state.missed.clear();
             true
         });
     }
@@ -331,6 +332,12 @@ impl Updater {
             Err(Trouble::Quiet(why)) => {
                 reports::log::line(&format!("update: {label} not downloaded: {why}"));
                 self.rest();
+                // Not up to date, though: About says so until a round ends
+                // another way.
+                self.state.send_if_modified(|state| {
+                    state.missed = label;
+                    true
+                });
             }
             Err(Trouble::NotInstalled(why)) => {
                 self.problem(

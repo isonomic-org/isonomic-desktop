@@ -253,7 +253,12 @@ fn a_server_that_cannot_be_reached_is_tried_again_and_not_said() {
     site.publish(vec![new.manifest.clone()]);
     let updater = site.updater(&install, ("0.9.0", "225"), dir.path());
     block_on(updater.round());
-    assert_eq!(state(&updater), State::default());
+    // Not said, but not up to date either: the release it found is known.
+    let missed = State {
+        missed: "0.9.1 (231)".into(),
+        ..State::default()
+    };
+    assert_eq!(state(&updater), missed);
 
     // No feed at all: not said as a problem, only that the check could
     // not be made.

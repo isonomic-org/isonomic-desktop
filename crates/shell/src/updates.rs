@@ -73,6 +73,9 @@ pub struct UpdateStatus {
     /// The last check could not read the feed, so whether this is the
     /// latest version is not known.
     pub unchecked: bool,
+    /// A later release, by its version, that was found but whose download
+    /// broke off: the next check tries again. Empty otherwise.
+    pub missed: String,
 }
 
 impl UpdateStatus {

@@ -86,6 +86,15 @@ pub fn update_word(about: &AboutInputs) -> (&'static str, Tone, String) {
     }
     let version = &about.status.version;
     let (word, tone, line) = match about.status.stage {
+        UpdateStage::None if !about.status.missed.is_empty() => (
+            "Available",
+            Tone::Info,
+            format!(
+                "Version {} is available, but its download broke off. \
+                 Isonomic tries again at the next check.",
+                about.status.missed
+            ),
+        ),
         UpdateStage::None if about.status.unchecked => {
             ("Couldn\u{2019}t check", Tone::Warning, UNCHECKED.into())
         }

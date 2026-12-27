@@ -47,6 +47,10 @@ pub struct State {
     /// signature that does not verify): "up to date" is not known. Not a
     /// problem: the next check retries.
     pub unchecked: bool,
+    /// A later release the feed lists whose download broke off, for the
+    /// network or the server, written as `version` is; empty otherwise.
+    /// Not a problem: the next check tries again. But not up to date.
+    pub missed: String,
 }
 
 impl State {
@@ -138,6 +142,7 @@ mod tests {
                 failed_clicks: 2,
                 click_answer: Some("it broke".into()),
                 unchecked: false,
+                missed: String::new(),
             }
         );
     }
