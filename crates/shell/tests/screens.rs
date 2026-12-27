@@ -282,3 +282,103 @@ fn the_window_reports_its_state_for_checks(cx: &mut TestAppContext) {
     // Reading the state twice gives the same answer.
     assert_eq!(report(cx), report(cx));
 }
+
+/// Settings on `page`, in a window tall enough for its first controls.
+fn settings_on(cx: &mut TestAppContext, page: &str) -> Harness {
+    let h = open(cx, 1, 800.);
+    h.shell.update(cx, |shell, cx| {
+        shell.offer_settings(Arc::new(MemorySettings::default()), cx)
+    });
+    cx.update_window(h.window, |_, window, cx| {
+        h.shell
+            .update(cx, |shell, cx| shell.show_settings_page(page, window, cx));
+        let settings = h.shell.read(cx).settings().unwrap().clone();
+        settings.read(cx).take_focus().focus(window, cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    h
+}
+
+/// Real key presses, from wherever the focus is now, even nowhere drawn.
+fn keys(cx: &mut TestAppContext, h: &Harness, keys: &'static str) {
+    let mut visual = ui::VisualTestContext::from_window(h.window, cx);
+    for key in keys.split_whitespace() {
+        let keystroke = ui::Keystroke::parse(key).unwrap();
+        visual.simulate_event(ui::KeyDownEvent {
+            keystroke: keystroke.clone(),
+            is_held: false,
+            prefer_character_input: false,
+        });
+        visual.simulate_event(ui::KeyUpEvent { keystroke });
+        visual.update(|window, cx| window.draw(cx).clear(cx));
+    }
+    visual.run_until_parked();
+}
+
+/// Whether the focus is on a control that is drawn: inside what the window
+/// shows, other than the place the keyboard starts.
+fn on_a_drawn_control(cx: &mut TestAppContext, h: &Harness) -> bool {
+    cx.update_window(h.window, |_, window, cx| {
+        window.render_frame(cx);
+        let shell = h.shell.read(cx);
+        let host = shell.app_focus(shell.selected_app()).unwrap();
+        window.focused(cx).as_ref() != Some(host) && host.contains_focused(window, cx)
+    })
+    .unwrap()
+}
+
+/// A control on a page with the focus, then another page: the control is
+/// not drawn any more, as with a switch scrolled out of the page (#308).
+#[ui::test]
+fn tab_goes_on_when_the_control_with_the_focus_leaves_the_page(cx: &mut TestAppContext) {
+    let h = settings_on(cx, "general");
+    // Tab past the sidebar to the first control that goes with its page.
+    let gone = (0..40).any(|_| {
+        keys(cx, &h, "tab");
+        let page = cx
+            .update_window(h.window, |_, window, cx| {
+                h.shell.update(cx, |shell, cx| {
+                    shell.show_settings_page("models", window, cx)
+                });
+                window.render_frame(cx);
+            })
+            .is_ok();
+        let left = page && !on_a_drawn_control(cx, &h);
+        if !left {
+            cx.update_window(h.window, |_, window, cx| {
+                h.shell.update(cx, |shell, cx| {
+                    shell.show_settings_page("general", window, cx)
+                });
+                window.render_frame(cx);
+            })
+            .unwrap();
+        }
+        left
+    });
+    assert!(gone, "a control of General had the focus");
+    keys(cx, &h, "tab");
+    assert!(on_a_drawn_control(cx, &h));
+}
+
+/// A row that opens a page of its own takes its handle with it, as
+/// Details on a connection does (#308).
+#[ui::test]
+fn tab_goes_on_when_a_row_opens_a_page_of_its_own(cx: &mut TestAppContext) {
+    let h = settings_on(cx, "about");
+    let opened = |cx: &mut TestAppContext| {
+        h.shell.read_with(cx, |shell, cx| {
+            let settings = shell.settings().unwrap().read(cx);
+            !settings.selection().read(cx).sub_pages().is_empty()
+        })
+    };
+    // On past the search field and the rows that open nothing.
+    let mut presses = 0;
+    while !opened(cx) && presses < 12 {
+        keys(cx, &h, "tab enter");
+        presses += 1;
+    }
+    assert!(opened(cx), "a row on About opens a page");
+    keys(cx, &h, "tab");
+    assert!(on_a_drawn_control(cx, &h));
+}
