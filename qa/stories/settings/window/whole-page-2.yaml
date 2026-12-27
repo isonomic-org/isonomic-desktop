@@ -230,7 +230,7 @@ stories:
   - wait: {until: idle}
   - expect: {present: {role: TreeItem, name: Privacy & permissions}}
   - key: cmd-a
-  - type: Apps that are never read
+  - type: What is kept where
   - wait: {until: idle}
   - expect: {present: {role: TreeItem, name: Privacy & permissions}}
   - key: cmd-a
@@ -238,7 +238,7 @@ stories:
   - wait: {until: idle}
   - expect: {present: {role: TreeItem, name: Privacy & permissions}}
   - key: cmd-a
-  - type: Open Activity
+  - type: Reports and analytics
   - wait: {until: idle}
   - expect: {present: {role: TreeItem, name: Privacy & permissions}}
   - key: cmd-a

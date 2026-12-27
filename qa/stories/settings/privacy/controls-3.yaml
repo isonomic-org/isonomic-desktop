@@ -109,38 +109,6 @@ stories:
   steps:
   - open: settings/privacy/analytics-sent
   - expect: {text: {target: settings.privacy.analytics-sent.list.empty, contains: [Nothing is sent, Isonomic sends no usage data.]}}
-- id: privacy.screen-and-sound
-  title: 'Privacy & permissions, settings.privacy.screen-and-sound: off, says "Later"; its reason shows on hover; pressing it does nothing'
-  covers: {settings.privacy.screen-and-sound: [drawn]}
-  tags: [later]
-  steps:
-  - open: settings/privacy
-  - expect: {present: settings.privacy.screen-and-sound, disabled: settings.privacy.screen-and-sound, text: {target: settings.privacy.screen-and-sound, contains: Later}}
-  - act: {hover: settings.privacy.screen-and-sound}
-  - pass: 1
-  - expect: {present: settings.privacy.screen-and-sound.why, changed: {target: settings.privacy, state: text}}
-  - act: {click: settings.privacy.screen-and-sound}
-  - wait: {until: idle}
-  - expect: {alive: true}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
-- id: privacy.apps-never-read
-  title: 'Privacy & permissions, settings.privacy.apps-never-read: off, says "Later"; its reason shows on hover; pressing it does nothing'
-  covers: {settings.privacy.apps-never-read: [drawn]}
-  tags: [later]
-  steps:
-  - open: settings/privacy
-  - expect: {present: settings.privacy.apps-never-read, disabled: settings.privacy.apps-never-read, text: {target: settings.privacy.apps-never-read, contains: Later}}
-  - act: {hover: settings.privacy.apps-never-read}
-  - pass: 1
-  - expect: {present: settings.privacy.apps-never-read.why, changed: {target: settings.privacy, state: text}}
-  - act: {click: settings.privacy.apps-never-read}
-  - wait: {until: idle}
-  - expect: {alive: true}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
 - id: privacy.flow.clear-approvals
   title: Clear all remembered approvals asks first, then takes each of the three back
   covers: {settings.privacy.clear-approvals-dialog: ['flow:clear-approvals']}
