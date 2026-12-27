@@ -93,8 +93,25 @@ pub fn window_options(cx: &App, remembered: Option<Size<Pixels>>) -> WindowOptio
             title: Some(TITLE.into()),
             ..TitleBar::title_bar_options()
         }),
+        app_id: Some(crate::APP_ID.into()),
         ..TitleBar::window_options()
     }
+}
+
+/// Name a window that has no title bar of the system's, such as first
+/// use's, as the main window is named: the system still shows its title
+/// in the task switcher and window list, and groups it by its class.
+pub fn name_untitled(options: WindowOptions) -> WindowOptions {
+    WindowOptions {
+        app_id: Some(crate::APP_ID.into()),
+        ..options
+    }
+}
+
+/// The title of a window opened with [`name_untitled`], which can only
+/// be given once it is open.
+pub fn title_untitled(window: &mut Window) {
+    window.set_window_title(TITLE);
 }
 
 /// Make the close button hide the app instead of closing the window.

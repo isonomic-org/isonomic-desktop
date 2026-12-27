@@ -8,6 +8,7 @@
 //! its banner is not drawn.
 
 use serde_json::Value;
+use ui::assets::IconName;
 use ui::component::setting::{SettingField, SettingItem};
 use ui::SharedString;
 
@@ -129,7 +130,13 @@ fn per_app(inputs: &PageInputs) -> Vec<SettingItem> {
     if inputs.apps.is_empty() {
         let id = ids::section(PAGE, "Per app");
         return vec![SettingItem::render(move |_, _, _| {
-            states::empty(id.clone(), "No apps", "Apps you add can notify you.", None)
+            states::empty(
+                id.clone(),
+                IconName::Notification,
+                "No apps",
+                "Apps you add can notify you.",
+                None,
+            )
         })
         .keywords(["Per app", "Notifications"])];
     }

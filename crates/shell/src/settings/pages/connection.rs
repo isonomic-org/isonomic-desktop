@@ -6,6 +6,7 @@
 //! out, recent calls and the server's log come later.
 
 use std::rc::Rc;
+use ui::assets::IconName;
 
 use ui::component::button::Button;
 use ui::component::description_list::DescriptionList;
@@ -103,6 +104,7 @@ fn tools(inputs: &PageInputs) -> Vec<SettingItem> {
             .into_any_element(),
             Some(Ok(tools)) if tools.is_empty() => states::empty(
                 ids::part(&id, "empty"),
+                IconName::Tools,
                 "No tools",
                 "This server offers no tools.",
                 None,

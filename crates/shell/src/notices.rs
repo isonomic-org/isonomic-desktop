@@ -59,7 +59,7 @@ pub struct Slot {
 /// The window's own name on its notices.
 const WINDOW: &str = app_name!();
 /// What the systems that ask for one know the window by.
-const IDENTITY: &str = "com.isonomic.desktop";
+const IDENTITY: &str = crate::APP_ID;
 /// Tags of the window's own notices; an app's is `app:<id>`.
 const MODEL: &str = "model:";
 const SERVICE: &str = "service:";

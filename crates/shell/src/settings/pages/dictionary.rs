@@ -7,6 +7,7 @@
 //! engine with the settings interface. It works now: add, edit, remove
 //! with Undo, paste many, search, import and export.
 
+use ui::assets::IconName;
 use ui::component::alert::Alert;
 use ui::component::button::Button;
 use ui::component::setting::{SettingField, SettingItem};
@@ -129,6 +130,7 @@ fn words(inputs: &PageInputs) -> Vec<SettingItem> {
         items.push(SettingItem::render(move |_, _, _| {
             states::empty(
                 id.clone(),
+                IconName::Book,
                 "No words yet",
                 "Add names and words apps that listen should know.",
                 None,
@@ -154,7 +156,13 @@ fn words(inputs: &PageInputs) -> Vec<SettingItem> {
     if shown.is_empty() {
         let id = ids::control(PAGE, "list");
         items.push(SettingItem::render(move |_, _, _| {
-            states::empty(id.clone(), "No match", "Try other words.", None)
+            states::empty(
+                id.clone(),
+                IconName::Search,
+                "No match",
+                "Try other words.",
+                None,
+            )
         }));
     }
     for (shown_ix, (place, entry)) in shown.into_iter().enumerate() {

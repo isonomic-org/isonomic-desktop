@@ -455,7 +455,7 @@ impl Onboarding {
 /// How the onboarding window opens: centred, fixed, with no title bar. Its
 /// corners are the page's own, so the window behind them is clear.
 pub fn window_options(cx: &App) -> WindowOptions {
-    WindowOptions {
+    crate::lifecycle::name_untitled(WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
             None,
             view::fitting(cx),
@@ -467,7 +467,7 @@ pub fn window_options(cx: &App) -> WindowOptions {
         is_movable: true,
         window_background: WindowBackgroundAppearance::Transparent,
         ..Default::default()
-    }
+    })
 }
 
 /// Open onboarding. When the person has accepted the terms for a new
@@ -479,6 +479,7 @@ pub fn open(
 ) -> Option<Entity<Onboarding>> {
     let mut next = Some(next);
     let opened = ui::open_window(window_options(cx), cx, |window, cx| {
+        crate::lifecycle::title_untitled(window);
         let view = cx.new(|cx| Onboarding::over(backend, cx).with_sound());
         let handle = window.window_handle();
         cx.subscribe(&view, move |_, choice: &Chosen, cx| {
