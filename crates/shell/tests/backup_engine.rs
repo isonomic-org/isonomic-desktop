@@ -73,7 +73,12 @@ fn another_computers_snapshot_is_named_and_can_be_saved_on_top_of() {
     let rig = Rig::new();
     rig.wait(rig.backups.set_folder(FOLDER.into())).unwrap();
     rig.wait(rig.backups.now(None)).unwrap();
-    let theirs = rig.engine.backup().other_computer_saves(FOLDER);
+    let theirs = rig
+        .engine
+        .backup()
+        .other_computer_saves(&Destination::Folder {
+            path: FOLDER.into(),
+        });
     let refused = rig.wait(rig.backups.now(None)).unwrap_err();
     assert!(refused.is(ErrorCode::BackupConflict));
     let named = refused.snapshot.expect("the other computer's snapshot");
