@@ -46,8 +46,8 @@ stories:
   - act: {click: {role: MultilineTextInput, name: Message}}
   - type: And then
   - key: enter
-  - wait: {until: present, target: {role: Button, name: Stop}}
-  - act: {click: {role: Button, name: Stop}}
+  - wait: {until: present, target: {role: Button, name: Stop the answer}}
+  - act: {click: {role: Button, name: Stop the answer}}
   - wait: {until: present, target: {text: You stopped this response}}
   - restart: null
   - open: window
@@ -104,8 +104,8 @@ stories:
   - act: {click: {role: MultilineTextInput, name: Message}}
   - type: And then
   - key: enter
-  - wait: {until: present, target: {role: Button, name: Stop}}
-  - act: {click: {role: Button, name: Stop}}
+  - wait: {until: present, target: {role: Button, name: Stop the answer}}
+  - act: {click: {role: Button, name: Stop the answer}}
   - wait: {until: present, target: {text: You stopped this response}}
   - restart: null
   - open: window
@@ -159,8 +159,8 @@ stories:
   - act: {click: {role: MultilineTextInput, name: Message}}
   - type: And then
   - key: enter
-  - wait: {until: present, target: {role: Button, name: Stop}}
-  - act: {click: {role: Button, name: Stop}}
+  - wait: {until: present, target: {role: Button, name: Stop the answer}}
+  - act: {click: {role: Button, name: Stop the answer}}
   - wait: {until: present, target: {text: You stopped this response}}
   - restart: null
   - open: window

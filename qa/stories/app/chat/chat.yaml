@@ -135,7 +135,7 @@ stories:
   - wait: {until: present, target: {text: Pack light and leave early., within: turn-2}}
   - expect: {absent: {role: Button, name: Resume}, present: [{text: And then}, {text: You stopped this response}, {text: What should I pack}]}
 - id: chat.stop.bar
-  title: The Stop above the composer ends a reply as the one inside it does
+  title: While a reply is written no bar shows above the composer, and the composer's own Stop ends the reply
   covers: {conversation-status: [working]}
   steps:
   - open: window
@@ -151,8 +151,9 @@ stories:
   - act: {click: {role: MultilineTextInput, name: Message}}
   - type: And then
   - key: enter
-  - wait: {until: present, target: {role: Button, name: Stop, within: conversation-status}}
-  - act: {click: {role: Button, name: Stop, within: conversation-status}}
+  - wait: {until: present, target: {role: Button, name: Stop the answer}}
+  - expect: {absent: {role: Button, name: Stop, within: conversation-status}}
+  - act: {click: {role: Button, name: Stop the answer}}
   - wait: {until: present, target: {text: You stopped this response}}
   - expect: {absent: stop}
 - id: chat.again
