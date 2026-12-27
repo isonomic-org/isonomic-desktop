@@ -410,7 +410,14 @@ impl AccountPort for Scripted {
     }
 
     fn email_add_begin(&self, email: String) -> Answer<()> {
-        self.email_begin(email)
+        let answer = self.answer("email_add_begin", move |_| {
+            if email.contains("offline") {
+                Err("The sign-in service can't be reached.".into())
+            } else {
+                Ok(())
+            }
+        });
+        self.when_let_go(answer)
     }
 
     fn email_add_finish(&self, email: String, code: String) -> Answer<()> {

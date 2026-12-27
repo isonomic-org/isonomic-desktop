@@ -409,7 +409,8 @@ fn a_wallet_account_adds_an_email(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(adding(cx).unwrap().done, Some(EmailSignedIn::Added));
     let calls = port.calls();
-    assert!(calls.iter().any(|c| c == "email_begin"), "{calls:?}");
+    assert!(calls.iter().any(|c| c == "email_add_begin"), "{calls:?}");
+    assert!(!calls.iter().any(|c| c == "email_begin"), "{calls:?}");
     assert!(calls.iter().any(|c| c == "email_add_finish"), "{calls:?}");
     assert!(
         !calls.iter().any(|c| c == "email_verify"),

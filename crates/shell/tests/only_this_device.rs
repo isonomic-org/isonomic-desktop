@@ -16,7 +16,7 @@ use isonomic_app::MemorySettings;
 use shell::onboarding::backend::Sample;
 use shell::onboarding::{self, Onboarding};
 use shell::settings::account_fake::Scripted;
-use shell::settings::account_port::{SignInWith, WalletStatus};
+use shell::settings::account_port::{AccountKind, ChainStatus, SignInWith, WalletStatus};
 use shell::settings::dialogs::account::{self, Which};
 use shell::settings::only_here::Stands;
 use shell::settings::Settings;
@@ -228,6 +228,26 @@ fn settings_go_on_once_it_is_off(cx: &mut TestAppContext) {
     view.update(cx, |v, cx| v.ask_to_sign_in(SignInWith::Wallet, cx));
     cx.run_until_parked();
     assert!(port.calls().contains(&"wallet_begin".to_string()));
+}
+
+#[ui::test]
+fn settings_ask_first_before_adding_an_email(cx: &mut TestAppContext) {
+    let wallet = Scripted::signed_in_with(AccountKind::Wallet, ChainStatus::NotOnChainYet);
+    let port = Arc::new(wallet.only_here());
+    let (window, view) = settings(cx, &port);
+    let shown = view.downgrade();
+    cx.update_window(window, |_, window, cx| {
+        account::open(shown, Which::Email, window, cx)
+    })
+    .unwrap();
+    cx.run_until_parked();
+    assert_eq!(stands(cx, &view), Some(Stands::Asking(None)));
+    assert!(view.read_with(cx, |v, _| v.account().email.is_none()));
+    view.update(cx, |v, cx| v.leave_only_here(cx));
+    cx.run_until_parked();
+    assert_eq!(stands(cx, &view), None);
+    let adding = view.read_with(cx, |v, _| v.account().email.as_ref().map(|f| f.adding));
+    assert_eq!(adding, Some(true));
 }
 
 #[ui::test]

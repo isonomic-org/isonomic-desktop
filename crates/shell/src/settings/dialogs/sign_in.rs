@@ -156,12 +156,21 @@ fn typed_dialog(
 
 /// Said at the code itself when it did not sign the person in.
 const CODE_FAILED: &str = "You weren\u{2019}t signed in.";
+const NOT_ADDED: &str = "Your email wasn\u{2019}t added.";
 /// Said where signing out can't delete the data on this computer.
 pub const KEEPS_DATA: &str = "Deleting the data on this computer isn\u{2019}t available yet.";
 
 const EMAIL_TITLE: &str = "Sign in with email";
 const WALLET_TITLE: &str = "Connect a wallet";
 const ADD_TITLE: &str = "Add an email";
+
+/// Signed in, the email step adds one.
+fn email_title(data: &AccountData) -> &'static str {
+    match data.signed_in() {
+        Some(_) => ADD_TITLE,
+        None => EMAIL_TITLE,
+    }
+}
 
 /// The body of the dialog `which`.
 pub fn body(
@@ -173,7 +182,7 @@ pub fn body(
 ) -> Shown {
     if let Some(only) = &data.only_here {
         match which {
-            Which::Email => return only_here::body(which, EMAIL_TITLE.into(), view, only),
+            Which::Email => return only_here::body(which, email_title(data).into(), view, only),
             Which::Wallet => return only_here::body(which, WALLET_TITLE.into(), view, only),
             _ => {}
         }
@@ -188,8 +197,7 @@ pub fn body(
 
 fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mut App) -> Shown {
     let id = Which::Email.id();
-    let adding = data.email.as_ref().is_some_and(|flow| flow.adding);
-    let title: SharedString = if adding { ADD_TITLE } else { EMAIL_TITLE }.into();
+    let title: SharedString = email_title(data).into();
     let Some(flow) = &data.email else {
         return (
             title,
@@ -263,7 +271,8 @@ fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mu
         told.0 = flow.code_error.clone();
         // The field has one line and cuts a longer reason off: the whole
         // of it is said below.
-        let error = flow.code_error.as_ref().map(|_| CODE_FAILED.into());
+        let failed = if flow.adding { NOT_ADDED } else { CODE_FAILED };
+        let error = flow.code_error.as_ref().map(|_| failed.into());
         parts
             .code
             .update(cx, |field, cx| field.set_error(error, cx));

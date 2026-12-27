@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use isonomic_app::MemorySettings;
 use shell::settings::account_fake::Scripted;
-use shell::settings::account_port::{AccountPort as _, EmailSignedIn};
+use shell::settings::account_port::{AccountKind, AccountPort as _, ChainStatus, EmailSignedIn};
 use shell::settings::dialogs::account::{self, Which};
 use shell::settings::Settings;
 use ui::test::TestWindowExt as _;
@@ -119,4 +119,19 @@ fn a_sign_in_that_ends_after_its_failure_was_said_is_shown(cx: &mut TestAppConte
     view.update(cx, |v, cx| v.load_account(cx));
     cx.run_until_parked();
     assert_eq!(done(cx, &view), Some(Some(EmailSignedIn::NewAccount)));
+}
+
+#[ui::test]
+fn a_lost_answer_to_an_added_email_is_settled_by_the_account(cx: &mut TestAppContext) {
+    let wallet = Scripted::signed_in_with(AccountKind::Wallet, ChainStatus::NotOnChainYet);
+    let port = Arc::new(wallet);
+    let (_, view) = at_the_code(cx, &port);
+    assert!(view.read_with(cx, |v, _| v.account().email.as_ref().unwrap().adding));
+    port.hold_email();
+    view.update(cx, |v, cx| v.verify_code(RIGHT, cx));
+    cx.executor().advance_clock(Duration::from_secs(31));
+    cx.run_until_parked();
+    assert_eq!(done(cx, &view), Some(Some(EmailSignedIn::Added)));
+    let calls = port.calls();
+    assert!(!calls.iter().any(|c| c == "email_verify"), "{calls:?}");
 }
