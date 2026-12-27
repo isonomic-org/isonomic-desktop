@@ -14,10 +14,15 @@
 #   ISONOMIC_NOTARY_KEY, ISONOMIC_NOTARY_KEY_ID, ISONOMIC_NOTARY_ISSUER
 #                           a notary API key (the .p8 file, base64), its id
 #                           and its issuer; all three, or no notarization
+#   ISONOMIC_ENGINE_PROFILE_DATA
+#                           the engine's Developer ID provisioning profile
+#                           (base64), which lets it keep the account's key in
+#                           the Secure Enclave; signing stops without it
 # and writes for the later steps (GITHUB_OUTPUT, GITHUB_ENV):
 #   keychain=<path>         once a keychain exists, so remove can run
 #   flag=--sign             once the certificate is in it
 #   ISONOMIC_NOTARY_PROFILE, ISONOMIC_NOTARY_KEYCHAIN   once the key is stored
+#   ISONOMIC_ENGINE_PROFILE the profile's file, once written
 # With no certificate it does nothing, and the app stays ad-hoc signed.
 #
 # No password is ever a command's argument: the keychain commands are read
@@ -71,6 +76,12 @@ COMMANDS
   earlier
   security list-keychains -d user -s "$keychain" ${list[@]+"${list[@]}"}
   echo "flag=--sign" >> "$GITHUB_OUTPUT"
+  if [ -n "${ISONOMIC_ENGINE_PROFILE_DATA:-}" ]; then
+    printf '%s' "$ISONOMIC_ENGINE_PROFILE_DATA" | base64 --decode > "$temp/engine.provisionprofile"
+    echo "ISONOMIC_ENGINE_PROFILE=$temp/engine.provisionprofile" >> "$GITHUB_ENV"
+  else
+    echo "::warning::no ISONOMIC_ENGINE_PROFILE_DATA secret: signing stops, the engine needs its profile"
+  fi
   if [ -n "${ISONOMIC_NOTARY_KEY:-}" ] && [ -n "${ISONOMIC_NOTARY_KEY_ID:-}" ] && [ -n "${ISONOMIC_NOTARY_ISSUER:-}" ]; then
     printf '%s' "$ISONOMIC_NOTARY_KEY" | base64 --decode > "$temp/notary.p8"
     # The key id and the issuer are names, not secrets.
@@ -85,7 +96,7 @@ COMMANDS
 }
 
 remove() {
-  rm -f "$temp/sign.p12" "$temp/notary.p8"
+  rm -f "$temp/sign.p12" "$temp/notary.p8" "$temp/engine.provisionprofile"
   [ -f "$before" ] || return 0
   earlier
   security list-keychains -d user -s ${list[@]+"${list[@]}"}

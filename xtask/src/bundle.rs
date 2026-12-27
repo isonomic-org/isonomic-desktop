@@ -9,10 +9,11 @@
 //! Isonomic.app/Contents/
 //!   Info.plist
 //!   MacOS/isonomic-desktop        the window, both architectures fused
-//!   MacOS/isonomic-capsule        the engine, both architectures fused
-//!   Resources/sidecars/postgres-x86_64-apple-darwin/{bin,lib,share,...}
-//!   Resources/sidecars/postgres-aarch64-apple-darwin/{bin,lib,share,...}
-//!   Resources/sidecars/<name>/<program>        single programs, both architectures fused
+//!   Helpers/Isonomic Engine.app/Contents/      the engine's own bundle (`engine_app`)
+//!     MacOS/isonomic-capsule      the engine, both architectures fused
+//!     Resources/sidecars/postgres-x86_64-apple-darwin/{bin,lib,share,...}
+//!     Resources/sidecars/postgres-aarch64-apple-darwin/{bin,lib,share,...}
+//!     Resources/sidecars/<name>/<program>      single programs, both architectures fused
 //!   Resources/NOTICES.txt                      licences of what is bundled, from the engine
 //! ```
 //!
@@ -71,7 +72,7 @@ impl Built {
                 app.display()
             ));
         }
-        let sidecars = app.join("Contents/Resources/sidecars");
+        let sidecars = crate::engine_app::sidecars(&app);
         let targets = APPLE_SLICES
             .iter()
             .filter(|t| {
@@ -90,14 +91,17 @@ impl Built {
 
     fn measure(app: PathBuf, targets: Vec<String>) -> Self {
         let mut parts = Vec::new();
-        for name in [WINDOW_BIN, ENGINE_BIN] {
-            let file = app.join("Contents/MacOS").join(name);
+        let window = app.join("Contents/MacOS").join(WINDOW_BIN);
+        for (name, file) in [
+            (WINDOW_BIN, window),
+            (ENGINE_BIN, crate::engine_app::program(&app)),
+        ] {
             // What the file really holds, not what was asked for.
             let arches = util::output("lipo", &["-archs", &file.to_string_lossy()], None)
                 .unwrap_or_else(|| "?".into());
-            parts.push((format!("MacOS/{name} ({arches})"), util::dir_size(&file)));
+            parts.push((format!("{name} ({arches})"), util::dir_size(&file)));
         }
-        let sidecars = app.join("Contents/Resources/sidecars");
+        let sidecars = crate::engine_app::sidecars(&app);
         let mut shipped: Vec<String> = std::fs::read_dir(&sidecars)
             .map(|entries| {
                 entries
@@ -367,25 +371,33 @@ fn assemble(
     }
     let contents = app.join("Contents");
     let macos = contents.join("MacOS");
-    let sidecars = contents.join("Resources/sidecars");
-    for dir in [&macos, &sidecars] {
+    let engine_macos = crate::engine_app::contents(app).join("MacOS");
+    let sidecars = crate::engine_app::sidecars(app);
+    for dir in [&macos, &engine_macos, &sidecars] {
         std::fs::create_dir_all(dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
     }
 
     let service = sign_in_service(capsule);
+    // The engine finds the sign-in service beside itself.
     let mut programs = vec![
-        (desktop, WINDOW_BIN, window),
-        (capsule, ENGINE_BIN, profile::RELEASE),
+        (desktop, WINDOW_BIN, window, &macos),
+        (capsule, ENGINE_BIN, profile::RELEASE, &engine_macos),
     ];
     if edition.test_sign_in {
-        programs.push((&service, edition::SIGN_IN_SERVICE, profile::RELEASE));
+        let service = service.as_path();
+        programs.push((
+            service,
+            edition::SIGN_IN_SERVICE,
+            profile::RELEASE,
+            &engine_macos,
+        ));
     }
-    for (repo, name, profile) in programs {
+    for (repo, name, profile, into) in programs {
         let slices: Vec<PathBuf> = targets
             .iter()
             .map(|t| profile::built(repo, t, profile, name))
             .collect();
-        fuse(&slices, &macos.join(name))?;
+        fuse(&slices, &into.join(name))?;
     }
 
     crate::sidecars::ship(capsule, targets, &sidecars)?;
@@ -396,7 +408,12 @@ fn assemble(
     let build = crate::release::build_number(desktop);
     println!("version {} (build {build})", env!("CARGO_PKG_VERSION"));
     let added = crate::added::plist_lines(desktop)?;
-    let plist = info_plist(edition, env!("CARGO_PKG_VERSION"), &build, icon, &added);
+    let version = env!("CARGO_PKG_VERSION");
+    let engine_plist = crate::engine_app::info_plist(edition.id, version, &build);
+    let engine_info = crate::engine_app::contents(app).join("Info.plist");
+    std::fs::write(engine_info, engine_plist)
+        .map_err(|e| format!("the engine's Info.plist: {e}"))?;
+    let plist = info_plist(edition, version, &build, icon, &added);
     std::fs::write(contents.join("Info.plist"), plist).map_err(|e| format!("Info.plist: {e}"))
 }
 
@@ -427,9 +444,10 @@ pub fn fuse(slices: &[PathBuf], out: &Path) -> Result<(), String> {
 /// code, and an ad-hoc signature is enough on the machine that built it.
 fn sign(app: &Path) -> Result<(), String> {
     let main = app.join("Contents/MacOS").join(WINDOW_BIN);
+    let engine = crate::engine_app::program(app);
     let mut code = Vec::new();
     collect_mach_o(&app.join("Contents"), &mut code);
-    code.retain(|file| *file != main);
+    code.retain(|file| *file != main && *file != engine);
     for chunk in code.chunks(200) {
         util::run_quiet(
             Command::new("codesign")
@@ -438,12 +456,15 @@ fn sign(app: &Path) -> Result<(), String> {
             "signing the bundled programs",
         )?;
     }
-    util::run_quiet(
-        Command::new("codesign")
-            .args(["--force", "--sign", "-", "--timestamp=none"])
-            .arg(app),
-        "signing the app",
-    )?;
+    // A bundle signs its main program; the engine's goes before the app's.
+    for bundle in [crate::engine_app::bundle(app), app.to_path_buf()] {
+        util::run_quiet(
+            Command::new("codesign")
+                .args(["--force", "--sign", "-", "--timestamp=none"])
+                .arg(&bundle),
+            "signing the app",
+        )?;
+    }
     util::run_quiet(
         Command::new("codesign")
             .args(["--verify", "--strict"])
