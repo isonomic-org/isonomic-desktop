@@ -20,7 +20,10 @@ use std::sync::Arc;
 use futures::future::BoxFuture;
 use isonomic_app::MemorySettings;
 use isonomic_client::Live;
+use isonomic_proto::connections::Connection;
 use isonomic_proto::identity::KitStatus;
+use isonomic_proto::models::CatalogueEntry;
+use isonomic_proto::providers::ModelProvider;
 use shell::logs::LogSource;
 use shell::settings::engine::SettingsEngine;
 use shell::settings::pages::connectors::DEVELOPER_TABS;
@@ -197,6 +200,19 @@ impl SettingsEngine for Engine {
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
         Box::pin(async { Ok(()) })
     }
+
+    // The lists are never answered: connected, their rows stay loading.
+    fn catalogue(&self) -> BoxFuture<'static, Result<Vec<CatalogueEntry>, String>> {
+        Box::pin(futures::future::pending())
+    }
+
+    fn providers(&self) -> BoxFuture<'static, Result<Vec<ModelProvider>, String>> {
+        Box::pin(futures::future::pending())
+    }
+
+    fn connections(&self) -> BoxFuture<'static, Result<Vec<Connection>, String>> {
+        Box::pin(futures::future::pending())
+    }
 }
 
 impl LogSource for Engine {
@@ -315,6 +331,10 @@ fn every_built_id_is_drawn_and_every_drawn_id_is_listed(cx: &mut TestAppContext)
     let engine: Arc<dyn SettingsEngine> = Arc::new(Engine { live });
     let (window, view) = open(cx, Some(engine));
     let mut drawn = drawn(cx, window, &view);
+    // Connected, with lists not answered yet: their rows are loading.
+    let (_waits, live) = fake::connected();
+    let (window, view) = open(cx, Some(Arc::new(Engine { live })));
+    drawn.extend(self::drawn(cx, window, &view));
     let (window, view) = open(cx, None);
     drawn.extend(self::drawn(cx, window, &view));
     // A change that could not be saved.

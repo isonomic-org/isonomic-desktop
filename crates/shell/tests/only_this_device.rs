@@ -74,6 +74,12 @@ impl Setup {
         .unwrap()
     }
 
+    /// An address typed, and "Continue with email".
+    fn email(&self, cx: &mut TestAppContext) {
+        cx.simulate_input(self.window, "person@example.com");
+        self.click(cx, "onboarding-email-continue");
+    }
+
     fn trouble(&self, cx: &mut TestAppContext) -> Option<String> {
         self.view.read_with(cx, |view, _| view.trouble())
     }
@@ -88,12 +94,16 @@ fn sent(accounts: &Scripted) -> Vec<String> {
 #[ui::test]
 fn setup_asks_first_and_declining_changes_nothing(cx: &mut TestAppContext) {
     let run = Setup::over(Scripted::default().only_here(), cx);
-    for way in ["onboarding-email", "onboarding-wallet"] {
-        run.click(cx, way);
+    cx.simulate_input(run.window, "person@example.com");
+    for (way, pressed) in [
+        ("email", "onboarding-email-continue"),
+        ("wallet", "onboarding-wallet"),
+    ] {
+        run.click(cx, pressed);
         assert!(run.shown(cx, "onboarding-only-here"), "{way}");
         assert!(!run.shown(cx, "onboarding-local"), "{way}");
         run.click(cx, "onboarding-only-here-keep");
-        assert!(run.shown(cx, way) && !run.shown(cx, "onboarding-only-here"));
+        assert!(run.shown(cx, pressed) && !run.shown(cx, "onboarding-only-here"));
     }
     assert!(sent(&run.accounts).is_empty());
     assert!(run.accounts.is_only_here());
@@ -105,14 +115,14 @@ fn setup_asks_first_and_declining_changes_nothing(cx: &mut TestAppContext) {
 #[ui::test]
 fn setup_goes_on_to_the_way_chosen(cx: &mut TestAppContext) {
     let run = Setup::over(Scripted::default().only_here(), cx);
-    run.click(cx, "onboarding-email");
+    run.email(cx);
     run.click(cx, "onboarding-only-here-off");
-    assert!(run.shown(cx, "onboarding-email-address"));
-    assert_eq!(sent(&run.accounts), ["leave_only_this_device"]);
-    // The address has the focus, as it has with nothing asked.
-    cx.simulate_input(run.window, "person@example.com");
-    run.click(cx, "onboarding-email-continue");
+    // Once it is off, the code goes to the address typed.
     assert!(run.shown(cx, "onboarding-email-code"));
+    assert_eq!(
+        sent(&run.accounts),
+        ["leave_only_this_device", "email_begin"]
+    );
 
     let run = Setup::over(Scripted::default().only_here().web_waits(), cx);
     run.click(cx, "onboarding-wallet");
@@ -128,7 +138,7 @@ fn setup_goes_on_to_the_way_chosen(cx: &mut TestAppContext) {
 fn setup_says_when_the_setting_cannot_be_turned_off(cx: &mut TestAppContext) {
     let run = Setup::over(Scripted::default().only_here(), cx);
     run.accounts.only_here_stays(true);
-    run.click(cx, "onboarding-email");
+    run.email(cx);
     run.click(cx, "onboarding-only-here-off");
     assert!(run.shown(cx, "onboarding-only-here"));
     assert!(run
@@ -137,7 +147,7 @@ fn setup_says_when_the_setting_cannot_be_turned_off(cx: &mut TestAppContext) {
     assert_eq!(sent(&run.accounts), ["leave_only_this_device"]);
     run.accounts.only_here_stays(false);
     run.click(cx, "onboarding-only-here-off");
-    assert!(run.shown(cx, "onboarding-email-address"));
+    assert!(run.shown(cx, "onboarding-email-code"));
     assert_eq!(run.trouble(cx), None);
 }
 
@@ -145,16 +155,16 @@ fn setup_says_when_the_setting_cannot_be_turned_off(cx: &mut TestAppContext) {
 fn setup_never_waits_on_the_setting(cx: &mut TestAppContext) {
     // No answer: said after a while, and nothing was started.
     let run = Setup::over(Scripted::default().only_here_silent(), cx);
-    run.click(cx, "onboarding-email");
-    assert!(run.shown(cx, "onboarding-email"));
+    run.email(cx);
+    assert!(run.shown(cx, "onboarding-email-continue"));
     cx.executor().advance_clock(Duration::from_secs(31));
     cx.run_until_parked();
     assert!(run.trouble(cx).is_some());
-    assert!(!run.shown(cx, "onboarding-email-address"));
+    assert!(!run.shown(cx, "onboarding-email-code"));
     // Staying local doesn't wait for it.
-    run.click(cx, "onboarding-email");
+    run.click(cx, "onboarding-email-continue");
     run.click(cx, "onboarding-local");
-    assert!(!run.shown(cx, "onboarding-ways"));
+    assert!(run.view.read_with(cx, |view, _| view.id()).is_some());
     cx.executor().advance_clock(Duration::from_secs(31));
     cx.run_until_parked();
     assert_eq!(run.trouble(cx), None);
@@ -259,28 +269,29 @@ fn a_wallet_tried_again_asks_again(cx: &mut TestAppContext) {
 #[ui::test]
 fn a_lost_answer_is_looked_up(cx: &mut TestAppContext) {
     let run = Setup::over(Scripted::default().only_here().only_here_lost(), cx);
-    run.click(cx, "onboarding-email");
+    run.email(cx);
     run.click(cx, "onboarding-only-here-off");
     // What was agreed to is waited for: the screen stays.
     run.click(cx, "onboarding-previous");
     assert!(run.shown(cx, "onboarding-only-here"));
     cx.executor().advance_clock(Duration::from_secs(31));
     cx.run_until_parked();
-    assert!(run.shown(cx, "onboarding-email-address"));
+    assert!(run.shown(cx, "onboarding-email-code"));
     assert_eq!(run.trouble(cx), None);
 }
 
 #[ui::test]
 fn leaving_the_screen_leaves_the_question(cx: &mut TestAppContext) {
     let run = Setup::over(Scripted::default().only_here(), cx);
-    run.click(cx, "onboarding-email");
+    run.email(cx);
     run.click(cx, "onboarding-previous");
     run.view.update(cx, |view, cx| view.skip_rewind(cx));
     run.click(cx, "onboarding-accept");
     run.view.update(cx, |view, cx| view.skip_signing(cx));
     run.view.update(cx, |view, cx| view.skip_sign_in(cx));
     cx.run_until_parked();
-    assert!(run.shown(cx, "onboarding-email") && !run.shown(cx, "onboarding-only-here"));
+    let asked = run.shown(cx, "onboarding-only-here");
+    assert!(run.shown(cx, "onboarding-email-continue") && !asked);
     assert!(run.accounts.is_only_here());
 }
 

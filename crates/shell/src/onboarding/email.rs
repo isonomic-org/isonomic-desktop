@@ -1,21 +1,23 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! "Continue with email" on the fourth screen, inside this window: the
-//! address, then the six digits sent to it. They are the fields Settings,
-//! Account has, over the same calls. A right code signs this Mac in and the
-//! next step comes on; a refusal is said as the engine says it, and the
-//! address and the code can be tried again. Nothing typed here is logged.
+//! Email on the fourth screen, inside this window: the address, which is
+//! there from the start, then "Enter the code" with the six digits sent to
+//! it. They are the calls Settings, Account makes. A right code signs this
+//! computer in and the next step comes on; a refusal is said as the engine
+//! says it, and the address and the code can be tried again. Nothing typed
+//! here is logged.
 //!
-//! An answer that comes after Cancel, "Previous step" or "Use a different
-//! email" belongs to what was left behind and changes nothing on screen. A
-//! code being checked can't be left behind: it may sign this Mac in.
+//! An answer that comes after "Previous step" or "Use another email"
+//! belongs to what was left behind and changes nothing on screen. A code
+//! being checked can't be left behind: it may sign this computer in.
 
 use std::time::Instant;
 
-use ui::assets::IconName;
+use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::input::{Input, InputEvent, InputState};
 use ui::component::Disableable as _;
+use ui::extra::labelled_field::LabelledField;
 use ui::extra::verification_code_field::{CodeEvent, VerificationCodeField};
 use ui::onboarding::sign_in as design;
 use ui::{
@@ -25,12 +27,11 @@ use ui::{
 };
 
 use super::calls::in_time;
-use super::flow_bodies::{card, held, outlined};
-use super::sign_in_view::{mark, row};
+use super::flow_bodies::held;
 use super::steps::sign_in as words;
 use super::Onboarding;
 use crate::lifecycle::ASK_AGAIN;
-use crate::settings::account_port::no_mail;
+use crate::settings::account_port::{no_mail, SignInWith};
 use crate::settings::data_account::{well_formed, EmailFlow};
 
 /// How many digits a code has.
@@ -40,28 +41,36 @@ const DIGITS: usize = 6;
 pub(super) struct Entry {
     address: Entity<InputState>,
     code: Entity<VerificationCodeField>,
-    flow: EmailFlow,
+    pub(super) flow: EmailFlow,
     /// What is busy is sending another code, not checking one.
     resending: bool,
+    /// The cursor goes back to the address at the next frame.
+    refocus: bool,
 }
 
 impl Onboarding {
-    /// "Continue with email": show the field for the address.
-    pub fn start_email(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.may_sign_in() || self.email.is_some() {
+    /// The field for the address, as the screen comes on.
+    pub(super) fn open_email(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.email.is_some() {
             return;
         }
-        self.trouble = None;
-        if self.unread {
-            return self.read_account(None, cx);
-        }
-        let address = cx.new(|cx| InputState::new(window, cx).placeholder("name@example.com"));
+        let address = cx.new(|cx| InputState::new(window, cx).placeholder(words::ADDRESS.1));
         cx.subscribe_in(
             &address,
             window,
             |view, _, event: &InputEvent, window, cx| {
                 if matches!(event, InputEvent::PressEnter { .. }) {
-                    view.send_code(window, cx);
+                    view.continue_with_email(window, cx);
+                }
+                // A new address has no complaint yet.
+                let unsent = view
+                    .email
+                    .as_mut()
+                    .filter(|entry| entry.flow.sent.is_none());
+                if let Some(entry) = unsent.filter(|_| matches!(event, InputEvent::Change)) {
+                    if entry.address.read(cx).value().trim() != entry.flow.email {
+                        entry.flow.error = None;
+                    }
                 }
                 cx.notify();
             },
@@ -72,23 +81,59 @@ impl Onboarding {
         self.email = Some(Entry {
             address,
             code,
-            // Another code still waits its turn when the field was closed
-            // and opened again.
+            // Another code still waits its turn when the screen was left
+            // and came on again.
             flow: EmailFlow {
                 last_sent: self.code_sent,
                 ..EmailFlow::default()
             },
             resending: false,
+            refocus: false,
         });
-        self.email_ask += 1;
         self.count_down(cx);
         cx.notify();
     }
 
+    /// "Continue with email", or Enter in the field: send a code to the
+    /// address, once "Only this device" is known to be off. After a code
+    /// was checked and the account couldn't be read, look again.
+    pub fn continue_with_email(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.unread {
+            return self.read_account(None, cx);
+        }
+        let Some(entry) = self
+            .email
+            .as_mut()
+            .filter(|entry| entry.flow.sent.is_none())
+        else {
+            return;
+        };
+        let typed = entry.address.read(cx).value();
+        if !well_formed(&typed) {
+            entry.flow.email = typed.trim().to_owned();
+            entry.flow.error = Some(words::ADDRESS.2.to_owned());
+            cx.notify();
+            return;
+        }
+        self.ask_to_sign_in(SignInWith::Email, window, cx);
+    }
+
+    /// Why the last code could not be sent, while it is said: under the
+    /// address, or under the boxes for another code.
+    pub fn email_said(&self) -> Option<&str> {
+        self.email.as_ref()?.flow.error.as_deref()
+    }
+
+    /// Is an email under way: a code being sent, or one sent?
+    pub(super) fn emailing(&self) -> bool {
+        self.email
+            .as_ref()
+            .is_some_and(|entry| entry.flow.busy || entry.flow.sent.is_some())
+    }
+
     /// Six empty boxes for a code, which is checked once they are full.
     fn code_field(window: &mut Window, cx: &mut Context<Self>) -> Entity<VerificationCodeField> {
-        let code = cx
-            .new(|cx| VerificationCodeField::new(DIGITS, cx).groups(vec![DIGITS / 2, DIGITS / 2]));
+        let code = cx.new(|cx| VerificationCodeField::new(DIGITS, cx));
         cx.subscribe_in(
             &code,
             window,
@@ -101,43 +146,44 @@ impl Onboarding {
         code
     }
 
-    /// Leave the email: the ways on are offered again.
+    /// Back to the address, which stays typed: the ways on are offered
+    /// again.
     pub(super) fn close_email(&mut self, cx: &mut Context<Self>) {
         self.forget_only_here(cx);
         self.email_ask += 1;
-        if self.email.take().is_some() {
-            cx.notify();
-        }
-    }
-
-    /// "Cancel".
-    pub fn cancel_email(&mut self, cx: &mut Context<Self>) {
-        if !self.checking_code() {
-            self.close_email(cx);
-        }
-    }
-
-    /// "Use a different email": back to the address, which stays typed.
-    fn different_email(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.checking_code() {
-            return;
-        }
-        self.email_ask += 1;
-        // The digits typed for the address left behind go with their field.
-        let code = Self::code_field(window, cx);
         if let Some(entry) = &mut self.email {
-            entry.code = code;
             entry.flow.busy = false;
             entry.flow.sent = None;
             entry.flow.error = None;
-            window.focus(&entry.address.focus_handle(cx), cx);
+            entry.resending = false;
+            entry.refocus = true;
             cx.notify();
         }
+    }
+
+    /// Put the cursor back in the address, where it was asked for.
+    pub(super) fn refocus_email(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(entry) = self.email.as_mut().filter(|entry| entry.refocus) else {
+            return;
+        };
+        entry.refocus = false;
+        if entry.flow.sent.is_none() {
+            window.focus(&entry.address.focus_handle(cx), cx);
+        }
+    }
+
+    /// "Use another email": back to the address, with the cursor in it.
+    fn another_email(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.checking_code() {
+            return;
+        }
+        self.close_email(cx);
+        self.refocus_email(window, cx);
         self.count_down(cx);
     }
 
-    /// Send a code to the address typed: "Continue", Enter, and "Resend
-    /// code" once it may.
+    /// Send a code to the address typed, once "Only this device" is off,
+    /// and "Resend code" once it may.
     pub fn send_code(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(entry) = &mut self.email else {
             return;
@@ -180,7 +226,20 @@ impl Onboarding {
                 }
                 match sent {
                     Ok(()) => entry.flow.sent = now,
-                    Err(why) => entry.flow.error = Some(why),
+                    Err(why) => {
+                        // Said under the address, or under the boxes when
+                        // another code could not be sent.
+                        if entry.flow.sent.is_some() {
+                            let said = why.clone().into();
+                            entry
+                                .code
+                                .update(cx, |code, cx| code.set_error(Some(said), cx));
+                        } else {
+                            // The address can be put right and tried again.
+                            window.focus(&entry.address.focus_handle(cx), cx);
+                        }
+                        entry.flow.error = Some(why);
+                    }
                 }
                 view.count_down(cx);
                 cx.notify();
@@ -287,82 +346,76 @@ impl Onboarding {
             .is_some_and(|entry| entry.flow.busy && entry.flow.sent.is_some() && !entry.resending)
     }
 
-    /// The card while an email is being signed in with: the address, or
-    /// the digits sent to it.
-    pub(super) fn email_card(&self, entry: &Entry, cx: &mut Context<Self>) -> AnyElement {
+    /// The field for the address, and what is said under it: why it was
+    /// refused, or how long until another code may be sent.
+    pub(super) fn address_field(&self, entry: &Entry) -> AnyElement {
         let flow = &entry.flow;
-        let cancel = held(
-            outlined("onboarding-email-cancel", "Cancel")
-                .tab_stop(self.sign_in_live())
-                .disabled(self.checking_code())
-                .on_click(cx.listener(|view, _, _, cx| view.cancel_email(cx))),
-        );
-        let field = div()
-            .w_full()
-            .pl(px(design::FIELD_IN))
-            .pb(px(design::ROW_PAD))
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
-        let (id, about, field, first): (_, _, _, _) = if flow.sent.is_some() {
-            let different = held(
-                outlined("onboarding-email-different", "Use a different email")
-                    .tab_stop(self.sign_in_live())
-                    .disabled(self.checking_code())
-                    .on_click(cx.listener(|view, _, window, cx| view.different_email(window, cx))),
-            );
-            let shown = self.accounts.code_to_show(&flow.email);
-            let about = match &shown {
-                Some(code) => no_mail(&flow.email, code),
-                None => format!("We sent a six-digit code to {}.", flow.email),
-            };
-            (
-                "onboarding-email-code",
-                about,
-                field.child(entry.code.clone()),
-                different,
-            )
-        } else {
-            let wait = flow.resend_in(Instant::now());
-            let ok = well_formed(&entry.address.read(cx).value()) && !flow.busy && wait == 0;
-            let next = held(
-                outlined("onboarding-email-continue", "Continue")
-                    .tab_stop(self.sign_in_live())
-                    .disabled(!ok)
-                    .on_click(cx.listener(|view, _, window, cx| view.send_code(window, cx))),
-            );
-            let about = if flow.busy {
-                "Sending your code\u{2026}".to_owned()
-            } else if wait > 0 {
-                format!("You can send another code in {wait}\u{a0}s.")
-            } else {
-                words::EMAIL.1.to_owned()
-            };
-            let input = div()
-                .max_w(px(design::ROW_WIDE))
-                .child(Input::new(&entry.address));
-            ("onboarding-email-address", about, field.child(input), next)
+        let wait = flow.resend_in(Instant::now());
+        let hint = match () {
+            _ if flow.busy => Some("Sending your code\u{2026}".to_owned()),
+            _ if wait > 0 => Some(format!("You can send another code in {wait}\u{a0}s.")),
+            _ => None,
         };
-        let said = flow.error.clone().map(|why| {
-            div()
-                .id("onboarding-email-error")
-                .test_support()
-                .pl(px(design::FIELD_IN))
-                .pb(px(design::ROW_PAD))
-                .text_color(design::wrong())
-                .child(why)
-        });
-        card()
-            .id(id)
-            .role(Role::Group)
-            .aria_label(about.clone())
+        let field = LabelledField::new("onboarding-email-field", words::ADDRESS.0)
+            .input(Input::new(&entry.address))
+            .error(flow.error.clone().map(Into::into));
+        let field = match hint {
+            Some(hint) => field.hint(hint),
+            None => field,
+        };
+        div()
+            .id("onboarding-email-address")
             .test_support()
-            .child(row(
-                true,
-                mark(IconName::Email),
-                super::flow_bodies::named(words::WITH_EMAIL, about),
-                vec![first, cancel],
-            ))
+            .max_w(px(design::ROW_WIDE))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(field)
-            .children(said)
             .into_any_element()
+    }
+
+    /// Can "Continue with email" be pressed?
+    pub(super) fn may_send(&self, cx: &mut Context<Self>) -> bool {
+        self.unread
+            || self.email.as_ref().is_some_and(|entry| {
+                let flow = &entry.flow;
+                self.may_sign_in()
+                    && flow.sent.is_none()
+                    && !flow.busy
+                    && flow.resend_in(Instant::now()) == 0
+                    && well_formed(&entry.address.read(cx).value())
+            })
+    }
+
+    /// "Enter the code": the six boxes, with their resend, and the way back
+    /// to the address.
+    pub(super) fn code_body(&self, entry: &Entry, cx: &mut Context<Self>) -> AnyElement {
+        let another = Button::new("onboarding-email-different")
+            .label(words::ANOTHER_EMAIL)
+            .ghost()
+            .tab_stop(self.sign_in_live())
+            .disabled(self.checking_code())
+            .on_click(cx.listener(|view, _, window, cx| view.another_email(window, cx)));
+        div()
+            .id("onboarding-email-code")
+            .test_support()
+            .role(Role::Group)
+            .aria_label(self.code_lead(entry))
+            .flex()
+            .flex_col()
+            .items_start()
+            .gap_4()
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(entry.code.clone())
+            .child(held(another))
+            .into_any_element()
+    }
+
+    /// What "Enter the code" says it was sent to; in a test build, with no
+    /// mail, the code itself.
+    pub(super) fn code_lead(&self, entry: &Entry) -> String {
+        let email = &entry.flow.email;
+        match self.accounts.code_to_show(email) {
+            Some(code) => no_mail(email, &code),
+            None => words::code_sent_to(email),
+        }
     }
 }

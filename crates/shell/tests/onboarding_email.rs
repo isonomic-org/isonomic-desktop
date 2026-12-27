@@ -1,9 +1,9 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! "Continue with email" in onboarding, over scripted accounts: the address
-//! and its six digits are typed in this window and nothing opens in the
-//! browser; a refusal is said and can be tried again; and an answer to what
+//! Email in onboarding, over scripted accounts: the address, there from
+//! the start, and its six digits are typed in this window and nothing
+//! opens in the browser; a refusal is said and can be tried again; and an answer to what
 //! was left behind changes nothing the person chose since.
 
 // The scripted account port exists only with debug assertions.
@@ -63,7 +63,6 @@ impl Run {
     /// The same, with `address` typed and Continue pressed.
     fn sent(accounts: Scripted, address: &str, cx: &mut TestAppContext) -> Run {
         let run = Run::over(accounts, cx);
-        run.click(cx, "onboarding-email");
         run.keys(cx, address);
         run.click(cx, "onboarding-email-continue");
         run
@@ -124,6 +123,12 @@ impl Run {
         self.view.read_with(cx, |view, _| view.id())
     }
 
+    /// What is said under the address, if anything.
+    fn said(&self, cx: &mut TestAppContext) -> Option<String> {
+        self.view
+            .read_with(cx, |view, _| view.email_said().map(str::to_owned))
+    }
+
     fn made(&self, call: &str) -> usize {
         let calls = self.accounts.calls();
         calls.iter().filter(|made| *made == call).count()
@@ -133,17 +138,20 @@ impl Run {
 #[ui::test]
 fn an_email_and_its_code_sign_in_without_leaving_the_window(cx: &mut TestAppContext) {
     let run = Run::over(Scripted::default(), cx);
-    // A wallet can't be connected here, and pressing it does nothing.
-    assert!(run.shown(cx, "onboarding-wallet"));
-    run.click(cx, "onboarding-wallet");
-    assert_eq!(run.made("web_begin Wallet"), 0);
-    assert!(run.shown(cx, "onboarding-email"));
+    // A wallet can't be connected here, so it isn't offered.
+    assert!(!run.shown(cx, "onboarding-wallet"));
     assert!(run.shown(cx, "onboarding-sign-in-note"));
-    run.click(cx, "onboarding-email");
+    // The field is there from the start, with the cursor in it.
     assert!(run.shown(cx, "onboarding-email-address"));
 
-    // Not an address yet: nothing is sent.
+    // Not an address yet: nothing is sent, and Enter says why.
     run.keys(cx, "person");
+    cx.simulate_keystrokes(run.window, "enter");
+    cx.run_until_parked();
+    assert_eq!(run.made("email_begin"), 0);
+    assert!(run
+        .said(cx)
+        .is_some_and(|said| said.contains("full email address")));
     run.click(cx, "onboarding-email-continue");
     assert_eq!(run.made("email_begin"), 0);
     // Enter does what Continue does.
@@ -167,7 +175,7 @@ fn an_email_and_its_code_sign_in_without_leaving_the_window(cx: &mut TestAppCont
 #[ui::test]
 fn a_wrong_code_and_no_network_are_said_and_can_be_tried_again(cx: &mut TestAppContext) {
     let run = Run::sent(Scripted::default(), "offline@example.com", cx);
-    assert!(run.shown(cx, "onboarding-email-error"));
+    assert!(run.said(cx).is_some());
     assert!(run.shown(cx, "onboarding-email-address"));
     // No code went out, so another try need not wait.
     run.click(cx, "onboarding-email-continue");
@@ -186,22 +194,22 @@ fn a_wrong_code_and_no_network_are_said_and_can_be_tried_again(cx: &mut TestAppC
 #[ui::test]
 fn a_code_for_an_address_left_behind_is_not_waited_for(cx: &mut TestAppContext) {
     let run = Run::sent(Scripted::default().email_waits(), PERSON, cx);
-    run.click(cx, "onboarding-email-cancel");
-    assert!(!run.shown(cx, "onboarding-email-address"));
-    // The answer comes while another address is being typed.
-    run.click(cx, "onboarding-email");
+    // The screen is left while the code is on its way, and come back to.
+    run.click(cx, "onboarding-previous");
+    run.view.update(cx, |view, cx| view.skip_rewind(cx));
+    run.click(cx, "onboarding-accept");
+    run.view.update(cx, |view, cx| view.skip_signing(cx));
+    run.view.update(cx, |view, cx| view.skip_sign_in(cx));
     run.accounts.email_answers();
     cx.run_until_parked();
     assert!(run.shown(cx, "onboarding-email-address"));
     assert!(!run.shown(cx, "onboarding-email-code"));
 
     // It did go out, so the next one waits its turn.
-    run.keys(cx, PERSON);
     run.click(cx, "onboarding-email-continue");
     assert_eq!(run.made("email_begin"), 1);
 
     // Nothing was signed in, and staying local is still offered.
-    run.click(cx, "onboarding-email-cancel");
     run.click(cx, "onboarding-local");
     assert!(run.created(cx));
     assert_eq!(run.id(cx).as_deref(), Some(SAMPLE_ID));
@@ -227,8 +235,7 @@ fn a_code_being_checked_is_not_left_behind(cx: &mut TestAppContext) {
     let run = Run::sent(Scripted::default(), PERSON, cx);
     run.accounts.hold_email();
     run.keys(cx, "123456");
-    // It may sign this Mac in, so there is no way round its answer.
-    run.click(cx, "onboarding-email-cancel");
+    // It may sign this computer in, so there is no way round its answer.
     run.click(cx, "onboarding-email-different");
     run.click(cx, "onboarding-previous");
     assert!(run.shown(cx, "onboarding-email-code"));
@@ -250,7 +257,7 @@ fn an_account_that_cannot_be_read_is_not_taken_for_staying_local(cx: &mut TestAp
 
     // Trying again reads it, and asks for no other code.
     run.accounts.unreadable(false);
-    run.click(cx, "onboarding-email");
+    run.click(cx, "onboarding-email-continue");
     assert_eq!(run.made("email_begin"), 1);
     assert!(run.created(cx));
     assert_eq!(run.id(cx).as_deref(), Some(TEST_ADDRESS));
@@ -283,7 +290,7 @@ fn an_answer_that_never_comes_is_not_waited_for_forever(cx: &mut TestAppContext)
     let run = Run::sent(Scripted::default().email_waits(), PERSON, cx);
     cx.executor().advance_clock(Duration::from_secs(31));
     cx.run_until_parked();
-    assert!(run.shown(cx, "onboarding-email-error"));
+    assert!(run.said(cx).is_some());
 }
 
 #[ui::test]
@@ -317,8 +324,41 @@ fn another_code_starts_with_empty_boxes(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
+fn another_code_that_cannot_be_sent_is_said(cx: &mut TestAppContext) {
+    let run = Run::sent(Scripted::default(), PERSON, cx);
+    run.skip_wait(cx);
+    run.accounts.hold_email();
+    run.resend(cx);
+    cx.executor().advance_clock(Duration::from_secs(31));
+    cx.run_until_parked();
+    // Still "Enter the code", and why no other code came is said.
+    assert!(run.shown(cx, "onboarding-email-code"));
+    assert!(run
+        .said(cx)
+        .is_some_and(|said| said.contains("hasn\u{2019}t answered")));
+    run.accounts.email_answers();
+}
+
+#[ui::test]
+fn staying_local_leaves_a_code_behind(cx: &mut TestAppContext) {
+    let run = Run::sent(Scripted::default().email_waits(), PERSON, cx);
+    // A code still on its way doesn't hold staying local back.
+    run.click(cx, "onboarding-local");
+    assert!(run.created(cx));
+    // Its answer, coming late, changes nothing.
+    run.accounts.email_answers();
+    cx.run_until_parked();
+    assert!(run.created(cx));
+    assert_eq!(run.id(cx).as_deref(), Some(SAMPLE_ID));
+}
+
+#[ui::test]
 fn leaving_the_screen_closes_the_email(cx: &mut TestAppContext) {
     let run = Run::sent(Scripted::default(), PERSON, cx);
+    // From "Enter the code", back to the address; then off the screen.
+    run.click(cx, "onboarding-previous");
+    assert!(run.shown(cx, "onboarding-email-address"));
+    assert!(!run.shown(cx, "onboarding-email-code"));
     run.click(cx, "onboarding-previous");
     run.view.update(cx, |view, cx| view.skip_rewind(cx));
     assert!(run.shown(cx, "onboarding-terms"));
