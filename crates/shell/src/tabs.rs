@@ -23,14 +23,13 @@ use std::sync::Arc;
 use isonomic_app::{Attention, SettingsStore};
 use serde_json::{json, Value};
 use ui::base::h_flex;
-use ui::component::badge::Badge;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::menu::{DropdownMenu as _, PopupMenuItem};
 use ui::component::tab::{Tab as StripTab, TabBar};
 use ui::component::{Icon, Sizable as _, WindowExt as _};
 use ui::{
-    div, AnyElement, AnyView, AppContext as _, Context, Entity, InteractiveElement as _,
-    IntoElement, ParentElement as _, SharedString, Styled as _, TestSupportExt as _, Window,
+    div, AnyView, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
+    ParentElement as _, SharedString, Styled as _, TestSupportExt as _, Window,
 };
 
 use crate::apps::{AppHost, AppTab, Entry, Place, Placeholder};
@@ -403,7 +402,7 @@ impl Shell {
         let asked = tabless
             .map(|of| self.attention(of, cx))
             .fold(Attention::None, crate::strongest);
-        let button = marked(asked, "new-tab", button);
+        let button = crate::bar::marked(asked, "new-tab", button);
         div().id("new-tab").test_support().child(button)
     }
 
@@ -424,7 +423,7 @@ impl Shell {
             };
             // What this tab's own view of its app asks for.
             let asked = open.app.as_ref().map(|app| app.read(cx).attention());
-            let icon = marked(asked.unwrap_or(Attention::None), &id, icon);
+            let icon = crate::bar::marked(asked.unwrap_or(Attention::None), &id, icon);
             let shown = StripTab::new().aria_label(tab.title.clone()).child(
                 h_flex()
                     .gap_2()
@@ -475,21 +474,6 @@ impl Shell {
             .child(div().min_w_0().child(bar))
             .child(self.plus(cx))
     }
-}
-
-/// `child` with a badge when `asked` asks for the person, findable as
-/// `attention-<id>`; as it is otherwise.
-fn marked(asked: Attention, id: &str, child: impl IntoElement) -> AnyElement {
-    let badge = match asked {
-        Attention::None | Attention::Count(0) => return child.into_any_element(),
-        Attention::Count(n) => Badge::new().count(n as usize),
-        _ => Badge::new().dot(),
-    };
-    div()
-        .id(SharedString::from(format!("attention-{id}")))
-        .test_support()
-        .child(badge.child(child))
-        .into_any_element()
 }
 
 #[cfg(test)]
