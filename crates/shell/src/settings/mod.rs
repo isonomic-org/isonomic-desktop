@@ -18,6 +18,7 @@ pub mod account_fake;
 pub mod account_ops;
 pub mod account_port;
 pub mod account_sign_in;
+mod account_wallet;
 pub mod actions;
 pub mod app_pages;
 pub mod backup_engine;
@@ -48,6 +49,7 @@ pub mod states;
 pub mod storage_ops;
 #[cfg(feature = "test-sign-in")]
 mod test_code;
+pub mod wallet_pairing;
 pub mod window_ops;
 
 pub(crate) use pages::account::{account_avatar, PAGE as ACCOUNT_PAGE};

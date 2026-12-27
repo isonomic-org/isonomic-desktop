@@ -1,8 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Account's sign-in dialogs: an email and its one-time code, connecting a
-//! wallet, signing out on this computer, and the typed confirmations of
+//! Account's sign-in dialogs: an email and its one-time code (connecting a
+//! wallet is in `wallet`), signing out on this computer, and the typed confirmations of
 //! closing the account and removing a computer. Each draws where its flow
 //! stands in the view and goes through the account port.
 
@@ -24,8 +24,7 @@ use ui::{
     ParentElement as _, SharedString, Styled as _, TestSupportExt as _, WeakEntity, Window,
 };
 
-use super::super::account_port::{leaving, no_mail, SignInWith, WalletStatus, NO_SIGN_IN};
-use super::super::data::Loaded;
+use super::super::account_port::{leaving, no_mail, NO_SIGN_IN};
 use super::super::data_account::{well_formed, AccountData, ONE_AT_A_TIME};
 use super::super::{ids, only_here, Settings};
 use crate::dialog_keys::pressable;
@@ -159,7 +158,6 @@ const NOT_ADDED: &str = "Your email wasn\u{2019}t added.";
 pub const KEEPS_DATA: &str = "Deleting the data on this computer isn\u{2019}t available yet.";
 
 const EMAIL_TITLE: &str = "Sign in with email";
-const WALLET_TITLE: &str = "Connect a wallet";
 const ADD_TITLE: &str = "Add an email";
 
 /// The email step's title: its flow's, or before one starts (while "Only
@@ -187,13 +185,15 @@ pub fn body(
     if let Some(only) = &data.only_here {
         match which {
             Which::Email => return only_here::body(which, email_title(data).into(), view, only),
-            Which::Wallet => return only_here::body(which, WALLET_TITLE.into(), view, only),
+            Which::Wallet => {
+                return only_here::body(which, super::wallet::TITLE.into(), view, only)
+            }
             _ => {}
         }
     }
     match which {
         Which::Email => email(view, data, parts, cx),
-        Which::Wallet => wallet(view, data),
+        Which::Wallet => super::wallet::body(view, data),
         Which::SignOut => sign_out(view, data, parts, cx),
         _ => typed(which, view, data, parts, cx),
     }
@@ -320,72 +320,6 @@ fn closing_button(
     dialog: &SharedString,
 ) -> ui::component::button::Button {
     action(dialog, "cancel", "Cancel", leave(view))
-}
-
-fn wallet(view: &WeakEntity<Settings>, data: &AccountData) -> Shown {
-    let id = Which::Wallet.id();
-    let title: SharedString = WALLET_TITLE.into();
-    let Some(flow) = &data.wallet else {
-        return (
-            title,
-            line(ids::part(&id, "not-available"), NO_SIGN_IN),
-            closing(view, &id),
-        );
-    };
-    let again = || {
-        DialogFooter::new().child(closing_button(view, &id)).child(
-            action(
-                &id,
-                "again",
-                "Try again",
-                on(view, |v, cx| v.ask_to_sign_in(SignInWith::Wallet, cx)),
-            )
-            .primary(),
-        )
-    };
-    let code = match &flow.page {
-        Loaded::Ready(page) => page.code.as_ref(),
-        Loaded::Waiting => {
-            return (
-                title,
-                line(ids::part(&id, "starting"), "Starting\u{2026}"),
-                closing(view, &id),
-            );
-        }
-        Loaded::Failed(why) => {
-            return (title, line(ids::part(&id, "failed"), why.clone()), again())
-        }
-    };
-    let (name, said, footer) = match &flow.status {
-        WalletStatus::Waiting => (
-            "waiting",
-            format!(
-                "Connect your wallet in your browser.{} It will ask you to prove its address is \
-                 yours. Your Isonomic Account will be as safe as this wallet. Whoever controls \
-                 the wallet controls the account.",
-                code.map_or_else(String::new, |code| format!(
-                    " Check that the page shows {code}."
-                ))
-            ),
-            DialogFooter::new()
-                .child(closing_button(view, &id))
-                .child(action(
-                    &id,
-                    "page-again",
-                    "Open the page again",
-                    on(view, |v, cx| v.open_wallet_page(cx)),
-                )),
-        ),
-        WalletStatus::Declined => ("declined", "You declined in your wallet.".into(), again()),
-        WalletStatus::NoAnswer => ("no-answer", "No answer from the wallet.".into(), again()),
-        WalletStatus::Refused(why) => ("refused", why.clone(), closing(view, &id)),
-        WalletStatus::Done(address) => (
-            "done",
-            format!("You\u{2019}re signed in. Your account is {address}."),
-            closing(view, &id),
-        ),
-    };
-    (title, line(ids::part(&id, name), said), footer)
 }
 
 fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mut App) -> Shown {

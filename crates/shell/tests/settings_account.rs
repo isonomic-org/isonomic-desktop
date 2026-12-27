@@ -32,6 +32,7 @@ use shell::settings::dialogs::{self, account::Which};
 use shell::settings::engine::{Answer, SettingsEngine};
 use shell::settings::ids;
 use shell::settings::pages::account::KitRow;
+use shell::settings::wallet_pairing::PairFor;
 use shell::settings::Settings;
 use tokio::runtime::{Handle, Runtime};
 use tokio::sync::watch;
@@ -472,10 +473,11 @@ fn signing_out_waits_for_the_kit_and_closing_ends_the_account(cx: &mut TestAppCo
 
 #[ui::test]
 fn letting_the_dialogs_go_ends_their_flows(cx: &mut TestAppContext) {
-    let port = Arc::new(Scripted::default().wallet_answers(vec![WalletStatus::Waiting]));
+    let port = Arc::new(Scripted::default().wallet_answers(vec![WalletStatus::Waiting; 3]));
     let h = open(cx, port.clone());
     h.view.update(cx, |v, cx| {
         v.start_wallet(cx);
+        v.pair_wallet(PairFor::NewAccount, cx);
         v.save_kit(cx);
     });
     cx.run_until_parked();
@@ -489,14 +491,14 @@ fn letting_the_dialogs_go_ends_their_flows(cx: &mut TestAppContext) {
         account.signed_in().is_none(),
         "a cancelled wallet never signs in"
     );
-    // The page may still be open: the attempt is forgotten.
+    // The phone may still answer: the pairing is cancelled.
     assert!(port.calls().contains(&"wallet_cancel wallet-1".to_string()));
     assert_eq!(
         port.calls()
             .iter()
             .filter(|c| *c == "wallet_status wallet-1")
             .count(),
-        1
+        2
     );
     assert!(
         h.view.read_with(cx, |v, _| v.kit_words().is_none()),

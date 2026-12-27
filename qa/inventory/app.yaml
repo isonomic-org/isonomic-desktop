@@ -47,7 +47,9 @@ screens:
       - {id: onboarding-signed-in, kind: value, status: built, states: [wallet, already]}
       - {id: onboarding-carry-on, kind: pressable, status: built, states: [rest, pressed]}
       - {id: onboarding-created, kind: screen, status: built, states: [signed-in, local]}
-      - {id: onboarding-page-again, kind: pressable, status: built, states: [pressed]}
+      - {id: onboarding-wallet-new, kind: pressable, status: built, states: [pressed]}
+      - {id: onboarding-wallet-join, kind: pressable, status: built, states: [pressed]}
+      - {id: onboarding-wallet-copy, kind: pressable, status: built, states: [pressed]}
       - {id: onboarding-cancel, kind: pressable, status: built, states: [pressed]}
       - {id: onboarding-email-address, kind: field, status: built, states: [filled, empty, focused, refused, offline, no-answer]}
       - {id: onboarding-email-continue, kind: pressable, status: built, states: [pressed, disabled]}

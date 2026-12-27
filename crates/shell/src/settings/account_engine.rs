@@ -4,8 +4,9 @@
 //! The account port over the engine's `account` calls. Signing in with an
 //! email is typed in this window: a code is sent, checked, and then this
 //! computer's own identity becomes the account, or this computer joins the
-//! account the email already has. Connecting a wallet is done on our web
-//! page. What the engine refuses is said in its own words.
+//! account the email already has. A phone wallet is paired by QR code, in
+//! this window too (`wallet_pairing`). What the engine refuses is said in
+//! its own words.
 //!
 //! The challenge a code belongs to stays in here; neither it, the code nor
 //! the email is logged.
@@ -17,15 +18,16 @@ use futures::stream::BoxStream;
 use futures::StreamExt as _;
 use isonomic_client::{AccountCalls, Client, ClientError};
 use isonomic_proto::account::{
-    self as wire, Anchor, EmailOutcome, OneTimeCode, SignInMethod, WalletCreate,
+    self as wire, Anchor, EmailOutcome, OneTimeCode, PairingPurpose, PairingState, WalletCreate,
 };
 use isonomic_proto::{ErrorCode, WireError};
 
 use super::account_port::{
     AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn, Serves,
-    SignInWith, WalletStatus, WebPage, NOT_YET,
+    WalletStatus, NOT_YET,
 };
 use super::engine::Answer;
+use super::wallet_pairing::{PairFor, Pairing, PairingStep, NO_PHONE_WALLET};
 use crate::lifecycle::SIGN_IN_STEP;
 use crate::workspace::engine::{connected, said};
 
@@ -53,7 +55,8 @@ struct Offers {
     /// Whether the engine answered at all, so the three below are known.
     known: AtomicBool,
     accounts: AtomicBool,
-    pages: AtomicBool,
+    /// It pairs phone wallets.
+    pairing: AtomicBool,
     /// It makes built-in wallets.
     wallets: AtomicBool,
 }
@@ -74,7 +77,7 @@ pub struct EngineAccounts {
     client: Client,
     sent: Arc<Mutex<Option<Sent>>>,
     /// What the engine answered it can do, once it was asked for the
-    /// account: account calls at all, and signing in on our page.
+    /// account: account calls at all, built-in wallets and phone wallets.
     offers: Arc<Offers>,
 }
 
@@ -100,8 +103,9 @@ impl EngineAccounts {
         if let Some(wallets) = knows(&calls.wallet_create(WalletCreate::default()).await) {
             self.offers.wallets.store(wallets, Ordering::Relaxed);
         }
-        if let Some(pages) = knows(&calls.sign_in_cancel(NEVER_BEGUN).await) {
-            self.offers.pages.store(pages, Ordering::Relaxed);
+        // An empty session is refused as malformed, by an engine that pairs.
+        if let Some(pairing) = knows(&calls.wallet_pair_cancel("").await) {
+            self.offers.pairing.store(pairing, Ordering::Relaxed);
         }
     }
 
@@ -211,10 +215,7 @@ impl AccountPort for EngineAccounts {
     }
 
     fn offers_wallet(&self) -> bool {
-        wallet_page_offered(
-            cfg!(feature = "test-sign-in"),
-            self.available() && self.offers.pages.load(Ordering::Relaxed),
-        )
+        self.available() && self.offers.pairing.load(Ordering::Relaxed)
     }
 
     /// What the engine at `CAPSULE_REF` serves: adding an email, and none
@@ -313,47 +314,6 @@ impl AccountPort for EngineAccounts {
         self.ask(|_, calls| async move { calls.remove_device(&id).await.map(drop) })
     }
 
-    fn web_sign_in_begin(&self, with: SignInWith) -> Answer<WebPage> {
-        self.ask(move |_, calls| async move {
-            let method = match with {
-                SignInWith::Wallet => SignInMethod::Wallet,
-                SignInWith::Email => SignInMethod::Email,
-            };
-            let page = calls.sign_in_begin(method).await?;
-            Ok(WebPage {
-                id: page.session,
-                url: page.url,
-                code: Some(page.code),
-            })
-        })
-    }
-
-    fn web_sign_in_finish(&self, id: String) -> Answer<AccountInfo> {
-        self.ask(move |_, calls| async move {
-            let done = calls.sign_in_finish(&id).await?;
-            // This computer is signed in: said so even when the rest of
-            // the account can't be read now.
-            let read = read(&calls).await.ok().flatten();
-            Ok(read.unwrap_or_else(|| AccountInfo {
-                address: done.account.address,
-                kind: match done.method {
-                    SignInMethod::Wallet => AccountKind::Wallet,
-                    _ => AccountKind::Device,
-                },
-                created_at: done.account.created,
-                chain: chain(done.account.anchor),
-                wallet: (done.method == SignInMethod::Wallet).then_some(done.wallet),
-                email: done.email,
-                // The wallet may have an account on others already.
-                computers: None,
-            }))
-        })
-    }
-
-    fn web_cancel(&self, id: String) -> Answer<()> {
-        self.ask(move |_, calls| async move { calls.sign_in_cancel(&id).await })
-    }
-
     fn email_begin(&self, email: String) -> Answer<()> {
         self.ask(move |this, calls| async move {
             let challenge = calls.email_begin(&email).await?.challenge;
@@ -430,28 +390,58 @@ impl AccountPort for EngineAccounts {
         })
     }
 
-    fn wallet_begin(&self) -> Answer<WebPage> {
-        self.web_sign_in_begin(SignInWith::Wallet)
-    }
-
-    /// Waits until the person is done on the page, so it is asked once.
-    fn wallet_status(&self, id: String) -> Answer<WalletStatus> {
+    fn wallet_begin(&self, purpose: PairFor) -> Answer<Pairing> {
         self.ask(move |_, calls| async move {
-            match calls.sign_in_finish(&id).await {
-                Ok(done) => Ok(WalletStatus::Done(done.account.address)),
-                Err(ClientError::Engine(wire)) => match wire.code {
-                    ErrorCode::SignInDeclined => Ok(WalletStatus::Declined),
-                    ErrorCode::CodeExpired => Ok(WalletStatus::NoAnswer),
-                    ErrorCode::AccountRefused => Ok(WalletStatus::Refused(wire.message)),
-                    _ => Err(ClientError::Engine(wire)),
-                },
+            let purpose = match purpose {
+                PairFor::NewAccount => PairingPurpose::SignUp,
+                PairFor::Join => PairingPurpose::Join,
+            };
+            match calls.wallet_pair_begin(purpose).await {
+                Ok(pairing) => Ok(Pairing {
+                    id: pairing.session,
+                    uri: pairing.uri,
+                    computer_name: pairing.computer_name,
+                    fingerprint: pairing.fingerprint,
+                }),
+                // No relay to carry the phone's answers: none set up in
+                // this version, or none reached.
+                Err(ClientError::Engine(wire)) if wire.code == ErrorCode::ServiceUnreachable => {
+                    let unreachable = WireError::new(wire.code, NO_PHONE_WALLET);
+                    Err(ClientError::Engine(unreachable))
+                }
                 Err(error) => Err(error),
             }
         })
     }
 
+    fn wallet_status(&self, id: String, after: Option<u32>) -> Answer<PairingStep> {
+        self.ask(move |_, calls| async move {
+            let now = calls.wallet_pair_status(&id, after).await?;
+            let status = match now.state {
+                PairingState::Connected {
+                    wallet,
+                    wallet_name,
+                } => WalletStatus::Connected {
+                    wallet,
+                    name: wallet_name,
+                },
+                PairingState::Signing => WalletStatus::Signing,
+                PairingState::Done { account, .. } => WalletStatus::Done(account.address),
+                PairingState::Declined => WalletStatus::Declined,
+                PairingState::Expired => WalletStatus::NoAnswer,
+                PairingState::Refused { why } => WalletStatus::Refused(why),
+                // Waiting, and what a newer engine says: keep following.
+                _ => WalletStatus::Waiting,
+            };
+            Ok(PairingStep {
+                step: now.step,
+                status,
+            })
+        })
+    }
+
     fn wallet_cancel(&self, id: String) -> Answer<()> {
-        self.web_cancel(id)
+        self.ask(move |_, calls| async move { calls.wallet_pair_cancel(&id).await })
     }
 
     fn sign_out(&self, delete_data: bool) -> Answer<()> {
@@ -475,25 +465,5 @@ impl AccountPort for EngineAccounts {
 
     fn export(&self) -> Answer<String> {
         self.ask(|_, calls| async move { calls.export().await })
-    }
-}
-
-/// Whether a wallet is connected on the engine's web page. Signing in never
-/// needs the browser, so only a test build still offers the page, and only
-/// until a wallet can be connected inside the window.
-pub(crate) fn wallet_page_offered(test_build: bool, engine_serves: bool) -> bool {
-    test_build && engine_serves
-}
-
-#[cfg(test)]
-mod page {
-    use super::wallet_page_offered;
-
-    #[test]
-    fn only_a_test_build_opens_the_browser() {
-        assert!(wallet_page_offered(true, true));
-        assert!(!wallet_page_offered(false, true));
-        assert!(!wallet_page_offered(true, false));
-        assert!(!wallet_page_offered(false, false));
     }
 }

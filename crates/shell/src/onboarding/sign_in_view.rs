@@ -3,8 +3,8 @@
 
 //! The fourth screen's drawing: the ID card in the sidebar, and over it
 //! the panel that slid in: the email field with the other ways on, "Enter
-//! the code", what is being waited for in the browser, or the account
-//! signed in to.
+//! the code", a phone wallet being connected, or the account signed in
+//! to.
 
 use ui::assets::IconName;
 use ui::component::alert::Alert;
@@ -34,6 +34,11 @@ use super::stage::Drawn;
 use super::steps::sign_in as words;
 use super::{flow, sign_in, Onboarding};
 use crate::settings::account_port::{AccountInfo, SignInWith, NO_SIGN_IN};
+use crate::settings::dialogs::wallet;
+use crate::settings::wallet_pairing::{PairFor, WalletFlow};
+
+/// While the engine makes the pairing.
+const STARTING: &str = "Starting\u{2026}";
 
 /// A row of the card: something in its tile, a name with a line about it,
 /// and what can be pressed.
@@ -191,36 +196,75 @@ impl Onboarding {
         choices("onboarding-ways", wallet.into_iter().chain([local]))
     }
 
-    /// The card, as things stand: waiting for the browser, signed in, an
+    /// A phone wallet being connected: whether it has an account yet, then
+    /// its QR code and where the pairing stands, with Cancel.
+    fn wallet_card(&self, flow: &WalletFlow, cx: &mut Context<Self>) -> AnyElement {
+        let live = self.sign_in_live();
+        let button = |id: &'static str, label: &'static str| outlined(id, label).tab_stop(live);
+        let cancel = held(
+            button("onboarding-cancel", "Cancel")
+                .on_click(cx.listener(|view, _, _, cx| view.cancel_sign_in(cx))),
+        );
+        let pair = |id, label, purpose| {
+            held(
+                button(id, label)
+                    .on_click(cx.listener(move |view, _, _, cx| view.pair_wallet(purpose, cx))),
+            )
+        };
+        let body = match (flow.purpose, wallet::pairing("onboarding-wallet", flow)) {
+            (None, _) => row(
+                true,
+                icon(IconName::Wallet),
+                named(words::WALLET.0, wallet::CHOOSE),
+                vec![
+                    pair("onboarding-wallet-join", wallet::JOIN, PairFor::Join),
+                    pair(
+                        "onboarding-wallet-new",
+                        wallet::NEW_ACCOUNT,
+                        PairFor::NewAccount,
+                    ),
+                    cancel,
+                ],
+            )
+            .into_any_element(),
+            (Some(_), Some(open)) => {
+                let copy = held(
+                    button("onboarding-wallet-copy", "Copy link")
+                        .on_click(cx.listener(|view, _, _, cx| view.copy_wallet_link(cx))),
+                );
+                v_flex()
+                    .w_full()
+                    .gap(px(design::GAP))
+                    .child(open)
+                    .child(
+                        h_flex()
+                            .justify_end()
+                            .gap(px(design::GAP))
+                            .child(copy)
+                            .child(cancel),
+                    )
+                    .into_any_element()
+            }
+            (Some(_), None) => row(
+                true,
+                turning(),
+                named(words::WALLET.0, STARTING),
+                vec![cancel],
+            )
+            .into_any_element(),
+        };
+        card()
+            .id("onboarding-waiting")
+            .test_support()
+            .child(body)
+            .into_any_element()
+    }
+
+    /// The card, as things stand: a wallet being connected, signed in, an
     /// email being typed, or the ways on.
     fn sign_in_card(&self, cx: &mut Context<Self>) -> AnyElement {
-        if let Some(waiting) = &self.waiting {
-            let (name, about) = match (&waiting.page, waiting.with) {
-                (None, _) => (words::OPENING.0, words::OPENING.1.to_owned()),
-                (Some(page), _) => (words::WALLET_WAITS, words::waits_for(page.code.as_deref())),
-            };
-            let again = waiting.page.is_some().then(|| {
-                held(
-                    outlined("onboarding-page-again", "Open the page again")
-                        .tab_stop(self.sign_in_live())
-                        .on_click(cx.listener(|view, _, _, cx| view.open_page_again(cx))),
-                )
-            });
-            let cancel = held(
-                outlined("onboarding-cancel", "Cancel")
-                    .tab_stop(self.sign_in_live())
-                    .on_click(cx.listener(|view, _, _, cx| view.cancel_sign_in(cx))),
-            );
-            return card()
-                .id("onboarding-waiting")
-                .test_support()
-                .child(row(
-                    true,
-                    turning(),
-                    named(name, about),
-                    again.into_iter().chain([cancel]).collect(),
-                ))
-                .into_any_element();
+        if let Some(flow) = &self.wallet {
+            return self.wallet_card(flow, cx);
         }
         if let Some(account) = &self.signed_in {
             // Once the next step is over this one, the row is drawn there.
@@ -291,7 +335,7 @@ impl Onboarding {
             .email
             .as_ref()
             .is_some_and(|entry| entry.flow.sent.is_none());
-        let shown = typing && self.accounts.available() && self.waiting.is_none();
+        let shown = typing && self.accounts.available() && self.wallet.is_none();
         shown.then(|| {
             held(
                 Self::footer_button("onboarding-email-continue", words::SEND)

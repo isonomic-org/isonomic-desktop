@@ -15,7 +15,7 @@ use isonomic_proto::providers::ModelProvider;
 use isonomic_proto::HardwareProfile;
 
 /// One answer from the engine.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum Loaded<T> {
     /// Not answered yet.
     #[default]

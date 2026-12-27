@@ -19,6 +19,7 @@ use shell::settings::account_fake::Scripted;
 use shell::settings::account_port::{AccountKind, ChainStatus, SignInWith, WalletStatus};
 use shell::settings::dialogs::account::{self, Which};
 use shell::settings::only_here::Stands;
+use shell::settings::wallet_pairing::PairFor;
 use shell::settings::Settings;
 use ui::test::TestWindowExt as _;
 use ui::{AnyWindowHandle, AppContext as _, Entity, TestAppContext, WindowOptions};
@@ -124,13 +125,15 @@ fn setup_goes_on_to_the_way_chosen(cx: &mut TestAppContext) {
         ["leave_only_this_device", "email_begin"]
     );
 
-    let run = Setup::over(Scripted::default().only_here().web_waits(), cx);
+    let waits = vec![WalletStatus::Waiting; 9];
+    let run = Setup::over(Scripted::default().only_here().wallet_answers(waits), cx);
     run.click(cx, "onboarding-wallet");
     run.click(cx, "onboarding-only-here-off");
     assert!(run.shown(cx, "onboarding-waiting"));
+    run.click(cx, "onboarding-wallet-new");
     assert_eq!(
         sent(&run.accounts)[..2],
-        ["leave_only_this_device", "web_begin Wallet"]
+        ["leave_only_this_device", "wallet_begin NewAccount"]
     );
 }
 
@@ -227,7 +230,12 @@ fn settings_go_on_once_it_is_off(cx: &mut TestAppContext) {
     // It is off now: a wallet is connected with nothing asked.
     view.update(cx, |v, cx| v.ask_to_sign_in(SignInWith::Wallet, cx));
     cx.run_until_parked();
-    assert!(port.calls().contains(&"wallet_begin".to_string()));
+    assert_eq!(stands(cx, &view), None);
+    view.update(cx, |v, cx| v.pair_wallet(PairFor::NewAccount, cx));
+    cx.run_until_parked();
+    assert!(port
+        .calls()
+        .contains(&"wallet_begin NewAccount".to_string()));
 }
 
 #[ui::test]
@@ -274,6 +282,8 @@ fn a_wallet_tried_again_asks_again(cx: &mut TestAppContext) {
     })
     .unwrap();
     cx.run_until_parked();
+    view.update(cx, |v, cx| v.pair_wallet(PairFor::NewAccount, cx));
+    cx.run_until_parked();
     port.now_only_here();
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
@@ -282,7 +292,11 @@ fn a_wallet_tried_again_asks_again(cx: &mut TestAppContext) {
     .unwrap();
     cx.run_until_parked();
     assert_eq!(stands(cx, &view), Some(Stands::Asking(None)));
-    let begun = port.calls().iter().filter(|c| *c == "wallet_begin").count();
+    let begun = port
+        .calls()
+        .iter()
+        .filter(|c| c.starts_with("wallet_begin"))
+        .count();
     assert_eq!(begun, 1);
 }
 

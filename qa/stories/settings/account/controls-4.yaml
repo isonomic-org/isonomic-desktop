@@ -11,11 +11,16 @@ stories:
   - open: settings/account
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog}
+  - act: {click: settings.account.wallet-dialog.new}
+  - wait: {until: idle}
   - expect: {text: {target: {role: Dialog}, contains: [Connect a wallet, Whoever controls the wallet controls the account.]}}
+  - expect: {present: [settings.account.wallet-dialog.qr, settings.account.wallet-dialog.computer]}
   - key: escape
   - wait: {until: absent, target: settings.account.wallet-dialog}
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog}
+  - act: {click: settings.account.wallet-dialog.new}
+  - wait: {until: idle}
   - act: {click: settings.account.wallet-dialog.cancel}
   - wait: {until: absent, target: settings.account.wallet-dialog}
   backend:
@@ -28,6 +33,8 @@ stories:
   - open: settings/account
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog}
+  - act: {click: settings.account.wallet-dialog.new}
+  - wait: {until: idle}
   - expect: {text: {target: settings.account.wallet-dialog.declined, contains: You declined in your wallet.}}
   - expect: {present: settings.account.wallet-dialog.again}
 - id: account.wallet-dialog@no-answer
@@ -38,6 +45,8 @@ stories:
   - open: settings/account
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog}
+  - act: {click: settings.account.wallet-dialog.new}
+  - wait: {until: idle}
   - expect: {text: {target: settings.account.wallet-dialog.no-answer, contains: No answer from the wallet.}}
 - id: account.wallet-dialog@refused
   title: 'Account: settings.account.wallet-dialog in state "refused"'
@@ -47,16 +56,20 @@ stories:
   - open: settings/account
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog}
+  - act: {click: settings.account.wallet-dialog.new}
+  - wait: {until: idle}
   - expect: {text: {target: settings.account.wallet-dialog.refused, contains: account is on another computer.}}
   - expect: {absent: settings.account.wallet-dialog.again}
 - id: account.wallet-dialog@done
   title: 'Account: settings.account.wallet-dialog in state "done"'
   covers: {settings.account.wallet-dialog: [done]}
-  given: {account: {signed_in: null, wallet: [waiting, done]}}
+  given: {account: {signed_in: null, wallet: [waiting, waiting, done]}}
   steps:
   - open: settings/account
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog}
+  - act: {click: settings.account.wallet-dialog.new}
+  - wait: {until: idle}
   - expect: {present: settings.account.wallet-dialog.waiting}
   - pass: 3
   - expect: {text: {target: settings.account.wallet-dialog.done, contains: You’re signed in. Your account is test-wallet-0001.}}
@@ -71,6 +84,8 @@ stories:
   - open: settings/account
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog}
+  - act: {click: settings.account.wallet-dialog.new}
+  - wait: {until: idle}
   - act: {click: settings.account.wallet-dialog.again}
   - wait: {until: idle}
   - expect: {present: settings.account.wallet-dialog.done}
@@ -85,6 +100,8 @@ stories:
   - fake: {hold: account.wallet_begin}
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog}
+  - act: {click: settings.account.wallet-dialog.new}
+  - wait: {until: idle}
   - expect: {present: settings.account.wallet-dialog.starting}
   - fake: {release: account.wallet_begin}
   - wait: {until: idle}
@@ -97,7 +114,9 @@ stories:
   - open: settings/account
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog}
-  - expect: {text: {target: settings.account.wallet-dialog.waiting, contains: Connect your wallet in your browser.}}
+  - act: {click: settings.account.wallet-dialog.new}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.account.wallet-dialog.waiting, contains: Scan this code with your phone’s wallet.}}
 - id: account.wallet-dialog.declined
   title: 'Account: dialog part settings.account.wallet-dialog.declined is drawn in its step'
   covers: {'settings.account.wallet-dialog.{part}': [declined]}
@@ -106,6 +125,8 @@ stories:
   - open: settings/account
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog}
+  - act: {click: settings.account.wallet-dialog.new}
+  - wait: {until: idle}
   - expect: {present: settings.account.wallet-dialog.declined}
 - id: account.wallet-dialog.no-answer
   title: 'Account: dialog part settings.account.wallet-dialog.no-answer is drawn in its step'
@@ -115,6 +136,8 @@ stories:
   - open: settings/account
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog}
+  - act: {click: settings.account.wallet-dialog.new}
+  - wait: {until: idle}
   - expect: {present: settings.account.wallet-dialog.no-answer}
 - id: account.wallet-dialog.refused
   title: 'Account: dialog part settings.account.wallet-dialog.refused is drawn in its step'
@@ -124,6 +147,8 @@ stories:
   - open: settings/account
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog}
+  - act: {click: settings.account.wallet-dialog.new}
+  - wait: {until: idle}
   - expect: {present: settings.account.wallet-dialog.refused}
   - act: {click: settings.account.wallet-dialog.close}
   - wait: {until: absent, target: settings.account.wallet-dialog}
@@ -135,6 +160,8 @@ stories:
   - open: settings/account
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog}
+  - act: {click: settings.account.wallet-dialog.new}
+  - wait: {until: idle}
   - expect: {present: settings.account.wallet-dialog.done}
 - id: account.wallet-dialog.failed
   title: 'Account: dialog part settings.account.wallet-dialog.failed is drawn in its step'
@@ -145,6 +172,8 @@ stories:
   - fake: {fail: account.wallet_begin, with: The wallet service is not answering.}
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog}
+  - act: {click: settings.account.wallet-dialog.new}
+  - wait: {until: idle}
   - expect: {text: {target: settings.account.wallet-dialog.failed, contains: The wallet service is not answering.}}
   - expect: {present: settings.account.wallet-dialog.again}
 - id: account.wallet-dialog.again
@@ -155,6 +184,8 @@ stories:
   - open: settings/account
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog}
+  - act: {click: settings.account.wallet-dialog.new}
+  - wait: {until: idle}
   - expect: {named: settings.account.wallet-dialog.again}
   - act: {focus: settings.account.wallet-dialog.again}
   - key: space
@@ -168,12 +199,14 @@ stories:
   - open: settings/account
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog}
+  - act: {click: settings.account.wallet-dialog.new}
+  - wait: {until: idle}
   - expect: {named: settings.account.wallet-dialog.cancel}
   - act: {click: settings.account.wallet-dialog.cancel}
   - wait: {until: absent, target: settings.account.wallet-dialog}
   - pass: 5
   backend:
-  - call: {name: account.wallet_status, times: 1}
+  - call: {name: account.wallet_status, times: 2}
   - call: {name: account.wallet_cancel, times: 1}
 - id: account.wallet-dialog.close
   title: 'Account: dialog part settings.account.wallet-dialog.close is drawn in its step and named'
@@ -183,6 +216,8 @@ stories:
   - open: settings/account
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog}
+  - act: {click: settings.account.wallet-dialog.new}
+  - wait: {until: idle}
   - expect: {named: settings.account.wallet-dialog.close}
   - act: {click: settings.account.wallet-dialog.close}
   - wait: {until: absent, target: settings.account.wallet-dialog}
@@ -331,18 +366,6 @@ stories:
   - pick: {save: again.json}
   - wait: {until: idle}
   - expect: {present: settings.account.kit-dialog.file-saved}
-- id: account.wallet-dialog.page-again
-  title: 'Account: dialog part settings.account.wallet-dialog.page-again is drawn in its step and named'
-  covers: {'settings.account.wallet-dialog.{part}': [page-again]}
-  given: {account: {signed_in: null, wallet: [waiting, waiting, waiting, waiting, waiting, waiting, waiting, waiting, waiting]}}
-  steps:
-  - open: settings/account
-  - act: {click: settings.account.sign-in.wallet}
-  - wait: {until: present, target: settings.account.wallet-dialog.waiting}
-  - expect: {text: {target: settings.account.wallet-dialog.waiting, contains: Check that the page shows TEST-CODE.}}
-  - expect: {named: settings.account.wallet-dialog.page-again}
-  - act: {click: settings.account.wallet-dialog.page-again}
-  - expect: {present: settings.account.wallet-dialog.waiting}
 - id: account.sign-in.wallet@not-yet
   title: 'Account: settings.account.sign-in.wallet in state "not-yet"'
   covers: {settings.account.sign-in.wallet: [not-yet]}
