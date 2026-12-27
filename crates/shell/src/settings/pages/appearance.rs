@@ -19,12 +19,11 @@ use super::super::{ids, states};
 pub const PAGE: &str = "appearance";
 
 pub const MODE: &str = "appearance.mode";
-pub const ACCENT: &str = "appearance.accent";
 pub const TEXT_SIZE: &str = "appearance.text_size";
 pub const REDUCE_MOTION: &str = "appearance.reduce_motion";
 
 /// Every field Appearance keeps: what "Reset appearance" clears.
-pub const FIELDS: [&str; 4] = [MODE, ACCENT, TEXT_SIZE, REDUCE_MOTION];
+pub const FIELDS: [&str; 3] = [MODE, TEXT_SIZE, REDUCE_MOTION];
 
 /// Controls by name: the mode switcher, first on the page, and Reset.
 pub const MODE_SWITCHER: &str = "mode";
@@ -65,29 +64,8 @@ pub fn use_mode(model: &Entity<SettingsModel>, mode: Mode, cx: &mut App) {
 /// The rows of the section `title`, or `None` when it is not Appearance's.
 pub fn items(title: &str, model: &Entity<SettingsModel>) -> Option<Vec<SettingItem>> {
     let items = match title {
-        "Theme" => vec![
-            mode(model),
-            // The library's theme has one accent; a colour of the
-            // person's own would need a set of accents in the library.
-            states::later(
-                ids::control(PAGE, "accent"),
-                "Accent colour",
-                "Comes when the library offers a choice of accents.",
-            ),
-        ],
-        "Text" => vec![
-            interface_text(model),
-            states::later(
-                ids::control(PAGE, "code-font"),
-                "Code font",
-                "Comes in a later version.",
-            ),
-            states::later(
-                ids::control(PAGE, "code-text-size"),
-                "Code text size",
-                "Comes in a later version.",
-            ),
-        ],
+        "Theme" => vec![mode(model)],
+        "Text" => vec![interface_text(model)],
         "Motion" => vec![reduce_motion(model)],
         // The library has no high-contrast theme yet.
         "Contrast" => vec![states::not_available(
@@ -179,25 +157,18 @@ fn reset(model: &Entity<SettingsModel>) -> SettingItem {
         let reset_id = ids::control(PAGE, RESET);
         states::findable(
             reset_id.clone(),
-            ui::component::button::Button::new(ids::part(&reset_id, "button"))
-                .label("Reset appearance")
-                .on_click(move |_, window, cx| {
-                    let model = model.clone();
-                    confirm::open(
-                        ids::control(PAGE, "reset-dialog"),
-                        "Reset appearance?",
-                        "Mode, text size and motion go back to their defaults.",
-                        "Reset",
-                        std::rc::Rc::new(move |_, cx| reset_now(&model, cx)),
-                        window,
-                        cx,
-                    );
-                }),
+            confirm::reset_button(
+                ids::part(&reset_id, "button"),
+                ids::control(PAGE, "reset-dialog"),
+                "Reset appearance?",
+                "Mode, text size and motion go back to their defaults.",
+                std::rc::Rc::new(move |_, cx| reset_now(&model, cx)),
+            ),
         )
     });
     SettingItem::new("Reset appearance", field)
         .description("Puts every choice on this page back to its default.")
-        .keywords(["Reset appearance"])
+        .keywords(["Reset appearance", "Reset"])
 }
 
 /// Put every Appearance field back to its default, and apply that.

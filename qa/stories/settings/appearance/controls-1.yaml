@@ -77,35 +77,6 @@ stories:
   - key: left
   - wait: {until: idle}
   - expect: {selected: {role: Tab, name: Light}, theme: light}
-- id: appearance.accent
-  title: 'Appearance, settings.appearance.accent: off, says "Later"; its reason shows on hover; pressing it does nothing'
-  covers: {settings.appearance.accent: [hover, disabled]}
-  tags: [later]
-  steps:
-  - open: settings/appearance
-  - expect: {present: settings.appearance.accent, disabled: settings.appearance.accent, text: {target: settings.appearance.accent, contains: Later}}
-  - act: {hover: settings.appearance.accent}
-  - pass: 1
-  - expect: {present: settings.appearance.accent.why, changed: {target: settings.appearance, state: text}}
-  - act: {click: settings.appearance.accent}
-  - wait: {until: idle}
-  - expect: {alive: true}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
-- id: appearance.accent@not-available
-  title: 'Appearance: settings.appearance.accent in state "not-available"'
-  covers: {settings.appearance.accent: [not-available]}
-  tags: [later]
-  steps:
-  - open: settings/appearance
-  - expect: {disabled: settings.appearance.accent}
-  - expect: {text: {target: settings.appearance.accent, contains: Later}}
-  - act: {click: settings.appearance.accent}
-  - wait: {until: idle}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
 - id: appearance.text-size
   title: 'Appearance, settings.appearance.text-size: what it does on press, arrow keys and Enter; kept when the window opens again'
   covers: {settings.appearance.text-size: [rest, focused, open, each-value]}
@@ -193,6 +164,7 @@ stories:
   steps:
   - open: settings/appearance
   - expect: {role: {target: settings.appearance.reset.button, is: Button}, named: settings.appearance.reset.button, enabled: settings.appearance.reset.button}
+  - expect: {text: {target: settings.appearance, contains: ['Reset…', 'Increase contrast'], lacks: ['Accent colour', 'Code font', 'Code text size']}}
   - act: {hover: settings.appearance.reset.button}
   - act: {click: settings.appearance.reset.button}
   - wait: {until: idle}
@@ -318,38 +290,6 @@ stories:
   - wait: {until: idle}
   - expect: {store_lacks: [appearance.reduce_motion]}
   - expect: {'off': {role: Switch, name: Reduce motion}}
-- id: appearance.code-font
-  title: 'Appearance, settings.appearance.code-font: off, says "Later"; its reason shows on hover; pressing it does nothing'
-  covers: {settings.appearance.code-font: [drawn]}
-  tags: [later]
-  steps:
-  - open: settings/appearance
-  - expect: {present: settings.appearance.code-font, disabled: settings.appearance.code-font, text: {target: settings.appearance.code-font, contains: Later}}
-  - act: {hover: settings.appearance.code-font}
-  - pass: 1
-  - expect: {present: settings.appearance.code-font.why, changed: {target: settings.appearance, state: text}}
-  - act: {click: settings.appearance.code-font}
-  - wait: {until: idle}
-  - expect: {alive: true}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
-- id: appearance.code-text-size
-  title: 'Appearance, settings.appearance.code-text-size: off, says "Later"; its reason shows on hover; pressing it does nothing'
-  covers: {settings.appearance.code-text-size: [drawn]}
-  tags: [later]
-  steps:
-  - open: settings/appearance
-  - expect: {present: settings.appearance.code-text-size, disabled: settings.appearance.code-text-size, text: {target: settings.appearance.code-text-size, contains: Later}}
-  - act: {hover: settings.appearance.code-text-size}
-  - pass: 1
-  - expect: {present: settings.appearance.code-text-size.why, changed: {target: settings.appearance, state: text}}
-  - act: {click: settings.appearance.code-text-size}
-  - wait: {until: idle}
-  - expect: {alive: true}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
 - id: appearance.flow.mode-applies-everywhere
   title: 'Pick Dark: the page, its dialog and the next page are dark, and the dialog can be read; pick Light: both pages are light'
   covers: {settings.appearance.mode: ['flow:mode-applies-everywhere']}
