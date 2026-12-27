@@ -206,6 +206,7 @@ fn the_window_opens_titled(cx: &mut TestAppContext) {
     let options = cx.update(|cx| shell::lifecycle::window_options(cx, None));
     let title = options.titlebar.and_then(|bar| bar.title);
     assert_eq!(title.as_deref(), Some(shell::lifecycle::TITLE));
+    assert_eq!(options.app_id.as_deref(), Some(shell::APP_ID));
     assert!(options.window_bounds.is_some(), "it opens at a set size");
 }
 

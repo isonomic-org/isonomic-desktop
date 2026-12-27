@@ -9,10 +9,12 @@ extern crate ui as gpui;
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 
+use shell::onboarding::backend::Sample;
 use shell::onboarding::{self, Chosen, Onboarding};
 use ui::test::TestWindowExt as _;
-use ui::{AnyWindowHandle, AppContext as _, Entity, TestAppContext};
+use ui::{AnyWindowHandle, AppContext as _, Entity, TestAppContext, VisualTestContext};
 
 fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Onboarding>) {
     cx.update(|cx| {
@@ -207,4 +209,19 @@ fn the_keyboard_starts_on_the_welcome_screens_button(cx: &mut TestAppContext) {
     };
     cx.run_until_parked();
     assert_eq!(focused(cx), Some(true));
+}
+
+/// It has no title bar of the system's, but is named as the main window
+/// is: by its title, and on Linux by its class too.
+#[ui::test]
+fn the_window_is_named_as_the_app(cx: &mut TestAppContext) {
+    let options = cx.update(|cx| onboarding::window_options(cx));
+    assert_eq!(options.app_id.as_deref(), Some(shell::APP_ID));
+    cx.update(|cx| {
+        ui::init(cx);
+        onboarding::open(cx, Arc::new(Sample::default()), |_| {}).expect("opened");
+    });
+    let window = cx.update(|cx| cx.windows()[0]);
+    let title = VisualTestContext::from_window(window, cx).window_title();
+    assert_eq!(title.as_deref(), Some(shell::lifecycle::TITLE));
 }
