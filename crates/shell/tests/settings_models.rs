@@ -21,7 +21,9 @@ use futures::stream::BoxStream;
 use futures::StreamExt as _;
 use isonomic_app::MemorySettings;
 use isonomic_client::{Client, ClientError, ConnectionStates, Live};
-use isonomic_proto::connections::{AddConnection, Connection, ConnectionState, ConnectionTool};
+use isonomic_proto::connections::{
+    AddConnection, Connection, ConnectionSecret, ConnectionState, ConnectionTool,
+};
 use isonomic_proto::identity::KitStatus;
 use isonomic_proto::models::{CatalogueEntry, DownloadProgress};
 use isonomic_proto::providers::{AddProvider, ModelProvider};
@@ -393,7 +395,12 @@ fn a_provider_is_added_refused_in_the_engines_words_and_removed(cx: &mut TestApp
     };
     assert!(providers(cx).is_empty());
 
-    let refused = add_provider::call("Lab", 0, "https://lab.example/v1", "").unwrap();
+    // The dialog asks for a key before sending; a call without one that
+    // reaches the engine anyway is refused in the engine's words.
+    let blank = add_provider::call("Lab", 0, "https://lab.example/v1", " ");
+    assert_eq!(blank.err(), Some("Enter the provider's API key."));
+    let mut refused = add_provider::call("Lab", 0, "https://lab.example/v1", "key-1").unwrap();
+    refused.secret = ConnectionSecret::new("");
     let task = h.view.update(cx, |v, cx| v.add_provider(refused, cx));
     cx.run_until_parked();
     let answer = cx.foreground_executor().block_test(task);
