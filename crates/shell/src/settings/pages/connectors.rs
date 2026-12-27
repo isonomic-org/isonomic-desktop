@@ -112,7 +112,6 @@ fn connected(inputs: &PageInputs) -> Vec<SettingItem> {
                         Button::new(ids::control(PAGE, "connected.browse"))
                             .label("Open Catalog")
                             .small()
-                            .outline()
                             .on_click(move |_, window, cx| browse(window, cx)),
                     ),
             )
@@ -138,7 +137,6 @@ fn connected_row(first: bool, connection: &Connection, inputs: &PageInputs) -> S
             Button::new(row_id(&id, "sign-in"))
                 .label("Sign in again")
                 .small()
-                .outline()
                 .loading(signing)
                 .disabled(signing || !usable)
                 .on_click(move |_, _, cx| {
@@ -290,7 +288,6 @@ fn catalog_row(first: bool, connector: &'static Connector, inputs: &PageInputs) 
             Button::new(ids::part(&id, "connect"))
                 .label("Connect")
                 .small()
-                .outline()
                 .loading(adding)
                 .disabled(adding || !usable)
                 .on_click(move |_, window, cx| connect(connector, view.clone(), window, cx))
@@ -347,7 +344,6 @@ fn custom(inputs: &PageInputs) -> Vec<SettingItem> {
         Button::new(ids::control(PAGE, "custom.add-remote"))
             .label("Add by address")
             .small()
-            .outline()
             .disabled(!usable)
             .on_click(move |_, window, cx| {
                 add_connection::open(view.clone(), Kind::Address, window, cx)
@@ -362,7 +358,6 @@ fn custom(inputs: &PageInputs) -> Vec<SettingItem> {
             Button::new(ids::control(PAGE, "custom.add-local"))
                 .label("Add a local server")
                 .small()
-                .outline()
                 .disabled(!usable)
                 .on_click(move |_, window, cx| {
                     add_connection::open(view.clone(), Kind::Local, window, cx)

@@ -164,14 +164,12 @@ fn report_row(report: &Pending, view: ui::WeakEntity<super::super::Settings>) ->
                     Button::new(ids::part(&base, "show"))
                         .label("Show report")
                         .small()
-                        .outline()
                         .on_click(move |_, window, cx| show(&shown, window, cx)),
                 )
                 .child(
                     Button::new(ids::part(&base, "delete"))
                         .label("Delete")
                         .small()
-                        .outline()
                         .on_click(move |_, _, cx| {
                             let report = deleted.clone();
                             let _ = view.update(cx, |view, cx| view.delete_report(report, cx));

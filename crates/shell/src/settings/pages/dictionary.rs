@@ -61,7 +61,6 @@ fn button(
     Button::new(id)
         .label(label)
         .small()
-        .outline()
         .on_click(move |_, window, cx| act(window, cx))
 }
 

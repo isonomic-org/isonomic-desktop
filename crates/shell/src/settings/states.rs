@@ -199,7 +199,6 @@ pub fn failed(
             Button::new(ElementId::from(ids::part(&id, "retry")))
                 .label("Retry")
                 .small()
-                .outline()
                 .on_click(move |_, window, cx| retry(window, cx)),
         )
 }
@@ -225,7 +224,6 @@ pub fn offline(key: &str, open_engine: Action) -> impl IntoElement {
             Button::new(ids::part(&id, "open-engine"))
                 .label(OPEN_ENGINE)
                 .small()
-                .outline()
                 .on_click(move |_, window, cx| open_engine(window, cx)),
         )
 }
