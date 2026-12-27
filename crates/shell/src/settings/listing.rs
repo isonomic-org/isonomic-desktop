@@ -22,16 +22,11 @@ use ui::component::setting::SettingItem;
 use ui::component::theme::ActiveTheme as _;
 use ui::component::{Sizable as _, TextRole as _};
 use ui::{
-    px, AnyElement, App, Image, IntoElement, ParentElement as _, Pixels, SharedString, Styled as _,
-    Window,
+    AnyElement, App, Image, IntoElement, ParentElement as _, SharedString, Styled as _, Window,
 };
 
 use super::icons;
 use super::states::Action;
-
-/// The side of a row's tile. The library has no size between its small
-/// and medium avatars.
-const TILE: Pixels = px(36.);
 
 /// What a row's tile shows.
 #[derive(Clone)]
@@ -53,7 +48,7 @@ impl Tile {
 
 /// The tile before a row's name: the library's avatar, square-cornered.
 pub fn tile(tile: &Tile, name: &SharedString, cx: &App) -> Avatar {
-    let avatar = Avatar::new().with_size(TILE).rounded(cx.theme().radius_lg);
+    let avatar = Avatar::new().rounded(cx.theme().radius_lg);
     match tile {
         Tile::Logo(logo) => avatar.name(name.clone()).src(logo.clone()),
         Tile::Initial => avatar.name(name.clone()),
