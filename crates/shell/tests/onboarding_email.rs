@@ -368,3 +368,50 @@ fn leaving_the_screen_closes_the_email(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(!run.shown(cx, "onboarding-email-code") && run.shown(cx, "onboarding-local"));
 }
+
+/// A double-click on "Continue with email" sends one code and stays on it:
+/// its second press lands where the footer's button was, and nothing drawn
+/// there once the code is asked for may take the screen back.
+#[ui::test]
+fn a_double_click_on_continue_stays_on_the_code(cx: &mut TestAppContext) {
+    use ui::{MouseButton::Left, MouseDownEvent, MouseUpEvent};
+    let run = Run::over(Scripted::default(), cx);
+    run.keys(cx, PERSON);
+    let at = cx
+        .update_window(run.window, |_, window, cx| {
+            window.render_frame(cx);
+            window.find("onboarding-email-continue").bounds().center()
+        })
+        .unwrap();
+    for click_count in [1, 2] {
+        let (modifiers, button, position) = (Default::default(), Left, at);
+        let down = MouseDownEvent {
+            button,
+            position,
+            modifiers,
+            click_count,
+            first_mouse: false,
+        };
+        let up = MouseUpEvent {
+            button,
+            position,
+            modifiers,
+            click_count,
+        };
+        cx.update_window(run.window, |_, window, cx| {
+            window.dispatch_event(ui::PlatformInput::MouseDown(down), cx);
+            window.dispatch_event(ui::PlatformInput::MouseUp(up), cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+        assert!(
+            run.shown(cx, "onboarding-email-different"),
+            "press {click_count}"
+        );
+    }
+    assert!(
+        run.shown(cx, "onboarding-email-code"),
+        "the code step stays"
+    );
+    assert_eq!(run.made("email_begin"), 1);
+}

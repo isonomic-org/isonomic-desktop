@@ -219,3 +219,27 @@ fn a_mac_short_of_memory_fetches_no_model(cx: &mut TestAppContext) {
         .iter()
         .any(|call| call.starts_with("download")));
 }
+
+/// A later model that fails is said too, and setup still ends.
+#[ui::test]
+fn a_later_model_that_fails_is_said(cx: &mut TestAppContext) {
+    let run = Run::open(cx);
+    run.to_sign_in(cx);
+    run.to_models(cx);
+    run.sample.refuse(
+        "download qwen3.5-0.8b",
+        "The file did not match its checksum.",
+    );
+    run.click(cx, "onboarding-next");
+    run.skip(cx);
+    run.click(cx, "onboarding-next");
+    run.skip(cx);
+    run.click(cx, "onboarding-next");
+    cx.run_until_parked();
+    let says = run.view.read_with(cx, |view, _| view.setting_up_says());
+    let says = says.expect("setup says something");
+    assert!(
+        says.ends_with("wasn\u{2019}t downloaded: The file did not match its checksum."),
+        "{says}"
+    );
+}

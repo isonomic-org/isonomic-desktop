@@ -278,7 +278,7 @@ impl Workspace for Sample {
             .lock()
             .unwrap()
             .iter()
-            .find(|(name, _)| *name == "download")
+            .find(|(name, _)| *name == "download" || *name == format!("download {model}"))
             .map(|(_, says)| says.clone());
         let done = DownloadProgress {
             model: model.to_owned(),
