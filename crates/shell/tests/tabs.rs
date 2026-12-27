@@ -351,6 +351,12 @@ fn the_tabs_come_back_in_the_next_window(cx: &mut TestAppContext) {
         "the window starts on the tab that was on screen"
     );
     assert!(second.shown(cx, format!("app-soon-{AGENT}")));
+    let kept_now = kept.get("isonomic", TABS_KEY).unwrap();
+    assert_eq!(
+        kept_now["tabs"].as_array().map(Vec::len),
+        Some(3),
+        "starting alone drops no kept tab"
+    );
     // Closing them all is kept too: the next window has none open.
     for id in [VOICE, AGENT] {
         second.click(cx, format!("tab-close-{id}"));

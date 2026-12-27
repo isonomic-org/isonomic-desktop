@@ -312,7 +312,7 @@ fn before_anything_is_typed_it_lists_the_apps_and_a_few_commands(cx: &mut TestAp
     let h = open(cx, true);
     h.find(cx);
     let titles = |titles: &[&str]| titles.iter().map(|t| t.to_string()).collect::<Vec<_>>();
-    let apps = titles(&["Chat", "Agent", "Docs", "Design", "Voice", "Studio"]);
+    let apps = titles(&["Chat", "Agent", "Docs", "Voice", "Design", "Studio"]);
     let suggested = titles(&["Set the bell"]);
     assert_eq!(
         h.listed(cx),

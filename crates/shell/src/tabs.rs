@@ -147,11 +147,13 @@ impl Shell {
                 shown = tab;
             }
         }
-        self.tab_store = Some(store);
         let first = (0..self.open.len()).find(|&at| self.is_tab(at));
         if let Some(at) = shown.or(first) {
             self.bring(at, window, cx);
         }
+        // Kept from here on: starting alone changes nothing kept, so tabs
+        // of an app this build lacks stay until the person changes a tab.
+        self.tab_store = Some(store);
         cx.notify();
     }
 
