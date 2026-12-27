@@ -28,6 +28,26 @@ macro_rules! computer {
     };
 }
 
+/// The app's own name: "Isonomic Test" in a build made with `test-sign-in`,
+/// which is an app of its own beside Isonomic, and "Isonomic" otherwise.
+#[cfg(feature = "test-sign-in")]
+macro_rules! app_name {
+    () => {
+        "Isonomic Test"
+    };
+}
+/// The app's own name: "Isonomic Test" in a build made with `test-sign-in`,
+/// which is an app of its own beside Isonomic, and "Isonomic" otherwise.
+#[cfg(not(feature = "test-sign-in"))]
+macro_rules! app_name {
+    () => {
+        "Isonomic"
+    };
+}
+
+/// The app's own name, as [`app_name`] gives it.
+pub const APP_NAME: &str = app_name!();
+
 pub mod acknowledgements;
 pub mod apps;
 pub mod connectors;
