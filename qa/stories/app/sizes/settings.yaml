@@ -69,7 +69,6 @@ stories:
   title: 'compute: the whole page fits and reads at every size'
   sizes: all
   covers: {settings.compute: [every-size]}
-  known_at: {w6: {why: 'The UI Kit draws the first scrolled group over the page tabs', fails: 'stop 1: no_overlap: 3: Tab Some("Hardware")'}}
   tags: [visual]
   steps:
   - open: settings/compute
