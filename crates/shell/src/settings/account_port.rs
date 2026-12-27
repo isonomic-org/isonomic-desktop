@@ -252,6 +252,13 @@ pub trait AccountPort: Send + Sync {
         false
     }
 
+    /// Whether `available` is an answer yet. Until the engine answers it
+    /// isn't: an engine that is still starting, or not running, may well
+    /// serve signing in.
+    fn known(&self) -> bool {
+        true
+    }
+
     /// Whether connecting a wallet can be offered too.
     fn offers_wallet(&self) -> bool {
         false

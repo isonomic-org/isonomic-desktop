@@ -8,6 +8,7 @@
 //! with Retry.
 
 use isonomic_proto::models::CatalogueEntry;
+use ui::assets::IconName;
 use ui::base::h_flex;
 use ui::component::button::Button;
 use ui::component::setting::{SettingField, SettingItem};
@@ -52,7 +53,7 @@ pub fn items(inputs: &PageInputs) -> Vec<SettingItem> {
         items.push(SettingItem::render(move |_, _, _| {
             states::findable(
                 id.clone(),
-                states::empty(ids::part(&id, "empty"), title, body, None),
+                states::empty(ids::part(&id, "empty"), IconName::Model, title, body, None),
             )
         }));
     }

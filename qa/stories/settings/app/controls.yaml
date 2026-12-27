@@ -80,7 +80,9 @@ stories:
   steps:
   - open: settings/app/com.isonomic.chat
   - expect: {present: settings.app.com-isonomic-chat.folders}
-  - expect: {text: {target: settings.app.com-isonomic-chat.folders, contains: [Design, Old disk]}}
+  - expect: {present: settings.app.com-isonomic-chat.folders.design.unlink}
+  - expect: {present: settings.app.com-isonomic-chat.folders.old-disk.unlink}
+  - expect: {text: {target: settings.app.com-isonomic-chat, contains: [/home/me/Design, Old disk]}}
   backend:
   - engine_calls: reads
   - store_writes: 0
@@ -89,7 +91,7 @@ stories:
   covers: {'settings.app.{app}.folders': [unreachable]}
   steps:
   - open: settings/app/com.isonomic.chat
-  - expect: {text: {target: settings.app.com-isonomic-chat.folders, contains: [/mnt/old, Can’t be reached now]}}
+  - expect: {text: {target: settings.app.com-isonomic-chat, contains: [/mnt/old, Can’t be reached now]}}
 - id: app.link-folder@picker
   title: 'App page: settings.app.com-isonomic-chat.link-folder in state "picker"'
   covers: {'settings.app.{app}.link-folder': [picker]}

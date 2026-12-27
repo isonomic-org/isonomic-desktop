@@ -6,6 +6,7 @@
 //! and every row that would read or change memory says "Not available
 //! yet". The window keeps no memory of its own.
 
+use ui::assets::IconName;
 use ui::component::setting::SettingItem;
 
 use super::super::{engine::NEEDS_UPDATE, ids, states};
@@ -90,7 +91,13 @@ fn per_app(inputs: &PageInputs) -> Vec<SettingItem> {
         let id = ids::section(PAGE, "Per app");
         return vec![tag(
             SettingItem::render(move |_, _, _| {
-                states::empty(id.clone(), "No apps", "No app is installed.", None)
+                states::empty(
+                    id.clone(),
+                    IconName::Apps,
+                    "No apps",
+                    "No app is installed.",
+                    None,
+                )
             }),
             "Per app",
         )];

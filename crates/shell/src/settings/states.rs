@@ -20,8 +20,8 @@ use ui::extra::empty_state_panel::{EmptyReason, EmptyStatePanel};
 use ui::extra::explained_tooltip::ExplainedTooltip;
 use ui::extra::status_badge::StatusBadge;
 use ui::{
-    App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    Styled as _, TestSupportExt as _, Window,
+    AnyElement, App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
+    SharedString, Styled as _, TestSupportExt as _, Window,
 };
 
 /// What a press does.
@@ -184,15 +184,19 @@ pub fn loading(id: impl Into<SharedString>, what: impl Into<SharedString>) -> im
     findable(id, skeletons)
 }
 
-/// A list with nothing in it: one line and, where it helps, one action.
+/// A list with nothing in it: an icon for what the list holds, one line
+/// and, where it helps, one action.
 pub fn empty(
     id: impl Into<SharedString>,
+    icon: ui::assets::IconName,
     title: impl Into<SharedString>,
     body: impl Into<SharedString>,
     action: Option<(SharedString, Action)>,
 ) -> impl IntoElement {
     let id = id.into();
-    let panel = EmptyStatePanel::new("panel", EmptyReason::Fresh, title, body).compact(true);
+    let panel = EmptyStatePanel::new("panel", EmptyReason::Fresh, title, body)
+        .icon(icon)
+        .bare(true);
     let panel = match action {
         Some((label, act)) => panel.primary(label, move |window, cx| act(window, cx)),
         None => panel,
@@ -272,6 +276,25 @@ pub fn not_built(id: SharedString) -> impl IntoElement {
                 .bare(true),
         ),
     )
+}
+
+/// The end of a row in a list: its state and its buttons, side by side.
+/// `row` names it for tests; the list's first row also carries `list`, so
+/// the search lands on the list.
+pub fn row_end(
+    row: Option<SharedString>,
+    list: Option<SharedString>,
+    parts: impl IntoIterator<Item = AnyElement>,
+) -> AnyElement {
+    let end = ui::base::h_flex().gap_2().items_center().children(parts);
+    let end = match row {
+        Some(id) => findable(id, end).into_any_element(),
+        None => end.into_any_element(),
+    };
+    match list {
+        Some(id) => findable(id, end).into_any_element(),
+        None => end,
+    }
 }
 
 /// `child` under the id `id`, so that checks find it by that id. The
