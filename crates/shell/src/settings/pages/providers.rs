@@ -11,7 +11,6 @@ use std::rc::Rc;
 
 use isonomic_proto::providers::{ModelProvider, ProviderFormat, ProviderState};
 use ui::base::h_flex;
-use ui::component::alert::Alert;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::setting::{SettingField, SettingItem};
 use ui::component::{Disableable as _, Sizable as _};
@@ -203,7 +202,7 @@ fn keys_note() -> SettingItem {
     SettingItem::render(|_, _, _| {
         states::findable(
             ids::control(PAGE, "providers.keys-note"),
-            Alert::info("keys-note", KEYS_NOTE),
+            states::note("keys-note", KEYS_NOTE),
         )
         .into_any_element()
     })

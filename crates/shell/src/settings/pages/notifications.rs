@@ -8,7 +8,6 @@
 //! its banner is not drawn.
 
 use serde_json::Value;
-use ui::component::alert::Alert;
 use ui::component::setting::{SettingField, SettingItem};
 use ui::SharedString;
 
@@ -48,7 +47,10 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     };
     let items = match title {
         "System" => vec![SettingItem::render(|_, _, _| {
-            states::findable(ids::control(PAGE, FIRST), Alert::info("note", NOT_SENT_YET))
+            states::findable(
+                ids::control(PAGE, FIRST),
+                states::note("note", NOT_SENT_YET),
+            )
         })
         .keywords(["Notifications", "System"])],
         "What to notify" => vec![

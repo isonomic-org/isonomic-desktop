@@ -267,7 +267,7 @@ fn kit(
     }
     let mut body = v_flex().gap_3().w_full();
     if let Some(note) = &flow.note {
-        body = body.child(Alert::info("note", note.clone()));
+        body = body.child(crate::settings::states::note("note", note.clone()));
     }
     body = body
         .child("Write these 24 words down, in order. They are shown once.")

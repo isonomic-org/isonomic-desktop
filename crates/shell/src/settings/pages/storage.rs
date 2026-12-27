@@ -100,7 +100,7 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
                 SettingItem::render(|_, _, _| {
                     states::findable(
                         ids::control(PAGE, "own-encryption"),
-                        Alert::info("note", OWN_ENCRYPTION),
+                        states::note("note", OWN_ENCRYPTION),
                     )
                 }),
                 "Protection",

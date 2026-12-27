@@ -14,7 +14,6 @@ use std::rc::Rc;
 
 use reports::settings::Mode;
 use ui::base::v_flex;
-use ui::component::alert::Alert;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::setting::{SettingField, SettingItem, SettingPage};
 use ui::component::{Disableable as _, Sizable as _};
@@ -175,7 +174,7 @@ fn summary(inputs: &PageInputs) -> SettingItem {
             v_flex()
                 .w_full()
                 .gap_2()
-                .child(Alert::info("summary", SUMMARY))
+                .child(states::note("summary", SUMMARY))
                 .child(open),
         )
     })

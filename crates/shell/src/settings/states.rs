@@ -229,6 +229,13 @@ pub fn save_failed(reason: &str) -> impl IntoElement {
     findable(ids::SAVE_FAILED, Alert::error("alert", message))
 }
 
+/// A quiet note on a page: the library's plain alert, grey with the "i",
+/// as the design draws a note. Alerts in colour are kept for what went
+/// wrong or needs care.
+pub fn note(id: impl Into<ElementId>, words: impl Into<ui::component::text::Text>) -> Alert {
+    Alert::new(id, words)
+}
+
 /// A section that holds nothing yet, found in tests by `id`.
 pub fn not_built(id: SharedString) -> impl IntoElement {
     let panel_id = ids::part(&id, "panel");
