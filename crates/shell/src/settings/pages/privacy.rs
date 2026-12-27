@@ -14,7 +14,6 @@ use std::rc::Rc;
 
 use reports::settings::Mode;
 use ui::base::v_flex;
-use ui::component::alert::Alert;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::setting::{SettingField, SettingItem, SettingPage};
 use ui::component::{Disableable as _, Sizable as _};
@@ -133,7 +132,6 @@ fn go_to(
     Button::new(id)
         .label(label)
         .small()
-        .outline()
         .on_click(move |_, _, cx| {
             let _ = view.update(cx, |view, cx| view.open(key, cx));
         })
@@ -175,7 +173,7 @@ fn summary(inputs: &PageInputs) -> SettingItem {
             v_flex()
                 .w_full()
                 .gap_2()
-                .child(Alert::info("summary", SUMMARY))
+                .child(states::note("summary", SUMMARY))
                 .child(open),
         )
     })
@@ -219,7 +217,6 @@ fn by_app(inputs: &PageInputs) -> Vec<SettingItem> {
                     Button::new(ids::part(&row, "retry"))
                         .label("Retry")
                         .small()
-                        .outline()
                         .on_click(move |_, _, cx| {
                             let id = id.clone();
                             let _ = view.update(cx, |view, cx| view.read_held(id, cx));
@@ -262,7 +259,6 @@ fn clear_approvals(inputs: &PageInputs) -> SettingItem {
         Button::new(ids::control(PAGE, "clear-approvals"))
             .label("Clear all")
             .small()
-            .outline()
             .loading(busy)
             .disabled(busy || !usable)
             .on_click(move |_, window, cx| {

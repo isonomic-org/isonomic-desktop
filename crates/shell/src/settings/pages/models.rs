@@ -181,7 +181,6 @@ fn installed(inputs: &PageInputs) -> Vec<SettingItem> {
                         Button::new(ids::control(PAGE, "installed.pick-one"))
                             .label("Open Available")
                             .small()
-                            .outline()
                             .on_click(move |_, _, cx| {
                                 let page = nav::index(PAGE).unwrap_or_default();
                                 selection
@@ -226,7 +225,6 @@ fn installed_row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> Se
         let remove = Button::new(row_id("installed", &model, "remove"))
             .label("Remove")
             .small()
-            .outline()
             .loading(busy)
             .disabled(busy || !usable)
             .on_click(move |_, window, cx| {
@@ -298,7 +296,6 @@ pub fn downloading(
             Button::new(row_id("available", &model, "cancel"))
                 .label("Cancel")
                 .small()
-                .outline()
                 .loading(cancelling)
                 .disabled(cancelling)
                 .on_click(move |event, _, cx| {
