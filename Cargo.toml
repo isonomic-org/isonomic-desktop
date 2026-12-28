@@ -62,10 +62,10 @@ isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", rev
 # Views: documents drawn as native components, for previews.
 views-gpui = { git = "https://github.com/isonomic-org/isonomic-views", tag = "v1.0.0-rc.6" }
 # Grid: tables drawn and scrolled as native components, for data.
-grid-core = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.15" }
-grid-formats = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.15" }
-grid-interact = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.15" }
-grid-gpui = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.15" }
+grid-core = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.1.0" }
+grid-formats = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.1.0" }
+grid-interact = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.1.0" }
+grid-gpui = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.1.0" }
 futures = "0.3"
 # This computer's name, shown on Devices & sync.
 gethostname = "1"
