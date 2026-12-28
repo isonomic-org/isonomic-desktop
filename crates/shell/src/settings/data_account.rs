@@ -135,19 +135,33 @@ impl std::fmt::Debug for RestoreFlow {
     }
 }
 
-/// Signing in with an email address.
+/// What an email flow is for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum EmailFor {
+    #[default]
+    SignIn,
+    /// Adding one to the account this computer is in, which has none.
+    Add,
+    /// Changing the account's address to this one.
+    Change,
+}
+
+/// Signing in with an email address, or adding or changing the account's.
 #[derive(Debug, Clone, Default)]
 pub struct EmailFlow {
-    /// Adding an email to the account this computer is in, rather than
-    /// signing in with one.
-    pub adding: bool,
+    pub purpose: EmailFor,
     pub email: String,
+    /// Changing: the code sent to the new address, typed, while the one
+    /// sent to the address the account has is asked for.
+    pub new_code: Option<String>,
     /// The code was sent, when; `None` again on "Use a different email".
     pub sent: Option<Instant>,
     /// When a code was last sent to any address: Resend waits from it.
     pub last_sent: Option<Instant>,
-    /// The code itself, in a build that sends no mail.
+    /// The code itself, in a build that sends no mail; and, changing, the
+    /// one sent to the address the account has.
     pub shown: Option<String>,
+    pub shown_too: Option<String>,
     pub busy: bool,
     /// A code is being checked. It can't be taken back, so the dialog stays
     /// until it is answered.

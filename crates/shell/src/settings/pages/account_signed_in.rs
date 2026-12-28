@@ -122,13 +122,15 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
     let serves = inputs.account.serves;
     let email = match &account.email {
         Some(address) => {
-            // Changing it needs `account.email_change`, which the engine
-            // does not have yet; the sign-in flow would sign in instead.
-            let change = opens(inputs, "email.change", "Change", false, Which::Email);
+            // Only a wallet account's email can change or go: an email
+            // account's is how it signs in, and the engine can't change it.
+            let own = account.kind == AccountKind::Wallet;
+            let (changes, removes) = (own && serves.change_email, own && serves.remove_email);
+            let change = opens(inputs, "email.change", "Change", changes, Which::Email);
             let remove = button(
                 ids::control(PAGE, "email.remove"),
                 "Remove",
-                serves.remove_email,
+                removes,
                 move |window, cx| {
                     let view = view.clone();
                     confirm::open(
@@ -152,8 +154,14 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
             )
             .description(match inputs.account.why_failed("email.remove") {
                 Some(why) => SharedString::from(format!("{address}. {why}")),
-                None if serves.remove_email => format!("{address}. Changing it: {NOT_YET}").into(),
-                None => format!("{address}. Changing or removing it: {NOT_YET}").into(),
+                None if changes && removes => {
+                    format!("{address}. Your wallet signs in without it.").into()
+                }
+                None if own => format!("{address}. Changing or removing it: {NOT_YET}").into(),
+                None => {
+                    format!("{address}. It is how this account signs in. Changing it: {NOT_YET}")
+                        .into()
+                }
             })
         }
         None => {

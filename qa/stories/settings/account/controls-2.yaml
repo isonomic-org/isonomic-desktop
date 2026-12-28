@@ -60,20 +60,20 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: account.email.change
-  title: 'Account, settings.account.email.change: press by pointer'
-  covers: {settings.account.email.change: [disabled]}
+  title: 'Account, settings.account.email.change: an email account''s email is how it signs in, and the engine can''t change it yet'
+  covers: {settings.account.email.change: [disabled], settings.account.email.remove: [disabled]}
   given: {account: {signed_in: email}}
   steps:
   - open: settings/account
-  - expect: {present: settings.account.email.change, disabled: settings.account.email.change}
-  - expect: {text: {target: settings.account, contains: 'person@example.com. Changing it: Not available yet'}}
+  - expect: {present: settings.account.email.change, disabled: [settings.account.email.change, settings.account.email.remove]}
+  - expect: {text: {target: settings.account, contains: 'person@example.com. It is how this account signs in.'}}
   - act: {click: settings.account.email.change}
   - wait: {until: idle}
   - expect: {absent: settings.account.email-dialog}
 - id: account.email.remove
   title: 'Account, settings.account.email.remove: hover, press by pointer, focus, Enter and Space'
   covers: {settings.account.email.remove: [rest, hover, pressed, focused]}
-  given: {account: {signed_in: email}}
+  given: {account: {signed_in: wallet, email: person@example.com}}
   steps:
   - open: settings/account
   - expect: {role: {target: settings.account.email.remove, is: Button}, named: settings.account.email.remove, enabled: settings.account.email.remove}
@@ -98,7 +98,7 @@ stories:
 - id: account.email.remove-dialog
   title: 'Account, settings.account.email.remove-dialog: open, Escape, Cancel'
   covers: {settings.account.email.remove-dialog: [open, cancel, confirm, escape]}
-  given: {account: {signed_in: email}}
+  given: {account: {signed_in: wallet, email: person@example.com}}
   steps:
   - open: settings/account
   - act: {click: settings.account.email.remove}

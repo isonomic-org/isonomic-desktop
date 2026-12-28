@@ -67,7 +67,8 @@ impl Account {
     /// `email`, `wallet`, `built-in` or absent, with `chain`, `wallet` (the answers a
     /// wallet gives, or `none` where no wallet is offered), `computers`
     /// (or `none` where the engine doesn't list them), `linked_wallet` for
-    /// an email account that a wallet also signs in to,
+    /// an email account that a wallet also signs in to, `email` for a
+    /// wallet account that added one,
     /// `only_this_device` where that setting is on, and `signing_only`
     /// where signing in and out is all the engine serves.
     pub fn new(has: &Value) -> Result<Arc<Self>, String> {
@@ -77,6 +78,7 @@ impl Account {
             "wallet",
             "computers",
             "linked_wallet",
+            "email",
             "only_this_device",
             "signing_only",
         ];
@@ -88,6 +90,10 @@ impl Account {
             Some("built-in") => Scripted::signed_in_with(AccountKind::BuiltIn, stands),
             None => Scripted::default(),
             Some(other) => return Err(format!("no account {other:?}")),
+        };
+        let inner = match has["email"].as_str() {
+            Some(email) => inner.with_email(email),
+            None => inner,
         };
         let inner = match has["only_this_device"].as_bool() {
             Some(true) => inner.only_here(),
@@ -209,6 +215,19 @@ impl AccountPort for Account {
         let with = json!({"email": email, "code": code});
         self.call("account.email_verify", with, |a| {
             a.email_verify(email, code)
+        })
+    }
+
+    fn email_change_begin(&self, email: String) -> Answer<()> {
+        self.call("account.email_change_begin", json!({"email": email}), |a| {
+            a.email_change_begin(email)
+        })
+    }
+
+    fn email_change_finish(&self, email: String, code: String, old_code: String) -> Answer<()> {
+        let with = json!({"email": email, "code": code, "old_code": old_code});
+        self.call("account.email_change_finish", with, |a| {
+            a.email_change_finish(email, code, old_code)
         })
     }
 

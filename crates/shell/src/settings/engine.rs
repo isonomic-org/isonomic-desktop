@@ -16,6 +16,7 @@ use isonomic_proto::identity::{Identity, KitRestore, KitRestored, KitStatus, Rec
 use isonomic_proto::models::{CatalogueEntry, DownloadProgress};
 use isonomic_proto::permissions::{GrantPermission, Permissions, Revocable};
 use isonomic_proto::providers::{AddProvider, ModelProvider};
+use isonomic_proto::usage::ModelUsage;
 use isonomic_proto::HardwareProfile;
 use tokio::sync::watch;
 
@@ -142,6 +143,19 @@ pub trait SettingsEngine: LogSource {
     /// Disconnect a provider (`models.provider_remove`).
     fn remove_provider(&self, id: &str) -> Answer<()> {
         let _ = id;
+        unanswered()
+    }
+
+    /// List a provider's models again with the key the engine keeps; the
+    /// provider as the try left it (`models.provider_test`).
+    fn test_provider(&self, id: &str) -> Answer<ModelProvider> {
+        let _ = id;
+        unanswered()
+    }
+
+    /// What remote models used, every app's, one row per app, project and
+    /// model (`models.usage`).
+    fn usage(&self) -> Answer<Vec<ModelUsage>> {
         unanswered()
     }
 
@@ -350,6 +364,18 @@ impl SettingsEngine for Client {
         ask(self, move |c| async move {
             c.models().remove_provider(&id).await
         })
+    }
+
+    fn test_provider(&self, id: &str) -> Answer<ModelProvider> {
+        let id = id.to_string();
+        ask(
+            self,
+            move |c| async move { c.models().test_provider(&id).await },
+        )
+    }
+
+    fn usage(&self) -> Answer<Vec<ModelUsage>> {
+        ask(self, |c| async move { c.models().usage(None).await })
     }
 
     fn connections(&self) -> Answer<Vec<Connection>> {
