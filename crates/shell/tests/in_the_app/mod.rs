@@ -65,29 +65,41 @@ pub fn no_models(app: &mut App) -> Result<(), String> {
         Ok(first(&tree["nodes"], &switch).is_some())
     })?;
     let shown = |node: &Value| node["state"]["visible"] != false;
+    let mut last = Value::Null;
     for _ in 0..40 {
         let tree = app.call(&json!({"call": "tree"}))?;
         if first(&tree["nodes"], &on).is_none() {
             return Ok(());
         }
-        // One that is on and in view is pressed; else the list is turned
-        // down, under one of its switches in view, to bring the rest in.
-        let (action, node) = match first(&tree["nodes"], &|node| on(node) && shown(node)) {
-            Some(node) => ("click", node),
+        // One that is on and in view is pressed; else the list is turned,
+        // under one of its switches in view, toward one that is on.
+        let request = match first(&tree["nodes"], &|node| on(node) && shown(node)) {
+            Some(node) => {
+                json!({"call": "act", "action": "click", "target": {"path": node["path"]}})
+            }
             None => {
+                let away = first(&tree["nodes"], &on).ok_or("no model is on")?;
                 let near = first(&tree["nodes"], &|node| switch(node) && shown(node));
-                ("scroll", near.ok_or("no model is in view")?)
+                let near = near.ok_or("no model is in view")?;
+                let toward = |axis: &str| {
+                    let at = |node: &Value| node["bounds"][axis].as_f64().unwrap_or_default();
+                    match at(away).total_cmp(&at(near)) {
+                        std::cmp::Ordering::Greater => -TURN,
+                        std::cmp::Ordering::Less => TURN,
+                        std::cmp::Ordering::Equal => 0.,
+                    }
+                };
+                json!({
+                    "call": "act", "action": "scroll", "target": {"path": near["path"]},
+                    "delta": [toward("x"), toward("y")],
+                })
             }
         };
-        let mut request =
-            json!({"call": "act", "action": action, "target": {"path": node["path"]}});
-        if action == "scroll" {
-            request["delta"] = json!([0, -TURN]);
-        }
         app.call(&request)?;
+        last = request;
         std::thread::sleep(LOOK_AGAIN);
     }
-    Err("a model stays on".into())
+    Err(format!("a model stays on; the last try was {last}"))
 }
 
 /// Wait for the main window's button called `name`.
