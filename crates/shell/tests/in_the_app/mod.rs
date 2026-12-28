@@ -52,6 +52,9 @@ pub fn press(app: &mut App, (step, id): (&str, &str)) -> Result<(), String> {
         .map(drop)
 }
 
+/// How far one turn of the wheel moves a list, in pixels.
+const TURN: f64 = 240.;
+
 /// Turn off every model that is on, so the test downloads nothing.
 pub fn no_models(app: &mut App) -> Result<(), String> {
     let switch = |node: &Value| node["role"] == "Switch";
@@ -61,13 +64,27 @@ pub fn no_models(app: &mut App) -> Result<(), String> {
         let tree = app.call(&json!({"call": "tree"}))?;
         Ok(first(&tree["nodes"], &switch).is_some())
     })?;
-    for _ in 0..20 {
+    let shown = |node: &Value| node["state"]["visible"] != false;
+    for _ in 0..40 {
         let tree = app.call(&json!({"call": "tree"}))?;
-        let Some(switch) = first(&tree["nodes"], &on) else {
+        if first(&tree["nodes"], &on).is_none() {
             return Ok(());
+        }
+        // One that is on and in view is pressed; else the list is turned
+        // down, under one of its switches in view, to bring the rest in.
+        let (action, node) = match first(&tree["nodes"], &|node| on(node) && shown(node)) {
+            Some(node) => ("click", node),
+            None => {
+                let near = first(&tree["nodes"], &|node| switch(node) && shown(node));
+                ("scroll", near.ok_or("no model is in view")?)
+            }
         };
-        let target = json!({"path": switch["path"]});
-        app.call(&json!({"call": "act", "action": "click", "target": target}))?;
+        let mut request =
+            json!({"call": "act", "action": action, "target": {"path": node["path"]}});
+        if action == "scroll" {
+            request["delta"] = json!([0, -TURN]);
+        }
+        app.call(&request)?;
         std::thread::sleep(LOOK_AGAIN);
     }
     Err("a model stays on".into())
