@@ -63,80 +63,73 @@ stories:
   - play_out: null
   - expect: {present: onboarding-sign-in}
 - id: sign-in.wallet
-  title: A wallet signs in on our page in the browser, and the window carries on by itself
-  covers: {onboarding-wallet: [pressed], onboarding-waiting: [wallet], onboarding-signed-in: [wallet], onboarding-carry-on: [rest]}
+  title: A phone wallet is connected by its QR code in the window, and the window carries on by itself
+  covers: {onboarding-wallet: [pressed], onboarding-waiting: [wallet], onboarding-wallet-new: [pressed], onboarding-signed-in: [wallet], onboarding-carry-on: [rest]}
   given: {system: true}
   steps:
   - open: first-use/sign-in
-  - fake: {hold: account.web_sign_in_finish}
+  - fake: {hold: account.wallet_status}
   - act: {click: onboarding-wallet}
   - expect:
-      present: [onboarding-waiting, onboarding-page-again, onboarding-cancel]
-      absent: [onboarding-wallet, onboarding-email-address, onboarding-local]
-      opened_url: https://sign-in.invalid/attempt-1
-  - fake: {release: account.web_sign_in_finish}
+      present: [onboarding-waiting, onboarding-wallet-new, onboarding-wallet-join, onboarding-cancel]
+      absent: [onboarding-email-address, onboarding-local]
+  - act: {click: onboarding-wallet-new}
+  - expect:
+      present: [onboarding-wallet.qr, onboarding-wallet.computer, onboarding-wallet-copy, onboarding-cancel]
+      absent: [onboarding-email-address, onboarding-local]
+  - fake: {release: account.wallet_status}
   - play_out: null
   - expect: {present: onboarding-created, enabled: onboarding-next}
   - act: {click: onboarding-back}
   - play_out: null
   - expect: {present: [onboarding-signed-in, onboarding-signed-in-badge], enabled: onboarding-carry-on}
   backend:
-  - call: {name: account.web_sign_in_begin, with: {with: wallet}, times: 1}
+  - call: {name: account.wallet_begin, with: {purpose: NewAccount}, times: 1}
   - call: {name: setup.create_id, times: 0}
 - id: sign-in.wallet.words
-  title: While the browser is open the window says what it waits for, and then whose account it is
+  title: While the code is shown the window says what to do and names this computer, and then whose account it is
   covers: {onboarding-waiting: [words], onboarding-created: [signed-in]}
   steps:
   - open: first-use/sign-in
-  - fake: {hold: account.web_sign_in_finish}
+  - fake: {hold: account.wallet_status}
   - act: {click: onboarding-wallet}
+  - expect: {present: [{text: Does this wallet already have an Isonomic Account?}]}
+  - act: {click: onboarding-wallet-new}
   - expect:
-      present: [{text: Connect your wallet in your browser}]
+      present: [{text: Scan this code with your phone’s wallet}, {text: 'This computer: Test Mac, key TEST-FINGERPRINT'}]
       all_named: onboarding-waiting
       no_overlap: onboarding-waiting
       contrast: onboarding-waiting
-  - fake: {release: account.web_sign_in_finish}
+  - fake: {release: account.wallet_status}
   - play_out: null
   - expect:
       present: [{text: You are signed in}, {text: test-wallet-0001}, onboarding-signed-in-badge]
       no_cut_text: onboarding-created
-- id: sign-in.wallet.page-again
-  title: The page can be opened again while it is waited for
-  covers: {onboarding-page-again: [pressed]}
-  given: {system: true}
-  steps:
-  - open: first-use/sign-in
-  - fake: {hold: account.web_sign_in_finish}
-  - act: {click: onboarding-wallet}
-  - expect: {opened_url: https://sign-in.invalid/attempt-1}
-  - forget_url: null
-  - act: {click: onboarding-page-again}
-  - expect: {present: onboarding-waiting, opened_url: https://sign-in.invalid/attempt-1}
-  backend:
-  - call: {name: account.web_sign_in_begin, times: 1}
 - id: sign-in.wallet.cancel
-  title: Cancelling forgets the attempt, and finishing it in the browser later signs nothing in
+  title: Cancelling ends the pairing, and a phone that answers later signs nothing in
   covers: {onboarding-cancel: [pressed]}
   tags: [break-it]
   steps:
   - open: first-use/sign-in
-  - fake: {hold: account.web_sign_in_finish}
+  - fake: {hold: account.wallet_status}
   - act: {click: onboarding-wallet}
+  - act: {click: onboarding-wallet-new}
   - act: {click: onboarding-cancel}
   - expect: {absent: onboarding-waiting, enabled: [onboarding-wallet, onboarding-local], present: onboarding-email-address}
-  - fake: {release: account.web_sign_in_finish}
+  - fake: {release: account.wallet_status}
   - play_out: null
   - expect: {absent: [onboarding-created, onboarding-signed-in], present: onboarding-wallet}
   backend:
-  - call: {name: account.web_cancel, with: {id: attempt-1}, least: 1}
+  - call: {name: account.wallet_cancel, with: {id: wallet-1}, least: 1}
 - id: sign-in.wallet.refused
   title: A wallet that declines is said in plain words, and staying local still works
   covers: {onboarding-ways: [refused]}
   tags: [break-it]
   steps:
   - open: first-use/sign-in
-  - fake: {fail: account.web_sign_in_finish, with: The wallet declined to sign.}
+  - fake: {fail: account.wallet_status, with: The wallet declined to sign.}
   - act: {click: onboarding-wallet}
+  - act: {click: onboarding-wallet-new}
   - wait: {until: idle}
   - expect: {present: {text: The wallet declined to sign.}, enabled: [onboarding-wallet, onboarding-local], absent: onboarding-waiting}
   - act: {click: onboarding-local}
@@ -150,8 +143,9 @@ stories:
   tags: [break-it]
   steps:
   - open: first-use/sign-in
-  - fake: {fail: account.web_sign_in_begin, with: The sign-in service can't be reached.}
+  - fake: {fail: account.wallet_begin, with: The sign-in service can't be reached.}
   - act: {click: onboarding-wallet}
+  - act: {click: onboarding-wallet-new}
   - wait: {until: idle}
   - expect: {present: {text: The sign-in service can't be reached.}, absent: onboarding-waiting}
   - act: {click: onboarding-local}
@@ -382,7 +376,7 @@ stories:
   - expect: {present: [onboarding-created, {text: Your Isonomic ID}]}
   backend:
   - call: {name: setup.create_id, times: 1}
-  - call: {name: account.web_sign_in_begin, times: 0}
+  - call: {name: account.wallet_begin, times: 0}
   - call: {name: account.email_begin, times: 0}
 - id: sign-in.local.refused
   title: A key store that refuses is said, and staying local can be tried again
@@ -427,11 +421,13 @@ stories:
   - act: {click: onboarding-wallet}
   - expect: {present: onboarding-only-here}
   - act: {click: onboarding-only-here-off}
+  - expect: {absent: onboarding-only-here, present: onboarding-wallet-new}
+  - act: {click: onboarding-wallet-new}
   - play_out: null
-  - expect: {absent: onboarding-only-here, present: [onboarding-created, {text: test-wallet-0001}]}
+  - expect: {present: [onboarding-created, {text: test-wallet-0001}]}
   backend:
   - call: {name: account.leave_only_this_device, times: 1}
-  - call: {name: account.web_sign_in_begin, with: {with: wallet}, times: 1}
+  - call: {name: account.wallet_begin, with: {purpose: NewAccount}, times: 1}
 - id: sign-in.only-here.refused
   title: When "Only this device" cannot be turned off the reason is said, nothing is sent, and staying local still works
   covers: {onboarding-only-here: [refused]}

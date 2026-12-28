@@ -16,16 +16,13 @@ use std::sync::Arc;
 use futures::stream::BoxStream;
 
 use super::engine::Answer;
+use super::wallet_pairing::{PairFor, Pairing, PairingStep};
 
 /// What a call this build cannot make says, in plain words.
 pub const NOT_YET: &str = "Not available yet: this needs an engine update.";
 
 /// Under the sign-in buttons while they cannot be used.
 pub const NO_SIGN_IN: &str = "Sign-in is not available in this build yet.";
-
-/// What is said when the page to open is not one of ours to open.
-pub const BAD_PAGE: &str =
-    "The sign-in page has an address Isonomic won\u{2019}t open. Try again later.";
 
 /// Beside "Connect a wallet" where only that can't be done yet.
 pub const NO_WALLET: &str = "Connecting a wallet is not available yet. Use your email for now.";
@@ -180,73 +177,42 @@ impl EmailSignedIn {
     }
 }
 
-/// Where connecting a wallet stands.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Where connecting a phone wallet stands.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum WalletStatus {
-    /// Waiting for the wallet to answer.
+    /// The QR code is up; nothing scanned it yet.
+    #[default]
     Waiting,
-    /// The person declined in the wallet.
+    /// A wallet connected: its address, and the name it gives for itself,
+    /// which is shown as given and never trusted.
+    Connected { wallet: String, name: String },
+    /// The wallet was asked for its signature.
+    Signing,
+    /// The person declined in the wallet, or the pairing was cancelled.
     Declined,
-    /// The wallet did not answer in time.
+    /// The pairing or the signature request ran out.
     NoAnswer,
-    /// The address is proved, and could not become the account: why.
+    /// The engine could not take this wallet: why, in its words.
     Refused(String),
-    /// The account is the wallet's address.
+    /// This computer is in the account at this address.
     Done(String),
 }
 
-/// How a person signs in on our web page.
+impl WalletStatus {
+    /// Whether no later state comes.
+    pub fn ended(&self) -> bool {
+        !matches!(
+            self,
+            WalletStatus::Waiting | WalletStatus::Connected { .. } | WalletStatus::Signing
+        )
+    }
+}
+
+/// How a person chose to sign in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SignInWith {
     Wallet,
     Email,
-}
-
-/// A page of ours to open in the browser, and what the engine calls the
-/// attempt it is for. The page returns nothing to the window: the engine
-/// knows when the person is done there.
-#[derive(Clone, PartialEq, Eq)]
-pub struct WebPage {
-    pub id: String,
-    pub url: String,
-    /// A short code the page shows too, so the person can see that it is
-    /// the page this window opened. Not a secret, and never typed.
-    pub code: Option<String>,
-}
-
-/// The address names the attempt, so it is never printed.
-impl std::fmt::Debug for WebPage {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("WebPage(..)")
-    }
-}
-
-impl WebPage {
-    /// Only a secure web address is opened: never a file, a script or
-    /// another app's link. A build made with `test-sign-in` also opens a
-    /// page this computer serves to itself, as the test engine does.
-    pub fn is_secure(&self) -> bool {
-        let secure = |url: &str| {
-            url.strip_prefix("https://")
-                .is_some_and(|rest| !rest.is_empty() && !rest.starts_with('/'))
-        };
-        let own = |url: &str| url.strip_prefix("http://127.0.0.1").is_some_and(own_page);
-        (secure(&self.url) || (cfg!(feature = "test-sign-in") && own(&self.url)))
-            && !self
-                .url
-                .chars()
-                .any(|c| c.is_whitespace() || c.is_control())
-    }
-}
-
-/// What may follow this computer's own address: a port, then a path.
-fn own_page(rest: &str) -> bool {
-    let (port, path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
-    let port_is_one = match port.strip_prefix(':') {
-        Some(digits) => digits.bytes().all(|b| b.is_ascii_digit()) && digits.parse::<u16>().is_ok(),
-        None => port.is_empty(),
-    };
-    port_is_one && !path.is_empty()
 }
 
 /// What can be done with an account from here, besides signing in and out.
@@ -342,26 +308,6 @@ pub trait AccountPort: Send + Sync {
         not_yet()
     }
 
-    /// Start signing in on our web page: the page to open.
-    fn web_sign_in_begin(&self, with: SignInWith) -> Answer<WebPage> {
-        let _ = with;
-        not_yet()
-    }
-
-    /// Wait until the person is done on the page of attempt `id`, however
-    /// long that takes: the account this computer is then signed in to, or
-    /// why it is not.
-    fn web_sign_in_finish(&self, id: String) -> Answer<AccountInfo> {
-        let _ = id;
-        not_yet()
-    }
-
-    /// Forget attempt `id`: finishing it in the browser later does nothing.
-    fn web_cancel(&self, id: String) -> Answer<()> {
-        let _ = id;
-        not_yet()
-    }
-
     /// Send a one-time code to `email`.
     fn email_begin(&self, email: String) -> Answer<()> {
         let _ = email;
@@ -402,19 +348,20 @@ pub trait AccountPort: Send + Sync {
         not_yet()
     }
 
-    /// Start connecting a wallet: the page to open in the browser.
-    fn wallet_begin(&self) -> Answer<WebPage> {
+    /// Begin pairing a phone wallet for `purpose`: the QR code to show.
+    fn wallet_begin(&self, purpose: PairFor) -> Answer<Pairing> {
+        let _ = purpose;
         not_yet()
     }
 
-    /// Where attempt `id` stands. It may wait for the person, and answers
-    /// `Waiting` when it is to be asked again.
-    fn wallet_status(&self, id: String) -> Answer<WalletStatus> {
-        let _ = id;
+    /// The state after step `after` of pairing `id`, or the latest with
+    /// `None`. It waits for the next step, as long as the phone takes.
+    fn wallet_status(&self, id: String, after: Option<u32>) -> Answer<PairingStep> {
+        let _ = (id, after);
         not_yet()
     }
 
-    /// Forget attempt `id`: finishing it in the browser later does nothing.
+    /// End pairing `id`: a phone that answers later signs nothing in.
     fn wallet_cancel(&self, id: String) -> Answer<()> {
         let _ = id;
         not_yet()
@@ -470,38 +417,6 @@ pub fn for_this_build(real: impl FnOnce() -> Arc<dyn AccountPort>) -> Arc<dyn Ac
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn only_a_secure_page_is_opened_and_none_is_printed() {
-        let page = |url: &str| WebPage {
-            id: "a-1".into(),
-            url: url.into(),
-            code: None,
-        };
-        assert!(page("https://sign-in.example/a-1").is_secure());
-        for own in ["http://127.0.0.1:4100/a-1", "http://127.0.0.1/a-1"] {
-            let test_build = cfg!(feature = "test-sign-in");
-            assert_eq!(page(own).is_secure(), test_build, "{own}");
-        }
-        for other in [
-            "",
-            "https://",
-            "https:///etc",
-            "http://sign-in.example",
-            "http://127.0.0.1.example/a-1",
-            "http://127.0.0.1@sign-in.example/a-1",
-            "http://127.0.0.1:80@sign-in.example/a-1",
-            "http://127.0.0.1:4100",
-            "http://127.0.0.1:+80/a-1",
-            "http://127.0.0.1:/a-1",
-            "file:///etc/hosts",
-            "isonomic://chat",
-            "https://sign-in.example/a b",
-        ] {
-            assert!(!page(other).is_secure(), "{other}");
-        }
-        assert!(!format!("{:?}", page("https://sign-in.example/a-1")).contains("a-1"));
-    }
 
     #[test]
     fn nothing_is_offered_without_the_calls() {

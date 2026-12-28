@@ -155,8 +155,10 @@ stories:
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog.only-here}
   - act: {click: settings.account.wallet-dialog.turn-off}
-  - wait: {until: present, target: settings.account.wallet-dialog.done}
+  - wait: {until: present, target: settings.account.wallet-dialog.choose}
   - expect: {absent: settings.account.wallet-dialog.only-here}
+  - act: {click: settings.account.wallet-dialog.new}
+  - wait: {until: present, target: settings.account.wallet-dialog.done}
   backend:
   - call: {name: account.leave_only_this_device, times: 1}
   - call: {name: account.wallet_begin, times: 1}

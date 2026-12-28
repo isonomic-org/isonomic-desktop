@@ -7,12 +7,13 @@ page: v1
 fixture: first-day
 stories:
 - id: v1.wallet
-  title: Sign in with a wallet, install a model, ask, stop a reply, close the window, open it and find the chat
+  title: Sign in with a phone wallet, install a model, ask, stop a reply, close the window, open it and find the chat
   covers: {onboarding: [whole-flow], app-com.isonomic.chat: [reopened]}
   steps:
   - open: first-use/sign-in
   - model: {missing: chat-small}
   - act: {click: onboarding-wallet}
+  - act: {click: onboarding-wallet-new}
   - play_out: null
   - expect: {present: {text: test-wallet-0001}}
   - expect: {present: onboarding-created}
@@ -60,7 +61,7 @@ stories:
   backend:
   - call: {name: setup.accept_terms, times: 1}
   - call: {name: setup.finish, times: 1}
-  - call: {name: account.web_sign_in_begin, with: {with: wallet}, times: 1}
+  - call: {name: account.wallet_begin, with: {purpose: NewAccount}, times: 1}
   - call: {name: setup.create_id, times: 0}
 - id: v1.email
   title: Sign in with an email, install a model, ask, stop a reply, close the window, open it and find the chat
@@ -174,5 +175,5 @@ stories:
   - call: {name: setup.accept_terms, times: 1}
   - call: {name: setup.finish, times: 1}
   - call: {name: setup.create_id, times: 1}
-  - call: {name: account.web_sign_in_begin, times: 0}
+  - call: {name: account.wallet_begin, times: 0}
   - call: {name: account.email_begin, times: 0}

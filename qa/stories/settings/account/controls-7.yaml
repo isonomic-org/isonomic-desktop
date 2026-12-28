@@ -253,11 +253,13 @@ stories:
 - id: account.flow.wallet-sign-in-scripted
   title: 'Sign in with a wallet: waiting, declined, no answer, and connected on the third try'
   covers: {settings.account.wallet-dialog: ['flow:wallet-sign-in-scripted']}
-  given: {account: {signed_in: null, wallet: [waiting, declined, no-answer]}}
+  given: {account: {signed_in: null, wallet: [waiting, waiting, declined, no-answer]}}
   steps:
   - open: settings/account
   - act: {click: settings.account.sign-in.wallet}
   - wait: {until: present, target: settings.account.wallet-dialog}
+  - act: {click: settings.account.wallet-dialog.new}
+  - wait: {until: idle}
   - expect: {present: settings.account.wallet-dialog.waiting}
   - pass: 2
   - expect: {present: settings.account.wallet-dialog.declined}

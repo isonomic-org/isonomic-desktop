@@ -16,9 +16,10 @@ use shell::menubar::LoginToggle;
 use shell::settings::account_fake::{Scripted, TEST_WALLET};
 use shell::settings::account_port::{
     AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn, Serves,
-    SignInWith, WalletStatus, WebPage,
+    WalletStatus,
 };
 use shell::settings::engine::Answer;
+use shell::settings::wallet_pairing::{PairFor, Pairing, PairingStep};
 
 use crate::script::Script;
 use crate::story::only;
@@ -46,6 +47,11 @@ fn chain(name: &str) -> Result<ChainStatus, String> {
 fn wallet(name: &str) -> Result<WalletStatus, String> {
     Ok(match name {
         "waiting" => WalletStatus::Waiting,
+        "connected" => WalletStatus::Connected {
+            wallet: TEST_WALLET.into(),
+            name: "Test Wallet".into(),
+        },
+        "signing" => WalletStatus::Signing,
         "declined" => WalletStatus::Declined,
         "no-answer" => WalletStatus::NoAnswer,
         "refused" => {
@@ -193,25 +199,6 @@ impl AccountPort for Account {
         })
     }
 
-    fn web_sign_in_begin(&self, with: SignInWith) -> Answer<WebPage> {
-        let how = json!({"with": format!("{with:?}").to_lowercase()});
-        self.call("account.web_sign_in_begin", how, move |a| {
-            a.web_sign_in_begin(with)
-        })
-    }
-
-    fn web_sign_in_finish(&self, id: String) -> Answer<AccountInfo> {
-        self.call("account.web_sign_in_finish", json!({"id": id}), |a| {
-            a.web_sign_in_finish(id)
-        })
-    }
-
-    fn web_cancel(&self, id: String) -> Answer<()> {
-        self.call("account.web_cancel", json!({"id": id}), |a| {
-            a.web_cancel(id)
-        })
-    }
-
     fn email_begin(&self, email: String) -> Answer<()> {
         self.call("account.email_begin", json!({"email": email}), |a| {
             a.email_begin(email)
@@ -229,19 +216,22 @@ impl AccountPort for Account {
         self.call("account.email_remove", Value::Null, |a| a.email_remove())
     }
 
-    fn wallet_begin(&self) -> Answer<WebPage> {
-        self.call("account.wallet_begin", Value::Null, |a| a.wallet_begin())
+    fn wallet_begin(&self, purpose: PairFor) -> Answer<Pairing> {
+        let what = json!({"purpose": format!("{purpose:?}")});
+        self.call("account.wallet_begin", what, move |a| {
+            a.wallet_begin(purpose)
+        })
     }
 
     fn wallet_cancel(&self, id: String) -> Answer<()> {
-        self.call("account.wallet_cancel", Value::Null, |a| {
+        self.call("account.wallet_cancel", json!({"id": id}), |a| {
             a.wallet_cancel(id)
         })
     }
 
-    fn wallet_status(&self, id: String) -> Answer<WalletStatus> {
-        self.call("account.wallet_status", Value::Null, |a| {
-            a.wallet_status(id)
+    fn wallet_status(&self, id: String, after: Option<u32>) -> Answer<PairingStep> {
+        self.call("account.wallet_status", Value::Null, move |a| {
+            a.wallet_status(id, after)
         })
     }
 
