@@ -24,6 +24,14 @@ pub const NOT_YET: &str = "Not available yet: this needs an engine update.";
 /// Under the sign-in buttons while they cannot be used.
 pub const NO_SIGN_IN: &str = "Sign-in is not available in this build yet.";
 
+/// Under the sign-in buttons while the engine hasn't answered, so it
+/// isn't known yet whether this build signs in.
+pub const ENGINE_WAITS: &str = concat!(
+    "Signing in is offered once Isonomic\u{2019}s engine answers. Until then, Isonomic works on this ",
+    computer!(),
+    " without an account."
+);
+
 /// Beside "Connect a wallet" where only that can't be done yet.
 pub const NO_WALLET: &str = "Connecting a wallet is not available yet. Use your email for now.";
 

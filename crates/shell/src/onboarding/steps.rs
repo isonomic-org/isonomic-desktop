@@ -150,11 +150,7 @@ pub mod sign_in {
     );
     /// While the engine hasn't answered, so it isn't known yet whether
     /// this build signs in.
-    pub const ENGINE_WAITS_LEAD: &str = concat!(
-        "Signing in is offered once Isonomic\u{2019}s engine answers. Until then, Isonomic works on this ",
-        computer!(),
-        " without an account."
-    );
+    pub const ENGINE_WAITS_LEAD: &str = crate::settings::account_port::ENGINE_WAITS;
     pub const RESTORED_LOCAL_LEAD: &str = concat!(
         "Your recovery kit brought your Isonomic ID back to this ",
         computer!(),
