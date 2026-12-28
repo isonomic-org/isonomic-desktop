@@ -29,10 +29,13 @@ pub(crate) enum WindowAsk {
     },
 }
 
-/// Whether Settings has a page an app may name: its own, or one of the
-/// window's.
-pub(super) fn has_page(page: &str) -> bool {
-    page == OWN_PAGE || nav::index(page).is_some()
+/// Whether Settings has a page the app `app` may name: its own, when it is
+/// one of `paged`, or one of the window's.
+pub(super) fn has_page(app: &str, page: &str, paged: &[String]) -> bool {
+    match page {
+        OWN_PAGE => paged.iter().any(|id| id == app),
+        page => nav::index(page).is_some(),
+    }
 }
 
 /// The key of the page `page` that the app `app` asked for: its own page

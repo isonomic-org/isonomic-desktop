@@ -11,7 +11,7 @@ mod files;
 mod open;
 mod save;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use isonomic_app::WindowRequest;
 use ui::Context;
@@ -24,21 +24,52 @@ pub(crate) use save::{no_dialog_words, saved_words};
 /// queues each request for [`Shell::serve_requests`](crate::Shell::serve_requests).
 pub struct ShellRequests {
     queue: futures::channel::mpsc::UnboundedSender<(String, WindowRequest)>,
+    lineup: Shared,
+}
+
+/// The requests' far end, for [`Shell::serve_requests`](crate::Shell::serve_requests).
+pub struct Queued {
+    queued: futures::channel::mpsc::UnboundedReceiver<(String, WindowRequest)>,
+    lineup: Shared,
+}
+
+/// What of the lineup the window's answers turn on, kept where apps' own
+/// code can read it: the shell writes it as apps join the lineup.
+#[derive(Default)]
+pub(crate) struct Lineup {
+    /// The name each app in the lineup takes links by.
+    links: Vec<String>,
+    /// The apps with a page of their own in Settings.
+    paged: Vec<String>,
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct Shared(Arc<Mutex<Lineup>>);
+
+impl Shared {
+    fn lock(&self) -> MutexGuard<'_, Lineup> {
+        self.0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
 }
 
 /// The requests' two ends: hand the first to the app host, the second to
 /// the shell once it exists.
-pub fn requests() -> (
-    Arc<ShellRequests>,
-    futures::channel::mpsc::UnboundedReceiver<(String, WindowRequest)>,
-) {
+pub fn requests() -> (Arc<ShellRequests>, Queued) {
     let (queue, queued) = futures::channel::mpsc::unbounded();
-    (Arc::new(ShellRequests { queue }), queued)
+    let lineup = Shared::default();
+    let requests = ShellRequests {
+        queue,
+        lineup: lineup.clone(),
+    };
+    (Arc::new(requests), Queued { queued, lineup })
 }
 
-/// Whether the window takes `request` on: what the SDK allows, of a kind
-/// it handles, and for a page of Settings, one it has.
-fn takes(request: &WindowRequest) -> bool {
+/// Whether the window takes `request` from the app `app` on: what the SDK
+/// allows, of a kind it handles, a link an app in `lineup` takes, and for
+/// a page of Settings, one it has.
+fn takes(app: &str, request: &WindowRequest, lineup: &Lineup) -> bool {
     if !request.allowed() {
         return false;
     }
@@ -47,8 +78,9 @@ fn takes(request: &WindowRequest) -> bool {
         | WindowRequest::Report(_)
         | WindowRequest::SaveFile(_)
         | WindowRequest::OpenFiles(_) => true,
-        WindowRequest::OpenLink { url } => crate::apps::link_target(url).is_some(),
-        WindowRequest::OpenSettings { page } => open::has_page(page),
+        WindowRequest::OpenLink { url } => crate::apps::link_target(url)
+            .is_some_and(|target| lineup.links.iter().any(|name| name == target)),
+        WindowRequest::OpenSettings { page } => open::has_page(app, page, &lineup.paged),
         // A kind this window does not handle yet.
         _ => false,
     }
@@ -56,7 +88,7 @@ fn takes(request: &WindowRequest) -> bool {
 
 impl isonomic_app::WindowRequests for ShellRequests {
     fn request(&self, app: &str, request: WindowRequest) -> bool {
-        takes(&request)
+        takes(app, &request, &self.lineup.lock())
             && self
                 .queue
                 .unbounded_send((app.to_string(), request))
@@ -73,11 +105,14 @@ impl crate::Shell {
     /// window's next draw, which they need.
     pub fn serve_requests(
         &mut self,
-        mut queued: futures::channel::mpsc::UnboundedReceiver<(String, WindowRequest)>,
+        queued: Queued,
         source: Arc<dyn crate::install::ModelSource>,
         cx: &mut Context<Self>,
     ) {
         use futures::StreamExt as _;
+        let Queued { mut queued, lineup } = queued;
+        self.request_lineup = Some(lineup);
+        self.lineup_changed(cx);
         cx.spawn(async move |shell, cx| {
             while let Some((app, request)) = queued.next().await {
                 let source = Arc::clone(&source);
@@ -88,6 +123,28 @@ impl crate::Shell {
             }
         })
         .detach();
+    }
+
+    /// Note the lineup again for apps' requests: called as an app joins it.
+    pub(crate) fn lineup_changed(&mut self, cx: &mut Context<Self>) {
+        let Some(shared) = self.request_lineup.clone() else {
+            return;
+        };
+        let apps: Vec<String> = self
+            .listed
+            .iter()
+            .filter(|entry| entry.is_app())
+            .map(|entry| entry.id.to_string())
+            .collect();
+        let links = apps
+            .iter()
+            .map(|id| crate::apps::link_segment(id).to_string())
+            .collect();
+        let paged = apps
+            .into_iter()
+            .filter(|id| self.has_settings_page(&crate::settings::app_pages::key(id), cx))
+            .collect();
+        *shared.lock() = Lineup { links, paged };
     }
 
     /// Answer one request from the app `app`.

@@ -42,7 +42,11 @@ struct Handed {
 }
 
 macro_rules! probe {
+    // A kit gives it a page of its own in Settings.
     ($name:ident, $id:literal, $handed:ident) => {
+        probe!($name, $id, $handed, ["files"]);
+    };
+    ($name:ident, $id:literal, $handed:ident, $kits:expr) => {
         static $handed: Mutex<Handed> = Mutex::new(Handed {
             links: Vec::new(),
             files: Vec::new(),
@@ -55,10 +59,9 @@ macro_rules! probe {
                     name: stringify!($name).into(),
                     version: "0.1.0".into(),
                     icon: "dot".into(),
-                    // A kit gives it a page of its own in Settings.
                     capabilities: Capabilities {
                         agents: Some(AgentsAccess {
-                            kits: vec!["files".into()],
+                            kits: <[&str]>::iter(&$kits).map(|k| k.to_string()).collect(),
                             ..Default::default()
                         }),
                         ..Default::default()
@@ -89,6 +92,12 @@ macro_rules! probe {
 probe!(Refused, "com.isonomic.test-refused", REFUSED);
 probe!(Linked, "com.isonomic.test-linked", LINKED);
 probe!(Paged, "com.isonomic.test-paged", PAGED);
+probe!(
+    Unpaged,
+    "com.isonomic.test-unpaged",
+    UNPAGED,
+    [] as [&str; 0]
+);
 probe!(Saver, "com.isonomic.test-saver", SAVER);
 probe!(Picker, "com.isonomic.test-picker", PICKER);
 probe!(Again, "com.isonomic.test-again", AGAIN);
@@ -242,7 +251,7 @@ fn what_the_sdk_does_not_allow_is_refused(cx: &mut TestAppContext) {
 }
 
 /// A link goes to the app it names, whose tab opens, as one from global
-/// search does. A link no app takes changes nothing.
+/// search does. A link no app in the lineup takes is refused.
 #[ui::test]
 fn a_link_opens_the_tab_of_the_app_it_names(cx: &mut TestAppContext) {
     let h = open::<Linked>(cx);
@@ -266,7 +275,7 @@ fn a_link_opens_the_tab_of_the_app_it_names(cx: &mut TestAppContext) {
         ["isonomic://test-linked/doc/7"]
     );
 
-    assert!(h.requests.request(from, link("isonomic://nobody/x")));
+    assert!(!h.requests.request(from, link("isonomic://nobody/x")));
     h.settle(cx);
     assert_eq!(LINKED.lock().unwrap().links.len(), 1);
 }
@@ -287,6 +296,22 @@ fn a_settings_page_opens_by_its_key_and_app_is_the_apps_own(cx: &mut TestAppCont
         h.settings_page(cx).as_deref(),
         Some("app/com.isonomic.test-paged")
     );
+}
+
+/// An app with no page of its own is refused `app`; the window's pages
+/// still open for it.
+#[ui::test]
+fn an_app_with_no_page_is_refused_its_own(cx: &mut TestAppContext) {
+    let h = open::<Unpaged>(cx);
+    let app = "com.isonomic.test-unpaged";
+    assert!(!h.requests.request(app, WindowRequest::open_own_settings()));
+    h.settle(cx);
+    assert!(h.settings_page(cx).is_none());
+    assert!(UNPAGED.lock().unwrap().links.is_empty());
+
+    assert!(h.requests.request(app, settings("models")));
+    h.settle(cx);
+    assert_eq!(h.settings_page(cx).as_deref(), Some("models"));
 }
 
 /// The save dialog asks where; the file is written there and the window
