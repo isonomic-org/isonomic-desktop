@@ -9,8 +9,8 @@
 //! Its script: any email signs in with any code but `000000` (wrong) and
 //! `111111` (expired); an address with `offline` in it cannot reach the
 //! service, and one that starts with `joined` already has an account. A
-//! wallet answers with the statuses it was given, then is done. The web page
-//! signs in at once, unless it was told to wait for `web_answers`.
+//! phone wallet's pairing answers with the statuses it was given, one a
+//! call, then is done; `Waiting` there is nothing new: the last state again.
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -19,19 +19,20 @@ use futures::channel::oneshot;
 
 use super::account_port::{
     AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn, Serves,
-    SignInWith, WalletStatus, WebPage,
+    WalletStatus,
 };
 use super::engine::Answer;
+use super::wallet_pairing::{PairFor, Pairing, PairingStep, NO_PHONE_WALLET};
 
 /// The test account's address and wallet: made up, never a real one. The
 /// address is as long as a real one.
 pub const TEST_ADDRESS: &str =
     "test-account-0001-made-up-and-as-long-as-a-real-one-is-long-address";
 pub const TEST_WALLET: &str = "test-wallet-0001";
-/// The code every page shows.
-pub const TEST_CODE: &str = "TEST-CODE";
-/// The page signing in opens, followed by the attempt's id.
-pub const TEST_PAGE: &str = "https://sign-in.invalid/";
+/// Every pairing's link, made up, and this computer as a pairing names it.
+pub const TEST_PAIRING_LINK: &str = "pair:test-0001?key=made-up";
+pub const TEST_COMPUTER: &str = "Test Mac";
+pub const TEST_FINGERPRINT: &str = "TEST-FINGERPRINT";
 
 #[derive(Default)]
 pub struct Scripted {
@@ -43,6 +44,13 @@ struct State {
     account: Option<AccountInfo>,
     wallet: VecDeque<WalletStatus>,
     wallet_attempts: usize,
+    /// The pairing's last state, and its step; and whether it was cancelled.
+    wallet_last: PairingStep,
+    wallet_cancelled: bool,
+    /// No phone wallet can be paired: the relay can't be reached.
+    no_relay: bool,
+    /// The pairing's status can't be read.
+    wallet_lost: bool,
     calls: Vec<String>,
     /// "Only this device" is on; and whether turning it off is refused.
     only_here: bool,
@@ -65,19 +73,6 @@ struct State {
     silent: bool,
     /// Who waits for the email calls' answers, while those are held.
     email_held: Option<Vec<oneshot::Sender<()>>>,
-    /// The web attempts so far; whether they wait to be answered; the page
-    /// they open instead of `TEST_PAGE`; and each still open, with how the
-    /// person chose to sign in.
-    web_attempts: usize,
-    web_waits: bool,
-    web_page: Option<String>,
-    web_open: Vec<WebAttempt>,
-}
-
-struct WebAttempt {
-    id: String,
-    with: SignInWith,
-    done: Option<oneshot::Sender<Result<AccountInfo, String>>>,
 }
 
 impl Scripted {
@@ -105,7 +100,28 @@ impl Scripted {
 
     /// The wallet answers with `statuses`, one a call, then is done.
     pub fn wallet_answers(self, statuses: Vec<WalletStatus>) -> Self {
+        self.wallet_answers_now(statuses);
+        self
+    }
+
+    /// From the next call on, the wallet answers with `statuses` instead.
+    pub fn wallet_answers_now(&self, statuses: Vec<WalletStatus>) {
         self.state.lock().unwrap().wallet = statuses.into();
+    }
+
+    /// Pairing a phone wallet begins with the relay out of reach.
+    /// From now on the pairing's status can't be read.
+    pub fn wallet_lost(&self) {
+        self.state.lock().unwrap().wallet_lost = true;
+    }
+
+    /// The phone signed, though no status said so yet.
+    pub fn phone_signed(&self) {
+        self.state.lock().unwrap().account = Some(account(AccountKind::Wallet));
+    }
+
+    pub fn without_relay(self) -> Self {
+        self.state.lock().unwrap().no_relay = true;
         self
     }
 
@@ -215,34 +231,6 @@ impl Scripted {
         })
     }
 
-    /// The web page stays open until `web_answers`.
-    pub fn web_waits(self) -> Self {
-        self.state.lock().unwrap().web_waits = true;
-        self
-    }
-
-    /// Signing in opens `url` instead of the test page.
-    pub fn web_opens(self, url: &str) -> Self {
-        self.state.lock().unwrap().web_page = Some(url.into());
-        self
-    }
-
-    /// The person is done on the latest page still open: signed in, or not
-    /// and why. Whether one was being waited for.
-    pub fn web_answers(&self, refused: Option<&str>) -> bool {
-        let mut state = self.state.lock().unwrap();
-        let Some(mut open) = state.web_open.pop() else {
-            return false;
-        };
-        let answer = match refused {
-            Some(said) => Err(said.to_string()),
-            None => Ok(state.sign_in(open.with)),
-        };
-        open.done
-            .take()
-            .is_some_and(|done| done.send(answer).is_ok())
-    }
-
     /// The calls made so far, by name.
     pub fn calls(&self) -> Vec<String> {
         self.state.lock().unwrap().calls.clone()
@@ -257,17 +245,6 @@ impl Scripted {
         state.calls.push(call.to_string());
         let answer = act(&mut state);
         Box::pin(async move { answer })
-    }
-}
-
-impl State {
-    fn sign_in(&mut self, with: SignInWith) -> AccountInfo {
-        let account = account(match with {
-            SignInWith::Wallet => AccountKind::Wallet,
-            SignInWith::Email => AccountKind::Device,
-        });
-        self.account = Some(account.clone());
-        account
     }
 }
 
@@ -360,53 +337,6 @@ impl AccountPort for Scripted {
         })
     }
 
-    fn web_sign_in_begin(&self, with: SignInWith) -> Answer<WebPage> {
-        self.answer(&format!("web_begin {with:?}"), |state| {
-            state.web_attempts += 1;
-            let id = format!("attempt-{}", state.web_attempts);
-            state.web_open.push(WebAttempt {
-                id: id.clone(),
-                with,
-                done: None,
-            });
-            let url = match &state.web_page {
-                Some(url) => url.clone(),
-                None => format!("{TEST_PAGE}{id}"),
-            };
-            Ok(WebPage {
-                id,
-                url,
-                code: Some(TEST_CODE.into()),
-            })
-        })
-    }
-
-    fn web_sign_in_finish(&self, id: String) -> Answer<AccountInfo> {
-        let mut state = self.state.lock().unwrap();
-        state.calls.push(format!("web_finish {id}"));
-        let Some(at) = state.web_open.iter().position(|open| open.id == id) else {
-            return Box::pin(async { Err("That sign-in is no longer open.".into()) });
-        };
-        if !state.web_waits {
-            let with = state.web_open.remove(at).with;
-            let account = state.sign_in(with);
-            return Box::pin(async move { Ok(account) });
-        }
-        let (done, wait) = oneshot::channel();
-        state.web_open[at].done = Some(done);
-        Box::pin(async move {
-            wait.await
-                .unwrap_or_else(|_| Err("That sign-in was cancelled.".into()))
-        })
-    }
-
-    fn web_cancel(&self, id: String) -> Answer<()> {
-        self.answer(&format!("web_cancel {id}"), |state| {
-            state.web_open.retain(|open| open.id != id);
-            Ok(())
-        })
-    }
-
     fn email_begin(&self, email: String) -> Answer<()> {
         let answer = self.answer("email_begin", move |_| {
             if email.contains("offline") {
@@ -476,34 +406,55 @@ impl AccountPort for Scripted {
         })
     }
 
-    fn wallet_begin(&self) -> Answer<WebPage> {
-        let answer = self.answer("wallet_begin", |state| {
+    fn wallet_begin(&self, purpose: PairFor) -> Answer<Pairing> {
+        let answer = self.answer(&format!("wallet_begin {purpose:?}"), |state| {
+            if state.no_relay {
+                return Err(NO_PHONE_WALLET.into());
+            }
             state.wallet_attempts += 1;
-            let id = format!("wallet-{}", state.wallet_attempts);
-            let url = state.web_page.clone();
-            Ok(WebPage {
-                url: url.unwrap_or_else(|| format!("{TEST_PAGE}{id}")),
-                id,
-                code: Some(TEST_CODE.into()),
+            state.wallet_last = PairingStep {
+                step: 1,
+                status: WalletStatus::Waiting,
+            };
+            state.wallet_cancelled = false;
+            Ok(Pairing {
+                id: format!("wallet-{}", state.wallet_attempts),
+                uri: TEST_PAIRING_LINK.into(),
+                computer_name: TEST_COMPUTER.into(),
+                fingerprint: TEST_FINGERPRINT.into(),
             })
         });
         self.when_let_go(answer)
     }
 
     fn wallet_cancel(&self, id: String) -> Answer<()> {
-        self.answer(&format!("wallet_cancel {id}"), |_| Ok(()))
+        self.answer(&format!("wallet_cancel {id}"), |state| {
+            state.wallet_cancelled = true;
+            Ok(())
+        })
     }
 
-    fn wallet_status(&self, id: String) -> Answer<WalletStatus> {
+    fn wallet_status(&self, id: String, after: Option<u32>) -> Answer<PairingStep> {
+        let _ = after;
         self.answer(&format!("wallet_status {id}"), |state| {
-            let next = state
-                .wallet
-                .pop_front()
-                .unwrap_or_else(|| WalletStatus::Done(TEST_WALLET.into()));
-            if matches!(next, WalletStatus::Done(_)) {
+            if state.wallet_lost {
+                return Err("The pairing can't be read.".into());
+            }
+            let next = match state.wallet_cancelled {
+                true => Some(WalletStatus::Declined),
+                false => state.wallet.pop_front(),
+            };
+            let next = next.unwrap_or_else(|| WalletStatus::Done(TEST_WALLET.into()));
+            if next != WalletStatus::Waiting && !state.wallet_last.status.ended() {
+                state.wallet_last = PairingStep {
+                    step: state.wallet_last.step + 1,
+                    status: next,
+                };
+            }
+            if matches!(state.wallet_last.status, WalletStatus::Done(_)) {
                 state.account = Some(account(AccountKind::Wallet));
             }
-            Ok(next)
+            Ok(state.wallet_last.clone())
         })
     }
 

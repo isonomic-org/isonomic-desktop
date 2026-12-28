@@ -113,7 +113,7 @@ impl Onboarding {
         self.forget_only_here(cx);
         match with {
             SignInWith::Email => self.send_code(window, cx),
-            SignInWith::Wallet => self.sign_in(with, cx),
+            SignInWith::Wallet => self.start_wallet(cx),
         }
     }
 

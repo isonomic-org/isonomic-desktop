@@ -2,23 +2,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The account port over the SDK's in-memory engine and its sign-in
-//! service: signing in with an email code and with a wallet, what is said
-//! when either is refused, "Only this device", and signing out.
+//! service: signing in with an email code and with a phone wallet paired by
+//! QR code, what is said when either is refused, "Only this device", and
+//! signing out.
 
 use std::time::Duration;
-
-/// Only a test build connects a wallet on the engine's page, in the browser.
-const TEST_BUILD: bool = cfg!(feature = "test-sign-in");
 
 use futures::StreamExt as _;
 use isonomic_proto::account::Anchor;
 use isonomic_proto::{ErrorCode, WireError};
-use isonomic_testkit::{FakeAccount, TestEngine, ACCOUNT_CODE};
+use isonomic_testkit::{
+    FakeAccount, TestEngine, ACCOUNT_CODE, PAIRING_URI, PHONE_WALLET, PHONE_WALLET_NAME,
+};
 use shell::settings::account_engine::{EngineAccounts, ONLY_COMPUTER};
 use shell::settings::account_port::{
-    AccountKind, AccountPort as _, ChainStatus, EmailSignedIn, Serves, SignInWith, WalletStatus,
-    NOT_YET,
+    AccountKind, AccountPort as _, ChainStatus, EmailSignedIn, Serves, WalletStatus, NOT_YET,
 };
+use shell::settings::wallet_pairing::{PairFor, NO_PHONE_WALLET};
 use tokio::runtime::Runtime;
 
 const PERSON: &str = "person@example.com";
@@ -65,6 +65,20 @@ impl Rig {
     fn service(&self) -> FakeAccount {
         self.engine.account()
     }
+
+    /// Pair the phone wallet for `purpose`, through to the end.
+    fn pair(&self, purpose: PairFor) -> WalletStatus {
+        let pairing = self.wait(self.accounts.wallet_begin(purpose)).unwrap();
+        let mut after = None;
+        loop {
+            let now = self.wait(self.accounts.wallet_status(pairing.id.clone(), after));
+            let now = now.unwrap();
+            if now.status.ended() {
+                return now.status;
+            }
+            after = Some(now.step);
+        }
+    }
 }
 
 #[test]
@@ -73,7 +87,7 @@ fn what_is_offered_is_known_once_the_account_is_read() {
     assert!(!rig.accounts.available() && !rig.accounts.offers_wallet());
     assert_eq!(rig.wait(rig.accounts.get()), Ok(None));
     assert!(rig.accounts.available());
-    assert_eq!(rig.accounts.offers_wallet(), TEST_BUILD);
+    assert!(rig.accounts.offers_wallet());
 }
 
 #[test]
@@ -87,12 +101,14 @@ fn an_older_engine_offers_no_way_to_sign_in() {
     // One that keeps the account and signs nobody in.
     let rig = Rig::new();
     rig.engine.fail_next("account.email_verify", unknown());
-    rig.engine.fail_next("account.sign_in_cancel", unknown());
+    rig.engine
+        .fail_next("account.wallet_pair_cancel", unknown());
     assert_eq!(rig.wait(rig.accounts.get()), Ok(None));
     assert!(!rig.accounts.available() && !rig.accounts.offers_wallet());
     // One that signs in with an email only.
     let rig = Rig::new();
-    rig.engine.fail_next("account.sign_in_cancel", unknown());
+    rig.engine
+        .fail_next("account.wallet_pair_cancel", unknown());
     assert_eq!(rig.wait(rig.accounts.get()), Ok(None));
     assert!(rig.accounts.available() && !rig.accounts.offers_wallet());
 }
@@ -103,15 +119,20 @@ fn finding_out_what_is_offered_sends_and_changes_nothing() {
     let rig = Rig::only_here();
     assert_eq!(rig.wait(rig.accounts.get()), Ok(None));
     assert!(rig.accounts.available());
-    assert_eq!(rig.accounts.offers_wallet(), TEST_BUILD);
+    assert!(rig.accounts.offers_wallet());
     rig.engine.models().set_remote_enabled(true);
-    rig.service().hold_pages(true);
-    let page = rig.wait(rig.accounts.wallet_begin()).unwrap();
+    rig.service().hold_pairings(true);
+    let pairing = rig.wait(rig.accounts.wallet_begin(PairFor::NewAccount));
+    let pairing = pairing.unwrap();
     rig.wait(rig.accounts.get()).unwrap();
-    assert_eq!(rig.service().open_pages().len(), 1, "{}", page.url);
+    assert_eq!(
+        rig.service().open_pairings(),
+        std::slice::from_ref(&pairing.id)
+    );
     assert!(rig.service().emails().is_empty());
     // A code that was sent still works after the account is read.
-    rig.wait(rig.accounts.wallet_cancel(page.id)).unwrap();
+    rig.wait(rig.accounts.wallet_cancel(pairing.id)).unwrap();
+    assert!(rig.service().open_pairings().is_empty());
     rig.wait(rig.accounts.email_begin(PERSON.into())).unwrap();
     rig.wait(rig.accounts.get()).unwrap();
     let right = rig.accounts.email_verify(PERSON.into(), RIGHT.into());
@@ -129,8 +150,10 @@ fn an_engine_without_only_this_device_has_nothing_to_turn_off() {
 #[test]
 fn an_engine_that_lists_no_computers_still_shows_the_account() {
     let rig = Rig::new();
-    let page = rig.wait(rig.accounts.wallet_begin()).unwrap();
-    rig.wait(rig.accounts.wallet_status(page.id)).unwrap();
+    assert!(matches!(
+        rig.pair(PairFor::NewAccount),
+        WalletStatus::Done(_)
+    ));
     let unknown = WireError::new(ErrorCode::UnknownMethod, "no such method");
     rig.engine.fail_next("account.devices", unknown.clone());
     let account = rig.wait(rig.accounts.get()).unwrap().expect("signed in");
@@ -233,23 +256,78 @@ fn an_unreachable_service_is_said_and_can_be_tried_again() {
 }
 
 #[test]
-fn a_wallet_signs_in_on_the_page() {
+fn a_phone_wallet_signs_in_step_by_step() {
     let rig = Rig::new();
-    let page = rig.wait(rig.accounts.wallet_begin()).unwrap();
-    assert!(page.code.is_some());
-    let stands = rig.wait(rig.accounts.wallet_status(page.id)).unwrap();
+    rig.service().hold_pairings(true);
+    let pairing = rig.wait(rig.accounts.wallet_begin(PairFor::NewAccount));
+    let pairing = pairing.unwrap();
+    assert_eq!(pairing.uri, PAIRING_URI);
+    assert!(!pairing.computer_name.is_empty() && !pairing.fingerprint.is_empty());
+    let id = pairing.id.clone();
+    let first = rig
+        .wait(rig.accounts.wallet_status(id.clone(), None))
+        .unwrap();
+    assert_eq!((first.step, first.status), (1, WalletStatus::Waiting));
+    let service = rig.service();
+    let connected = rig.wait(async {
+        let status = tokio::spawn(rig.accounts.wallet_status(id.clone(), Some(1)));
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        assert!(!status.is_finished(), "it waits for the phone");
+        assert!(service.scan_pairing(&id));
+        status.await.unwrap()
+    });
+    let connected = connected.unwrap();
+    assert!(matches!(
+        &connected.status,
+        WalletStatus::Connected { name, .. } if name == PHONE_WALLET_NAME
+    ));
+    let signing = rig.wait(rig.accounts.wallet_status(id.clone(), Some(connected.step)));
+    let signing = signing.unwrap();
+    assert_eq!(signing.status, WalletStatus::Signing);
+    assert!(rig.service().sign_pairing(&id));
+    let done = rig
+        .wait(rig.accounts.wallet_status(id, Some(signing.step)))
+        .unwrap();
     let account = rig.wait(rig.accounts.get()).unwrap().unwrap();
-    assert_eq!(stands, WalletStatus::Done(account.address));
+    assert_eq!(done.status, WalletStatus::Done(account.address));
     assert_eq!(account.kind, AccountKind::Wallet);
     assert!(account.wallet.is_some() && account.email.is_none());
+}
+
+#[test]
+fn a_phone_wallet_joins_its_account_and_is_refused_as_a_new_one() {
+    let rig = Rig::new();
+    // Joining needs the wallet's account; it has none yet.
+    assert!(matches!(rig.pair(PairFor::Join), WalletStatus::Refused(why) if !why.is_empty()));
+    rig.service().existing_wallet(PHONE_WALLET);
+    // It has one on another computer: making another is refused.
+    assert!(matches!(rig.pair(PairFor::NewAccount), WalletStatus::Refused(why) if !why.is_empty()));
+    assert!(matches!(rig.pair(PairFor::Join), WalletStatus::Done(_)));
+}
+
+#[test]
+fn a_phone_wallet_with_no_relay_says_so_plainly() {
+    let rig = Rig::new();
+    rig.service().set_reachable(false);
+    let said = rig.wait(rig.accounts.wallet_begin(PairFor::NewAccount));
+    assert_eq!(said, Err(NO_PHONE_WALLET.to_owned()));
+    // Lost once the pairing is under way: said the same.
+    rig.service().set_reachable(true);
+    rig.service().hold_pairings(true);
+    let pairing = rig.wait(rig.accounts.wallet_begin(PairFor::NewAccount));
+    rig.service().set_reachable(false);
+    let said = rig.wait(rig.accounts.wallet_status(pairing.unwrap().id, None));
+    assert_eq!(said.map(|now| now.status), Err(NO_PHONE_WALLET.to_owned()));
 }
 
 #[test]
 fn a_wallet_account_adds_an_email() {
     let rig = Rig::new();
     assert!(rig.accounts.serves().add_email);
-    let page = rig.wait(rig.accounts.wallet_begin()).unwrap();
-    rig.wait(rig.accounts.wallet_status(page.id)).unwrap();
+    assert!(matches!(
+        rig.pair(PairFor::NewAccount),
+        WalletStatus::Done(_)
+    ));
     rig.wait(rig.accounts.email_add_begin(PERSON.into()))
         .unwrap();
     let wrong = rig.wait(
@@ -279,17 +357,18 @@ fn a_wallet_account_adds_an_email() {
 #[test]
 fn a_wallet_that_declines_or_never_answers_signs_nothing_in() {
     let rig = Rig::new();
-    rig.service().hold_pages(true);
+    rig.service().hold_pairings(true);
     for expires in [false, true] {
-        let page = rig.wait(rig.accounts.wallet_begin()).unwrap();
+        let pairing = rig.wait(rig.accounts.wallet_begin(PairFor::NewAccount));
+        let id = pairing.unwrap().id;
         let service = rig.service();
         let stands = rig.wait(async {
-            let status = tokio::spawn(rig.accounts.wallet_status(page.id.clone()));
+            let status = tokio::spawn(rig.accounts.wallet_status(id.clone(), Some(1)));
             tokio::time::sleep(Duration::from_millis(20)).await;
             assert!(!status.is_finished(), "it waits for the person");
             assert!(match expires {
-                true => service.expire_page(&page.id),
-                false => service.decline_page(&page.id),
+                true => service.expire_pairing(&id),
+                false => service.decline_pairing(&id),
             });
             status.await.unwrap()
         });
@@ -297,26 +376,25 @@ fn a_wallet_that_declines_or_never_answers_signs_nothing_in() {
             true => WalletStatus::NoAnswer,
             false => WalletStatus::Declined,
         };
-        assert_eq!(stands, Ok(expected));
+        assert_eq!(stands.map(|now| now.status), Ok(expected));
     }
     assert_eq!(rig.wait(rig.accounts.get()), Ok(None));
 }
 
 #[test]
-fn a_page_let_go_signs_nothing_in() {
+fn a_pairing_let_go_signs_nothing_in() {
     let rig = Rig::new();
-    rig.service().hold_pages(true);
-    let page = rig
-        .wait(rig.accounts.web_sign_in_begin(SignInWith::Wallet))
-        .unwrap();
-    let refused = rig.wait(async {
-        let done = tokio::spawn(rig.accounts.web_sign_in_finish(page.id.clone()));
+    rig.service().hold_pairings(true);
+    let pairing = rig.wait(rig.accounts.wallet_begin(PairFor::NewAccount));
+    let id = pairing.unwrap().id;
+    let ended = rig.wait(async {
+        let status = tokio::spawn(rig.accounts.wallet_status(id.clone(), Some(1)));
         tokio::time::sleep(Duration::from_millis(20)).await;
-        rig.accounts.web_cancel(page.id.clone()).await.unwrap();
-        done.await.unwrap()
+        rig.accounts.wallet_cancel(id.clone()).await.unwrap();
+        status.await.unwrap()
     });
-    assert!(refused.is_err());
-    assert!(!rig.service().finish_page(&page.id));
+    assert_eq!(ended.map(|now| now.status), Ok(WalletStatus::Declined));
+    assert!(!rig.service().scan_pairing(&id));
     assert_eq!(rig.wait(rig.accounts.get()), Ok(None));
 }
 
@@ -327,7 +405,7 @@ fn only_this_device_is_read_and_turned_off() {
     // Reading the account works; what needs the network is refused, and
     // nothing was sent.
     assert_eq!(rig.wait(rig.accounts.get()), Ok(None));
-    assert_eq!(rig.accounts.offers_wallet(), TEST_BUILD);
+    assert!(rig.accounts.offers_wallet());
     let said = rig
         .wait(rig.accounts.email_begin(PERSON.into()))
         .unwrap_err();
@@ -342,7 +420,7 @@ fn only_this_device_is_read_and_turned_off() {
 fn a_change_made_elsewhere_is_told() {
     let rig = Rig::new();
     let mut changes = rig.accounts.changes();
-    rig.wait(rig.accounts.wallet_begin()).unwrap();
+    rig.wait(rig.accounts.get()).unwrap();
     // The first call has the client connected, so it hears of this.
     rig.service().set_anchor(Anchor::Behind);
     assert_eq!(rig.wait(changes.next()), Some(()));
@@ -355,8 +433,10 @@ fn a_change_made_elsewhere_is_told() {
 fn signing_out_keeps_or_deletes_as_chosen() {
     let rig = Rig::new();
     for delete in [false, true] {
-        let page = rig.wait(rig.accounts.wallet_begin()).unwrap();
-        rig.wait(rig.accounts.wallet_status(page.id)).unwrap();
+        assert!(matches!(
+            rig.pair(PairFor::NewAccount),
+            WalletStatus::Done(_)
+        ));
         rig.wait(rig.accounts.sign_out(delete)).unwrap();
         assert_eq!(rig.wait(rig.accounts.get()), Ok(None));
     }
@@ -400,10 +480,14 @@ fn an_only_computer_signs_out_and_an_engine_that_refuses_says_so() {
 #[test]
 fn a_wallet_that_is_refused_says_why() {
     let rig = Rig::new();
-    let page = rig.wait(rig.accounts.wallet_begin()).unwrap();
-    let why = "This wallet's account is on another computer.";
-    let refused = WireError::new(ErrorCode::AccountRefused, why);
-    rig.engine.fail_next("account.sign_in_finish", refused);
-    let stands = rig.wait(rig.accounts.wallet_status(page.id));
-    assert_eq!(stands, Ok(WalletStatus::Refused(why.to_owned())));
+    rig.service().hold_pairings(true);
+    let pairing = rig.wait(rig.accounts.wallet_begin(PairFor::NewAccount));
+    let id = pairing.unwrap().id;
+    let why = "This wallet is a contract, which can't sign in yet.";
+    assert!(rig.service().refuse_pairing(&id, why));
+    let stands = rig.wait(rig.accounts.wallet_status(id, None));
+    assert_eq!(
+        stands.map(|now| now.status),
+        Ok(WalletStatus::Refused(why.to_owned()))
+    );
 }

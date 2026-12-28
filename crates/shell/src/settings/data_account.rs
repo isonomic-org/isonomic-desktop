@@ -11,11 +11,10 @@ use std::time::Instant;
 use isonomic_proto::identity::{Identity, RecoveryKit};
 use isonomic_proto::HardwareProfile;
 
-use super::account_port::{
-    AccountComputer, AccountInfo, EmailSignedIn, Serves, WalletStatus, WebPage,
-};
+use super::account_port::{AccountComputer, AccountInfo, EmailSignedIn, Serves};
 use super::data::Loaded;
 use super::only_here::OnlyHere;
+pub use super::wallet_pairing::WalletFlow;
 
 /// How long before a code can be sent again.
 pub const RESEND_AFTER: u64 = 30;
@@ -167,14 +166,6 @@ impl EmailFlow {
             RESEND_AFTER.saturating_sub(now.saturating_duration_since(sent).as_secs())
         })
     }
-}
-
-/// Connecting a wallet.
-#[derive(Debug, Clone)]
-pub struct WalletFlow {
-    /// The page in the browser, where the wallet is connected.
-    pub page: Loaded<WebPage>,
-    pub status: WalletStatus,
 }
 
 /// Signing out on this computer.

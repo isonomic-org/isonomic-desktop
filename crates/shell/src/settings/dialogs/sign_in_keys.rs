@@ -36,15 +36,16 @@ impl Parts {
                 Some(_) => ("email", Some(self.email.focus_handle(cx))),
             },
             Which::Wallet => {
-                let step = match data.wallet.as_ref().map(|flow| (&flow.page, &flow.status)) {
+                let step = match data.wallet.as_ref() {
                     None => "closed",
-                    Some((Loaded::Failed(_), _)) => "failed",
-                    Some((Loaded::Ready(_), WalletStatus::Waiting)) => "waiting",
-                    Some((Loaded::Ready(_), WalletStatus::Declined | WalletStatus::NoAnswer)) => {
-                        "unanswered"
-                    }
-                    Some((Loaded::Ready(_), _)) => "over",
-                    Some(_) => "starting",
+                    Some(flow) if flow.purpose.is_none() => "choose",
+                    Some(flow) => match (&flow.pairing, &flow.status) {
+                        (Loaded::Failed(_), _) => "failed",
+                        (Loaded::Waiting, _) => "starting",
+                        (_, WalletStatus::Declined | WalletStatus::NoAnswer) => "unanswered",
+                        (_, status) if status.ended() => "over",
+                        _ => "waiting",
+                    },
                 };
                 (step, None)
             }

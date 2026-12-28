@@ -198,17 +198,6 @@ pub mod sign_in {
         computer!(),
         " works without an account."
     );
-    pub const OPENING: (&str, &str) = ("Opening your browser", "This takes a moment.");
-    pub const WALLET_WAITS: &str = "Connect your wallet in your browser";
-
-    /// What to do while the browser has the page, which shows `code`.
-    pub fn waits_for(code: Option<&str>) -> String {
-        let carries_on = "This window carries on by itself when you are done there.";
-        match code {
-            Some(code) => format!("Check that the page shows {code}. {carries_on}"),
-            None => carries_on.to_owned(),
-        }
-    }
     /// A code was checked, and then the account could not be read.
     pub const NOT_READ: &str = "Isonomic can\u{2019}t tell yet whether you\u{2019}re signed in. Choose Continue with email to look again.";
     /// It could, and this Mac is in none.

@@ -62,11 +62,12 @@ use ui::{
 
 use crate::settings::account_port::{AccountInfo, AccountPort, EmailSignedIn};
 use crate::settings::only_here::OnlyHere;
+use crate::settings::wallet_pairing::WalletFlow;
 use backend::Backend;
 pub use laptop::still;
 use laptop::Scene;
 use props::Props;
-use sign_in::{IdCard, Waiting};
+use sign_in::IdCard;
 use sound::Sound;
 use stage::Drawn;
 use ui::component::input::InputState;
@@ -126,12 +127,12 @@ pub struct Onboarding {
     /// main button takes.
     screen_on: Option<focus_start::Screen>,
     start: ui::FocusHandle,
-    /// What answers for accounts; the sign-in under way in the browser,
+    /// What answers for accounts; the wallet being connected,
     /// and which it is, so that a late answer to an earlier one is known;
     /// whether "Stay local" is being answered; and the account signed in
     /// to, if the person did.
     accounts: Arc<dyn AccountPort>,
-    waiting: Option<Waiting>,
+    wallet: Option<WalletFlow>,
     sign_in_ask: u64,
     staying: bool,
     signed_in: Option<AccountInfo>,
@@ -261,7 +262,7 @@ impl Onboarding {
             screen_on: None,
             start: cx.focus_handle(),
             accounts: backend.accounts(),
-            waiting: None,
+            wallet: None,
             sign_in_ask: 0,
             staying: false,
             signed_in: None,

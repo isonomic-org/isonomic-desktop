@@ -12,6 +12,7 @@ pub mod dictionary;
 pub mod logs;
 pub mod sign_in;
 mod sign_in_keys;
+pub mod wallet;
 
 use ui::base::{h_flex, v_flex};
 use ui::{IntoElement, ParentElement as _, SharedString, Styled as _};
