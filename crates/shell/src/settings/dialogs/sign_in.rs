@@ -189,7 +189,10 @@ pub fn email_title(data: &AccountData) -> &'static str {
 fn code_sent_to(data: &AccountData, flow: &EmailFlow) -> String {
     let current = data.signed_in().and_then(|account| account.email.clone());
     match (flow.new_code.is_some(), current) {
-        (true, Some(current)) => format!("We also sent a 6-digit code to {current}, the address your account has now. Enter it to finish."),
+        (true, Some(current)) => match &flow.shown_too {
+            Some(code) => no_mail(&current, code),
+            None => format!("We also sent a 6-digit code to {current}, the address your account has now. Enter it to finish."),
+        },
         _ => match &flow.shown {
             Some(code) => no_mail(&flow.email, code),
             None => format!("We sent a 6-digit code to {}.", flow.email),

@@ -91,6 +91,7 @@ impl Settings {
                 if view.account.flow_ask != ask {
                     return;
                 }
+                let current = view.account.signed_in().and_then(|a| a.email.clone());
                 if let Some(flow) = &mut view.account.email {
                     flow.busy = false;
                     match sent {
@@ -98,6 +99,9 @@ impl Settings {
                             flow.sent = Some(Instant::now());
                             flow.last_sent = flow.sent;
                             flow.shown = view.account_port.code_to_show(&flow.email);
+                            flow.shown_too = current
+                                .filter(|_| flow.purpose == EmailFor::Change)
+                                .and_then(|current| view.account_port.code_to_show(&current));
                             // New codes: changing, both are asked again.
                             flow.new_code = None;
                             flow.code_error = None;

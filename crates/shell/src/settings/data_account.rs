@@ -158,8 +158,10 @@ pub struct EmailFlow {
     pub sent: Option<Instant>,
     /// When a code was last sent to any address: Resend waits from it.
     pub last_sent: Option<Instant>,
-    /// The code itself, in a build that sends no mail.
+    /// The code itself, in a build that sends no mail; and, changing, the
+    /// one sent to the address the account has.
     pub shown: Option<String>,
+    pub shown_too: Option<String>,
     pub busy: bool,
     /// A code is being checked. It can't be taken back, so the dialog stays
     /// until it is answered.

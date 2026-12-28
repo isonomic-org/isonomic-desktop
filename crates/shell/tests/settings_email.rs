@@ -181,7 +181,8 @@ fn a_new_account_by_email_can_be_a_built_in_wallet(cx: &mut TestAppContext) {
 #[ui::test]
 fn a_wallet_account_changes_its_email_with_a_code_to_each_address(cx: &mut TestAppContext) {
     let wallet = Scripted::signed_in_with(AccountKind::Wallet, ChainStatus::NotOnChainYet)
-        .with_email("old@example.com");
+        .with_email("old@example.com")
+        .shows_codes();
     let port = Arc::new(wallet);
     // With an email, the email step changes it.
     let (_, view) = at_the_code(cx, &port);
@@ -199,6 +200,12 @@ fn a_wallet_account_changes_its_email_with_a_code_to_each_address(cx: &mut TestA
     cx.run_until_parked();
     assert_eq!(new_code(cx).as_deref(), Some(RIGHT));
     assert!(!port.calls().iter().any(|c| c == "email_change_finish"));
+    // A test version shows the code sent to each address.
+    let shown = view.read_with(cx, |v, _| {
+        let flow = v.account().email.clone().unwrap();
+        (flow.shown, flow.shown_too)
+    });
+    assert_eq!(shown, (Some("123458".into()), Some("123455".into())));
     view.update(cx, |v, cx| v.verify_code("000000", cx));
     cx.run_until_parked();
     assert_eq!(done(cx, &view), Some(None));

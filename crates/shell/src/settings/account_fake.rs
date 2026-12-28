@@ -51,6 +51,8 @@ struct State {
     no_relay: bool,
     /// The pairing's status can't be read.
     wallet_lost: bool,
+    /// Every code sent is shown, as by a test version that sends no mail.
+    shows_codes: bool,
     calls: Vec<String>,
     /// "Only this device" is on; and whether turning it off is refused.
     only_here: bool,
@@ -115,6 +117,12 @@ impl Scripted {
         if let Some(account) = &mut self.state.lock().unwrap().account {
             account.email = Some(email.to_owned());
         }
+        self
+    }
+
+    /// Show every code sent, as a test version that sends no mail does.
+    pub fn shows_codes(self) -> Self {
+        self.state.lock().unwrap().shows_codes = true;
         self
     }
 
@@ -403,6 +411,11 @@ impl AccountPort for Scripted {
             }
         });
         self.when_let_go(answer)
+    }
+
+    fn code_to_show(&self, email: &str) -> Option<String> {
+        let shows = self.state.lock().unwrap().shows_codes;
+        shows.then(|| format!("12345{}", email.len() % 10))
     }
 
     fn email_change_begin(&self, email: String) -> Answer<()> {
