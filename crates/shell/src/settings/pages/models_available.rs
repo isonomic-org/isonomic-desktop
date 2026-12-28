@@ -5,7 +5,10 @@
 //! search and a tag filter. Each says whether it suits this computer and
 //! why, in the engine's words (`fit_reason`), and downloads with progress
 //! and Cancel. A failed download keeps the engine's reason on its row,
-//! with Retry.
+//! with Retry. A model whose licence limits its use says what it limits
+//! before it downloads, and downloads only once the person goes on.
+
+use std::rc::Rc;
 
 use isonomic_proto::models::CatalogueEntry;
 use ui::assets::IconName;
@@ -17,6 +20,7 @@ use ui::extra::common::Tone;
 use ui::extra::explained_tooltip::ExplainedTooltip;
 use ui::{IntoElement, ParentElement as _, SharedString, Styled as _};
 
+use super::super::dialogs::confirm;
 use super::super::listing;
 use super::super::{ids, states};
 use super::models::{downloading, line, not_listed, row_id, tile, LOAD, PAGE};
@@ -137,12 +141,19 @@ fn row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> SettingItem 
     let failed = inputs.models.download_failed.get(&model).cloned();
     let usable = !inputs.offline;
     let (view, data) = (inputs.view.clone(), inputs.models.clone());
+    let limits = entry
+        .facts
+        .licence_terms
+        .as_ref()
+        .and_then(crate::workspace::licence::limits);
     let shown = entry.clone();
+    let called = name.clone();
     let end = move |_: &mut ui::Window, cx: &mut ui::App| {
         let action = if following {
             downloading(&model, &data, view.clone()).into_any_element()
         } else {
             let (view, model) = (view.clone(), model.clone());
+            let (limits, called) = (limits.clone(), called.clone());
             let label = if failed.is_some() {
                 "Retry"
             } else {
@@ -152,9 +163,24 @@ fn row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> SettingItem 
                 .label(label)
                 .small()
                 .disabled(!usable)
-                .on_click(move |_, _, cx| {
-                    let model = model.clone();
-                    let _ = view.update(cx, |view, cx| view.download_model(model, cx));
+                .on_click(move |_, window, cx| {
+                    let (view, model) = (view.clone(), model.clone());
+                    let download: states::Action = Rc::new(move |_, cx| {
+                        let model = model.clone();
+                        let _ = view.update(cx, |view, cx| view.download_model(model, cx));
+                    });
+                    match limits.clone() {
+                        Some(limits) => confirm::open(
+                            ids::control(PAGE, "licence-dialog"),
+                            format!("Download {called}?"),
+                            limits,
+                            "Download",
+                            download,
+                            window,
+                            cx,
+                        ),
+                        None => download(window, cx),
+                    }
                 })
                 .into_any_element()
         };

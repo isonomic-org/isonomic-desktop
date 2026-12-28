@@ -283,3 +283,34 @@ stories:
   - expect: {present: [settings.models.available.spare, settings.models.available.large]}
   backend:
   - engine_calls: reads
+- id: models.flow.licence
+  title: A model whose licence limits it says what it limits before it downloads; Cancel downloads nothing, Download goes on
+  covers: {settings.models.licence-dialog: [drawn]}
+  given: {engine: {models: [{id: bound, name: Bound model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Test License, state: not_installed, about: Bound by its licence., publisher: Lab, fits: true, licence_terms: {name: Test License, commercial: limits, conditions: Name the model in what you publish., excluded_regions: [Nowhere Land]}}]}}
+  steps:
+  - open: settings/models/available
+  - act: {click: settings.models.available.bound.download}
+  - wait: {until: present, target: settings.models.licence-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: [Download Bound model?, The Test License licence, Commercial use is allowed only within its limits., Name the model in what you publish., It grants no rights in Nowhere Land.]}}
+  - act: {click: settings.models.licence-dialog.cancel}
+  - wait: {until: absent, target: settings.models.licence-dialog}
+  - expect: {present: settings.models.available.bound.download}
+  - act: {click: settings.models.available.bound.download}
+  - wait: {until: present, target: settings.models.licence-dialog}
+  - act: {click: settings.models.licence-dialog.confirm}
+  - wait: {until: absent, target: settings.models.licence-dialog}
+  - wait: {until: idle}
+  - expect: {present: settings.models.available.bound.cancel}
+  backend:
+  - call: {name: models.download, times: 1, with: {model: bound}}
+- id: models.flow.licence-free
+  title: A model whose licence limits nothing downloads at once, with no question
+  covers: {settings.models.licence-dialog: [drawn]}
+  given: {engine: {models: [{id: free, name: Free model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Apache-2.0, state: not_installed, about: Free to use., publisher: Lab, fits: true, licence_terms: {name: Apache-2.0, commercial: 'yes'}}]}}
+  steps:
+  - open: settings/models/available
+  - act: {click: settings.models.available.free.download}
+  - wait: {until: idle}
+  - expect: {absent: settings.models.licence-dialog, present: settings.models.available.free.cancel}
+  backend:
+  - call: {name: models.download, times: 1}

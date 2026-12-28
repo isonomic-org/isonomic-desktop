@@ -11,6 +11,7 @@
 //! connection's secret is never logged.
 
 pub mod engine;
+pub mod licence;
 
 use futures::future::BoxFuture;
 use futures::stream::BoxStream;
@@ -42,6 +43,9 @@ pub struct Model {
     pub fit_reason: Option<String>,
     /// Who trained it, where the catalogue says.
     pub maker: Option<MakerMark>,
+    /// What its licence limits, said before it is downloaded
+    /// ([`licence::limits`]); `None` when it limits nothing.
+    pub licence: Option<String>,
 }
 
 /// A model's maker, as its mark shows it.
@@ -211,6 +215,7 @@ mod tests {
             fits,
             fit_reason: None,
             maker: None,
+            licence: None,
         }
     }
 
