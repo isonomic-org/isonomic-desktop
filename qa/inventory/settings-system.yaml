@@ -105,17 +105,14 @@ screens:
     id: settings.advanced
     status: built
     rows: own
-    sections: [developer, local-api, catalogs, network, model-tuning, reset]
+    sections: [developer, reset]
     controls:
-      - {id: note, kind: banner, status: built}
       - {id: developer-tabs, kind: switch, status: kit, note: "opens Preview and Data at the next start"}
       - {id: local-tool-server, kind: pressable, status: built, states: [opens-connectors-custom]}
-      - {id: network, kind: value, status: built, states: [no-network-yet]}
       - {id: reset, kind: pressable, status: built}
       - {id: reset-dialog, kind: dialog}
       - {id: reset-dialog.cancel, kind: pressable}
       - {id: reset-dialog.confirm, kind: pressable}
-    later: [local-api, catalog-updates, own-chain-endpoints, proxy, model-tuning]
 
   about:
     id: settings.about

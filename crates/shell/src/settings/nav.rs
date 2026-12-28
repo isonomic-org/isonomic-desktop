@@ -296,14 +296,7 @@ pub const SECTIONS: &[Section] = &[
                 "advanced",
                 "Advanced",
                 "settings-adjust",
-                &[
-                    "Developer",
-                    "Local API",
-                    "Catalogs",
-                    "Network",
-                    "Model tuning",
-                    "Reset",
-                ],
+                &["Developer", "Reset"],
                 false,
             ),
             page(
