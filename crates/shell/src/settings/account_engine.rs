@@ -18,7 +18,8 @@ use futures::stream::BoxStream;
 use futures::StreamExt as _;
 use isonomic_client::{AccountCalls, Client, ClientError};
 use isonomic_proto::account::{
-    self as wire, Anchor, EmailOutcome, OneTimeCode, PairingPurpose, PairingState, WalletCreate,
+    self as wire, Anchor, EmailChangeFinish, EmailOutcome, OneTimeCode, PairingPurpose,
+    PairingState, WalletCreate,
 };
 use isonomic_proto::{ErrorCode, WireError};
 
@@ -229,12 +230,14 @@ impl AccountPort for EngineAccounts {
         self.available() && self.offers.pairing.load(Ordering::Relaxed)
     }
 
-    /// What the engine at `CAPSULE_REF` serves: adding an email, and none
-    /// of the rest. Most can't be asked about without doing it, so turn each
+    /// What the engine at `CAPSULE_REF` serves: adding an email, and
+    /// changing or removing a wallet account's; none of the rest. Most can't be asked about without doing it, so turn each
     /// on here with the pin that brings it.
     fn serves(&self) -> Serves {
         Serves {
             add_email: true,
+            change_email: true,
+            remove_email: true,
             ..Serves::default()
         }
     }
@@ -396,6 +399,30 @@ impl AccountPort for EngineAccounts {
             calls
                 .email_add_finish(&challenge, OneTimeCode::new(code))
                 .await?;
+            *this.sent.lock().unwrap() = None;
+            Ok(())
+        })
+    }
+
+    fn email_change_begin(&self, email: String) -> Answer<()> {
+        self.ask(move |this, calls| async move {
+            let challenge = calls.email_change_begin(&email).await?.challenge;
+            this.keep_sent(email, challenge).await;
+            Ok(())
+        })
+    }
+
+    fn email_change_finish(&self, email: String, code: String, old_code: String) -> Answer<()> {
+        let Some(challenge) = self.challenge_for(&email) else {
+            return Box::pin(async { Err(NO_CODE.to_owned()) });
+        };
+        self.ask(move |this, calls| async move {
+            let finish = EmailChangeFinish {
+                challenge,
+                code: OneTimeCode::new(code),
+                old_code: OneTimeCode::new(old_code),
+            };
+            calls.email_change_finish(finish).await?;
             *this.sent.lock().unwrap() = None;
             Ok(())
         })

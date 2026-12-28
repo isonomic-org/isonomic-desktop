@@ -16,7 +16,7 @@ use ui::{Context, PathPromptOptions};
 
 use super::account_port::{AccountPort, EmailSignedIn};
 use super::data::Loaded;
-use super::data_account::{checked_words, KitFlow, RestoreFlow};
+use super::data_account::{checked_words, EmailFor, KitFlow, RestoreFlow};
 use super::Settings;
 use crate::onboarding::calls::{write_kit_file, KIT_FILE};
 
@@ -132,9 +132,10 @@ impl Settings {
         };
         let has_email = account.has_email(&flow.email);
         if let Some(flow) = &mut self.account.email {
-            let done = match flow.adding {
-                true => has_email.then_some(EmailSignedIn::Added),
-                false => Some(EmailSignedIn::among(computers)),
+            let done = match flow.purpose {
+                EmailFor::SignIn => Some(EmailSignedIn::among(computers)),
+                EmailFor::Add => has_email.then_some(EmailSignedIn::Added),
+                EmailFor::Change => has_email.then_some(EmailSignedIn::Changed),
             };
             if done.is_some() && flow.code_error.take().is_some() {
                 flow.done = done;

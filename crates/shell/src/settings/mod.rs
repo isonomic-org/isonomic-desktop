@@ -11,11 +11,11 @@
 //! `states`, and each page is built in `pages`. Which apps have a page is
 //! `app_pages`: no app is named here.
 
-mod account_add_email;
 pub mod account_engine;
 #[cfg(debug_assertions)]
 pub mod account_fake;
 pub mod account_ops;
+mod account_own_email;
 pub mod account_port;
 pub mod account_sign_in;
 mod account_wallet;

@@ -16,6 +16,7 @@ use std::time::Duration;
 use isonomic_app::MemorySettings;
 use shell::settings::account_fake::Scripted;
 use shell::settings::account_port::{AccountKind, AccountPort as _, ChainStatus, EmailSignedIn};
+use shell::settings::data_account::EmailFor;
 use shell::settings::dialogs::account::{self, Which};
 use shell::settings::dialogs::sign_in;
 use shell::settings::Settings;
@@ -132,7 +133,10 @@ fn a_lost_answer_to_an_added_email_is_settled_by_the_account(cx: &mut TestAppCon
     let wallet = Scripted::signed_in_with(AccountKind::Wallet, ChainStatus::NotOnChainYet);
     let port = Arc::new(wallet);
     let (_, view) = at_the_code(cx, &port);
-    assert!(view.read_with(cx, |v, _| v.account().email.as_ref().unwrap().adding));
+    assert!(
+        view.read_with(cx, |v, _| v.account().email.as_ref().unwrap().purpose
+            == EmailFor::Add)
+    );
     port.hold_email();
     view.update(cx, |v, cx| v.verify_code(RIGHT, cx));
     cx.executor().advance_clock(Duration::from_secs(31));
@@ -172,4 +176,44 @@ fn a_new_account_by_email_can_be_a_built_in_wallet(cx: &mut TestAppContext) {
     assert_eq!(account.kind, AccountKind::BuiltIn);
     let said = EmailSignedIn::NewAccount.said(Some(account.kind));
     assert!(said.contains("Isonomic wallet"), "{said}");
+}
+
+#[ui::test]
+fn a_wallet_account_changes_its_email_with_a_code_to_each_address(cx: &mut TestAppContext) {
+    let wallet = Scripted::signed_in_with(AccountKind::Wallet, ChainStatus::NotOnChainYet)
+        .with_email("old@example.com");
+    let port = Arc::new(wallet);
+    // With an email, the email step changes it.
+    let (_, view) = at_the_code(cx, &port);
+    let purpose = view.read_with(cx, |v, _| v.account().email.as_ref().map(|f| f.purpose));
+    assert_eq!(purpose, Some(EmailFor::Change));
+    assert_eq!(title(cx, &view), "Change your email");
+    let new_code = |cx: &mut TestAppContext| {
+        view.read_with(cx, |v, _| {
+            v.account().email.as_ref().unwrap().new_code.clone()
+        })
+    };
+
+    // The new address's code, then the one sent to the address it has.
+    view.update(cx, |v, cx| v.verify_code(RIGHT, cx));
+    cx.run_until_parked();
+    assert_eq!(new_code(cx).as_deref(), Some(RIGHT));
+    assert!(!port.calls().iter().any(|c| c == "email_change_finish"));
+    view.update(cx, |v, cx| v.verify_code("000000", cx));
+    cx.run_until_parked();
+    assert_eq!(done(cx, &view), Some(None));
+    assert_eq!(new_code(cx), None, "both are asked again");
+
+    view.update(cx, |v, cx| v.verify_code(RIGHT, cx));
+    cx.run_until_parked();
+    view.update(cx, |v, cx| v.verify_code(RIGHT, cx));
+    cx.run_until_parked();
+    assert_eq!(done(cx, &view), Some(Some(EmailSignedIn::Changed)));
+    let email = view.read_with(cx, |v, _| {
+        v.account().signed_in().and_then(|a| a.email.clone())
+    });
+    assert_eq!(email.as_deref(), Some("person@example.com"));
+    let calls = port.calls();
+    assert!(calls.iter().any(|c| c == "email_change_begin"), "{calls:?}");
+    assert!(!calls.iter().any(|c| c == "email_add_begin"), "{calls:?}");
 }

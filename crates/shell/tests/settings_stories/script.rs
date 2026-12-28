@@ -20,6 +20,8 @@ const CALLS: &[&str] = &[
     "account.device_remove",
     "account.devices",
     "account.email_begin",
+    "account.email_change_begin",
+    "account.email_change_finish",
     "account.email_remove",
     "account.email_verify",
     "account.export",

@@ -17,6 +17,7 @@ use shell::onboarding::backend::Sample;
 use shell::onboarding::{self, Onboarding};
 use shell::settings::account_fake::Scripted;
 use shell::settings::account_port::{AccountKind, ChainStatus, SignInWith, WalletStatus};
+use shell::settings::data_account::EmailFor;
 use shell::settings::dialogs::account::{self, Which};
 use shell::settings::only_here::Stands;
 use shell::settings::wallet_pairing::PairFor;
@@ -254,8 +255,8 @@ fn settings_ask_first_before_adding_an_email(cx: &mut TestAppContext) {
     view.update(cx, |v, cx| v.leave_only_here(cx));
     cx.run_until_parked();
     assert_eq!(stands(cx, &view), None);
-    let adding = view.read_with(cx, |v, _| v.account().email.as_ref().map(|f| f.adding));
-    assert_eq!(adding, Some(true));
+    let adding = view.read_with(cx, |v, _| v.account().email.as_ref().map(|f| f.purpose));
+    assert_eq!(adding, Some(EmailFor::Add));
 }
 
 #[ui::test]
