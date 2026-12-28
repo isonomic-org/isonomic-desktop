@@ -203,26 +203,6 @@ pub const SECTIONS: &[Section] = &[
                 &[Some(0), Some(1), Some(1)],
             ),
             page(
-                "memory",
-                "Memory",
-                "cognitive",
-                &[
-                    "Switches",
-                    "What Isonomic knows",
-                    "Per app",
-                    "Data",
-                    "Notes",
-                ],
-                true,
-            ),
-            page(
-                "skills",
-                "Skills",
-                "build-tool",
-                &["Saved skills", "Add a skill"],
-                true,
-            ),
-            page(
                 "dictionary",
                 "Dictionary",
                 "book",
@@ -314,8 +294,18 @@ pub const SECTIONS: &[Section] = &[
 ];
 
 /// Keys kept for the pages that come later. None of them is in the
-/// sidebar yet, and nothing else may take their keys.
-pub const LATER: &[&str] = &["wallet", "organization", "voice", "automations", "sandbox"];
+/// sidebar yet, and nothing else may take their keys. Memory and Skills
+/// wait for the engine to serve them: until then they would only show
+/// switches that do nothing.
+pub const LATER: &[&str] = &[
+    "wallet",
+    "organization",
+    "voice",
+    "automations",
+    "sandbox",
+    "memory",
+    "skills",
+];
 
 /// The page Settings opens on.
 pub const FIRST: &str = "general";
@@ -363,7 +353,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_sidebar_has_nineteen_pages_in_six_sections_in_order() {
+    fn the_sidebar_has_seventeen_pages_in_six_sections_in_order() {
         let titles: Vec<_> = SECTIONS.iter().map(|section| section.title).collect();
         assert_eq!(
             titles,
@@ -389,8 +379,6 @@ mod tests {
                 "models",
                 "compute",
                 "connectors",
-                "memory",
-                "skills",
                 "dictionary",
                 "privacy",
                 "apps",
@@ -412,8 +400,10 @@ mod tests {
             assert!(!page.sections.is_empty(), "{} has no sections", page.key);
         }
         assert_eq!(find(FIRST).map(|page| page.title), Some("General"));
-        assert_eq!(index("about"), Some(18));
+        assert_eq!(index("about"), Some(16));
         assert_eq!(find("wallet"), None);
+        // Memory and Skills wait for the engine to serve them.
+        assert_eq!((find("memory"), find("skills")), (None, None));
     }
 
     #[test]

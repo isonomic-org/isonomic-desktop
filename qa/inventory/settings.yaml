@@ -206,4 +206,4 @@ screens:
     later: [open-bundle-file]
 
 # Keys kept for pages of a later version; none is in the sidebar.
-later-pages: [wallet, organization, voice, automations, sandbox]
+later-pages: [wallet, organization, voice, automations, sandbox, memory, skills]
