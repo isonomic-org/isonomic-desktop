@@ -3,8 +3,9 @@
 
 //! What the test version does that Isonomic does not.
 //!
-//! It signs in with test accounts, against a stand-in for the sign-in
-//! service that runs on this computer. The stand-in is a program beside the
+//! It signs in with test accounts, against the hosted test service it was
+//! built for, or else against a stand-in for the sign-in service that runs
+//! on this computer. The stand-in is a program beside the
 //! window, which starts it, starts it again if it ends, and stops it on
 //! Quit. Its accounts and the codes it would mail are in a folder of the
 //! Capsule.
@@ -42,6 +43,81 @@ const ENDS_IN: Duration = Duration::from_secs(20);
 /// holds the other end of the input: a window that crashed leaves none
 /// behind. Either end ends the group both are in.
 const KEEPER: &str = r#"{ "$0" "$1"; kill 0; } & read -r _; kill 0"#;
+
+/// The variable that names a hosted test sign-in service, `https://` and a
+/// host. The engine reads it, with [`ENV_KEY`], in place of the stand-in.
+pub const ENV_URL: &str = "ISONOMIC_TEST_SIGN_IN_URL";
+/// The variable that holds that service's test key. Never logged.
+pub const ENV_KEY: &str = "ISONOMIC_TEST_SIGN_IN_KEY";
+
+/// The hosted test service this build was made for: both variables, as
+/// they were when it was built, or nothing. A build made without them
+/// runs the stand-in on this computer instead. Neither value is in the
+/// sources: the build that makes the test version supplies them. A build
+/// given only one, or an address that isn't `https://`, does not compile.
+pub const BUILT_FOR: Option<(&str, &str)> = hosted(
+    option_env!("ISONOMIC_TEST_SIGN_IN_URL"),
+    option_env!("ISONOMIC_TEST_SIGN_IN_KEY"),
+);
+
+/// Both values, or neither; an empty one counts as not given.
+const fn hosted<'a>(url: Option<&'a str>, key: Option<&'a str>) -> Option<(&'a str, &'a str)> {
+    match (given(url), given(key)) {
+        (None, None) => None,
+        (Some(url), Some(key)) => {
+            assert!(
+                secure(url),
+                "ISONOMIC_TEST_SIGN_IN_URL must be an https:// address"
+            );
+            Some((url, key))
+        }
+        _ => panic!("the test version takes ISONOMIC_TEST_SIGN_IN_URL and ISONOMIC_TEST_SIGN_IN_KEY together"),
+    }
+}
+
+const fn given(value: Option<&str>) -> Option<&str> {
+    match value {
+        Some(value) if !value.is_empty() => Some(value),
+        _ => None,
+    }
+}
+
+/// `https://` and something after it.
+const fn secure(url: &str) -> bool {
+    const SCHEME: &[u8] = b"https://";
+    let url = url.as_bytes();
+    if url.len() <= SCHEME.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < SCHEME.len() {
+        if url[i] != SCHEME[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// Whether the engine this process starts signs in against a hosted test
+/// service: both variables are set, and neither is empty.
+pub fn hosted_now() -> bool {
+    let set = |name| std::env::var_os(name).is_some_and(|value| !value.is_empty());
+    set(ENV_URL) && set(ENV_KEY)
+}
+
+/// Have the engine this process starts sign in against the hosted test
+/// service the build was made for, unless one is named already. Call it
+/// first in `main`, while there is one thread.
+pub fn use_hosted_sign_in() {
+    if hosted_now() {
+        return;
+    }
+    if let Some((url, key)) = BUILT_FOR {
+        std::env::set_var(ENV_URL, url);
+        std::env::set_var(ENV_KEY, key);
+    }
+}
 
 /// The test version's Capsule under `home`.
 pub fn capsule(home: &Path) -> Option<PathBuf> {
@@ -184,6 +260,21 @@ impl StandIn {
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn a_hosted_service_is_both_values_with_https() {
+        let key = Some("test-key");
+        assert_eq!(
+            hosted(Some("https://sign-in.example"), key),
+            Some(("https://sign-in.example", "test-key"))
+        );
+        assert_eq!(hosted(None, None), None);
+        assert_eq!(hosted(Some(""), Some("")), None);
+        assert!(!secure("http://sign-in.example"));
+        assert!(!secure("https://"));
+        let one = std::panic::catch_unwind(|| hosted(Some("https://sign-in.example"), Some("")));
+        assert!(one.is_err(), "one value alone is refused");
+    }
 
     #[test]
     fn its_capsule_is_beside_isonomics_and_not_the_same() {

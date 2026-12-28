@@ -33,7 +33,7 @@ use super::flow_view::TUCKED;
 use super::stage::Drawn;
 use super::steps::sign_in as words;
 use super::{flow, sign_in, Onboarding};
-use crate::settings::account_port::{AccountInfo, SignInWith, WalletStatus, NO_SIGN_IN};
+use crate::settings::account_port::{self, AccountInfo, SignInWith, WalletStatus, NO_SIGN_IN};
 use crate::settings::dialogs::wallet;
 use crate::settings::wallet_pairing::{PairFor, WalletFlow};
 
@@ -360,7 +360,14 @@ impl Onboarding {
         let (sub, sub_line) = shared::SUBHEADING;
         let away = page::WIDTH - shared::SIDEBAR + 8.;
         let (id, note) = if self.accounts.available() {
-            ("onboarding-sign-in-note", Alert::new("note", words::NOTE))
+            {
+                let note = if account_port::hosted_test_service() {
+                    account_port::HOSTED_TEST_ACCOUNTS
+                } else {
+                    words::NOTE
+                };
+                ("onboarding-sign-in-note", Alert::new("note", note))
+            }
         } else if !self.accounts.known() {
             ("onboarding-engine-waits", Alert::new("note", NO_ANSWER))
         } else {

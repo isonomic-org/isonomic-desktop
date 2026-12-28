@@ -5,7 +5,8 @@
 //! sign-in service for test accounts sends no mail, and leaves it in the
 //! Capsule. The stand-in writes one file of mail; the account service's own
 //! program for test accounts, run in its place, writes a file for each.
-//! Only in the test version.
+//! Only in the test version, and not where it signs in against a hosted
+//! test service: that one mails the code to the address given.
 
 use std::path::{Path, PathBuf};
 
@@ -22,6 +23,9 @@ const CODE: [&str; 2] = ["Your sign-in code is ", "Your Isonomic sign-in code is
 /// The code last sent to `email`. Read on a thread of its own: it is asked
 /// for where the window is drawn.
 pub async fn sent_to(email: &str) -> Option<String> {
+    if super::account_port::hosted_test_service() {
+        return None;
+    }
     let capsule = std::env::var_os(ENV_CAPSULE_DIR).map(PathBuf::from)?;
     let (found, mail) = futures::channel::oneshot::channel();
     std::thread::spawn(move || found.send(read(&capsule)));
