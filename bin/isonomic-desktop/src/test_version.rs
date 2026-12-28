@@ -8,7 +8,7 @@
 use std::path::Path;
 use std::rc::Rc;
 
-use engine_link::test_version::{StandIn, ENV_URL, PROGRAM};
+use engine_link::test_version::{hosted_now, StandIn, PROGRAM};
 use shell::settings::dialogs::confirm;
 use ui::{App, AppContext as _, Window};
 
@@ -64,7 +64,7 @@ pub fn serve_start_over(
 /// Run the stand-in beside this program until the window quits, unless
 /// the engine signs in against a hosted test service.
 pub fn serve(root: &Path, cx: &mut App) {
-    if std::env::var_os(ENV_URL).is_some() {
+    if hosted_now() {
         reports::log::line("test sign-in: the hosted test service");
         return;
     }

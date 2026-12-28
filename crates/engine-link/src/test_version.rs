@@ -53,34 +53,70 @@ pub const ENV_KEY: &str = "ISONOMIC_TEST_SIGN_IN_KEY";
 /// The hosted test service this build was made for: both variables, as
 /// they were when it was built, or nothing. A build made without them
 /// runs the stand-in on this computer instead. Neither value is in the
-/// sources: the build that makes the test version supplies them.
-pub fn built_for() -> Option<(&'static str, &'static str)> {
-    hosted(
-        option_env!("ISONOMIC_TEST_SIGN_IN_URL"),
-        option_env!("ISONOMIC_TEST_SIGN_IN_KEY"),
-    )
+/// sources: the build that makes the test version supplies them. A build
+/// given only one, or an address that isn't `https://`, does not compile.
+pub const BUILT_FOR: Option<(&str, &str)> = hosted(
+    option_env!("ISONOMIC_TEST_SIGN_IN_URL"),
+    option_env!("ISONOMIC_TEST_SIGN_IN_KEY"),
+);
+
+/// Both values, or neither; an empty one counts as not given.
+const fn hosted<'a>(url: Option<&'a str>, key: Option<&'a str>) -> Option<(&'a str, &'a str)> {
+    match (given(url), given(key)) {
+        (None, None) => None,
+        (Some(url), Some(key)) => {
+            assert!(
+                secure(url),
+                "ISONOMIC_TEST_SIGN_IN_URL must be an https:// address"
+            );
+            Some((url, key))
+        }
+        _ => panic!("the test version takes ISONOMIC_TEST_SIGN_IN_URL and ISONOMIC_TEST_SIGN_IN_KEY together"),
+    }
 }
 
-/// Both values, when both are given and the address is `https://`.
-fn hosted<'a>(url: Option<&'a str>, key: Option<&'a str>) -> Option<(&'a str, &'a str)> {
-    let (url, key) = (url?.trim(), key?.trim());
-    (url.starts_with("https://") && url.len() > "https://".len() && !key.is_empty())
-        .then_some((url, key))
+const fn given(value: Option<&str>) -> Option<&str> {
+    match value {
+        Some(value) if !value.is_empty() => Some(value),
+        _ => None,
+    }
+}
+
+/// `https://` and something after it.
+const fn secure(url: &str) -> bool {
+    const SCHEME: &[u8] = b"https://";
+    let url = url.as_bytes();
+    if url.len() <= SCHEME.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < SCHEME.len() {
+        if url[i] != SCHEME[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// Whether the engine this process starts signs in against a hosted test
+/// service: both variables are set, and neither is empty.
+pub fn hosted_now() -> bool {
+    let set = |name| std::env::var_os(name).is_some_and(|value| !value.is_empty());
+    set(ENV_URL) && set(ENV_KEY)
 }
 
 /// Have the engine this process starts sign in against the hosted test
-/// service the build was made for, unless the variables are set already.
-/// Whether it will. Call it first in `main`, while there is one thread.
-pub fn use_hosted_sign_in() -> bool {
-    if std::env::var_os(ENV_URL).is_some() || std::env::var_os(ENV_KEY).is_some() {
-        return true;
+/// service the build was made for, unless one is named already. Call it
+/// first in `main`, while there is one thread.
+pub fn use_hosted_sign_in() {
+    if hosted_now() {
+        return;
     }
-    let Some((url, key)) = built_for() else {
-        return false;
-    };
-    std::env::set_var(ENV_URL, url);
-    std::env::set_var(ENV_KEY, key);
-    true
+    if let Some((url, key)) = BUILT_FOR {
+        std::env::set_var(ENV_URL, url);
+        std::env::set_var(ENV_KEY, key);
+    }
 }
 
 /// The test version's Capsule under `home`.
@@ -226,17 +262,18 @@ mod tests {
     use std::os::unix::fs::PermissionsExt;
 
     #[test]
-    fn a_hosted_service_needs_both_values_and_https() {
+    fn a_hosted_service_is_both_values_with_https() {
         let key = Some("test-key");
         assert_eq!(
             hosted(Some("https://sign-in.example"), key),
             Some(("https://sign-in.example", "test-key"))
         );
-        assert_eq!(hosted(Some("http://sign-in.example"), key), None);
-        assert_eq!(hosted(Some("https://"), key), None);
-        assert_eq!(hosted(Some("https://sign-in.example"), Some(" ")), None);
-        assert_eq!(hosted(None, key), None);
-        assert_eq!(hosted(Some("https://sign-in.example"), None), None);
+        assert_eq!(hosted(None, None), None);
+        assert_eq!(hosted(Some(""), Some("")), None);
+        assert!(!secure("http://sign-in.example"));
+        assert!(!secure("https://"));
+        let one = std::panic::catch_unwind(|| hosted(Some("https://sign-in.example"), Some("")));
+        assert!(one.is_err(), "one value alone is refused");
     }
 
     #[test]
