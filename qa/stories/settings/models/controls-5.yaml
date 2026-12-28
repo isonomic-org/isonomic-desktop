@@ -305,7 +305,7 @@ stories:
   - call: {name: models.download, times: 1, with: {model: bound}}
 - id: models.flow.licence-free
   title: A model whose licence limits nothing downloads at once, with no question
-  covers: {settings.models.licence-dialog: [drawn]}
+  covers: {'settings.models.available.{model}.download': ['flow:licence-free']}
   given: {engine: {models: [{id: free, name: Free model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Apache-2.0, state: not_installed, about: Free to use., publisher: Lab, fits: true, licence_terms: {name: Apache-2.0, commercial: 'yes'}}]}}
   steps:
   - open: settings/models/available
