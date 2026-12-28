@@ -85,6 +85,28 @@ pub fn leaving(account: Option<&AccountInfo>) -> &'static str {
 pub const TEST_ACCOUNTS: &str =
     "This build is for test accounts only. Sign in with a test address, not your own.";
 
+/// The same, where the test version signs in against a hosted test
+/// service, which mails the code to the address given.
+pub const HOSTED_TEST_ACCOUNTS: &str =
+    "This build signs in to a test service. The code is emailed to the address you give.";
+
+/// Whether the engine signs in against a hosted test service: the test
+/// version hands it the service's address when it was built for one
+/// (`engine_link::test_version`). Never in an ordinary build.
+pub fn hosted_test_service() -> bool {
+    cfg!(feature = "test-sign-in")
+        && std::env::var_os("ISONOMIC_TEST_SIGN_IN_URL").is_some_and(|url| !url.is_empty())
+}
+
+/// What is said under the sign-in buttons where they can be used.
+pub fn test_accounts_note() -> &'static str {
+    if hosted_test_service() {
+        HOSTED_TEST_ACCOUNTS
+    } else {
+        TEST_ACCOUNTS
+    }
+}
+
 /// Said in place of "We sent a code", in a build that sends no mail.
 pub fn no_mail(email: &str, code: &str) -> String {
     format!("This test version sends no mail. The code for {email} is {code}.")
