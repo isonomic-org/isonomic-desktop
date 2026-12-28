@@ -203,6 +203,15 @@ fn a_wallet_account_changes_its_email_with_a_code_to_each_address(cx: &mut TestA
     cx.run_until_parked();
     assert_eq!(done(cx, &view), Some(None));
     assert_eq!(new_code(cx), None, "both are asked again");
+    // New codes, sent again: both are asked again too.
+    view.update(cx, |v, cx| v.verify_code(RIGHT, cx));
+    cx.run_until_parked();
+    view.update(cx, |v, cx| {
+        v.skip_resend_wait(cx);
+        v.send_code("person@example.com", cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(new_code(cx), None, "a resend asks for both new codes");
 
     view.update(cx, |v, cx| v.verify_code(RIGHT, cx));
     cx.run_until_parked();

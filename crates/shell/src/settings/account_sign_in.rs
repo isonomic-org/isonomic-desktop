@@ -98,6 +98,8 @@ impl Settings {
                             flow.sent = Some(Instant::now());
                             flow.last_sent = flow.sent;
                             flow.shown = view.account_port.code_to_show(&flow.email);
+                            // New codes: changing, both are asked again.
+                            flow.new_code = None;
                             flow.code_error = None;
                             view.tick_resend(cx);
                         }
@@ -108,6 +110,15 @@ impl Settings {
             });
         })
         .detach();
+    }
+
+    /// As if the wait for another code were over, as a test wants it.
+    pub fn skip_resend_wait(&mut self, cx: &mut Context<Self>) {
+        self.account.code_sent = None;
+        if let Some(flow) = &mut self.account.email {
+            flow.last_sent = None;
+        }
+        cx.notify();
     }
 
     /// Redraw each second while Resend counts down.

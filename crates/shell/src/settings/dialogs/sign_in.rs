@@ -171,8 +171,11 @@ const CHANGE_TITLE: &str = "Change your email";
 pub fn email_title(data: &AccountData) -> &'static str {
     let purpose = match &data.email {
         Some(flow) => flow.purpose,
-        None if data.signed_in().is_some() => EmailFor::Add,
-        None => EmailFor::SignIn,
+        None => match data.signed_in().map(|account| account.email.is_some()) {
+            Some(true) => EmailFor::Change,
+            Some(false) => EmailFor::Add,
+            None => EmailFor::SignIn,
+        },
     };
     match purpose {
         EmailFor::SignIn => EMAIL_TITLE,
