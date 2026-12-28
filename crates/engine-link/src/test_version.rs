@@ -111,16 +111,15 @@ pub fn key_in(path: &Path) -> Option<String> {
 }
 
 /// Have the engine this process starts sign in against the hosted test
-/// service the build was made for, unless one is named already, with the
+/// service named already or else the one the build was made for, with the
 /// key from [`KEY_FILE`] beside the Capsule folder unless the variable
 /// holds one. Call it first in `main`, while there is one thread, after
 /// [`use_own_capsule`].
 pub fn use_hosted_sign_in() {
-    if hosted_now() {
-        return;
+    if !hosted_now() {
+        let Some(url) = BUILT_FOR else { return };
+        std::env::set_var(ENV_URL, url);
     }
-    let Some(url) = BUILT_FOR else { return };
-    std::env::set_var(ENV_URL, url);
     if set(ENV_KEY) {
         return;
     }
