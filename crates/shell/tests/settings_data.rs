@@ -21,7 +21,7 @@ use shell::logs::LogSource;
 use shell::settings::dialogs::delete_all;
 use shell::settings::dictionary::{self, Entry};
 use shell::settings::engine::{Answer, SettingsEngine};
-use shell::settings::pages::{backups, dictionary as page, memory, skills, storage};
+use shell::settings::pages::{backups, dictionary as page, storage};
 use shell::settings::{ids, Settings};
 use tokio::sync::watch;
 use ui::extra::typed_confirm_dialog::ConfirmEvent;
@@ -297,17 +297,10 @@ fn delete_all_waits_for_an_engine_that_can(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
-fn pages_that_wait_say_not_available_yet(cx: &mut TestAppContext) {
+fn a_page_that_waits_says_not_available_yet(cx: &mut TestAppContext) {
     let (h, _) = with_engine(cx, false);
-    for (key, first) in [
-        (memory::PAGE, memory::FIRST),
-        (skills::PAGE, skills::FIRST),
-        (backups::PAGE, "automatic"),
-    ] {
-        go(cx, &h, key);
-        let row = ids::control(key, first);
-        assert!(shows(cx, &h, &ids::part(&row, "why")), "{key}");
-    }
     go(cx, &h, backups::PAGE);
+    let row = ids::control(backups::PAGE, "automatic");
+    assert!(shows(cx, &h, &ids::part(&row, "why")));
     assert!(shows(cx, &h, &ids::control(backups::PAGE, backups::FIRST)));
 }

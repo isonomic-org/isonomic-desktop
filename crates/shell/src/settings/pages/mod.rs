@@ -25,7 +25,6 @@ pub mod devices;
 pub mod dictionary;
 pub mod engine;
 pub mod general;
-pub mod memory;
 pub mod models;
 pub mod models_available;
 pub mod notifications;
@@ -33,7 +32,6 @@ pub mod privacy;
 pub mod privacy_reports;
 pub mod providers;
 pub mod shortcuts;
-pub mod skills;
 pub mod storage;
 
 use std::collections::BTreeSet;
@@ -223,8 +221,6 @@ pub fn first_id(page: &Page) -> String {
         apps::PAGE => ids::section(page.key, "Installed").into(),
         account::PAGE => ids::control(page.key, "local-id").into(),
         devices::PAGE => ids::control(page.key, devices::FIRST).into(),
-        memory::PAGE => ids::control(page.key, memory::FIRST).into(),
-        skills::PAGE => ids::control(page.key, skills::FIRST).into(),
         dictionary::PAGE => ids::control(page.key, dictionary::FIRST).into(),
         storage::PAGE => ids::control(page.key, storage::FIRST).into(),
         backups::PAGE => ids::control(page.key, backups::FIRST).into(),
@@ -274,8 +270,6 @@ fn section_items(
         advanced::PAGE => advanced::items(title, inputs),
         account::PAGE => account::items(title, inputs),
         devices::PAGE => devices::items(title, inputs),
-        memory::PAGE => memory::items(title, inputs),
-        skills::PAGE => skills::items(title, inputs),
         dictionary::PAGE => dictionary::items(title, inputs),
         storage::PAGE => storage::items(title, inputs),
         backups::PAGE => backups::items(title, inputs),

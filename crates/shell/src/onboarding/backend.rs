@@ -192,6 +192,7 @@ impl Workspace for Sample {
                 fits,
                 fit_reason: Some(steps::fit_reason(fits).to_owned()),
                 maker: None,
+                licence: None,
             })
             .collect();
         let memory = self.short.lock().unwrap().unwrap_or(Memory::Enough);
