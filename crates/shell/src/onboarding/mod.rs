@@ -321,9 +321,9 @@ impl Onboarding {
 
     /// A press on one of the two ways to start. A new account goes on to
     /// the third screen, and so does one the person has: signing in with its
-    /// email or its wallet finds it.
-    pub fn choose(&mut self, choice: Chosen, cx: &mut Context<Self>) {
-        let _ = choice;
+    /// email or its wallet finds it. Both start the same way; which was
+    /// pressed matters to nothing after.
+    pub fn choose(&mut self, _choice: Chosen, cx: &mut Context<Self>) {
         self.begin_terms(cx);
     }
 

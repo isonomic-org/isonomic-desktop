@@ -220,7 +220,7 @@ pub fn body(
     match which {
         Which::Email => email(view, data, parts, cx),
         Which::Wallet => super::wallet::body(view, data),
-        Which::SignOut => sign_out(view, data, parts, cx),
+        Which::SignOut => sign_out(view, data, parts),
         _ => typed(which, view, data, parts, cx),
     }
 }
@@ -355,12 +355,7 @@ fn closing_button(
     action(dialog, "cancel", "Cancel", leave(view))
 }
 
-fn sign_out(
-    view: &WeakEntity<Settings>,
-    data: &AccountData,
-    parts: &Parts,
-    _cx: &mut App,
-) -> Shown {
+fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts) -> Shown {
     let id = Which::SignOut.id();
     let title: SharedString = "Sign out on this computer".into();
     let Some(flow) = &data.sign_out else {

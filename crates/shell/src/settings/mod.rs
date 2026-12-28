@@ -209,10 +209,9 @@ impl Settings {
                                 cx.notify();
                                 if view.connected != now {
                                     view.connected = now;
-                                    // Back: ask again for what the
-                                    // pages show from the engine. Gone:
-                                    // an ask still waiting is dropped
-                                    // and its row says why.
+                                    // Back or gone: ask again for what
+                                    // the pages show from the engine, so
+                                    // each row says what it can.
                                     view.ask_again(cx);
                                     cx.notify();
                                 }
