@@ -115,6 +115,7 @@ impl Shell {
             view: cx.new(|_| Placeholder { place }).into(),
             app: None,
         });
+        self.lineup_changed(cx);
         cx.notify();
     }
 

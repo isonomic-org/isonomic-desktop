@@ -13,7 +13,7 @@ use std::time::Instant;
 use ui::{Context, PathPromptOptions};
 
 use super::account_port::EmailSignedIn;
-use super::data_account::{well_formed, EmailFlow, SignOutFlow};
+use super::data_account::{well_formed, EmailFlow, EmailFor, SignOutFlow};
 use super::engine::Answer;
 use super::Settings;
 use crate::onboarding::calls::in_time;
@@ -54,6 +54,7 @@ impl Settings {
         if let Some(flow) = &mut self.account.email {
             flow.busy = false;
             flow.sent = None;
+            flow.new_code = None;
             flow.code_error = None;
             cx.notify();
         }
@@ -90,6 +91,7 @@ impl Settings {
                 if view.account.flow_ask != ask {
                     return;
                 }
+                let current = view.account.signed_in().and_then(|a| a.email.clone());
                 if let Some(flow) = &mut view.account.email {
                     flow.busy = false;
                     match sent {
@@ -97,6 +99,11 @@ impl Settings {
                             flow.sent = Some(Instant::now());
                             flow.last_sent = flow.sent;
                             flow.shown = view.account_port.code_to_show(&flow.email);
+                            flow.shown_too = current
+                                .filter(|_| flow.purpose == EmailFor::Change)
+                                .and_then(|current| view.account_port.code_to_show(&current));
+                            // New codes: changing, both are asked again.
+                            flow.new_code = None;
                             flow.code_error = None;
                             view.tick_resend(cx);
                         }
@@ -107,6 +114,15 @@ impl Settings {
             });
         })
         .detach();
+    }
+
+    /// As if the wait for another code were over, as a test wants it.
+    pub fn skip_resend_wait(&mut self, cx: &mut Context<Self>) {
+        self.account.code_sent = None;
+        if let Some(flow) = &mut self.account.email {
+            flow.last_sent = None;
+        }
+        cx.notify();
     }
 
     /// Redraw each second while Resend counts down.
@@ -134,13 +150,19 @@ impl Settings {
         if flow.busy || flow.sent.is_none() || code.len() != 6 {
             return;
         }
+        if self.kept_new_code(code, cx) {
+            return;
+        }
+        let Some(flow) = &mut self.account.email else {
+            return;
+        };
         flow.busy = true;
         flow.checking = true;
         flow.code_error = None;
         cx.notify();
-        let (port, adding, email) = (
+        let (port, purpose, email) = (
             Arc::clone(&self.account_port),
-            flow.adding,
+            flow.purpose,
             flow.email.clone(),
         );
         let checked = in_time(self.code_checked_by(code.to_string()), cx);
@@ -154,8 +176,12 @@ impl Settings {
                         return;
                     };
                     match read.await {
-                        Ok(Some(account)) if !adding => Ok(EmailSignedIn::among(account.computers)),
-                        Ok(Some(account)) if account.has_email(&email) => Ok(EmailSignedIn::Added),
+                        Ok(Some(account)) => match purpose {
+                            EmailFor::SignIn => Ok(EmailSignedIn::among(account.computers)),
+                            _ if !account.has_email(&email) => Err(why),
+                            EmailFor::Add => Ok(EmailSignedIn::Added),
+                            EmailFor::Change => Ok(EmailSignedIn::Changed),
+                        },
                         _ => Err(why),
                     }
                 }
@@ -172,7 +198,11 @@ impl Settings {
                     flow.checking = false;
                     match checked {
                         Ok(done) => flow.done = Some(done),
-                        Err(why) => flow.code_error = Some(why),
+                        Err(why) => {
+                            // Changing: both codes are asked again.
+                            flow.new_code = None;
+                            flow.code_error = Some(why);
+                        }
                     }
                 }
                 view.load_account(cx);

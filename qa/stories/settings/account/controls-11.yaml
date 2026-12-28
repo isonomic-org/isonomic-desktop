@@ -1,0 +1,41 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Changing a wallet account's email: the new address, its code, then the
+# code sent to the address the account has.
+page: account
+stories:
+- id: account.email.change.wallet
+  title: 'Account, settings.account.email.change: a wallet account changes its email with a code to each address'
+  covers: {settings.account.email.change: [rest, pressed], settings.account.email-dialog: [old-code-sent, changed]}
+  given: {account: {signed_in: wallet, email: old@example.com}}
+  steps:
+  - open: settings/account
+  - expect: {enabled: [settings.account.email.change, settings.account.email.remove]}
+  - expect: {text: {target: settings.account, contains: 'old@example.com. Your wallet signs in without it.'}}
+  - act: {click: settings.account.email.change}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - expect: {text: {target: {role: Dialog}, contains: Change your email}}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
+  - type: robin@example.com
+  - wait: {until: idle}
+  - act: {click: settings.account.email-dialog.continue}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog.code-sent}
+  - expect: {text: {target: settings.account.email-dialog.code-sent, contains: We sent a 6-digit code to robin@example.com}}
+  - type: '123456'
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog.old-code-sent}
+  - expect: {text: {target: settings.account.email-dialog.old-code-sent, contains: We also sent a 6-digit code to old@example.com}}
+  - type: '654321'
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.account.email-dialog.signed-in}
+  - expect: {text: {target: settings.account.email-dialog.signed-in, contains: Your email is changed.}}
+  - key: enter
+  - wait: {until: absent, target: settings.account.email-dialog}
+  - expect: {text: {target: settings.account, contains: robin@example.com}}
+  backend:
+  - call: {name: account.email_change_begin, times: 1, with: {email: robin@example.com}}
+  - call: {name: account.email_change_finish, times: 1, with: {email: robin@example.com, code: '123456', old_code: '654321'}}

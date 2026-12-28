@@ -25,7 +25,7 @@ use ui::{
 };
 
 use super::super::account_port::{leaving, no_mail, NO_SIGN_IN};
-use super::super::data_account::{well_formed, AccountData, ONE_AT_A_TIME};
+use super::super::data_account::{well_formed, AccountData, EmailFlow, EmailFor, ONE_AT_A_TIME};
 use super::super::{ids, only_here, Settings};
 use crate::dialog_keys::pressable;
 
@@ -43,8 +43,12 @@ pub struct Parts {
     /// What came of the typed confirmation.
     pub(super) confirmed: Arc<Mutex<Option<Typed>>>,
     /// What the code field was last told, so it is told once.
-    told: Arc<Mutex<(Option<String>, Option<u32>)>>,
+    told: Arc<Mutex<Told>>,
 }
+
+/// The code field's error, its wait to resend, and whether the code asked
+/// for is the one sent to the account's own address.
+type Told = (Option<String>, Option<u32>, bool);
 
 impl Parts {
     pub fn new(
@@ -154,23 +158,45 @@ fn typed_dialog(
 /// Said at the code itself when it did not sign the person in.
 const CODE_FAILED: &str = "You weren\u{2019}t signed in.";
 const NOT_ADDED: &str = "Your email wasn\u{2019}t added.";
+const NOT_CHANGED: &str = "Your email wasn\u{2019}t changed.";
 /// Said where signing out can't delete the data on this computer.
 pub const KEEPS_DATA: &str = "Deleting the data on this computer isn\u{2019}t available yet.";
 
 const EMAIL_TITLE: &str = "Sign in with email";
 const ADD_TITLE: &str = "Add an email";
+const CHANGE_TITLE: &str = "Change your email";
 
 /// The email step's title: its flow's, or before one starts (while "Only
 /// this device" is asked), whether signed in.
 pub fn email_title(data: &AccountData) -> &'static str {
-    let adding = match &data.email {
-        Some(flow) => flow.adding,
-        None => data.signed_in().is_some(),
+    let purpose = match &data.email {
+        Some(flow) => flow.purpose,
+        None => match data.signed_in().map(|account| account.email.is_some()) {
+            Some(true) => EmailFor::Change,
+            Some(false) => EmailFor::Add,
+            None => EmailFor::SignIn,
+        },
     };
-    if adding {
-        ADD_TITLE
-    } else {
-        EMAIL_TITLE
+    match purpose {
+        EmailFor::SignIn => EMAIL_TITLE,
+        EmailFor::Add => ADD_TITLE,
+        EmailFor::Change => CHANGE_TITLE,
+    }
+}
+
+/// Where a code was sent: the address typed, or, changing once its code
+/// is in, the address the account has.
+fn code_sent_to(data: &AccountData, flow: &EmailFlow) -> String {
+    let current = data.signed_in().and_then(|account| account.email.clone());
+    match (flow.new_code.is_some(), current) {
+        (true, Some(current)) => match &flow.shown_too {
+            Some(code) => no_mail(&current, code),
+            None => format!("We also sent a 6-digit code to {current}, the address your account has now. Enter it to finish."),
+        },
+        _ => match &flow.shown {
+            Some(code) => no_mail(&flow.email, code),
+            None => format!("We sent a 6-digit code to {}.", flow.email),
+        },
     }
 }
 
@@ -264,11 +290,21 @@ fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mu
     // Tell the code field what changed, once each.
     let resend = flow.resend_in(Instant::now()) as u32;
     let mut told = parts.told.lock().unwrap();
+    // Changing: each address's code in turn, in an empty field.
+    let step = flow.new_code.is_some();
+    if told.2 != step {
+        told.2 = step;
+        parts.code.update(cx, |field, cx| field.set_code("", cx));
+    }
     if told.0 != flow.code_error {
         told.0 = flow.code_error.clone();
         // The field has one line and cuts a longer reason off: the whole
         // of it is said below.
-        let failed = if flow.adding { NOT_ADDED } else { CODE_FAILED };
+        let failed = match flow.purpose {
+            EmailFor::SignIn => CODE_FAILED,
+            EmailFor::Add => NOT_ADDED,
+            EmailFor::Change => NOT_CHANGED,
+        };
         let error = flow.code_error.as_ref().map(|_| failed.into());
         parts
             .code
@@ -285,11 +321,8 @@ fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mu
         .update(cx, |field, cx| field.set_checking(flow.busy, cx));
     body = body
         .child(line(
-            ids::part(&id, "code-sent"),
-            match &flow.shown {
-                Some(code) => no_mail(&flow.email, code),
-                None => format!("We sent a 6-digit code to {}.", flow.email),
-            },
+            ids::part(&id, if step { "old-code-sent" } else { "code-sent" }),
+            code_sent_to(data, flow),
         ))
         .child(
             div()

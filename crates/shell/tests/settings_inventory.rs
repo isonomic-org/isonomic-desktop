@@ -343,10 +343,17 @@ fn every_built_id_is_drawn_and_every_drawn_id_is_listed(cx: &mut TestAppContext)
             .update(cx, |model, cx| model.write_failed(None, "full".into(), cx))
     });
     drawn.extend(drawn_now(cx, window));
-    // Models and Connectors with their lists filled, empty, and from an
-    // engine too old to answer; and one connection's sub-page.
+    // Models and Connectors with their lists filled, empty, from an engine
+    // too old to answer, and from one that cannot test a provider or count
+    // what was sent; and one connection's sub-page.
     let (_kept, live) = fake::connected();
-    for lists in [fake::Lists::Filled, fake::Lists::Empty, fake::Lists::Old] {
+    let every = [
+        fake::Lists::Filled,
+        fake::Lists::Empty,
+        fake::Lists::Old,
+        fake::Lists::Partial,
+    ];
+    for lists in every {
         let engine: Arc<dyn SettingsEngine> = Arc::new(fake::Fake {
             live: live.clone(),
             lists,

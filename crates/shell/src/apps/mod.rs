@@ -30,7 +30,9 @@ use futures::future::{FutureExt as _, Shared};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use isonomic_app::{AppContext, Attention, LoadedApp, Registration, SettingsStore, WindowRequests};
+use isonomic_app::{
+    AppContext, Attention, LoadedApp, OpenedFile, Registration, SettingsStore, WindowRequests,
+};
 use isonomic_client::{AppClient, Client};
 
 use crate::lifecycle::{ASK_AGAIN, ASK_AGAIN_MOST};
@@ -137,6 +139,8 @@ pub struct AppTab {
     client: Rc<Mutex<Grants>>,
     /// Deep links that arrived before the app was built.
     pending_links: Vec<String>,
+    /// Files picked for the app's asks (by tag) before it was built.
+    pending_files: Vec<(String, Vec<OpenedFile>)>,
     /// Being built without its tab being opened.
     behind: bool,
 }
@@ -150,6 +154,7 @@ impl AppTab {
             attention: Attention::None,
             client: Rc::default(),
             pending_links: Vec::new(),
+            pending_files: Vec::new(),
             behind: false,
         }
     }
@@ -305,6 +310,19 @@ impl AppTab {
         }
     }
 
+    /// Hand the app the files picked for its ask `tag`. An app that isn't
+    /// built yet gets them once it is.
+    pub fn files_opened(&mut self, tag: &str, files: Vec<OpenedFile>, cx: &mut Context<Self>) {
+        match &self.state {
+            AppState::Open(app) => {
+                if let Err(error) = reports::panic::contain(|| app.files_opened(tag, files, cx)) {
+                    self.stopped(error, cx);
+                }
+            }
+            _ => self.pending_files.push((tag.to_string(), files)),
+        }
+    }
+
     /// The app panicked in a call the window made: its tab says so, the
     /// panic hook has written an `app_failed` report, and the next open
     /// builds it again.
@@ -336,12 +354,13 @@ impl AppTab {
     }
 
     /// The tab was closed: unload the app if it is built, and forget a
-    /// grant on its way, a failure and links still waiting. The next
+    /// grant on its way, a failure and links and files still waiting. The next
     /// activation starts over.
     pub fn close(&mut self, cx: &mut Context<Self>) {
         self.unload(cx);
         self.state = AppState::Closed;
         self.pending_links.clear();
+        self.pending_files.clear();
         // The answer still reaches the app's other tabs that wait for it;
         // the next to open asks again.
         let mut grants = self.grants();
@@ -378,6 +397,11 @@ impl AppTab {
         };
         for url in std::mem::take(&mut self.pending_links) {
             if let Err(error) = reports::panic::contain(|| app.open_link(&url, cx)) {
+                return self.stopped(error, cx);
+            }
+        }
+        for (tag, files) in std::mem::take(&mut self.pending_files) {
+            if let Err(error) = reports::panic::contain(|| app.files_opened(&tag, files, cx)) {
                 return self.stopped(error, cx);
             }
         }

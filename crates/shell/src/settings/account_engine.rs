@@ -18,7 +18,8 @@ use futures::stream::BoxStream;
 use futures::StreamExt as _;
 use isonomic_client::{AccountCalls, Client, ClientError};
 use isonomic_proto::account::{
-    self as wire, Anchor, EmailOutcome, OneTimeCode, PairingPurpose, PairingState, WalletCreate,
+    self as wire, Anchor, EmailChangeFinish, EmailOutcome, OneTimeCode, PairingPurpose,
+    PairingState, WalletCreate,
 };
 use isonomic_proto::{ErrorCode, WireError};
 
@@ -46,8 +47,10 @@ pub const ONLY_COMPUTER: &str =
 struct Sent {
     email: String,
     challenge: String,
-    /// The digits, in the test version, which sends no mail.
+    /// The digits, in the test version, which sends no mail; and, while
+    /// changing the account's email, the address it has and its digits.
     shown: Option<String>,
+    also: Option<(String, String)>,
 }
 
 #[derive(Default)]
@@ -118,15 +121,30 @@ impl EngineAccounts {
     }
 
     /// Keep the code just sent to `email`, and in a test build the code too.
-    async fn keep_sent(&self, email: String, challenge: String) {
+    /// Keep the challenge of a code sent to `email`, and, where the test
+    /// version shows codes, the one sent to `also` with it.
+    async fn keep_sent(&self, email: String, challenge: String, also: Option<String>) {
         #[cfg(feature = "test-sign-in")]
-        let shown = super::test_code::sent_to(&email).await;
+        let (shown, also) = {
+            let shown = super::test_code::sent_to(&email).await;
+            let also = match also {
+                Some(other) => super::test_code::sent_to(&other)
+                    .await
+                    .map(|code| (other, code)),
+                None => None,
+            };
+            (shown, also)
+        };
         #[cfg(not(feature = "test-sign-in"))]
-        let shown = None;
+        let (shown, also) = {
+            let _ = also;
+            (None, None)
+        };
         *self.sent.lock().unwrap() = Some(Sent {
             email,
             challenge,
             shown,
+            also,
         });
     }
 
@@ -229,12 +247,14 @@ impl AccountPort for EngineAccounts {
         self.available() && self.offers.pairing.load(Ordering::Relaxed)
     }
 
-    /// What the engine at `CAPSULE_REF` serves: adding an email, and none
-    /// of the rest. Most can't be asked about without doing it, so turn each
+    /// What the engine at `CAPSULE_REF` serves: adding an email, and
+    /// changing or removing a wallet account's; none of the rest. Most can't be asked about without doing it, so turn each
     /// on here with the pin that brings it.
     fn serves(&self) -> Serves {
         Serves {
             add_email: true,
+            change_email: true,
+            remove_email: true,
             ..Serves::default()
         }
     }
@@ -328,15 +348,18 @@ impl AccountPort for EngineAccounts {
     fn email_begin(&self, email: String) -> Answer<()> {
         self.ask(move |this, calls| async move {
             let challenge = calls.email_begin(&email).await?.challenge;
-            this.keep_sent(email, challenge).await;
+            this.keep_sent(email, challenge, None).await;
             Ok(())
         })
     }
 
     fn code_to_show(&self, email: &str) -> Option<String> {
         let sent = self.sent.lock().unwrap();
-        let sent = sent.as_ref().filter(|sent| sent.email == email)?;
-        sent.shown.clone()
+        let sent = sent.as_ref()?;
+        match &sent.also {
+            Some((other, code)) if other == email => Some(code.clone()),
+            _ => sent.shown.clone().filter(|_| sent.email == email),
+        }
     }
 
     fn email_verify(&self, email: String, code: String) -> Answer<EmailSignedIn> {
@@ -383,7 +406,7 @@ impl AccountPort for EngineAccounts {
     fn email_add_begin(&self, email: String) -> Answer<()> {
         self.ask(move |this, calls| async move {
             let challenge = calls.email_add_begin(&email).await?.challenge;
-            this.keep_sent(email, challenge).await;
+            this.keep_sent(email, challenge, None).await;
             Ok(())
         })
     }
@@ -396,6 +419,35 @@ impl AccountPort for EngineAccounts {
             calls
                 .email_add_finish(&challenge, OneTimeCode::new(code))
                 .await?;
+            *this.sent.lock().unwrap() = None;
+            Ok(())
+        })
+    }
+
+    fn email_change_begin(&self, email: String) -> Answer<()> {
+        self.ask(move |this, calls| async move {
+            let challenge = calls.email_change_begin(&email).await?.challenge;
+            // The code to the address the account has, where it is shown.
+            let current = match cfg!(feature = "test-sign-in") {
+                true => calls.methods().await.ok().and_then(|methods| methods.email),
+                false => None,
+            };
+            this.keep_sent(email, challenge, current).await;
+            Ok(())
+        })
+    }
+
+    fn email_change_finish(&self, email: String, code: String, old_code: String) -> Answer<()> {
+        let Some(challenge) = self.challenge_for(&email) else {
+            return Box::pin(async { Err(NO_CODE.to_owned()) });
+        };
+        self.ask(move |this, calls| async move {
+            let finish = EmailChangeFinish {
+                challenge,
+                code: OneTimeCode::new(code),
+                old_code: OneTimeCode::new(old_code),
+            };
+            calls.email_change_finish(finish).await?;
             *this.sent.lock().unwrap() = None;
             Ok(())
         })

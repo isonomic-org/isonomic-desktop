@@ -11,75 +11,20 @@ use std::time::Duration;
 use futures::StreamExt as _;
 use isonomic_proto::account::Anchor;
 use isonomic_proto::{ErrorCode, WireError};
-use isonomic_testkit::{
-    FakeAccount, TestEngine, ACCOUNT_CODE, PAIRING_URI, PHONE_WALLET, PHONE_WALLET_NAME,
-};
-use shell::settings::account_engine::{EngineAccounts, ONLY_COMPUTER};
+use isonomic_testkit::{ACCOUNT_CODE, PAIRING_URI, PHONE_WALLET, PHONE_WALLET_NAME};
+use shell::settings::account_engine::ONLY_COMPUTER;
 use shell::settings::account_port::{
     AccountKind, AccountPort as _, ChainStatus, EmailSignedIn, Serves, WalletStatus, NOT_YET,
 };
 use shell::settings::wallet_pairing::{PairFor, NO_PHONE_WALLET};
-use tokio::runtime::Runtime;
 
 const PERSON: &str = "person@example.com";
 const RIGHT: &str = ACCOUNT_CODE;
 const EXISTING: &str = "0x1111111111111111111111111111111111111111";
 
-struct Rig {
-    runtime: Runtime,
-    engine: TestEngine,
-    accounts: EngineAccounts,
-}
-
-impl Rig {
-    /// An engine where "Only this device" is off.
-    fn new() -> Rig {
-        let rig = Self::only_here();
-        rig.engine.models().set_remote_enabled(true);
-        rig
-    }
-
-    /// An engine as it first starts: "Only this device" is on.
-    fn only_here() -> Rig {
-        let runtime = tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(1)
-            .enable_all()
-            .build()
-            .unwrap();
-        let engine = runtime.block_on(async { TestEngine::new() });
-        let client = engine.client_on(runtime.handle());
-        let accounts = EngineAccounts::new(client);
-        Rig {
-            runtime,
-            engine,
-            accounts,
-        }
-    }
-
-    fn wait<T>(&self, answer: impl std::future::Future<Output = T>) -> T {
-        let limit = Duration::from_secs(10);
-        let answer = async { tokio::time::timeout(limit, answer).await };
-        self.runtime.block_on(answer).expect("answered in time")
-    }
-
-    fn service(&self) -> FakeAccount {
-        self.engine.account()
-    }
-
-    /// Pair the phone wallet for `purpose`, through to the end.
-    fn pair(&self, purpose: PairFor) -> WalletStatus {
-        let pairing = self.wait(self.accounts.wallet_begin(purpose)).unwrap();
-        let mut after = None;
-        loop {
-            let now = self.wait(self.accounts.wallet_status(pairing.id.clone(), after));
-            let now = now.unwrap();
-            if now.status.ended() {
-                return now.status;
-            }
-            after = Some(now.step);
-        }
-    }
-}
+#[path = "support/account_rig.rs"]
+mod account_rig;
+use account_rig::Rig;
 
 #[test]
 fn what_is_offered_is_known_once_the_account_is_read() {
@@ -166,12 +111,15 @@ fn an_engine_that_lists_no_computers_still_shows_the_account() {
     rig.engine.fail_next("account.devices", locked);
     let listed = rig.wait(rig.accounts.devices());
     assert!(listed.is_err_and(|why| why.contains("The key store is locked.")));
-    // What the pinned engine can't do is not offered: only adding an email.
-    let only_adding = Serves {
+    // What the pinned engine can't do is not offered: only a wallet
+    // account's own email.
+    let own_email = Serves {
         add_email: true,
+        change_email: true,
+        remove_email: true,
         ..Serves::default()
     };
-    assert_eq!(rig.accounts.serves(), only_adding);
+    assert_eq!(rig.accounts.serves(), own_email);
     rig.engine.fail_next("account.export", unknown);
     assert_eq!(rig.wait(rig.accounts.export()), Err(NOT_YET.to_owned()));
 }
@@ -318,40 +266,6 @@ fn a_phone_wallet_with_no_relay_says_so_plainly() {
     rig.service().set_reachable(false);
     let said = rig.wait(rig.accounts.wallet_status(pairing.unwrap().id, None));
     assert_eq!(said.map(|now| now.status), Err(NO_PHONE_WALLET.to_owned()));
-}
-
-#[test]
-fn a_wallet_account_adds_an_email() {
-    let rig = Rig::new();
-    assert!(rig.accounts.serves().add_email);
-    assert!(matches!(
-        rig.pair(PairFor::NewAccount),
-        WalletStatus::Done(_)
-    ));
-    rig.wait(rig.accounts.email_add_begin(PERSON.into()))
-        .unwrap();
-    let wrong = rig.wait(
-        rig.accounts
-            .email_add_finish(PERSON.into(), "000000".into()),
-    );
-    assert!(wrong.is_err_and(|why| !why.is_empty()));
-    let other = rig.wait(
-        rig.accounts
-            .email_add_finish("other@example.com".into(), RIGHT.into()),
-    );
-    assert!(other.is_err(), "a code is for the address it was sent to");
-    rig.wait(rig.accounts.email_add_finish(PERSON.into(), RIGHT.into()))
-        .unwrap();
-    let account = rig.wait(rig.accounts.get()).unwrap().unwrap();
-    assert_eq!(
-        account.kind,
-        AccountKind::Wallet,
-        "still the wallet's account"
-    );
-    assert_eq!(account.email.as_deref(), Some(PERSON));
-    // An account that has an email is refused another, in the engine's words.
-    let again = rig.wait(rig.accounts.email_add_begin("second@example.com".into()));
-    assert!(again.is_err_and(|why| !why.is_empty()));
 }
 
 #[test]

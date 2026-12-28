@@ -36,6 +36,7 @@ impl Settings {
         self.models.asked = true;
         self.read_catalogue(cx);
         self.read_providers(cx);
+        self.read_usage(cx);
         self.models.only_here_failed = None;
         self.read_only_here(cx);
         let profile = engine.profile();
@@ -302,7 +303,8 @@ impl Settings {
         })
     }
 
-    /// Disconnect the provider `id`, then read the providers again.
+    /// Disconnect the provider `id`, then read the providers again. What
+    /// was known of it goes with it.
     pub fn remove_provider(&mut self, id: String, cx: &mut Context<Self>) {
         let Some(engine) = self.engine.clone() else {
             return;
@@ -317,8 +319,9 @@ impl Settings {
             let answer = remove.await;
             let _ = view.update(cx, |view, cx| {
                 view.models.removing.remove(&id);
-                if let Err(why) = answer {
-                    view.models.remove_failed = Some((id, why));
+                match answer {
+                    Ok(()) => view.models.forget_provider(&id),
+                    Err(why) => view.models.remove_failed = Some((id, why)),
                 }
                 view.read_providers(cx);
                 view.read_catalogue(cx);
