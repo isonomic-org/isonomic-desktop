@@ -91,11 +91,13 @@ pub const HOSTED_TEST_ACCOUNTS: &str =
     "This build signs in to a test service. The code is emailed to the address you give.";
 
 /// Whether the engine signs in against a hosted test service: the test
-/// version hands it the service's address when it was built for one
-/// (`engine_link::test_version`). Never in an ordinary build.
+/// version hands it the service's address and key when it was built for
+/// one (`engine_link::test_version`). Never in an ordinary build.
 pub fn hosted_test_service() -> bool {
+    let set = |name| std::env::var_os(name).is_some_and(|value| !value.is_empty());
     cfg!(feature = "test-sign-in")
-        && std::env::var_os("ISONOMIC_TEST_SIGN_IN_URL").is_some_and(|url| !url.is_empty())
+        && set("ISONOMIC_TEST_SIGN_IN_URL")
+        && set("ISONOMIC_TEST_SIGN_IN_KEY")
 }
 
 /// What is said under the sign-in buttons where they can be used.
