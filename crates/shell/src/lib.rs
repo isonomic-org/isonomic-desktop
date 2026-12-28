@@ -182,6 +182,8 @@ pub struct Shell {
     /// counts while its dialog still holds the other end.
     dialogs: Vec<(SharedString, std::rc::Weak<()>)>,
     notices: notices::Slot,
+    /// Apps' requests that need the window, answered at the next draw.
+    window_asks: Vec<requests::WindowAsk>,
     /// Tab goes on when what had the focus left the screen.
     tab_focus: focus::Slot,
 }
@@ -224,6 +226,7 @@ impl Shell {
             data_saving: None,
             dialogs: Vec::new(),
             notices: Default::default(),
+            window_asks: Vec::new(),
             tab_focus: Default::default(),
         }
     }
