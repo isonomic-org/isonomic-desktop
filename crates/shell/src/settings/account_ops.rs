@@ -53,9 +53,9 @@ impl Settings {
     }
 
     /// Draw what this version leaves out: the rows for a later version
-    /// and removing another computer. The parts are kept working for a later version, and only their
-    /// tests ask for them, the check build through
-    /// `ISONOMIC_SETTINGS_LEFT_OUT`.
+    /// and removing another computer. The parts are kept working for a
+    /// later version, and only their tests ask for them, the check build
+    /// through `ISONOMIC_SETTINGS_LEFT_OUT`.
     pub fn show_left_out(&mut self, cx: &mut Context<Self>) {
         self.left_out = true;
         cx.notify();

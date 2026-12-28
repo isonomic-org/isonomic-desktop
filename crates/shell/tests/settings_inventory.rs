@@ -145,10 +145,7 @@ fn every_id_settings_builds_is_in_the_inventory() {
             built.push(("section", section.to_string()));
         }
     }
-    built.push((
-        "control",
-        ids::control("account", "recovery-kit").to_string(),
-    ));
+    built.push(("control", ids::control("account", "close").to_string()));
     for (_, id) in &built {
         assert!(listed(&items, id), "{id} is not in the inventory");
     }
@@ -176,7 +173,7 @@ fn the_pattern_rule_is_strict() {
         "settings.{page}.offline",
         "settings.models.offline"
     ));
-    assert!(matches("{row}.why", "settings.account.recovery-kit.why"));
+    assert!(matches("{row}.why", "settings.account.erase-identity.why"));
     assert!(!matches("settings.{page}.offline", "settings..offline"));
     assert!(!matches("settings.{page}", "settings.models.offline.x"));
     assert!(matches("settings.{page}", "settings.models"));
