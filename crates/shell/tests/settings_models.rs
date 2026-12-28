@@ -505,6 +505,62 @@ fn a_provider_is_tested_and_says_what_was_sent_to_it(cx: &mut TestAppContext) {
     assert!(matches!(gone, Tested::Failed(why) if !why.is_empty()));
 }
 
+/// A removed provider takes how its test went and what was sent to it
+/// along: one added again starts fresh.
+#[ui::test]
+fn a_removed_provider_is_forgotten(cx: &mut TestAppContext) {
+    let h = open(cx, models::PAGE);
+    let add = |cx: &mut TestAppContext| {
+        let add = add_provider::call("Lab", 0, "https://lab.example/v1", "key-1").unwrap();
+        let task = h.view.update(cx, |v, cx| v.add_provider(add, cx));
+        cx.run_until_parked();
+        assert_eq!(cx.foreground_executor().block_test(task), Ok(()));
+        h.view.read_with(cx, |v, _| {
+            v.models_data().providers.ready().expect("providers read")[0]
+                .id
+                .clone()
+        })
+    };
+    let id = add(cx);
+    h.engine.models().add_usage(ModelUsage {
+        model: format!("{id}/chat"),
+        replies: 1,
+        input_tokens: 500,
+        ..ModelUsage::default()
+    });
+    h.engine.models().add_usage(ModelUsage {
+        model: "elsewhere/chat".into(),
+        input_tokens: 99,
+        ..ModelUsage::default()
+    });
+    h.view.update(cx, |v, cx| v.load_models(cx));
+    h.view.update(cx, |v, cx| v.test_provider(id.clone(), cx));
+    cx.run_until_parked();
+    let known = h.view.read_with(cx, |v, _| {
+        let data = v.models_data();
+        (data.tested.get(&id).cloned(), data.sent(&id))
+    });
+    assert_eq!(known, (Some(Tested::Passed), Loaded::Ready(500)));
+
+    h.view.update(cx, |v, cx| v.remove_provider(id.clone(), cx));
+    cx.run_until_parked();
+    let forgotten = |cx: &mut TestAppContext, id: &str| {
+        h.view.read_with(cx, |v, _| {
+            let data = v.models_data();
+            (data.tested.get(id).cloned(), data.sent(id))
+        })
+    };
+    assert_eq!(forgotten(cx, &id), (None, Loaded::Ready(0)));
+    // Another provider's usage stays.
+    let elsewhere = h
+        .view
+        .read_with(cx, |v, _| v.models_data().sent("elsewhere"));
+    assert_eq!(elsewhere, Loaded::Ready(99));
+
+    let again = add(cx);
+    assert_eq!(forgotten(cx, &again), (None, Loaded::Ready(0)));
+}
+
 #[ui::test]
 fn a_connection_is_added_signed_in_and_removed(cx: &mut TestAppContext) {
     let h = open(cx, connectors::PAGE);
