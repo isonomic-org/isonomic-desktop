@@ -45,6 +45,7 @@ pub mod nav;
 pub mod only_here;
 pub mod pages;
 pub mod privacy_ops;
+pub mod providers_ops;
 mod search_key;
 pub mod states;
 pub mod storage_ops;

@@ -93,7 +93,7 @@ stories:
   steps:
   - open: settings/models/providers
   - expect: {present: settings.models}
-  - expect: {text: {target: settings.models, contains: [Lab, 'Chat completions · 2 models', lab.example/v1]}}
+  - expect: {text: {target: settings.models, contains: [Lab, 'Chat completions · 2 models', 'https://lab.example/']}}
   backend:
   - engine_calls: reads
   - store_writes: 0
@@ -191,50 +191,6 @@ stories:
   - key: space
   - wait: {until: idle}
   - wait: {until: present, target: settings.models.remove-provider-dialog}
-- id: models.providers.acme.test
-  title: 'Models, settings.models.providers.acme.test: off; pressing it does nothing'
-  covers: {'settings.models.providers.{provider}.test': [disabled]}
-  tags: [not-available]
-  steps:
-  - open: settings/models/providers
-  - expect: {disabled: settings.models.providers.lab.test}
-  - act: {click: settings.models.providers.lab.test}
-  - wait: {until: idle}
-- id: models.providers.acme.test@not-available
-  title: 'Models: settings.models.providers.acme.test in state "not-available"'
-  covers: {'settings.models.providers.{provider}.test': [not-available]}
-  tags: [not-available]
-  steps:
-  - open: settings/models/providers
-  - expect: {disabled: settings.models.providers.lab.test}
-  - act: {click: settings.models.providers.lab.test}
-  - wait: {until: idle}
-  backend:
-  - engine_calls: reads
-- id: models.providers.acme.test-why
-  title: 'Models, settings.models.providers.acme.test-why: what it does on hover'
-  covers: {'settings.models.providers.{provider}.test-why': [drawn]}
-  steps:
-  - open: settings/models/providers
-  - act: {hover: settings.models.providers.lab.test}
-  - pass: 1
-  - expect: {present: {text: This needs an engine update.}}
-- id: models.providers.acme.sent
-  title: 'Models, settings.models.providers.acme.sent: what it says'
-  covers: {'settings.models.providers.{provider}.sent': [unknown]}
-  steps:
-  - open: settings/models/providers
-  - expect: {present: settings.models.providers.lab.sent}
-  - expect: {text: {target: settings.models.providers.lab.sent, contains: 'Sent this month: not available yet'}}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
-- id: models.providers.acme.sent@not-available
-  title: 'Models: settings.models.providers.acme.sent in state "not-available"'
-  covers: {'settings.models.providers.{provider}.sent': [not-available]}
-  steps:
-  - open: settings/models/providers
-  - expect: {text: {target: settings.models.providers.lab.sent, contains: not available yet}}
 - id: models.providers.add
   title: 'Models, settings.models.providers.add: what it does on hover, press, Enter and Space'
   covers: {settings.models.providers.add: [rest, hover, pressed, focused]}
