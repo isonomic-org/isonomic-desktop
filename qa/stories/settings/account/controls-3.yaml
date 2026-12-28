@@ -109,30 +109,6 @@ stories:
   - expect: {absent: [settings.account.email-dialog.code-sent, settings.account.email-dialog.code]}
   backend:
   - call: {name: account.email_verify, times: 0}
-- id: account.email-dialog@new-account
-  title: 'Account: settings.account.email-dialog in state "new-account"'
-  covers: {settings.account.email-dialog: [new-account]}
-  given: {account: {signed_in: null}}
-  steps:
-  - open: settings/account
-  - act: {click: settings.account.sign-in.email}
-  - wait: {until: present, target: settings.account.email-dialog}
-  - act: {click: {role: TextInput, name: name@example.com}}
-  - wait: {until: focused, target: {role: TextInput, name: name@example.com}}
-  - key: cmd-a
-  - type: robin@example.com
-  - wait: {until: idle}
-  - act: {click: settings.account.email-dialog.continue}
-  - wait: {until: idle}
-  - wait: {until: present, target: settings.account.email-dialog.code-sent}
-  - act: {click: settings.account.email-dialog.code}
-  - type: '123456'
-  - wait: {until: idle}
-  - expect: {text: {target: settings.account.email-dialog.signed-in, contains: You’re signed in. Your account is not on the chain yet.}}
-  - expect: {absent: settings.account.email-dialog.save-kit}
-  - act: {click: settings.account.email-dialog.close}
-  - wait: {until: absent, target: settings.account.email-dialog}
-  - expect: {text: {target: settings.account.address, contains: test-account-000…-address}}
 - id: account.email-dialog@joined
   title: 'Account: settings.account.email-dialog in state "joined"'
   covers: {settings.account.email-dialog: [joined]}

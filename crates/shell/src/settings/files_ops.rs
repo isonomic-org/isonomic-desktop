@@ -3,7 +3,6 @@
 
 //! Where files are saved: the folder the window's own save dialogs open
 //! in, chosen on General. The person still picks each file's place there.
-//! The recovery kit's dialog opens in Documents, whatever is chosen.
 //! An app's save opens here too; the app is never told the folder.
 
 use std::path::PathBuf;

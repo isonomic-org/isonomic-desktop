@@ -21,7 +21,6 @@ use futures::future::BoxFuture;
 use isonomic_app::MemorySettings;
 use isonomic_client::Live;
 use isonomic_proto::connections::Connection;
-use isonomic_proto::identity::KitStatus;
 use isonomic_proto::models::CatalogueEntry;
 use isonomic_proto::providers::ModelProvider;
 use shell::logs::LogSource;
@@ -191,10 +190,6 @@ struct Engine {
 impl SettingsEngine for Engine {
     fn live(&self) -> watch::Receiver<Live> {
         self.live.clone()
-    }
-
-    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
-        Box::pin(async { Ok(KitStatus::default()) })
     }
 
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {

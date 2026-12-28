@@ -36,7 +36,6 @@ pub mod machine;
 mod machines;
 mod only_here;
 mod props;
-pub mod recover;
 mod rewind;
 mod setup_view;
 mod sign_in;
@@ -77,8 +76,8 @@ use ui::component::input::InputState;
 /// rest.
 const FRAME: Duration = Duration::from_millis(13);
 
-/// What the person chose: to recover an account, on "Get started", or a
-/// new one, once they have finished the last step.
+/// What the person chose: an account they have, which signing in finds,
+/// or a new one, once they have finished the last step.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Chosen {
     NewAccount,
@@ -190,12 +189,6 @@ pub struct Onboarding {
     setup: Option<(ui::SharedString, bool)>,
     set_up_done: bool,
     setup_shown: bool,
-    /// "Recover your account", while it is open.
-    recovering: Option<Entity<recover::Recover>>,
-    /// Was the account recovered from a kit? Then the later steps say so.
-    /// Never reset: once restored, the engine holds that ID, and declining
-    /// the terms and starting again reads the same ID back.
-    restored: bool,
 }
 
 impl EventEmitter<Chosen> for Onboarding {}
@@ -296,8 +289,6 @@ impl Onboarding {
             setup: None,
             set_up_done: false,
             setup_shown: false,
-            recovering: None,
-            restored: false,
         }
     }
 
@@ -330,13 +321,10 @@ impl Onboarding {
 
     /// A press on one of the two ways to start. A new account goes on to
     /// the third screen, and so does one the person has: signing in with its
-    /// email or its wallet finds it. Only where nothing can sign
-    /// in is it brought back from a saved kit ("Recover your account").
+    /// email or its wallet finds it.
     pub fn choose(&mut self, choice: Chosen, cx: &mut Context<Self>) {
-        match choice {
-            Chosen::Recover if !self.accounts.available() => self.begin_recover(cx),
-            Chosen::NewAccount | Chosen::Recover => self.begin_terms(cx),
-        }
+        let _ = choice;
+        self.begin_terms(cx);
     }
 
     /// Start the clock and the laptop's frames. Called at the first draw.
@@ -484,7 +472,7 @@ pub fn open(
         let view = cx.new(|cx| Onboarding::over(backend, cx).with_sound());
         let handle = window.window_handle();
         cx.subscribe(&view, move |_, choice: &Chosen, cx| {
-            // Recovering an account ends as a new one does, with this.
+            // An account the person has ends as a new one does, with this.
             if *choice != Chosen::NewAccount {
                 return;
             }

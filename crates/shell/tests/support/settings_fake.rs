@@ -9,7 +9,7 @@
 use futures::future::BoxFuture;
 use isonomic_client::Live;
 use isonomic_proto::connections::{Connection, ConnectionTool};
-use isonomic_proto::identity::{Identity, KitStatus};
+use isonomic_proto::identity::Identity;
 use isonomic_proto::models::CatalogueEntry;
 use isonomic_proto::permissions::Permissions;
 use isonomic_proto::providers::ModelProvider;
@@ -92,10 +92,6 @@ fn answer<T: Send + 'static>(lists: Lists, filled: impl FnOnce() -> T, empty: T)
 impl SettingsEngine for Fake {
     fn live(&self) -> watch::Receiver<Live> {
         self.live.clone()
-    }
-
-    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
-        Box::pin(async { Ok(KitStatus::default()) })
     }
 
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
@@ -323,8 +319,6 @@ pub fn account_dialogs(
     use ui::AppContext as _;
     let mut found = std::collections::BTreeSet::new();
     for which in [
-        Which::Kit,
-        Which::Restore,
         Which::Email,
         Which::Wallet,
         Which::SignOut,

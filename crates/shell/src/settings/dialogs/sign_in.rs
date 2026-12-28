@@ -29,7 +29,7 @@ use super::super::data_account::{well_formed, AccountData, EmailFlow, EmailFor, 
 use super::super::{ids, only_here, Settings};
 use crate::dialog_keys::pressable;
 
-use super::account::{action, closing, leave, line, on, open, Shown, Which};
+use super::account::{action, closing, leave, line, on, Shown, Which};
 
 /// What these dialogs keep between frames.
 pub struct Parts {
@@ -355,7 +355,12 @@ fn closing_button(
     action(dialog, "cancel", "Cancel", leave(view))
 }
 
-fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mut App) -> Shown {
+fn sign_out(
+    view: &WeakEntity<Settings>,
+    data: &AccountData,
+    parts: &Parts,
+    _cx: &mut App,
+) -> Shown {
     let id = Which::SignOut.id();
     let title: SharedString = "Sign out on this computer".into();
     let Some(flow) = &data.sign_out else {
@@ -370,7 +375,6 @@ fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: 
             closing(view, &id),
         );
     };
-    let guard = view.upgrade().is_some_and(|v| v.read(cx).kit_guard());
     let delete = flow.delete_data;
     let choice = |name: &str, label: &'static str, on_delete: bool| {
         let view = view.clone();
@@ -403,26 +407,9 @@ fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: 
     if flow.blocked {
         body = body.child(line(ids::part(&id, "blocked"), ONE_AT_A_TIME));
     }
-    let footer = DialogFooter::new().child(closing_button(view, &id).track_focus(&parts.cancel));
-    let footer = if guard {
-        body = body.child(line(
-            ids::part(&id, "kit-guard"),
-            "Save your recovery kit first. This is the only computer in your account.",
-        ));
-        let release = leave(view);
-        let view = view.clone();
-        footer.child(action(
-            &id,
-            "save-kit",
-            "Save recovery kit",
-            move |window, cx| {
-                release(window, cx);
-                open(view.clone(), Which::Kit, window, cx);
-            },
-        ))
-    } else {
-        footer.child(action(&id, "confirm", "Sign out", on(view, |v, cx| v.sign_out(cx))).primary())
-    };
+    let footer = DialogFooter::new()
+        .child(closing_button(view, &id).track_focus(&parts.cancel))
+        .child(action(&id, "confirm", "Sign out", on(view, |v, cx| v.sign_out(cx))).primary());
     (title, body.into_any_element(), footer)
 }
 

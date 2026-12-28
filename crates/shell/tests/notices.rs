@@ -19,7 +19,6 @@ use isonomic_app::{
     register, testing::wait_until, App, AppContext as Host, Attention, MemorySettings,
 };
 use isonomic_client::Live;
-use isonomic_proto::identity::KitStatus;
 use isonomic_proto::models::{DownloadOutcome, DownloadProgress};
 use isonomic_proto::{Manifest, ServiceState, ServiceStatus, SystemStatus};
 use isonomic_testkit::TestEngine;
@@ -112,10 +111,6 @@ impl LogSource for Engine {
 impl SettingsEngine for Engine {
     fn live(&self) -> watch::Receiver<Live> {
         self.live.clone()
-    }
-
-    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
-        Box::pin(async { Ok(KitStatus::default()) })
     }
 
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {

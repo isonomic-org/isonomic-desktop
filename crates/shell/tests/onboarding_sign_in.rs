@@ -306,6 +306,5 @@ fn a_person_with_an_account_gets_back_in_by_signing_in(cx: &mut TestAppContext) 
     // The email or the wallet finds the account: no kit is asked for.
     view.update(cx, |view, cx| view.choose(Chosen::Recover, cx));
     cx.run_until_parked();
-    assert!(view.read_with(cx, |view, _| view.recovering().is_none()));
     assert!(view.read_with(cx, |view, _| view.terms_now().is_some()));
 }

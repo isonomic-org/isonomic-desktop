@@ -77,7 +77,6 @@ use dictionary_ops::DictionaryState;
 use engine::SettingsEngine;
 use model::{ModelEvent, SettingsModel};
 use pages::about::AboutInputs;
-use pages::account::KitRow;
 use pages::{EngineOps, LoginRow, PageInputs};
 use storage_ops::StorageData;
 
@@ -108,14 +107,9 @@ pub struct Settings {
     login_row: Option<LoginRow>,
     /// What About shows from the window.
     about: AboutInputs,
-    /// The recovery kit's row, once Settings follows the engine.
-    kit: Option<KitRow>,
     /// Whether what this version leaves out is drawn all the same: rows
-    /// for a later version, saving and restoring a recovery kit, and
-    /// removing another computer.
+    /// for a later version and removing another computer.
     left_out: bool,
-    /// The kit's status still being asked for; replacing it drops it.
-    kit_ask: Option<Task<()>>,
     /// What Models shows from the engine.
     models: ModelsData,
     /// Downloads this window follows, by model id.
@@ -218,11 +212,7 @@ impl Settings {
                                     // pages show from the engine. Gone:
                                     // an ask still waiting is dropped
                                     // and its row says why.
-                                    if view.kit.is_some() {
-                                        view.refresh(cx);
-                                    } else {
-                                        view.ask_again(cx);
-                                    }
+                                    view.ask_again(cx);
                                     cx.notify();
                                 }
                             })
@@ -255,9 +245,7 @@ impl Settings {
             login: None,
             login_row: None,
             about: AboutInputs::default(),
-            kit: None,
             left_out: false,
-            kit_ask: None,
             models: ModelsData::default(),
             downloads: HashMap::new(),
             connectors: ConnectorsData::default(),
@@ -290,9 +278,6 @@ impl Settings {
     /// Ask the engine again for what the pages show from it: each time
     /// Settings is shown.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
-        if let Some(engine) = self.engine.clone() {
-            self.follow_kit(engine, cx);
-        }
         self.read_login(cx);
         self.ask_again(cx);
     }
@@ -486,7 +471,6 @@ impl Render for Settings {
             engine: self.engine.clone(),
             offline: self.offline(),
             live: self.live.clone(),
-            kit: self.kit.clone(),
             left_out: self.left_out,
             ops: self.ops.clone(),
             files: self.files_row(cx),
@@ -500,7 +484,6 @@ impl Render for Settings {
             shortcut_search: self.shortcut_search.clone(),
             reports_kept: self.reports.is_some(),
             account: self.account.clone(),
-            kit_guard: self.kit_guard(),
             dictionary: DictionaryState {
                 words: dictionary::read(self.model.read(cx)),
                 loaded: self.model.read(cx).loaded(),

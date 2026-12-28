@@ -12,11 +12,9 @@ use std::sync::Arc;
 use futures::future::BoxFuture;
 use isonomic_app::{MemorySettings, SettingsStore};
 use isonomic_client::Live;
-use isonomic_proto::identity::KitStatus;
 use serde_json::{json, Value};
 use shell::logs::LogSource;
 use shell::settings::engine::SettingsEngine;
-use shell::settings::pages::account::KitRow;
 use shell::settings::pages::first_id;
 use shell::settings::{ids, nav, Settings, APP, KEY};
 use tokio::sync::watch;
@@ -35,10 +33,6 @@ struct Engine {
 impl SettingsEngine for Engine {
     fn live(&self) -> watch::Receiver<Live> {
         self.live.clone()
-    }
-
-    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
-        Box::pin(async { Ok(KitStatus::default()) })
     }
 
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
@@ -404,36 +398,6 @@ fn a_reset_before_the_kept_settings_arrive_is_kept(cx: &mut TestAppContext) {
     assert_eq!(
         store.get(APP, KEY),
         Some(json!({ "later.of_a_newer_build": 1 }))
-    );
-}
-
-#[ui::test]
-fn the_kit_row_says_the_engine_is_not_running_and_asks_once_it_is(cx: &mut TestAppContext) {
-    let (tell, live) = watch::channel(Live::default());
-    let engine: Arc<dyn SettingsEngine> = Arc::new(Engine { live });
-    let h = open_with(cx, Arc::new(MemorySettings::default()), Some(engine));
-    h.view.update(cx, |view, cx| view.refresh(cx));
-    cx.run_until_parked();
-    let row = h.view.read_with(cx, |view, _| view.kit().cloned());
-    assert_eq!(
-        row,
-        Some(KitRow::Failed("the engine is not running".into()))
-    );
-    assert_eq!(row.unwrap().status(), "Unknown");
-    // Drawn without asking again, while the engine is still not running.
-    go(cx, &h, "account");
-    assert_eq!(
-        h.view.read_with(cx, |view, _| view.kit().cloned()),
-        Some(KitRow::Failed("the engine is not running".into()))
-    );
-    tell.send_replace(Live {
-        connected: true,
-        ..Live::default()
-    });
-    cx.run_until_parked();
-    assert_eq!(
-        h.view.read_with(cx, |view, _| view.kit().cloned()),
-        Some(KitRow::Known(KitStatus::default()))
     );
 }
 

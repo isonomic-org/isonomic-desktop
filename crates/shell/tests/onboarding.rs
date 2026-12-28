@@ -48,13 +48,12 @@ fn once_settled_it_offers_the_two_ways_to_start(cx: &mut TestAppContext) {
     assert!(shown(cx, window, "onboarding"));
     view.update(cx, |view, cx| view.skip(cx));
     assert!(view.read_with(cx, |view, _| view.settled()));
-    for id in [
-        "onboarding-title",
-        "onboarding-new-account",
-        "onboarding-recover",
-    ] {
+    for id in ["onboarding-title", "onboarding-new-account"] {
         assert!(shown(cx, window, id), "{id}");
     }
+    // "Recover existing account" leads to signing in, which this build
+    // doesn't offer.
+    assert!(!shown(cx, window, "onboarding-recover"));
 }
 
 #[ui::test]
@@ -77,14 +76,6 @@ fn a_button_says_what_was_chosen(cx: &mut TestAppContext) {
         .unwrap();
         cx.run_until_parked();
     };
-    // Recovering opens its card over the page; Back closes it, and
-    // nothing is chosen.
-    click(cx, "onboarding-recover");
-    assert!(shown(cx, window, "recover"));
-    click(cx, "recover-back");
-    assert!(!shown(cx, window, "recover"));
-    assert!(chosen.borrow().is_empty());
-
     // A new account goes to the third screen first, and is only chosen
     // once its terms are accepted.
     click(cx, "onboarding-new-account");
