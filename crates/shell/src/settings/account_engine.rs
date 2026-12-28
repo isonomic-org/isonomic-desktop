@@ -47,7 +47,8 @@ pub const ONLY_COMPUTER: &str =
 struct Sent {
     email: String,
     challenge: String,
-    /// The digits, in the test version, which sends no mail; and, while
+    /// The digits, in a test version on the stand-in, which sends no mail
+    /// (none with a hosted test service, which emails them); and, while
     /// changing the account's email, the address it has and its digits.
     shown: Option<String>,
     also: Option<(String, String)>,

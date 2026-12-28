@@ -4,7 +4,8 @@
 //! Which app is built: Isonomic, or Isonomic Test.
 //!
 //! The test version signs in with test accounts, against a stand-in service
-//! it carries and starts itself, because the real one is not there yet. It
+//! it carries and starts itself or a hosted test service it was built for,
+//! because the real one is not there yet. It
 //! is another app to the system: its own name and identifier, its own
 //! Capsule folder (`engine_link::test_version`), no `isonomic://` links, no
 //! login item and no updates. It goes to nobody but the people testing, and
