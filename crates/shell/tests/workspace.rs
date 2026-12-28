@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The workspace over a real client and the SDK's test engine: the
-//! catalogue with its pills and their reasons, downloads and removal; and
+//! catalogue with its pills and their reasons, what each licence limits,
+//! downloads and removal; and
 //! connections added, signed in with a pasted token or in the browser,
 //! followed as they change, and removed.
 
@@ -10,7 +11,9 @@ use std::time::Duration;
 
 use futures::StreamExt as _;
 use isonomic_proto::connections::ConnectionState;
-use isonomic_proto::models::{LogoPermission, Maker, MakerLogo, ModelFacts};
+use isonomic_proto::models::{
+    Commercial, LicenceTerms, LogoPermission, Maker, MakerLogo, ModelFacts,
+};
 use isonomic_testkit::TestEngine;
 use isonomic_testkit::SIGN_IN_PAGE;
 use shell::connectors;
@@ -101,6 +104,36 @@ fn each_model_names_its_maker_and_only_a_granted_logo_counts() {
     let (open, name) = maker("embed-small");
     assert!(!open.granted, "the maker's own terms are not enough");
     assert_eq!(name, "Open Lab", "its letter is the maker's");
+}
+
+/// Setup says what a model's licence limits before it is chosen: the
+/// engine's terms become the pill's words, and terms that limit nothing say
+/// nothing.
+#[test]
+fn a_model_says_what_its_licence_limits() {
+    let (runtime, engine, workspace) = engine();
+    let mut terms = LicenceTerms::new("Test License", Commercial::Limits);
+    terms.excluded_regions = vec!["Nowhere Land".into()];
+    let facts = |terms| ModelFacts {
+        licence_terms: Some(terms),
+        ..ModelFacts::default()
+    };
+    engine.models().catalogue_facts("chat-small", facts(terms));
+    let open = LicenceTerms::new("Apache-2.0", Commercial::Yes);
+    engine.models().catalogue_facts("embed-small", facts(open));
+    let catalog = runtime.block_on(workspace.catalogue()).unwrap();
+    let licence = |id: &str| {
+        let model = catalog.models.iter().find(|m| m.id == id).unwrap();
+        model.licence.clone()
+    };
+    assert_eq!(
+        licence("chat-small").as_deref(),
+        Some(
+            "The Test License licence: Commercial use is allowed only within its limits. \
+             It grants no rights in Nowhere Land."
+        )
+    );
+    assert_eq!(licence("embed-small"), None);
 }
 
 #[test]

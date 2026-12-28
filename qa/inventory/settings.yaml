@@ -149,6 +149,7 @@ screens:
       - {id: add-provider-dialog.cancel, kind: pressable}
       - {id: add-provider-dialog.confirm, kind: pressable, states: [busy]}
       - {id: remove-provider-dialog, kind: dialog}
+      - {id: licence-dialog, kind: dialog, note: "before a model whose licence limits it downloads"}
       - {id: providers.keys-note, kind: banner, status: built}
       - {id: default-chat, kind: choice, status: built, states: [not-available]}
       - {id: only-this-device, kind: switch, status: built, states: [not-available, "on", "off", unread]}
