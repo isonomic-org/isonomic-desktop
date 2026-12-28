@@ -3,8 +3,9 @@
 
 //! What the test version does that Isonomic does not.
 //!
-//! It signs in with test accounts, against a stand-in for the sign-in
-//! service that runs on this computer. The stand-in is a program beside the
+//! It signs in with test accounts, against the hosted test service it was
+//! built for, or else against a stand-in for the sign-in service that runs
+//! on this computer. The stand-in is a program beside the
 //! window, which starts it, starts it again if it ends, and stops it on
 //! Quit. Its accounts and the codes it would mail are in a folder of the
 //! Capsule.
@@ -42,6 +43,45 @@ const ENDS_IN: Duration = Duration::from_secs(20);
 /// holds the other end of the input: a window that crashed leaves none
 /// behind. Either end ends the group both are in.
 const KEEPER: &str = r#"{ "$0" "$1"; kill 0; } & read -r _; kill 0"#;
+
+/// The variable that names a hosted test sign-in service, `https://` and a
+/// host. The engine reads it, with [`ENV_KEY`], in place of the stand-in.
+pub const ENV_URL: &str = "ISONOMIC_TEST_SIGN_IN_URL";
+/// The variable that holds that service's test key. Never logged.
+pub const ENV_KEY: &str = "ISONOMIC_TEST_SIGN_IN_KEY";
+
+/// The hosted test service this build was made for: both variables, as
+/// they were when it was built, or nothing. A build made without them
+/// runs the stand-in on this computer instead. Neither value is in the
+/// sources: the build that makes the test version supplies them.
+pub fn built_for() -> Option<(&'static str, &'static str)> {
+    hosted(
+        option_env!("ISONOMIC_TEST_SIGN_IN_URL"),
+        option_env!("ISONOMIC_TEST_SIGN_IN_KEY"),
+    )
+}
+
+/// Both values, when both are given and the address is `https://`.
+fn hosted<'a>(url: Option<&'a str>, key: Option<&'a str>) -> Option<(&'a str, &'a str)> {
+    let (url, key) = (url?.trim(), key?.trim());
+    (url.starts_with("https://") && url.len() > "https://".len() && !key.is_empty())
+        .then_some((url, key))
+}
+
+/// Have the engine this process starts sign in against the hosted test
+/// service the build was made for, unless the variables are set already.
+/// Whether it will. Call it first in `main`, while there is one thread.
+pub fn use_hosted_sign_in() -> bool {
+    if std::env::var_os(ENV_URL).is_some() || std::env::var_os(ENV_KEY).is_some() {
+        return true;
+    }
+    let Some((url, key)) = built_for() else {
+        return false;
+    };
+    std::env::set_var(ENV_URL, url);
+    std::env::set_var(ENV_KEY, key);
+    true
+}
 
 /// The test version's Capsule under `home`.
 pub fn capsule(home: &Path) -> Option<PathBuf> {
@@ -184,6 +224,20 @@ impl StandIn {
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn a_hosted_service_needs_both_values_and_https() {
+        let key = Some("test-key");
+        assert_eq!(
+            hosted(Some("https://sign-in.example"), key),
+            Some(("https://sign-in.example", "test-key"))
+        );
+        assert_eq!(hosted(Some("http://sign-in.example"), key), None);
+        assert_eq!(hosted(Some("https://"), key), None);
+        assert_eq!(hosted(Some("https://sign-in.example"), Some(" ")), None);
+        assert_eq!(hosted(None, key), None);
+        assert_eq!(hosted(Some("https://sign-in.example"), None), None);
+    }
 
     #[test]
     fn its_capsule_is_beside_isonomics_and_not_the_same() {
