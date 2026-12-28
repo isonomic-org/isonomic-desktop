@@ -339,7 +339,7 @@ stories:
   covers: {turn-0: [worst-text]}
   tags: [break-it]
   sizes: all
-  known: {why: 'Since Chat 93be4ae sets a reply in the kit''s thread reply style, the answer with very long words, right-to-left text and emoji is not found as one text in its turn, so the story stops before it can check the layout', fails: 'step 10: '}
+  known: {why: 'Since Chat 93be4ae sets a reply in the kit''s thread reply style, the answer with very long words, right-to-left text and emoji is not found as one text in its turn, so the story stops before it can check the layout', fails: 'waited 5000 ms: '}
   steps:
   - open: window
   - model: {says: 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW שלום العالم 🧳🧳🧳'}
