@@ -48,7 +48,7 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     Some(items)
 }
 
-/// A link to Connectors' Custom tab, where a local server is added.
+/// A link to Connectors' Catalog tab, where a local server is added.
 fn local_server(inputs: &PageInputs) -> SettingItem {
     let view = inputs.view.clone();
     let field = SettingField::render(move |_, _, _| {

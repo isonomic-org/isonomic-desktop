@@ -83,7 +83,7 @@ stories:
   covers: {settings.connectors.connection.tools: ['flow:custom-local-real']}
   layer: l2
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - act: {click: settings.connectors.custom.add-local}
   - wait: {until: present, target: settings.connectors.add-dialog}
   - type: '{fixture:tool-server/local}'
@@ -102,7 +102,7 @@ stories:
   covers: {settings.connectors.add-dialog.refused: ['flow:custom-local-command-missing']}
   layer: l2
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - act: {click: settings.connectors.custom.add-local}
   - wait: {until: present, target: settings.connectors.add-dialog}
   - type: /no/such/binary

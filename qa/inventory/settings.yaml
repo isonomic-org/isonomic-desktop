@@ -161,7 +161,7 @@ screens:
     status: built
     engine: true
     rows: own
-    tabs: {connected: kit, catalog: kit, custom: kit}
+    tabs: {connected: kit, catalog: kit}
     sections: [connected, catalog, custom]
     controls:
       - {id: connected, kind: list, status: built, states: [loading, error, empty]}
@@ -172,6 +172,8 @@ screens:
       - {id: connected.browse, kind: pressable, status: built, states: [opens-catalog]}
       - {id: "connected.{connection}", kind: pressable, status: built, states: [opens-sub-page, needs-sign-in]}
       - {id: "connected.{connection}.sign-in", kind: pressable, status: built, states: [opens-browser]}
+      - {id: "connected.{connection}.more", kind: pressable, status: built, states: [opens-menu]}
+      - {id: connected.note, kind: banner, status: built}
       - {id: catalog, kind: list, status: built, states: [no-match]}
       - {id: catalog.empty, kind: value}
       - {id: catalog.search, kind: field, status: kit}

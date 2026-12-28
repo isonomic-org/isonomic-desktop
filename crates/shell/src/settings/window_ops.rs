@@ -155,7 +155,7 @@ impl Settings {
         advanced::after_reset(&model, cx);
     }
 
-    /// Open Connectors on its Custom tab.
+    /// Open Connectors on its Catalog tab, where servers are added by hand.
     pub fn open_custom_connectors(&mut self, cx: &mut Context<Self>) {
         let page = super::pages::connectors::PAGE;
         let Some(ix) = super::nav::index(page) else {
@@ -163,6 +163,6 @@ impl Settings {
         };
         self.open(page, cx);
         self.selection
-            .update(cx, |selection, cx| selection.select_tab(ix, 2, cx));
+            .update(cx, |selection, cx| selection.select_tab(ix, 1, cx));
     }
 }
