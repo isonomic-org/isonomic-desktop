@@ -75,10 +75,12 @@ fn address() -> String {
 /// key goes to `curl` on its input, so no command line holds it.
 fn mailed(url: &str, key: &str, to: &str) -> Result<Option<String>, String> {
     let mut curl = Command::new("curl")
-        .args(["-sSf", "--max-time", "20", "-H", "@-"])
+        .args(["-sf", "--max-time", "20", "-H", "@-"])
         .arg(format!("{}{MAIL}{to}", url.trim_end_matches('/')))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
+        // Its errors would name the service's host.
+        .stderr(Stdio::null())
         .spawn()
         .map_err(|error| format!("curl: {error}"))?;
     let header = format!("{KEY_HEADER}: {key}\n");
