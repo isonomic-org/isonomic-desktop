@@ -160,7 +160,7 @@ fn connected_row(first: bool, connection: &Connection, inputs: &PageInputs) -> S
     let removable = inputs.engine.is_some() && usable;
     let view = inputs.view.clone();
     let end_name = name.clone();
-    let end = move |_: &mut ui::Window, cx: &mut ui::App| {
+    let end = move |window: &mut ui::Window, cx: &mut ui::App| {
         let sign_in = needs.then(|| {
             let (view, id) = (view.clone(), id.clone());
             Button::new(row_id(&id, "sign-in"))
@@ -195,6 +195,8 @@ fn connected_row(first: bool, connection: &Connection, inputs: &PageInputs) -> S
                 row_id(&id, "more"),
                 format!("More for {end_name}"),
                 choices,
+                window,
+                cx,
             )),
             Some(
                 listing::opens(row_id(&id, ""), format!("Open {end_name}"), open)

@@ -17,8 +17,9 @@ use ui::extra::common::Tone;
 use ui::extra::explained_tooltip::ExplainedTooltip;
 use ui::{IntoElement, ParentElement as _, SharedString, Styled as _};
 
+use super::super::listing;
 use super::super::{ids, states};
-use super::models::{about, downloading, not_listed, row_id, LOAD, PAGE};
+use super::models::{downloading, line, not_listed, row_id, tile, LOAD, PAGE};
 use super::PageInputs;
 
 /// The tag filter's word for every tag.
@@ -137,7 +138,7 @@ fn row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> SettingItem 
     let usable = !inputs.offline;
     let (view, data) = (inputs.view.clone(), inputs.models.clone());
     let shown = entry.clone();
-    let field = SettingField::render(move |_, _, cx| {
+    let end = move |_: &mut ui::Window, cx: &mut ui::App| {
         let action = if following {
             downloading(&model, &data, view.clone()).into_any_element()
         } else {
@@ -168,7 +169,7 @@ fn row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> SettingItem 
         } else {
             row.into_any_element()
         }
-    });
+    };
     let id = &entry.detail.info.id;
     let cancel_refused = inputs
         .models
@@ -178,8 +179,12 @@ fn row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> SettingItem 
         .map(|(_, why)| why.clone());
     let description = cancel_refused
         .or_else(|| inputs.models.download_failed.get(id).cloned())
-        .unwrap_or_else(|| about(entry));
-    SettingItem::new(name.clone(), field)
-        .description(SharedString::from(description))
-        .keywords([name, "Available".into(), "Download".into()])
+        .unwrap_or_else(|| line(entry));
+    listing::item(
+        name,
+        description,
+        tile(),
+        ["Available".into(), "Download".into()],
+        end,
+    )
 }

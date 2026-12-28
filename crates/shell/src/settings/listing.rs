@@ -26,6 +26,7 @@ use ui::{
 };
 
 use super::icons;
+use super::ids;
 use super::states::Action;
 
 /// What a row's tile shows.
@@ -146,20 +147,32 @@ pub fn more(
     id: impl Into<SharedString>,
     name: impl Into<SharedString>,
     choices: Vec<Choice>,
+    window: &mut Window,
+    cx: &mut App,
 ) -> AnyElement {
-    let (choices, name) = (Rc::new(choices), name.into());
-    Button::new(ui::ElementId::from(id.into()))
+    let (id, choices, name) = (id.into(), Rc::new(choices), name.into());
+    // The button keeps its focus from frame to frame, so a choice can give
+    // it back before it acts: a dialog it opens then returns focus here.
+    let focus = window
+        .use_keyed_state(ids::part(&id, "focus"), cx, |_, cx| cx.focus_handle())
+        .read(cx)
+        .clone();
+    Button::new(ui::ElementId::from(id))
         .icon(icons::icon("ellipsis"))
         .ghost()
         .small()
         .accessibility_label(name.clone())
         .tooltip(name)
+        .track_focus(&focus)
         .dropdown_menu(move |menu, _, _| {
             choices.iter().fold(menu, |menu, choice| {
-                let act = choice.act.clone();
+                let (act, focus) = (choice.act.clone(), focus.clone());
                 let mut entry = PopupMenuItem::new(choice.label.clone())
                     .disabled(choice.disabled)
-                    .on_click(move |_, window, cx| act(window, cx));
+                    .on_click(move |_, window, cx| {
+                        window.focus(&focus, cx);
+                        act(window, cx);
+                    });
                 if let Some(id) = &choice.id {
                     entry = entry.id(ui::ElementId::from(id.clone()));
                 }

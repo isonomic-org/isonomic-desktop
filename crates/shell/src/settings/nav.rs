@@ -150,16 +150,18 @@ pub const SECTIONS: &[Section] = &[
                     "Models",
                     "machine-learning",
                     &[
+                        "On this computer",
                         "Installed",
                         "Available",
                         "Providers",
                         "Defaults",
-                        "Privacy & performance",
                     ],
                     true,
                 ),
                 &["Installed", "Available", "Providers"],
-                &[Some(0), Some(1), Some(2), None, None],
+                // The kit draws the tabs in the page's header, so "On this
+                // computer" is the first card of Installed.
+                &[Some(0), Some(0), Some(1), Some(2), Some(0)],
             ),
             tabbed(
                 page(
