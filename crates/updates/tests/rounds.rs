@@ -162,11 +162,16 @@ fn a_release_that_cannot_be_unpacked_is_downloaded_once_not_at_every_check() {
     assert_eq!(site.asked(&archive), 1);
     assert_eq!(state(&updater), first);
 
-    // The next launch remembers too, and has nothing to say.
+    // The next launch remembers too: it does not download it again, and
+    // still says it was not installed rather than up to date.
     let relaunched = site.updater(&install, ("0.9.0", "225"), dir.path());
     install.clean(&updates::feed::Version::parse("0.9.0", "225").unwrap());
     block_on(relaunched.round());
-    assert_eq!(state(&relaunched), State::default());
+    let again = state(&relaunched);
+    assert_eq!(
+        (again.stage, again.problem.as_deref(), again.about.as_str()),
+        (Stage::UpToDate, Some(said.as_str()), "0.9.1 (231)")
+    );
     assert_eq!(site.asked(&archive), 1);
 
     // A day on, the same release is tried once more, and no more.
