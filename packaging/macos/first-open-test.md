@@ -12,7 +12,7 @@ It is not signed with an Apple developer identity, so macOS stops it the first t
 ## Signing in
 
 - **Email:** if the note on the sign-in step says the code is emailed, this build signs in to a test service: use your own address, and the code comes to your inbox. Otherwise use a test address that ends in `.test`, such as `ana@home.test`. No mail is sent then: the window shows the code.
-- **Wallet:** scan the QR code with the wallet on your phone. It asks for one signature, with no fee.
+- **Wallet:** where the sign-in step offers **Connect wallet**, scan its QR code with the wallet on your phone. It asks for one signature, with no fee.
 
 The app keeps one account at a time. To try another, or to see the first start again, choose **Start Over with Another Test Account** in the **Isonomic Test** menu at the top of the screen, then open the app again. Nothing is deleted: what was there stays in a folder beside the new one. Models have to be downloaded again.
 
