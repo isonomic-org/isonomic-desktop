@@ -288,7 +288,7 @@ impl Onboarding {
                 .flex_col()
                 .gap(px(design::GAP))
                 // Once a later step is over this one the field goes: it
-                // is out of sight, and the kit's field is always a Tab stop.
+                // is out of sight, and the field is always a Tab stop.
                 .when(self.sign_in_live(), |this| {
                     this.child(self.address_field(entry))
                 })
@@ -311,13 +311,10 @@ impl Onboarding {
         {
             return (words::CODE_TITLE, self.code_lead(entry));
         }
-        let lead = match (self.accounts.available(), self.restored) {
-            (false, _) if !self.accounts.known() => words::ENGINE_WAITS_LEAD,
-            (true, false) => words::LEAD,
-            (true, true) if self.accounts.offers_wallet() => words::RESTORED_LEAD,
-            (true, true) => words::RESTORED_EMAIL_LEAD,
-            (false, false) => words::LOCAL_LEAD,
-            (false, true) => words::RESTORED_LOCAL_LEAD,
+        let lead = match self.accounts.available() {
+            false if !self.accounts.known() => words::ENGINE_WAITS_LEAD,
+            true => words::LEAD,
+            false => words::LOCAL_LEAD,
         };
         (words::TITLE, lead.to_owned())
     }

@@ -4,8 +4,7 @@
 //! The Engine page against the SDK's in-memory engine over the real
 //! client: services shown live, Retry on a degraded one, each service's
 //! log following its status, Restart asking the engine to stop in order,
-//! and the recovery kit's row when the engine goes away while it is still
-//! being asked.
+//! and the page when the engine goes away.
 //!
 //! The engine and client run on their own Tokio
 //! runtime and the test relays what the client sees to the window, since
@@ -19,13 +18,11 @@ use std::time::Duration;
 use futures::future::BoxFuture;
 use isonomic_app::MemorySettings;
 use isonomic_client::{Client, Live};
-use isonomic_proto::identity::KitStatus;
 use isonomic_proto::ServiceState;
 use isonomic_testkit::TestEngine;
 use shell::logs::{LogSource, LINES};
 use shell::settings::engine::SettingsEngine;
 use shell::settings::ids;
-use shell::settings::pages::account::KitRow;
 use shell::settings::pages::engine::{self as page, service_id};
 use shell::settings::Settings;
 use tokio::runtime::{Handle, Runtime};
@@ -37,12 +34,11 @@ use ui::{
 };
 
 /// Calls over the real client on the engine's runtime, handed to GPUI
-/// finished. The kit's status waits until the test answers it.
+/// finished.
 struct Relayed {
     client: Client,
     runtime: Handle,
     live: watch::Receiver<Live>,
-    kit: watch::Receiver<Option<KitStatus>>,
 }
 
 impl LogSource for Relayed {
@@ -68,16 +64,6 @@ impl SettingsEngine for Relayed {
         self.live.clone()
     }
 
-    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
-        let mut kit = self.kit.clone();
-        Box::pin(async move {
-            let answer = kit.wait_for(Option::is_some).await;
-            answer
-                .map(|kit| kit.clone().unwrap_or_default())
-                .map_err(|_| "gone".to_string())
-        })
-    }
-
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
         let stopped = self
             .runtime
@@ -93,8 +79,6 @@ struct Harness {
     view: Entity<Settings>,
     client_live: watch::Receiver<Live>,
     relay: watch::Sender<Live>,
-    /// Answers the kit's status; nothing is answered until it is.
-    _kit: watch::Sender<Option<KitStatus>>,
     runtime: Runtime,
 }
 
@@ -112,12 +96,10 @@ fn open(cx: &mut TestAppContext) -> Harness {
     };
     let client_live = client.live();
     let (relay, live) = watch::channel(Live::default());
-    let (answer, kit) = watch::channel(None);
     let source: Arc<dyn SettingsEngine> = Arc::new(Relayed {
         client,
         runtime: runtime.handle().clone(),
         live,
-        kit,
     });
     let (window, view) = cx.update(|cx| {
         ui::init(cx);
@@ -139,7 +121,6 @@ fn open(cx: &mut TestAppContext) -> Harness {
         view,
         client_live,
         relay,
-        _kit: answer,
         runtime,
     };
     h.settle(cx);
@@ -306,23 +287,14 @@ fn restart_asks_first_then_stops_the_engine_in_order(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
-fn the_engine_going_away_ends_a_kit_ask_still_waiting(cx: &mut TestAppContext) {
+fn the_engine_going_away_is_said(cx: &mut TestAppContext) {
     let h = open(cx);
     h.view.update(cx, |view, cx| view.refresh(cx));
     cx.run_until_parked();
-    assert_eq!(
-        h.view.read_with(cx, |view, _| view.kit().cloned()),
-        Some(KitRow::Checking)
-    );
     let connected = h.relay.borrow().connected;
     assert!(connected);
     h.relay.send_modify(|live| live.connected = false);
     cx.run_until_parked();
-    let row = h.view.read_with(cx, |view, _| view.kit().cloned());
-    assert!(
-        !matches!(row, Some(KitRow::Checking)),
-        "not left checking: {row:?}"
-    );
     // The Engine page says the engine is not running.
     assert!(h.shown(cx, &ids::part(&page::services_id(), "offline")));
 }

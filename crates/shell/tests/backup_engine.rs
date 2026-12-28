@@ -11,7 +11,7 @@ use isonomic_proto::backup::{Destination, Every};
 use isonomic_proto::ErrorCode;
 use isonomic_testkit::{TestEngine, BACKUP_NAME, OTHER_COMPUTER};
 use shell::settings::backup_engine::EngineBackups;
-use shell::settings::backup_ops::{words, NEEDS_KIT};
+use shell::settings::backup_ops::{words, CANT_OPEN};
 use shell::settings::backup_port::BackupPort as _;
 use tokio::runtime::Runtime;
 
@@ -97,13 +97,13 @@ fn a_restore_is_fetched_and_refusals_say_why() {
         .wait(rig.backups.snapshots(Some(FOLDER.into())))
         .unwrap();
     assert_eq!(listed.items[0].backup, BACKUP_NAME);
-    // Without the key, the recovery kit is named.
+    // Without the key, another computer has to allow this one.
     fake.set_key(false);
     let refused = rig
         .wait(rig.backups.restore(FOLDER.into(), saved.clone()))
         .unwrap_err();
     assert!(refused.is(ErrorCode::BackupKeyMissing));
-    assert_eq!(words(&refused), NEEDS_KIT);
+    assert_eq!(words(&refused), CANT_OPEN);
     // A computer that holds chats is never merged into.
     fake.set_key(true);
     fake.set_used(true);

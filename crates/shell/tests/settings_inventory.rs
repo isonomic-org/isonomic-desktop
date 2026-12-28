@@ -21,7 +21,6 @@ use futures::future::BoxFuture;
 use isonomic_app::MemorySettings;
 use isonomic_client::Live;
 use isonomic_proto::connections::Connection;
-use isonomic_proto::identity::KitStatus;
 use isonomic_proto::models::CatalogueEntry;
 use isonomic_proto::providers::ModelProvider;
 use shell::logs::LogSource;
@@ -146,10 +145,7 @@ fn every_id_settings_builds_is_in_the_inventory() {
             built.push(("section", section.to_string()));
         }
     }
-    built.push((
-        "control",
-        ids::control("account", "recovery-kit").to_string(),
-    ));
+    built.push(("control", ids::control("account", "close").to_string()));
     for (_, id) in &built {
         assert!(listed(&items, id), "{id} is not in the inventory");
     }
@@ -177,7 +173,7 @@ fn the_pattern_rule_is_strict() {
         "settings.{page}.offline",
         "settings.models.offline"
     ));
-    assert!(matches("{row}.why", "settings.account.recovery-kit.why"));
+    assert!(matches("{row}.why", "settings.account.erase-identity.why"));
     assert!(!matches("settings.{page}.offline", "settings..offline"));
     assert!(!matches("settings.{page}", "settings.models.offline.x"));
     assert!(matches("settings.{page}", "settings.models"));
@@ -191,10 +187,6 @@ struct Engine {
 impl SettingsEngine for Engine {
     fn live(&self) -> watch::Receiver<Live> {
         self.live.clone()
-    }
-
-    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
-        Box::pin(async { Ok(KitStatus::default()) })
     }
 
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {

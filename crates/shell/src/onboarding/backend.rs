@@ -16,7 +16,6 @@ use std::sync::{Arc, Mutex};
 use futures::stream::BoxStream;
 use futures::StreamExt as _;
 use isonomic_proto::connections::{AddConnection, Connection, ConnectionState};
-use isonomic_proto::identity::RecoveryWords;
 use isonomic_proto::models::{DownloadOutcome, DownloadProgress};
 
 use super::steps;
@@ -28,16 +27,6 @@ pub use crate::workspace::{Answer, Catalog, Memory, Model, Workspace};
 pub struct Account {
     pub id: String,
     pub created: bool,
-}
-
-/// A kit taken back: the person's ID, and the engine's own words about
-/// what the restore did (that the old kit no longer works, and anything
-/// set aside). Setup says the same in its own words, since the note also
-/// asks for a new kit to be saved.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Restored {
-    pub id: String,
-    pub note: String,
 }
 
 /// What the person chose on the way: the models switched on, the
@@ -76,9 +65,6 @@ pub trait Backend: Workspace {
     fn accept_terms(&self) -> Answer<()>;
     /// The person's ID, made now if this Mac has none.
     fn create_account(&self) -> Answer<Account>;
-    /// Take the person's ID back from a saved kit's document and its
-    /// words. The engine refuses a kit or words that don't match.
-    fn restore_kit(&self, document: String, words: RecoveryWords) -> Answer<Restored>;
     /// Does Isonomic start at login now? `None` where this build can't.
     fn starts_at_login(&self) -> Option<bool>;
     /// Keep the choices and apply the ones this build can.
@@ -177,14 +163,6 @@ impl Backend for Sample {
             created: true,
         };
         self.answer("create_account", account)
-    }
-
-    fn restore_kit(&self, _: String, _: RecoveryWords) -> Answer<Restored> {
-        let restored = Restored {
-            id: SAMPLE_ID.into(),
-            note: "Your old recovery kit no longer works. Save the new one.".into(),
-        };
-        self.answer("restore_kit", restored)
     }
 
     fn starts_at_login(&self) -> Option<bool> {

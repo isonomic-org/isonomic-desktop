@@ -5,7 +5,7 @@ page: account
 stories:
 - id: account.erase-identity.why
   title: 'Account, settings.account.erase-identity.why: read only: what it says'
-  covers: {settings.account.erase-identity.why: [known]}
+  covers: {settings.account.erase-identity.why: [known], 'settings.account.{row}.why': [known]}
   steps:
   - open: settings/account
   - expect: {present: settings.account.erase-identity.why}
@@ -312,15 +312,6 @@ stories:
   - key: space
   - wait: {until: idle}
   - wait: {until: present, target: settings.account.close-dialog}
-- id: account.settings.models.default-chat.why
-  title: 'Account: the reason that making a new kit is off shows on hover'
-  covers: {'settings.account.{row}.why': [known]}
-  steps:
-  - open: settings/account
-  - expect: {present: settings.account.make-new-kit.why}
-  - act: {hover: settings.account.make-new-kit}
-  - pass: 1
-  - expect: {present: {text: Comes in a later version.}}
 - id: account.email-dialog
   title: 'Account, settings.account.email-dialog: open, Escape, Cancel'
   covers: {settings.account.email-dialog: [open, cancel, escape]}
@@ -391,3 +382,13 @@ stories:
   - expect: {text: {target: settings.account.email-dialog.code-sent, contains: We sent a 6-digit code to robin@example.com}}
   backend:
   - call: {name: account.email_begin, times: 1, with: {email: robin@example.com}}
+- id: account.no-password-note
+  title: 'Account, settings.account.no-password-note: shown when it applies'
+  covers: {settings.account.no-password-note: [drawn]}
+  steps:
+  - open: settings/account
+  - expect: {present: settings.account.no-password-note}
+  - expect: {text: {target: settings.account.no-password-note, contains: There is no password.}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0

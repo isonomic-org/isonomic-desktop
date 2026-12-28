@@ -17,7 +17,6 @@ use std::sync::Arc;
 use futures::future::BoxFuture;
 use isonomic_app::{MemorySettings, SettingsStore};
 use isonomic_client::Live;
-use isonomic_proto::identity::KitStatus;
 use shell::logs::LogSource;
 use shell::settings::dialogs::delete_all;
 use shell::settings::dictionary::{self, Entry};
@@ -236,9 +235,6 @@ impl LogSource for Engine {
 impl SettingsEngine for Engine {
     fn live(&self) -> watch::Receiver<Live> {
         self.live.clone()
-    }
-    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
-        Box::pin(async { Ok(KitStatus::default()) })
     }
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
         Box::pin(async { Ok(()) })

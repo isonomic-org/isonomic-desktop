@@ -6,7 +6,7 @@ stories:
 - id: account.sign-out-dialog.result-escape
   title: 'Sign out with the mouse, then press Escape: the dialog that says how it went closes'
   covers: {settings.account.sign-out-dialog: [escape]}
-  given: {account: {signed_in: email}, engine: {kit_status: {saved_at: 1796256000}}}
+  given: {account: {signed_in: email}}
   steps:
   - open: settings/account
   - act: {click: settings.account.sign-out}
@@ -19,7 +19,7 @@ stories:
 - id: account.sign-out-dialog.result-tab
   title: 'Sign out with the mouse, then press Tab: it reaches Close, and Enter presses it'
   covers: {'settings.account.sign-out-dialog.{part}': [close]}
-  given: {account: {signed_in: email}, engine: {kit_status: {saved_at: 1796256000}}}
+  given: {account: {signed_in: email}}
   steps:
   - open: settings/account
   - act: {click: settings.account.sign-out}

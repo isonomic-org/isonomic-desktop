@@ -508,9 +508,9 @@ impl AccountPort for EngineAccounts {
                 Err(ClientError::Engine(wire)) if wire.code == ErrorCode::AccountRefused => wire,
                 done => return done.map(drop),
             };
-            // An email account's only computer is asked for a recovery kit,
-            // which this version leaves out. Deleting the data is refused
-            // for reasons of its own.
+            // An email account's only computer may be refused by an older
+            // engine, which wants a recovery kit that the window no longer
+            // has. Deleting the data is refused for reasons of its own.
             let only = !delete_data
                 && matches!(read(&calls).await, Ok(Some(account)) if account.computers.is_some_and(|n| n <= 1));
             let message = match only {

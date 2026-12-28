@@ -151,10 +151,9 @@ fn listed(inputs: &PageInputs) -> Vec<AccountComputer> {
 
 fn computers(inputs: &PageInputs) -> Vec<SettingItem> {
     let list = listed(inputs);
-    let only = list.len() <= 1;
     let mut rows: Vec<SettingItem> = list
         .into_iter()
-        .map(|computer| computer_row(computer, only, inputs))
+        .map(|computer| computer_row(computer, inputs))
         .collect();
     let note = match (inputs.account.signed_in(), &inputs.account.computers) {
         (None, _) => Some(ONE_ROW.to_owned()),
@@ -178,7 +177,7 @@ fn computers(inputs: &PageInputs) -> Vec<SettingItem> {
     rows
 }
 
-fn computer_row(computer: AccountComputer, only: bool, inputs: &PageInputs) -> SettingItem {
+fn computer_row(computer: AccountComputer, inputs: &PageInputs) -> SettingItem {
     let id = ids::control(PAGE, &format!("computers.{}", super::slug(&computer.id)));
     let mut about = vec![computer.kind.clone()];
     if let Some(at) = computer.added_at {
@@ -188,15 +187,13 @@ fn computer_row(computer: AccountComputer, only: bool, inputs: &PageInputs) -> S
         Some(print) => format!("key {print}"),
         None => "key fingerprint: Not available yet".into(),
     });
-    // Removing needs `account.remove_device`; never the only computer
-    // unless its kit is saved.
+    // Removing needs `account.remove_device`.
     let usable = inputs.account.sign_in && inputs.account.signed_in().is_some();
-    let guard = only && inputs.kit_guard;
     let remove = opens_id(
         inputs,
         ids::part(&id, "remove"),
         "Remove\u{2026}",
-        usable && !guard && !computer.this,
+        usable && !computer.this,
         Which::Remove(computer.id.clone()),
     );
     let (this, waiting) = (computer.this, computer.waiting);
