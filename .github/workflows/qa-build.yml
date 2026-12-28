@@ -1,0 +1,73 @@
+# One-off QA build for the M1 Mac, from main as merged at 42c720d.
+# Built on this repository's registered Apple Silicon machine, not signed
+# (ad-hoc), and kept on that machine only: no run artifact, no store, no
+# release page. The disk image is copied to ~/isonomic-qa-builds/<key>/.
+name: qa-build
+
+on:
+  push:
+    branches: ["qa/m1-build-2026-12-28"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+  GIT_CONFIG_COUNT: "2"
+  GIT_CONFIG_KEY_0: url.https://github.com/isonomic-org/.insteadOf
+  GIT_CONFIG_VALUE_0: ssh://git@github.com/isonomic-org/
+  GIT_CONFIG_KEY_1: url.https://github.com/isonomic-org/.insteadOf
+  GIT_CONFIG_VALUE_1: ssh://git@github.com:22/isonomic-org/
+  ISONOMIC_BUILD_KIND: branches
+  ISONOMIC_QA_COMMIT: 42c720d46d8b0b40206dcb94c398b796de288bc6
+
+jobs:
+  macos:
+    name: macos-universal (QA, kept on the machine)
+    runs-on: ["self-hosted", "macOS", "ARM64", "isonomic-desktop-qa"]
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+        working-directory: isonomic-desktop
+    steps:
+      - name: Build folder beside the checkout, so builds stay warm
+        working-directory: ${{ github.workspace }}
+        run: echo "CARGO_TARGET_DIR=$PWD/release-target" >> "$GITHUB_ENV"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          path: isonomic-desktop
+          ref: 42c720d46d8b0b40206dcb94c398b796de288bc6
+          fetch-depth: 0
+          clean: true
+      - name: Version, build number and pinned sibling checkouts
+        run: packaging/ci/prepare.sh --engine
+      - name: Mac rustup on the path
+        run: |
+          for d in /opt/homebrew/opt/rustup/bin /usr/local/opt/rustup/bin; do
+            if [ -x "$d/rustc" ]; then echo "$d" >> "$GITHUB_PATH"; fi
+          done
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 15 Nov 2026
+        with:
+          toolchain: "1.98"
+          targets: x86_64-apple-darwin, aarch64-apple-darwin
+      - name: The release folder
+        run: cargo xtask release
+      - name: Kept on this machine
+        run: |
+          source packaging/ci/common.sh
+          key=$(build_key)
+          dest="$HOME/isonomic-qa-builds/$key"
+          mkdir -p "$dest"
+          cp -R dist/release/. "$dest/"
+          {
+            echo "### macos-universal (QA)"
+            echo "Commit: \`$ISONOMIC_QA_COMMIT\`"
+            echo "On \`$RUNNER_NAME\` at \`$dest\`:"
+            for f in "$dest"/*; do echo "- \`$(basename "$f")\` $(shasum -a 256 "$f" | cut -c1-64)"; done
+            echo '```json'
+            cat "$dest"/*.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
