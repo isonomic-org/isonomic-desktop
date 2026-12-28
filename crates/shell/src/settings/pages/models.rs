@@ -12,9 +12,10 @@ use ui::assets::IconName;
 
 use isonomic_proto::models::{CatalogueEntry, ModelState};
 use ui::base::h_flex;
-use ui::component::button::{Button, ButtonVariants as _};
+use ui::component::button::Button;
 use ui::component::progress::Progress;
 use ui::component::setting::{SettingField, SettingItem};
+use ui::component::spinner::Spinner;
 use ui::component::switch::Switch;
 use ui::component::{Disableable as _, Sizable as _};
 use ui::extra::common::Tone;
@@ -25,15 +26,20 @@ use ui::{
 
 use super::super::data::{Loaded, ModelsData};
 use super::super::dialogs::confirm;
+use super::super::listing::{self, Choice, Tile};
 use super::super::{engine::NEEDS_UPDATE, ids, nav, states};
 use super::{slug, PageInputs};
 use crate::workspace::engine::OLDER_ENGINE;
 
 pub const PAGE: &str = "models";
-pub const FIRST: &str = "installed";
+/// The first row of "On this computer", the card above the tabs.
+pub const FIRST: &str = "unload-idle";
 
 /// Read everything the page shows again.
 pub const LOAD: Retry = |view, cx| view.load_models(cx);
+
+/// The card above the tabs: how models use this computer.
+pub const ON_THIS_COMPUTER: &str = "On this computer";
 
 /// Said where the engine cannot keep model defaults yet (G8).
 const NO_DEFAULTS: &str = "This needs an engine update: the engine picks the default model today.";
@@ -93,6 +99,29 @@ pub fn about(entry: &CatalogueEntry) -> String {
     parts.join(" \u{b7} ")
 }
 
+/// A model's row line, as the design has it: what it is for and its size.
+pub fn line(entry: &CatalogueEntry) -> String {
+    let detail = &entry.detail;
+    let uses = detail
+        .info
+        .capabilities
+        .first()
+        .map(|uses| capitalised(uses));
+    let size = detail.size_bytes.map(size_words);
+    let parts: Vec<String> = uses.into_iter().chain(size).collect();
+    match parts.is_empty() {
+        true => about(entry),
+        false => parts.join(" \u{b7} "),
+    }
+}
+
+/// A model's tile: its maker's first letter. Settings does not ask the
+/// engine which makers granted their logo, and a logo is shown only then
+/// (`crate::logos::maker`).
+pub fn tile() -> Tile {
+    Tile::logo(None)
+}
+
 /// The rows of the section `title`, or `None` when it is not Models'.
 pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     let items = match title {
@@ -100,7 +129,7 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
         "Available" => super::models_available::items(inputs),
         "Providers" => super::providers::items(inputs),
         "Defaults" => defaults(),
-        "Privacy & performance" => privacy(inputs),
+        ON_THIS_COMPUTER => privacy(inputs),
         _ => return None,
     };
     Some(items)
@@ -208,28 +237,12 @@ fn installed_row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> Se
     let usable = !inputs.offline;
     let view = inputs.view.clone();
     let shown = name.clone();
-    let field = SettingField::render(move |_, window, cx| {
+    let end = move |window: &mut ui::Window, cx: &mut ui::App| {
         let (view, model, shown) = (view.clone(), model.clone(), shown.clone());
-        // G8: no call keeps model defaults yet.
-        let default_for = states::why(
-            row_id("installed", &model, "default-for-why"),
-            Button::new(row_id("installed", &model, "default-for"))
-                .label("Set as default")
-                .small()
-                .ghost()
-                .disabled(true),
-            "Set as default",
-            NO_DEFAULTS,
-            window,
-            cx,
-        );
-        let row_id_of = row_id("installed", &model, "");
-        let remove = Button::new(row_id("installed", &model, "remove"))
-            .label("Remove")
-            .small()
-            .loading(busy)
-            .disabled(busy || !usable)
-            .on_click(move |_, window, cx| {
+        let remove: states::Action = {
+            let shown = shown.clone();
+            let model = model.clone();
+            Rc::new(move |window, cx| {
                 let (view, model) = (view.clone(), model.clone());
                 confirm::open(
                     ids::control(PAGE, "remove-dialog"),
@@ -243,27 +256,62 @@ fn installed_row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> Se
                     window,
                     cx,
                 );
-            });
+            })
+        };
+        let choices = vec![
+            // G8: no call keeps model defaults yet.
+            Choice::new(SET_DEFAULT, Rc::new(|_, _| {}))
+                .id(row_id("installed", &model, "default-for"))
+                .disabled(true),
+            Choice::new("Remove\u{2026}", remove)
+                .id(row_id("installed", &model, "remove"))
+                .disabled(busy || !usable)
+                .destructive(),
+        ];
+        // While a removal runs, the library's spinner says so at the row's end.
+        let removing = busy.then(|| {
+            let id = row_id("installed", &model, "removing");
+            states::findable(
+                id.clone(),
+                Spinner::new()
+                    .small()
+                    .loading_label(id, format!("Removing {shown}")),
+            )
+            .into_any_element()
+        });
         states::row_end(
-            Some(row_id_of),
+            Some(row_id("installed", &model, "")),
             first.then(|| ids::section(PAGE, "Installed")),
-            [
+            removing.into_iter().chain([
                 states::badge("state", word, tone, cx).into_any_element(),
-                default_for.into_any_element(),
-                remove.into_any_element(),
-            ],
+                listing::more(
+                    row_id("installed", &model, "more"),
+                    format!("More for {shown}"),
+                    choices,
+                    window,
+                    cx,
+                ),
+            ]),
         )
-    });
+    };
     let failed = inputs
         .models
         .remove_failed
         .as_ref()
         .filter(|(id, _)| *id == entry.detail.info.id)
         .map(|(_, why)| why.clone());
-    SettingItem::new(name.clone(), field)
-        .description(SharedString::from(failed.unwrap_or_else(|| about(entry))))
-        .keywords([name, "Installed".into(), "Models".into()])
+    listing::item(
+        name,
+        failed.unwrap_or_else(|| line(entry)),
+        tile(),
+        ["Installed".into(), "Models".into()],
+        end,
+    )
 }
+
+/// The menu's word for making a model the default, which waits on the
+/// engine (G8).
+pub const SET_DEFAULT: &str = "Set as default (not available yet)";
 
 /// A download under way: how far, and Cancel.
 pub fn downloading(

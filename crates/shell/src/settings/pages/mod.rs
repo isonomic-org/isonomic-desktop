@@ -221,7 +221,7 @@ pub fn first_id(page: &Page) -> String {
         general::PAGE => ids::control(page.key, general::FIRST).into(),
         appearance::PAGE => ids::control(page.key, appearance::FIRST).into(),
         about::PAGE => ids::control(page.key, about::FIRST).into(),
-        models::PAGE => ids::section(page.key, "Installed").into(),
+        models::PAGE => ids::control(page.key, models::FIRST).into(),
         connectors::PAGE => ids::section(page.key, "Connected").into(),
         notifications::PAGE => ids::control(page.key, notifications::FIRST).into(),
         shortcuts::PAGE => ids::section(page.key, "Shortcuts").into(),

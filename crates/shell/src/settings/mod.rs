@@ -38,6 +38,7 @@ mod files_ops;
 pub mod host;
 pub mod icons;
 pub mod ids;
+pub mod listing;
 pub mod model;
 pub mod models_ops;
 pub mod nav;

@@ -11,7 +11,7 @@ stories:
   - act: {click: {role: TreeItem, name: Models}}
   - wait: {until: idle}
   - expect: {present: settings.models}
-  - expect: {text: {target: settings.models, contains: [Installed, Defaults, Privacy & performance]}}
+  - expect: {text: {target: settings.models, contains: [On this computer, Installed, Defaults]}}
   - expect: {all_named: settings.window}
   backend:
   - engine_calls: reads
@@ -191,22 +191,39 @@ stories:
   covers: {'settings.models.installed.{model}': [known]}
   steps:
   - open: settings/models/installed
-  - expect: {present: settings.models.installed.small}
-  - expect: {text: {target: settings.models.installed.small, contains: [Ready, Set as default, Remove]}}
-  - expect: {text: {target: settings.models, contains: Quick answers. · 2.0 GB · Open · chat}}
+  - expect: {present: [settings.models.installed.small, settings.models.installed.small.more]}
+  - expect: {text: {target: settings.models.installed.small, contains: Ready}}
+  - expect: {text: {target: settings.models, contains: Chat · 2.0 GB}}
+  backend:
+  - engine_calls: reads
+  - store_writes: 0
+- id: models.installed.local-3-2.more
+  title: 'Models, settings.models.installed.local-3-2.more: the row''s menu opens on press, with Set as default off and Remove'
+  covers: {'settings.models.installed.{model}.more': [rest, hover, pressed, opens-menu]}
+  steps:
+  - open: settings/models/installed
+  - expect: {role: {target: settings.models.installed.small.more, is: Button}, named: settings.models.installed.small.more, enabled: settings.models.installed.small.more}
+  - act: {hover: settings.models.installed.small.more}
+  - act: {click: settings.models.installed.small.more}
+  - wait: {until: present, target: settings.models.installed.small.remove}
+  - expect: {present: [settings.models.installed.small.default-for, settings.models.installed.small.remove]}
   backend:
   - engine_calls: reads
   - store_writes: 0
 - id: models.remove-dialog
-  title: 'Models, settings.models.remove-dialog: open, Escape, Cancelsays the file is deleted and can be downloaded again'
+  title: 'Models, settings.models.remove-dialog: open, Escape, Cancel; says the file is deleted and can be downloaded again'
   covers: {settings.models.remove-dialog: [open, cancel, escape]}
   steps:
   - open: settings/models/installed
+  - act: {click: settings.models.installed.small.more}
+  - wait: {until: present, target: settings.models.installed.small.remove}
   - act: {click: settings.models.installed.small.remove}
   - wait: {until: present, target: settings.models.remove-dialog}
   - expect: {text: {target: {role: Dialog}, contains: ['Remove Small model?', You can download it again later.]}}
   - key: escape
   - wait: {until: absent, target: settings.models.remove-dialog}
+  - act: {click: settings.models.installed.small.more}
+  - wait: {until: present, target: settings.models.installed.small.remove}
   - act: {click: settings.models.installed.small.remove}
   - wait: {until: present, target: settings.models.remove-dialog}
   - act: {click: settings.models.remove-dialog.cancel}
@@ -214,37 +231,30 @@ stories:
   backend:
   - engine_calls: reads
 - id: models.installed.local-3-2.default-for
-  title: 'Models, settings.models.installed.local-3-2.default-for: off; pressing it does nothing'
+  title: 'Models, settings.models.installed.local-3-2.default-for: off in the row''s menu; pressing it does nothing'
   covers: {'settings.models.installed.{model}.default-for': [disabled]}
   tags: [not-available]
   steps:
   - open: settings/models/installed
+  - act: {click: settings.models.installed.small.more}
+  - wait: {until: present, target: settings.models.installed.small.default-for}
   - expect: {disabled: settings.models.installed.small.default-for}
   - act: {click: settings.models.installed.small.default-for}
   - wait: {until: idle}
+  backend:
+  - store_writes: 0
 - id: models.installed.local-3-2.default-for@not-available
   title: 'Models: settings.models.installed.local-3-2.default-for in state "not-available"'
   covers: {'settings.models.installed.{model}.default-for': [not-available]}
   tags: [not-available]
   steps:
   - open: settings/models/installed
-  - expect: {disabled: settings.models.installed.small.default-for}
-  - act: {hover: settings.models.installed.small.default-for}
-  - pass: 1
-  - expect: {present: {text: the engine picks}}
-  - act: {click: settings.models.installed.small.default-for}
-  - wait: {until: idle}
+  - act: {click: settings.models.installed.small.more}
+  - wait: {until: present, target: settings.models.installed.small.default-for}
+  - expect: {disabled: settings.models.installed.small.default-for, text: {target: settings.models.installed.small.default-for, contains: not available yet}}
   backend:
   - engine_calls: reads
   - store_writes: 0
-- id: models.installed.local-3-2.default-for-why
-  title: 'Models, settings.models.installed.local-3-2.default-for-why: what it does on hover'
-  covers: {'settings.models.installed.{model}.default-for-why': [drawn]}
-  steps:
-  - open: settings/models/installed
-  - act: {hover: settings.models.installed.small.default-for}
-  - pass: 1
-  - expect: {present: {text: This needs an engine update}}
 - id: models.installed.pick-one
   title: 'Models, settings.models.installed.pick-one: what it does on hover, press, Enter and Space'
   covers: {settings.models.installed.pick-one: [rest, hover, pressed, focused]}
@@ -383,7 +393,7 @@ stories:
   steps:
   - open: settings/models/available
   - expect: {present: settings.models}
-  - expect: {text: {target: settings.models, contains: [Spare model, Not here yet. · 3.0 GB · Open · chat]}}
+  - expect: {text: {target: settings.models, contains: [Spare model, Chat · 3.0 GB]}}
   backend:
   - engine_calls: reads
   - store_writes: 0

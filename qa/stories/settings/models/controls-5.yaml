@@ -9,6 +9,8 @@ stories:
   given: {engine: {models: [{id: small, name: Small model, capabilities: [chat], remote: false, recommended: false, size_bytes: 1000000000, license: Open, state: ready, about: About it., publisher: Lab, fits: true}]}}
   steps:
   - open: settings/models/installed
+  - act: {click: settings.models.installed.small.more}
+  - wait: {until: present, target: settings.models.installed.small.remove}
   - act: {click: settings.models.installed.small.remove}
   - wait: {until: present, target: settings.models.remove-dialog}
   - act: {click: settings.models.remove-dialog.confirm}
@@ -19,14 +21,17 @@ stories:
   - wait: {until: idle}
   - expect: {route: settings/models/available, present: settings.models.available.small}
 - id: models.flow.remove-double
-  title: Two quick confirms make one models.remove
+  title: Two quick confirms make one models.remove; the row shows a spinner while it runs
   covers: {'settings.models.installed.{model}.remove': ['flow:remove-double']}
   steps:
   - fake: {hold: models.remove}
   - open: settings/models/installed
+  - act: {click: settings.models.installed.small.more}
+  - wait: {until: present, target: settings.models.installed.small.remove}
   - act: {click: settings.models.installed.small.remove}
   - wait: {until: present, target: settings.models.remove-dialog}
   - act: {double: settings.models.remove-dialog.confirm}
+  - wait: {until: present, target: settings.models.installed.small.removing}
   - fake: {release: models.remove}
   - wait: {until: idle}
   - expect: {absent: settings.models.installed.small, present: settings.models.installed.medium}
@@ -58,6 +63,8 @@ stories:
   - fake: {download: spare, to: {outcome: installed}}
   - wait: {until: idle}
   - open: settings/models/installed
+  - act: {click: settings.models.installed.spare.more}
+  - wait: {until: present, target: settings.models.installed.spare.remove}
   - act: {click: settings.models.installed.spare.remove}
   - wait: {until: present, target: settings.models.remove-dialog}
   - act: {click: settings.models.remove-dialog.confirm}
@@ -70,7 +77,8 @@ stories:
   - fake: {download: spare, to: {outcome: installed}}
   - wait: {until: idle}
   - open: settings/models/installed
-  - expect: {count: {text: Spare model, is: 1}}
+  # Its name, and its tile's, once each: one row.
+  - expect: {count: {text: Spare model, is: 2}}
   backend:
   - call: {name: models.download, times: 2}
   - call: {name: models.remove, times: 1}
