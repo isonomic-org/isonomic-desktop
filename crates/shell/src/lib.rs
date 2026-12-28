@@ -182,6 +182,10 @@ pub struct Shell {
     /// counts while its dialog still holds the other end.
     dialogs: Vec<(SharedString, std::rc::Weak<()>)>,
     notices: notices::Slot,
+    /// Apps' requests that need the window, answered at the next draw.
+    window_asks: Vec<requests::WindowAsk>,
+    /// The lineup as apps' requests see it, once they are served.
+    request_lineup: Option<requests::Shared>,
     /// Tab goes on when what had the focus left the screen.
     tab_focus: focus::Slot,
 }
@@ -224,6 +228,8 @@ impl Shell {
             data_saving: None,
             dialogs: Vec::new(),
             notices: Default::default(),
+            window_asks: Vec::new(),
+            request_lineup: None,
             tab_focus: Default::default(),
         }
     }
@@ -390,6 +396,7 @@ impl Shell {
             view: app.clone().into(),
             app: Some(app),
         });
+        self.lineup_changed(cx);
         cx.notify();
     }
 

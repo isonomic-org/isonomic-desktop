@@ -9,6 +9,7 @@
 //! The window offers Settings once it is told what it is kept in
 //! (`offer_settings`), as the app does at every start.
 
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -19,10 +20,12 @@ use ui::{AnyElement, AppContext as _, Context, Entity, IntoElement, Window};
 
 use reports::kept::Kept;
 
-use super::app_pages::{AppPages, InstalledApp};
+use super::app_pages::{app_of, AppPages, InstalledApp};
 use super::data_privacy::Shortcut;
 use super::engine::SettingsEngine;
+use super::files_ops;
 use super::model::{self, ModelEvent, SaveFailed, SettingsModel};
+use super::nav;
 use super::pages::about::AboutInputs;
 use super::pages::appearance;
 use super::states::Action;
@@ -239,6 +242,24 @@ impl Shell {
         view.update(cx, |view, cx| view.refresh(cx));
         self.settings.shown = true;
         cx.notify();
+    }
+
+    /// Whether Settings has the page called `key`: one of the window's, or
+    /// the page of an app that has one.
+    pub(crate) fn has_settings_page(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
+        match app_of(key) {
+            None => nav::index(key).is_some(),
+            Some(id) => self.app_pages(cx).read(cx).paged().any(|app| app.id == id),
+        }
+    }
+
+    /// The folder the window's save dialogs open in: the one chosen on
+    /// General, or the home folder.
+    pub(crate) fn save_folder(&self, cx: &ui::App) -> PathBuf {
+        match &self.settings.model {
+            Some(model) => files_ops::save_folder(model, cx),
+            None => files_ops::home_folder(),
+        }
     }
 
     /// Show Settings open on the page called `key`.
