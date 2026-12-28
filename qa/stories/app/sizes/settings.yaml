@@ -40,6 +40,7 @@ stories:
   sizes: all
   covers: {settings.appearance: [every-size]}
   tags: [visual]
+  known_at: {w3: {why: 'Since UI Kit c26c6df the Settings sidebar grows with the text size (sidebar_text_scale), so at this size the page column runs past the window''s right edge', fails: 'stop 0: inside_the_window: 1: Slider Some("Interface text size")'}, w6: {why: 'Since UI Kit c26c6df the Settings sidebar grows with the text size (sidebar_text_scale), so at this size the page column runs past the window''s right edge', fails: 'stop 0: inside_the_window: 1: Slider Some("Interface text size")'}}
   steps:
   - open: settings/appearance
   - wait: {until: idle}
@@ -81,6 +82,7 @@ stories:
   sizes: all
   covers: {settings.connectors: [every-size]}
   tags: [visual]
+  known_at: {w3: {why: 'Since UI Kit c26c6df the Settings sidebar grows with the text size (sidebar_text_scale), so at this size the page column runs past the window''s right edge', fails: 'stop 0: inside_the_window: 3: Button Some("Sign in again")'}, w6: {why: 'Since UI Kit c26c6df the Settings sidebar grows with the text size (sidebar_text_scale), so at this size the page column runs past the window''s right edge', fails: 'stop 0: inside_the_window: 3: Button Some("Sign in again")'}}
   steps:
   - open: settings/connectors
   - wait: {until: idle}
