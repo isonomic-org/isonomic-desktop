@@ -151,15 +151,11 @@ impl ModelsData {
         Loaded::Ready(mine.map(|row| row.input_tokens).sum())
     }
 
-    /// Forget what was known of the provider `id` once it is removed: how
-    /// its last Test connection went and what its models were sent, so one
-    /// added again starts fresh.
+    /// Forget how the last Test connection of the provider `id` went once
+    /// it is removed, so one added again is untested. What was sent stays:
+    /// it is the engine's own total, which removing does not change.
     pub fn forget_provider(&mut self, id: &str) {
         self.tested.remove(id);
-        if let Loaded::Ready(rows) = &mut self.usage {
-            let prefix = format!("{id}/");
-            rows.retain(|row| !row.model.starts_with(&prefix));
-        }
     }
 
     /// The installed models.

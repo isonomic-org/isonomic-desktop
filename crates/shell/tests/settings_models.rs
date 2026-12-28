@@ -505,8 +505,8 @@ fn a_provider_is_tested_and_says_what_was_sent_to_it(cx: &mut TestAppContext) {
     assert!(matches!(gone, Tested::Failed(why) if !why.is_empty()));
 }
 
-/// A removed provider takes how its test went and what was sent to it
-/// along: one added again starts fresh.
+/// A removed provider takes how its test went along: one added again is
+/// untested. What was sent is the engine's own total and stays.
 #[ui::test]
 fn a_removed_provider_is_forgotten(cx: &mut TestAppContext) {
     let h = open(cx, models::PAGE);
@@ -544,13 +544,11 @@ fn a_removed_provider_is_forgotten(cx: &mut TestAppContext) {
 
     h.view.update(cx, |v, cx| v.remove_provider(id.clone(), cx));
     cx.run_until_parked();
-    let forgotten = |cx: &mut TestAppContext, id: &str| {
-        h.view.read_with(cx, |v, _| {
-            let data = v.models_data();
-            (data.tested.get(id).cloned(), data.sent(id))
-        })
+    let tested = |cx: &mut TestAppContext, id: &str| {
+        h.view
+            .read_with(cx, |v, _| v.models_data().tested.get(id).cloned())
     };
-    assert_eq!(forgotten(cx, &id), (None, Loaded::Ready(0)));
+    assert_eq!(tested(cx, &id), None);
     // Another provider's usage stays.
     let elsewhere = h
         .view
@@ -558,7 +556,7 @@ fn a_removed_provider_is_forgotten(cx: &mut TestAppContext) {
     assert_eq!(elsewhere, Loaded::Ready(99));
 
     let again = add(cx);
-    assert_eq!(forgotten(cx, &again), (None, Loaded::Ready(0)));
+    assert_eq!(tested(cx, &again), None);
 }
 
 #[ui::test]
