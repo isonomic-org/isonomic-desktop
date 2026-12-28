@@ -25,7 +25,7 @@ stories:
   - store_lacks: [appearance.mode]
   - store: {notify.downloads: false}
 - id: appearance.flow.text-size-every-page
-  title: 'The smallest and the largest text size on each of the 19 pages: no text is cut off and no control lies over another'
+  title: 'The smallest and the largest text size on each of the 17 pages: no text is cut off and no control lies over another'
   covers: {settings.appearance.text-size: ['flow:text-size-every-page']}
   steps:
   - window: {text_size: 13}
@@ -47,10 +47,6 @@ stories:
   - expect: {no_cut_text: settings.compute, no_overlap: settings.window}
   - open: settings/connectors
   - expect: {no_cut_text: settings.connectors, no_overlap: settings.window}
-  - open: settings/memory
-  - expect: {no_cut_text: settings.memory, no_overlap: settings.window}
-  - open: settings/skills
-  - expect: {no_cut_text: settings.skills, no_overlap: settings.window}
   - open: settings/dictionary
   - expect: {no_cut_text: settings.dictionary, no_overlap: settings.window}
   - open: settings/apps
@@ -86,10 +82,6 @@ stories:
   - expect: {no_cut_text: settings.compute, no_overlap: settings.window}
   - open: settings/connectors
   - expect: {no_cut_text: settings.connectors, no_overlap: settings.window}
-  - open: settings/memory
-  - expect: {no_cut_text: settings.memory, no_overlap: settings.window}
-  - open: settings/skills
-  - expect: {no_cut_text: settings.skills, no_overlap: settings.window}
   - open: settings/dictionary
   - expect: {no_cut_text: settings.dictionary, no_overlap: settings.window}
   - open: settings/apps

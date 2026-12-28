@@ -145,16 +145,6 @@ stories:
   - wait: {until: idle}
   - expect: {all_named: shell}
   - scroll_through: {in: settings.keyboard-shortcuts, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.keyboard-shortcuts}}
-- id: sizes.memory
-  title: 'memory: the whole page fits and reads at every size'
-  sizes: all
-  covers: {settings.memory: [every-size]}
-  tags: [visual]
-  steps:
-  - open: settings/memory
-  - wait: {until: idle}
-  - expect: {all_named: shell}
-  - scroll_through: {in: settings.memory, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.memory}}
 - id: sizes.models
   title: 'models: the whole page fits and reads at every size'
   sizes: all
@@ -194,16 +184,6 @@ stories:
   - open: settings/privacy
   - wait: {until: idle}
   - scroll_through: {in: settings.privacy, expect: {inside_the_window: shell, no_cut_text: settings.privacy}}
-- id: sizes.skills
-  title: 'skills: the whole page fits and reads at every size'
-  sizes: all
-  covers: {settings.skills: [every-size]}
-  tags: [visual]
-  steps:
-  - open: settings/skills
-  - wait: {until: idle}
-  - expect: {all_named: shell}
-  - scroll_through: {in: settings.skills, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.skills}}
 - id: sizes.storage
   title: 'storage: the whole page fits and reads at every size'
   sizes: all

@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Settings: nineteen pages in six headed sections, then a page for each
+//! Settings: seventeen pages in six headed sections, then a page for each
 //! app there is, drawn with the library's settings window (sidebar,
 //! search, page tabs, sub-pages).
 //!
