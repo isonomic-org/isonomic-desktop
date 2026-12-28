@@ -149,6 +149,8 @@ pub enum EmailSignedIn {
     SignedIn,
     /// The email was added to the account this computer is in.
     Added,
+    /// The account's email was changed to this one.
+    Changed,
 }
 
 impl EmailSignedIn {
@@ -164,6 +166,9 @@ impl EmailSignedIn {
             (Self::SignedIn, _) => "You\u{2019}re signed in.",
             (Self::Joined, _) => "You\u{2019}re signed in. This computer is in your account.",
             (Self::Added, _) => "Your email is added. It also signs in to this account now.",
+            (Self::Changed, _) => {
+                "Your email is changed. The new one signs in to this account now."
+            }
         }
     }
 
@@ -222,6 +227,8 @@ pub enum SignInWith {
 pub struct Serves {
     /// An account without an email, as a wallet's, can add one.
     pub add_email: bool,
+    /// A wallet account's email can be changed, with a code to each address.
+    pub change_email: bool,
     pub remove_email: bool,
     pub unlink_wallet: bool,
     pub export: bool,
@@ -233,6 +240,7 @@ pub struct Serves {
 impl Serves {
     pub const ALL: Self = Self {
         add_email: true,
+        change_email: true,
         remove_email: true,
         unlink_wallet: true,
         export: true,
@@ -339,8 +347,17 @@ pub trait AccountPort: Send + Sync {
         not_yet()
     }
 
-    fn email_change(&self, email: String) -> Answer<()> {
+    /// Send a code to `email`, the account's new address, and one to the
+    /// address it has.
+    fn email_change_begin(&self, email: String) -> Answer<()> {
         let _ = email;
+        not_yet()
+    }
+
+    /// Check both codes: `code` sent to `email`, `old_code` to the address
+    /// the account has. Then `email` is the account's.
+    fn email_change_finish(&self, email: String, code: String, old_code: String) -> Answer<()> {
+        let _ = (email, code, old_code);
         not_yet()
     }
 

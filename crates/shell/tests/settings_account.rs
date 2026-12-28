@@ -28,6 +28,7 @@ use shell::settings::account_fake::Scripted;
 use shell::settings::account_port::{
     AccountKind, AccountPort, ChainStatus, EmailSignedIn, Unavailable, WalletStatus,
 };
+use shell::settings::data_account::EmailFor;
 use shell::settings::dialogs::{self, account::Which};
 use shell::settings::engine::{Answer, SettingsEngine};
 use shell::settings::ids;
@@ -398,7 +399,7 @@ fn a_wallet_account_adds_an_email(cx: &mut TestAppContext) {
     let h = open(cx, port.clone());
     let adding = |cx: &mut TestAppContext| h.view.read_with(cx, |v, _| v.account().email.clone());
     h.view.update(cx, |v, cx| v.start_adding_email(cx));
-    assert!(adding(cx).is_some_and(|flow| flow.adding));
+    assert!(adding(cx).is_some_and(|flow| flow.purpose == EmailFor::Add));
     h.view
         .update(cx, |v, cx| v.send_code("person@example.com", cx));
     cx.run_until_parked();

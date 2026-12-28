@@ -31,7 +31,7 @@ stories:
 - id: account.email.remove-dialog.starts-on-cancel
   title: 'Account, settings.account.email.remove-dialog: opens with the focus on Cancel, as what it does cannot be undone'
   covers: {settings.account.email.remove-dialog: [open]}
-  given: {account: {signed_in: email}}
+  given: {account: {signed_in: wallet, email: person@example.com}}
   steps:
   - open: settings/account
   - act: {click: settings.account.email.remove}
@@ -40,7 +40,7 @@ stories:
 - id: account.email.remove-dialog.gives-focus-back
   title: 'Account, settings.account.email.remove-dialog: Escape gives the focus back to what opened it'
   covers: {settings.account.email.remove-dialog: [escape]}
-  given: {account: {signed_in: email}}
+  given: {account: {signed_in: wallet, email: person@example.com}}
   steps:
   - open: settings/account
   - act: {focus: settings.account.email.remove}

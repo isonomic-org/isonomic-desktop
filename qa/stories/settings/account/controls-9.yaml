@@ -147,7 +147,7 @@ stories:
   steps:
   - open: settings/account
   - expect: {disabled: [settings.account.email.remove, settings.account.wallet.unlink, settings.account.export, settings.account.close], enabled: settings.account.sign-out}
-  - expect: {text: {target: settings.account, contains: ['Changing or removing it: Not available yet', 'Unlinking it: Not available yet', 'No chats or files. Not']}}
+  - expect: {text: {target: settings.account, contains: ['It is how this account signs in.', 'Unlinking it: Not available yet', 'No chats or files. Not']}}
   - act: {click: settings.account.email.remove}
   - act: {click: settings.account.wallet.unlink}
   - act: {click: settings.account.export}
@@ -173,7 +173,7 @@ stories:
 - id: account.email.remove.refused
   title: 'Account: an email that could not be removed says why in its own row, not in another'
   covers: {settings.account.email.remove: [pressed]}
-  given: {account: {signed_in: email}}
+  given: {account: {signed_in: wallet, email: person@example.com}}
   steps:
   - open: settings/account
   - fake: {fail: account.email_remove, with: The service did not answer.}

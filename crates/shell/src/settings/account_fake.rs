@@ -51,6 +51,8 @@ struct State {
     no_relay: bool,
     /// The pairing's status can't be read.
     wallet_lost: bool,
+    /// Every code sent is shown, as by a test version that sends no mail.
+    shows_codes: bool,
     calls: Vec<String>,
     /// "Only this device" is on; and whether turning it off is refused.
     only_here: bool,
@@ -110,6 +112,20 @@ impl Scripted {
     }
 
     /// Pairing a phone wallet begins with the relay out of reach.
+    /// The account signed in has `email` too, as a wallet's that added one.
+    pub fn with_email(self, email: &str) -> Self {
+        if let Some(account) = &mut self.state.lock().unwrap().account {
+            account.email = Some(email.to_owned());
+        }
+        self
+    }
+
+    /// Show every code sent, as a test version that sends no mail does.
+    pub fn shows_codes(self) -> Self {
+        self.state.lock().unwrap().shows_codes = true;
+        self
+    }
+
     /// From now on the pairing's status can't be read.
     pub fn wallet_lost(&self) {
         self.state.lock().unwrap().wallet_lost = true;
@@ -395,6 +411,38 @@ impl AccountPort for Scripted {
             }
         });
         self.when_let_go(answer)
+    }
+
+    fn code_to_show(&self, email: &str) -> Option<String> {
+        let shows = self.state.lock().unwrap().shows_codes;
+        shows.then(|| format!("12345{}", email.len() % 10))
+    }
+
+    fn email_change_begin(&self, email: String) -> Answer<()> {
+        let answer = self.answer("email_change_begin", move |_| {
+            match email.contains("offline") {
+                true => Err("The sign-in service can't be reached.".into()),
+                false => Ok(()),
+            }
+        });
+        self.when_let_go(answer)
+    }
+
+    fn email_change_finish(&self, email: String, code: String, old_code: String) -> Answer<()> {
+        self.answer("email_change_finish", move |state| {
+            match (code.as_str(), old_code.as_str()) {
+                ("000000", _) => Err("The code sent to the new address is not right.".into()),
+                (_, "000000") => {
+                    Err("The code sent to the address the account has is not right.".into())
+                }
+                _ => {
+                    if let Some(account) = &mut state.account {
+                        account.email = Some(email.clone());
+                    }
+                    Ok(())
+                }
+            }
+        })
     }
 
     fn email_remove(&self) -> Answer<()> {
