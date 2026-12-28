@@ -438,6 +438,17 @@ fn the_kit_row_says_the_engine_is_not_running_and_asks_once_it_is(cx: &mut TestA
 }
 
 #[ui::test]
+fn the_menu_bar_row_is_offered_only_where_there_is_a_menu_bar_icon(cx: &mut TestAppContext) {
+    let h = open(cx);
+    assert!(shows(cx, &h, &ids::control("general", "start-at-login")));
+    assert_eq!(
+        shows(cx, &h, &ids::control("general", "menu-bar")),
+        shell::menubar::SHOWN
+    );
+    assert_eq!(shell::menubar::SHOWN, cfg!(target_os = "macos"));
+}
+
+#[ui::test]
 fn rows_for_a_later_version_are_left_out_of_the_window(cx: &mut TestAppContext) {
     let h = open_shipped(cx);
     assert!(shows(cx, &h, &ids::control("general", "files-folder")));

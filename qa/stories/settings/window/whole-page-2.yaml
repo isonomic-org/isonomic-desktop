@@ -10,7 +10,7 @@ stories:
   - open: settings/general
   - act: {click: {role: TextInput, name: Search...}}
   - key: cmd-a
-  - type: Show Isonomic in the menu bar
+  - type: Keep Isonomic running when the window is closed
   - wait: {until: idle}
   - expect: {present: {role: TreeItem, name: General}}
   - key: cmd-a
