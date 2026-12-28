@@ -4,7 +4,7 @@
 //! What the test version does that Isonomic does not.
 //!
 //! It signs in with test accounts, against the hosted test service it was
-//! built for, or else against a stand-in for the sign-in service that runs
+//! built for (its key read at start, never built in), or else against a stand-in for the sign-in service that runs
 //! on this computer. The stand-in is a program beside the
 //! window, which starts it, starts it again if it ends, and stops it on
 //! Quit. Its accounts and the codes it would mail are in a folder of the
@@ -49,35 +49,28 @@ const KEEPER: &str = r#"{ "$0" "$1"; kill 0; } & read -r _; kill 0"#;
 pub const ENV_URL: &str = "ISONOMIC_TEST_SIGN_IN_URL";
 /// The variable that holds that service's test key. Never logged.
 pub const ENV_KEY: &str = "ISONOMIC_TEST_SIGN_IN_KEY";
+/// The file, beside the test version's Capsule folder, that holds the test
+/// key where the variable is not set. The key changes each time the test
+/// service is set up again, so it is never in the build.
+pub const KEY_FILE: &str = "Isonomic Test sign-in key";
 
-/// The hosted test service this build was made for: both variables, as
-/// they were when it was built, or nothing. A build made without them
-/// runs the stand-in on this computer instead. Neither value is in the
-/// sources: the build that makes the test version supplies them. A build
-/// given only one, or an address that isn't `https://`, does not compile.
-pub const BUILT_FOR: Option<(&str, &str)> = hosted(
-    option_env!("ISONOMIC_TEST_SIGN_IN_URL"),
-    option_env!("ISONOMIC_TEST_SIGN_IN_KEY"),
-);
+/// The hosted test service this build was made for, as
+/// `ISONOMIC_TEST_SIGN_IN_URL` was when it was built, or nothing. A build
+/// made without it runs the stand-in on this computer instead. The address
+/// is not in the sources: the build that makes the test version supplies
+/// it. One that isn't `https://` does not compile.
+pub const BUILT_FOR: Option<&str> = hosted(option_env!("ISONOMIC_TEST_SIGN_IN_URL"));
 
-/// Both values, or neither; an empty one counts as not given.
-const fn hosted<'a>(url: Option<&'a str>, key: Option<&'a str>) -> Option<(&'a str, &'a str)> {
-    match (given(url), given(key)) {
-        (None, None) => None,
-        (Some(url), Some(key)) => {
+/// The address, if one is given; an empty one counts as not given.
+const fn hosted(url: Option<&str>) -> Option<&str> {
+    match url {
+        Some(url) if !url.is_empty() => {
             assert!(
                 secure(url),
                 "ISONOMIC_TEST_SIGN_IN_URL must be an https:// address"
             );
-            Some((url, key))
+            Some(url)
         }
-        _ => panic!("the test version takes ISONOMIC_TEST_SIGN_IN_URL and ISONOMIC_TEST_SIGN_IN_KEY together"),
-    }
-}
-
-const fn given(value: Option<&str>) -> Option<&str> {
-    match value {
-        Some(value) if !value.is_empty() => Some(value),
         _ => None,
     }
 }
@@ -99,23 +92,43 @@ const fn secure(url: &str) -> bool {
     true
 }
 
+fn set(name: &str) -> bool {
+    std::env::var_os(name).is_some_and(|value| !value.is_empty())
+}
+
 /// Whether the engine this process starts signs in against a hosted test
-/// service: both variables are set, and neither is empty.
+/// service: its address is set. Without the key too, the engine offers no
+/// sign-in; the stand-in is not run either way.
 pub fn hosted_now() -> bool {
-    let set = |name| std::env::var_os(name).is_some_and(|value| !value.is_empty());
-    set(ENV_URL) && set(ENV_KEY)
+    set(ENV_URL)
+}
+
+/// The test key in the file at `path`: its first line, trimmed, if any.
+pub fn key_in(path: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let key = text.lines().next()?.trim();
+    (!key.is_empty()).then(|| key.to_owned())
 }
 
 /// Have the engine this process starts sign in against the hosted test
-/// service the build was made for, unless one is named already. Call it
-/// first in `main`, while there is one thread.
+/// service the build was made for, unless one is named already, with the
+/// key from [`KEY_FILE`] beside the Capsule folder unless the variable
+/// holds one. Call it first in `main`, while there is one thread, after
+/// [`use_own_capsule`].
 pub fn use_hosted_sign_in() {
     if hosted_now() {
         return;
     }
-    if let Some((url, key)) = BUILT_FOR {
-        std::env::set_var(ENV_URL, url);
-        std::env::set_var(ENV_KEY, key);
+    let Some(url) = BUILT_FOR else { return };
+    std::env::set_var(ENV_URL, url);
+    if set(ENV_KEY) {
+        return;
+    }
+    let capsule = std::env::var_os(locate::ENV_CAPSULE_DIR).map(PathBuf::from);
+    let file = capsule.map(|root| root.with_file_name(KEY_FILE));
+    match file.as_deref().and_then(key_in) {
+        Some(key) => std::env::set_var(ENV_KEY, key),
+        None => eprintln!("[isonomic-desktop] no test sign-in key: sign-in is off"),
     }
 }
 
@@ -262,18 +275,26 @@ mod tests {
     use std::os::unix::fs::PermissionsExt;
 
     #[test]
-    fn a_hosted_service_is_both_values_with_https() {
-        let key = Some("test-key");
+    fn a_hosted_service_is_an_https_address() {
         assert_eq!(
-            hosted(Some("https://sign-in.example"), key),
-            Some(("https://sign-in.example", "test-key"))
+            hosted(Some("https://sign-in.example")),
+            Some("https://sign-in.example")
         );
-        assert_eq!(hosted(None, None), None);
-        assert_eq!(hosted(Some(""), Some("")), None);
+        assert_eq!(hosted(None), None);
+        assert_eq!(hosted(Some("")), None);
         assert!(!secure("http://sign-in.example"));
         assert!(!secure("https://"));
-        let one = std::panic::catch_unwind(|| hosted(Some("https://sign-in.example"), Some("")));
-        assert!(one.is_err(), "one value alone is refused");
+    }
+
+    #[test]
+    fn the_key_is_the_first_line_of_its_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join(KEY_FILE);
+        assert_eq!(key_in(&file), None);
+        std::fs::write(&file, "  test-key \nmore\n").unwrap();
+        assert_eq!(key_in(&file).as_deref(), Some("test-key"));
+        std::fs::write(&file, "\n").unwrap();
+        assert_eq!(key_in(&file), None);
     }
 
     #[test]
