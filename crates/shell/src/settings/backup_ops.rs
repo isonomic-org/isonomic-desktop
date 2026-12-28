@@ -19,8 +19,8 @@ use super::pages::backups::PAGE;
 use super::Settings;
 
 /// Said when a restore needs the key this computer doesn't hold.
-pub const NEEDS_KIT: &str =
-    "Backups are encrypted. To restore on another computer you need your recovery kit.";
+pub const CANT_OPEN: &str =
+    "This computer can\u{2019}t open these backups yet. Another computer in your account has to allow it first.";
 
 /// What is under way.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,7 +65,7 @@ pub struct BackupData {
 /// What a refusal says on the page.
 pub fn words(refused: &Refused) -> String {
     match refused.code {
-        Some(ErrorCode::BackupKeyMissing) => NEEDS_KIT.to_owned(),
+        Some(ErrorCode::BackupKeyMissing) => CANT_OPEN.to_owned(),
         _ => refused.message.clone(),
     }
 }

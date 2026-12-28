@@ -42,7 +42,6 @@ isonomic-client = { path = "../isonomic-sdk/crates/client" }
 isonomic-proto = { path = "../isonomic-sdk/crates/proto" }
 isonomic-reports = { path = "../isonomic-sdk/crates/reports" }
 isonomic-testkit = { path = "../isonomic-sdk/crates/testkit" }
-isonomic-words = { path = "../isonomic-sdk/crates/words" }
 # The SDK's contract as checks, run on the real engine by the feature tests.
 isonomic-conformance = { path = "../isonomic-sdk/crates/conformance" }
 # The app platform: the trait every first-party app crate implements.

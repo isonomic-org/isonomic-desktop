@@ -3,8 +3,7 @@
 
 //! The pages, built from the sidebar's map (`nav`) with the library's
 //! settings parts. Each section is a group; a section whose rows are not
-//! built yet says so. The recovery kit's row on Account is on the engine's
-//! data.
+//! built yet says so.
 //!
 //! On a page with tabs a group sits on one tab, so a section shown on every
 //! tab is one group on each; only the first carries the words search finds,
@@ -59,7 +58,6 @@ use super::nav::{self, Page};
 use super::storage_ops::StorageData;
 use super::{states, Settings};
 use about::AboutInputs;
-use account::KitRow;
 
 /// What the pages are drawn from: the state the view holds.
 pub struct PageInputs {
@@ -74,9 +72,6 @@ pub struct PageInputs {
     pub offline: bool,
     /// What the engine last said about itself.
     pub live: Live,
-    /// The recovery kit's row, once the engine is asked; `None` when
-    /// Settings has no engine to ask.
-    pub kit: Option<KitRow>,
     /// Draw what this version leaves out (`Settings::show_left_out`).
     pub left_out: bool,
     /// Actions on the engine under way, and how the last ones went.
@@ -103,8 +98,6 @@ pub struct PageInputs {
     pub reports_kept: bool,
     /// What Account and Devices & sync show.
     pub account: AccountData,
-    /// Signing out must wait until the recovery kit is saved.
-    pub kit_guard: bool,
     /// What Dictionary shows.
     pub dictionary: DictionaryState,
     /// What Capsule & storage shows from the system.

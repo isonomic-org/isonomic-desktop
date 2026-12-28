@@ -4,8 +4,8 @@
 //! What Backups asks of the engine: where snapshots go and how often, one
 //! saved now, the snapshots in a folder, and fetching one to restore. Each
 //! refusal keeps the engine's code, since some lead somewhere (a conflict
-//! names the other computer's snapshot; a restore without the key needs the
-//! recovery kit). The key itself never crosses the wire.
+//! names the other computer's snapshot; a restore without the key needs
+//! another computer of the account to allow this one). The key itself never crosses the wire.
 
 use futures::future::BoxFuture;
 use isonomic_proto::ErrorCode;

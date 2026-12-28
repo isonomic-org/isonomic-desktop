@@ -1,8 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Settings as people get it: nothing sends them to a recovery kit, holds
-//! signing out until one is saved, or offers to remove another computer.
+//! Settings as people get it: nothing names a recovery kit or holds
+//! signing out, and nothing offers to remove another computer.
 //! The other Settings tests draw those parts with `show_left_out`.
 
 extern crate ui as gpui;
@@ -97,7 +97,6 @@ fn no_kit_and_no_removing_a_computer(cx: &mut TestAppContext) {
 fn signing_out_waits_for_no_kit(cx: &mut TestAppContext) {
     let port = Arc::new(Scripted::signed_in());
     let (_, view) = open(cx, port.clone());
-    assert!(!view.read_with(cx, |v, _| v.kit_guard()));
     view.update(cx, |v, cx| {
         v.start_sign_out(cx);
         v.sign_out_deletes(false, cx);

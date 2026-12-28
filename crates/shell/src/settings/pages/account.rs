@@ -2,24 +2,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Account. Signed out, the page is this computer's own identity: a
-//! profile kept on this computer, the local ID (`identity.get`), and the
-//! recovery kit, saved and restored over the engine's identity calls. An
+//! profile kept on this computer and the local ID (`identity.get`). An
 //! account is local only, or an account on the chain reached through a
 //! wallet or a managed email sign-in; signing in goes through the account
 //! port, and with an engine that has no account calls the sign-in buttons
 //! are drawn disabled with a note. Signed in, the
 //! account's own rows replace the sign-in card (`account_signed_in`).
-//!
-//! The kit's status row says whether the current kit was saved and when
-//! (`identity.kit_status`). Settings asks each time
-//! it is shown, without blocking the window; the row says "Checking" until
-//! the engine answers, and why not if it can't: at once while the engine is
-//! not running, asking again once it is back. Dates are the day in UTC.
+//! Dates are the day in UTC.
 
 use std::rc::Rc;
-use std::sync::Arc;
-
-use isonomic_proto::identity::KitStatus;
 
 use ui::base::h_flex;
 use ui::component::avatar::Avatar;
@@ -27,123 +18,22 @@ use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::copy_button::CopyButton;
 use ui::component::setting::{SettingField, SettingItem};
 use ui::component::{Disableable as _, Sizable as _};
-use ui::extra::common::Tone;
-use ui::{App, Context, IntoElement as _, ParentElement as _, SharedString, Styled as _, Window};
+use ui::{App, IntoElement as _, ParentElement as _, SharedString, Styled as _, Window};
 
 use super::super::account_port::{test_accounts_note, NO_SIGN_IN, NO_WALLET};
 use super::super::account_sign_in::{DISPLAY_NAME, PICTURE};
 use super::super::data::Loaded;
 use super::super::dialogs::account::{self, Which};
-use super::super::engine::SettingsEngine;
 use super::super::model::SettingsModel;
-use super::super::{icons, ids, states, Settings};
+use super::super::{icons, ids, states};
 use super::{account_signed_in, PageInputs};
 
-/// The page and section the kit's row is in.
+/// The page.
 pub const PAGE: &str = "account";
-pub const SECTION: &str = "Recovery kit";
-
-/// The row's title.
-pub const ROW: &str = "Recovery kit";
-
-/// What the row shows.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum KitRow {
-    Checking,
-    Known(KitStatus),
-    Failed(String),
-}
-
-impl KitRow {
-    /// The line under the row's title.
-    pub fn about(&self) -> String {
-        match self {
-            Self::Checking => "Checking with the engine".into(),
-            Self::Known(KitStatus {
-                saved_at: Some(at), ..
-            }) => format!("Saved {}", day(*at)),
-            Self::Known(KitStatus {
-                exported_at: Some(at),
-                ..
-            }) => format!("Shown {}; not yet confirmed as saved", day(*at)),
-            Self::Known(_) => "Not saved yet".into(),
-            Self::Failed(why) => format!("Could not check: {why}"),
-        }
-    }
-
-    /// The row's status word.
-    pub fn status(&self) -> &'static str {
-        match self {
-            Self::Checking => "Checking",
-            Self::Known(KitStatus {
-                saved_at: Some(_), ..
-            }) => "Saved",
-            Self::Known(_) => "Not saved",
-            Self::Failed(_) => "Unknown",
-        }
-    }
-}
-
-impl KitRow {
-    /// How the status reads at a glance; never by colour alone, the word
-    /// is beside it.
-    pub fn tone(&self) -> Tone {
-        match self {
-            Self::Known(KitStatus {
-                saved_at: Some(_), ..
-            }) => Tone::Success,
-            Self::Known(_) => Tone::Warning,
-            Self::Checking | Self::Failed(_) => Tone::Neutral,
-        }
-    }
-}
-
-impl Settings {
-    /// Ask the engine for the kit's status now, and show it in its row. A
-    /// known status stays on show until the new answer comes; an ask still
-    /// waiting is dropped, so an older answer never replaces a newer one.
-    ///
-    /// While the engine is not running nothing is asked: the row says so
-    /// at once, and Settings asks again when the engine is back.
-    pub fn follow_kit(&mut self, engine: Arc<dyn SettingsEngine>, cx: &mut Context<Self>) {
-        if self.offline() {
-            self.kit_ask = None;
-            if !matches!(self.kit, Some(KitRow::Known(_))) {
-                self.kit = Some(KitRow::Failed("the engine is not running".into()));
-            }
-            cx.notify();
-            return;
-        }
-        if !matches!(self.kit, Some(KitRow::Known(_))) {
-            self.kit = Some(KitRow::Checking);
-            cx.notify();
-        }
-        let asked = engine.kit_status();
-        self.kit_ask = Some(cx.spawn(async move |view, cx| {
-            let row = match asked.await {
-                Ok(status) => KitRow::Known(status),
-                Err(why) => KitRow::Failed(why),
-            };
-            let _ = view.update(cx, |view, cx| {
-                view.kit = Some(row);
-                cx.notify();
-            });
-        }));
-    }
-
-    /// What the kit's row shows, once Settings follows the engine.
-    pub fn kit(&self) -> Option<&KitRow> {
-        self.kit.as_ref()
-    }
-}
 
 /// Under the note about passwords, without an account.
 pub const NO_PASSWORD_LOCAL: &str =
     "There is no password. Without an account, this ID can\u{2019}t be recovered if you lose this computer.";
-
-/// The same where a recovery kit can be saved.
-pub const NO_PASSWORD_KIT: &str =
-    "There is no password. Without an account, only your recovery kit brings this ID to another computer. If you lose this computer and the kit, the ID cannot be recovered.";
 
 /// The same, signed in.
 pub const NO_PASSWORD: &str =
@@ -161,8 +51,6 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
         "Sign in" => sign_in(inputs),
         "Profile" => vec![picture(inputs), display_name(inputs)],
         THIS_COMPUTER => this_computer(inputs),
-        SECTION if !inputs.left_out => Vec::new(),
-        SECTION => recovery_kit(inputs),
         other => account_signed_in::items(other, inputs)?,
     })
 }
@@ -349,73 +237,10 @@ fn local_id(inputs: &PageInputs) -> SettingItem {
         .keywords([title, "identity", "Account"])
 }
 
-fn recovery_kit(inputs: &PageInputs) -> Vec<SettingItem> {
-    let Some(row) = inputs.kit.clone() else {
-        // Settings was given no engine to ask.
-        return vec![states::not_available(
-            ids::section(PAGE, SECTION),
-            ROW,
-            "This needs the engine.",
-        )
-        .keywords([ROW, "Account"])];
-    };
-    let about = row.about();
-    let field = SettingField::render(move |_, _, cx| {
-        let badge = states::badge("badge", row.status(), row.tone(), cx);
-        let id = ids::section(PAGE, SECTION);
-        states::findable(
-            id.clone(),
-            states::findable(ids::part(&id, "status"), badge),
-        )
-    });
-    let usable = !inputs.offline;
-    let save = opens(
-        inputs,
-        "recovery-kit.save",
-        "Save recovery kit",
-        usable,
-        Which::Kit,
-    );
-    let restore = opens(
-        inputs,
-        "recovery-kit.restore",
-        "Use my recovery kit",
-        usable,
-        Which::Restore,
-    );
-    vec![
-        SettingItem::new(ROW, field).description(about).keywords([
-            "Account",
-            "Recovery kit",
-            "recovery words",
-        ]),
-        SettingItem::new(
-            "Save recovery kit",
-            SettingField::render(move |_, _, _| save()),
-        )
-        .description("24 words to write down, and a file to keep.")
-        .keywords(["Save recovery kit", "Account"]),
-        SettingItem::new(
-            "I have a recovery kit",
-            SettingField::render(move |_, _, _| restore()),
-        )
-        .description("Bring my account to this computer.")
-        .keywords(["I have a recovery kit", "restore", "Account"]),
-        states::later(
-            ids::control(PAGE, "make-new-kit"),
-            "Make a new kit",
-            "Comes in a later version.",
-        )
-        .keywords(["Make a new kit", "Account"]),
-        no_password(inputs),
-    ]
-}
-
 /// The note about passwords: how a person gets back in.
 fn no_password(inputs: &PageInputs) -> SettingItem {
     let says = match inputs.account.signed_in() {
         Some(_) => NO_PASSWORD,
-        None if inputs.left_out => NO_PASSWORD_KIT,
         None => NO_PASSWORD_LOCAL,
     };
     SettingItem::render(move |_, _, _| {
@@ -428,13 +253,9 @@ fn no_password(inputs: &PageInputs) -> SettingItem {
 }
 
 /// This computer's identity, then signing out, closing the account and
-/// erasing the identity. Under the recovery kit, the note on passwords
-/// goes with the kit (`show_left_out`).
+/// erasing the identity.
 fn this_computer(inputs: &PageInputs) -> Vec<SettingItem> {
-    let mut rows = vec![local_id(inputs)];
-    if !inputs.left_out {
-        rows.push(no_password(inputs));
-    }
+    let mut rows = vec![local_id(inputs), no_password(inputs)];
     rows.extend(account_signed_in::danger_zone(inputs));
     // `identity.erase` does not exist in the engine yet.
     rows.push(
@@ -490,31 +311,5 @@ mod tests {
         // A leap day, and the last second of a year.
         assert_eq!(day(1_709_164_800), "Feb 29, 2024");
         assert_eq!(day(1_798_761_599), "Dec 31, 2026");
-    }
-
-    #[test]
-    fn the_row_says_what_the_engine_knows() {
-        let saved = KitRow::Known(KitStatus {
-            saved_at: Some(1_794_657_600),
-            exported_at: Some(1_794_650_000),
-        });
-        assert_eq!(
-            (saved.about().as_str(), saved.status()),
-            ("Saved Nov 14, 2026", "Saved")
-        );
-        let shown = KitRow::Known(KitStatus {
-            saved_at: None,
-            exported_at: Some(1_794_657_600),
-        });
-        assert_eq!(shown.status(), "Not saved");
-        assert!(shown.about().starts_with("Shown Nov 14, 2026"));
-        let never = KitRow::Known(KitStatus::default());
-        assert_eq!(
-            (never.about().as_str(), never.status()),
-            ("Not saved yet", "Not saved")
-        );
-        let failed = KitRow::Failed("the engine is not running".into());
-        assert_eq!(failed.status(), "Unknown");
-        assert!(failed.about().contains("the engine is not running"));
     }
 }

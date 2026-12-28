@@ -121,7 +121,6 @@ pub const SECTIONS: &[Section] = &[
                     "Computers",
                     "This computer",
                     "Your data",
-                    "Recovery kit",
                 ],
                 true,
             ),
