@@ -3,7 +3,8 @@
 
 //! Models and Connectors against the SDK's in-memory engine over the real
 //! client: download, cancel and remove a model; add and remove a provider,
-//! with the engine's refusal shown as written; add a connection by
+//! with the engine's refusal shown as written; test a provider and count
+//! what was sent to it; add a connection by
 //! address, sign in to it with the state following the engine's event,
 //! and remove it.
 //!
@@ -26,15 +27,16 @@ use isonomic_proto::connections::{
 };
 use isonomic_proto::identity::KitStatus;
 use isonomic_proto::models::{CatalogueEntry, DownloadProgress};
-use isonomic_proto::providers::{AddProvider, ModelProvider};
+use isonomic_proto::providers::{AddProvider, ModelProvider, ProviderState};
+use isonomic_proto::usage::ModelUsage;
 use isonomic_proto::HardwareProfile;
 use isonomic_testkit::{DownloadStep, Gate, TestEngine};
 use shell::logs::LogSource;
 use shell::settings::account_port::AccountPort;
-use shell::settings::data::Loaded;
+use shell::settings::data::{Loaded, Tested};
 use shell::settings::dialogs::{add_connection, add_provider};
 use shell::settings::engine::{Answer, SettingsEngine};
-use shell::settings::pages::{connectors, models};
+use shell::settings::pages::{connectors, models, providers};
 use shell::settings::Settings;
 use tokio::runtime::{Handle, Runtime};
 use tokio::sync::watch;
@@ -161,6 +163,15 @@ impl SettingsEngine for Relayed {
     fn remove_provider(&self, id: &str) -> Answer<()> {
         let id = id.to_string();
         self.call(|c| async move { c.models().remove_provider(&id).await })
+    }
+
+    fn test_provider(&self, id: &str) -> Answer<ModelProvider> {
+        let id = id.to_string();
+        self.call(|c| async move { c.models().test_provider(&id).await })
+    }
+
+    fn usage(&self) -> Answer<Vec<ModelUsage>> {
+        self.call(|c| async move { c.models().usage(None).await })
     }
 
     fn connections(&self) -> Answer<Vec<Connection>> {
@@ -424,6 +435,74 @@ fn a_provider_is_added_refused_in_the_engines_words_and_removed(cx: &mut TestApp
         .update(cx, |v, cx| v.remove_provider(added[0].id.clone(), cx));
     cx.run_until_parked();
     assert!(providers(cx).is_empty());
+}
+
+#[ui::test]
+fn a_provider_is_tested_and_says_what_was_sent_to_it(cx: &mut TestAppContext) {
+    let h = open(cx, models::PAGE);
+    let add = add_provider::call("Lab", 0, "https://lab.example/v1", "key-1").unwrap();
+    let task = h.view.update(cx, |v, cx| v.add_provider(add, cx));
+    cx.run_until_parked();
+    assert_eq!(cx.foreground_executor().block_test(task), Ok(()));
+    let id = h.view.read_with(cx, |v, _| {
+        v.models_data().providers.ready().expect("providers read")[0]
+            .id
+            .clone()
+    });
+
+    // What was sent to its models, every app's together; not another's.
+    for (app, model, input) in [(None, "chat", 1_200), (Some("chat"), "chat", 34)] {
+        h.engine.models().add_usage(ModelUsage {
+            app: app.map(str::to_string),
+            model: format!("{id}/{model}"),
+            replies: 1,
+            input_tokens: input,
+            ..ModelUsage::default()
+        });
+    }
+    h.engine.models().add_usage(ModelUsage {
+        model: "elsewhere/chat".into(),
+        input_tokens: 99,
+        ..ModelUsage::default()
+    });
+    h.view.update(cx, |v, cx| v.load_models(cx));
+    cx.run_until_parked();
+    let sent = h.view.read_with(cx, |v, _| v.models_data().sent(&id));
+    assert_eq!(sent, Loaded::Ready(1_234));
+    assert_eq!(providers::sent_words(1_234), "Sent: 1,234 tokens");
+    assert_eq!(providers::sent_words(1), "Sent: 1 token");
+
+    // A test that passes, then one the provider fails, in its words: the
+    // row shows the provider as the try left it.
+    let test = |cx: &mut TestAppContext| {
+        h.view.update(cx, |v, cx| v.test_provider(id.clone(), cx));
+        let running = h
+            .view
+            .read_with(cx, |v, _| v.models_data().testing.contains(&id));
+        assert!(running, "the row waits for the answer");
+        cx.run_until_parked();
+        h.view.read_with(cx, |v, _| {
+            let data = v.models_data();
+            assert!(data.testing.is_empty());
+            let state = data.providers.ready().expect("providers read")[0].state;
+            (data.tested[&id].clone(), state)
+        })
+    };
+    assert_eq!(test(cx), (Tested::Passed, ProviderState::Ready));
+    h.engine.models().fail_provider(&id, "The key was refused.");
+    let failed = Tested::Failed("The key was refused.".into());
+    assert_eq!(test(cx), (failed, ProviderState::Failed));
+    h.engine.models().recover_provider(&id);
+    assert_eq!(test(cx), (Tested::Passed, ProviderState::Ready));
+
+    // A provider the engine does not have is refused in its words.
+    h.view
+        .update(cx, |v, cx| v.test_provider("gone".into(), cx));
+    cx.run_until_parked();
+    let gone = h
+        .view
+        .read_with(cx, |v, _| v.models_data().tested["gone"].clone());
+    assert!(matches!(gone, Tested::Failed(why) if !why.is_empty()));
 }
 
 #[ui::test]

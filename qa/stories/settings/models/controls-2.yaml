@@ -93,7 +93,7 @@ stories:
   steps:
   - open: settings/models/providers
   - expect: {present: settings.models}
-  - expect: {text: {target: settings.models, contains: [Lab, 'Chat completions · 2 models', lab.example/v1]}}
+  - expect: {text: {target: settings.models, contains: [Lab, 'Chat completions · 2 models', 'https://lab.example/']}}
   backend:
   - engine_calls: reads
   - store_writes: 0
@@ -192,49 +192,114 @@ stories:
   - wait: {until: idle}
   - wait: {until: present, target: settings.models.remove-provider-dialog}
 - id: models.providers.acme.test
-  title: 'Models, settings.models.providers.acme.test: off; pressing it does nothing'
-  covers: {'settings.models.providers.{provider}.test': [disabled]}
-  tags: [not-available]
+  title: 'Models, settings.models.providers.acme.test: what it does on hover, press, Enter and Space'
+  covers: {'settings.models.providers.{provider}.test': [rest, hover, pressed, focused]}
   steps:
   - open: settings/models/providers
-  - expect: {disabled: settings.models.providers.lab.test}
-  - act: {click: settings.models.providers.lab.test}
-  - wait: {until: idle}
-- id: models.providers.acme.test@not-available
-  title: 'Models: settings.models.providers.acme.test in state "not-available"'
-  covers: {'settings.models.providers.{provider}.test': [not-available]}
-  tags: [not-available]
-  steps:
-  - open: settings/models/providers
-  - expect: {disabled: settings.models.providers.lab.test}
-  - act: {click: settings.models.providers.lab.test}
-  - wait: {until: idle}
-  backend:
-  - engine_calls: reads
-- id: models.providers.acme.test-why
-  title: 'Models, settings.models.providers.acme.test-why: what it does on hover'
-  covers: {'settings.models.providers.{provider}.test-why': [drawn]}
-  steps:
-  - open: settings/models/providers
+  - expect: {role: {target: settings.models.providers.lab.test, is: Button}, named: settings.models.providers.lab.test, enabled: settings.models.providers.lab.test}
   - act: {hover: settings.models.providers.lab.test}
-  - pass: 1
-  - expect: {present: {text: This needs an engine update.}}
+  - act: {click: settings.models.providers.lab.test}
+  - wait: {until: idle}
+  - wait: {until: present, target: settings.models.providers.lab.tested}
+  - act: {focus: settings.models.providers.lab.test}
+  - wait: {until: focused, target: settings.models.providers.lab.test}
+  - key: enter
+  - wait: {until: idle}
+  - act: {focus: settings.models.providers.lab.test}
+  - wait: {until: focused, target: settings.models.providers.lab.test}
+  - key: space
+  - wait: {until: idle}
+  - expect: {text: {target: settings.models.providers.lab.tested, contains: Connection works}}
+  backend:
+  - call: {name: models.provider_test, with: {id: lab}, times: 3}
+  - store_writes: 0
+- id: models.providers.acme.test@running
+  title: 'Models: settings.models.providers.acme.test in state "running"'
+  covers: {'settings.models.providers.{provider}.test': [running, disabled], 'settings.models.providers.{provider}.test-running': [drawn]}
+  steps:
+  - fake: {hold: models.provider_test}
+  - open: settings/models/providers
+  - act: {click: settings.models.providers.lab.test}
+  - wait: {until: present, target: settings.models.providers.lab.test-running}
+  - expect: {disabled: settings.models.providers.lab.test, absent: settings.models.providers.lab.tested}
+  - act: {click: settings.models.providers.lab.test}
+  - fake: {release: models.provider_test}
+  - wait: {until: absent, target: settings.models.providers.lab.test-running}
+  - expect: {enabled: settings.models.providers.lab.test, present: settings.models.providers.lab.tested}
+  backend:
+  - call: {name: models.provider_test, with: {id: lab}, times: 1}
+- id: models.providers.acme.test@passed
+  title: 'Models: settings.models.providers.acme.test in state "passed"'
+  covers: {'settings.models.providers.{provider}.test': [passed], 'settings.models.providers.{provider}.tested': [passed]}
+  steps:
+  - open: settings/models/providers
+  - expect: {absent: settings.models.providers.lab.tested}
+  - act: {click: settings.models.providers.lab.test}
+  - wait: {until: present, target: settings.models.providers.lab.tested}
+  - expect: {text: {target: settings.models.providers.lab.tested, contains: Connection works}}
+  - expect: {text: {target: settings.models.providers.lab, contains: Ready}}
+- id: models.providers.acme.test@failed
+  title: 'Models: settings.models.providers.acme.test in state "failed": the engine refuses it'
+  covers: {'settings.models.providers.{provider}.test': [failed], 'settings.models.providers.{provider}.tested': [failed]}
+  steps:
+  - fake: {fail: models.provider_test, with: The provider did not answer in time.}
+  - open: settings/models/providers
+  - act: {click: settings.models.providers.lab.test}
+  - wait: {until: present, target: settings.models.providers.lab.tested}
+  - expect: {text: {target: settings.models.providers.lab.tested, contains: Connection failed}}
+  - expect: {text: {target: settings.models, contains: The provider did not answer in time.}}
+  - fake: {answer: models.provider_test}
+  - act: {click: settings.models.providers.lab.test}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.models.providers.lab.tested, contains: Connection works}}
+- id: models.providers.acme.test@failed-key
+  title: 'Models: settings.models.providers.acme.test in state "failed": the provider refuses the key'
+  covers: {'settings.models.providers.{provider}.test': [failed], 'settings.models.providers.{provider}.tested': [failed]}
+  given: {engine: {providers: [{id: lab, name: Lab, format: chat, url: 'https://lab.example/v1', state: failed, models: 2, error: The key was refused.}]}}
+  steps:
+  - open: settings/models/providers
+  - act: {click: settings.models.providers.lab.test}
+  - wait: {until: present, target: settings.models.providers.lab.tested}
+  - expect: {text: {target: settings.models.providers.lab.tested, contains: Connection failed}}
+  - expect: {text: {target: settings.models, contains: The key was refused.}}
 - id: models.providers.acme.sent
   title: 'Models, settings.models.providers.acme.sent: what it says'
-  covers: {'settings.models.providers.{provider}.sent': [unknown]}
+  covers: {'settings.models.providers.{provider}.sent': [known]}
   steps:
   - open: settings/models/providers
   - expect: {present: settings.models.providers.lab.sent}
-  - expect: {text: {target: settings.models.providers.lab.sent, contains: 'Sent this month: not available yet'}}
+  - expect: {text: {target: settings.models.providers.lab.sent, contains: 'Sent: 13,000 tokens'}}
   backend:
   - engine_calls: reads
+  - call: {name: models.usage, least: 1}
   - store_writes: 0
-- id: models.providers.acme.sent@not-available
-  title: 'Models: settings.models.providers.acme.sent in state "not-available"'
-  covers: {'settings.models.providers.{provider}.sent': [not-available]}
+- id: models.providers.acme.sent@none
+  title: 'Models: settings.models.providers.acme.sent with nothing sent yet'
+  covers: {'settings.models.providers.{provider}.sent': [known]}
+  given: {engine: {usage: []}}
   steps:
   - open: settings/models/providers
-  - expect: {text: {target: settings.models.providers.lab.sent, contains: not available yet}}
+  - expect: {text: {target: settings.models.providers.lab.sent, contains: 'Sent: 0 tokens'}}
+- id: models.providers.acme.sent@loading
+  title: 'Models: settings.models.providers.acme.sent in state "loading"'
+  covers: {'settings.models.providers.{provider}.sent': [loading]}
+  steps:
+  - fake: {hold: models.usage}
+  - open: settings/models/providers
+  - expect: {text: {target: settings.models.providers.lab.sent, contains: 'Sent: reading'}}
+  - fake: {release: models.usage}
+  - wait: {until: idle}
+  - expect: {text: {target: settings.models.providers.lab.sent, contains: 'Sent: 13,000 tokens'}}
+- id: models.providers.acme.sent@unknown
+  title: 'Models: settings.models.providers.acme.sent in state "unknown", with why on hover'
+  covers: {'settings.models.providers.{provider}.sent': [unknown]}
+  steps:
+  - fake: {fail: models.usage, with: The usage could not be read.}
+  - open: settings/models/providers
+  - expect: {text: {target: settings.models.providers.lab.sent, contains: 'Sent: unknown'}}
+  - act: {hover: settings.models.providers.lab.sent}
+  - pass: 1
+  - expect: {present: {text: The usage could not be read.}}
 - id: models.providers.add
   title: 'Models, settings.models.providers.add: what it does on hover, press, Enter and Space'
   covers: {settings.models.providers.add: [rest, hover, pressed, focused]}

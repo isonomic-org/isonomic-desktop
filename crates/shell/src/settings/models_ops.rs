@@ -36,6 +36,7 @@ impl Settings {
         self.models.asked = true;
         self.read_catalogue(cx);
         self.read_providers(cx);
+        self.read_usage(cx);
         self.models.only_here_failed = None;
         self.read_only_here(cx);
         let profile = engine.profile();

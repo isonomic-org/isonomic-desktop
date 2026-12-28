@@ -18,6 +18,7 @@ use isonomic_proto::identity::{Identity, KitRestore, KitRestored, KitStatus, Rec
 use isonomic_proto::models::{CatalogueEntry, DownloadProgress};
 use isonomic_proto::permissions::{GrantPermission, Permissions, Revocable};
 use isonomic_proto::providers::{AddProvider, ModelProvider};
+use isonomic_proto::usage::ModelUsage;
 use isonomic_proto::HardwareProfile;
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
@@ -35,6 +36,7 @@ pub const READS: &[&str] = &[
     "models.catalogue",
     "models.providers",
     "models.remote_state",
+    "models.usage",
     "system.profile",
     "connections.list",
     "connections.tools",
@@ -57,6 +59,8 @@ pub const OPTIONAL: &[&str] = &[
     "models.remote_state",
     "models.provider_add",
     "models.provider_remove",
+    "models.provider_test",
+    "models.usage",
     "system.profile",
     "connections.list",
     "connections.add",
@@ -87,6 +91,7 @@ const HOLDS: &[&str] = &[
     "services",
     "sign_in_url",
     "tools",
+    "usage",
     "version",
     "words",
 ];
@@ -414,6 +419,20 @@ impl SettingsEngine for Engine {
 
     fn remove_provider(&self, id: &str) -> Answer<()> {
         self.drop_from("models.provider_remove", "providers", json!({"id": id}), id)
+    }
+
+    /// The provider as the fixture holds it: a failed one fails again.
+    fn test_provider(&self, id: &str) -> Answer<ModelProvider> {
+        let id = id.to_string();
+        self.call("models.provider_test", json!({"id": id}), move |has| {
+            let listed = has["providers"].as_array().into_iter().flatten();
+            let found = listed.into_iter().find(|p| p["id"] == id.as_str());
+            found.cloned().ok_or("provider_not_found".into())
+        })
+    }
+
+    fn usage(&self) -> Answer<Vec<ModelUsage>> {
+        self.list("models.usage", "usage")
     }
 
     fn connections(&self) -> Answer<Vec<Connection>> {

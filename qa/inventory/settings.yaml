@@ -138,9 +138,10 @@ screens:
       - {id: providers.empty, kind: value, status: built}
       - {id: "providers.{provider}", kind: value, status: built, states: [ready, failed]}
       - {id: "providers.{provider}.remove", kind: pressable, status: built}
-      - {id: "providers.{provider}.test", kind: pressable, status: built, states: [not-available]}
-      - {id: "providers.{provider}.test-why", kind: tooltip, status: built}
-      - {id: "providers.{provider}.sent", kind: value, status: built, states: [not-available]}
+      - {id: "providers.{provider}.test", kind: pressable, status: built, states: [rest, running, passed, failed], note: "models.provider_test: the engine lists the provider's models again with its kept key"}
+      - {id: "providers.{provider}.test-running", kind: value, status: built, note: "the library's spinner while the test runs"}
+      - {id: "providers.{provider}.tested", kind: value, status: built, states: [passed, failed], note: "how the last test went; a failure's words are the row's description"}
+      - {id: "providers.{provider}.sent", kind: value, status: built, states: [loading, known, unknown], note: "models.usage: input tokens sent to the provider's models, every app's; when unknown, the engine's words on hover"}
       - {id: providers.add, kind: pressable, status: built}
       - {id: add-provider-dialog, kind: dialog, states: [refused, added]}
       - {id: add-provider-dialog.format, kind: choice}

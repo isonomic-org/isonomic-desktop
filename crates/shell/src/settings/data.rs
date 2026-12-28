@@ -11,7 +11,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use isonomic_proto::connections::{Connection, ConnectionTool};
 use isonomic_proto::models::{CatalogueEntry, ModelState};
-use isonomic_proto::providers::ModelProvider;
+use isonomic_proto::providers::{ModelProvider, ProviderState};
+use isonomic_proto::usage::ModelUsage;
 use isonomic_proto::HardwareProfile;
 
 /// One answer from the engine.
@@ -89,10 +90,42 @@ pub struct ModelsData {
     pub cancelling: BTreeSet<String>,
     /// The last Cancel the engine refused: the model and its words.
     pub cancel_failed: Option<(String, String)>,
+    /// What remote models used, as last read, and how many times it was
+    /// asked for.
+    pub usage: Loaded<Vec<ModelUsage>>,
+    pub usage_ask: u64,
+    /// Providers whose Test connection waits for the engine's answer.
+    pub testing: BTreeSet<String>,
+    /// How each provider's last Test connection went, by id.
+    pub tested: BTreeMap<String, Tested>,
     /// What is typed in Available's search.
     pub search: String,
     /// Available's tag filter; empty for every tag.
     pub tag: String,
+}
+
+/// How a Test connection went: the provider listed its models, or not,
+/// in the engine's words.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Tested {
+    Passed,
+    Failed(String),
+}
+
+impl Tested {
+    /// What the engine's answer says: the provider as the try left it, or
+    /// its refusal.
+    pub fn from_answer(answer: Result<ModelProvider, String>) -> Self {
+        match answer {
+            Ok(provider) if provider.state == ProviderState::Ready => Tested::Passed,
+            Ok(provider) => Tested::Failed(
+                provider
+                    .error
+                    .unwrap_or_else(|| "The provider did not answer.".into()),
+            ),
+            Err(why) => Tested::Failed(why),
+        }
+    }
 }
 
 /// Whether a catalogue entry's file is on this computer.
@@ -105,6 +138,19 @@ pub fn installed(entry: &CatalogueEntry) -> bool {
 }
 
 impl ModelsData {
+    /// The input tokens the provider `id`'s models were sent, every app's
+    /// together, as far as usage is read.
+    pub fn sent(&self, id: &str) -> Loaded<u64> {
+        let rows = match &self.usage {
+            Loaded::Ready(rows) => rows,
+            Loaded::Waiting => return Loaded::Waiting,
+            Loaded::Failed(why) => return Loaded::Failed(why.clone()),
+        };
+        let prefix = format!("{id}/");
+        let mine = rows.iter().filter(|row| row.model.starts_with(&prefix));
+        Loaded::Ready(mine.map(|row| row.input_tokens).sum())
+    }
+
     /// The installed models.
     pub fn installed(&self) -> Option<Vec<&CatalogueEntry>> {
         let catalogue = self.catalogue.ready()?;
