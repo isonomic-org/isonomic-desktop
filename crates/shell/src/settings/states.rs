@@ -53,7 +53,7 @@ pub fn not_available(
     title: impl Into<SharedString>,
     why: impl Into<SharedString>,
 ) -> SettingItem {
-    unusable(id.into(), title.into(), NOT_AVAILABLE, why.into())
+    unusable(id.into(), title.into(), NOT_AVAILABLE, why.into()).id(ElementId::Integer(LATER_MARK))
 }
 
 /// The word on a row the engine keeps, while it is not running.
@@ -102,12 +102,12 @@ fn unusable(
         .keywords(keywords)
 }
 
-/// What marks a row for a later version, so the window can leave it out.
+/// What marks an unimplemented row, so the window can leave it out.
 /// The library gives a row of drawn content no element id of its own, so
 /// the mark names nothing on screen.
 const LATER_MARK: u64 = u64::MAX;
 
-/// Is `item` a row for a later version ([`later`])?
+/// Is `item` an unimplemented row ([`later`] or [`not_available`])?
 pub fn is_placeholder(item: &SettingItem) -> bool {
     let id = match item {
         SettingItem::Item { id, .. }

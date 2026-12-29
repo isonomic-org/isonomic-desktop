@@ -16,12 +16,11 @@ use isonomic_proto::agents::kits::Effect;
 use isonomic_proto::permissions::{
     FolderAccess, KitState, LinkedFolder, Permissions, RememberedApproval,
 };
-use ui::base::{h_flex, v_flex};
 use ui::component::alert::Alert;
 use ui::component::button::Button;
 use ui::component::setting::{SettingField, SettingGroup, SettingItem, SettingPage};
 use ui::component::{Disableable as _, Sizable as _};
-use ui::{div, IntoElement, ParentElement as _, SharedString, Styled as _};
+use ui::{IntoElement, SharedString};
 
 use super::super::app_pages::InstalledApp;
 use super::super::data::Loaded;
@@ -81,7 +80,7 @@ pub fn build(app: &InstalledApp, inputs: &PageInputs) -> SettingPage {
     if let Some(state) = web(held).filter(|_| app.names_kit(WEB_KIT)) {
         access.push((WEB, vec![web_access(app, state, inputs)]));
     }
-    access.push((APPROVALS, vec![approvals(app, held, inputs)]));
+    access.push((APPROVALS, approvals(app, held, inputs)));
     for (ix, (title, items)) in access.into_iter().enumerate() {
         let group = SettingGroup::new().title(title).items(items);
         groups.push(match ix {
@@ -249,49 +248,48 @@ pub fn effect_words(approval: &RememberedApproval) -> String {
     }
 }
 
-fn approvals(app: &InstalledApp, held: &Permissions, inputs: &PageInputs) -> SettingItem {
-    let list: Vec<RememberedApproval> = always(held).into_iter().cloned().collect();
-    // Clear all is revoking them already.
-    let usable = usable(inputs) && !inputs.privacy.clearing;
-    let busy = inputs.privacy.busy_of(&app.id);
-    let (view, app_id) = (inputs.view.clone(), app.id.clone());
-    SettingItem::render(move |_, _, _| {
-        if list.is_empty() {
-            return states::empty(
+fn approvals(app: &InstalledApp, held: &Permissions, inputs: &PageInputs) -> Vec<SettingItem> {
+    let list = always(held);
+    if list.is_empty() {
+        let app_id = app.id.clone();
+        let none = SettingItem::render(move |_, _, _| {
+            states::empty(
                 part_id(&app_id, "approvals"),
                 IconName::CheckmarkOutline,
                 "Nothing remembered",
                 "The app asks each time it needs your yes.",
                 None,
             )
-            .into_any_element();
-        }
-        let mut rows = v_flex().w_full().gap_2();
-        for approval in &list {
-            let revoke_id = part_id(&app_id, &format!("approvals.{}.revoke", slug(&approval.id)));
-            let (view, app_id, id) = (view.clone(), app_id.clone(), approval.id.clone());
-            let waiting = busy.contains(&approval.id);
-            rows = rows.child(
-                h_flex()
-                    .w_full()
-                    .gap_2()
-                    .justify_between()
-                    .child(div().flex_1().min_w_0().child(effect_words(approval)))
-                    .child(
-                        Button::new(revoke_id)
-                            .label("Revoke")
-                            .small()
-                            .loading(waiting)
-                            .disabled(waiting || !usable)
-                            .on_click(move |_, _, cx| {
-                                let (app, id) = (app_id.clone(), id.clone());
-                                let _ =
-                                    view.update(cx, |view, cx| view.revoke_approval(app, id, cx));
-                            }),
-                    ),
-            );
-        }
-        states::findable(part_id(&app_id, "approvals"), rows).into_any_element()
-    })
-    .keywords(words(app, APPROVALS))
+            .into_any_element()
+        });
+        return vec![none.keywords(words(app, APPROVALS))];
+    }
+    let usable = usable(inputs) && !inputs.privacy.clearing;
+    let busy = inputs.privacy.busy_of(&app.id);
+    let rows = list.into_iter().enumerate().map(|(ix, approval)| {
+        let revoke_id = part_id(&app.id, &format!("approvals.{}.revoke", slug(&approval.id)));
+        let (view, app_id, approval_id) =
+            (inputs.view.clone(), app.id.clone(), approval.id.clone());
+        let waiting = busy.contains(&approval.id);
+        let field = SettingField::render(move |_, _, _| {
+            let (view, app, id) = (view.clone(), app_id.clone(), approval_id.clone());
+            let revoke = Button::new(revoke_id.clone())
+                .label("Revoke")
+                .small()
+                .loading(waiting)
+                .disabled(waiting || !usable)
+                .on_click(move |_, _, cx| {
+                    let (app, id) = (app.clone(), id.clone());
+                    let _ = view.update(cx, |view, cx| view.revoke_approval(app, id, cx));
+                });
+            // The first row carries the list's id, so the search lands on it.
+            if ix == 0 {
+                states::findable(part_id(&app_id, "approvals"), revoke).into_any_element()
+            } else {
+                revoke.into_any_element()
+            }
+        });
+        SettingItem::new(effect_words(approval), field).keywords(words(app, APPROVALS))
+    });
+    rows.collect()
 }

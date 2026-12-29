@@ -3,7 +3,7 @@
 
 //! The pages, built from the sidebar's map (`nav`) with the library's
 //! settings parts. Each section is a group; a section whose rows are not
-//! built yet says so.
+//! built yet is omitted from the window.
 //!
 //! On a page with tabs a group sits on one tab, so a section shown on every
 //! tab is one group on each; only the first carries the words search finds,
@@ -291,7 +291,11 @@ fn section_items(
             false => items,
         };
     }
-    vec![section_item(page, title, searched, inputs)]
+    if inputs.left_out {
+        vec![section_item(page, title, searched, inputs)]
+    } else {
+        Vec::new()
+    }
 }
 
 /// `item`, which the search also finds by `word`.
