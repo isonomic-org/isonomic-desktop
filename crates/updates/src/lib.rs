@@ -69,7 +69,12 @@ const UNWRITABLE: &str = install::UNWRITABLE;
 
 /// What is said of the release `label` that was refused for `why`.
 fn not_installed(label: &str, why: &str) -> String {
-    format!("Isonomic {label} was not installed: {why}. Isonomic will try again later.")
+    match why.trim() {
+        "" => format!("Isonomic {label} was not installed. Isonomic will try again later."),
+        reason => {
+            format!("Isonomic {label} was not installed: {reason}. Isonomic will try again later.")
+        }
+    }
 }
 
 /// Why one round ended without a release ready.

@@ -118,6 +118,25 @@ mod tests {
     }
 
     #[test]
+    fn a_missing_or_blank_reason_still_holds_the_release_after_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let bad = release(&"a".repeat(64));
+        for reason in [None, Some(""), Some("  ")] {
+            let mut note = json!({"sha256": bad.sha256, "at": now()});
+            if let Some(reason) = reason {
+                note["why"] = json!(reason);
+            }
+            std::fs::write(dir.path().join(NOTE), note.to_string()).unwrap();
+            let reopened = Refused::in_folder(dir.path());
+            let why = reopened.recently(&bad).expect("release still held");
+            assert_eq!(
+                crate::not_installed("231", &why),
+                "Isonomic 231 was not installed. Isonomic will try again later."
+            );
+        }
+    }
+
+    #[test]
     fn a_refused_release_is_left_alone_for_a_day_and_no_other_is() {
         let dir = tempfile::tempdir().unwrap();
         let folder = dir.path().join("updates");
