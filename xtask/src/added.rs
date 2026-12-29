@@ -65,18 +65,17 @@ pub fn lines_of(text: &str) -> Result<String, String> {
     Ok(lines)
 }
 
-/// The window's entitlements: `base`, and the microphone when the bundle's
+/// The window gets virtualization for local cells, and the microphone when its
 /// `Info.plist` has a sentence for it.
 pub fn entitlements(base: &str, info_plist: &str) -> Result<String, String> {
-    if !info_plist.contains(&format!("<key>{MICROPHONE}</key>")) {
-        return Ok(base.to_string());
-    }
     let (before, after) = base
         .rsplit_once("</dict>")
         .ok_or("the entitlements file has no </dict>")?;
-    Ok(format!(
-        "{before}  <key>{AUDIO_INPUT}</key>\n  <true/>\n</dict>{after}"
-    ))
+    let mut signed = format!("{before}  <key>com.apple.security.virtualization</key>\n  <true/>\n");
+    if info_plist.contains(&format!("<key>{MICROPHONE}</key>")) {
+        signed.push_str(&format!("  <key>{AUDIO_INPUT}</key>\n  <true/>\n"));
+    }
+    Ok(format!("{signed}</dict>{after}"))
 }
 
 #[cfg(test)]
@@ -86,12 +85,14 @@ mod tests {
     const BASE: &str = "<plist>\n<dict>\n  <key>a</key>\n  <true/>\n</dict>\n</plist>\n";
 
     #[test]
-    fn without_the_file_the_bundle_asks_for_nothing() {
+    fn without_the_file_the_bundle_needs_no_microphone() {
         let empty = tempfile::tempdir().unwrap();
         assert_eq!(plist_lines(empty.path()), Ok(String::new()));
         let plist = crate::edition::info_plist(&crate::edition::APP, "1.0.0", "1", false, "");
         assert!(!plist.contains("UsageDescription"));
-        assert_eq!(entitlements(BASE, &plist).unwrap(), BASE);
+        let signed = entitlements(BASE, &plist).unwrap();
+        assert!(signed.contains("<key>com.apple.security.virtualization</key>"));
+        assert!(!signed.contains(AUDIO_INPUT));
     }
 
     #[test]

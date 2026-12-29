@@ -453,14 +453,30 @@ fn sign(app: &Path) -> Result<(), String> {
         )?;
     }
     // A bundle signs its main program; the engine's goes before the app's.
-    for bundle in [crate::engine_app::bundle(app), app.to_path_buf()] {
-        util::run_quiet(
-            Command::new("codesign")
-                .args(["--force", "--sign", "-", "--timestamp=none"])
-                .arg(&bundle),
-            "signing the app",
-        )?;
-    }
+    util::run_quiet(
+        Command::new("codesign")
+            .args(["--force", "--sign", "-", "--timestamp=none"])
+            .arg(crate::engine_app::bundle(app)),
+        "signing the engine",
+    )?;
+    // Ad-hoc signing needs no hardened runtime exceptions.
+    let file = app.with_extension("entitlements");
+    let base = r#"<plist version="1.0"><dict></dict></plist>"#;
+    let rights = crate::added::entitlements(base, "")?;
+    std::fs::write(&file, rights).map_err(|error| format!("{}: {error}", file.display()))?;
+    util::run_quiet(
+        Command::new("codesign")
+            .args([
+                "--force",
+                "--sign",
+                "-",
+                "--timestamp=none",
+                "--entitlements",
+            ])
+            .arg(file)
+            .arg(app),
+        "signing the app",
+    )?;
     util::run_quiet(
         Command::new("codesign")
             .args(["--verify", "--strict"])
