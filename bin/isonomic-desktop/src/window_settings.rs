@@ -131,7 +131,8 @@ pub fn on_close(store: Arc<dyn SettingsStore>, window: &mut Window, cx: &mut App
 /// The window's close button was pressed.
 pub fn closed(keep_running: bool, cx: &mut App) {
     if keep_running {
-        shell::lifecycle::hide(cx);
+        // Release the closing window before hide updates every window.
+        cx.defer(shell::lifecycle::hide);
     } else {
         dispatch(&crate::Quit, cx);
     }
