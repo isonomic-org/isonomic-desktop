@@ -129,7 +129,6 @@ stories:
   - type: '123456'
   - wait: {until: idle}
   - expect: {text: {target: settings.account.email-dialog.signed-in, contains: You’re signed in. Your account is not on the chain yet.}}
-  - expect: {absent: settings.account.email-dialog.save-kit}
   - act: {click: settings.account.email-dialog.close}
   - wait: {until: absent, target: settings.account.email-dialog}
   - expect: {text: {target: settings.account.address, contains: test-account-000…-address}}

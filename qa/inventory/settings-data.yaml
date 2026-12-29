@@ -2,50 +2,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Settings, version 1, continued: the pages that wait on the engine
-# (Memory, Skills, Capsule & storage, Backups) and Dictionary, which the
-# window keeps until the engine does. The rules are in settings.yaml; the
+# (Capsule & storage, Backups) and Dictionary, which the window keeps
+# until the engine does. Memory and Skills are left out until the engine
+# serves them. The rules are in settings.yaml; the
 # checks read every file as one.
 
 screens:
-  memory:
-    id: settings.memory
-    status: built
-    engine: true
-    rows: own
-    tabs: {everywhere: pending}
-    sections: [switches, what-isonomic-knows, per-app, data, notes]
-    controls:
-      - {id: use-memory, kind: switch, status: built, states: [not-available]}
-      - {id: list, kind: list, status: built, states: [not-available]}
-      - {id: add, kind: pressable, status: built, states: [not-available]}
-      - {id: never-stored, kind: banner, status: built}
-      - {id: "app.{app}", kind: switch, status: built, states: [not-available], note: "one per app in the window"}
-      - {id: figures, kind: value, status: built, states: [not-available]}
-      - {id: reset, kind: pressable, status: built, states: [not-available]}
-      - {id: note, kind: banner, status: built}
-      - {id: search, kind: field}
-      - {id: "{memory}.edit", kind: pressable}
-      - {id: "{memory}.forget", kind: pressable, states: [undo]}
-      - {id: "{memory}.source", kind: pressable, states: [source-deleted]}
-      - {id: reset-dialog, kind: typed-dialog}
-    later: [suggest, behaviour, other-people, history, unused, per-project, export, import]
-
-  skills:
-    id: settings.skills
-    status: built
-    engine: true
-    rows: own
-    sections: [saved-skills, add-a-skill]
-    controls:
-      - {id: list, kind: list, status: built, states: [not-available]}
-      - {id: chat-saves-none, kind: banner, status: built}
-      - {id: add, kind: pressable, status: built, states: [not-available]}
-      - {id: import, kind: pressable, status: built, states: [not-available]}
-      - {id: search, kind: field}
-      - {id: "{skill}.switch", kind: switch}
-      - {id: "{skill}.edit", kind: pressable, states: [opens-sub-page]}
-      - {id: "{skill}.remove", kind: pressable, states: [undo]}
-
   dictionary:
     id: settings.dictionary
     status: built
@@ -116,7 +78,7 @@ screens:
     sections: [automatic-backups, status, snapshots, restore, cloud-copy]
     controls:
       - {id: none-yet, kind: list, status: built, states: [empty]}
-      - {id: automatic, kind: switch, status: built, states: [asks-for-kit, not-available]}
+      - {id: automatic, kind: switch, status: built, states: [not-available]}
       - {id: how-often, kind: choice, status: built, states: [not-available]}
       - {id: destination, kind: pressable, status: built, states: [not-available]}
       - {id: keep, kind: value, status: built}

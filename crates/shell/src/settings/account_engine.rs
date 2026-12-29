@@ -47,7 +47,8 @@ pub const ONLY_COMPUTER: &str =
 struct Sent {
     email: String,
     challenge: String,
-    /// The digits, in the test version, which sends no mail; and, while
+    /// The digits, in a test version on the stand-in, which sends no mail
+    /// (none with a hosted test service, which emails them); and, while
     /// changing the account's email, the address it has and its digits.
     shown: Option<String>,
     also: Option<(String, String)>,
@@ -508,9 +509,9 @@ impl AccountPort for EngineAccounts {
                 Err(ClientError::Engine(wire)) if wire.code == ErrorCode::AccountRefused => wire,
                 done => return done.map(drop),
             };
-            // An email account's only computer is asked for a recovery kit,
-            // which this version leaves out. Deleting the data is refused
-            // for reasons of its own.
+            // An email account's only computer may be refused by an older
+            // engine, which wants a recovery kit that the window no longer
+            // has. Deleting the data is refused for reasons of its own.
             let only = !delete_data
                 && matches!(read(&calls).await, Ok(Some(account)) if account.computers.is_some_and(|n| n <= 1));
             let message = match only {

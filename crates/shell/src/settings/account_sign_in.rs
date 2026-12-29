@@ -230,25 +230,6 @@ impl Settings {
         }
     }
 
-    /// Whether signing out must wait for the kit: the only computer of an
-    /// account made on a device, with the kit not saved. Never while the
-    /// kit is left out: there would be no way on.
-    pub fn kit_guard(&self) -> bool {
-        use super::account_port::AccountKind;
-        let Some(account) = self.account.signed_in().filter(|_| self.left_out) else {
-            return false;
-        };
-        matches!(account.kind, AccountKind::Device | AccountKind::BuiltIn)
-            && account.computers.is_none_or(|n| n <= 1)
-            && !self.recovery_kit_saved()
-    }
-
-    /// The engine said this identity's recovery kit is saved.
-    pub fn recovery_kit_saved(&self) -> bool {
-        use super::pages::account::KitRow;
-        matches!(&self.kit, Some(KitRow::Known(status)) if status.saved_at.is_some())
-    }
-
     /// Sign out, keeping or deleting this computer's data as chosen. The
     /// choice is asked each time and never kept.
     pub fn sign_out(&mut self, cx: &mut Context<Self>) {
@@ -257,9 +238,6 @@ impl Settings {
             .sign_out
             .as_ref()
             .is_some_and(|f| f.delete_data);
-        if self.kit_guard() {
-            return;
-        }
         if self.account.busy.is_some() {
             if let Some(flow) = &mut self.account.sign_out {
                 flow.blocked = true;
@@ -297,9 +275,8 @@ impl Settings {
     }
 
     /// Remove a computer from the account, after its typed confirmation.
-    /// Never this computer, and never the only one while its kit is not
-    /// saved; not while another account change is under way. Whether it
-    /// went to the port.
+    /// Never this computer, and not while another account change is under
+    /// way. Whether it went to the port.
     pub fn remove_computer(&mut self, id: String, cx: &mut Context<Self>) -> bool {
         let computers = self
             .account
@@ -307,8 +284,7 @@ impl Settings {
             .ready()
             .map_or(&[][..], Vec::as_slice);
         let this = computers.iter().any(|c| c.id == id && c.this);
-        let only = computers.len() <= 1;
-        if this || (only && self.kit_guard()) || self.account.busy.is_some() {
+        if this || self.account.busy.is_some() {
             return false;
         }
         let call = self.account_port.remove_device(id);

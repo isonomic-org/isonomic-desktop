@@ -65,7 +65,10 @@ ui::actions!(
 
 fn main() {
     #[cfg(all(unix, feature = "test-sign-in"))]
-    test_version::use_own_capsule();
+    {
+        test_version::use_own_capsule();
+        test_version::use_hosted_sign_in();
+    }
     let config = LinkConfig::from_environment().unwrap_or_else(|error| {
         eprintln!("[isonomic-desktop] fatal: {error}");
         std::process::exit(1);

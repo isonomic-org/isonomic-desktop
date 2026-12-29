@@ -75,6 +75,11 @@ fn conversation_name(name: &str) -> String {
 }
 
 fn row(entry: CatalogueEntry, makers: &[MakerMark]) -> Model {
+    let licence = entry
+        .facts
+        .licence_terms
+        .as_ref()
+        .and_then(super::licence::limits);
     let maker = entry.facts.maker.as_deref();
     let maker = maker
         .and_then(|id| makers.iter().find(|m| m.id == id))
@@ -97,6 +102,7 @@ fn row(entry: CatalogueEntry, makers: &[MakerMark]) -> Model {
         fit_reason: entry.fit_reason,
         id: detail.info.id,
         maker,
+        licence,
     }
 }
 

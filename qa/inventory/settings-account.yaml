@@ -4,10 +4,9 @@
 # Settings, version 1, continued: Account and Devices & sync. The rules are
 # in settings.yaml; the checks read every file as one. Signed-in rows and
 # the sign-in dialogs are drawn through the scripted account port, since
-# no build has the engine's account calls yet. The recovery kit's parts,
-# the kit guard on signing out and removing another computer are left out
-# of what people see in this version: they are built, and drawn only for
-# the tests (`Settings::show_left_out`).
+# no build has the engine's account calls yet. Removing another computer is
+# left out of what people see in this version: it is built, and drawn only
+# for the tests (`Settings::show_left_out`). There is no recovery kit.
 
 screens:
   account:
@@ -16,7 +15,7 @@ screens:
     engine: true
     rows: own
     states: [signed-out, signed-in, not-on-the-chain-yet, on-the-chain, checking, paused, fork-found]
-    sections: [profile, sign-in, your-account, sign-in-methods, computers, this-computer, your-data, recovery-kit]
+    sections: [profile, sign-in, your-account, sign-in-methods, computers, this-computer, your-data]
     controls:
       - {id: sign-in, kind: value, status: built, note: "the Email row's end, signed out only"}
       - {id: sign-in.email, kind: pressable, status: built, states: [not-available]}
@@ -27,10 +26,6 @@ screens:
       - {id: local-id, kind: value, status: built, states: [no-engine, loading, known, failed]}
       - {id: local-id.copy, kind: pressable, status: built}
       - {id: local-id.retry, kind: pressable, status: built}
-      - {id: recovery-kit, kind: value, status: built, states: [no-engine]}
-      - {id: recovery-kit.status, kind: value, status: built, states: [checking, saved, not-saved, shown-not-confirmed, unknown]}
-      - {id: recovery-kit.save, kind: pressable, status: built}
-      - {id: recovery-kit.restore, kind: pressable, status: built}
       - {id: no-password-note, kind: banner, status: built}
       - {id: erase-identity, kind: pressable, status: built, states: [not-available]}
       - {id: "erase-identity.why", kind: value, status: built}
@@ -57,16 +52,12 @@ screens:
       - {id: "email-dialog.{part}", kind: pressable, status: built, note: "continue, cancel, different, code, code-sent, old-code-sent, code-error, error, signed-in, close, not-available, only-here, turn-off, starting, failed"}
       - {id: wallet-dialog, kind: dialog, status: built, states: [declined, no-answer, refused, done]}
       - {id: "wallet-dialog.{part}", kind: pressable, status: built, note: "choose, new, join, starting, qr, computer, waiting, connected, signing, copy, declined, no-answer, refused, done, failed, again, cancel, close, only-here, turn-off, error"}
-      - {id: kit-dialog, kind: dialog, status: built, states: [words-shown, file-saved, ticked, closed-early, refused, engine-too-old]}
-      - {id: "kit-dialog.{part}", kind: pressable, status: built, note: "words, file, file-saved, ticked, done, cancel, leaving, stay, leave, making, refused, saved, no-engine, close"}
-      - {id: restore-dialog, kind: dialog, status: built, states: [word-not-on-list, checksum-wrong, not-this-kit, replace-unused, refused]}
-      - {id: "restore-dialog.{part}", kind: pressable, status: built, note: "file, file-name, problem, replace-unused, refused, restore, cancel, closed, close"}
-      - {id: sign-out-dialog, kind: dialog, status: built, states: [keep-data, delete-data, kit-guard]}
-      - {id: "sign-out-dialog.{part}", kind: pressable, status: built, note: "keep-data, delete-data, keeps-data, kit-guard, save-kit, confirm, cancel, result, close"}
+      - {id: sign-out-dialog, kind: dialog, status: built, states: [keep-data, delete-data]}
+      - {id: "sign-out-dialog.{part}", kind: pressable, status: built, note: "keep-data, delete-data, keeps-data, confirm, cancel, result, close"}
       - {id: close-dialog, kind: typed-dialog, status: built}
       - {id: "close-dialog.{part}", kind: pressable, status: built, note: "typed, delete-data, cancelled, result, close"}
       - {id: erase-dialog, kind: typed-dialog}
-    later: [make-new-kit, sign-in-with-isonomic, guardians, verified-status]
+    later: [sign-in-with-isonomic, guardians, verified-status]
 
   devices:
     id: settings.devices

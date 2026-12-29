@@ -40,6 +40,7 @@ stories:
   sizes: all
   covers: {settings.appearance: [every-size]}
   tags: [visual]
+  known_at: {w3: {why: 'Since UI Kit c26c6df the Settings sidebar grows with the text size (sidebar_text_scale), so at this size the page column runs past the window''s right edge', fails: 'stop 0: inside_the_window: 1: Slider Some("Interface text size")'}, w6: {why: 'Since UI Kit c26c6df the Settings sidebar grows with the text size (sidebar_text_scale), so at this size the page column runs past the window''s right edge', fails: 'stop 0: inside_the_window: 1: Slider Some("Interface text size")'}}
   steps:
   - open: settings/appearance
   - wait: {until: idle}
@@ -70,7 +71,6 @@ stories:
   sizes: all
   covers: {settings.compute: [every-size]}
   tags: [visual]
-  known_at: {w3: {why: 'At 720 by 600 with large text, the first scrolled group passes under the page tabs; the kit clips it, but the in-view check only knows clips with a -viewport id, which the kit page list has none of', fails: 'stop 4: no_overlap: 3: Tab Some("Hardware")'}}
   steps:
   - open: settings/compute
   - wait: {until: idle}
@@ -81,6 +81,7 @@ stories:
   sizes: all
   covers: {settings.connectors: [every-size]}
   tags: [visual]
+  known_at: {w3: {why: 'Since UI Kit c26c6df the Settings sidebar grows with the text size (sidebar_text_scale), so at this size the page column runs past the window''s right edge', fails: 'stop 0: inside_the_window: 3: Button Some("Sign in again")'}, w6: {why: 'Since UI Kit c26c6df the Settings sidebar grows with the text size (sidebar_text_scale), so at this size the page column runs past the window''s right edge', fails: 'stop 0: inside_the_window: 3: Button Some("Sign in again")'}}
   steps:
   - open: settings/connectors
   - wait: {until: idle}
@@ -145,16 +146,6 @@ stories:
   - wait: {until: idle}
   - expect: {all_named: shell}
   - scroll_through: {in: settings.keyboard-shortcuts, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.keyboard-shortcuts}}
-- id: sizes.memory
-  title: 'memory: the whole page fits and reads at every size'
-  sizes: all
-  covers: {settings.memory: [every-size]}
-  tags: [visual]
-  steps:
-  - open: settings/memory
-  - wait: {until: idle}
-  - expect: {all_named: shell}
-  - scroll_through: {in: settings.memory, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.memory}}
 - id: sizes.models
   title: 'models: the whole page fits and reads at every size'
   sizes: all
@@ -194,16 +185,6 @@ stories:
   - open: settings/privacy
   - wait: {until: idle}
   - scroll_through: {in: settings.privacy, expect: {inside_the_window: shell, no_cut_text: settings.privacy}}
-- id: sizes.skills
-  title: 'skills: the whole page fits and reads at every size'
-  sizes: all
-  covers: {settings.skills: [every-size]}
-  tags: [visual]
-  steps:
-  - open: settings/skills
-  - wait: {until: idle}
-  - expect: {all_named: shell}
-  - scroll_through: {in: settings.skills, expect: {no_overlap: shell, inside_the_window: shell, no_cut_text: settings.skills}}
 - id: sizes.storage
   title: 'storage: the whole page fits and reads at every size'
   sizes: all

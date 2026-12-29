@@ -71,20 +71,20 @@ stories:
   - wait: {until: idle}
   - expect: {route: settings/engine, present: settings.engine.services.offline}
 - id: shared.models.defaults
-  title: 'Settings window: a page that has nothing working yet (Skills) says "Not available yet"'
+  title: 'Settings window: a row the engine does not serve yet (automatic backups) says "Not available yet"'
   covers: {'settings.{page}.{section}': [drawn]}
   steps:
-  - open: settings/skills
-  - expect: {present: settings.skills.list, alive: true}
-  - expect: {text: {target: settings.skills, contains: Not available yet}}
+  - open: settings/backups
+  - expect: {present: settings.backups.automatic, alive: true}
+  - expect: {text: {target: settings.backups.automatic, contains: Not available yet}}
 - id: shared.models.defaults@not-available
   title: 'Settings window: settings.models.defaults in state "not-available"'
   covers: {'settings.{page}.{section}': [not-available]}
   tags: [not-available]
   steps:
-  - open: settings/skills
-  - expect: {disabled: settings.skills.list}
-  - expect: {text: {target: settings.skills, contains: ['Saved skills, with search', Not available yet]}}
+  - open: settings/backups
+  - expect: {disabled: settings.backups.automatic}
+  - expect: {text: {target: settings.backups.automatic, contains: Not available yet}}
 - id: shared.models.defaults.panel
   title: 'Settings window, settings.models.defaults.panel: section says ''This part of Settings is not built yet.'''
   covers: {'settings.{page}.{section}.panel': [drawn]}
@@ -199,7 +199,7 @@ stories:
   steps:
   - act: {click: bar-settings}
   - wait: {until: present, target: settings.general}
-  - expect: {present: [{role: TreeItem, name: General}, {role: TreeItem, name: Appearance}, {role: TreeItem, name: Keyboard shortcuts}, {role: TreeItem, name: Notifications}, {role: TreeItem, name: Account}, {role: TreeItem, name: Devices & sync}, {role: TreeItem, name: Models}, {role: TreeItem, name: Compute}, {role: TreeItem, name: Connectors}, {role: TreeItem, name: Memory}, {role: TreeItem, name: Skills}, {role: TreeItem, name: Dictionary}, {role: TreeItem, name: Installed apps}, {role: TreeItem, name: Privacy & permissions}, {role: TreeItem, name: Capsule & storage}, {role: TreeItem, name: Backups}, {role: TreeItem, name: Engine}, {role: TreeItem, name: Advanced}, {role: TreeItem, name: About & updates}]}
+  - expect: {present: [{role: TreeItem, name: General}, {role: TreeItem, name: Appearance}, {role: TreeItem, name: Keyboard shortcuts}, {role: TreeItem, name: Notifications}, {role: TreeItem, name: Account}, {role: TreeItem, name: Devices & sync}, {role: TreeItem, name: Models}, {role: TreeItem, name: Compute}, {role: TreeItem, name: Connectors}, {role: TreeItem, name: Dictionary}, {role: TreeItem, name: Installed apps}, {role: TreeItem, name: Privacy & permissions}, {role: TreeItem, name: Capsule & storage}, {role: TreeItem, name: Backups}, {role: TreeItem, name: Engine}, {role: TreeItem, name: Advanced}, {role: TreeItem, name: About & updates}]}
   - expect: {text: {target: settings.general, contains: [General, Startup]}}
   backend:
   - engine_calls: reads
@@ -341,10 +341,6 @@ stories:
   - open: settings/compute
   - expect: {lacks_words: [Sign up, Password, fee]}
   - open: settings/connectors
-  - expect: {lacks_words: [Sign up, Password, fee]}
-  - open: settings/memory
-  - expect: {lacks_words: [Sign up, Password, fee]}
-  - open: settings/skills
   - expect: {lacks_words: [Sign up, Password, fee]}
   - open: settings/dictionary
   - expect: {lacks_words: [Sign up, Password, fee]}

@@ -99,7 +99,8 @@ impl Onboarding {
             )
     }
 
-    /// "Recover existing account", a link under it, which drops out of
+    /// "Recover existing account", a link under it that leads to signing
+    /// in, so it is drawn only where signing in is offered. It drops out of
     /// the window when a new account is started.
     fn recover(&self, now: f32, cx: &mut Context<Self>) -> impl IntoElement {
         let (left, _, wide, _) = design::TITLE;
@@ -262,9 +263,8 @@ impl Render for Onboarding {
             .children(laptop)
             .child(title)
             .child(new_account)
-            .child(recover)
-            .children(third_now.map(|t| self.terms_front(t, cx)))
-            .children(self.recovering.clone());
+            .when(self.accounts.available(), |page| page.child(recover))
+            .children(third_now.map(|t| self.terms_front(t, cx)));
         self.fit(window);
         div()
             .id("onboarding")

@@ -1,19 +1,20 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The test version's own start and end: its Capsule, and the stand-in
-//! sign-in service it runs (`engine_link::test_version`).
+//! The test version's own start and end: its Capsule, and the sign-in
+//! service it uses: the hosted test service it was built for, or the
+//! stand-in it runs (`engine_link::test_version`).
 
 use std::path::Path;
 use std::rc::Rc;
 
-use engine_link::test_version::{StandIn, PROGRAM};
+use engine_link::test_version::{hosted_now, StandIn, PROGRAM};
 use shell::settings::dialogs::confirm;
 use ui::{App, AppContext as _, Window};
 
 use crate::window_settings::QuitWindow;
 
-pub use engine_link::test_version::use_own_capsule;
+pub use engine_link::test_version::{use_hosted_sign_in, use_own_capsule};
 
 ui::actions!(isonomic, [StartOver]);
 
@@ -60,8 +61,13 @@ pub fn serve_start_over(
     });
 }
 
-/// Run the stand-in beside this program until the window quits.
+/// Run the stand-in beside this program until the window quits, unless
+/// the engine signs in against a hosted test service.
 pub fn serve(root: &Path, cx: &mut App) {
+    if hosted_now() {
+        reports::log::line("test sign-in: the hosted test service");
+        return;
+    }
     let beside = std::env::current_exe().map(|window| window.with_file_name(PROGRAM));
     match beside.and_then(|program| StandIn::keep(program, root)) {
         Ok(kept) => cx

@@ -42,7 +42,6 @@ isonomic-client = { path = "../isonomic-sdk/crates/client" }
 isonomic-proto = { path = "../isonomic-sdk/crates/proto" }
 isonomic-reports = { path = "../isonomic-sdk/crates/reports" }
 isonomic-testkit = { path = "../isonomic-sdk/crates/testkit" }
-isonomic-words = { path = "../isonomic-sdk/crates/words" }
 # The SDK's contract as checks, run on the real engine by the feature tests.
 isonomic-conformance = { path = "../isonomic-sdk/crates/conformance" }
 # The app platform: the trait every first-party app crate implements.
@@ -63,10 +62,10 @@ isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", rev
 # Views: documents drawn as native components, for previews.
 views-gpui = { git = "https://github.com/isonomic-org/isonomic-views", tag = "v1.0.0-rc.6" }
 # Grid: tables drawn and scrolled as native components, for data.
-grid-core = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.15" }
-grid-formats = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.15" }
-grid-interact = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.15" }
-grid-gpui = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.15" }
+grid-core = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.1.0" }
+grid-formats = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.1.0" }
+grid-interact = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.1.0" }
+grid-gpui = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.1.0" }
 futures = "0.3"
 # This computer's name, shown on Devices & sync.
 gethostname = "1"

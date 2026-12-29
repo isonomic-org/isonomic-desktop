@@ -15,7 +15,6 @@ use futures::StreamExt as _;
 use isonomic_app::MemorySettings;
 use isonomic_client::{Client, ClientError, ConnectionStates, Live};
 use isonomic_proto::connections::{AddConnection, Connection, ConnectionTool};
-use isonomic_proto::identity::KitStatus;
 use isonomic_proto::models::{CatalogueEntry, DownloadProgress};
 use isonomic_proto::providers::{AddProvider, ModelProvider};
 use isonomic_proto::usage::ModelUsage;
@@ -69,10 +68,6 @@ impl LogSource for Relayed {
 impl SettingsEngine for Relayed {
     fn live(&self) -> watch::Receiver<Live> {
         self.live.clone()
-    }
-
-    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
-        Box::pin(async { Ok(KitStatus::default()) })
     }
 
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {

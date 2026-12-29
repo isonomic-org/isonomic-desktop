@@ -5,7 +5,7 @@
 //! choosing a folder turns the rows on, Back up now saves and says when,
 //! another computer's snapshot is named with a way to save on top of it,
 //! and a restore lists a folder, fetches one and restarts the engine. A
-//! restore without the key names the recovery kit.
+//! restore without the key says another computer has to allow this one.
 
 extern crate ui as gpui;
 
@@ -16,11 +16,10 @@ use futures::future::BoxFuture;
 use isonomic_app::MemorySettings;
 use isonomic_client::Live;
 use isonomic_proto::backup::{Destination, Every, RestoreReady, Snapshot, Snapshots};
-use isonomic_proto::identity::KitStatus;
 use isonomic_testkit::{TestEngine, OTHER_COMPUTER};
 use shell::logs::LogSource;
 use shell::settings::backup_engine::EngineBackups;
-use shell::settings::backup_ops::NEEDS_KIT;
+use shell::settings::backup_ops::CANT_OPEN;
 use shell::settings::backup_port::{Asked, Backup, BackupPort};
 use shell::settings::engine::SettingsEngine;
 use shell::settings::pages::backups;
@@ -98,9 +97,6 @@ impl LogSource for Engine {
 impl SettingsEngine for Engine {
     fn live(&self) -> watch::Receiver<Live> {
         self.live.clone()
-    }
-    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
-        Box::pin(async { Ok(KitStatus::default()) })
     }
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
         self.restarts.fetch_add(1, Ordering::SeqCst);
@@ -265,13 +261,13 @@ fn a_restore_is_fetched_then_the_engine_restarts(cx: &mut TestAppContext) {
         "the snapshot is offered"
     );
     let snapshot = h.engine.backup().snapshots_in(&place())[0].clone();
-    // Without the key: the recovery kit is named, nothing is fetched.
+    // Without the key: another computer has to allow it, nothing is fetched.
     h.engine.backup().set_key(false);
     h.act(cx, |v, cx| v.restore_snapshot(snapshot.clone(), cx));
     let said = h
         .view
         .read_with(cx, |v, _| v.backups().restore_failed.clone());
-    assert_eq!(said.as_deref(), Some(NEEDS_KIT));
+    assert_eq!(said.as_deref(), Some(CANT_OPEN));
     assert!(!h.shows(cx, &ids::part(&from, "restart")));
     h.engine.backup().set_key(true);
     h.act(cx, |v, cx| v.restore_snapshot(snapshot, cx));

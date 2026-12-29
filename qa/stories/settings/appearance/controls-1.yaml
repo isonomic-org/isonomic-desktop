@@ -278,7 +278,6 @@ stories:
 - id: appearance.reset-dialog.confirm.motion
   title: 'Appearance: Reset puts Reduce motion back to following the computer at once, not after a restart (#273)'
   covers: {settings.appearance.reset-dialog.confirm: [pressed]}
-  known: {why: 'The kit''s set_reduce_motion_preference(System) keeps the app''s last choice while it has no reading of the computer''s own (Linux without the settings portal, and every headless run), so Reset leaves motion reduced', fails: 'off: Switch Some("Reduce motion")'}
   steps:
   - open: settings/appearance
   - act: {click: {role: Switch, name: Reduce motion}}

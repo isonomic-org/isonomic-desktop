@@ -42,10 +42,6 @@ stories:
   backend:
   - engine_calls: reads
   - store_writes: 0
-- id: backups.automatic@asks-for-kit
-  title: 'Backups: settings.backups.automatic in state "asks-for-kit"'
-  covers: {settings.backups.automatic: [asks-for-kit]}
-  blocked: 'Not drawn: the stories engine has no backup calls; tests/settings_backups.rs drives the live rows.'
 - id: backups.automatic@not-available
   title: 'Backups: settings.backups.automatic in state "not-available"'
   covers: {settings.backups.automatic: [not-available]}
