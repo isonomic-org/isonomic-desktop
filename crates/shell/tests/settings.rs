@@ -403,13 +403,20 @@ fn a_reset_before_the_kept_settings_arrive_is_kept(cx: &mut TestAppContext) {
 
 #[ui::test]
 fn the_menu_bar_row_is_offered_only_where_there_is_a_menu_bar_icon(cx: &mut TestAppContext) {
-    let h = open(cx);
-    assert!(shows(cx, &h, &ids::control("general", "start-at-login")));
-    assert_eq!(
-        shows(cx, &h, &ids::control("general", "menu-bar")),
-        shell::menubar::SHOWN
-    );
-    assert_eq!(shell::menubar::SHOWN, cfg!(target_os = "macos"));
+    // Kit switches have no window control ID. Search indexes the actual rows.
+    for (title, expected) in [
+        ("Keep Isonomic running when the window is closed", true),
+        ("Show Isonomic in the menu bar", cfg!(target_os = "macos")),
+    ] {
+        let h = open(cx);
+        search(cx, &h, title);
+        let pages = listed(cx, &h);
+        assert_eq!(
+            pages.iter().any(|page| page == "General"),
+            expected,
+            "searching {title}: {pages:?}"
+        );
+    }
 }
 
 #[ui::test]
