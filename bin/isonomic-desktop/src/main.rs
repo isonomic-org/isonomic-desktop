@@ -220,7 +220,12 @@ fn main() {
             // Apps' window requests (installing a model) queue here until the
             // shell exists to serve them.
             let (requests, queued) = shell::requests::requests();
-            let host = AppHost::new(client.clone(), Arc::clone(&settings)).with_requests(requests);
+            let host = if check.is_some() && self_check::scratch_build() {
+                AppHost::for_fixture
+            } else {
+                AppHost::new
+            };
+            let host = host(client.clone(), Arc::clone(&settings)).with_requests(requests);
             let request_client = client.clone();
             let host_client = client.clone();
             let profile_client = client.clone();

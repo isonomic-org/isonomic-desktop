@@ -140,7 +140,7 @@ fn a_token_is_given_only_inside_the_persons_click(cx: &mut TestAppContext) {
         .build()
         .unwrap();
     let engine = runtime.block_on(async { TestEngine::new() });
-    let host = AppHost::new(
+    let host = AppHost::for_fixture(
         engine.client_on(runtime.handle()),
         Arc::new(MemorySettings::default()),
     );

@@ -5,7 +5,7 @@
 //!
 //! An app crate implements the SDK's `isonomic_app::App` and the window
 //! links it with `isonomic_app::register`. Each registration becomes a lineup
-//! entry. The app is built the first time its tab is opened: the shell asks
+//! entry. The shell shows new or expanded permissions before it asks
 //! the engine for the app's token (`apps.grant`, from the app's own
 //! manifest), scopes a client to it and hands the app its context. From then
 //! on the tab draws the app's root view and its tabs follow its attention
@@ -22,6 +22,7 @@
 //! again with the token it already has.
 
 pub mod asks;
+mod consent;
 mod lineup;
 mod links;
 
@@ -72,6 +73,7 @@ pub struct AppHost {
     requests: Option<Arc<dyn WindowRequests>>,
     /// Whether the person is acting in an app now, for approval tokens.
     input: Arc<UserInput>,
+    fixture: bool,
 }
 
 impl AppHost {
@@ -83,6 +85,15 @@ impl AppHost {
             settings,
             requests: None,
             input: Arc::default(),
+            fixture: false,
+        }
+    }
+
+    /// A test window with preapproved apps. Never records decisions.
+    pub fn for_fixture(client: Client, settings: Arc<dyn SettingsStore>) -> Self {
+        Self {
+            fixture: true,
+            ..Self::new(client, settings)
         }
     }
 
@@ -102,6 +113,10 @@ impl ui::EventEmitter<Stopped> for AppTab {}
 pub enum AppState {
     /// Not opened yet.
     Closed,
+    /// Waiting for a decision on the registered manifest.
+    Reviewing,
+    /// Stay closed until the person explicitly returns to review.
+    Declined,
     /// Waiting for the engine to grant its token.
     Granting,
     Open(LoadedApp),
@@ -182,7 +197,7 @@ impl AppTab {
 
     /// The engine's answer to the app's grant: the one on its way, which
     /// another tab of the app may have asked for, or a new ask.
-    fn grant(&self, cx: &mut Context<Self>) -> Asking {
+    fn grant(&self, approved: asks::Approved, cx: &mut Context<Self>) -> Asking {
         let mut grants = self.grants();
         if let Grant::Asking(_, asking) = &grants.now {
             return asking.clone();
@@ -190,14 +205,11 @@ impl AppTab {
         grants.asks += 1;
         let ask = grants.asks;
         let client = self.host.client.clone();
-        let manifest = self.registration.manifest().clone();
         // Settled here, not by a tab: the tabs waiting may all be gone.
         let shared = Rc::clone(&self.client);
         let asking = cx
             .spawn(async move |_, _| {
-                let token = client.grant(manifest).await;
-                let granted = token.map(|token| client.scoped(token));
-                let granted = granted.map_err(|error| error.to_string());
+                let granted = approved.grant(&client).await;
                 let mut grants = shared.lock().unwrap_or_else(|e| e.into_inner());
                 // Unless it was forgotten, and another asked since.
                 if matches!(grants.now, Grant::Asking(asked, _) if asked == ask) {
@@ -245,16 +257,21 @@ impl AppTab {
             let mut pause = ASK_AGAIN;
             while live.wait_for(|live| live.connected).await.is_ok() {
                 let asked = tab.update_in(cx, |tab, window, cx| {
-                    // Unless the person's own ask is on its way.
-                    tab.behind |= !matches!(tab.state, AppState::Granting);
-                    tab.granted().is_none().then(|| tab.ask(window, cx))
+                    if !matches!(tab.state, AppState::Closed | AppState::Failed(_))
+                        || tab.granted().is_some()
+                    {
+                        return None;
+                    }
+                    tab.behind = true;
+                    Some(tab.ask(window, cx))
                 });
                 let Ok(Some(asked)) = asked else {
                     return; // built once already, or the tab is gone
                 };
                 asked.await;
                 if !matches!(
-                    tab.read_with(cx, |tab, _| tab.granted().is_none()),
+                    tab.read_with(cx, |tab, _| tab.granted().is_none()
+                        && matches!(tab.state, AppState::Failed(_))),
                     Ok(true)
                 ) {
                     return;
@@ -276,9 +293,23 @@ impl AppTab {
             self.open(client, window, cx);
             return Task::ready(());
         }
+        let Some(approved) = self.prior_approval() else {
+            self.state = AppState::Reviewing;
+            cx.notify();
+            return Task::ready(());
+        };
+        self.start_grant(approved, window, cx)
+    }
+
+    fn start_grant(
+        &mut self,
+        approved: asks::Approved,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Task<()> {
         self.state = AppState::Granting;
         cx.notify();
-        let asking = self.grant(cx);
+        let asking = self.grant(approved, cx);
         cx.spawn_in(window, async move |tab, cx| {
             let granted = asking.await;
             let _ = tab.update_in(cx, |tab, window, cx| {
@@ -307,6 +338,7 @@ impl AppTab {
                 let view = app.view().entity_id();
                 ui::App::notify(cx, view);
             }
+            AppState::Declined => {}
             _ => keep_link(&mut self.pending_links, url),
         }
     }
@@ -320,6 +352,7 @@ impl AppTab {
                     self.stopped(error, cx);
                 }
             }
+            AppState::Declined => {}
             _ => self.pending_files.push((tag.to_string(), files)),
         }
     }
@@ -459,6 +492,10 @@ impl Render for AppTab {
                     .child(app.view())
                     .into_any_element()
             }
+            AppState::Reviewing => host
+                .child(consent::asking(self.registration.manifest(), cx))
+                .into_any_element(),
+            AppState::Declined => host.child(consent::declined(&name, cx)).into_any_element(),
             AppState::Closed | AppState::Granting => host
                 .child(
                     h_flex()

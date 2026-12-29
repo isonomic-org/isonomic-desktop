@@ -78,7 +78,7 @@ impl Keys {
             .unwrap();
         let engine = runtime.block_on(async { TestEngine::new() });
         let client = engine.client_on(runtime.handle());
-        let host = AppHost::new(client.clone(), Arc::new(MemorySettings::default()));
+        let host = AppHost::for_fixture(client.clone(), Arc::new(MemorySettings::default()));
         let (_, live) = watch::channel(Live::default());
         let (window, shell) = cx.update(|cx| {
             ui::init(cx);

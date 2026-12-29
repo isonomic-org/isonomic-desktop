@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Permission rows and scope comparison for an app manifest.
-//! The caller owns the decision and any record of prior consent.
+//! Save explicit approval separately from app settings and check it before each grant.
 
+use isonomic_app::SettingsStore;
 use isonomic_proto::manifest::{BlobAccess, Manifest, ModelAccess};
 use isonomic_proto::permissions::FILES_KIT;
 
@@ -108,10 +109,11 @@ pub fn asks(manifest: &Manifest) -> Vec<Ask> {
         ));
     }
     if let Some(blobs) = &caps.blobs {
-        let detail = blobs
-            .max_bytes
-            .map(|max| format!("Up to {} each.", size(max)));
-        asks.push(Ask::new("files", "Store files of its own", detail));
+        let detail = match blobs.max_bytes {
+            Some(max) => format!("Up to {} each.", size(max)),
+            None => "Up to the engine’s file size limit.".into(),
+        };
+        asks.push(Ask::new("files", "Store files of its own", Some(detail)));
     }
     if !caps.connections.is_empty() {
         let providers: Vec<String> = caps
@@ -173,12 +175,69 @@ fn list(items: &[String]) -> String {
 
 /// A byte count as the person reads it.
 fn size(bytes: u64) -> String {
-    const MB: u64 = 1024 * 1024;
-    const GB: u64 = 1024 * MB;
-    match bytes {
-        b if b >= GB => format!("{} GB", b / GB),
-        b if b >= MB => format!("{} MB", b / MB),
-        b => format!("{} KB", b.div_ceil(1024).max(1)),
+    for (unit, label) in [(1 << 30, "GiB"), (1 << 20, "MiB"), (1 << 10, "KiB")] {
+        if bytes >= unit {
+            if bytes.is_multiple_of(unit) {
+                return format!("{} {label}", bytes / unit);
+            }
+            // Rounded units alone can hide an increase of even one byte.
+            return format!(
+                "about {:.2} {label} ({bytes} bytes)",
+                bytes as f64 / unit as f64
+            );
+        }
+    }
+    if bytes == 1 {
+        "1 byte".into()
+    } else {
+        format!("{bytes} bytes")
+    }
+}
+
+fn key(manifest: &Manifest) -> String {
+    format!("app-consent.v1.{}", manifest.id)
+}
+
+fn approved(store: &dyn SettingsStore, manifest: &Manifest) -> bool {
+    store
+        .get(crate::settings::APP, &key(manifest))
+        .and_then(|value| serde_json::from_value::<Manifest>(value).ok())
+        .is_some_and(|given| asks_no_more(manifest, &given))
+}
+
+fn remember(store: &dyn SettingsStore, manifest: &Manifest) {
+    if let Ok(value) = serde_json::to_value(manifest) {
+        store.set(crate::settings::APP, &key(manifest), value);
+    }
+}
+
+/// Only the registered request goes to the engine, even when a broader
+/// approval exists. Keep the checked manifest and the grant inseparable.
+pub(super) struct Approved(Manifest);
+
+impl Approved {
+    pub(super) fn prior(store: &dyn SettingsStore, manifest: &Manifest) -> Option<Self> {
+        approved(store, manifest).then(|| Self(manifest.clone()))
+    }
+
+    pub(super) fn allow(store: &dyn SettingsStore, manifest: &Manifest) -> Self {
+        remember(store, manifest);
+        Self(manifest.clone())
+    }
+
+    pub(super) fn fixture(manifest: &Manifest) -> Self {
+        Self(manifest.clone())
+    }
+
+    pub(super) async fn grant(
+        self,
+        client: &isonomic_client::Client,
+    ) -> Result<isonomic_client::AppClient, String> {
+        client
+            .grant(self.0)
+            .await
+            .map(|token| client.scoped(token))
+            .map_err(|error| error.to_string())
     }
 }
 
@@ -223,8 +282,7 @@ pub fn asks_no_more(manifest: &Manifest, given: &Manifest) -> bool {
         && within(&asked.egress, &had.egress)
         && covered(&asked.blobs, &had.blobs, blobs_within)
         && covered(&asked.agents, &had.agents, |a, g| {
-            within(&a.kits, &g.kits)
-                && covered(&a.skills, &g.skills, |a, g| !a.save || g.save)
+            within(&a.kits, &g.kits) && covered(&a.skills, &g.skills, |a, g| !a.save || g.save)
         })
         && covered(&asked.memory, &had.memory, |a, g| !a.user || g.user)
         && covered(&asked.agent, &had.agent, PartialEq::eq)
@@ -281,5 +339,84 @@ mod tests {
         assert!(!asks_no_more(&more, &app));
         assert!(asks_no_more(&app, &more));
         assert!(asks(&more).iter().any(|row| row.id == "save-skills"));
+    }
+
+    #[test]
+    fn fractional_limits_show_the_exact_increase() {
+        let mib = 1 << 20;
+        assert_eq!(size(mib), "1 MiB");
+        assert_eq!(size(19 * mib / 10), "about 1.90 MiB (1992294 bytes)");
+        assert_ne!(size(mib + 1), size(mib + 2));
+        assert_eq!(size(0), "0 bytes");
+        assert_eq!(size(1), "1 byte");
+    }
+
+    #[test]
+    fn saved_consent_covers_only_the_approved_app_and_scope() {
+        let store = isonomic_app::MemorySettings::default();
+        let mut app = manifest(Capabilities::default());
+        app.capabilities.blobs = Some(BlobAccess {
+            max_bytes: Some(1 << 20),
+        });
+        assert!(!approved(&store, &app));
+        store.set(crate::settings::APP, &key(&app), serde_json::json!(true));
+        assert!(!approved(&store, &app));
+        remember(&store, &app);
+        let mut next = app.clone();
+        next.version = "0.2.0".into();
+        assert!(approved(&store, &next));
+        next.capabilities.blobs = None;
+        assert!(approved(&store, &next));
+        for limit in [Some(1_992_294), Some(1_048_577), None] {
+            next.capabilities.blobs = Some(BlobAccess { max_bytes: limit });
+            assert!(!approved(&store, &next));
+            assert_ne!(asks(&app), asks(&next));
+        }
+        assert!(approved(&store, &app));
+        next = app.clone();
+        next.id = "com.example.other".into();
+        store.set(
+            crate::settings::APP,
+            &key(&next),
+            serde_json::to_value(&app).unwrap(),
+        );
+        assert!(!approved(&store, &next));
+    }
+
+    #[test]
+    fn only_approved_requests_reach_the_engine() {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let engine = isonomic_testkit::TestEngine::new();
+            let client = engine.client_on(runtime.handle());
+            let grants = || {
+                engine
+                    .calls()
+                    .iter()
+                    .filter(|call| call.method == "apps.grant")
+                    .count()
+            };
+            let store = isonomic_app::MemorySettings::default();
+            let mut app = manifest(Capabilities::default());
+            app.capabilities.memory = Some(MemoryAccess { user: false });
+            assert!(Approved::prior(&store, &app).is_none());
+            assert_eq!(grants(), 0);
+            let _client = Approved::allow(&store, &app).grant(&client).await.unwrap();
+            assert_eq!(grants(), 1);
+            let mut more = app.clone();
+            more.capabilities.memory = Some(MemoryAccess { user: true });
+            assert!(Approved::prior(&store, &more).is_none());
+            assert_eq!(grants(), 1);
+            let _client = Approved::prior(&store, &app)
+                .unwrap()
+                .grant(&client)
+                .await
+                .unwrap();
+            assert_eq!(grants(), 2);
+        });
     }
 }

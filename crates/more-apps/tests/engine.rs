@@ -48,7 +48,7 @@ fn main() {
     );
     cx.update(ui::init);
     let kept: Arc<dyn SettingsStore> = Arc::new(MemorySettings::default());
-    let host = AppHost::new(client.clone(), kept.clone());
+    let host = AppHost::for_fixture(client.clone(), kept.clone());
     let live = client.live();
     let (w, shell) = cx.update(|cx| {
         ui::open_window(
