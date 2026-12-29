@@ -16,7 +16,7 @@ use ui::assets::IconName;
 use isonomic_proto::models::CatalogueEntry;
 use ui::component::alert::Alert;
 use ui::component::button::{Button, ButtonVariants as _};
-use ui::component::progress::Progress;
+use ui::component::meter::Meter;
 use ui::component::setting::{SettingField, SettingGroup, SettingItem, SettingPage};
 use ui::component::{Disableable as _, Sizable as _};
 use ui::{IntoElement, ParentElement as _, SharedString, Styled as _};
@@ -93,11 +93,11 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     Some(items)
 }
 
-fn used_percent(total: u64, free: u64) -> Option<f32> {
+fn used_percent(total: u64, free: u64) -> Option<f64> {
     if total == 0 || free > total {
         return None;
     }
-    Some(((total - free) as f64 * 100.0 / total as f64) as f32)
+    Some((total - free) as f64 * 100.0 / total as f64)
 }
 
 fn disk_usage(inputs: &PageInputs) -> SettingItem {
@@ -110,11 +110,8 @@ fn disk_usage(inputs: &PageInputs) -> SettingItem {
         return value(FIRST, "This disk", words);
     };
     let field = SettingField::render(move |_, _, _| {
-        let meter = ui::base::v_flex()
-            .w_full()
-            .gap_1()
-            .child(format!("{used:.0}% used · {words}"))
-            .child(Progress::new(ids::control(PAGE, "disk-used")).value(used));
+        let meter = Meter::new(ids::control(PAGE, "disk-used"), used)
+            .value_text(format!("{used:.0}% used · {words}"));
         states::findable(ids::control(PAGE, FIRST), meter)
     });
     tag(SettingItem::new("This disk", field), "This disk")
