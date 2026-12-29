@@ -61,3 +61,18 @@ they never fail a run.
 Each machine's run artifact holds `status.md`, one log per step and `shots/`
 (the screenshots), kept for 7 days. The Report job shows every machine's
 table together in the run's summary.
+
+## Mac cell boot check
+
+For a manual Desktop QA run, opt in on one Intel Mac and one Apple Silicon
+Mac by setting `ISONOMIC_QA_CELLS` in each runner's environment to the
+absolute path of its prepared Cells checkout. Use distinct machine names
+and native runner labels. Each Mac needs virtualization support, matching
+guest images, a signed helper and a native `target/release/cellctl`.
+Use the same Cells revision on both machines.
+
+Run Desktop QA by hand with both machines listed. Check both machine
+reports for a passing cell boot row, one for `x86_64` and one for `arm64`.
+Each artifact includes `cell-boot.log` and the smoke report when produced.
+A missing row means the boot was not exercised. A failed command fails
+that machine's job. Pushes and nightly runs do not start cells.

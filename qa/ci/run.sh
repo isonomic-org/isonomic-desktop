@@ -64,6 +64,20 @@ elif [ "$(uname -s)" = Darwin ]; then
   rows+=("| self-check | skipped: needs the engine checkout and ISONOMIC_QA_MODELS on this Mac | |")
 fi
 
+# Only a prepared Mac can opt in. Use the native helper and images for
+# that machine, independent of the Desktop build's Cargo target directory.
+if [ "$(uname -s)" = Darwin ] && [ -n "${ISONOMIC_QA_CELLS:-}" ] &&
+   [ "${GITHUB_EVENT_NAME:-}" = workflow_dispatch ]; then
+  arch=$(uname -m)
+  step "macOS cell boot ($arch)" cell-boot.log bash -c '
+    set -eu
+    cd "$ISONOMIC_QA_CELLS"
+    unset CARGO_TARGET_DIR
+    cargo xtask smoke --backend macos --cellctl "$PWD/target/release/cellctl" \
+      --cycles 1 --report "$1"
+  ' cell-boot "$out/cell-boot-$arch.json"
+fi
+
 {
   echo "| Step | Result | Time |"
   echo "| --- | --- | --- |"
