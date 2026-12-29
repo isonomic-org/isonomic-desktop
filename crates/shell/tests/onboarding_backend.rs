@@ -236,7 +236,10 @@ fn offline_setup_explains_how_to_retry_without_a_url(cx: &mut TestAppContext) {
         cx,
         "error sending request for url (https://x.example/m.gguf)",
     );
-    assert!(says.contains("Check the connection and try again."), "{says}");
+    assert!(
+        says.contains("Check the connection and try again."),
+        "{says}"
+    );
     assert!(!says.contains("https://"), "{says}");
 }
 
