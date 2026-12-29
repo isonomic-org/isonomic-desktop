@@ -190,19 +190,12 @@ mod tests {
         assert_eq!(encrypted_from(""), None);
     }
 
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     #[test]
     fn the_disk_of_a_real_folder_has_a_size() {
-        let disk = disk_of(Path::new("/")).unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        let disk = disk_of(folder.path()).unwrap();
         assert!(disk.total > 0 && disk.free <= disk.total);
-        assert!(disk_of(Path::new("/no/such/folder/here")).is_err());
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn the_disk_of_a_real_folder_has_a_size() {
-        let disk = disk_of(&std::env::temp_dir()).unwrap();
-        assert!(disk.total > 0 && disk.free <= disk.total);
-        assert!(disk_of(Path::new(r"Q:\no\such\folder")).is_err());
+        assert!(disk_of(&folder.path().join("missing")).is_err());
     }
 }
