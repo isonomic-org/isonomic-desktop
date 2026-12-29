@@ -31,7 +31,7 @@ stories:
   - wait: {until: present, target: settings.general}
   - expect: {route: settings/general, selected: {role: TreeItem, name: General}}
 - id: window.x.sidebar-every-page
-  title: 'Settings window: each of the 19 sidebar rows opens its page, which says its name'
+  title: 'Settings window: 17 pages open and Memory and Skills stay out of the sidebar'
   covers: {settings.window: [sidebar-every-page]}
   given: {window: whole}
   steps:
@@ -105,4 +105,9 @@ stories:
   - wait: {until: present, target: settings.about}
   - expect: {selected: {role: TreeItem, name: About & updates}}
   - expect: {text: {target: settings.about, contains: About & updates}}
-  - expect: {absent: [{role: TreeItem, name: Wallet}, {role: TreeItem, name: Organization}, {role: TreeItem, name: Voice}, {role: TreeItem, name: Automations}, {role: TreeItem, name: Sandbox}]}
+  - expect: {absent: [{role: TreeItem, name: Memory}, {role: TreeItem, name: Skills}, {role: TreeItem, name: Wallet}, {role: TreeItem, name: Organization}, {role: TreeItem, name: Voice}, {role: TreeItem, name: Automations}, {role: TreeItem, name: Sandbox}]}
+  - window: {size: [900, 700]}
+  - window: {text_size: 18}
+  - window: {theme: dark}
+  - wait: {until: idle}
+  - scroll_through: {in: settings-sidebar, expect: {no_cut_text: settings-sidebar}}
