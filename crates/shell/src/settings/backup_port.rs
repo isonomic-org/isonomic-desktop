@@ -58,7 +58,12 @@ pub trait BackupPort: Send + Sync {
 
     /// Back up to `path`, a full path the person picked.
     fn set_folder(&self, path: String) -> Asked<Backup> {
-        let _ = path;
+        self.set_destination(Destination::folder(path))
+    }
+
+    /// Choose a destination without changing the schedule.
+    fn set_destination(&self, place: Destination) -> Asked<Backup> {
+        let _ = place;
         needs_update()
     }
 
@@ -78,14 +83,24 @@ pub trait BackupPort: Send + Sync {
     /// This Capsule's snapshots at its destination, or every Capsule's in
     /// `folder`. Newest first.
     fn snapshots(&self, folder: Option<String>) -> Asked<Snapshots> {
-        let _ = folder;
+        self.snapshots_at(folder.map(Destination::folder))
+    }
+
+    /// An explicit place lists all Capsules there. None lists this Capsule only.
+    fn snapshots_at(&self, place: Option<Destination>) -> Asked<Snapshots> {
+        let _ = place;
         needs_update()
     }
 
     /// Fetch `snapshot` from `folder`. It is put in place when the engine
     /// next starts.
     fn restore(&self, folder: String, snapshot: Snapshot) -> Asked<RestoreReady> {
-        let _ = (folder, snapshot);
+        self.restore_from(Destination::folder(folder), snapshot)
+    }
+
+    /// Fetch from the selected place even if the configured destination differs.
+    fn restore_from(&self, place: Destination, snapshot: Snapshot) -> Asked<RestoreReady> {
+        let _ = (place, snapshot);
         needs_update()
     }
 

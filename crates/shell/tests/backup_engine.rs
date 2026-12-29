@@ -138,3 +138,39 @@ fn changes_are_told_while_a_save_runs() {
     let seen = changes.borrow_and_update().clone().expect("a backup");
     assert!(seen.destination.is_some());
 }
+
+#[test]
+fn vault_refusal_keeps_the_folder_and_does_not_fall_back_to_it() {
+    let rig = Rig::new();
+    let folder = rig.wait(rig.backups.set_folder(FOLDER.into())).unwrap();
+    let refused = rig
+        .wait(rig.backups.set_destination(Destination::VAULT))
+        .unwrap_err();
+    assert!(refused.is(ErrorCode::RemoteDisabled));
+    let listed = rig
+        .wait(rig.backups.snapshots_at(Some(Destination::VAULT)))
+        .unwrap_err();
+    assert!(listed.is(ErrorCode::RemoteDisabled));
+    let current = rig.wait(rig.backups.get()).unwrap();
+    assert_eq!(current.destination, folder.destination);
+}
+
+#[test]
+fn vault_can_be_listed_and_restored_after_switching_to_a_folder() {
+    let rig = Rig::new();
+    rig.engine.models().set_remote_enabled(true);
+    rig.wait(rig.backups.set_destination(Destination::VAULT))
+        .unwrap();
+    let saved = rig.wait(rig.backups.now(None)).unwrap();
+    rig.wait(rig.backups.set_folder(FOLDER.into())).unwrap();
+    let folder = rig.wait(rig.backups.snapshots(None)).unwrap();
+    assert!(folder.items.is_empty());
+    let listed = rig
+        .wait(rig.backups.snapshots_at(Some(Destination::VAULT)))
+        .unwrap();
+    assert_eq!(listed.items, std::slice::from_ref(&saved));
+    let ready = rig
+        .wait(rig.backups.restore_from(Destination::VAULT, saved.clone()))
+        .unwrap();
+    assert_eq!(ready.snapshot, saved);
+}

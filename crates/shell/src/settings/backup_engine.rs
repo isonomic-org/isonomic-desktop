@@ -53,8 +53,8 @@ impl BackupPort for EngineBackups {
         self.ask(|calls| async move { calls.get().await })
     }
 
-    fn set_folder(&self, path: String) -> Asked<Backup> {
-        self.ask(|calls| async move { calls.set_folder(path).await })
+    fn set_destination(&self, place: Destination) -> Asked<Backup> {
+        self.ask(|calls| async move { calls.set_destination(place).await })
     }
 
     fn set_automatic(&self, on: bool, every: Every) -> Asked<Backup> {
@@ -65,13 +65,11 @@ impl BackupPort for EngineBackups {
         self.ask(move |calls| async move { calls.now(after).await })
     }
 
-    fn snapshots(&self, folder: Option<String>) -> Asked<Snapshots> {
-        let place = folder.map(|path| Destination::Folder { path });
+    fn snapshots_at(&self, place: Option<Destination>) -> Asked<Snapshots> {
         self.ask(|calls| async move { calls.snapshots(place.as_ref()).await })
     }
 
-    fn restore(&self, folder: String, snapshot: Snapshot) -> Asked<RestoreReady> {
-        let place = Destination::Folder { path: folder };
+    fn restore_from(&self, place: Destination, snapshot: Snapshot) -> Asked<RestoreReady> {
         self.ask(|calls| async move { calls.restore(&place, &snapshot).await })
     }
 
