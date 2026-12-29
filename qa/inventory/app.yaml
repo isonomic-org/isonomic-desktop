@@ -11,29 +11,18 @@
 area: app
 
 screens:
-  first-use: # the ways to start, the terms and recovering an ID
+  first-use: # the ways to start and the terms
     controls:
       - {id: onboarding, kind: screen, status: built, states: [settled, whole-flow]}
       - {id: onboarding-title, kind: value, status: built, states: [known]}
       - {id: onboarding-new-account, kind: pressable, status: built, states: [rest, named, focused, entered]}
-      - {id: onboarding-recover-link, kind: pressable, status: built, states: [rest, named, pressed]}
+      - {id: onboarding-recover-link, kind: pressable, status: built, states: [rest, named, pressed, not-offered], note: "only where signing in is offered"}
       - {id: onboarding-laptop, kind: value, status: built, states: [settled]}
       - {id: onboarding-terms, kind: screen, status: built, states: [open]}
       - {id: onboarding-stepper, kind: value, status: built, states: [step-1, step-2]}
       - {id: onboarding-accept, kind: pressable, status: built, states: [rest, pressed, focused, entered]}
       - {id: onboarding-decline, kind: pressable, status: built, states: [rest, pressed, focused]}
       - {id: onboarding-disclosure, kind: pressable, status: built, states: [top, end]}
-      - {id: recover, kind: dialog, status: built, states: [open]}
-      - {id: recover-choose, kind: pressable, status: built, states: [rest, pressed]}
-      - {id: recover-words, kind: field, status: built, states: [empty, filled]}
-      - {id: recover-count, kind: value, status: built, states: ['0', some, '24']}
-      - {id: recover-restore, kind: pressable, status: built, states: [disabled, enabled, pressed]}
-      - {id: recover-note, kind: value, status: built, states: [restored]}
-      - {id: recover-spends, kind: value, status: built, states: [known]}
-      - {id: recover-continue, kind: pressable, status: built, states: [pressed]}
-      - {id: recover-back, kind: pressable, status: built, states: [pressed]}
-      - {id: recover-kit, kind: value, status: built, states: [chosen, none]}
-      - {id: recover-trouble, kind: banner, status: built, states: [refused, bad-file]}
   sign-in: # signing in with a wallet or an email, or staying local
     controls:
       - {id: onboarding-sign-in, kind: screen, status: built, states: [open]}

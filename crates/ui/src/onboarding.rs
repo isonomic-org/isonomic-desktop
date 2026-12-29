@@ -96,7 +96,6 @@ pub trait OnboardingText: Styled + Sized {
 
 impl<T: Styled> OnboardingText for T {}
 
-pub mod recover;
 pub mod sign_in;
 pub mod steps;
 pub mod terms;

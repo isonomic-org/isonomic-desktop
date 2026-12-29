@@ -10,10 +10,9 @@ use std::sync::Arc;
 use futures::stream::BoxStream;
 use futures::{FutureExt as _, StreamExt as _};
 use isonomic_proto::connections::{AddConnection, Connection};
-use isonomic_proto::identity::RecoveryWords;
 use isonomic_proto::models::DownloadProgress;
 use serde_json::{json, Value};
-use shell::onboarding::backend::{self, Backend, Choices, Restored, Sample};
+use shell::onboarding::backend::{self, Backend, Choices, Sample};
 use shell::onboarding::Onboarding;
 use shell::settings::account_port::{AccountPort, Unavailable};
 use shell::workspace::{Answer, Catalog, Memory, Workspace};
@@ -88,12 +87,6 @@ impl Backend for FirstUse {
 
     fn create_account(&self) -> Answer<backend::Account> {
         self.call("setup.create_id", Value::Null, |s| s.create_account())
-    }
-
-    fn restore_kit(&self, document: String, words: RecoveryWords) -> Answer<Restored> {
-        self.call("setup.restore_kit", Value::Null, |s| {
-            s.restore_kit(document, words)
-        })
     }
 
     fn starts_at_login(&self) -> Option<bool> {

@@ -1,0 +1,73 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Isonomic Test against the shared hosted test setup, for the setup's own
+# workflow to run with its addresses and test key for that run alone:
+#
+#   - uses: isonomic-org/isonomic-desktop/deploy/test@<full commit id>
+#     env:
+#       ISONOMIC_TEST_SIGN_IN_URL: ...   # the hosted sign-in service
+#       ISONOMIC_TEST_SIGN_IN_KEY: ...   # its test key, read at start
+#
+# On an Ubuntu 24.04 runner. It builds the test version of this commit with
+# the sign-in address built in and the key left out, then plays a new test
+# account signing in by email, by the code from the service's test mail,
+# getting to Chat and still signed in after a restart, in the real window
+# on a virtual screen. Neither value is printed, and nothing is uploaded.
+# The runner shows a step's `env:` before the step runs, so the caller masks
+# both values (`::add-mask::`) before the step that names them.
+name: Isonomic Test on the hosted test setup
+description: Builds the test version and signs in with it against the hosted test sign-in service.
+runs:
+  using: composite
+  steps:
+    - name: Check what is given
+      shell: bash
+      run: |
+        for name in ISONOMIC_TEST_SIGN_IN_URL ISONOMIC_TEST_SIGN_IN_KEY; do
+          test -n "${!name:-}" || { echo "::error::$name is needed"; exit 1; }
+        done
+        echo "::add-mask::$ISONOMIC_TEST_SIGN_IN_KEY"
+        echo "::add-mask::$ISONOMIC_TEST_SIGN_IN_URL"
+
+    # The build number is the commit count, so the whole history, and the
+    # pinned repositories beside it.
+    - name: This commit, and the repositories it builds with
+      shell: bash
+      env:
+        COMMIT: ${{ github.action_ref }}
+      run: |
+        work="$RUNNER_TEMP/isonomic-test"
+        rm -rf "$work" && mkdir -p "$work"
+        git clone -q --filter=blob:none https://github.com/isonomic-org/isonomic-desktop "$work/isonomic-desktop"
+        git -C "$work/isonomic-desktop" checkout -q "$COMMIT"
+        cd "$work/isonomic-desktop"
+        echo "ISONOMIC_TEST_DIR=$PWD" >> "$GITHUB_ENV"
+        echo "CARGO_TARGET_DIR=$PWD/target" >> "$GITHUB_ENV"
+        # Whatever started the caller is not this build's tag.
+        env -u GITHUB_REF_TYPE -u GITHUB_REF_NAME packaging/ci/prepare.sh --engine
+
+    - name: Linux system libraries
+      shell: bash
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq mesa-vulkan-drivers libvulkan-dev libxkbcommon-dev \
+          libxkbcommon-x11-dev libwayland-dev libxcb1-dev libx11-xcb-dev libasound2-dev \
+          libfontconfig-dev libfreetype-dev libssl-dev xvfb
+
+    - name: The test version, with the address built in
+      shell: bash
+      working-directory: ${{ env.ISONOMIC_TEST_DIR }}
+      run: |
+        rustup toolchain install 1.98 --profile minimal
+        rustup default 1.98
+        # The key is read when the app starts, never built in.
+        app=$(env -u ISONOMIC_TEST_SIGN_IN_KEY qa/app/build.sh --test-version | tail -1)
+        echo "ISONOMIC_APP=$app" >> "$GITHUB_ENV"
+
+    - name: A new test account signs in, gets to Chat, and stays signed in
+      shell: bash
+      working-directory: ${{ env.ISONOMIC_TEST_DIR }}
+      run: |
+        xvfb-run -a -s "-screen 0 1920x1200x24" \
+          cargo test -p shell --all-features --test test_version_in_the_app -- --ignored --nocapture

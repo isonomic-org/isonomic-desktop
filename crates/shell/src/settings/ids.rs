@@ -32,7 +32,7 @@ pub fn section(key: &str, title: &str) -> SharedString {
     control(key, &slug(title))
 }
 
-/// The control `name` on the page `key`: `settings.account.recovery-kit`.
+/// The control `name` on the page `key`: `settings.account.close`.
 pub fn control(key: &str, name: &str) -> SharedString {
     format!("{AREA}.{key}.{name}").into()
 }

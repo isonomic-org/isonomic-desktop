@@ -18,7 +18,6 @@ use std::sync::Arc;
 use futures::future::BoxFuture;
 use isonomic_app::{MemorySettings, SettingsStore as _};
 use isonomic_client::{Client, Live};
-use isonomic_proto::identity::KitStatus;
 use isonomic_proto::manifest::{AgentsAccess, Capabilities, Manifest};
 use isonomic_proto::permissions::{GrantPermission, KitState, Permissions, Revocable, FILES_KIT};
 use isonomic_testkit::TestEngine;
@@ -73,10 +72,6 @@ impl LogSource for Relayed {
 impl SettingsEngine for Relayed {
     fn live(&self) -> watch::Receiver<Live> {
         self.live.clone()
-    }
-
-    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
-        Box::pin(async { Ok(KitStatus::default()) })
     }
 
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
@@ -363,10 +358,6 @@ impl LogSource for Remembering {
 impl SettingsEngine for Remembering {
     fn live(&self) -> watch::Receiver<Live> {
         self.live.clone()
-    }
-
-    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
-        Box::pin(async { Ok(KitStatus::default()) })
     }
 
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {

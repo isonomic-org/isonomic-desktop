@@ -33,7 +33,7 @@ use super::flow_view::TUCKED;
 use super::stage::Drawn;
 use super::steps::sign_in as words;
 use super::{flow, sign_in, Onboarding};
-use crate::settings::account_port::{AccountInfo, SignInWith, WalletStatus, NO_SIGN_IN};
+use crate::settings::account_port::{self, AccountInfo, SignInWith, WalletStatus, NO_SIGN_IN};
 use crate::settings::dialogs::wallet;
 use crate::settings::wallet_pairing::{PairFor, WalletFlow};
 
@@ -288,7 +288,7 @@ impl Onboarding {
                 .flex_col()
                 .gap(px(design::GAP))
                 // Once a later step is over this one the field goes: it
-                // is out of sight, and the kit's field is always a Tab stop.
+                // is out of sight, and the field is always a Tab stop.
                 .when(self.sign_in_live(), |this| {
                     this.child(self.address_field(entry))
                 })
@@ -311,13 +311,10 @@ impl Onboarding {
         {
             return (words::CODE_TITLE, self.code_lead(entry));
         }
-        let lead = match (self.accounts.available(), self.restored) {
-            (false, _) if !self.accounts.known() => words::ENGINE_WAITS_LEAD,
-            (true, false) => words::LEAD,
-            (true, true) if self.accounts.offers_wallet() => words::RESTORED_LEAD,
-            (true, true) => words::RESTORED_EMAIL_LEAD,
-            (false, false) => words::LOCAL_LEAD,
-            (false, true) => words::RESTORED_LOCAL_LEAD,
+        let lead = match self.accounts.available() {
+            false if !self.accounts.known() => words::ENGINE_WAITS_LEAD,
+            true => words::LEAD,
+            false => words::LOCAL_LEAD,
         };
         (words::TITLE, lead.to_owned())
     }
@@ -363,7 +360,14 @@ impl Onboarding {
         let (sub, sub_line) = shared::SUBHEADING;
         let away = page::WIDTH - shared::SIDEBAR + 8.;
         let (id, note) = if self.accounts.available() {
-            ("onboarding-sign-in-note", Alert::new("note", words::NOTE))
+            {
+                let note = if account_port::hosted_test_service() {
+                    account_port::HOSTED_TEST_ACCOUNTS
+                } else {
+                    words::NOTE
+                };
+                ("onboarding-sign-in-note", Alert::new("note", note))
+            }
         } else if !self.accounts.known() {
             ("onboarding-engine-waits", Alert::new("note", NO_ANSWER))
         } else {

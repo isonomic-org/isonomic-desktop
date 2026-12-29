@@ -10,7 +10,6 @@
 //! under the step's buttons, in the engine's own words where it has them.
 
 use std::future::Future;
-use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -23,35 +22,12 @@ use super::backend::{Answer, Choices, Memory};
 use super::Onboarding;
 use crate::workspace::size;
 
-/// Write the kit's document so that only this person's account can read
-/// it: the file is half of what brings an ID back, and the folder it is
-/// saved in may be shared or synced. A file already there is narrowed too.
-pub(crate) fn write_kit_file(path: &Path, document: &str) -> std::io::Result<()> {
-    use std::io::Write as _;
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt as _;
-        options.mode(0o600);
-    }
-    let mut file = options.open(path)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt as _;
-        file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
-    }
-    file.write_all(document.as_bytes())
-}
-
 /// How long a call waits on the engine.
 pub(super) const WAIT: Duration = Duration::from_secs(30);
 /// How long to look again, after a call that failed, at what it changed.
 pub(crate) const LOOK_AGAIN: Duration = Duration::from_secs(5);
 pub(super) const NO_ANSWER: &str =
     "Isonomic\u{2019}s engine hasn\u{2019}t answered. It may still be starting: try again in a moment.";
-/// What the kit's document is saved as, unless the person renames it.
-pub const KIT_FILE: &str = "Isonomic Recovery Kit.json";
 /// How long a failed download is said before onboarding goes on.
 const SAID: Duration = Duration::from_secs(4);
 
@@ -286,31 +262,5 @@ impl Onboarding {
             self.hand_over(cx);
         }
         cx.notify();
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::write_kit_file;
-
-    #[test]
-    fn the_kit_file_is_whole_and_only_its_owner_reads_it() {
-        let folder = tempfile::tempdir().unwrap();
-        let file = folder.path().join("kit.json");
-        // One left there by something else, longer and open to everyone.
-        std::fs::write(&file, "an older and longer file").unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt as _;
-            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
-        }
-        write_kit_file(&file, "{\"id\":\"x\"}\n").unwrap();
-        assert_eq!(std::fs::read_to_string(&file).unwrap(), "{\"id\":\"x\"}\n");
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt as _;
-            let mode = std::fs::metadata(&file).unwrap().permissions().mode();
-            assert_eq!(mode & 0o777, 0o600);
-        }
     }
 }

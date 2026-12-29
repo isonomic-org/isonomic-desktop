@@ -146,7 +146,7 @@ impl Onboarding {
     fn step_panel(&self, index: usize, slid: f32, cx: &mut Context<Self>) -> impl IntoElement {
         let step = &STEPS[index];
         let (step_heading, step_lead) = if index == steps::CREATED {
-            match self.signed_in_fresh() {
+            match &self.signed_in {
                 Some(account) => words::signed_in_says(account, self.made),
                 None => (self.created_says().heading, self.created_says().lead),
             }

@@ -73,22 +73,6 @@ stories:
   title: 'Account, settings.account.erase-dialog: open, Cancel, type the wrong word (confirm stays off), type the right word (confirm turns on), Confirm'
   covers: {settings.account.erase-dialog: [open, cancel, word-wrong, word-right, confirm]}
   blocked: 'Not built: the engine cannot erase an identity yet.'
-- id: account.make-new-kit
-  title: 'Account, settings.account.make-new-kit: off, says "Later"; its reason shows on hover; pressing it does nothing'
-  covers: {settings.account.make-new-kit: [drawn]}
-  tags: [later]
-  steps:
-  - open: settings/account
-  - expect: {present: settings.account.make-new-kit, disabled: settings.account.make-new-kit, text: {target: settings.account.make-new-kit, contains: Later}}
-  - act: {hover: settings.account.make-new-kit}
-  - pass: 1
-  - expect: {present: settings.account.make-new-kit.why, changed: {target: settings.account, state: text}}
-  - act: {click: settings.account.make-new-kit}
-  - wait: {until: idle}
-  - expect: {alive: true}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
 - id: account.sign-in-with-isonomic
   title: 'Account, settings.account.sign-in-with-isonomic: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.account.sign-in-with-isonomic: [drawn]}
@@ -149,65 +133,6 @@ stories:
   - expect: {disabled: [settings.account.sign-in.email, settings.account.sign-in.wallet], lacks_words: [Sign up, Password, fee]}
   backend:
   - engine_calls: reads
-- id: account.flow.recovery-kit-save
-  title: 'Save recovery kit: the words are shown, the file is saved, the box ticked, and Done says that the kit is saved'
-  covers: {settings.account.kit-dialog: ['flow:recovery-kit-save']}
-  given: {system: true}
-  steps:
-  - open: settings/account
-  - act: {click: settings.account.recovery-kit.save}
-  - wait: {until: present, target: settings.account.kit-dialog.words}
-  - act: {click: settings.account.kit-dialog.file}
-  - wait: {until: idle}
-  - pick: {save: kit.json}
-  - wait: {until: present, target: settings.account.kit-dialog.file-saved}
-  - act: {click: settings.account.kit-dialog.ticked}
-  - wait: {until: idle}
-  - act: {click: settings.account.kit-dialog.done}
-  - wait: {until: idle}
-  - wait: {until: present, target: settings.account.kit-dialog.saved}
-  - act: {click: settings.account.kit-dialog.close}
-  - wait: {until: absent, target: settings.account.kit-dialog}
-  backend:
-  - call: {name: identity.kit_export, times: 1}
-  - call: {name: identity.kit_saved, times: 1}
-  - secret_absent: yarrow
-- id: account.flow.recovery-kit-restore
-  title: 'Restore from a kit: a word that is not on the list and words whose check fails are refused before the engine is asked; the right words restore the account and show its new kit'
-  covers: {settings.account.restore-dialog: ['flow:recovery-kit-restore']}
-  given: {system: true, files: {kit.json: '{"kit": "one"}'}}
-  steps:
-  - open: settings/account
-  - act: {click: settings.account.recovery-kit.restore}
-  - wait: {until: present, target: settings.account.restore-dialog}
-  - act: {click: settings.account.restore-dialog.file}
-  - wait: {until: idle}
-  - pick: {file: kit.json}
-  - wait: {until: idle}
-  - wait: {until: present, target: settings.account.restore-dialog.file-name}
-  - act: {click: {role: MultilineTextInput}}
-  - key: cmd-a
-  - type: 'notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword notaword '
-  - act: {click: settings.account.restore-dialog.restore}
-  - wait: {until: idle}
-  - expect: {present: settings.account.restore-dialog.problem}
-  - act: {click: {role: MultilineTextInput}}
-  - key: cmd-a
-  - type: 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon '
-  - act: {click: settings.account.restore-dialog.restore}
-  - wait: {until: idle}
-  - expect: {present: settings.account.restore-dialog.problem}
-  - act: {click: {role: MultilineTextInput}}
-  - key: cmd-a
-  - type: abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art
-  - act: {click: settings.account.restore-dialog.restore}
-  - wait: {until: idle}
-  - expect: {absent: settings.account.restore-dialog.problem, present: settings.account.restore-dialog.replace-unused}
-  - act: {click: settings.account.restore-dialog.restore}
-  - wait: {until: idle}
-  - wait: {until: present, target: settings.account.kit-dialog.words}
-  backend:
-  - call: {name: identity.kit_restore, times: 1}
 - id: account.flow.email-sign-in-scripted
   title: 'Sign in with an email address: an invalid address is refused, then a wrong code and an expired one; the right code signs in, and the page shows the address, the kind and "Not on the chain yet"'
   covers: {settings.account.email-dialog: ['flow:email-sign-in-scripted']}
@@ -271,35 +196,6 @@ stories:
   - wait: {until: present, target: settings.account.wallet-dialog.done}
   backend:
   - call: {name: account.wallet_begin, times: 3}
-- id: account.flow.sign-out-scripted
-  title: Sign out with no saved kit is stopped and offers Save recovery kit; once the kit is saved, signing out with the data deleted goes through
-  covers: {settings.account.sign-out-dialog: ['flow:sign-out-scripted']}
-  given: {account: {signed_in: email}}
-  steps:
-  - open: settings/account
-  - act: {click: settings.account.sign-out}
-  - wait: {until: present, target: settings.account.sign-out-dialog}
-  - expect: {present: settings.account.sign-out-dialog.kit-guard, absent: settings.account.sign-out-dialog.confirm}
-  - act: {click: settings.account.sign-out-dialog.save-kit}
-  - wait: {until: present, target: settings.account.kit-dialog.words}
-  - act: {click: settings.account.kit-dialog.ticked}
-  - wait: {until: idle}
-  - act: {click: settings.account.kit-dialog.done}
-  - wait: {until: idle}
-  - act: {click: settings.account.kit-dialog.close}
-  - wait: {until: absent, target: settings.account.kit-dialog}
-  - act: {click: settings.account.sign-out}
-  - wait: {until: present, target: settings.account.sign-out-dialog}
-  - expect: {absent: settings.account.sign-out-dialog.kit-guard}
-  - act: {click: settings.account.sign-out-dialog.delete-data}
-  - wait: {until: idle}
-  - act: {click: settings.account.sign-out-dialog.confirm}
-  - wait: {until: idle}
-  - act: {click: settings.account.sign-out-dialog.close}
-  - wait: {until: absent, target: settings.account.sign-out-dialog}
-  - expect: {present: settings.account.sign-in}
-  backend:
-  - call: {name: account.sign_out, times: 1, with: {delete_data: true}}
 - id: account.kind.wallet
   title: A wallet account says that it is one
   covers: {settings.account.kind: [known]}
@@ -307,19 +203,6 @@ stories:
   steps:
   - open: settings/account
   - expect: {text: {target: settings.account.kind, contains: 'Wallet account, created Dec 3, 2026'}}
-- id: account.restore-dialog.word-problems
-  title: What is wrong with the words names a place and never a word
-  covers: {'settings.account.restore-dialog.{part}': [drawn]}
-  steps:
-  - open: settings/account
-  - act: {click: settings.account.recovery-kit.restore}
-  - wait: {until: present, target: settings.account.restore-dialog}
-  - act: {click: {role: MultilineTextInput}}
-  - key: cmd-a
-  - type: abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art
-  - act: {click: settings.account.restore-dialog.restore}
-  - wait: {until: idle}
-  - expect: {text: {target: settings.account.restore-dialog.problem, contains: Open the kit file first.}}
 - id: account.close-dialog.says-it-all
   title: Everything that closing the account does can be read in full before it is confirmed
   covers: {settings.account.close-dialog: [open]}

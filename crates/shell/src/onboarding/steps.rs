@@ -138,11 +138,6 @@ pub mod sign_in {
     pub const TITLE: &str = "Sign in to Isonomic";
     /// The lead while an email can be typed.
     pub const LEAD: &str = "Enter your email and we send you a 6-digit code. There is no password.";
-    pub const RESTORED_EMAIL_LEAD: &str = concat!(
-        "Your recovery kit brought your Isonomic ID back to this ",
-        computer!(),
-        ". Sign in with your email, or carry on without."
-    );
     pub const LOCAL_LEAD: &str = concat!(
         "This build can\u{2019}t sign in yet. Isonomic works on this ",
         computer!(),
@@ -151,16 +146,6 @@ pub mod sign_in {
     /// While the engine hasn't answered, so it isn't known yet whether
     /// this build signs in.
     pub const ENGINE_WAITS_LEAD: &str = crate::settings::account_port::ENGINE_WAITS;
-    pub const RESTORED_LOCAL_LEAD: &str = concat!(
-        "Your recovery kit brought your Isonomic ID back to this ",
-        computer!(),
-        ". This build can\u{2019}t sign in yet, so carry on without an account."
-    );
-    pub const RESTORED_LEAD: &str = concat!(
-        "Your recovery kit brought your Isonomic ID back to this ",
-        computer!(),
-        ". Sign in with your wallet or your email, or carry on without."
-    );
     /// The field for the address, what it holds as an example, and what
     /// is said of an address that can't be one.
     pub const ADDRESS: (&str, &str, &str) = (
@@ -260,17 +245,6 @@ pub struct Created {
     pub note: &'static str,
 }
 
-/// Signed in after bringing an ID back from its kit.
-pub const SIGNED_IN_RESTORED: Created = Created {
-    heading: "You\u{2019}re signed in.",
-    lead: "This is your account\u{2019}s address. It is the same on every computer you sign in on.",
-    caption: "ACCOUNT ADDRESS",
-    note: concat!(
-        "The kit you used no longer works. This ",
-        computer!(),
-        " now holds the only copy of your keys."
-    ),
-};
 /// Staying local where signing in is not offered at all.
 pub const LOCAL_ONLY: Created = Created {
     lead: concat!(
@@ -292,20 +266,6 @@ pub const LOCAL: Created = Created {
         "Its keys are in this ",
         computer!(),
         "\u{2019}s key store, and nowhere else."
-    ),
-};
-pub const RESTORED: Created = Created {
-    heading: "Your Isonomic ID is back.",
-    lead: concat!(
-        "Your recovery kit brought it to this ",
-        computer!(),
-        ". It is yours in every Isonomic app, as before."
-    ),
-    caption: concat!("ISONOMIC ID \u{b7} RECOVERED ON THIS ", computer!(caps)),
-    note: concat!(
-        "The kit you used no longer works. This ",
-        computer!(),
-        " now holds the only copy of your keys."
     ),
 };
 

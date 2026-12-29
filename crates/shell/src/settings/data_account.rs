@@ -2,13 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What Account and Devices & sync show, as the view last read it, and
-//! where each of Account's dialogs stands. The recovery words are held
-//! only while their dialog is open and only to draw them; nothing here is
-//! logged (`RecoveryWords` prints only a count).
+//! where each of Account's dialogs stands.
 
 use std::time::Instant;
 
-use isonomic_proto::identity::{Identity, RecoveryKit};
+use isonomic_proto::identity::Identity;
 use isonomic_proto::HardwareProfile;
 
 use super::account_port::{AccountComputer, AccountInfo, EmailSignedIn, Serves};
@@ -51,19 +49,12 @@ pub struct AccountData {
     pub failed: Option<(&'static str, String)>,
     /// Where an export went.
     pub exported: Option<String>,
-    pub kit: Option<KitFlow>,
-    /// How many times a kit was asked for: an answer to an older ask is
-    /// dropped, so the words on show never change under the person.
-    pub kit_ask: u64,
-    /// How many times a restore or email dialog was opened or let go: an
-    /// answer meant for an earlier one is dropped.
+    /// How many times an email dialog was opened or let go: an answer
+    /// meant for an earlier one is dropped.
     pub flow_ask: u64,
-    /// A restore worked and its dialog moved on to saving the new kit.
-    pub restored: bool,
     /// When the last email code was sent, kept across the email dialog
     /// opening again, so Resend still waits.
     pub code_sent: Option<std::time::Instant>,
-    pub restore: Option<RestoreFlow>,
     /// A way to sign in was chosen, and "Only this device" is being read
     /// or asked about first.
     pub only_here: Option<OnlyHere>,
@@ -82,59 +73,6 @@ impl AccountData {
     pub fn why_failed(&self, action: &str) -> Option<&str> {
         let (failed, why) = self.failed.as_ref()?;
         (*failed == action).then_some(why)
-    }
-}
-
-/// Saving the recovery kit (and the save step after a restore).
-#[derive(Debug, Clone, Default)]
-pub struct KitFlow {
-    /// The kit, once the engine made it.
-    pub kit: Loaded<RecoveryKit>,
-    /// Where the kit file was saved, or why it was not.
-    pub file: Option<Result<String, String>>,
-    /// "I wrote the words down and saved the file."
-    pub ticked: bool,
-    /// Done was pressed and the engine not yet told.
-    pub finishing: bool,
-    /// The engine refused to record the kit as saved.
-    pub refused: Option<String>,
-    /// The engine's note after a restore, shown as written.
-    pub note: Option<String>,
-    /// Close was pressed before Done: asking whether to leave.
-    pub leaving: bool,
-}
-
-/// Bringing an identity to this computer from its kit. Its `Debug`
-/// prints only the size of the kit file: a person can pick the wrong file,
-/// and it may be the words written out.
-#[derive(Clone, Default)]
-pub struct RestoreFlow {
-    /// The kit file's name and its text, once chosen.
-    pub file: Option<(String, String)>,
-    /// What is wrong with the file or the words, by position.
-    pub problem: Option<String>,
-    /// Asking before this computer's unused ID is set aside.
-    pub confirming: bool,
-    pub busy: bool,
-    /// The engine refused, in its words.
-    pub refused: Option<String>,
-}
-
-impl std::fmt::Debug for RestoreFlow {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("RestoreFlow")
-            .field(
-                "file",
-                &self
-                    .file
-                    .as_ref()
-                    .map(|(_, text)| format!("<{} bytes redacted>", text.len())),
-            )
-            .field("problem", &self.problem)
-            .field("confirming", &self.confirming)
-            .field("busy", &self.busy)
-            .field("refused", &self.refused)
-            .finish()
     }
 }
 
@@ -209,24 +147,6 @@ pub fn well_formed(email: &str) -> bool {
         && !email.chars().any(char::is_whitespace)
 }
 
-/// The 24 words as typed, checked against the list. What is wrong names a
-/// position, never a word.
-pub fn checked_words(typed: &str) -> Result<Vec<String>, String> {
-    let words: Vec<String> = typed.split_whitespace().map(str::to_lowercase).collect();
-    match isonomic_words::check(&words) {
-        Ok(()) => Ok(words),
-        Err(isonomic_words::Problem::Count(n)) => {
-            Err(format!("{n} of {} words.", isonomic_words::KIT_WORDS))
-        }
-        Err(isonomic_words::Problem::NotAWord { position }) => {
-            Err(format!("Word {} is not on the list.", position + 1))
-        }
-        Err(isonomic_words::Problem::Checksum) => {
-            Err("The words don\u{2019}t add up: one is wrong or out of place.".into())
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -248,21 +168,6 @@ mod tests {
     }
 
     #[test]
-    fn word_problems_name_a_position() {
-        // The standard's public all-zero test vector: no real kit.
-        let good = format!("{} art", "abandon ".repeat(23));
-        assert_eq!(checked_words(&good).unwrap().len(), 24);
-        assert_eq!(checked_words("abandon"), Err("1 of 24 words.".into()));
-        let odd = good.replacen("abandon", "abandonn", 1);
-        assert_eq!(
-            checked_words(&odd),
-            Err("Word 1 is not on the list.".into())
-        );
-        let sum = format!("{} abandon", "abandon ".repeat(23));
-        assert!(checked_words(&sum).unwrap_err().contains("add up"));
-    }
-
-    #[test]
     fn resend_waits_thirty_seconds() {
         let now = Instant::now();
         let flow = EmailFlow {
@@ -271,20 +176,5 @@ mod tests {
         };
         assert_eq!(flow.resend_in(now), 30);
         assert_eq!(EmailFlow::default().resend_in(now), 0);
-    }
-}
-
-#[cfg(test)]
-mod redacted {
-    use super::*;
-
-    #[test]
-    fn a_kit_file_is_never_printed() {
-        let flow = RestoreFlow {
-            file: Some(("kit.json".into(), "secret text".into())),
-            ..Default::default()
-        };
-        let printed = format!("{flow:?}");
-        assert!(!printed.contains("secret") && printed.contains("11 bytes"));
     }
 }

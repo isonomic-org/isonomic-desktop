@@ -61,16 +61,21 @@ pub fn no_models(app: &mut App) -> Result<(), String> {
         let tree = app.call(&json!({"call": "tree"}))?;
         Ok(first(&tree["nodes"], &switch).is_some())
     })?;
+    let mut last = Value::Null;
     for _ in 0..20 {
         let tree = app.call(&json!({"call": "tree"}))?;
         let Some(switch) = first(&tree["nodes"], &on) else {
             return Ok(());
         };
+        // From the keyboard, as a person would: one may be out of view
+        // where the window is shorter than the list.
         let target = json!({"path": switch["path"]});
-        app.call(&json!({"call": "act", "action": "click", "target": target}))?;
+        app.call(&json!({"call": "act", "action": "focus", "target": target}))?;
+        app.call(&json!({"call": "key", "keys": "space"}))?;
+        last = target;
         std::thread::sleep(LOOK_AGAIN);
     }
-    Err("a model stays on".into())
+    Err(format!("a model stays on: {last}"))
 }
 
 /// Wait for the main window's button called `name`.

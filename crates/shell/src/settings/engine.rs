@@ -12,7 +12,7 @@ use futures::future::BoxFuture;
 use futures::stream::BoxStream;
 use isonomic_client::{Client, ConnectionStates, Live};
 use isonomic_proto::connections::{AddConnection, Connection, ConnectionTool};
-use isonomic_proto::identity::{Identity, KitRestore, KitRestored, KitStatus, RecoveryKit};
+use isonomic_proto::identity::Identity;
 use isonomic_proto::models::{CatalogueEntry, DownloadProgress};
 use isonomic_proto::permissions::{GrantPermission, Permissions, Revocable};
 use isonomic_proto::providers::{AddProvider, ModelProvider};
@@ -54,33 +54,9 @@ pub trait SettingsEngine: LogSource {
         Arc::new(NoBackups)
     }
 
-    /// Whether the recovery kit was saved, and when (`identity.kit_status`).
-    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>>;
-
     /// This computer's own identity, made on the engine's first run
     /// (`identity.get`).
     fn identity(&self) -> Answer<Identity> {
-        unanswered()
-    }
-
-    /// Make the recovery kit and show it once (`identity.kit_export`).
-    /// Asked only from Save recovery kit, so the person asked for it. The
-    /// words and the kit are never logged.
-    fn kit_export(&self) -> Answer<RecoveryKit> {
-        unanswered()
-    }
-
-    /// The person says the kit is written down and saved
-    /// (`identity.kit_saved`).
-    fn kit_saved(&self) -> Answer<()> {
-        unanswered()
-    }
-
-    /// Bring an identity to this computer from its kit and words
-    /// (`identity.kit_restore`). The old kit is spent: the answer holds a
-    /// new one.
-    fn kit_restore(&self, restore: KitRestore) -> Answer<KitRestored> {
-        let _ = restore;
         unanswered()
     }
 
@@ -255,18 +231,6 @@ impl SettingsEngine for Client {
         Arc::new(EngineBackups::new(self.clone()))
     }
 
-    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
-        let client = self.clone();
-        Box::pin(async move {
-            // Asked while the engine starts or reconnects: wait for it.
-            crate::workspace::engine::connected(&client).await;
-            client
-                .kit_status()
-                .await
-                .map_err(crate::workspace::engine::said)
-        })
-    }
-
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
         let client = self.clone();
         Box::pin(async move {
@@ -290,18 +254,6 @@ impl SettingsEngine for Client {
 
     fn identity(&self) -> Answer<Identity> {
         ask(self, |c| async move { c.identity().await })
-    }
-
-    fn kit_export(&self) -> Answer<RecoveryKit> {
-        ask(self, |c| async move { c.kit_export(true).await })
-    }
-
-    fn kit_saved(&self) -> Answer<()> {
-        ask(self, |c| async move { c.kit_saved().await })
-    }
-
-    fn kit_restore(&self, restore: KitRestore) -> Answer<KitRestored> {
-        ask(self, move |c| async move { c.kit_restore(restore).await })
     }
 
     fn catalogue(&self) -> Answer<Vec<CatalogueEntry>> {

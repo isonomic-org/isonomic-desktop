@@ -3,8 +3,7 @@
 
 //! The pages, built from the sidebar's map (`nav`) with the library's
 //! settings parts. Each section is a group; a section whose rows are not
-//! built yet says so. The recovery kit's row on Account is on the engine's
-//! data.
+//! built yet says so.
 //!
 //! On a page with tabs a group sits on one tab, so a section shown on every
 //! tab is one group on each; only the first carries the words search finds,
@@ -26,7 +25,6 @@ pub mod devices;
 pub mod dictionary;
 pub mod engine;
 pub mod general;
-pub mod memory;
 pub mod models;
 pub mod models_available;
 pub mod notifications;
@@ -34,7 +32,6 @@ pub mod privacy;
 pub mod privacy_reports;
 pub mod providers;
 pub mod shortcuts;
-pub mod skills;
 pub mod storage;
 
 use std::collections::BTreeSet;
@@ -61,7 +58,6 @@ use super::nav::{self, Page};
 use super::storage_ops::StorageData;
 use super::{states, Settings};
 use about::AboutInputs;
-use account::KitRow;
 
 /// What the pages are drawn from: the state the view holds.
 pub struct PageInputs {
@@ -76,9 +72,6 @@ pub struct PageInputs {
     pub offline: bool,
     /// What the engine last said about itself.
     pub live: Live,
-    /// The recovery kit's row, once the engine is asked; `None` when
-    /// Settings has no engine to ask.
-    pub kit: Option<KitRow>,
     /// Draw what this version leaves out (`Settings::show_left_out`).
     pub left_out: bool,
     /// Actions on the engine under way, and how the last ones went.
@@ -105,8 +98,6 @@ pub struct PageInputs {
     pub reports_kept: bool,
     /// What Account and Devices & sync show.
     pub account: AccountData,
-    /// Signing out must wait until the recovery kit is saved.
-    pub kit_guard: bool,
     /// What Dictionary shows.
     pub dictionary: DictionaryState,
     /// What Capsule & storage shows from the system.
@@ -230,8 +221,6 @@ pub fn first_id(page: &Page) -> String {
         apps::PAGE => ids::section(page.key, "Installed").into(),
         account::PAGE => ids::control(page.key, "local-id").into(),
         devices::PAGE => ids::control(page.key, devices::FIRST).into(),
-        memory::PAGE => ids::control(page.key, memory::FIRST).into(),
-        skills::PAGE => ids::control(page.key, skills::FIRST).into(),
         dictionary::PAGE => ids::control(page.key, dictionary::FIRST).into(),
         storage::PAGE => ids::control(page.key, storage::FIRST).into(),
         backups::PAGE => ids::control(page.key, backups::FIRST).into(),
@@ -281,8 +270,6 @@ fn section_items(
         advanced::PAGE => advanced::items(title, inputs),
         account::PAGE => account::items(title, inputs),
         devices::PAGE => devices::items(title, inputs),
-        memory::PAGE => memory::items(title, inputs),
-        skills::PAGE => skills::items(title, inputs),
         dictionary::PAGE => dictionary::items(title, inputs),
         storage::PAGE => storage::items(title, inputs),
         backups::PAGE => backups::items(title, inputs),

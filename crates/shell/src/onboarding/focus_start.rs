@@ -13,7 +13,7 @@ use ui::{Context, Window};
 use super::Onboarding;
 
 /// Which screen is on: the terms pressed for, the sign-in step, the later
-/// step and whether it is being left, signed in, recovering, and a wallet
+/// step and whether it is being left, signed in, and a wallet
 /// being connected, once it was said whether it has an account.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) struct Screen {
@@ -21,7 +21,6 @@ pub(super) struct Screen {
     sign_in: bool,
     step: Option<(usize, bool)>,
     signed_in: bool,
-    recovering: bool,
     wallet: Option<bool>,
 }
 
@@ -32,7 +31,6 @@ impl Onboarding {
             sign_in: self.sign_in_on.is_some(),
             step: self.flow.map(|flow| (flow.step, flow.back)),
             signed_in: self.signed_in.is_some(),
-            recovering: self.recovering.is_some(),
             wallet: self.wallet.as_ref().map(|flow| flow.purpose.is_some()),
         }
     }

@@ -230,7 +230,9 @@ impl Onboarding {
                 picture: lists::mark(logos::maker(model.maker.as_ref()), model.mark_name()),
                 name: model.name.clone().into(),
                 about: model.line().into(),
-                beside: vec![lists::fit_pill(("onboarding-fit", index), model)],
+                beside: std::iter::once(lists::fit_pill(("onboarding-fit", index), model))
+                    .chain(lists::licence_pill(("onboarding-licence", index), model))
+                    .collect(),
                 control: self
                     .switch(
                         steps::MODELS,
