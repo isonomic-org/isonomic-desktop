@@ -258,6 +258,22 @@ impl Engine {
     }
 }
 
+/// Picker paths use the host's separator. Scripted paths may use either.
+fn folder_name(path: &str) -> &str {
+    path.rsplit(['/', '\\']).next().unwrap_or(path)
+}
+
+#[test]
+fn picked_folder_ids_use_only_the_last_component() {
+    for path in [
+        r"C:\Temp\Letters",
+        r"\\server\share\Letters",
+        "/tmp/Letters",
+    ] {
+        assert_eq!(minted(folder_name(path)), "letters");
+    }
+}
+
 /// An id from a name, as the engine mints one.
 fn minted(name: &str) -> String {
     name.to_lowercase().replace(' ', "-")
@@ -457,7 +473,7 @@ impl SettingsEngine for Engine {
             let held = held(has, &app);
             if let Some(folder) = with["grant"]["folder"].as_object() {
                 let path = folder["path"].as_str().unwrap_or_default();
-                let name = path.rsplit('/').next().unwrap_or(path);
+                let name = folder_name(path);
                 let made = json!({
                     "id": minted(name), "name": name, "path": path,
                     "access": folder["access"], "reachable": true,
