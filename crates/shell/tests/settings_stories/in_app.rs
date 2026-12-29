@@ -45,6 +45,10 @@ fn file(home: &Home) -> PathBuf {
 }
 
 impl Real {
+    pub fn capsule(&self) -> PathBuf {
+        self.home.capsule()
+    }
+
     /// An app that starts out keeping `store`, the fixture's settings.
     pub fn new(store: &Value) -> Result<Self, String> {
         let program = std::env::var_os(PROGRAM).ok_or(format!("{PROGRAM} names no program"))?;

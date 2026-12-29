@@ -133,7 +133,7 @@ stories:
   steps:
   - open: settings/storage
   - expect: {present: settings.storage}
-  - expect: {text: {target: settings.storage, contains: [Capsule folder, /]}}
+  - expect: {text: {target: settings.storage, contains: [Capsule folder, "$CAPSULE"]}}
   backend:
   - engine_calls: reads
   - store_writes: 0
