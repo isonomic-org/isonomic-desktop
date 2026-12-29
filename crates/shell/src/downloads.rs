@@ -64,3 +64,44 @@ pub fn cancel(client: &Client, model: &str) -> BoxFuture<'static, Result<(), Str
 }
 
 use futures::StreamExt as _;
+
+/// What the engine says when a request never reached the server.
+const NOT_SENT: &str = "error sending request";
+
+/// Why a download failed, in words for setup and Settings. The engine's own reason is
+/// kept unless the request never reached the server: the network is then
+/// the cause, and the address it quotes means nothing to the person. A
+/// server's refusal, such as a missing model, keeps its own reason.
+pub(crate) fn download_failed(reason: Option<String>) -> String {
+    match reason {
+        Some(reason) if !reason.contains(NOT_SENT) => reason,
+        Some(_) => {
+            "The download couldn't reach the internet. Check the connection and try again.".into()
+        }
+        None => "The download failed.".into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::download_failed;
+
+    #[test]
+    fn a_failed_download_says_why_without_an_address() {
+        let broken =
+            "the download stopped: error sending request for url (https://x.example/m.gguf)";
+        let said = download_failed(Some(broken.into()));
+        assert!(!said.contains("://") && said.contains("internet"));
+        assert_eq!(
+            download_failed(Some("The disk is full.".into())),
+            "The disk is full."
+        );
+        assert_eq!(download_failed(None), "The download failed.");
+    }
+
+    #[test]
+    fn a_server_refusal_keeps_its_own_reason() {
+        let refused = "HTTP status client error (404 Not Found) for url (https://x.example/m.gguf)";
+        assert_eq!(download_failed(Some(refused.into())), refused);
+    }
+}
