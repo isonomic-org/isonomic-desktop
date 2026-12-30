@@ -190,7 +190,11 @@ fn summary(inputs: &PageInputs) -> SettingItem {
 }
 
 fn by_app(inputs: &PageInputs) -> Vec<SettingItem> {
-    let apps: Vec<_> = inputs.apps.iter().filter(|app| app.has_page()).collect();
+    let apps: Vec<_> = inputs
+        .apps
+        .iter()
+        .filter(|app| app.has_permissions())
+        .collect();
     if apps.is_empty() {
         let id = ids::section(PAGE, APPS);
         return vec![SettingItem::render(move |_, _, _| {

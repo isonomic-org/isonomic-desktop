@@ -14,8 +14,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures::Stream;
-use isonomic_app::SettingsStore;
-use isonomic_proto::manifest::Manifest;
+use isonomic_app::{settings, Registration, SettingsStore};
 use ui::{AnyElement, AppContext as _, Context, Entity, IntoElement, Window};
 
 use reports::kept::Kept;
@@ -78,6 +77,7 @@ impl Shell {
     /// Offer Settings in the bar: Settings will keep its values in `store`.
     /// The kept look (mode, text size, motion) is applied once it is read.
     pub fn offer_settings(&mut self, store: Arc<dyn SettingsStore>, cx: &mut Context<Self>) {
+        settings::init(Rc::new(settings::LocalKeeper::new(Arc::clone(&store))), cx);
         let model = cx.new(|cx| SettingsModel::new(Arc::clone(&store), cx));
         cx.subscribe(&model, |_, model, event, cx| {
             // The kept look, and again when a failed save puts it back.
@@ -173,10 +173,16 @@ impl Shell {
             .clone()
     }
 
-    /// Have Settings list the app `manifest` names, under the name and icon
+    /// Have Settings list the registered app, under the name and icon
     /// the window has for it.
-    pub(crate) fn list_in_settings(&mut self, manifest: &Manifest, cx: &mut Context<Self>) {
-        let mut app = InstalledApp::from_manifest(manifest);
+    pub(crate) fn list_in_settings(
+        &mut self,
+        registration: &Registration,
+        tab: &Entity<crate::apps::AppTab>,
+        cx: &mut Context<Self>,
+    ) {
+        let mut app = InstalledApp::from_manifest(registration.manifest());
+        app.own_page = super::own_page::OwnPage::new(registration, tab, cx);
         if let Some(place) = place_of(&app.id) {
             (app.name, app.icon) = (place.name.into(), place.icon.into());
         }

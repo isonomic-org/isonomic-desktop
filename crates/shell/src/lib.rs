@@ -382,8 +382,8 @@ impl Shell {
         let manifest = registration.manifest();
         let (id, title) = (manifest.id.clone(), manifest.name.clone());
         let icon = manifest.icon.clone();
-        self.list_in_settings(manifest, cx);
-        let app = apps::tab(registration, host, cx);
+        let app = apps::tab(registration.clone(), host, cx);
+        self.list_in_settings(&registration, &app, cx);
         self.watch_app(&app, cx);
         if let Some(reports) = &self.reports {
             reports.update(cx, |r, _| r.name_app(&id, &title));

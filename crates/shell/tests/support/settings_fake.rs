@@ -212,6 +212,7 @@ pub fn window_parts(view: &mut Settings, cx: &mut Context<Settings>) {
         name: "Chat".into(),
         version: "1.0.0".into(),
         icon: "chat".into(),
+        own_page: None,
         kits: vec!["files".into(), "web".into()],
     };
     view.set_apps(vec![app], cx);

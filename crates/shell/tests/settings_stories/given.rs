@@ -51,6 +51,7 @@ impl World {
             name: text(&app["name"]),
             version: text(&app["version"]),
             icon: "chat".into(),
+            own_page: None,
             kits: strings(&app["kits"]),
         })
         .collect()
