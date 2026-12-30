@@ -10,10 +10,11 @@
 use serde_json::Value;
 use ui::assets::IconName;
 use ui::component::setting::{SettingField, SettingItem};
-use ui::SharedString;
+use ui::component::{switch::Switch, Disableable as _, ElementExt as _, Sizable as _};
+use ui::{div, Entity, InteractiveElement as _, ParentElement as _, SharedString, Styled as _};
 
+use super::super::model::SettingsModel;
 use super::super::{ids, states};
-use super::general::switch;
 use super::PageInputs;
 
 pub const PAGE: &str = "notifications";
@@ -144,19 +145,75 @@ fn per_app(inputs: &PageInputs) -> Vec<SettingItem> {
         .apps
         .iter()
         .map(|app| {
-            let field = app_field(&app.id);
-            let (read, write) = (inputs.model.clone(), inputs.model.clone());
-            let kept = field.clone();
-            let switch = SettingField::switch(
-                move |cx| read.read(cx).flag(&field, true),
-                move |on, cx| {
-                    write.update(cx, |model, cx| model.set(&kept, Value::Bool(on), cx));
-                },
+            switch(
+                &inputs.model,
+                app.name.clone(),
+                "Allow this app to notify you.",
+                app_field(&app.id),
+                true,
             )
-            .default_value(true);
-            SettingItem::new(SharedString::from(app.name.clone()), switch)
-                .description("Allow this app to notify you.")
-                .keywords([app.name.as_str(), "Per app", "Notifications"])
+            .keywords([app.name.as_str(), "Per app", "Notifications"])
         })
         .collect()
+}
+
+/// A group can be on screen while some of its switches are clipped. Ask
+/// the list to reveal the switch when focus enters, then let the person
+/// scroll freely until focus moves again.
+fn switch(
+    model: &Entity<SettingsModel>,
+    title: impl Into<SharedString>,
+    description: &'static str,
+    field: impl Into<SharedString>,
+    default: bool,
+) -> SettingItem {
+    let title = title.into();
+    let label = title.clone();
+    let field = field.into();
+    let read = model.clone();
+    let write = model.clone();
+    let set = move |key: &str, on, cx: &mut ui::App| {
+        write.update(cx, |model, cx| model.set(key, Value::Bool(on), cx));
+    };
+    let dirty = model.clone();
+    let reset = set.clone();
+    let key = field.clone();
+    let original = field.clone();
+    let control = SettingField::render(move |options, window, cx| {
+        let state = window.use_keyed_state(ids::part(&field, "focus"), cx, |_, cx| {
+            (cx.focus_handle(), false)
+        });
+        let entered = state.update(cx, |(handle, was_focused), cx| {
+            let focused = handle.contains_focused(window, cx);
+            let entered = focused && !*was_focused;
+            *was_focused = focused;
+            entered
+        });
+        let (handle, _) = state.read(cx);
+        let set = set.clone();
+        let name = field.clone();
+        div()
+            .relative()
+            .track_focus(handle)
+            .child(
+                Switch::new("check")
+                    .disabled(options.is_disabled())
+                    .accessibility_label(label.clone())
+                    .checked(read.read(cx).flag(&field, default))
+                    .with_size(options.size())
+                    .on_click(move |on, _, cx| set(&name, *on, cx)),
+            )
+            .on_prepaint(move |bounds, window, _| {
+                if entered {
+                    let margin =
+                        (ui::component::setting::SETTING_ROW_HEIGHT - bounds.size.height) / 2.;
+                    window.request_autoscroll(bounds.dilate(margin));
+                }
+            })
+    })
+    .on_reset(
+        move |cx| dirty.read(cx).flag(&key, default) != default,
+        move |_, cx| reset(&original, default, cx),
+    );
+    SettingItem::new(title, control).description(description)
 }
