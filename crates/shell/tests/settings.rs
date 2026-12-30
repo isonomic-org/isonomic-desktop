@@ -76,12 +76,22 @@ fn open_drawing(
     engine: Option<Arc<dyn SettingsEngine>>,
     left_out: bool,
 ) -> Harness {
+    open_at(cx, store, engine, left_out, size(px(1376.), px(968.)))
+}
+
+fn open_at(
+    cx: &mut TestAppContext,
+    store: Arc<MemorySettings>,
+    engine: Option<Arc<dyn SettingsEngine>>,
+    left_out: bool,
+    dimensions: ui::Size<ui::Pixels>,
+) -> Harness {
     let (window, view) = cx.update(|cx| {
         ui::init(cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: Point::default(),
-                size: size(px(1376.), px(968.)),
+                size: dimensions,
             })),
             ..Default::default()
         };
@@ -451,4 +461,78 @@ fn only_this_device_is_left_out_of_the_window(cx: &mut TestAppContext) {
     go(cx, &h, "privacy");
     assert!(!shows(cx, &h, &link));
     assert!(shows(cx, &h, &ids::control("privacy", "summary")));
+}
+
+#[ui::test]
+fn notification_switches_stay_visible_in_both_tab_directions(cx: &mut TestAppContext) {
+    use shell::settings::pages::appearance;
+    let h = open_at(
+        cx,
+        Arc::new(MemorySettings::default()),
+        None,
+        false,
+        size(px(900.), px(700.)),
+    );
+    let model = h.view.read_with(cx, |view, _| view.model().clone());
+    model.update(cx, |model, cx| {
+        model.set(appearance::MODE, json!("dark"), cx);
+        model.set(appearance::TEXT_SIZE, json!("larger"), cx);
+        model.set(appearance::REDUCE_MOTION, json!(true), cx);
+    });
+    cx.update(|cx| appearance::apply(&model, cx));
+    go(cx, &h, "notifications");
+    cx.update_window(h.window, |_, window, cx| {
+        h.view.read(cx).take_focus().focus(window, cx);
+    })
+    .unwrap();
+    let step = |back: bool, cx: &mut TestAppContext| {
+        cx.update_window(h.window, |_, window, cx| {
+            if back {
+                window.focus_prev(cx)
+            } else {
+                window.focus_next(cx)
+            }
+        })
+        .unwrap();
+        for _ in 0..4 {
+            frame(cx, &h);
+            cx.run_until_parked();
+        }
+        cx.update_window(h.window, |_, window, _| {
+            window
+                .find_all_by_role(Role::Switch)
+                .into_iter()
+                .find(|row| row.focused() == Some(true))
+                .map(|row| {
+                    assert!(
+                        row.visible(),
+                        "{:?} is clipped at {:?}",
+                        row.label(),
+                        row.bounds()
+                    );
+                    row.label().unwrap().to_owned()
+                })
+        })
+        .unwrap()
+    };
+    let labels = [
+        "Approvals waiting",
+        "Downloads finished or failed",
+        "Engine problems",
+        "Updates ready",
+        "Backups failed",
+        "Account changes",
+        "Play a sound",
+        "Show a badge on the icon",
+        "Show content in notifications",
+    ];
+    // Pass search and the sidebar, then require one key per switch.
+    let first = (0..32).find_map(|_| step(false, cx));
+    assert_eq!(first.as_deref(), Some(labels[0]));
+    for label in &labels[1..] {
+        assert_eq!(step(false, cx).as_deref(), Some(*label));
+    }
+    for label in labels.iter().rev().skip(1) {
+        assert_eq!(step(true, cx).as_deref(), Some(*label));
+    }
 }
