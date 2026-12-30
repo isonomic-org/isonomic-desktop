@@ -61,18 +61,16 @@ impl Refused {
         }
     }
 
-    /// Whether `release` was refused less than [`RETRY_AFTER`] ago.
-    pub fn recently(&self, release: &Release) -> bool {
-        let Ok(text) = std::fs::read_to_string(self.path()) else {
-            return false;
-        };
-        let Ok(note) = serde_json::from_str::<serde_json::Value>(&text) else {
-            return false;
-        };
+    /// Why `release` was refused, if it was less than [`RETRY_AFTER`]
+    /// ago; `None` when it may be tried again.
+    pub fn recently(&self, release: &Release) -> Option<String> {
+        let text = std::fs::read_to_string(self.path()).ok()?;
+        let note = serde_json::from_str::<serde_json::Value>(&text).ok()?;
         let same = note["sha256"].as_str() == Some(release.sha256.as_str());
         // A note from the future (the clock was set back) holds nothing.
         let age = note["at"].as_u64().and_then(|at| now().checked_sub(at));
-        same && age.is_some_and(|age| age < RETRY_AFTER.as_secs())
+        let held = same && age.is_some_and(|age| age < RETRY_AFTER.as_secs());
+        held.then(|| note["why"].as_str().unwrap_or_default().to_string())
     }
 
     /// A release was staged: nothing is held back any more, and the
@@ -120,16 +118,38 @@ mod tests {
     }
 
     #[test]
+    fn a_missing_or_blank_reason_still_holds_the_release_after_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let bad = release(&"a".repeat(64));
+        for reason in [None, Some(""), Some("  ")] {
+            let mut note = json!({"sha256": bad.sha256, "at": now()});
+            if let Some(reason) = reason {
+                note["why"] = json!(reason);
+            }
+            std::fs::write(dir.path().join(NOTE), note.to_string()).unwrap();
+            let reopened = Refused::in_folder(dir.path());
+            let why = reopened.recently(&bad).expect("release still held");
+            assert_eq!(
+                crate::not_installed("231", &why),
+                "Isonomic 231 was not installed. Isonomic will try again later."
+            );
+        }
+    }
+
+    #[test]
     fn a_refused_release_is_left_alone_for_a_day_and_no_other_is() {
         let dir = tempfile::tempdir().unwrap();
         let folder = dir.path().join("updates");
         let refused = Refused::in_folder(&folder);
         let (bad, other) = (release(&"a".repeat(64)), release(&"b".repeat(64)));
-        assert!(!refused.recently(&bad));
+        assert_eq!(refused.recently(&bad), None);
 
         refused.note(&bad, "the download could not be unpacked");
-        assert!(refused.recently(&bad));
-        assert!(!refused.recently(&other));
+        assert_eq!(
+            refused.recently(&bad).as_deref(),
+            Some("the download could not be unpacked")
+        );
+        assert_eq!(refused.recently(&other), None);
 
         // The download goes; the note stays, and so its folder.
         std::fs::write(folder.join("a.tar.gz"), "x").unwrap();
@@ -149,15 +169,18 @@ mod tests {
             std::fs::write(folder.join(NOTE), note.to_string()).unwrap();
         };
         at(now() - RETRY_AFTER.as_secs());
-        assert!(!refused.recently(&bad));
+        assert_eq!(refused.recently(&bad), None);
         at(now() + 3600);
-        assert!(!refused.recently(&bad));
+        assert_eq!(refused.recently(&bad), None);
         at(now() - 60);
-        assert!(refused.recently(&bad));
+        assert_eq!(
+            refused.recently(&bad).as_deref(),
+            Some("the download could not be unpacked")
+        );
 
         // Staged at last: forgotten, and the empty folder goes.
         refused.forget();
-        assert!(!refused.recently(&bad));
+        assert_eq!(refused.recently(&bad), None);
         assert!(!folder.exists());
     }
 }
