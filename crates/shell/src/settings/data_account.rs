@@ -35,6 +35,9 @@ pub struct AccountData {
     pub computers: Loaded<Vec<AccountComputer>>,
     /// Whether this build can sign in at all.
     pub sign_in: bool,
+    /// The engine hasn't answered yet, so whether this build signs in
+    /// isn't known: `sign_in` is not an answer.
+    pub sign_in_unknown: bool,
     /// Whether it can sign in with a wallet too.
     pub by_wallet: bool,
     /// What else can be done with an account from here.

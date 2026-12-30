@@ -223,13 +223,31 @@ fn a_mac_short_of_memory_fetches_no_model(cx: &mut TestAppContext) {
 /// A later model that fails is said too, and setup still ends.
 #[ui::test]
 fn a_later_model_that_fails_is_said(cx: &mut TestAppContext) {
+    let says = failed_download(cx, "The file did not match its checksum.");
+    assert!(
+        says.ends_with("wasn\u{2019}t downloaded: The file did not match its checksum."),
+        "{says}"
+    );
+}
+
+#[ui::test]
+fn offline_setup_explains_how_to_retry_without_a_url(cx: &mut TestAppContext) {
+    let says = failed_download(
+        cx,
+        "error sending request for url (https://x.example/m.gguf)",
+    );
+    assert!(
+        says.contains("Check the connection and try again."),
+        "{says}"
+    );
+    assert!(!says.contains("https://"), "{says}");
+}
+
+fn failed_download(cx: &mut TestAppContext, reason: &'static str) -> String {
     let run = Run::open(cx);
     run.to_sign_in(cx);
     run.to_models(cx);
-    run.sample.refuse(
-        "download qwen3.5-0.8b",
-        "The file did not match its checksum.",
-    );
+    run.sample.refuse("download qwen3.5-0.8b", reason);
     run.click(cx, "onboarding-next");
     run.skip(cx);
     run.click(cx, "onboarding-next");
@@ -237,9 +255,5 @@ fn a_later_model_that_fails_is_said(cx: &mut TestAppContext) {
     run.click(cx, "onboarding-next");
     cx.run_until_parked();
     let says = run.view.read_with(cx, |view, _| view.setting_up_says());
-    let says = says.expect("setup says something");
-    assert!(
-        says.ends_with("wasn\u{2019}t downloaded: The file did not match its checksum."),
-        "{says}"
-    );
+    says.expect("setup says something")
 }

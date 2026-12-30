@@ -20,9 +20,10 @@ use ui::component::setting::{SettingField, SettingItem};
 use ui::component::{Disableable as _, Sizable as _};
 use ui::{App, IntoElement as _, ParentElement as _, SharedString, Styled as _, Window};
 
-use super::super::account_port::{test_accounts_note, NO_SIGN_IN, NO_WALLET};
+use super::super::account_port::{test_accounts_note, ENGINE_WAITS, NO_SIGN_IN, NO_WALLET};
 use super::super::account_sign_in::{DISPLAY_NAME, PICTURE};
 use super::super::data::Loaded;
+use super::super::data_account::AccountData;
 use super::super::dialogs::account::{self, Which};
 use super::super::model::SettingsModel;
 use super::super::{icons, ids, states};
@@ -101,6 +102,16 @@ pub(super) fn opens_id(
     })
 }
 
+/// Why a way to sign in is off, if one is.
+pub fn sign_in_note(account: &AccountData) -> Option<&'static str> {
+    match (account.sign_in, account.by_wallet) {
+        (false, _) if account.sign_in_unknown => Some(ENGINE_WAITS),
+        (false, _) => Some(NO_SIGN_IN),
+        (true, false) => Some(NO_WALLET),
+        (true, true) => None,
+    }
+}
+
 /// Signed out: a row for each way in, and why one is off.
 fn sign_in(inputs: &PageInputs) -> Vec<SettingItem> {
     let usable = inputs.account.sign_in;
@@ -118,11 +129,7 @@ fn sign_in(inputs: &PageInputs) -> Vec<SettingItem> {
         usable && inputs.account.by_wallet,
         Which::Wallet,
     );
-    let note = match (usable, inputs.account.by_wallet) {
-        (false, _) => Some(NO_SIGN_IN),
-        (true, false) => Some(NO_WALLET),
-        (true, true) => None,
-    };
+    let note = sign_in_note(&inputs.account);
     let mut rows = vec![
         SettingItem::new(
             "Email",

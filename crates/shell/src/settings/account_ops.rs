@@ -48,6 +48,7 @@ impl Settings {
     /// Which ways to sign in can be offered, as far as the port knows.
     fn read_offers(&mut self) {
         self.account.sign_in = self.account_port.available();
+        self.account.sign_in_unknown = !self.account_port.known();
         self.account.by_wallet = self.account_port.offers_wallet();
         self.account.serves = self.account_port.serves();
     }

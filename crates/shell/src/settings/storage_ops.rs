@@ -49,7 +49,23 @@ pub fn disk_of(path: &Path) -> Result<Disk, String> {
     })
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+pub fn disk_of(path: &Path) -> Result<Disk, String> {
+    use std::os::windows::ffi::OsStrExt as _;
+    use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+    let (mut free, mut total) = (0u64, 0u64);
+    // SAFETY: `wide` ends in a NUL and outlives the call; the two answers
+    // go to live `u64`s, and the third, not wanted, is null as allowed.
+    let read =
+        unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, &mut total, std::ptr::null_mut()) };
+    if read == 0 {
+        return Err(std::io::Error::last_os_error().to_string());
+    }
+    Ok(Disk { total, free })
+}
+
+#[cfg(not(any(unix, windows)))]
 pub fn disk_of(_: &Path) -> Result<Disk, String> {
     Err("This system doesn\u{2019}t say yet.".into())
 }
@@ -174,11 +190,12 @@ mod tests {
         assert_eq!(encrypted_from(""), None);
     }
 
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     #[test]
     fn the_disk_of_a_real_folder_has_a_size() {
-        let disk = disk_of(Path::new("/")).unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        let disk = disk_of(folder.path()).unwrap();
         assert!(disk.total > 0 && disk.free <= disk.total);
-        assert!(disk_of(Path::new("/no/such/folder/here")).is_err());
+        assert!(disk_of(&folder.path().join("missing")).is_err());
     }
 }

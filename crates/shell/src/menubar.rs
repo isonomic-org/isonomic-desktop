@@ -19,6 +19,10 @@ use isonomic_client::{Client, Live};
 use tokio::sync::watch;
 use ui::App;
 
+/// Whether this system has the menu bar icon at all: `install` puts it
+/// there on macOS only, so nothing elsewhere offers or names it.
+pub const SHOWN: bool = cfg!(target_os = "macos");
+
 /// The start-at-login switch. The shell knows only on and off; the engine
 /// link owns the agent behind it.
 pub trait LoginToggle: Send + Sync + 'static {
