@@ -1,11 +1,9 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! One app's page, under Apps in the sidebar: the folders linked to it,
-//! its web access and the approvals it remembers. No app is named here:
-//! what a page shows follows from the tool kits its app's manifest names.
+//! One app’s local settings and, where requested, its permission controls.
 //!
-//! Every change goes to the engine (`permissions.grant`,
+//! Every permission change goes to the engine (`permissions.grant`,
 //! `permissions.revoke`) and the app is read again after it. Unlinking and
 //! revoking need no dialog: the app asks again next time.
 
@@ -48,12 +46,19 @@ pub fn part_id(id: &str, name: &str) -> SharedString {
 }
 
 /// The page of `app`.
-pub fn build(app: &InstalledApp, inputs: &PageInputs) -> SettingPage {
+pub fn build(app: &InstalledApp, inputs: &PageInputs, cx: &mut ui::App) -> SettingPage {
     let page = SettingPage::new(app.name.clone())
         .key(app.key())
         .icon(icons::icon(&app.icon))
         // What an app may reach has no default to go back to.
         .resettable(false);
+    let page = match &app.own_page {
+        Some(own) => own.draw(page, cx),
+        None => page,
+    };
+    if !app.has_permissions() {
+        return page;
+    }
     let held = match inputs.privacy.held.get(&app.id) {
         Some(Loaded::Ready(held)) => held,
         held => {

@@ -43,6 +43,7 @@ pub mod model;
 pub mod models_ops;
 pub mod nav;
 pub mod only_here;
+mod own_page;
 pub mod pages;
 pub mod privacy_ops;
 pub mod providers_ops;
@@ -500,7 +501,7 @@ impl Render for Settings {
         }
         let apps = inputs.apps.iter().filter(|app| app.has_page());
         let apps: Vec<_> = apps
-            .map(|app| pages::app_page::build(app, &inputs))
+            .map(|app| pages::app_page::build(app, &inputs, cx))
             .collect();
         if !apps.is_empty() {
             window = window.section(APPS, apps);

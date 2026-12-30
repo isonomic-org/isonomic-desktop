@@ -225,10 +225,7 @@ impl Shell {
             let mut named = (2..).map(|n| format!("{}-{n}", entry.id));
             let id = named.find(|id| !taken(id)).unwrap_or_default().into();
             let first = entry.app.clone();
-            let app = first.map(|first| {
-                let another = first.read(cx).another();
-                cx.new(|_| another)
-            });
+            let app = first.map(|first| first.update(cx, |tab, cx| tab.add_sibling(cx)));
             if let Some(app) = &app {
                 self.watch_app(app, cx);
             }

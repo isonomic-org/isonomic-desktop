@@ -27,6 +27,8 @@ pub struct InstalledApp {
     pub icon: String,
     /// The tool kits its manifest names, in its order.
     pub kits: Vec<String>,
+    /// Local settings validated when this app was mounted.
+    pub own_page: Option<super::own_page::OwnPage>,
 }
 
 impl InstalledApp {
@@ -37,6 +39,7 @@ impl InstalledApp {
             name: manifest.name.clone(),
             version: manifest.version.clone(),
             icon: manifest.icon.clone(),
+            own_page: None,
             kits: agents.map(|agents| agents.kits.clone()).unwrap_or_default(),
         }
     }
@@ -46,8 +49,13 @@ impl InstalledApp {
         self.kits.iter().any(|k| k == kit)
     }
 
-    /// Whether it has a page: there is something it can be given.
+    /// An app can offer local controls without requesting access.
     pub fn has_page(&self) -> bool {
+        self.own_page.is_some() || self.has_permissions()
+    }
+
+    /// Whether the window can offer this app folders or web access.
+    pub fn has_permissions(&self) -> bool {
         self.names_kit(FILES_KIT) || self.names_kit(WEB_KIT)
     }
 
@@ -89,6 +97,12 @@ impl AppPages {
     /// Whether the app `id` is in the window.
     pub fn has(&self, id: &str) -> bool {
         self.apps.iter().any(|app| app.id == id)
+    }
+
+    pub(super) fn shows_permissions(&self, id: &str) -> bool {
+        self.apps
+            .iter()
+            .any(|app| app.id == id && app.has_permissions())
     }
 
     /// Put `app` in: in place of what it was, or last.
@@ -245,7 +259,12 @@ impl Settings {
 
     /// Read what the app on show holds, once each time its page is shown.
     pub(super) fn read_app_on_show(&mut self, cx: &mut Context<Self>) {
-        if let Some(app) = self.on_show.app.clone().filter(|_| !self.on_show.asked) {
+        if let Some(app) = self
+            .on_show
+            .app
+            .clone()
+            .filter(|id| !self.on_show.asked && self.app_list.read(cx).shows_permissions(id))
+        {
             self.on_show.asked = true;
             self.read_held(app, cx);
         }

@@ -188,7 +188,8 @@ fn settings() -> Vec<Item> {
 /// The page of `app`, by the app's name.
 fn app_settings(app: &InstalledApp) -> Item {
     let title = format!("{} settings", app.name);
-    let mut words = vec!["approvals"];
+    let mut words = Vec::new();
+    words.extend(app.has_permissions().then_some("approvals"));
     words.extend(app.names_kit(FILES_KIT).then_some("folders"));
     words.extend(app.names_kit(WEB_KIT).then_some("web access"));
     Item {

@@ -131,6 +131,8 @@ type Asking = Shared<Task<Result<AppClient, String>>>;
 /// One app's tab: its registration, its state, and what its tab shows.
 pub struct AppTab {
     registration: Registration,
+    // The lineup keeps the first tab even when only another view is open.
+    siblings: Vec<ui::WeakEntity<AppTab>>,
     host: AppHost,
     state: AppState,
     attention: Attention,
@@ -149,6 +151,7 @@ impl AppTab {
     pub fn new(registration: Registration, host: AppHost) -> Self {
         Self {
             registration,
+            siblings: Vec::new(),
             host,
             state: AppState::Closed,
             attention: Attention::None,
@@ -165,6 +168,43 @@ impl AppTab {
         Self {
             client: Rc::clone(&self.client),
             ..Self::new(self.registration.clone(), self.host.clone())
+        }
+    }
+
+    pub(crate) fn add_sibling(&mut self, cx: &mut Context<Self>) -> ui::Entity<Self> {
+        let tab = cx.new(|_| self.another());
+        self.siblings.retain(|weak| weak.upgrade().is_some());
+        self.siblings.push(tab.downgrade());
+        tab
+    }
+
+    pub(crate) fn live_tab(first: &ui::Entity<Self>, cx: &ui::App) -> Option<ui::Entity<Self>> {
+        std::iter::once(first.clone())
+            .chain(
+                first
+                    .read(cx)
+                    .siblings
+                    .iter()
+                    .filter_map(|weak| weak.upgrade()),
+            )
+            .find(|tab| matches!(tab.read(cx).state(), AppState::Open(_)))
+    }
+
+    /// A failed settings callback stops only the view that supplied it.
+    pub(crate) fn settings_call<T>(
+        &mut self,
+        cx: &mut Context<Self>,
+        call: impl FnOnce(&LoadedApp, &mut ui::App) -> T,
+    ) -> Option<T> {
+        let AppState::Open(app) = &self.state else {
+            return None;
+        };
+        match reports::panic::contain(|| call(app, cx)) {
+            Ok(value) => Some(value),
+            Err(error) => {
+                self.stopped(error, cx);
+                None
+            }
         }
     }
 
