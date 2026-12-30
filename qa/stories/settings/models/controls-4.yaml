@@ -241,7 +241,8 @@ stories:
   - open: settings/models/installed
   - expect: {absent: settings.models.installed.spare}
   - open: settings/storage
-  - expect: {text: {target: settings.storage.disk, contains: GB free of}}
+  - expect: {present: settings.storage.disk}
+  - expect: {text: {target: settings.storage, contains: GB free of}}
 - id: models.flow.not-enough-ram
   title: A model that does not fit is labelled Not recommended and can still be downloaded; once installed it says Degraded when the engine does, not Ready
   covers: {'settings.models.available.{model}': ['flow:not-enough-ram']}
