@@ -20,7 +20,7 @@ use ui::base::{h_flex, v_flex};
 use ui::component::alert::Alert;
 use ui::component::button::Button;
 use ui::component::setting::{SettingField, SettingGroup, SettingItem, SettingPage};
-use ui::component::{Disableable as _, Sizable as _};
+use ui::component::{ActiveTheme as _, Disableable as _, Sizable as _};
 use ui::{div, IntoElement, ParentElement as _, SharedString, Styled as _};
 
 use super::super::app_pages::InstalledApp;
@@ -204,7 +204,7 @@ pub fn folder_line(folder: &LinkedFolder) -> String {
         _ => "Access from a newer engine",
     };
     let reach = if folder.reachable {
-        ""
+        " · Reachable"
     } else {
         " \u{b7} Can\u{2019}t be reached now"
     };
@@ -263,7 +263,7 @@ fn approvals(app: &InstalledApp, held: &Permissions, inputs: &PageInputs) -> Set
     let usable = usable(inputs) && !inputs.privacy.clearing;
     let busy = inputs.privacy.busy_of(&app.id);
     let (view, app_id) = (inputs.view.clone(), app.id.clone());
-    SettingItem::render(move |_, _, _| {
+    SettingItem::render(move |_, _, cx| {
         if list.is_empty() {
             return states::empty(
                 part_id(&app_id, "approvals"),
@@ -274,7 +274,16 @@ fn approvals(app: &InstalledApp, held: &Permissions, inputs: &PageInputs) -> Set
             )
             .into_any_element();
         }
-        let mut rows = v_flex().w_full().gap_2();
+        // The engine supplies an effect and scope, but no grant timestamp.
+        let header = h_flex()
+            .w_full()
+            .gap_2()
+            .text_sm()
+            .text_color(cx.theme().muted_foreground)
+            .child(div().flex_1().min_w_0().child("Action"))
+            .child(div().w_20().child("Approval"))
+            .child(div().w_20());
+        let mut rows = v_flex().w_full().child(header);
         for (id, effect) in &list {
             let revoke_id = part_id(&app_id, &format!("approvals.{}.revoke", slug(id)));
             let (view, app_id, id) = (view.clone(), app_id.clone(), id.clone());
@@ -283,19 +292,24 @@ fn approvals(app: &InstalledApp, held: &Permissions, inputs: &PageInputs) -> Set
                 h_flex()
                     .w_full()
                     .gap_2()
-                    .justify_between()
+                    .py_2()
+                    .border_t_1()
+                    .border_color(cx.theme().border)
                     .child(div().flex_1().min_w_0().child(effect.clone()))
+                    .child(div().w_20().child("Always"))
                     .child(
-                        Button::new(revoke_id)
-                            .label("Revoke")
-                            .small()
-                            .loading(waiting)
-                            .disabled(waiting || !usable)
-                            .on_click(move |_, _, cx| {
-                                let (app, id) = (app_id.clone(), id.clone());
-                                let _ =
-                                    view.update(cx, |view, cx| view.revoke_approval(app, id, cx));
-                            }),
+                        div().w_20().child(
+                            Button::new(revoke_id)
+                                .label("Revoke")
+                                .small()
+                                .loading(waiting)
+                                .disabled(waiting || !usable)
+                                .on_click(move |_, _, cx| {
+                                    let (app, id) = (app_id.clone(), id.clone());
+                                    let _ = view
+                                        .update(cx, |view, cx| view.revoke_approval(app, id, cx));
+                                }),
+                        ),
                     ),
             );
         }

@@ -46,13 +46,9 @@ screens:
     sections: [what-takes-space, location, clean-up, protection, your-data]
     controls:
       - {id: disk, kind: value, status: built, states: [reading, unknown]}
-      - {id: isonomic-share, kind: value, status: built, states: [not-available]}
-      - {id: models, kind: value, status: built, states: [reading, failed, none]}
-      - {id: what-takes-space, kind: value, status: built, states: [not-available]}
-      - {id: by-app, kind: list, status: built, states: [not-available]}
+      - {id: models, kind: value, status: built, states: [reading, failed, none, unknown]}
       - {id: capsule-folder, kind: value, status: built, states: [unknown]}
       - {id: capsule-folder.show, kind: pressable, status: built}
-      - {id: models-folder, kind: value, status: built, states: [not-available]}
       - {id: unused-models, kind: pressable, status: built, states: [opens-sub-page]}
       - {id: encryption, kind: value, status: built, states: [on, off, unknown]}
       - {id: delete-all, kind: pressable, status: built, states: [not-available, deleting]}

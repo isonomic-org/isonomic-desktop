@@ -82,7 +82,7 @@ stories:
   - expect: {present: settings.app.com-isonomic-chat.folders}
   - expect: {present: settings.app.com-isonomic-chat.folders.design.unlink}
   - expect: {present: settings.app.com-isonomic-chat.folders.old-disk.unlink}
-  - expect: {text: {target: settings.app.com-isonomic-chat, contains: [/home/me/Design, Old disk]}}
+  - expect: {text: {target: settings.app.com-isonomic-chat, contains: [/home/me/Design, Reachable, Old disk]}}
   backend:
   - engine_calls: reads
   - store_writes: 0
@@ -149,7 +149,7 @@ stories:
   steps:
   - open: settings/app/com.isonomic.chat
   - expect: {present: settings.app.com-isonomic-chat.approvals}
-  - expect: {text: {target: settings.app.com-isonomic-chat.approvals, contains: 'Change your files: Design'}}
+  - expect: {text: {target: settings.app.com-isonomic-chat.approvals, contains: [Action, Approval, 'Change your files: Design', Always]}}
   backend:
   - engine_calls: reads
   - store_writes: 0
