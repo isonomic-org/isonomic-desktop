@@ -7655,6 +7655,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tray-icon",
+ "windows-sys 0.61.2",
  "yaml-rust2",
 ]
 
