@@ -82,7 +82,7 @@ pub const CANNOT_RENDER: &str = "this system cannot render the window to an imag
 /// Whether a rendering error is the platform saying it has no way to.
 #[cfg_attr(not(feature = "check-build"), allow(dead_code))]
 fn cannot_render(error: &str) -> bool {
-    error.contains("not implemented")
+    error == "render_to_image not implemented for this platform"
 }
 
 /// The next file name for `name`, numbered in order.
@@ -211,6 +211,10 @@ mod tests {
     fn only_a_missing_renderer_counts_as_cannot_render() {
         assert!(super::cannot_render(
             "render_to_image not implemented for this platform"
+        ));
+        assert!(!super::cannot_render("GPU readback not implemented"));
+        assert!(!super::cannot_render(
+            "render_to_image not implemented for this platform: device lost"
         ));
         assert!(!super::cannot_render("no new-tab on screen"));
         assert!(!super::cannot_render("the GPU device was lost"));

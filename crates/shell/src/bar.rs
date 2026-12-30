@@ -78,7 +78,7 @@ impl Shell {
             end.push(placed("settings-button", gear));
             end.push(self.profile(cx));
         }
-        h_flex().flex_shrink_0().gap_2().children(end)
+        h_flex().flex_shrink_0().gap_2().pr_2().children(end)
     }
 
     /// The person's picture, as Account keeps it; a press opens Account.
@@ -90,6 +90,7 @@ impl Shell {
             shell.show_settings_page(crate::settings::ACCOUNT_PAGE, window, cx)
         });
         let profile = bar_button("profile-button", "Account")
+            .px_0()
             .children(avatar)
             .on_click(open);
         placed("profile-button", profile)

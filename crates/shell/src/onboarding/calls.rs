@@ -197,6 +197,15 @@ impl Onboarding {
                 started.push((futures::stream::iter(first).chain(events).boxed(), name));
             }
             'models: for (mut events, name) in started {
+                let failure = |reason: String| {
+                    // A transport error can include the full download URL.
+                    let why = if reason.contains("error sending request") {
+                        "The download couldn't reach the internet. Check the connection and try again."
+                    } else {
+                        &reason
+                    };
+                    format!("{name} wasn\u{2019}t downloaded: {why}")
+                };
                 let name = &name;
                 while let Some(event) = events.next().await {
                 let (says, failed, ended) = match event {
@@ -212,13 +221,13 @@ impl Onboarding {
                         (Some(_), _) => (
                             event.error.map_or_else(
                                 || format!("{name} wasn\u{2019}t downloaded. Chat will offer it again."),
-                                |error| format!("{name} wasn\u{2019}t downloaded: {}", error.message),
+                                |error| failure(error.message),
                             ),
                             true,
                             true,
                         ),
                     },
-                    Err(said) => (format!("{name} wasn\u{2019}t downloaded: {said}"), true, true),
+                    Err(said) => (failure(said), true, true),
                 };
                 if failed {
                     reports::log::line(&format!("onboarding: {says}"));

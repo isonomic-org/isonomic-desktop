@@ -72,6 +72,7 @@ Stories of `l2` and `l3` are listed as "Needs a Mac". Their steps are written, a
 - A fixture's `window` is Settings on its own when absent, `whole` for the main window, or `first-use`. `tabs: [chat]` mounts Chat, for the plus to open, and `hello` the SDK's smallest app, over an engine in memory that `restart` keeps.
 - `sizes: all` runs the story once at each of seven sizes, as `id@w1` to `id@w7` (`SIZES` in `story.rs`): from 720 by 600 with the largest text to 3440 by 1440. A fault of some sizes only is marked in `known_at: {w2: {why, fails}}`.
 - `given: {system: true}` runs the story where the file picker and the browser are answered. No painted words are read there.
+- In a text check, `contains: "$CAPSULE"` looks for the full path of the story’s Capsule folder.
 - `backend` holds what must be true behind the window: calls made, settings kept, files written, a secret kept nowhere.
 - Tags `later` and `not-available` mark a story of a row that is off, so the table counts it apart; such a story has to check that it is `disabled`.
 

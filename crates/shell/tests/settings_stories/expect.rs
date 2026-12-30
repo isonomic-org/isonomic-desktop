@@ -214,6 +214,16 @@ fn text(run: &mut Run, tree: &Tree, with: &Value) -> Result<(), String> {
     let mut checked = false;
     for wanted in words(with, "contains")? {
         checked = true;
+        let capsule;
+        let wanted = if wanted == "$CAPSULE" {
+            capsule = match &run.world.real {
+                Some(real) => real.capsule(),
+                None => run.world.capsule.path().to_owned(),
+            };
+            capsule.to_str().ok_or("Capsule path is not UTF-8")?
+        } else {
+            wanted
+        };
         if !said.contains(wanted) && run.world.real.is_some() {
             // The port tells only the words some components say they draw.
             run.unchecked.push(format!("the words {wanted:?}"));

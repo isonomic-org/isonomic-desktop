@@ -117,7 +117,7 @@ pub fn title_untitled(window: &mut Window) {
 /// Make the close button hide the app instead of closing the window.
 pub fn hide_on_close(window: &mut Window, cx: &mut App) {
     window.on_window_should_close(cx, |_, cx| {
-        hide(cx);
+        cx.defer(hide);
         false
     });
 }
