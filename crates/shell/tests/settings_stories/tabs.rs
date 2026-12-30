@@ -56,7 +56,8 @@ impl Tabs {
         let (requests, queued) = shell::requests::requests();
         for name in &self.names {
             let client = self.engine.client_on(self.runtime.handle());
-            let host = AppHost::new(client, self.settings.clone()).with_requests(requests.clone());
+            let host =
+                AppHost::for_fixture(client, self.settings.clone()).with_requests(requests.clone());
             let app = match name.as_str() {
                 "chat" => register::<Chat>(),
                 _ => register::<Hello>(),

@@ -98,7 +98,7 @@ pub(super) fn mount(
             recommended: false,
         });
     }
-    let host = AppHost::new(
+    let host = AppHost::for_fixture(
         engine.client_on(runtime.handle()),
         Arc::new(MemorySettings::default()),
     );
