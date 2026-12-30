@@ -98,7 +98,7 @@ fn engine() -> Engine {
         .unwrap();
     let engine = runtime.block_on(async { TestEngine::new() });
     let client = engine.client_on(runtime.handle());
-    let host = AppHost::new(client, Arc::new(MemorySettings::default()));
+    let host = AppHost::for_fixture(client, Arc::new(MemorySettings::default()));
     Engine {
         engine,
         host,

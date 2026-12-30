@@ -42,7 +42,7 @@ fn open(cx: &mut TestAppContext) -> Harness {
         .unwrap();
     let engine = runtime.block_on(async { TestEngine::new() });
     let kept: Arc<dyn SettingsStore> = Arc::new(MemorySettings::default());
-    let host = AppHost::new(engine.client_on(runtime.handle()), Arc::clone(&kept));
+    let host = AppHost::for_fixture(engine.client_on(runtime.handle()), Arc::clone(&kept));
     let (_, live) = watch::channel(Live::default());
     cx.executor().allow_parking();
     let (window, shell) = cx.update(|cx| {

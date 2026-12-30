@@ -26,7 +26,7 @@ fn chat_mounts_and_opens(cx: &mut TestAppContext) {
         .build()
         .unwrap();
     let engine = runtime.block_on(async { TestEngine::new() });
-    let host = AppHost::new(
+    let host = AppHost::for_fixture(
         engine.client_on(runtime.handle()),
         Arc::new(MemorySettings::default()),
     );
@@ -81,7 +81,7 @@ fn a_draft_and_enter_start_a_chat(cx: &mut TestAppContext) {
         .build()
         .unwrap();
     let engine = runtime.block_on(async { TestEngine::new() });
-    let host = AppHost::new(
+    let host = AppHost::for_fixture(
         engine.client_on(runtime.handle()),
         Arc::new(MemorySettings::default()),
     );
@@ -143,8 +143,8 @@ fn chat_asks_the_window_to_install_a_missing_model(cx: &mut TestAppContext) {
     }
     let client = engine.client_on(runtime.handle());
     let (requests, queued) = shell::requests::requests();
-    let host =
-        AppHost::new(client.clone(), Arc::new(MemorySettings::default())).with_requests(requests);
+    let host = AppHost::for_fixture(client.clone(), Arc::new(MemorySettings::default()))
+        .with_requests(requests);
     let (_, live) = watch::channel(Live::default());
     let (window, shell) = cx.update(|cx| {
         ui::init(cx);

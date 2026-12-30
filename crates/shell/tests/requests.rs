@@ -136,8 +136,8 @@ fn open<R: App>(cx: &mut TestAppContext) -> Harness {
     let engine = runtime.block_on(async { TestEngine::new() });
     let client = engine.client_on(runtime.handle());
     let (requests, queued) = shell::requests::requests();
-    let host =
-        AppHost::new(client, Arc::new(MemorySettings::default())).with_requests(requests.clone());
+    let host = AppHost::for_fixture(client, Arc::new(MemorySettings::default()))
+        .with_requests(requests.clone());
     let (_, live) = watch::channel(Live::default());
     let (window, shell) = cx.update(|cx| {
         ui::init(cx);

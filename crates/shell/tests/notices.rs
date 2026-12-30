@@ -145,7 +145,7 @@ fn open(cx: &mut TestAppContext) -> Harness {
         .unwrap();
     let engine = runtime.block_on(async { TestEngine::new() });
     let client = engine.client_on(runtime.handle());
-    let apps = AppHost::new(client, Arc::new(MemorySettings::default()));
+    let apps = AppHost::for_fixture(client, Arc::new(MemorySettings::default()));
     let (status, live) = watch::channel(Live::default());
     let (download, events) = mpsc::unbounded();
     let (account_changed, changes) = mpsc::unbounded();

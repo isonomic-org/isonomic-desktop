@@ -43,7 +43,7 @@ fn engine() -> Engine {
         .unwrap();
     let engine = runtime.block_on(async { TestEngine::new() });
     let client = engine.client_on(runtime.handle());
-    let host = AppHost::new(client, Arc::new(MemorySettings::default()));
+    let host = AppHost::for_fixture(client, Arc::new(MemorySettings::default()));
     Engine {
         engine,
         host,
@@ -52,9 +52,13 @@ fn engine() -> Engine {
 }
 
 fn open(cx: &mut TestAppContext, host: AppHost) -> (AnyWindowHandle, Entity<Shell>) {
+    cx.update(ui::init);
+    open_initialized(cx, host)
+}
+
+fn open_initialized(cx: &mut TestAppContext, host: AppHost) -> (AnyWindowHandle, Entity<Shell>) {
     let (_, live) = watch::channel(Live::default());
     cx.update(|cx| {
-        ui::init(cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: Point::default(),
@@ -226,4 +230,57 @@ fn a_deep_link_opens_its_app_and_reaches_it_once_built(cx: &mut TestAppContext) 
         })
         .unwrap();
     assert!(!other);
+}
+
+#[ui::test]
+fn review_blocks_grants_and_declining_discards_the_link(cx: &mut TestAppContext) {
+    let engine = engine();
+    let settings = Arc::new(MemorySettings::default());
+    let host = || {
+        AppHost::new(
+            engine.engine.client_on(engine._runtime.handle()),
+            settings.clone(),
+        )
+    };
+    let (window, shell) = open(cx, host());
+    cx.update_window(window, |_, window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.load_at_start(&[HELLO.into()], window, cx)
+        })
+    })
+    .unwrap();
+    let tab = shell.read_with(cx, |s, _| s.app(HELLO).cloned()).unwrap();
+    wait_until(cx, &tab, |tab| matches!(tab.state(), AppState::Reviewing));
+    assert_eq!(grants(&engine), 0);
+    cx.update_window(window, |_, window, cx| {
+        shell.update(cx, |shell, cx| {
+            assert!(shell.open_link("isonomic://hello/models/chat-small", window, cx));
+        })
+    })
+    .unwrap();
+    let tab = shell.read_with(cx, |s, _| s.app(HELLO).cloned()).unwrap();
+    assert!(shown(cx, window, "app-ask-models"));
+    assert_eq!(grants(&engine), 0);
+    click(cx, window, "app-asks-decline");
+    away(cx, window, &shell);
+    click(cx, window, "tab-com.isonomic.hello");
+    assert!(shown(cx, window, "app-declined"));
+    click(cx, window, "app-asks-review");
+    assert_eq!(grants(&engine), 0);
+    click(cx, window, "app-asks-allow");
+    wait_until(cx, &tab, |tab| matches!(tab.state(), AppState::Open(_)));
+    let hello = tab
+        .read_with(cx, |tab, _| match tab.state() {
+            AppState::Open(app) => app.view().downcast::<Hello>().ok(),
+            _ => None,
+        })
+        .unwrap();
+    assert!(hello.read_with(cx, |h, _| h.opened().is_empty()));
+    assert_eq!(grants(&engine), 1);
+
+    let (window, shell) = open_initialized(cx, host());
+    plus(cx, window, HELLO);
+    let tab = shell.read_with(cx, |s, _| s.app(HELLO).cloned()).unwrap();
+    wait_until(cx, &tab, |tab| matches!(tab.state(), AppState::Open(_)));
+    assert_eq!(grants(&engine), 2);
 }

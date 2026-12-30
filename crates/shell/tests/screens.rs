@@ -73,7 +73,7 @@ fn open(cx: &mut TestAppContext, apps: usize, height: f32) -> Harness {
         .build()
         .unwrap();
     let engine = runtime.block_on(async { TestEngine::new() });
-    let host = AppHost::new(
+    let host = AppHost::for_fixture(
         engine.client_on(runtime.handle()),
         Arc::new(MemorySettings::default()),
     );
