@@ -13,7 +13,7 @@ use ui::component::theme::ActiveTheme as _;
 use ui::component::StyledExt as _;
 use ui::{
     div, AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Task, TestSupportExt as _, Window,
 };
 
 use super::asks::{asks, Approved, Ask};
@@ -27,6 +27,47 @@ impl AppTab {
         } else {
             Approved::prior(self.host.settings.as_ref(), manifest)
         }
+    }
+
+    /// Grant the token if there is none yet, and build the app. The task
+    /// ends once the engine has answered.
+    pub(super) fn ask(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Task<()> {
+        if !matches!(self.state, AppState::Closed | AppState::Failed(_)) {
+            return Task::ready(());
+        }
+        if let Some(client) = self.granted() {
+            self.open(client, window, cx);
+            return Task::ready(());
+        }
+        let Some(approved) = self.prior_approval() else {
+            self.state = AppState::Reviewing;
+            cx.notify();
+            return Task::ready(());
+        };
+        self.start_grant(approved, window, cx)
+    }
+
+    pub(super) fn start_grant(
+        &mut self,
+        approved: Approved,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Task<()> {
+        let request = self.grant_request.begin();
+        self.state = AppState::Granting;
+        cx.notify();
+        let asking = self.grant(approved, cx);
+        cx.spawn_in(window, async move |tab, cx| {
+            let granted = asking.await;
+            let _ = tab.update_in(cx, |tab, window, cx| match granted {
+                _ if !tab.grant_request.accepts(request, &tab.state) => {}
+                Ok(client) => tab.open(client, window, cx),
+                Err(error) => {
+                    tab.state = AppState::Failed(error);
+                    cx.notify();
+                }
+            });
+        })
     }
 
     fn allow(&mut self, window: &mut Window, cx: &mut Context<Self>) {

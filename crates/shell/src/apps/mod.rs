@@ -325,47 +325,6 @@ impl AppTab {
         .detach();
     }
 
-    /// Grant the token if there is none yet, and build the app. The task
-    /// ends once the engine has answered.
-    fn ask(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Task<()> {
-        if !matches!(self.state, AppState::Closed | AppState::Failed(_)) {
-            return Task::ready(());
-        }
-        if let Some(client) = self.granted() {
-            self.open(client, window, cx);
-            return Task::ready(());
-        }
-        let Some(approved) = self.prior_approval() else {
-            self.state = AppState::Reviewing;
-            cx.notify();
-            return Task::ready(());
-        };
-        self.start_grant(approved, window, cx)
-    }
-
-    fn start_grant(
-        &mut self,
-        approved: asks::Approved,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Task<()> {
-        let request = self.grant_request.begin();
-        self.state = AppState::Granting;
-        cx.notify();
-        let asking = self.grant(approved, cx);
-        cx.spawn_in(window, async move |tab, cx| {
-            let granted = asking.await;
-            let _ = tab.update_in(cx, |tab, window, cx| match granted {
-                _ if !tab.grant_request.accepts(request, &tab.state) => {}
-                Ok(client) => tab.open(client, window, cx),
-                Err(error) => {
-                    tab.state = AppState::Failed(error);
-                    cx.notify();
-                }
-            });
-        })
-    }
-
     /// Hand the app a deep link. An app that isn't built yet gets it once
     /// it is; the caller activates the tab.
     pub fn open_link(&mut self, url: &str, cx: &mut Context<Self>) {
