@@ -49,21 +49,25 @@ pub const FIRST: &str = "start-at-login";
 pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     let model = &inputs.model;
     let items = match title {
-        "Startup" => vec![
-            at_login(
+        "Startup" => {
+            let at_login = at_login(
                 inputs,
                 PAGE,
                 "Start Isonomic at login",
                 "Isonomic\u{2019}s services start when you sign in to this computer, with no window open.",
-            ),
-            switch(
-                model,
-                "Show Isonomic in the menu bar",
-                "Keeps an icon in the menu bar while Isonomic runs. Takes effect the next time Isonomic opens.",
-                MENU_BAR,
-                MENU_BAR_DEFAULT,
-            ),
-        ],
+            );
+            // Only where there is a menu bar icon to keep.
+            let menu_bar = crate::menubar::SHOWN.then(|| {
+                switch(
+                    model,
+                    "Show Isonomic in the menu bar",
+                    "Keeps an icon in the menu bar while Isonomic runs. Takes effect the next time Isonomic opens.",
+                    MENU_BAR,
+                    MENU_BAR_DEFAULT,
+                )
+            });
+            std::iter::once(at_login).chain(menu_bar).collect()
+        }
         "Window" => vec![
             keep_running(model),
             switch(
