@@ -7,8 +7,6 @@
 //! on the page. Whether the system lets the window notify is not read, so
 //! its banner is not drawn.
 
-use std::cell::Cell;
-
 use serde_json::Value;
 use ui::assets::IconName;
 use ui::component::setting::{SettingField, SettingItem};
@@ -183,11 +181,15 @@ fn switch(
     let original = field.clone();
     let control = SettingField::render(move |options, window, cx| {
         let state = window.use_keyed_state(ids::part(&field, "focus"), cx, |_, cx| {
-            (cx.focus_handle(), Cell::new(false))
+            (cx.focus_handle(), false)
         });
-        let (handle, was_focused) = state.read(cx);
-        let focused = handle.contains_focused(window, cx);
-        let entered = !was_focused.replace(focused) && focused;
+        let entered = state.update(cx, |(handle, was_focused), cx| {
+            let focused = handle.contains_focused(window, cx);
+            let entered = focused && !*was_focused;
+            *was_focused = focused;
+            entered
+        });
+        let (handle, _) = state.read(cx);
         let set = set.clone();
         let name = field.clone();
         div()
