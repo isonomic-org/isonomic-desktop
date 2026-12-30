@@ -56,15 +56,22 @@ impl AppTab {
         let request = self.grant_request.begin();
         self.state = AppState::Granting;
         cx.notify();
-        let asking = self.grant(approved, cx);
+        let pending = self.grant(approved, cx);
+        let asking = pending.as_ref().clone();
+        self.waiter = Some(pending);
         cx.spawn_in(window, async move |tab, cx| {
             let granted = asking.await;
-            let _ = tab.update_in(cx, |tab, window, cx| match granted {
-                _ if !tab.grant_request.accepts(request, &tab.state) => {}
-                Ok(client) => tab.open(client, window, cx),
-                Err(error) => {
-                    tab.state = AppState::Failed(error);
-                    cx.notify();
+            let _ = tab.update_in(cx, |tab, window, cx| {
+                if !tab.grant_request.accepts(request, &tab.state) {
+                    return;
+                }
+                tab.waiter = None;
+                match granted {
+                    Ok(client) => tab.open(client, window, cx),
+                    Err(error) => {
+                        tab.state = AppState::Failed(error);
+                        cx.notify();
+                    }
                 }
             });
         })
@@ -228,3 +235,7 @@ fn reopening_does_not_accept_an_earlier_grant_or_refusal() {
     assert!(tab.accepts(current, &AppState::Granting));
     assert!(!tab.accepts(current, &AppState::Declined));
 }
+
+#[cfg(test)]
+#[path = "grant_tests.rs"]
+mod grant_tests;

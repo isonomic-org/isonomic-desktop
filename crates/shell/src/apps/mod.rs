@@ -29,7 +29,7 @@ mod links;
 use std::sync::{Mutex, MutexGuard};
 
 use futures::future::{FutureExt as _, Shared};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
 use isonomic_app::{
@@ -131,7 +131,7 @@ enum Grant {
     None,
     /// Asked of the engine, by the ask with this number; every tab that
     /// opens meanwhile waits for it.
-    Asking(u64, Asking),
+    Asking(u64, Weak<Asking>),
     Granted(AppClient),
 }
 
@@ -152,6 +152,9 @@ pub struct AppTab {
     host: AppHost,
     state: AppState,
     grant_request: consent::GrantRequest,
+    /// Only waiting tabs own this request. Detached callbacks await a
+    /// clone of the future without keeping the request eligible for reuse.
+    waiter: Option<Rc<Asking>>,
     attention: Attention,
     /// The app's token, asked for or granted. Kept across an unload, and
     /// shared by every tab of the app.
@@ -172,6 +175,7 @@ impl AppTab {
             host,
             state: AppState::Closed,
             grant_request: Default::default(),
+            waiter: None,
             attention: Attention::None,
             client: Rc::default(),
             pending_links: Vec::new(),
@@ -239,10 +243,12 @@ impl AppTab {
 
     /// The engine's answer to the app's grant: the one on its way, which
     /// another tab of the app may have asked for, or a new ask.
-    fn grant(&self, approved: asks::Approved, cx: &mut Context<Self>) -> Asking {
+    fn grant(&self, approved: asks::Approved, cx: &mut Context<Self>) -> Rc<Asking> {
         let mut grants = self.grants();
         if let Grant::Asking(_, asking) = &grants.now {
-            return asking.clone();
+            if let Some(pending) = asking.upgrade() {
+                return pending;
+            }
         }
         grants.asks += 1;
         let ask = grants.asks;
@@ -253,8 +259,10 @@ impl AppTab {
             .spawn(async move |_, _| {
                 let granted = approved.grant(&client).await;
                 let mut grants = shared.lock().unwrap_or_else(|e| e.into_inner());
-                // Unless it was forgotten, and another asked since.
-                if matches!(grants.now, Grant::Asking(asked, _) if asked == ask) {
+                // A closed request cannot publish over a newer grant.
+                if matches!(&grants.now, Grant::Asking(asked, waiting)
+                    if *asked == ask && waiting.strong_count() > 0)
+                {
                     // A failed grant is asked again by the next tab to open.
                     grants.now = match &granted {
                         Ok(client) => Grant::Granted(client.clone()),
@@ -264,7 +272,8 @@ impl AppTab {
                 granted
             })
             .shared();
-        grants.now = Grant::Asking(ask, asking.clone());
+        let asking = Rc::new(asking);
+        grants.now = Grant::Asking(ask, Rc::downgrade(&asking));
         asking
     }
 
@@ -394,13 +403,8 @@ impl AppTab {
         self.state = AppState::Closed;
         self.pending_links.clear();
         self.pending_files.clear();
-        // The answer still reaches the app's other tabs that wait for it;
-        // the next to open asks again.
-        let mut grants = self.grants();
-        if matches!(grants.now, Grant::Asking(..)) {
-            grants.now = Grant::None;
-        }
-        drop(grants);
+        // Only the last waiter invalidates the pending grant.
+        self.waiter = None;
         cx.notify();
     }
 
