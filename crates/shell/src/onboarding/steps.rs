@@ -145,11 +145,7 @@ pub mod sign_in {
     );
     /// While the engine hasn't answered, so it isn't known yet whether
     /// this build signs in.
-    pub const ENGINE_WAITS_LEAD: &str = concat!(
-        "Signing in is offered once Isonomic\u{2019}s engine answers. Until then, Isonomic works on this ",
-        computer!(),
-        " without an account."
-    );
+    pub const ENGINE_WAITS_LEAD: &str = crate::settings::account_port::ENGINE_WAITS;
     /// The field for the address, what it holds as an example, and what
     /// is said of an address that can't be one.
     pub const ADDRESS: (&str, &str, &str) = (

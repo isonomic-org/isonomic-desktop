@@ -21,10 +21,12 @@ use isonomic_testkit::TestEngine;
 use shell::logs::LogSource;
 use shell::settings::account_fake::Scripted;
 use shell::settings::account_port::{
-    AccountKind, AccountPort, ChainStatus, EmailSignedIn, Unavailable, WalletStatus,
+    AccountKind, AccountPort, ChainStatus, EmailSignedIn, Unavailable, WalletStatus, ENGINE_WAITS,
+    NO_SIGN_IN,
 };
 use shell::settings::data_account::EmailFor;
 use shell::settings::engine::{Answer, SettingsEngine};
+use shell::settings::pages::account::sign_in_note;
 use shell::settings::wallet_pairing::PairFor;
 use shell::settings::Settings;
 use tokio::runtime::{Handle, Runtime};
@@ -144,6 +146,22 @@ fn a_build_without_the_account_calls_offers_no_sign_in(cx: &mut TestAppContext) 
     assert!(!account.sign_in);
     assert!(account.email.is_none() && account.wallet.is_none());
     assert!(account.signed_in().is_none());
+}
+
+#[ui::test]
+fn an_engine_that_has_not_answered_is_not_said_to_be_a_build_without_sign_in(
+    cx: &mut TestAppContext,
+) {
+    let port = Arc::new(Scripted::default().engine_silent());
+    let h = open(cx, port.clone());
+    let account = h.view.read_with(cx, |v, _| v.account().clone());
+    assert!(!account.sign_in);
+    assert_eq!(sign_in_note(&account), Some(ENGINE_WAITS));
+
+    // A build that answers it has no sign-in still says so.
+    let h = open(cx, Arc::new(Unavailable));
+    let account = h.view.read_with(cx, |v, _| v.account().clone());
+    assert_eq!(sign_in_note(&account), Some(NO_SIGN_IN));
 }
 
 #[ui::test]
