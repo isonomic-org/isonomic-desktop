@@ -102,10 +102,13 @@ fn disk_usage(inputs: &PageInputs) -> SettingItem {
     };
     let field = SettingField::render(move |_, _, _| {
         let meter = Meter::new(ids::control(PAGE, "disk-used"), used)
-            .value_text(format!("{used:.0}% used · {words}"));
+            .value_text(format!("{used:.0}% used"));
         states::findable(ids::control(PAGE, FIRST), meter)
     });
-    tag(SettingItem::new("This disk", field), "This disk")
+    tag(
+        SettingItem::new("This disk", field).description(words),
+        "This disk",
+    )
 }
 
 /// The disk the Capsule is on: free and total space.
