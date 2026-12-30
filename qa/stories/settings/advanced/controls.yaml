@@ -33,7 +33,9 @@ stories:
   - wait: {until: idle}
   - expect: {route: settings/connectors/catalog}
   - open: settings/advanced
-  - act: {focus: settings.advanced.local-tool-server}
+  - act: {focus: settings.advanced.reset}
+  - wait: {until: focused, target: settings.advanced.reset}
+  - key: shift-tab
   - wait: {until: focused, target: settings.advanced.local-tool-server}
   - key: space
   - wait: {until: idle}
