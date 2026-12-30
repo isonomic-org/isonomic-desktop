@@ -210,11 +210,11 @@ stories:
   - wait: {until: idle}
   - expect: {present: {role: TreeItem, name: Privacy & permissions}}
   - key: cmd-a
-  - type: Space Isonomic uses
+  - type: This disk
   - wait: {until: idle}
   - expect: {present: {role: TreeItem, name: Capsule & storage}}
   - key: cmd-a
-  - type: Space by app
+  - type: Models
   - wait: {until: idle}
   - expect: {present: {role: TreeItem, name: Capsule & storage}}
   - key: cmd-a

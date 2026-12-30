@@ -16,6 +16,7 @@ use ui::assets::IconName;
 use isonomic_proto::models::CatalogueEntry;
 use ui::component::alert::Alert;
 use ui::component::button::{Button, ButtonVariants as _};
+use ui::component::meter::Meter;
 use ui::component::setting::{SettingField, SettingGroup, SettingItem, SettingPage};
 use ui::component::{Disableable as _, Sizable as _};
 use ui::{IntoElement, ParentElement as _, SharedString, Styled as _};
@@ -68,19 +69,10 @@ fn value(name: &str, title: &'static str, said: String) -> SettingItem {
 pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     let items = match title {
         "What takes space" => vec![
-            value(FIRST, "This disk", disk_words(inputs)),
-            waits("isonomic-share", "Space Isonomic uses"),
+            disk_usage(inputs),
             value("models", "Models", models_words(inputs)),
-            waits(
-                "what-takes-space",
-                "App data, documents, memory, logs and backups",
-            ),
-            waits("by-app", "Space by app"),
         ],
-        "Location" => vec![
-            capsule_folder(inputs),
-            waits("models-folder", "Models folder"),
-        ],
+        "Location" => vec![capsule_folder(inputs)],
         "Clean up" => vec![unused_models(inputs)],
         "Protection" => vec![
             value("encryption", "Disk encryption", encryption_words(inputs))
@@ -92,6 +84,33 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     Some(items)
 }
 
+fn used_percent(total: u64, free: u64) -> Option<f64> {
+    if total == 0 || free > total {
+        return None;
+    }
+    Some((total - free) as f64 * 100.0 / total as f64)
+}
+
+fn disk_usage(inputs: &PageInputs) -> SettingItem {
+    let words = disk_words(inputs);
+    let percent = match &inputs.storage.disk {
+        Loaded::Ready(disk) => used_percent(disk.total, disk.free),
+        _ => None,
+    };
+    let Some(used) = percent else {
+        return value(FIRST, "This disk", words);
+    };
+    let field = SettingField::render(move |_, _, _| {
+        let meter = Meter::new(ids::control(PAGE, "disk-used"), used)
+            .value_text(format!("{used:.0}% used"));
+        states::findable(ids::control(PAGE, FIRST), meter)
+    });
+    tag(
+        SettingItem::new("This disk", field).description(words),
+        "This disk",
+    )
+}
+
 /// The disk the Capsule is on: free and total space.
 pub fn disk_words(inputs: &PageInputs) -> String {
     match &inputs.storage.disk {
@@ -99,9 +118,17 @@ pub fn disk_words(inputs: &PageInputs) -> String {
         Loaded::Failed(why) => why.clone(),
         Loaded::Ready(disk) => format!(
             "{} free of {}",
-            size_words(disk.free),
-            size_words(disk.total)
+            storage_size(disk.free),
+            storage_size(disk.total)
         ),
+    }
+}
+
+fn storage_size(bytes: u64) -> String {
+    if bytes == 0 {
+        "0 MB".into()
+    } else {
+        size_words(bytes)
     }
 }
 
@@ -115,11 +142,20 @@ fn models_words(inputs: &PageInputs) -> String {
     }
     match (&inputs.models.catalogue, installed_models(inputs)) {
         (_, Some(models)) => {
-            let total: u64 = models.iter().filter_map(|m| m.detail.size_bytes).sum();
+            // Unknown sizes must not turn a partial sum into a reported total.
+            let Some(total) = models
+                .iter()
+                .try_fold(0u64, |sum, model| sum.checked_add(model.detail.size_bytes?))
+            else {
+                return match models.len() {
+                    1 => "1 model · Size unknown".into(),
+                    n => format!("{n} models · Total size unknown"),
+                };
+            };
             match models.len() {
                 0 => "No models installed".into(),
-                1 => format!("{} in 1 model", size_words(total)),
-                n => format!("{} in {n} models", size_words(total)),
+                1 => format!("{} in 1 model", storage_size(total)),
+                n => format!("{} in {n} models", storage_size(total)),
             }
         }
         (Loaded::Failed(why), None) => why.clone(),
@@ -325,4 +361,18 @@ fn model_row(
     SettingItem::new(SharedString::from(name.clone()), field)
         .description(size)
         .keywords([name.as_str(), "Unused models", "Capsule & storage"])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::used_percent;
+
+    #[test]
+    fn disk_usage_only_shows_a_meter_for_valid_totals() {
+        assert_eq!(used_percent(0, 0), None);
+        assert_eq!(used_percent(10, 11), None);
+        assert_eq!(used_percent(10, 10), Some(0.0));
+        assert_eq!(used_percent(100, 25), Some(75.0));
+        assert_eq!(used_percent(u64::MAX, 0), Some(100.0));
+    }
 }

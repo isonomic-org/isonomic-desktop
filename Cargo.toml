@@ -115,6 +115,8 @@ gpui-pre-macros = { path = "../isonomic-ui/vendor/gpui-pre-macros" }
 # Its copy of GPUI itself, which wraps right-to-left paragraphs in reading
 # order.
 gpui-pre = { path = "../isonomic-ui/vendor/gpui-pre" }
+# Decode Chinese and Korean composition text from X11 input methods.
+xim-ctext = { path = "../isonomic-ui/vendor/xim-ctext" }
 
 # The editor, Views and Grid take Isonomic UI from its repository; this build takes it from
 # the sibling checkout at UI_REF. Both have to be one copy: the library's

@@ -153,8 +153,8 @@ fn the_look_applies_at_once_and_when_it_is_read(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.update(|cx| {
         assert_eq!(cx.theme().font_size, base);
-        // Motion follows the computer again (the test scheduler has no
-        // reading of its own, so the flag itself is not checked).
+        // With no system reading the default is to allow motion.
+        assert!(!cx.reduce_motion());
         assert_eq!(
             ui::appearance::applied(cx).motion,
             ui::appearance::Motion::System

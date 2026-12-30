@@ -207,9 +207,14 @@ fn listed(cx: &mut TestAppContext, h: &Harness) -> Vec<String> {
 
 #[ui::test]
 fn the_sidebar_lists_every_page_in_order(cx: &mut TestAppContext) {
-    let h = open(cx);
+    let h = open_shipped(cx);
+    let labels = listed(cx, &h);
+    assert_eq!(nav::pages().count(), 17);
+    for omitted in ["Memory", "Skills"] {
+        assert!(!labels.iter().any(|label| label == omitted));
+    }
     let titles: Vec<String> = nav::pages().map(|page| page.title.to_string()).collect();
-    let shown: Vec<String> = listed(cx, &h)
+    let shown: Vec<String> = labels
         .into_iter()
         .filter(|label| titles.contains(label))
         .collect();
@@ -423,13 +428,12 @@ fn the_menu_bar_row_is_offered_only_where_there_is_a_menu_bar_icon(cx: &mut Test
 fn rows_for_a_later_version_are_left_out_of_the_window(cx: &mut TestAppContext) {
     let h = open_shipped(cx);
     assert!(shows(cx, &h, &ids::control("general", "files-folder")));
-    // A row that waits on the engine stays, with its reason.
-    assert!(shows(
-        cx,
-        &h,
-        &format!("{}.why", ids::control("general", "open-on"))
-    ));
-    for later in ["apps-kept-loaded", "time-format", "first-day-of-week"] {
+    for later in [
+        "open-on",
+        "apps-kept-loaded",
+        "time-format",
+        "first-day-of-week",
+    ] {
         let why = format!("{}.why", ids::control("general", later));
         assert!(!shows(cx, &h, &why), "{later}");
     }
