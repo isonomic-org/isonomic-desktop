@@ -248,6 +248,7 @@ fn about_says_where_updates_stand(cx: &mut TestAppContext) {
             flag.store(true, Ordering::SeqCst)
         })),
         acknowledgements: None,
+        report: None,
     };
     h.view.update(cx, |view, cx| view.set_about(ready, cx));
     assert!(shows(cx, &h, &relaunch()));
@@ -276,6 +277,7 @@ fn about_names_a_release_whose_download_broke_off() {
         },
         relaunch: None,
         acknowledgements: None,
+        report: None,
     };
     let (word, _, line) = about::update_word(&missed);
     assert_eq!(word, "Available");

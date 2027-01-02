@@ -35,6 +35,7 @@ The other top-level fields come from format 1, the SDK's `isonomic-reports`, des
 | `system` | `{ macos, profile, memory_gb, capsule_format }` |
 | `when` | `{ unix_secs, uptime_secs }` |
 | `message`, `backtrace`, `log_tail`, `tab` | Scrubbed text |
+| `description` | The person's own words, one scrubbed line each: only in a report they started from About |
 | `service`, `model` | The engine's two failure kinds only |
 
 ## The id, and repeats

@@ -68,7 +68,9 @@ impl World {
 
     pub fn about(&self) -> AboutInputs {
         let has = &self.fixture["updates"];
-        let (pressed, relaunched) = (Arc::clone(&self.pressed), Arc::clone(&self.relaunched));
+        let relaunched = Arc::clone(&self.relaunched);
+        let (opened, pressed) = (Arc::clone(&self.pressed), Arc::clone(&self.pressed));
+        let reported = Arc::clone(&self.reported);
         AboutInputs {
             updates_on: has.is_object(),
             status: status(has).expect("a stage an update can be at"),
@@ -76,8 +78,16 @@ impl World {
                 relaunched.fetch_add(1, Ordering::Relaxed);
             })),
             acknowledgements: Some(Rc::new(move |_, _| {
-                pressed.fetch_add(1, Ordering::Relaxed);
+                opened.fetch_add(1, Ordering::Relaxed);
             })),
+            report: if self.fixture["reports"].is_null() {
+                None
+            } else {
+                Some(Rc::new(move |_, _| {
+                    pressed.fetch_add(1, Ordering::Relaxed);
+                    reported.fetch_add(1, Ordering::Relaxed);
+                }))
+            },
         }
     }
 }
