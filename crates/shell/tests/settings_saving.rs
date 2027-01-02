@@ -175,3 +175,76 @@ fn a_failure_shows_unless_a_newer_change_overtook_it(cx: &mut TestAppContext) {
     assert!(!model.read_with(cx, |m, _| m.flag(general::CONFIRM_QUIT, true)));
     assert!(shows(cx, &h, ids::SAVE_FAILED));
 }
+
+#[ui::test]
+fn only_a_failed_folder_choice_can_be_retried(cx: &mut TestAppContext) {
+    let store = Arc::new(MemorySettings::default());
+    let old = tempfile::tempdir().unwrap();
+    let next = tempfile::tempdir().unwrap();
+    let saved = json!({ general::FILES_FOLDER: old.path(), general::CONFIRM_QUIT: false });
+    store.set(APP, KEY, saved.clone());
+    let h = open(cx, store.clone());
+    assert!(h.view.update(cx, |view, cx| view.open(general::PAGE, cx)));
+    let model = h.view.read_with(cx, |view, _| view.model().clone());
+    let (tell, failures) = futures::channel::mpsc::unbounded();
+    cx.update(|cx| model::follow_failures(model.clone(), failures, cx));
+    let button = |name: &str| ids::part(&ids::control(general::PAGE, "files-folder"), name);
+    let retry = button("retry");
+    let change = button("change");
+    let choose = |cx: &mut TestAppContext| {
+        h.view.update(cx, |view, cx| view.choose_files_folder(cx));
+        cx.simulate_path_prompt_response(|asked| {
+            assert!(asked.directories && !asked.files && !asked.multiple);
+            Some(vec![next.path().to_path_buf()])
+        });
+        cx.run_until_parked();
+    };
+    let restore = |cx: &mut TestAppContext| {
+        store.set(APP, KEY, saved.clone());
+        tell.unbounded_send(failure(saved.clone(), true)).unwrap();
+        cx.run_until_parked();
+    };
+    // A failure on a switch must never arm a folder retry.
+    model.update(cx, |m, cx| m.set(general::CONFIRM_QUIT, json!(true), cx));
+    cx.run_until_parked();
+    restore(cx);
+    assert!(shows(cx, &h, &change));
+    assert!(!shows(cx, &h, &retry));
+
+    // Only the folder should be retried, not another lost preference.
+    model.update(cx, |m, cx| m.set(general::CONFIRM_QUIT, json!(true), cx));
+    choose(cx);
+    restore(cx);
+    assert!(shows(cx, &h, &retry));
+    assert!(!shows(cx, &h, &change));
+    assert!(model.read_with(cx, |m, _| m.value(general::FILES_FOLDER)
+        == Some(&json!(old.path()))));
+    assert_eq!(store.get(APP, KEY), Some(saved.clone()));
+    cx.update_window(h.window, |_, window, cx| window.click(retry.clone(), cx))
+        .unwrap();
+    cx.run_until_parked();
+    assert!(shows(cx, &h, &change));
+    assert!(!shows(cx, &h, &retry));
+    assert!(model.read_with(cx, |m, _| m.save_failed().is_none()));
+    assert_eq!(
+        store.get(APP, KEY),
+        Some(json!({
+            general::FILES_FOLDER: next.path(),
+            general::CONFIRM_QUIT: false,
+        }))
+    );
+
+    // Another failure makes Retry available again. A later reset removes it.
+    restore(cx);
+    assert!(shows(cx, &h, &retry));
+    model.update(cx, |m, cx| m.reset_all(cx));
+    cx.run_until_parked();
+    assert!(shows(cx, &h, &change));
+    assert!(!shows(cx, &h, &retry));
+    choose(cx);
+    tell.unbounded_send(failure(saved, false)).unwrap();
+    cx.run_until_parked();
+    assert!(!shows(cx, &h, &retry));
+    assert!(model.read_with(cx, |m, _| m.value(general::FILES_FOLDER)
+        == Some(&json!(next.path()))));
+}

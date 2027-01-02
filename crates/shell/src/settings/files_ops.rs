@@ -21,6 +21,8 @@ pub struct FilesOps {
     pub folder: Option<String>,
     /// The system's picker is open.
     pub picking: bool,
+    /// The last folder choice did not reach disk and can be retried.
+    pub retry: bool,
     /// Why the last choice could not be made or kept.
     pub failed: Option<String>,
 }
@@ -47,8 +49,22 @@ impl Settings {
         let kept = self.model.read(cx).text(FILES_FOLDER, "");
         FilesOps {
             folder: (!kept.is_empty()).then(|| kept.to_owned()),
+            retry: self.model.read(cx).failed_folder().is_some(),
             ..self.files.clone()
         }
+    }
+
+    /// Use the last choice again only while the same failure is current.
+    /// The restored folder stays in use until the person clicks Retry.
+    pub(super) fn retry_files_folder(&mut self, cx: &mut Context<Self>) {
+        if self.files.picking {
+            return;
+        }
+        self.model.update(cx, |model, cx| {
+            if let Some(folder) = model.failed_folder().map(str::to_owned) {
+                model.set(FILES_FOLDER, Value::String(folder), cx);
+            }
+        });
     }
 
     /// Ask for the folder in the system's picker and keep it.
