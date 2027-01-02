@@ -8,6 +8,8 @@
 //!
 //! [`WindowRequest::SaveFile`]: isonomic_app::WindowRequest::SaveFile
 
+mod write;
+
 use std::path::Path;
 
 use isonomic_app::SaveFile;
@@ -54,7 +56,7 @@ impl Shell {
                     let data = file.data;
                     let at = path.clone();
                     let written = cx
-                        .background_spawn(async move { std::fs::write(&at, data) })
+                        .background_spawn(async move { write::export(&at, &data) })
                         .await;
                     Some(saved_words(&path, written))
                 }

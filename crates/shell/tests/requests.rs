@@ -427,3 +427,30 @@ fn files(folder: &std::path::Path) -> Vec<PathBuf> {
     file.set_len(MAX_OPENED_FILE as u64 + 1).unwrap();
     vec![png, txt, big]
 }
+
+probe!(Denied, "com.isonomic.test-denied", DENIED);
+
+/// A chosen folder is not a file. Refusing it must leave its contents
+/// alone and make the failure visible in the window.
+#[ui::test]
+fn a_refused_destination_leaves_nothing_behind(cx: &mut TestAppContext) {
+    let h = open::<Denied>(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let chosen = dir.path().join("Poster.png");
+    std::fs::create_dir(&chosen).unwrap();
+    let kept = chosen.join("original");
+    std::fs::write(&kept, b"original").unwrap();
+    assert!(h
+        .requests
+        .request("com.isonomic.test-denied", save("Poster.png", b"new")));
+    h.settle(cx);
+    assert!(cx.did_prompt_for_new_path());
+    cx.simulate_new_path_selection(move |_| Some(chosen));
+    h.settle(cx);
+    assert_eq!(std::fs::read(kept).unwrap(), b"original");
+    assert_eq!(dir.path().read_dir().unwrap().count(), 1);
+    let notes = h.notices(cx);
+    assert_eq!(notes.len(), 1);
+    assert_eq!(notes[0].0, "Denied");
+    assert!(notes[0].1.starts_with("Could not save the file"));
+}
