@@ -310,6 +310,12 @@ fn kept_where(inputs: &PageInputs) -> Vec<SettingItem> {
     // scripted account port signs in until then.
     let said: Vec<(&str, &str)> = match inputs.account.signed_in() {
         Some(_) => KEPT_WHERE.to_vec(),
+        None if inputs.account.sign_out_pending => {
+            vec![(
+                "Sign-out pending",
+                super::super::account_port::SIGN_OUT_PENDING,
+            )]
+        }
         None => vec![("Not signed in", NO_ACCOUNT)],
     };
     let view = inputs.view.clone();

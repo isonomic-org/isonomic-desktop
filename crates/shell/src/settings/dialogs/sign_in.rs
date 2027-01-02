@@ -24,7 +24,7 @@ use ui::{
     ParentElement as _, SharedString, Styled as _, TestSupportExt as _, WeakEntity, Window,
 };
 
-use super::super::account_port::{leaving, no_mail, NO_SIGN_IN};
+use super::super::account_port::{leaving, no_mail, NO_SIGN_IN, SIGN_OUT_PENDING};
 use super::super::data_account::{well_formed, AccountData, EmailFlow, EmailFor, ONE_AT_A_TIME};
 use super::super::{ids, only_here, Settings};
 use crate::dialog_keys::pressable;
@@ -362,6 +362,7 @@ fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts) -> S
         let said = match (&data.busy, data.why_failed("sign-out")) {
             (Some(_), _) => "Signing out\u{2026}".to_string(),
             (None, Some(why)) => why.to_string(),
+            (None, None) if data.sign_out_pending => SIGN_OUT_PENDING.to_string(),
             (None, None) => "This computer is signed out.".to_string(),
         };
         return (
@@ -370,13 +371,13 @@ fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts) -> S
             closing(view, &id),
         );
     };
-    let delete = flow.delete_data;
+    let delete = !data.sign_out_pending && flow.delete_data;
     let choice = |name: &str, label: &'static str, on_delete: bool| {
         let view = view.clone();
         Checkbox::new(ids::part(&id, name))
             .label(label)
             .checked(delete == on_delete)
-            .disabled(on_delete && !data.serves.delete_data)
+            .disabled(on_delete && (data.sign_out_pending || !data.serves.delete_data))
             .on_click(move |_, _, cx| {
                 let _ = view.update(cx, |v, cx| v.sign_out_deletes(on_delete, cx));
             })
@@ -384,7 +385,11 @@ fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts) -> S
     let mut body = v_flex()
         .gap_3()
         .w_full()
-        .child(leaving(data.signed_in()))
+        .child(if data.sign_out_pending {
+            SIGN_OUT_PENDING
+        } else {
+            leaving(data.signed_in())
+        })
         .child(choice("keep-data", "Keep my data on this computer", false))
         .child(choice(
             "delete-data",

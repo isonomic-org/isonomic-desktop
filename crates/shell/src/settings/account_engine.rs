@@ -18,19 +18,21 @@ use futures::stream::BoxStream;
 use futures::StreamExt as _;
 use isonomic_client::{AccountCalls, Client, ClientError};
 use isonomic_proto::account::{
-    self as wire, Anchor, EmailChangeFinish, EmailOutcome, OneTimeCode, PairingPurpose,
-    PairingState, WalletCreate,
+    EmailChangeFinish, EmailOutcome, OneTimeCode, PairingPurpose, PairingState, WalletCreate,
 };
 use isonomic_proto::{ErrorCode, WireError};
 
 use super::account_port::{
-    AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn, Serves,
-    WalletStatus, NOT_YET,
+    AccountComputer, AccountInfo, AccountPort, EmailSignedIn, Serves, WalletStatus, NOT_YET,
+    SIGN_OUT_PENDING,
 };
 use super::engine::Answer;
 use super::wallet_pairing::{PairFor, Pairing, PairingStep, NO_PHONE_WALLET};
 use crate::lifecycle::SIGN_IN_STEP;
 use crate::workspace::engine::{connected, said};
+
+mod current;
+use current::{computer, read};
 
 /// What is said when a code is checked with none sent, or for another
 /// address than it was sent to.
@@ -58,11 +60,17 @@ struct Sent {
 struct Offers {
     /// Whether the engine answered at all, so the three below are known.
     known: AtomicBool,
+    pending: AtomicBool,
     accounts: AtomicBool,
     /// It pairs phone wallets.
     pairing: AtomicBool,
     /// It makes built-in wallets.
     wallets: AtomicBool,
+}
+
+fn pending(error: &ClientError) -> bool {
+    matches!(error, ClientError::Engine(e)
+        if e.code == ErrorCode::IdentityUnavailable && e.message == SIGN_OUT_PENDING)
 }
 
 /// Whether an answer shows that the engine knows the call; `None` when it
@@ -159,7 +167,12 @@ impl EngineAccounts {
         Box::pin(async move {
             connected(&this.client).await;
             let calls = this.client.account();
+            let offers = Arc::clone(&this.offers);
             call(this, calls).await.map_err(|error| match error {
+                e if pending(&e) => {
+                    offers.pending.store(true, Ordering::Relaxed);
+                    SIGN_OUT_PENDING.to_owned()
+                }
                 // It keeps accounts, and does not do this with them yet.
                 ClientError::Engine(wire) if wire.code == ErrorCode::UnknownMethod => {
                     NOT_YET.to_owned()
@@ -168,32 +181,6 @@ impl EngineAccounts {
             })
         })
     }
-}
-
-/// The account as the pages show it; `None` for this computer's own
-/// identity, which is no account.
-async fn read(calls: &AccountCalls) -> Result<Option<AccountInfo>, ClientError> {
-    let account = calls.get().await?;
-    if !account.signed_in() {
-        return Ok(None);
-    }
-    let methods = calls.methods().await?;
-    // Not listed yet, or not this time: the person is signed in either way,
-    // and the list itself says why.
-    let computers = calls.devices().await.ok().map(|devices| devices.len());
-    Ok(Some(AccountInfo {
-        address: account.address,
-        kind: match account.kind {
-            wire::AccountKind::Wallet => AccountKind::Wallet,
-            wire::AccountKind::IsonomicWallet => AccountKind::BuiltIn,
-            _ => AccountKind::Device,
-        },
-        created_at: account.created,
-        chain: chain(account.anchor),
-        email: methods.email,
-        wallet: methods.wallet,
-        computers,
-    }))
 }
 
 /// No relay to carry the phone's answers, at the start or mid-pairing:
@@ -207,37 +194,13 @@ fn no_relay(error: ClientError) -> ClientError {
     }
 }
 
-fn chain(anchor: Anchor) -> ChainStatus {
-    match anchor {
-        Anchor::NotAnchored => ChainStatus::NotOnChainYet,
-        Anchor::Anchored => ChainStatus::OnChain,
-        Anchor::Fork => ChainStatus::ForkFound,
-        Anchor::Paused => ChainStatus::Paused,
-        // Behind, checking, and what a newer engine says.
-        _ => ChainStatus::Checking,
-    }
-}
-
-fn computer(device: wire::Device) -> AccountComputer {
-    AccountComputer {
-        kind: match device.kind {
-            wire::DeviceKind::Laptop => "Laptop",
-            wire::DeviceKind::Desktop => "Desktop",
-            _ => "Computer",
-        }
-        .into(),
-        id: device.id,
-        name: device.name,
-        added_at: Some(device.added),
-        fingerprint: Some(device.fingerprint),
-        this: device.this,
-        waiting: device.pending,
-    }
-}
-
 impl AccountPort for EngineAccounts {
+    fn sign_out_pending(&self) -> bool {
+        self.offers.pending.load(Ordering::Relaxed)
+    }
+
     fn available(&self) -> bool {
-        self.offers.accounts.load(Ordering::Relaxed)
+        !self.sign_out_pending() && self.offers.accounts.load(Ordering::Relaxed)
     }
 
     fn known(&self) -> bool {
@@ -291,7 +254,19 @@ impl AccountPort for EngineAccounts {
         Box::pin(async move {
             connected(&this.client).await;
             let calls = this.client.account();
+            let retrying = this.sign_out_pending();
             let read = read(&calls).await;
+            if read.as_ref().is_err_and(pending) {
+                this.offers.pending.store(true, Ordering::Relaxed);
+                this.offers.known.store(true, Ordering::Relaxed);
+                return Err(SIGN_OUT_PENDING.to_owned());
+            }
+            // A disconnect cannot settle an earlier pending departure.
+            if retrying && read.is_ok() {
+                this.offers.pending.store(false, Ordering::Relaxed);
+            } else if this.sign_out_pending() {
+                return read.map_err(said).and(Err(SIGN_OUT_PENDING.to_owned()));
+            }
             match knows(&read) {
                 Some(true) => this.learn(&calls).await,
                 Some(false) => {
