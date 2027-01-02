@@ -182,11 +182,9 @@ impl Settings {
         cx: &mut Context<Self>,
     ) -> Self {
         cx.observe(&model, |_, _, cx| cx.notify()).detach();
-        // Compute's kept view, once the kept settings are read.
+        // Apply the saved Compute tab on load and on rollback.
         cx.subscribe(&model, |view, _, event, cx| {
-            if *event == ModelEvent::Loaded {
-                view.compute_loaded(cx);
-            }
+            view.compute_read(event, cx);
         })
         .detach();
         let selection = cx.new(|_| SettingsSelection::new());
