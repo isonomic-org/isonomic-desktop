@@ -163,6 +163,8 @@ struct Database {
 enum Fault {
     Missing,
     Empty,
+    // Only Unix marks a file as runnable.
+    #[cfg_attr(not(unix), allow(dead_code))]
     NotExecutable,
 }
 
@@ -376,7 +378,10 @@ mod tests {
         );
         let message = database().not_ready(&bundle, TRIPLE, &unusable);
         assert!(message.contains("database for aarch64-unknown-linux-gnu"));
-        assert!(message.contains("db-aarch64-unknown-linux-gnu/bin/setup (missing)"));
+        // Named as the system writes the path it found missing.
+        let setup = &unusable[1].0;
+        assert!(setup.ends_with("db-aarch64-unknown-linux-gnu/bin/setup"));
+        assert!(message.contains(&format!("{} (missing)", setup.display())));
         assert!(message.contains("no db for aarch64-unknown-linux-gnu"));
         assert!(message.contains(BUNDLE_VAR));
         std::fs::remove_dir_all(&bundle).unwrap();

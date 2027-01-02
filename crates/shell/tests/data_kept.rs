@@ -10,7 +10,6 @@ extern crate ui as gpui;
 
 use std::sync::Arc;
 
-use futures::future::BoxFuture;
 use isonomic_app::testing::wait_until;
 use isonomic_client::Live;
 use isonomic_proto::sql::normalize;
@@ -21,7 +20,6 @@ use shell::data_store::{
     EngineTables, ADD_ROWS, ADD_TABLE, DATA_APP, DATA_SCHEMA, PLACE_ROW, REMOVE_ROW, SETUP,
     SET_CELL,
 };
-use shell::logs::LogSource;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::data_table::{read_delimited_editable, DataTable};
@@ -32,18 +30,6 @@ use ui::{
     px, size, AnyWindowHandle, AppContext as _, Bounds, Entity, Point, TestAppContext,
     WindowBounds, WindowOptions,
 };
-
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 
 /// An in-memory engine with a shell client on its own runtime.
 struct Engine {
@@ -80,7 +66,7 @@ fn open(cx: &mut TestAppContext, store: Option<EngineTables>) -> (AnyWindowHandl
         };
         ui::open_window(options, cx, |_, cx| {
             cx.new(|cx| {
-                let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                let mut shell = Shell::new(live, cx);
                 if let Some(store) = store {
                     shell.keep_data_in(Arc::new(store));
                 }

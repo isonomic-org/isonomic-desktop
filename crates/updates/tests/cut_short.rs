@@ -292,6 +292,8 @@ fn a_download_that_ends_early_is_tried_again_and_not_refused() {
     block_on(updater.round());
     let first = state(&updater);
     assert_eq!((first.stage, first.problem), (Stage::UpToDate, None));
+    // Not a problem, but not up to date either: the release is known.
+    assert_eq!(first.missed, "0.9.1 (231)");
     assert_eq!(site.asked(&archive), 1);
     let note = dir.path().join("updates").join(updates::refused::NOTE);
     assert!(!note.exists());
@@ -301,6 +303,7 @@ fn a_download_that_ends_early_is_tried_again_and_not_refused() {
     block_on(updater.round());
     let ready = state(&updater);
     assert_eq!((ready.stage, ready.problem), (Stage::Ready, None));
+    assert!(ready.missed.is_empty());
     assert_eq!(site.asked(&archive), 2);
 }
 

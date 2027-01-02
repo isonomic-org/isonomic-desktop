@@ -43,9 +43,25 @@ pub struct State {
     /// said over the window when `failed_clicks` moves, whatever a check
     /// has made of `problem` since.
     pub click_answer: Option<String>,
+    /// The last check could not read the feed (no network, no feed, a
+    /// signature that does not verify): "up to date" is not known. Not a
+    /// problem: the next check retries.
+    pub unchecked: bool,
+    /// A later release the feed lists whose download broke off, for the
+    /// network or the server, written as `version` is; empty otherwise.
+    /// Not a problem: the next check tries again. But not up to date.
+    pub missed: String,
 }
 
 impl State {
+    /// A check read the feed, or `read` is false when it couldn't.
+    /// `false` when that is what was already known.
+    pub(crate) fn checked(&mut self, read: bool) -> bool {
+        let changed = self.unchecked == read;
+        self.unchecked = !read;
+        changed
+    }
+
     /// A relaunch into `about` failed: back to `resting`, with `text` as
     /// the click's answer. One change, so nobody who follows the state
     /// sees the button come back before the reason does.
@@ -94,6 +110,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_feed_that_was_not_read_leaves_up_to_date_unknown() {
+        let mut state = State::default();
+        assert!(state.checked(false));
+        assert!(state.unchecked);
+        assert!(!state.checked(false));
+        assert!(state.checked(true));
+        assert!(!state.unchecked);
+        assert!(!state.checked(true));
+    }
+
+    #[test]
     fn a_failed_click_is_one_change_of_state() {
         let mut state = State {
             stage: Stage::Relaunching,
@@ -114,6 +141,8 @@ mod tests {
                 problems: 5,
                 failed_clicks: 2,
                 click_answer: Some("it broke".into()),
+                unchecked: false,
+                missed: String::new(),
             }
         );
     }

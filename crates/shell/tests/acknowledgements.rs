@@ -6,35 +6,19 @@
 
 extern crate ui as gpui;
 
-use std::sync::Arc;
-
-use futures::future::BoxFuture;
 use isonomic_client::Live;
-use shell::logs::LogSource;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::component::WindowExt as _;
 use ui::test::TestWindowExt as _;
 use ui::{AnyWindowHandle, AppContext as _, TestAppContext, WindowOptions};
 
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
-
 fn window(cx: &mut TestAppContext) -> AnyWindowHandle {
     let (_, live) = watch::channel(Live::default());
     cx.update(|cx| {
         ui::init(cx);
         ui::open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|cx| Shell::new(live, Arc::new(NoLogs), cx))
+            cx.new(|cx| Shell::new(live, cx))
         })
         .expect("open test window")
         .0

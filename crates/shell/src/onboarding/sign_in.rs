@@ -6,9 +6,8 @@
 //! turns over as it comes out from under it into the sidebar.
 //!
 //! The ways on: continue with an email, in this window (`email`); connect a
-//! wallet, where that is offered; or stay local. A wallet is connected on
-//! our web page, in the browser, and the window comes forward by itself once
-//! the engine says that the person is done there. Staying local makes no account: this Mac's own
+//! phone wallet by its QR code, where that is offered (`wallet_pairing`);
+//! or stay local. Staying local makes no account: this Mac's own
 //! Isonomic ID is all there is, and signing in is offered again in
 //! Settings.
 //!
@@ -20,16 +19,18 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use device3d::{Camera, Framing, Model, ModelError, Transform};
-use futures::future::{select, Either};
 use ui::onboarding::sign_in::{self as design, at};
 use ui::onboarding::terms;
-use ui::{motion, AppContext as _, Context, RenderImage};
+use ui::{motion, AppContext as _, ClipboardItem, Context, RenderImage};
 
-use super::calls::{NO_ANSWER, WAIT};
 use super::rewind::Land;
 use super::stage::{self, Display, Drawn};
+use super::steps::sign_in as words;
 use super::{Onboarding, FRAME};
-use crate::settings::account_port::{AccountInfo, SignInWith, WebPage, BAD_PAGE};
+use crate::settings::account_port::{AccountInfo, WalletStatus};
+use crate::settings::data::Loaded;
+use crate::settings::dialogs::wallet;
+use crate::settings::wallet_pairing::{follow, PairFor, WalletFlow};
 
 static CARD: &[u8] = include_bytes!("../../../../assets/onboarding/id-card-black.glb");
 
@@ -88,14 +89,6 @@ pub fn flight(p: f32) -> (f32, f32) {
     (arrived, (1. - arrived) * 360. * design::TURNS)
 }
 
-/// A sign-in under way on the web page: how the person chose to sign in,
-/// and the page, once the engine gave it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Waiting {
-    pub with: SignInWith,
-    pub page: Option<WebPage>,
-}
-
 impl Onboarding {
     /// Seconds since the fourth screen started, at `t` on the third
     /// screen's clock.
@@ -103,9 +96,9 @@ impl Onboarding {
         self.sign_in_on.map(|started| t - started)
     }
 
-    /// The sign-in under way in the browser, if one is.
-    pub fn waiting(&self) -> Option<&Waiting> {
-        self.waiting.as_ref()
+    /// The phone wallet being connected, if one is.
+    pub fn wallet(&self) -> Option<&WalletFlow> {
+        self.wallet.as_ref()
     }
 
     /// The account signed in to, once there is one.
@@ -120,89 +113,99 @@ impl Onboarding {
 
     /// Can a way to sign in be started now?
     pub(super) fn may_sign_in(&self) -> bool {
-        let busy = self.waiting.is_some()
+        let busy = self.wallet.is_some()
             || self.only_here.is_some()
             || self.staying
             || self.signed_in.is_some();
         self.choosing() && !busy && !self.reading && self.accounts.available()
     }
 
-    /// Sign in on our web page ("Connect wallet"): open it in the browser,
-    /// and go on once the engine says the person is done there.
-    pub fn sign_in(&mut self, with: SignInWith, cx: &mut Context<Self>) {
-        let offered = with != SignInWith::Wallet || self.accounts.offers_wallet();
-        if !self.may_sign_in() || !offered || self.email.is_some() {
+    /// "Connect wallet", once "Only this device" is off: first, whether the
+    /// wallet already has an account.
+    pub fn start_wallet(&mut self, cx: &mut Context<Self>) {
+        if !self.may_sign_in() || !self.accounts.offers_wallet() || self.emailing() {
             return;
         }
-        self.waiting = Some(Waiting { with, page: None });
+        self.wallet = Some(WalletFlow::default());
         self.sign_in_ask += 1;
         self.trouble = None;
         cx.notify();
+    }
+
+    /// Pair a phone wallet for `purpose`, and go on once this Mac is in.
+    pub fn pair_wallet(&mut self, purpose: PairFor, cx: &mut Context<Self>) {
+        if self
+            .wallet
+            .as_ref()
+            .is_none_or(|flow| flow.purpose.is_some())
+        {
+            return;
+        }
+        self.wallet = Some(WalletFlow::for_purpose(purpose));
+        self.sign_in_ask += 1;
+        cx.notify();
         let ask = self.sign_in_ask;
         let accounts = Arc::clone(&self.accounts);
-        let begun = accounts.web_sign_in_begin(with);
-        let wait = Box::pin(cx.background_executor().timer(WAIT));
-        cx.spawn(async move |view, cx| {
-            let page = match select(begun, wait).await {
-                Either::Left((Ok(page), _)) if page.is_secure() => Ok(page),
-                Either::Left((Ok(page), _)) => {
-                    // Said at once, however long the engine takes to forget.
-                    cx.background_spawn(accounts.web_cancel(page.id)).detach();
-                    Err(BAD_PAGE.to_owned())
+        let wanted = move |view: &Self| view.sign_in_ask == ask && view.wallet.is_some();
+        follow(
+            accounts,
+            purpose,
+            cx,
+            wanted,
+            move |view: &mut Self, seen, cx| {
+                let going = view.wallet.as_mut().is_some_and(|flow| flow.seen(seen));
+                cx.notify();
+                if !going {
+                    view.wallet_ended(ask, cx);
                 }
-                Either::Left((Err(said), _)) => Err(said),
-                Either::Right((_, begun)) => {
-                    // Should it still begin, nobody is waiting for it.
-                    cx.spawn(async move |_| {
-                        if let Ok(page) = begun.await {
-                            let _ = accounts.web_cancel(page.id).await;
+            },
+        );
+    }
+
+    /// The pairing ended: signed in, or why not.
+    fn wallet_ended(&mut self, ask: u64, cx: &mut Context<Self>) {
+        let Some(flow) = &self.wallet else {
+            return;
+        };
+        let why = match (&flow.pairing, &flow.status) {
+            (Loaded::Failed(why), _) => why.clone(),
+            (_, WalletStatus::Done(_)) => {
+                let got = self.accounts.get();
+                cx.spawn(async move |view, cx| {
+                    let got = got.await;
+                    let _ = view.update(cx, |view, cx| match got {
+                        Ok(Some(account)) => view.sign_in_done(ask, account, cx),
+                        Ok(None) => view.sign_in_failed(ask, words::NOT_FINISHED.into(), cx),
+                        // Signed in all the same: look again once the ways are back.
+                        Err(why) => {
+                            view.sign_in_failed(ask, why, cx);
+                            view.find_account(cx);
                         }
-                    })
-                    .detach();
-                    let _ = view.update(cx, |view, cx| {
-                        view.sign_in_failed(ask, NO_ANSWER.to_owned(), cx)
                     });
-                    return;
-                }
-            };
-            let page = match page {
-                Ok(page) => page,
-                Err(said) => {
-                    let _ = view.update(cx, |view, cx| view.sign_in_failed(ask, said, cx));
-                    return;
-                }
-            };
-            let wanted = view.update(cx, |view, cx| {
-                let wanted = view.sign_in_ask == ask;
-                if let (true, Some(waiting)) = (wanted, &mut view.waiting) {
-                    cx.open_url(&page.url);
-                    waiting.page = Some(page.clone());
-                    cx.notify();
-                }
-                wanted
-            });
-            if !matches!(wanted, Ok(true)) {
-                // Cancelled before the page was here.
-                let _ = accounts.web_cancel(page.id).await;
+                })
+                .detach();
                 return;
             }
-            let done = accounts.web_sign_in_finish(page.id.clone()).await;
-            if done.is_err() {
-                // The page may still be open: finishing it there after all
-                // must not sign this Mac in behind the person's back.
-                cx.background_spawn(accounts.web_cancel(page.id)).detach();
-            }
-            let _ = view.update(cx, |view, cx| match done {
-                Ok(account) => view.sign_in_done(ask, account, cx),
-                Err(said) => view.sign_in_failed(ask, said, cx),
-            });
-        })
-        .detach();
+            (_, WalletStatus::Declined) => wallet::DECLINED.into(),
+            (_, WalletStatus::NoAnswer) => wallet::NO_ANSWER.into(),
+            (_, WalletStatus::Refused(why)) => why.clone(),
+            _ => return,
+        };
+        self.sign_in_failed(ask, why, cx);
+    }
+
+    /// "Copy link", for a wallet on this Mac.
+    pub fn copy_wallet_link(&mut self, cx: &mut Context<Self>) {
+        if let Some(pairing) = self.wallet.as_ref().and_then(WalletFlow::open) {
+            cx.write_to_clipboard(ClipboardItem::new_string(pairing.uri.clone()));
+        }
     }
 
     /// The engine says this Mac is signed in. That stands even when the
     /// person pressed Cancel a moment too late: the screen then says so.
     fn sign_in_done(&mut self, ask: u64, account: AccountInfo, cx: &mut Context<Self>) {
+        // Not by an email code: nothing says a new account was made.
+        self.made = None;
         self.signed_in_as(account, self.sign_in_ask == ask, cx);
     }
 
@@ -218,7 +221,7 @@ impl Onboarding {
         self.copied = false;
         self.close_email(cx);
         if wanted {
-            self.waiting = None;
+            self.wallet = None;
             self.trouble = None;
             cx.activate(true);
             self.begin_steps(cx);
@@ -230,33 +233,29 @@ impl Onboarding {
     }
 
     fn sign_in_failed(&mut self, ask: u64, said: String, cx: &mut Context<Self>) {
-        if self.sign_in_ask == ask && self.waiting.take().is_some() {
+        if self.sign_in_ask == ask && self.wallet.take().is_some() {
             self.troubled(said);
             cx.activate(true);
             cx.notify();
         }
     }
 
-    /// "Open the page again": the browser's tab was closed, say.
-    pub fn open_page_again(&mut self, cx: &mut Context<Self>) {
-        if let Some(page) = self.waiting.as_ref().and_then(|w| w.page.as_ref()) {
-            cx.open_url(&page.url);
-        }
-    }
-
-    /// "Cancel" while the page is open: the engine forgets the attempt, so
-    /// that finishing it later in the browser signs nothing in.
+    /// "Cancel" while a wallet is being connected: a pairing still open is
+    /// cancelled, so a phone that signs later signs nothing in; then the
+    /// account is read again, in case the phone signed just before.
     pub fn cancel_sign_in(&mut self, cx: &mut Context<Self>) {
-        let Some(waiting) = self.waiting.take() else {
+        let Some(flow) = self.wallet.take() else {
             return;
         };
         self.sign_in_ask += 1;
-        if let Some(page) = waiting.page {
-            let cancelled = self.accounts.web_cancel(page.id);
-            cx.spawn(async move |_, _| {
+        if let Some(pairing) = flow.open() {
+            let cancelled = self.accounts.wallet_cancel(pairing.id.clone());
+            cx.spawn(async move |view, cx| {
                 if let Err(said) = cancelled.await {
-                    reports::log::line(&format!("onboarding: sign-in not cancelled: {said}"));
+                    reports::log::line(&format!("onboarding: wallet not cancelled: {said}"));
                 }
+                // The phone may have signed a moment before Cancel.
+                let _ = view.update(cx, |view, cx| view.find_account(cx));
             })
             .detach();
         }
@@ -265,14 +264,16 @@ impl Onboarding {
 
     /// "Stay local": this Mac's own Isonomic ID, and no account.
     pub fn stay_local(&mut self, cx: &mut Context<Self>) {
-        let busy = self.waiting.is_some() || self.email.is_some() || self.signed_in.is_some();
+        // A code being sent, or one sent, is left behind; one being
+        // checked may sign this computer in, so it is waited for.
+        let busy = self.wallet.is_some() || self.checking_code() || self.signed_in.is_some();
         if !self.choosing() || busy || self.unread {
             return;
         }
         if std::mem::replace(&mut self.staying, true) {
             return;
         }
-        self.forget_only_here(cx);
+        self.close_email(cx);
         self.trouble = None;
         cx.notify();
         self.ask(self.backend.create_account(), cx, |view, made, cx| {
@@ -307,9 +308,10 @@ impl Onboarding {
             let _ = view.update(cx, |_, cx| cx.notify());
             if let Ok(Some(account)) = got {
                 let _ = view.update(cx, |view, cx| {
-                    let busy = view.waiting.is_some() || view.staying;
+                    let busy = view.wallet.is_some() || view.staying;
                     if view.choosing() && !busy && view.signed_in.is_none() {
                         view.signed_in = Some(account);
+                        view.made = None;
                         view.close_email(cx);
                         view.trouble = None;
                         cx.notify();
@@ -395,14 +397,23 @@ impl Onboarding {
         cx.notify();
     }
 
-    /// "Previous step": the screen's coming on plays backward, the
+    /// "Previous step": from "Enter the code", back to the address.
+    /// Otherwise the screen's coming on plays backward, the
     /// clipboard and the pen come back, the signing is undone, and the
-    /// terms are as they were before they were accepted. A sign-in still
-    /// open in the browser is cancelled.
+    /// terms are as they were before they were accepted. A wallet still
+    /// pairing is let go.
     pub fn previous_step(&mut self, cx: &mut Context<Self>) {
         let held = self.staying || self.checking_code() || self.turning_off();
         if held || self.flow.is_some() || self.rewinding().is_some() {
             return;
+        }
+        // From "Enter the code", back to the address.
+        if self
+            .email
+            .as_ref()
+            .is_some_and(|entry| entry.flow.sent.is_some())
+        {
+            return self.close_email(cx);
         }
         let (Some(started), Some(signed), Some(t)) =
             (self.sign_in_on, self.signed, self.terms_now())

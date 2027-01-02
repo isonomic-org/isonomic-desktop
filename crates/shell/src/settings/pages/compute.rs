@@ -6,12 +6,13 @@
 //! picked. Version 1 is this device only, on the calls the engine has:
 //! memory from its hardware profile (`system.profile`), the installed
 //! models from the catalogue (`models.catalogue`), and the disk from the
-//! system. Live figures, the chip and GPU, other devices, links, moving a
-//! model and the sharing settings wait on the engine's `compute` interface
-//! (G10): those rows say "Not available yet" or "Later", and no figure on
-//! the page is made up. Flow is empty until there is something to show.
+//! system. Live figures, the chip and GPU, other devices, links and moving
+//! a model wait on the engine's `compute` interface (G10): those rows say
+//! "Not available yet", and no figure on the page is made up. The sharing
+//! settings are for a later version and are left out of the window. Flow is empty until there is something to show.
 
 use isonomic_proto::models::CatalogueEntry;
+use ui::assets::IconName;
 use ui::component::button::Button;
 use ui::component::setting::{SettingField, SettingItem};
 use ui::component::Sizable as _;
@@ -20,7 +21,7 @@ use ui::{ParentElement as _, SharedString, Styled as _};
 
 use super::super::data::Loaded;
 use super::super::{engine::NEEDS_UPDATE, ids, states};
-use super::models::{size_words, state_word, LOAD};
+use super::models::{memory_size, size_words, state_word, LOAD};
 use super::{devices, slug, storage, PageInputs};
 
 pub const PAGE: &str = "compute";
@@ -115,7 +116,6 @@ fn add_device(inputs: &PageInputs) -> SettingItem {
         Button::new(id.clone())
             .label("Add a device")
             .small()
-            .outline()
             .on_click(move |_, _, cx| {
                 // Pairing is later: Devices & sync is where it will be.
                 let _ = view.update(cx, |view, cx| view.open("devices", cx));
@@ -133,8 +133,8 @@ pub fn memory_words(inputs: &PageInputs) -> String {
         (None, _) => "Unknown: this needs the engine".into(),
         (_, Loaded::Ready(profile)) => format!(
             "{} \u{b7} {} free",
-            size_words(profile.total_memory_bytes),
-            size_words(profile.available_memory_bytes)
+            memory_size(profile.total_memory_bytes),
+            memory_size(profile.available_memory_bytes)
         ),
         (_, Loaded::Failed(why)) => why.clone(),
         (_, Loaded::Waiting) if inputs.offline => {
@@ -188,7 +188,6 @@ fn device_row(inputs: &PageInputs) -> SettingItem {
                 Button::new(id.clone())
                     .label(if picked { "Selected" } else { "Select" })
                     .small()
-                    .outline()
                     .toggled(picked)
                     .on_click(move |_, _, cx| {
                         let _ = view.update(cx, |view, cx| view.pick_on_compute(None, cx));
@@ -222,6 +221,7 @@ fn running_here(inputs: &PageInputs) -> Vec<SettingItem> {
             SettingItem::render(move |_, _, _| {
                 states::empty(
                     ids::part(&id, "empty"),
+                    IconName::Chip,
                     "Nothing runs here yet",
                     "Install a model in Models to run it on this computer.",
                     None,
@@ -257,7 +257,6 @@ fn chip(entry: &CatalogueEntry, inputs: &PageInputs) -> SettingItem {
         Button::new(id.clone())
             .label(if picked { "Selected" } else { "Select" })
             .small()
-            .outline()
             .toggled(picked)
             .on_click(move |_, _, cx| {
                 let model = model.clone();
@@ -280,6 +279,7 @@ fn flow(inputs: &PageInputs) -> SettingItem {
             });
             states::empty(
                 id.clone(),
+                IconName::Chip,
                 "Nothing to show yet",
                 FLOW_EMPTY,
                 Some(("Add a device".into(), add)),

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! In-app updates in the window: the updater (`updates` crate) joined to
-//! the button at the foot of the rail (`shell::updates`).
+//! the button in the window's bar (`shell::updates`).
 //!
 //! Updates are on only for a release that was built with a feed address
 //! and its key, carries a build number, and runs from an installed copy.
@@ -24,7 +24,7 @@ use updates::feed::{numbers, Machine, Version};
 use updates::install::{Install, Os};
 use updates::{Config, Stage, State, States, Updater};
 
-/// What the rail's button shows for the updater's state.
+/// What the bar's button shows for the updater's state.
 fn status(state: &State) -> UpdateStatus {
     UpdateStatus {
         stage: match state.stage {
@@ -38,8 +38,15 @@ fn status(state: &State) -> UpdateStatus {
         problems: state.problems,
         failed_clicks: state.failed_clicks,
         click_answer: state.click_answer.clone(),
+        unchecked: state.unchecked,
+        missed: state.missed.clone(),
     }
 }
+
+/// Whether this build may update itself. The test version never does,
+/// whatever the run-time variables say: the ordinary build it would take
+/// is the app people download, and the test sign-in would be gone.
+const UPDATES_ALLOWED: bool = !cfg!(feature = "test-sign-in");
 
 /// The updater for this window, started; `None`, with a line in the log,
 /// when this copy does not update itself. Reads files and may run the
@@ -49,6 +56,9 @@ fn updater(config: Config, downloads: PathBuf) -> Option<Arc<Updater>> {
         reports::log::line(&format!("updates are off: {why}"));
         None
     };
+    if !UPDATES_ALLOWED {
+        return off("the test version never updates");
+    }
     let Some(current) = Version::parse(env!("CARGO_PKG_VERSION"), env!("ISONOMIC_REPORT_BUILD"))
     else {
         return off("this build has no build number");
@@ -131,7 +141,7 @@ async fn join(
     }
 }
 
-/// Start looking for updates, and show them on the shell's rail. `capsule`
+/// Start looking for updates, and show them in the shell's bar. `capsule`
 /// is the Capsule's folder, where a download is kept until it is checked.
 pub fn start(capsule: &Path, client: Client, guard: Arc<LaunchGuard>, cx: &mut Context<Shell>) {
     let downloads = capsule.join("updates");
@@ -201,3 +211,15 @@ mod tests {
 
 #[cfg(test)]
 mod wiring;
+
+#[cfg(all(test, feature = "test-sign-in"))]
+#[test]
+fn the_test_version_never_updates() {
+    const { assert!(!UPDATES_ALLOWED) };
+    let downloads = std::env::temp_dir().join("isonomic-test-version-updates");
+    let config = Config {
+        url: "https://updates.example/stable/updates.json".into(),
+        key: updates::verify::PublicKey::from_hex(&"11".repeat(32)).unwrap(),
+    };
+    assert!(updater(config, downloads).is_none());
+}

@@ -26,6 +26,9 @@ const RESTS_IN: Duration = Duration::from_secs(5);
 /// the account twice in the same words. `but` names buttons made to be
 /// pressed again and again, such as a stepper's.
 pub fn double_every(run: &mut Run, with: &Value) -> Result<(), String> {
+    if run.world.real.is_some() {
+        return Err("double_every uses the stand-ins only".into());
+    }
     only(with, "double_every", &["on", "in", "but"])?;
     let routes = with["on"].as_array().ok_or("double_every lists `on`")?;
     let within = with["in"].as_str().ok_or("double_every has an `in`")?;
@@ -93,13 +96,39 @@ fn double_one(run: &mut Run, route: &str, path: &str) -> Result<(), String> {
 /// `{text, times}`: put the text on the clipboard, that many times over,
 /// and paste it where the focus is.
 pub fn paste(run: &mut Run, with: &Value) -> Result<(), String> {
+    if run.world.real.is_some() {
+        return Err("paste uses the stand-ins only".into());
+    }
     only(with, "paste", &["text", "times"])?;
     let text = with["text"].as_str().ok_or("paste has a `text`")?;
-    let times = with["times"].as_u64().unwrap_or(1) as usize;
-    let text = text.repeat(times);
+    let times = match with.get("times") {
+        None => 1,
+        Some(times) => times.as_u64().ok_or("paste times must be a whole number")?,
+    };
+    let text = repeated(text, times)?;
     let item = ClipboardItem::new_string(text);
     run.world.here()?.update(|cx| cx.write_to_clipboard(item));
     run.world.press(&["cmd-v"])
+}
+
+/// An accidental extra digit in a fixture must not exhaust the test runner.
+fn repeated(text: &str, times: u64) -> Result<String, String> {
+    const LIMIT: u64 = 16_000_000;
+    if text.is_empty() {
+        return Ok(String::new());
+    }
+    if times > LIMIT / text.len() as u64 {
+        return Err(format!("paste exceeds {LIMIT} bytes"));
+    }
+    Ok(text.repeat(times as usize))
+}
+
+#[test]
+fn paste_bounds_count_bytes_before_repeating() {
+    assert_eq!(repeated("ab", 2).unwrap(), "abab");
+    assert!(repeated("é", 8_000_001).is_err());
+    assert!(repeated("x", u64::MAX).is_err());
+    assert_eq!(repeated("", u64::MAX).unwrap(), "");
 }
 
 /// Whether `id` is what `wanted` says, where `*` is any words.

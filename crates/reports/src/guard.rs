@@ -5,7 +5,7 @@
 //! `reports/launches` before the window opens; surviving [`SURVIVED_SECS`]
 //! or quitting cleanly resets the count. A window that has failed to get
 //! that far [`LIMIT`] times running starts in a safe state: no app is
-//! mounted, and Home says why.
+//! mounted, and the window says why.
 
 use std::path::{Path, PathBuf};
 

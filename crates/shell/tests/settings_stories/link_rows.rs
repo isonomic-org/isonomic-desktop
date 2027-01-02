@@ -17,6 +17,9 @@ use crate::world::World;
 
 const PAGES: [&str; 4] = ["whats-new", "terms", "privacy-policy", "licences"];
 
+/// About's first control, which says when it has the focus.
+const FIRST: &str = "settings.about.versions.copy";
+
 #[test]
 fn about_s_links_open_from_the_keyboard() {
     let run = Run {
@@ -39,15 +42,20 @@ fn about_s_links_open_from_the_keyboard() {
             .expect("the search field");
         let click = json!({"call": "act", "action": "click", "target": {"path": field.path}});
         world.call(click).unwrap();
+        // The sidebar's rows come first and say nothing either: start
+        // counting at the page's own first control.
+        for _ in 0..100 {
+            world.press(&["tab"]).unwrap();
+            let tree = world.tree().unwrap();
+            if focused(&tree).is_some_and(|path| path.ends_with(FIRST)) {
+                break;
+            }
+        }
         let mut silent = 0;
         for _ in 0..100 {
             world.press(&["tab"]).unwrap();
             let tree = world.tree().unwrap();
-            if !tree
-                .nodes
-                .iter()
-                .any(|node| node.is("focused") == Some(true))
-            {
+            if focused(&tree).is_none() {
                 silent += 1;
                 if silent == n {
                     break;
@@ -72,4 +80,12 @@ fn about_s_links_open_from_the_keyboard() {
         }
     }
     panic!("Tab and Enter opened only {opened:?}");
+}
+
+/// The path of what says it has the focus, if anything does.
+fn focused(tree: &crate::tree::Tree) -> Option<&str> {
+    tree.nodes
+        .iter()
+        .find(|node| node.is("focused") == Some(true))
+        .map(|node| node.path.as_str())
 }

@@ -3,25 +3,6 @@
 
 page: privacy
 stories:
-- id: privacy.app.link-folder
-  title: 'Privacy & permissions, settings.privacy.app.link-folder: press, pick a folder'
-  covers: {settings.privacy.app.link-folder: [rest, hover, pressed, focused, disabled]}
-  layer: l3
-  steps:
-  - open: settings/privacy/app
-  - wait: {until: present, target: settings.privacy.app.link-folder}
-  - expect: {role: {target: settings.privacy.app.link-folder, is: Button}, named: settings.privacy.app.link-folder}
-  - act: {hover: settings.privacy.app.link-folder}
-  - shot: hover
-  - act: {press: settings.privacy.app.link-folder}
-  - shot: pressed
-  - act: {release: settings.privacy.app.link-folder}
-  - wait: {until: idle}
-  - act: {focus: settings.privacy.app.link-folder}
-  - wait: {until: focused, target: settings.privacy.app.link-folder}
-  - key: enter
-  - wait: {until: idle}
-  - expect: {alive: true}
 - id: privacy.x.screen-reader-system
   title: 'Privacy & permissions: the system accessibility tree lists the same roles and names as the port (a screen reader says what the port says)'
   covers: {settings.privacy: [screen-reader-system]}
@@ -66,20 +47,6 @@ stories:
   - wait: {until: present, target: settings.privacy.offline, limit: 15000}
   - expect: {alive: true}
   - shot: killed
-- id: privacy.flow.link-folder-real
-  title: 'Link a folder through the system picker: the engine holds the grant, Chat can read a file in it; Unlink: Chat can no longer read it'
-  covers: {settings.privacy.app.link-folder: ['flow:link-folder-real']}
-  layer: l3
-  steps:
-  - open: {route: settings/privacy/app, of: com.isonomic.chat}
-  - act: {click: settings.privacy.app.link-folder}
-  - system: {open_panel: '{fixture:notes-folder}'}
-  - wait: {until: present, target: settings.privacy.app.folders.notes, limit: 15000}
-  - chat: {send: read notes/a.txt, expect: file-read}
-  - act: {click: settings.privacy.app.folders.notes.unlink}
-  - chat: {send: read notes/a.txt, expect: refused-or-asks}
-  backend:
-  - engine: {permissions.list: {app: chat, folders: 0}}
 - id: privacy.flow.reports-mode
   title: 'Problem reports: Ask, Automatic, Never; the choice is kept; with Never a crash writes no report to send'
   covers: {settings.privacy.reports: ['flow:reports-mode']}

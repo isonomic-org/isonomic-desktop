@@ -20,8 +20,8 @@ use ui::extra::empty_state_panel::{EmptyReason, EmptyStatePanel};
 use ui::extra::explained_tooltip::ExplainedTooltip;
 use ui::extra::status_badge::StatusBadge;
 use ui::{
-    App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    Styled as _, TestSupportExt as _, Window,
+    AnyElement, App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
+    SharedString, Styled as _, TestSupportExt as _, Window,
 };
 
 /// What a press does.
@@ -53,16 +53,29 @@ pub fn not_available(
     title: impl Into<SharedString>,
     why: impl Into<SharedString>,
 ) -> SettingItem {
-    unusable(id.into(), title.into(), NOT_AVAILABLE, why.into())
+    unusable(id.into(), title.into(), NOT_AVAILABLE, why.into()).id(ElementId::Integer(LATER_MARK))
 }
 
-/// A row for a later version, drawn only where the design draws it.
+/// The word on a row the engine keeps, while it is not running.
+pub const UNREAD: &str = "Couldn\u{2019}t be read";
+
+/// Why such a row shows nothing.
+pub const UNREAD_OFFLINE: &str = "The engine keeps this, and it is not running.";
+
+/// A row the engine keeps, drawn while it is not running: dimmed, with
+/// "Couldn't be read" and the reason, instead of loading for ever.
+pub fn unread_offline(id: impl Into<SharedString>, title: impl Into<SharedString>) -> SettingItem {
+    unusable(id.into(), title.into(), UNREAD, UNREAD_OFFLINE.into())
+}
+
+/// A row for a later version. The window leaves it out, as the design
+/// has no such rows; only its tests draw it (`Settings::show_left_out`).
 pub fn later(
     id: impl Into<SharedString>,
     title: impl Into<SharedString>,
     why: impl Into<SharedString>,
 ) -> SettingItem {
-    unusable(id.into(), title.into(), LATER, why.into())
+    unusable(id.into(), title.into(), LATER, why.into()).id(ElementId::Integer(LATER_MARK))
 }
 
 fn unusable(
@@ -87,6 +100,21 @@ fn unusable(
     SettingItem::new(title, field)
         .disabled(true)
         .keywords(keywords)
+}
+
+/// What marks an unimplemented row, so the window can leave it out.
+/// The library gives a row of drawn content no element id of its own, so
+/// the mark names nothing on screen.
+const LATER_MARK: u64 = u64::MAX;
+
+/// Is `item` an unimplemented row ([`later`] or [`not_available`])?
+pub fn is_placeholder(item: &SettingItem) -> bool {
+    let id = match item {
+        SettingItem::Item { id, .. }
+        | SettingItem::Element { id, .. }
+        | SettingItem::Link { id, .. } => id,
+    };
+    matches!(id, Some(ElementId::Integer(LATER_MARK)))
 }
 
 /// A status in a word. The tone is in its fill and its dot, and the word
@@ -156,15 +184,19 @@ pub fn loading(id: impl Into<SharedString>, what: impl Into<SharedString>) -> im
     findable(id, skeletons)
 }
 
-/// A list with nothing in it: one line and, where it helps, one action.
+/// A list with nothing in it: an icon for what the list holds, one line
+/// and, where it helps, one action.
 pub fn empty(
     id: impl Into<SharedString>,
+    icon: ui::assets::IconName,
     title: impl Into<SharedString>,
     body: impl Into<SharedString>,
     action: Option<(SharedString, Action)>,
 ) -> impl IntoElement {
     let id = id.into();
-    let panel = EmptyStatePanel::new("panel", EmptyReason::Fresh, title, body).compact(true);
+    let panel = EmptyStatePanel::new("panel", EmptyReason::Fresh, title, body)
+        .icon(icon)
+        .bare(true);
     let panel = match action {
         Some((label, act)) => panel.primary(label, move |window, cx| act(window, cx)),
         None => panel,
@@ -187,7 +219,6 @@ pub fn failed(
             Button::new(ElementId::from(ids::part(&id, "retry")))
                 .label("Retry")
                 .small()
-                .outline()
                 .on_click(move |_, window, cx| retry(window, cx)),
         )
 }
@@ -213,7 +244,6 @@ pub fn offline(key: &str, open_engine: Action) -> impl IntoElement {
             Button::new(ids::part(&id, "open-engine"))
                 .label(OPEN_ENGINE)
                 .small()
-                .outline()
                 .on_click(move |_, window, cx| open_engine(window, cx)),
         )
 }
@@ -229,6 +259,13 @@ pub fn save_failed(reason: &str) -> impl IntoElement {
     findable(ids::SAVE_FAILED, Alert::error("alert", message))
 }
 
+/// A quiet note on a page: the library's plain alert, grey with the "i",
+/// as the design draws a note. Alerts in colour are kept for what went
+/// wrong or needs care.
+pub fn note(id: impl Into<ElementId>, words: impl Into<ui::component::text::Text>) -> Alert {
+    Alert::new(id, words)
+}
+
 /// A section that holds nothing yet, found in tests by `id`.
 pub fn not_built(id: SharedString) -> impl IntoElement {
     let panel_id = ids::part(&id, "panel");
@@ -239,6 +276,25 @@ pub fn not_built(id: SharedString) -> impl IntoElement {
                 .bare(true),
         ),
     )
+}
+
+/// The end of a row in a list: its state and its buttons, side by side.
+/// `row` names it for tests; the list's first row also carries `list`, so
+/// the search lands on the list.
+pub fn row_end(
+    row: Option<SharedString>,
+    list: Option<SharedString>,
+    parts: impl IntoIterator<Item = AnyElement>,
+) -> AnyElement {
+    let end = ui::base::h_flex().gap_2().items_center().children(parts);
+    let end = match row {
+        Some(id) => findable(id, end).into_any_element(),
+        None => end.into_any_element(),
+    };
+    match list {
+        Some(id) => findable(id, end).into_any_element(),
+        None => end,
+    }
 }
 
 /// `child` under the id `id`, so that checks find it by that id. The

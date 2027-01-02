@@ -66,6 +66,11 @@ fn capsule() -> Option<std::path::PathBuf> {
     std::env::var_os("ISONOMIC_CAPSULE_DIR").map(Into::into)
 }
 
+/// Only a check build with an explicit scratch directory may use fixture grants.
+pub fn scratch_build() -> bool {
+    cfg!(feature = "check-build") && capsule().is_some_and(|path| !path.as_os_str().is_empty())
+}
+
 pub enum Mode {
     Prompt(String),
     Link,

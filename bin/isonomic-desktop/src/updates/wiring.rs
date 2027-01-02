@@ -3,16 +3,14 @@
 
 //! The joins between the updater and the window, in a real (off-screen)
 //! window: what a click leads to when the install was replaced and when
-//! it was not, and that the rail's button follows the updater's state.
+//! it was not, and that the bar's button follows the updater's state.
 
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use futures::future::BoxFuture;
 use isonomic_client::Live;
 use reports::guard::LaunchGuard;
-use shell::logs::LogSource;
 use shell::updates::{UpdateStage, UpdateStatus};
 use shell::Shell;
 use tokio::sync::watch;
@@ -22,19 +20,7 @@ use updates::{Stage, State};
 
 use super::{join, relaunch};
 
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
-
-const BUTTON: &str = "rail-button-update";
+const BUTTON: &str = "update-button";
 
 /// A launch that has been counted and has not yet lasted: `1` in the
 /// guard's file until something calls it a good one.
@@ -111,7 +97,7 @@ fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Shell>) {
     cx.update(|cx| {
         ui::init(cx);
         ui::open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|cx| Shell::new(live, Arc::new(NoLogs), cx))
+            cx.new(|cx| Shell::new(live, cx))
         })
         .expect("open test window")
     })
@@ -129,7 +115,7 @@ fn click_button(cx: &mut TestAppContext, window: AnyWindowHandle) {
 }
 
 #[ui::test]
-fn the_rail_follows_the_updater_and_its_button_is_the_click(cx: &mut TestAppContext) {
+fn the_bar_follows_the_updater_and_its_button_is_the_click(cx: &mut TestAppContext) {
     let (window, shell) = open(cx);
     let (updater, states) = watch::channel(State::default());
     let clicks = Rc::new(Cell::new(0));

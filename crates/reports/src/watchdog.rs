@@ -6,6 +6,12 @@
 //! how long it was stuck once beats resume. Rust cannot read another
 //! thread's stack, so a hang report has no backtrace: it has the tab on
 //! screen, the log's last lines and the time stuck.
+//!
+//! A start is not a hang: the first beat comes once the window is up, and
+//! on a cold or busy computer that takes longer than a stuck frame may. A
+//! start has [`START_SECS`]. Counted as a hang, a slow one opened the
+//! problem notice over the new window, and the person's first press went
+//! into closing it.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
@@ -16,6 +22,8 @@ use crate::{Component, Kind, Report};
 
 /// No beat for this long is a hang.
 pub const LIMIT_SECS: u64 = 5;
+/// No first beat for this long after the start is a hang too.
+pub const START_SECS: u64 = 60;
 /// How often the watchdog looks.
 pub const LOOK_EVERY: Duration = Duration::from_millis(500);
 
@@ -23,18 +31,34 @@ pub const LOOK_EVERY: Duration = Duration::from_millis(500);
 #[derive(Clone)]
 pub struct Beat {
     started: Instant,
+    /// Milliseconds from the start to the last beat; 0 before the first.
     last: Arc<AtomicU64>,
 }
 
 impl Beat {
+    fn new(started: Instant) -> Self {
+        Self {
+            started,
+            last: Arc::default(),
+        }
+    }
+
     pub fn beat(&self) {
-        self.last
-            .store(self.started.elapsed().as_millis() as u64, Ordering::SeqCst);
+        let now = self.started.elapsed().as_millis() as u64;
+        self.last.store(now.max(1), Ordering::SeqCst);
     }
 
     fn since_last(&self) -> Duration {
         let now = self.started.elapsed().as_millis() as u64;
         Duration::from_millis(now.saturating_sub(self.last.load(Ordering::SeqCst)))
+    }
+
+    /// How long it may stay quiet now.
+    fn limit(&self) -> Duration {
+        match self.last.load(Ordering::SeqCst) {
+            0 => Duration::from_secs(START_SECS),
+            _ => Duration::from_secs(LIMIT_SECS),
+        }
     }
 }
 
@@ -82,18 +106,17 @@ impl Watch {
 
 /// Start the watchdog thread; beat the returned handle every second.
 pub fn start(context: Arc<Context>) -> Beat {
-    let beat = Beat {
-        started: Instant::now(),
-        last: Arc::new(AtomicU64::new(0)),
-    };
+    let beat = Beat::new(Instant::now());
     let watched = beat.clone();
-    let limit = Duration::from_secs(LIMIT_SECS);
     let _ = std::thread::Builder::new()
         .name("watchdog".into())
         .spawn(move || {
             let mut watch = Watch::default();
             loop {
                 std::thread::sleep(LOOK_EVERY);
+                // The limit first: a first beat in between only shortens
+                // the quiet, and never meets the shorter limit with it.
+                let limit = watched.limit();
                 watch.look(watched.since_last(), limit, &context);
             }
         });
@@ -106,6 +129,26 @@ mod tests {
     use crate::store::Store;
     use crate::{Build, System};
     use std::sync::Mutex;
+
+    #[test]
+    fn a_slow_start_is_no_hang_and_one_that_never_ends_is() {
+        let ago = |secs| Instant::now().checked_sub(Duration::from_secs(secs));
+        let hangs = |beat: &Beat| beat.since_last() >= beat.limit();
+
+        let slow = Beat::new(ago(20).unwrap());
+        assert!(!hangs(&slow));
+        // The window is up: from here on a stuck frame counts.
+        slow.beat();
+        assert!(!hangs(&slow));
+        assert_eq!(slow.limit(), Duration::from_secs(LIMIT_SECS));
+
+        let stuck = Beat::new(ago(20).unwrap());
+        stuck.last.store(10_000, Ordering::SeqCst);
+        assert!(hangs(&stuck));
+
+        let never = Beat::new(ago(START_SECS + 1).unwrap());
+        assert!(hangs(&never));
+    }
 
     #[test]
     fn a_hang_is_reported_once_and_its_length_added_when_it_ends() {

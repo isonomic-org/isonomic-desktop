@@ -283,44 +283,48 @@ impl Render for ModelInstall {
                     .max_w(tokens::content_width())
                     .gap_4()
                     .child(Label::new("Install a model").text_xl().font_semibold())
-                    .child(
-                        div()
-                            .text_color(cx.theme().muted_foreground)
-                            .child("It runs on this Mac and is downloaded once."),
-                    )
+                    .child(div().text_color(cx.theme().muted_foreground).child(concat!(
+                        "It runs on this ",
+                        computer!(),
+                        " and is downloaded once."
+                    )))
                     .child(group)
                     .child(actions.justify_end()),
             )
     }
 }
 
-/// The window's answer to apps' requests ([`isonomic_app::WindowRequests`]).
-/// An app calls it from its own code with no access to the shell, so it
-/// queues each request for [`Shell::serve_requests`](crate::Shell::serve_requests).
-pub struct ShellRequests {
-    queue: futures::channel::mpsc::UnboundedSender<(String, isonomic_app::WindowRequest)>,
-}
+impl crate::Shell {
+    /// An app asked for `model`: show its download in place of the tab on
+    /// screen. Resolves with how it ended. A second request while one is
+    /// showing replaces it, and the first resolves `Declined`.
+    pub fn install_model(
+        &mut self,
+        model: String,
+        app: String,
+        source: Arc<dyn ModelSource>,
+        cx: &mut Context<Self>,
+    ) -> futures::channel::oneshot::Receiver<InstallOutcome> {
+        let (answer, answered) = futures::channel::oneshot::channel();
+        let view = cx.new(|cx| ModelInstall::new(source, model, app, cx));
+        let mut answer = Some(answer);
+        cx.subscribe(&view, move |shell, view, outcome: &InstallOutcome, cx| {
+            if let Some(answer) = answer.take() {
+                let _ = answer.send(outcome.clone());
+            }
+            if shell.install.as_ref() == Some(&view) {
+                shell.install = None;
+                cx.notify();
+            }
+        })
+        .detach();
+        self.install = Some(view);
+        cx.notify();
+        answered
+    }
 
-/// The requests' two ends: hand the first to the app host, the second to
-/// the shell once it exists.
-pub fn requests() -> (
-    Arc<ShellRequests>,
-    futures::channel::mpsc::UnboundedReceiver<(String, isonomic_app::WindowRequest)>,
-) {
-    let (queue, queued) = futures::channel::mpsc::unbounded();
-    (Arc::new(ShellRequests { queue }), queued)
-}
-
-impl isonomic_app::WindowRequests for ShellRequests {
-    fn request(&self, app: &str, request: isonomic_app::WindowRequest) -> bool {
-        match request {
-            isonomic_app::WindowRequest::InstallModel { .. }
-            | isonomic_app::WindowRequest::Report(_) => self
-                .queue
-                .unbounded_send((app.to_string(), request))
-                .is_ok(),
-            // A kind this window does not handle yet.
-            _ => false,
-        }
+    /// The model install on screen, if any.
+    pub fn model_install(&self) -> Option<&ui::Entity<ModelInstall>> {
+        self.install.as_ref()
     }
 }

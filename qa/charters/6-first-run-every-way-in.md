@@ -1,6 +1,6 @@
 # A first run with nothing set up, then every way to sign in
 
-**What must hold:** Whichever way in, a person ends at Home with what they chose, and nothing is lost by changing their mind.
+**What must hold:** Whichever way in, a person reaches the main window with what they chose, and nothing is lost by changing their mind.
 
 ## Try
 

@@ -6,17 +6,20 @@ stories:
 - id: window.x.opens-where-left
   title: 'Settings window: leave Settings on Backups and open it again: Backups is shown'
   covers: {settings.window: [opens-where-left]}
-  given: {window: whole}
+  given: {window: whole, tabs: [hello]}
   steps:
-  - act: {click: rail-settings}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.hello}
+  - wait: {until: present, target: app-com.isonomic.hello}
+  - act: {click: bar-settings}
   - wait: {until: present, target: settings.general}
   - act: {click: {role: TreeItem, name: Backups}}
   - wait: {until: idle}
   - expect: {route: settings/backups}
-  - act: {click: {role: Button, name: Home}}
+  - act: {click: {role: Tab, name: Hello}}
   - wait: {until: idle}
   - expect: {absent: settings.window}
-  - act: {click: rail-settings}
+  - act: {click: bar-settings}
   - wait: {until: present, target: settings.window}
   - expect: {route: settings/backups}
 - id: window.x.first-open
@@ -24,15 +27,15 @@ stories:
   covers: {settings.window: [first-open]}
   given: {window: whole}
   steps:
-  - act: {click: rail-settings}
+  - act: {click: bar-settings}
   - wait: {until: present, target: settings.general}
   - expect: {route: settings/general, selected: {role: TreeItem, name: General}}
 - id: window.x.sidebar-every-page
-  title: 'Settings window: each of the 19 sidebar rows opens its page, which says its name'
+  title: 'Settings window: 17 pages open and Memory and Skills stay out of the sidebar'
   covers: {settings.window: [sidebar-every-page]}
   given: {window: whole}
   steps:
-  - act: {click: rail-settings}
+  - act: {click: bar-settings}
   - wait: {until: present, target: settings.general}
   - act: {click: {role: TreeItem, name: General}}
   - wait: {until: present, target: settings.general}
@@ -70,21 +73,13 @@ stories:
   - wait: {until: present, target: settings.connectors}
   - expect: {selected: {role: TreeItem, name: Connectors}}
   - expect: {text: {target: settings.connectors, contains: Connectors}}
-  - act: {click: {role: TreeItem, name: Memory}}
-  - wait: {until: present, target: settings.memory}
-  - expect: {selected: {role: TreeItem, name: Memory}}
-  - expect: {text: {target: settings.memory, contains: Memory}}
-  - act: {click: {role: TreeItem, name: Skills}}
-  - wait: {until: present, target: settings.skills}
-  - expect: {selected: {role: TreeItem, name: Skills}}
-  - expect: {text: {target: settings.skills, contains: Skills}}
   - act: {click: {role: TreeItem, name: Dictionary}}
   - wait: {until: present, target: settings.dictionary}
   - expect: {selected: {role: TreeItem, name: Dictionary}}
   - expect: {text: {target: settings.dictionary, contains: Dictionary}}
-  - act: {click: {role: TreeItem, name: Apps}}
+  - act: {click: {role: TreeItem, name: Installed apps}}
   - wait: {until: present, target: settings.apps}
-  - expect: {selected: {role: TreeItem, name: Apps}}
+  - expect: {selected: {role: TreeItem, name: Installed apps}}
   - expect: {text: {target: settings.apps, contains: Apps}}
   - act: {click: {role: TreeItem, name: Privacy & permissions}}
   - wait: {until: present, target: settings.privacy}
@@ -110,4 +105,9 @@ stories:
   - wait: {until: present, target: settings.about}
   - expect: {selected: {role: TreeItem, name: About & updates}}
   - expect: {text: {target: settings.about, contains: About & updates}}
-  - expect: {absent: [{role: TreeItem, name: Wallet}, {role: TreeItem, name: Organization}, {role: TreeItem, name: Voice}, {role: TreeItem, name: Automations}, {role: TreeItem, name: Sandbox}]}
+  - expect: {absent: [{role: TreeItem, name: Memory}, {role: TreeItem, name: Skills}, {role: TreeItem, name: Wallet}, {role: TreeItem, name: Organization}, {role: TreeItem, name: Voice}, {role: TreeItem, name: Automations}, {role: TreeItem, name: Sandbox}]}
+  - window: {size: [900, 700]}
+  - window: {text_size: 18}
+  - window: {theme: dark}
+  - wait: {until: idle}
+  - scroll_through: {in: settings-sidebar, expect: {no_cut_text: settings-sidebar}}

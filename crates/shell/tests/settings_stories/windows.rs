@@ -13,12 +13,11 @@ use std::sync::Arc;
 use isonomic_app::SettingsStore;
 use reports::kept::Kept;
 use serde_json::{json, Value};
-use shell::logs::LogSource;
 use shell::menubar::LoginToggle;
 use shell::onboarding::{self, Chosen, Onboarding};
 use shell::settings::account_port::{AccountPort, Unavailable};
 use shell::settings::engine::SettingsEngine;
-use shell::settings::{model, nav, Settings};
+use shell::settings::{app_pages, model, nav, Settings};
 use shell::Shell;
 use ui::{
     px, size, AnyWindowHandle, AppContext as _, Bounds, Entity, Point, WindowBounds, WindowOptions,
@@ -126,8 +125,7 @@ impl World {
                 ui::init(cx);
                 ui::open_window(Self::options(), cx, |_, cx| {
                     cx.new(|cx| {
-                        let logs: Arc<dyn LogSource> = engine.clone();
-                        let mut shell = Shell::new(engine.live(), logs, cx);
+                        let mut shell = Shell::new(engine.live(), cx);
                         shell.offer_settings(store, cx);
                         shell.offer_settings_engine(engine);
                         shell.offer_settings_shortcuts(shortcuts);
@@ -205,7 +203,7 @@ impl World {
         only(
             with,
             "updates",
-            &["stage", "version", "problem", "click_failed"],
+            &["stage", "version", "problem", "click_failed", "unchecked"],
         )?;
         let View::Window(shell) = &self.opened()?.view else {
             return Err("only the whole window shows updates".into());
@@ -223,7 +221,7 @@ impl World {
         Ok(())
     }
 
-    /// Open the first-use window, or the main one at Home. After first use
+    /// Open the first-use window, or the main one with no tab open. After first use
     /// the main window takes over, on the same store.
     fn go_outside_settings(&mut self, route: &str) -> Result<(), String> {
         let (first_use, done) = match &self.opened()?.view {
@@ -248,22 +246,30 @@ impl World {
                 }
                 Ok(())
             }
-            "home" if first_use && !done => Err("first use is not over".into()),
-            "home" if first_use => {
+            "window" if first_use && !done => Err("first use is not over".into()),
+            "window" if first_use => {
                 let (window, view) = self.whole_window()?;
                 self.show(window, view)
             }
-            "home" => {
-                let home = json!({"role": "Button", "name": "Home"});
-                let click = json!({"call": "act", "action": "click", "target": home});
-                self.call(click).map(drop)
-            }
+            // The main window shows what it shows; only a tab puts Settings
+            // away.
+            "window" => match &self.opened()?.view {
+                View::Window(shell) => {
+                    let shell = shell.clone();
+                    let settings = shell.read_with(&self.here()?, |s, _| s.settings().is_some());
+                    match settings {
+                        true => Err("Settings is on show: a tab puts it away".into()),
+                        false => Ok(()),
+                    }
+                }
+                _ => Err("the fixture's window is not the main window".into()),
+            },
             _ => Err(format!("the fixture's window has no {route:?}")),
         }
     }
 
-    /// Go to `route`: `home`, `first-use/<step>`, or `settings/<page>` with a tab or a sub-page after it.
-    /// `of` names the connection or app a sub-page is about.
+    /// Go to `route`: `window`, `first-use/<step>`, or `settings/<page>` with a tab or a sub-page after it.
+    /// `of` names the connection a sub-page is about.
     pub fn go(&mut self, route: &str, of: Option<&str>) -> Result<(), String> {
         if let Some(real) = &mut self.real {
             return real.go(route);
@@ -277,6 +283,11 @@ impl World {
         }
         let page = parts.next().ok_or("a route names a page")?.to_string();
         let more = parts.next().map(str::to_string);
+        // An app's page has its app in its key.
+        let (page, more) = match (page.as_str(), more) {
+            ("app", Some(id)) => (app_pages::key(&id), None),
+            (_, more) => (page, more),
+        };
         self.opened()?;
         if let Some(Open {
             window,
@@ -288,8 +299,8 @@ impl World {
             self.here()?
                 .update_window(window, |_, window, cx| {
                     shell.update(cx, |shell, cx| {
-                        // The app starts with the focus on the rail.
-                        shell.focus_rail(window, cx);
+                        // The app starts with the focus on the tab on show.
+                        shell.focus_start(window, cx);
                         shell.show_settings(window, cx)
                     })
                 })
@@ -323,9 +334,7 @@ impl World {
         view.update(&mut self.here()?, |view, cx| {
             match (page.as_str(), more.as_str(), of) {
                 ("connectors", "connection", Some(id)) => view.open_connection(id, cx),
-                ("privacy", "app", Some(id)) => view.open_app_permissions(id, cx),
-                ("apps", "app", Some(id)) => view.open_installed_app(id, cx),
-                (page, "app" | "connection", None) => {
+                (page, "connection", None) => {
                     return Err(format!("{page}/{more} needs `of`"));
                 }
                 (page, more, _) => {

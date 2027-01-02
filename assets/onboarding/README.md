@@ -1,6 +1,6 @@
 # Onboarding assets
 
-- 3D models (`*.glb`, `macs/*.glb`): the 3D masters from the 3D repository (`isonomic-3d`), `main` at 4d1adbf, unchanged. `models.sha256` names that commit and lists each one's SHA-256, its path there and the last commit to change it. The lines below say what the window does with each.
+- 3D models (`*.glb`, `macs/*.glb`): the 3D masters from the 3D repository, `main` at 4d1adbf, unchanged. `models.sha256` names that commit and lists each one's SHA-256, its path there and the last commit to change it. The lines below say what the window does with each.
 - `macbook-pro-13-2020.glb`: the 13-inch MacBook Pro (2020 enclosure), `assets/apple/macbook_pro13_2020/model.glb`. The window turns it on the way in.
 - `macs/*.glb`: the other Mac enclosures (`assets/apple/<enclosure>/model.glb`, the file named for its enclosure with hyphens), every one with its logo: the twelve that had none are the re-rendered ones from ff2642b. The window shows the one the person's Mac is; which Mac is which enclosure is `crates/shell/src/onboarding/machines.rs`, made from the same repository's `assets/index.json`.
 - `isonomic-logo-sound.wav`: the mark's sound from the brand folder, unchanged: two channels, 48 kHz, 16-bit, 4.2 s. The window plays it with the mark's intro and fades it out before the mark moves.

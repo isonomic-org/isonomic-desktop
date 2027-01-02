@@ -67,6 +67,16 @@ pub const MAX_SIGNATURE_BYTES: u64 = 1024;
 /// How a notice says the install folder cannot be written.
 const UNWRITABLE: &str = install::UNWRITABLE;
 
+/// What is said of the release `label` that was refused for `why`.
+fn not_installed(label: &str, why: &str) -> String {
+    match why.trim() {
+        "" => format!("Isonomic {label} was not installed. Isonomic will try again later."),
+        reason => {
+            format!("Isonomic {label} was not installed: {reason}. Isonomic will try again later.")
+        }
+    }
+}
+
 /// Why one round ended without a release ready.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Trouble {
@@ -149,6 +159,7 @@ impl Updater {
             }
             state.stage = stage;
             state.version = version.to_string();
+            state.missed.clear();
             true
         });
     }
@@ -261,7 +272,10 @@ impl Updater {
         if self.relaunching() {
             return;
         }
-        let feed = match self.feed().await {
+        let feed = self.feed().await;
+        let read = feed.is_ok();
+        self.state.send_if_modified(|state| state.checked(read));
+        let feed = match feed {
             Ok(feed) => {
                 self.withdraw(&feed);
                 Ok(feed.newest_for(&self.machine, &self.current).cloned())
@@ -292,10 +306,12 @@ impl Updater {
         if self.is_staged(&release) {
             return self.offer(Stage::Ready, &label);
         }
-        if self.refused.recently(&release) {
+        // Still not installed, and still said so, after a relaunch too.
+        if let Some(why) = self.refused.recently(&release) {
             reports::log::line(&format!(
                 "update: {label} was refused before and is not downloaded again yet"
             ));
+            self.problem(&label, not_installed(&label, &why));
             return self.rest();
         }
         // Before the download, not after: a release that cannot be put
@@ -328,6 +344,12 @@ impl Updater {
             Err(Trouble::Quiet(why)) => {
                 reports::log::line(&format!("update: {label} not downloaded: {why}"));
                 self.rest();
+                // Not up to date, though: About says so until a round ends
+                // another way.
+                self.state.send_if_modified(|state| {
+                    state.missed = label;
+                    true
+                });
             }
             Err(Trouble::NotInstalled(why)) => {
                 self.problem(
@@ -348,13 +370,7 @@ impl Updater {
             }
             Err(Trouble::Refused(why)) => {
                 self.refused.note(&release, &why);
-                self.problem(
-                    &label,
-                    format!(
-                        "Isonomic {label} was not installed: {why}. \
-                         Isonomic will try again later."
-                    ),
-                );
+                self.problem(&label, not_installed(&label, &why));
                 self.rest();
             }
         }

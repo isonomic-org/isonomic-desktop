@@ -70,8 +70,8 @@ pub(super) async fn check(
     Ok(())
 }
 
-/// Chat goes to the place `link` names: the chat, the project, or home with
-/// the link's words in the composer.
+/// Chat goes to the place `link` names: the chat, the project, the
+/// artifact, or home with the link's words in the composer.
 async fn went_there(
     link: &str,
     tab: &Entity<AppTab>,
@@ -96,6 +96,7 @@ async fn went_there(
         move |chat, cx| match &place {
             Place::Chat(id) => *chat.route() == Route::Session(id.clone()),
             Place::Project(id) => *chat.route() == Route::Project(id.clone()),
+            Place::Artifact(id) => chat.open_artifact_id() == Some(id.as_ref()),
             Place::New(text) => *chat.route() == Route::Home && chat.draft(cx) == text.as_str(),
         },
     )

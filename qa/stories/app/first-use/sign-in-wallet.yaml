@@ -1,0 +1,31 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Connecting a phone wallet in setup: joining the account a wallet has,
+# and copying the code's link.
+page: sign-in
+fixture: first-use
+stories:
+- id: sign-in.wallet.join
+  title: A wallet that already has an account is paired to join it
+  covers: {onboarding-wallet-join: [pressed]}
+  steps:
+  - open: first-use/sign-in
+  - act: {click: onboarding-wallet}
+  - act: {click: onboarding-wallet-join}
+  - play_out: null
+  - expect: {present: [onboarding-created, {text: test-wallet-0001}]}
+  backend:
+  - call: {name: account.wallet_begin, with: {purpose: Join}, times: 1}
+- id: sign-in.wallet.copy
+  title: The code's link can be copied while it is waited for
+  covers: {onboarding-wallet-copy: [pressed]}
+  steps:
+  - open: first-use/sign-in
+  - fake: {hold: account.wallet_status}
+  - act: {click: onboarding-wallet}
+  - act: {click: onboarding-wallet-new}
+  - act: {click: onboarding-wallet-copy}
+  - expect: {present: [onboarding-waiting, onboarding-wallet.qr]}
+  backend:
+  - call: {name: account.wallet_begin, times: 1}

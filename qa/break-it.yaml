@@ -9,17 +9,17 @@
 B01:
   what: Every button pressed twice at once
   stories: [break-it.double.*, models.flow.download-double-press, connectors.flow.sign-in-double-press, connectors.flow.token-double-confirm]
-  not_here: The buttons in most dialogs, of first use, Home and Chat are not tried. General, Keyboard shortcuts, Notifications, Devices, Memory, Skills and Backups have no button of their own. Nor are the buttons of sub-pages, of the sidebar, or the one that shows the Capsule folder.
+  not_here: The buttons in most dialogs, of first use, the main window and Chat are not tried. General, Keyboard shortcuts, Notifications, Devices, Memory, Skills and Backups have no button of their own. Nor are the buttons of sub-pages, of the sidebar, or the one that shows the Capsule folder.
 B02:
   what: Many presses, one after another
-  stories: [break-it.rail.fifty, break-it.switch.fifty]
+  stories: [break-it.tabs.fifty, break-it.switch.fifty]
 B03:
   what: Enter and Escape in every dialog
   stories: ['*-dialog', '*dialog.gives-focus-back', account.*-dialog.result-escape, dictionary.flow.enter-saves, engine.flow.enter-on-restart]
   not_here: Enter is tried in a few dialogs only, and Escape only in those of Settings.
 B04:
   what: The keyboard alone
-  stories: ['*.x.keyboard-only', '*.x.sub-*.keyboard-only', first-use.*keyboard, sign-in.keyboard, home.rail.keyboard, chat.keyboard]
+  stories: ['*.x.keyboard-only', '*.x.sub-*.keyboard-only', first-use.*keyboard, sign-in.keyboard, main-window.bar.keyboard, main-window.bar.settings.keyboard, chat.keyboard]
 B05:
   what: Words that are composed before they are committed
   not_here: A window with no screen has no input method. It is in the charter on the worst text.
@@ -31,8 +31,8 @@ B07:
   stories: [break-it.paste.*]
 B08:
   what: Odd files and folders
-  stories: [dictionary.import@unreadable, 'privacy.app.folders@unreachable', first-use.recover.not-a-kit]
-  not_here: A folder dragged onto the window, a loop of links and a folder of 5 GB are not tried.
+  stories: [dictionary.import@unreadable]
+  not_here: The current window has no recovery kit import. An unreachable link, dragging a folder, a loop of links and a folder of 5 GB are not tried.
 B09:
   what: The window resized with something under way
   stories: [break-it.sizes.download*, sizes.sweep.dialog]
@@ -49,7 +49,7 @@ B12:
   not_here: A real network taken away and given back needs the running app.
 B13:
   what: The engine gone, slow or silent
-  stories: ['*.x.engine-offline', home.engine.*, break-it.engine.slow]
+  stories: ['*.x.engine-offline', engine.services.offline, engine.services.offline-alert, break-it.engine.slow]
 B14:
   what: A model that is damaged, or removed while in use
   stories: [models.flow.delete-while-in-use-refused, compute.picked-model-goes]
@@ -85,8 +85,9 @@ B24:
   what: A second copy started
   not_here: Needs the running app.
 B26:
-  what: Tokens and recovery words kept out of sight
-  stories: [connectors.flow.secret-never-shown, account.restore-dialog.words-hidden, account.flow.recovery-kit-save]
+  what: Tokens kept out of sight
+  stories: [connectors.flow.secret-never-shown]
+  not_here: The current account page has no recovery kit or recovery words to enter.
 B27:
   what: Trouble in signing in
   stories: [sign-in.email.code-wrong, sign-in.email.code-expired, sign-in.email.offline, sign-in.wallet.refused, sign-in.wallet.service-down, sign-in.only-here*]

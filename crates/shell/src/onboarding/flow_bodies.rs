@@ -8,7 +8,7 @@
 
 use ui::assets::IconName;
 use ui::component::button::Button;
-use ui::component::{Icon, Size};
+use ui::component::Icon;
 use ui::onboarding::sign_in::{self as fourth};
 use ui::onboarding::steps::{self as design};
 use ui::onboarding::terms::{self as shared};
@@ -19,6 +19,7 @@ use ui::{
     MouseButton, ParentElement as _, SharedString, Styled as _,
 };
 
+use super::sign_in_view::account_row;
 use super::steps;
 use super::Onboarding;
 
@@ -61,24 +62,13 @@ pub(super) fn held(control: impl IntoElement) -> Div {
         .child(control)
 }
 
-/// An outlined button, as tall as the design's, with an icon before its
-/// label if it has one.
-pub(super) fn outlined(
-    id: impl Into<ElementId>,
-    label: impl Into<SharedString>,
-    before: Option<IconName>,
-) -> Button {
-    let button = Button::new(id)
+/// An outlined button, as tall as the design's.
+pub(super) fn outlined(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Button {
+    Button::new(id)
         .outline()
         .label(label)
         .h(px(design::BUTTON))
-        .px(px(design::BUTTON_PAD));
-    match before {
-        Some(name) => button
-            .icon(icon(name))
-            .icon_size(Size::Size(px(design::ICON))),
-        None => button,
-    }
+        .px(px(design::BUTTON_PAD))
 }
 
 /// A note: a grey card with the "i" beside its title and its words. The
@@ -151,16 +141,18 @@ impl Onboarding {
     /// What the step after "Sign in to Isonomic" says, by what was chosen
     /// there.
     pub(super) fn created_says(&self) -> &'static steps::Created {
-        match (&self.signed_in, self.restored) {
-            (Some(_), true) => &steps::SIGNED_IN_RESTORED,
-            (Some(_), false) => &steps::SIGNED_IN,
-            (None, true) => &steps::RESTORED,
-            (None, false) if self.accounts.available() => &steps::LOCAL,
-            (None, false) => &steps::LOCAL_ONLY,
+        // Just signed in is "You are signed in", drawn by itself.
+        if self.accounts.available() {
+            &steps::LOCAL
+        } else {
+            &steps::LOCAL_ONLY
         }
     }
 
     fn created(&self, cx: &mut Context<Self>) -> AnyElement {
+        if let Some(account) = &self.signed_in {
+            return account_row(account, cx);
+        }
         let says = self.created_says();
         let id = self.id().unwrap_or_default();
         div()
@@ -195,7 +187,6 @@ impl Onboarding {
                                 outlined(
                                     "onboarding-copy",
                                     if self.copied { "Copied" } else { "Copy" },
-                                    None,
                                 )
                                 .on_click(cx.listener(|view, _, _, cx| view.copy_id(cx))),
                             )),

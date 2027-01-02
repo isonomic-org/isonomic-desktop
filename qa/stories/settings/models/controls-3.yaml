@@ -213,7 +213,7 @@ stories:
   steps:
   - open: settings/models
   - expect: {present: settings.models.hardware}
-  - expect: {text: {target: settings.models.hardware, contains: 'Standard profile · 16.0 GB memory, 9.0 GB free'}}
+  - expect: {text: {target: settings.models.hardware, contains: 'Standard profile · 16 GB memory, 9 GB free'}}
   backend:
   - engine_calls: reads
   - store_writes: 0

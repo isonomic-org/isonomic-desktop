@@ -191,13 +191,12 @@ pub fn matching<'a>(list: &'a [Entry], sought: &str) -> Vec<(usize, &'a Entry)> 
 
 /// The count, with the limit a recording takes.
 pub fn count_words(count: usize) -> String {
-    let words = if count == 1 { "word" } else { "words" };
     if count > PER_RECORDING {
         format!(
-            "{count} {words}. Apps that listen use the first {PER_RECORDING} with each recording."
+            "{count} words. Apps that listen use the first {PER_RECORDING} with each recording."
         )
     } else {
-        format!("{count} of {PER_RECORDING} {words}. Apps that listen use up to {PER_RECORDING} with each recording.")
+        format!("{count} of {PER_RECORDING} words. Apps that listen use up to {PER_RECORDING} with each recording.")
     }
 }
 
@@ -274,7 +273,7 @@ mod tests {
 
     #[test]
     fn the_count_names_the_limit() {
-        assert!(count_words(1).starts_with("1 of 200 word."));
+        assert!(count_words(1).starts_with("1 of 200 words."));
         assert!(count_words(201).contains("first 200"));
     }
 }

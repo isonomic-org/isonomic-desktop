@@ -57,66 +57,70 @@ stories:
   - expect: {selected: {role: Tab, name: Dark}, theme: dark}
   backend:
   - store: {appearance.mode: dark, privacy.analytics: true}
-- id: break-it.rail.fifty
-  title: Fifty presses on the rail, one after another, end where the last one points
-  covers: {rail-button-settings: [pressed-fifty-times]}
-  given: {window: whole}
+- id: break-it.tabs.fifty
+  title: Fifty presses alternating Settings and an app finish on the app
+  covers: {settings-button: [pressed-repeatedly]}
+  fixture: main-window
+  given: {tabs: [hello]}
   tags: [break-it]
   steps:
-  - open: home
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - act: {click: rail-button-settings}
-  - act: {click: rail-button-home}
-  - expect: {present: services, absent: settings.window}
-  - act: {click: rail-button-settings}
-  - wait: {until: present, target: settings.window}
+  - open: window
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.hello}
+  - wait: {until: present, target: app-com.isonomic.hello}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - act: {click: settings-button}
+  - act: {click: {role: Tab, name: Hello}}
+  - expect: {present: app-com.isonomic.hello, absent: settings}
+  - act: {click: settings-button}
+  - expect: {present: settings, absent: app-com.isonomic.hello}
 - id: break-it.sizes.download
   title: The window is made small and wide again while a model downloads, and its bar, its numbers and its Cancel stay whole
   covers: {settings.window: [resized-in-a-download]}
@@ -157,7 +161,7 @@ stories:
   tags: [break-it]
   steps:
   - open: first-use/sign-in
-  - act: {click: onboarding-email}
+  - wait: {until: focused, target: onboarding-email-address}
   - type: person@example.com
   - key: enter
   - wait: {until: present, target: onboarding-email-code}

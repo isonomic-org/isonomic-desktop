@@ -1,6 +1,6 @@
 # Stories
 
-What a person does in the window, step by step, and what must hold after. `settings/` holds the stories of every Settings page, a folder a page, several stories a file. `app/` holds those of the windows around it: first use and sign-in, Home with the rail and its search, Chat, updates, and every page at every size; `app/v1/` is the whole first day, from the first window to finding a chat again. A story points at things by the ids listed in `qa/inventory/`, or by role and name; never by a place on the screen.
+What a person does in the window, step by step, and what must hold after. `settings/` holds the stories of every Settings page, a folder a page, several stories a file. `app/` holds those of the windows around it: first use and sign-in, the main window's bar, No tabs open and its search, Chat, updates, and every page at every size; `app/v1/` is the whole first day, from the first window to finding a chat again. A story points at things by the ids listed in `qa/inventory/`, or by role and name; never by a place on the screen.
 
 ## Run them
 
@@ -32,12 +32,14 @@ cargo test -p shell --all-features --test settings_stories the_smoke_stories_hol
 First use has a test of its own there, from the first screen to Chat, staying local, and a second start:
 
 ```
-ISONOMIC_APP=... cargo test -p shell --all-features --test first_use_in_the_app -- --ignored --nocapture
+ISONOMIC_APP=... cargo test -p shell --all-features --test first_use_in_the_app --test quit_in_the_app -- --ignored --nocapture
 ```
+
+So has a start on a busy computer, where the app stands still for seven seconds as it begins: `--test slow_start_in_the_app`. The first press on the window has to work, with no problem report about the start in its way.
 
 Typing into a field that a page keeps as it is typed, such as Display name, does not work over the port yet, so no story tagged `smoke` does it.
 
-`.github/workflows/app-stories.yml` runs them every night on GitHub's macOS and Linux machines; the run's summary has the table, and its artifact what a failed story left: a picture of the window, the port's log and the app's. `crates/app-driver` starts and works the app, and is not tied to Settings or to this app's window.
+`.github/workflows/app-stories.yml` runs them every night on GitHub's macOS (Apple Silicon and Intel) and Linux machines; the run's summary has the table, and its artifact what a failed story left: a picture of the window, the port's log and the app's. `crates/app-driver` starts and works the app, and is not tied to Settings or to this app's window.
 
 ## Layers
 
@@ -67,9 +69,10 @@ Stories of `l2` and `l3` are listed as "Needs a Mac". Their steps are written, a
 
 - `covers` names the inventory ids and the states a story shows. Every id in the inventory needs a story, and a test says which has none.
 - `fixture` names a file in `qa/fixtures/app` or `qa/fixtures/settings` (`defaults` when absent); `given` is laid over it.
-- A fixture's `window` is Settings on its own when absent, `whole` for the main window, or `first-use`. `tabs: [chat]` mounts Chat beside Home, and `hello` the SDK's smallest app, over an engine in memory that `restart` keeps.
+- A fixture's `window` is Settings on its own when absent, `whole` for the main window, or `first-use`. `tabs: [chat]` mounts Chat, for the plus to open, and `hello` the SDK's smallest app, over an engine in memory that `restart` keeps.
 - `sizes: all` runs the story once at each of seven sizes, as `id@w1` to `id@w7` (`SIZES` in `story.rs`): from 720 by 600 with the largest text to 3440 by 1440. A fault of some sizes only is marked in `known_at: {w2: {why, fails}}`.
 - `given: {system: true}` runs the story where the file picker and the browser are answered. No painted words are read there.
+- In a text check, `contains: "$CAPSULE"` looks for the full path of the story’s Capsule folder.
 - `backend` holds what must be true behind the window: calls made, settings kept, files written, a secret kept nowhere.
 - Tags `later` and `not-available` mark a story of a row that is off, so the table counts it apart; such a story has to check that it is `disabled`.
 
@@ -77,7 +80,7 @@ A target is an id, or a map of `role`, `name`, `text` and `within`. `text` is wh
 
 | Verb | Does |
 | --- | --- |
-| `open` | shows a page by its route, `{route, of}` for a page about one thing. `home` is Home, which takes over once first use is done; `first-use/<step>` presses its way to `terms`, `sign-in`, `id`, `models`, `integrations` or `finish` |
+| `open` | shows a page by its route, `{route, of}` for a page about one thing. `window` is the main window as it is, which takes over once first use is done; `first-use/<step>` presses its way to `terms`, `sign-in`, `id`, `models`, `integrations` or `finish` |
 | `act` | `click`, `double`, `right`, `hover`, `press`, `release`, `scroll`, `focus` |
 | `key`, `type` | presses keys, types text where the focus is |
 | `wait` | `{until: idle, present, absent or focused, target}` |
@@ -88,10 +91,10 @@ A target is an id, or a map of `role`, `name`, `text` and `within`. `text` is wh
 | `model` | what Chat's model does next: `{says: words}`, `{hangs: true}` until it is stopped, or `{missing: id}` to take it off the computer, with `refuses: words` for a download that fails; script replies after the download |
 | `pick` | answers the file picker |
 | `double_every` | `{on: [routes], in: id, but: [ids]}`: presses every button of those pages twice at once, each in a window of its own; it fails when something is asked for twice in the same words |
-| `paste` | `{text, times}`: puts the text, that many times over, on the clipboard and pastes it |
+| `paste` | `{text, times}`: pastes repeated text on the simulated clipboard, up to 16,000,000 bytes |
 | `forget_url` | puts an empty page in the place of the last one opened, so that opening the same page again is seen |
 | `play_out` | lets first use's motion end, which runs on the system's clock; `resend-wait` ends the wait for another code |
-| `updates` | the state of updates: `{stage, version, problem, click_failed}` |
+| `updates` | the state of updates: `{stage, version, problem, click_failed, unchecked}`; `unchecked: true` is a last check that could not read the feed |
 | `resize_through` | `{from, to, by, expect}`: resizes the window a little at a time and back, with the checks made at every size |
 | `pass` | lets seconds go by |
 | `restart` | closes the window and opens it on the same settings |

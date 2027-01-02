@@ -6,6 +6,7 @@
 //! out, recent calls and the server's log come later.
 
 use std::rc::Rc;
+use ui::assets::IconName;
 
 use ui::component::button::Button;
 use ui::component::description_list::DescriptionList;
@@ -66,19 +67,23 @@ pub fn sub_page(inputs: &PageInputs) -> SettingPage {
             .title("Remove")
             .item(remove(&connection.id, &connection.name, inputs)),
     ];
-    groups.push(SettingGroup::new().title("Later").items([
-        states::later(part_id("sign-out"), "Sign out", "Comes in a later version."),
-        states::later(
-            part_id("recent-calls"),
-            "Recent calls",
-            "Comes in a later version.",
-        ),
-        states::later(
-            part_id("server-log"),
-            "Server log",
-            "Comes in a later version.",
-        ),
-    ]));
+    // Rows for a later version are left out, as on every other page.
+    let later = inputs.left_out.then(|| {
+        SettingGroup::new().title("Later").items([
+            states::later(part_id("sign-out"), "Sign out", "Comes in a later version."),
+            states::later(
+                part_id("recent-calls"),
+                "Recent calls",
+                "Comes in a later version.",
+            ),
+            states::later(
+                part_id("server-log"),
+                "Server log",
+                "Comes in a later version.",
+            ),
+        ])
+    });
+    groups.extend(later);
     page.groups(groups)
 }
 
@@ -99,6 +104,7 @@ fn tools(inputs: &PageInputs) -> Vec<SettingItem> {
             .into_any_element(),
             Some(Ok(tools)) if tools.is_empty() => states::empty(
                 ids::part(&id, "empty"),
+                IconName::Tools,
                 "No tools",
                 "This server offers no tools.",
                 None,
@@ -123,6 +129,29 @@ fn tools(inputs: &PageInputs) -> Vec<SettingItem> {
     })]
 }
 
+/// Ask before removing the connection `id`, called `name`, and remove it
+/// once confirmed.
+pub fn ask_remove(
+    view: ui::WeakEntity<super::super::Settings>,
+    id: String,
+    name: String,
+    window: &mut ui::Window,
+    cx: &mut ui::App,
+) {
+    confirm::open(
+        ids::control(PAGE, "remove-dialog"),
+        format!("Remove {name}?"),
+        "Apps can no longer use its tools, and its sign-in is forgotten.",
+        "Remove",
+        Rc::new(move |_, cx| {
+            let id = id.clone();
+            let _ = view.update(cx, |view, cx| view.remove_connection(id, cx));
+        }),
+        window,
+        cx,
+    );
+}
+
 fn remove(id: &str, name: &str, inputs: &PageInputs) -> SettingItem {
     let busy = inputs.connectors.removing.contains(id);
     let usable = inputs.engine.is_some() && !inputs.offline;
@@ -132,23 +161,10 @@ fn remove(id: &str, name: &str, inputs: &PageInputs) -> SettingItem {
         Button::new(part_id("remove"))
             .label("Remove")
             .small()
-            .outline()
             .loading(busy)
             .disabled(busy || !usable)
             .on_click(move |_, window, cx| {
-                let (view, id) = (view.clone(), id.clone());
-                confirm::open(
-                    ids::control(PAGE, "remove-dialog"),
-                    format!("Remove {name}?"),
-                    "Apps can no longer use its tools, and its sign-in is forgotten.",
-                    "Remove",
-                    Rc::new(move |_, cx| {
-                        let id = id.clone();
-                        let _ = view.update(cx, |view, cx| view.remove_connection(id, cx));
-                    }),
-                    window,
-                    cx,
-                );
+                ask_remove(view.clone(), id.clone(), name.clone(), window, cx)
             })
     });
     let failed = inputs.connectors.failed.clone().map(|(_, why)| why);

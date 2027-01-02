@@ -1,15 +1,17 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What the search box can find: the apps on the rail, the pages and
+//! What the search box can find: the apps in the lineup, the pages and
 //! sections of Settings, and the window's commands.
 
 use find::{Candidate, ItemKey};
 use ui::{App, SharedString};
 
 use super::open::Target;
-use crate::settings::nav;
+use crate::settings::app_pages::{self, InstalledApp};
+use crate::settings::data_privacy::{FILES_KIT, WEB_KIT};
 use crate::settings::pages::slug;
+use crate::settings::{nav, APPS};
 use crate::Shell;
 
 /// What sort of thing an [`Item`] is.
@@ -91,18 +93,25 @@ fn page_key(page: &str) -> ItemKey {
 
 /// What is opened with `key`: the page, for a section of one.
 pub(super) fn whole(key: ItemKey) -> ItemKey {
+    // The slash in the key of an app's page is not a section's.
+    if app_pages::app_of(&key.id).is_some() {
+        return key;
+    }
     match key.id.split_once('/') {
         Some((page, _)) if key.source == SETTING => page_key(page),
         _ => key,
     }
 }
 
-/// Everything there is to find now: the apps in rail order, Settings where
+/// Everything there is to find now: the apps in lineup order, Settings where
 /// it is offered, then the window's commands.
-pub(super) fn all(shell: &Shell) -> Vec<Item> {
+pub(super) fn all(shell: &Shell, cx: &App) -> Vec<Item> {
     let mut all = apps(shell);
     if shell.settings.offered() {
         all.extend(settings());
+        if let Some(list) = shell.settings.apps() {
+            all.extend(list.read(cx).paged().map(app_settings));
+        }
     }
     all.extend(commands(shell));
     all
@@ -111,30 +120,35 @@ pub(super) fn all(shell: &Shell) -> Vec<Item> {
 /// What is on screen behind the box.
 pub(crate) fn on_screen(shell: &Shell, cx: &App) -> ItemKey {
     match shell.settings() {
-        Some(settings) => page_key(settings.read(cx).page(cx)),
-        None => app_key(shell.selected_tab()),
+        Some(settings) => page_key(&settings.read(cx).page_key(cx)),
+        None => app_key(shell.selected_app()),
     }
 }
 
-/// The rail, so an app that only has its place here is in it too.
+/// The lineup, so an app that only has its place here is in it too.
 fn apps(shell: &Shell) -> Vec<Item> {
-    let listed = shell.tabs.iter().enumerate().map(|(at, tab)| Item {
-        candidate: Candidate {
-            key: app_key(&tab.id),
-            ..item(APP, "", tab.title.as_ref(), &[])
-        },
-        kind: Kind::App,
-        icon: tab.icon.clone(),
-        // Home is always open.
-        note: if at > 0 && shell.open.contains(&at) {
-            "Open".into()
-        } else {
-            "App".into()
-        },
-        keys: None,
-        suggested: false,
-        target: Target::Tab(tab.id.clone()),
-    });
+    // Not "No tabs open", which is first and is not a tab.
+    let listed = shell
+        .listed
+        .iter()
+        .enumerate()
+        .filter(|(at, _)| crate::tabs::names_a_tab(*at))
+        .map(|(at, tab)| Item {
+            candidate: Candidate {
+                key: app_key(&tab.id),
+                ..item(APP, "", tab.title.as_ref(), &[])
+            },
+            kind: Kind::App,
+            icon: tab.icon.clone(),
+            note: if shell.last_shown(at).is_some() {
+                "Open".into()
+            } else {
+                "App".into()
+            },
+            keys: None,
+            suggested: false,
+            target: Target::Tab(tab.id.clone()),
+        });
     listed.collect()
 }
 
@@ -150,7 +164,7 @@ fn settings() -> Vec<Item> {
             note: note.into(),
             keys: None,
             suggested: false,
-            target: Target::Page(page.key, tab),
+            target: Target::Page(page.key.into(), tab),
         };
         let words = WORDS.iter().find(|(key, _)| *key == page.key);
         let words = words.map_or(&[][..], |(_, words)| words);
@@ -169,6 +183,24 @@ fn settings() -> Vec<Item> {
         }
     }
     found
+}
+
+/// The page of `app`, by the app's name.
+fn app_settings(app: &InstalledApp) -> Item {
+    let title = format!("{} settings", app.name);
+    let mut words = Vec::new();
+    words.extend(app.has_permissions().then_some("approvals"));
+    words.extend(app.names_kit(FILES_KIT).then_some("folders"));
+    words.extend(app.names_kit(WEB_KIT).then_some("web access"));
+    Item {
+        candidate: item(SETTING, app.key(), title, &words),
+        kind: Kind::Setting,
+        icon: app.icon.clone().into(),
+        note: APPS.into(),
+        keys: None,
+        suggested: false,
+        target: Target::Page(app.key().into(), None),
+    }
 }
 
 fn commands(shell: &Shell) -> Vec<Item> {

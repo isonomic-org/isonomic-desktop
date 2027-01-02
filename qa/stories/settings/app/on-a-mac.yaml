@@ -1,0 +1,38 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: app
+stories:
+- id: app.link-folder
+  title: 'App page, settings.app.com-isonomic-chat.link-folder: press, pick a folder'
+  covers: {'settings.app.{app}.link-folder': [rest, hover, pressed, focused, disabled]}
+  layer: l3
+  steps:
+  - open: settings/app/com.isonomic.chat
+  - wait: {until: present, target: settings.app.com-isonomic-chat.link-folder}
+  - expect: {role: {target: settings.app.com-isonomic-chat.link-folder, is: Button}, named: settings.app.com-isonomic-chat.link-folder}
+  - act: {hover: settings.app.com-isonomic-chat.link-folder}
+  - shot: hover
+  - act: {press: settings.app.com-isonomic-chat.link-folder}
+  - shot: pressed
+  - act: {release: settings.app.com-isonomic-chat.link-folder}
+  - wait: {until: idle}
+  - act: {focus: settings.app.com-isonomic-chat.link-folder}
+  - wait: {until: focused, target: settings.app.com-isonomic-chat.link-folder}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {alive: true}
+- id: privacy.flow.link-folder-real
+  title: 'Link a folder through the system picker: the engine holds the grant, Chat can read a file in it; Unlink: Chat can no longer read it'
+  covers: {'settings.app.{app}.link-folder': ['flow:link-folder-real']}
+  layer: l3
+  steps:
+  - open: settings/app/com.isonomic.chat
+  - act: {click: settings.app.com-isonomic-chat.link-folder}
+  - system: {open_panel: '{fixture:notes-folder}'}
+  - wait: {until: present, target: settings.app.com-isonomic-chat.folders.notes, limit: 15000}
+  - chat: {send: read notes/a.txt, expect: file-read}
+  - act: {click: settings.app.com-isonomic-chat.folders.notes.unlink}
+  - chat: {send: read notes/a.txt, expect: refused-or-asks}
+  backend:
+  - engine: {permissions.list: {app: chat, folders: 0}}

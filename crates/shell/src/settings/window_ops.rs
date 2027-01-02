@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What the window hands Settings and what Settings changes in the window:
-//! the apps on the rail, the window's keys, the problem reports kept on
+//! the apps in the lineup, the window's keys, the problem reports kept on
 //! this computer and how they are sent, an app's sub-page under Apps, and
 //! putting every window setting back to its default.
 
@@ -17,28 +17,14 @@ use reports::store::Pending;
 use ui::{AppContext as _, Context};
 
 use super::data::Loaded;
-use super::data_privacy::{InstalledApp, Shortcut};
-use super::pages::{advanced, apps};
+use super::data_privacy::Shortcut;
+use super::pages::advanced;
 use super::Settings;
 
 /// The report-mode saves under way, the last one last.
 pub type Saving = Shared<BoxFuture<'static, ()>>;
 
 impl Settings {
-    /// The apps on the rail, in rail order.
-    pub fn set_apps(&mut self, installed: Vec<InstalledApp>, cx: &mut Context<Self>) {
-        if self.apps != installed {
-            self.apps = installed;
-            self.privacy.asked = false;
-            cx.notify();
-        }
-    }
-
-    /// The apps on the rail, as Settings has them.
-    pub fn apps(&self) -> &[InstalledApp] {
-        &self.apps
-    }
-
     /// The keys the window handles.
     pub fn set_shortcuts(&mut self, shortcuts: Vec<Shortcut>, cx: &mut Context<Self>) {
         self.shortcuts = shortcuts;
@@ -158,33 +144,18 @@ impl Settings {
         .detach();
     }
 
-    /// Open the sub-page of the app `id` under Apps.
-    pub fn open_installed_app(&mut self, id: String, cx: &mut Context<Self>) {
-        if self.page(cx) != apps::PAGE {
-            self.open(apps::PAGE, cx);
-        }
-        self.app_open = Some(id);
-        self.selection.update(cx, |selection, cx| {
-            selection.open_sub_page(apps::APP_PAGE, cx)
-        });
-    }
-
-    /// The app whose sub-page is open under Apps.
-    pub fn app_open(&self) -> Option<&str> {
-        self.app_open.as_deref()
-    }
-
     /// Put every window setting back to its default, and apply the look
     /// that gives. What the engine holds is not touched, nor the
     /// person's own words in Dictionary.
     pub fn reset_all(&mut self, cx: &mut Context<Self>) {
         self.dictionary.removed = None;
+        self.files.failed = None;
         let model = self.model.clone();
         model.update(cx, |model, cx| model.reset_all(cx));
         advanced::after_reset(&model, cx);
     }
 
-    /// Open Connectors on its Custom tab.
+    /// Open Connectors on its Catalog tab, where servers are added by hand.
     pub fn open_custom_connectors(&mut self, cx: &mut Context<Self>) {
         let page = super::pages::connectors::PAGE;
         let Some(ix) = super::nav::index(page) else {
@@ -192,6 +163,6 @@ impl Settings {
         };
         self.open(page, cx);
         self.selection
-            .update(cx, |selection, cx| selection.select_tab(ix, 2, cx));
+            .update(cx, |selection, cx| selection.select_tab(ix, 1, cx));
     }
 }

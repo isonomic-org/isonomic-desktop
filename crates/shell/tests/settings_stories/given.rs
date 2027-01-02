@@ -9,7 +9,8 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use serde_json::Value;
-use shell::settings::data_privacy::{InstalledApp, Shortcut};
+use shell::settings::app_pages::InstalledApp;
+use shell::settings::data_privacy::Shortcut;
 use shell::settings::pages::about::AboutInputs;
 use shell::updates::{UpdateStage, UpdateStatus};
 
@@ -37,6 +38,7 @@ pub fn status(has: &Value) -> Result<UpdateStatus, String> {
         },
         version: text(&has["version"]),
         problem: has["problem"].as_str().map(str::to_string),
+        unchecked: has["unchecked"].as_bool().unwrap_or(false),
         ..UpdateStatus::default()
     })
 }
@@ -48,6 +50,8 @@ impl World {
             id: text(&app["id"]),
             name: text(&app["name"]),
             version: text(&app["version"]),
+            icon: "chat".into(),
+            own_page: None,
             kits: strings(&app["kits"]),
         })
         .collect()

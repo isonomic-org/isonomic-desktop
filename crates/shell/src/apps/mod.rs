@@ -4,41 +4,54 @@
 //! The app host: first-party apps are crates compiled into the window.
 //!
 //! An app crate implements the SDK's `isonomic_app::App` and the window
-//! links it with `isonomic_app::register`. Each registration becomes a rail
-//! entry. The app is built the first time its tab is opened: the shell asks
+//! links it with `isonomic_app::register`. Each registration becomes a lineup
+//! entry. The shell shows new or expanded permissions before it asks
 //! the engine for the app's token (`apps.grant`, from the app's own
 //! manifest), scopes a client to it and hands the app its context. From then
-//! on the tab draws the app's root view and the rail follows its attention
-//! signal. The shell never calls the engine for the app.
+//! on the tab draws the app's root view and its tabs follow its attention
+//! signal. The shell never calls the engine for the app. An app with work of
+//! its own to do can be built when the window opens instead
+//! ([`AppTab::load_at_start`]).
+//!
+//! An app can have several tabs. Each builds the app again
+//! ([`AppTab::another`]), so no two share a view; they share the token.
 //!
 //! The hardware profile caps how many apps stay loaded ([`loaded_cap`]).
 //! Past the cap the shell unloads the least recently used: the app's
 //! `on_unload` runs, its view is dropped, and the next open builds it
 //! again with the token it already has.
 
+pub mod asks;
+mod consent;
 mod lineup;
 mod links;
 
+use std::sync::{Mutex, MutexGuard};
+
+use futures::future::{FutureExt as _, Shared};
+use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
-use isonomic_app::{AppContext, Attention, LoadedApp, Registration, SettingsStore, WindowRequests};
+use isonomic_app::{
+    AppContext, Attention, LoadedApp, OpenedFile, Registration, SettingsStore, WindowRequests,
+};
 use isonomic_client::{AppClient, Client};
 
-use crate::folders::{self, Folders};
+use crate::lifecycle::{ASK_AGAIN, ASK_AGAIN_MOST};
 use crate::user_input::UserInput;
 pub(crate) use lineup::Placeholder;
-pub use lineup::{lineup, Entry, Place, LINEUP};
+pub use lineup::{lineup, place_of, Entry, Place, LINEUP};
 use links::keep_link;
 pub use links::{link_label, link_segment, link_target, LINK_MAX, PENDING_LINKS_MAX};
 use tokio::sync::watch;
-use ui::base::{h_flex, v_flex};
+use ui::base::h_flex;
 use ui::component::alert::Alert;
 use ui::component::spinner::Spinner;
 use ui::component::theme::ActiveTheme as _;
 use ui::component::Sizable as _;
 use ui::{
     div, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _,
-    Render, SharedString, Styled as _, TestSupportExt as _, Window,
+    Render, SharedString, Styled as _, Task, TestSupportExt as _, Window,
 };
 
 /// How many apps stay loaded on a machine of `profile` (the engine
@@ -60,6 +73,7 @@ pub struct AppHost {
     requests: Option<Arc<dyn WindowRequests>>,
     /// Whether the person is acting in an app now, for approval tokens.
     input: Arc<UserInput>,
+    fixture: bool,
 }
 
 impl AppHost {
@@ -71,6 +85,15 @@ impl AppHost {
             settings,
             requests: None,
             input: Arc::default(),
+            fixture: false,
+        }
+    }
+
+    /// A test window with preapproved apps. Never records decisions.
+    pub fn for_fixture(client: Client, settings: Arc<dyn SettingsStore>) -> Self {
+        Self {
+            fixture: true,
+            ..Self::new(client, settings)
         }
     }
 
@@ -90,6 +113,10 @@ impl ui::EventEmitter<Stopped> for AppTab {}
 pub enum AppState {
     /// Not opened yet.
     Closed,
+    /// Waiting for a decision on the registered manifest.
+    Reviewing,
+    /// Stay closed until the person explicitly returns to review.
+    Declined,
     /// Waiting for the engine to grant its token.
     Granting,
     Open(LoadedApp),
@@ -97,33 +124,157 @@ pub enum AppState {
     Failed(String),
 }
 
-/// One app's tab: its registration, its state, and what the rail shows.
+/// An app's token, which all its tabs share.
+#[derive(Default)]
+enum Grant {
+    #[default]
+    None,
+    /// Asked of the engine, by the ask with this number; every tab that
+    /// opens meanwhile waits for it.
+    Asking(u64, Weak<Asking>),
+    Granted(AppClient),
+}
+
+/// An app's token, and how many times it was asked for.
+#[derive(Default)]
+struct Grants {
+    now: Grant,
+    asks: u64,
+}
+
+type Asking = Shared<Task<Result<AppClient, String>>>;
+
+/// One app's tab: its registration, its state, and what its tab shows.
 pub struct AppTab {
     registration: Registration,
+    // The lineup keeps the first tab even when only another view is open.
+    siblings: Vec<ui::WeakEntity<AppTab>>,
     host: AppHost,
     state: AppState,
+    grant_request: consent::GrantRequest,
+    /// Only waiting tabs own this request. Detached callbacks await a
+    /// clone of the future without keeping the request eligible for reuse.
+    waiter: Option<Rc<Asking>>,
     attention: Attention,
-    /// The app's client, once the engine has granted its token. Kept
-    /// across an unload.
-    client: Option<AppClient>,
+    /// The app's token, asked for or granted. Kept across an unload, and
+    /// shared by every tab of the app.
+    client: Rc<Mutex<Grants>>,
     /// Deep links that arrived before the app was built.
     pending_links: Vec<String>,
-    /// The folders linked to the app, for an app offered the files kit.
-    /// Made when the app first opens.
-    folders: Option<ui::Entity<Folders>>,
+    /// Files picked for the app's asks (by tag) before it was built.
+    pending_files: Vec<(String, Vec<OpenedFile>)>,
+    /// Being built without its tab being opened.
+    behind: bool,
 }
 
 impl AppTab {
     pub fn new(registration: Registration, host: AppHost) -> Self {
         Self {
             registration,
+            siblings: Vec::new(),
             host,
             state: AppState::Closed,
+            grant_request: Default::default(),
+            waiter: None,
             attention: Attention::None,
-            client: None,
+            client: Rc::default(),
             pending_links: Vec::new(),
-            folders: None,
+            pending_files: Vec::new(),
+            behind: false,
         }
+    }
+
+    /// Another tab of the same app, not opened yet: a view of its own, on
+    /// the token the app has.
+    pub fn another(&self) -> Self {
+        Self {
+            client: Rc::clone(&self.client),
+            ..Self::new(self.registration.clone(), self.host.clone())
+        }
+    }
+
+    pub(crate) fn add_sibling(&mut self, cx: &mut Context<Self>) -> ui::Entity<Self> {
+        let tab = cx.new(|_| self.another());
+        self.siblings.retain(|weak| weak.upgrade().is_some());
+        self.siblings.push(tab.downgrade());
+        tab
+    }
+
+    pub(crate) fn live_tab(first: &ui::Entity<Self>, cx: &ui::App) -> Option<ui::Entity<Self>> {
+        std::iter::once(first.clone())
+            .chain(
+                first
+                    .read(cx)
+                    .siblings
+                    .iter()
+                    .filter_map(|weak| weak.upgrade()),
+            )
+            .find(|tab| matches!(tab.read(cx).state(), AppState::Open(_)))
+    }
+
+    /// A failed settings callback stops only the view that supplied it.
+    pub(crate) fn settings_call<T>(
+        &mut self,
+        cx: &mut Context<Self>,
+        call: impl FnOnce(&LoadedApp, &mut ui::App) -> T,
+    ) -> Option<T> {
+        let AppState::Open(app) = &self.state else {
+            return None;
+        };
+        match reports::panic::contain(|| call(app, cx)) {
+            Ok(value) => Some(value),
+            Err(error) => {
+                self.stopped(error, cx);
+                None
+            }
+        }
+    }
+
+    fn grants(&self) -> MutexGuard<'_, Grants> {
+        self.client.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn granted(&self) -> Option<AppClient> {
+        match &self.grants().now {
+            Grant::Granted(client) => Some(client.clone()),
+            _ => None,
+        }
+    }
+
+    /// The engine's answer to the app's grant: the one on its way, which
+    /// another tab of the app may have asked for, or a new ask.
+    fn grant(&self, approved: asks::Approved, cx: &mut Context<Self>) -> Rc<Asking> {
+        let mut grants = self.grants();
+        if let Grant::Asking(_, asking) = &grants.now {
+            if let Some(pending) = asking.upgrade() {
+                return pending;
+            }
+        }
+        grants.asks += 1;
+        let ask = grants.asks;
+        let client = self.host.client.clone();
+        // Settled here, not by a tab: the tabs waiting may all be gone.
+        let shared = Rc::clone(&self.client);
+        let asking = cx
+            .spawn(async move |_, _| {
+                let granted = approved.grant(&client).await;
+                let mut grants = shared.lock().unwrap_or_else(|e| e.into_inner());
+                // A closed request cannot publish over a newer grant.
+                if matches!(&grants.now, Grant::Asking(asked, waiting)
+                    if *asked == ask && waiting.strong_count() > 0)
+                {
+                    // A failed grant is asked again by the next tab to open.
+                    grants.now = match &granted {
+                        Ok(client) => Grant::Granted(client.clone()),
+                        Err(_) => Grant::None,
+                    };
+                }
+                granted
+            })
+            .shared();
+        let asking = Rc::new(asking);
+        grants.now = Grant::Asking(ask, Rc::downgrade(&asking));
+        asking
     }
 
     pub fn registration(&self) -> &Registration {
@@ -134,12 +285,7 @@ impl AppTab {
         &self.state
     }
 
-    /// The app's linked folders, once it has opened, if it may have any.
-    pub fn folders(&self) -> Option<&ui::Entity<Folders>> {
-        self.folders.as_ref()
-    }
-
-    /// What the app last asked of the rail.
+    /// What the app last asked of the window.
     pub fn attention(&self) -> Attention {
         self.attention
     }
@@ -147,28 +293,43 @@ impl AppTab {
     /// The tab was selected. The first time, grant the app's token, then
     /// build the app. Later calls do nothing; a failed grant is tried again.
     pub fn activate(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !matches!(self.state, AppState::Closed | AppState::Failed(_)) {
-            return;
-        }
-        if let Some(client) = self.client.clone() {
-            self.open(client, window, cx);
-            return;
-        }
-        self.state = AppState::Granting;
-        cx.notify();
-        let client = self.host.client.clone();
-        let manifest = self.registration.manifest().clone();
+        self.behind = false;
+        self.ask(window, cx).detach();
+    }
+
+    /// Build the app without its tab being opened: once the engine is
+    /// connected, and again after a failed grant, waiting longer each time.
+    /// It ends once the app has been built, by this or by the person; from
+    /// then on the app unloads and opens as any other. The keyboard stays
+    /// where it is.
+    pub(crate) fn load_at_start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let mut live = self.host.client.live();
         cx.spawn_in(window, async move |tab, cx| {
-            let granted = client.grant(manifest).await;
-            let _ = tab.update_in(cx, |tab, window, cx| match granted {
-                // Closed meanwhile, or built by an earlier ask.
-                _ if !matches!(tab.state, AppState::Granting) => {}
-                Ok(token) => tab.open(client.scoped(token), window, cx),
-                Err(error) => {
-                    tab.state = AppState::Failed(error.to_string());
-                    cx.notify();
+            let mut pause = ASK_AGAIN;
+            while live.wait_for(|live| live.connected).await.is_ok() {
+                let asked = tab.update_in(cx, |tab, window, cx| {
+                    if !matches!(tab.state, AppState::Closed | AppState::Failed(_))
+                        || tab.granted().is_some()
+                    {
+                        return None;
+                    }
+                    tab.behind = true;
+                    Some(tab.ask(window, cx))
+                });
+                let Ok(Some(asked)) = asked else {
+                    return; // built once already, or the tab is gone
+                };
+                asked.await;
+                if !matches!(
+                    tab.read_with(cx, |tab, _| tab.granted().is_none()
+                        && matches!(tab.state, AppState::Failed(_))),
+                    Ok(true)
+                ) {
+                    return;
                 }
-            });
+                cx.background_executor().timer(pause).await;
+                pause = (pause * 2).min(ASK_AGAIN_MOST);
+            }
         })
         .detach();
     }
@@ -185,7 +346,22 @@ impl AppTab {
                 let view = app.view().entity_id();
                 ui::App::notify(cx, view);
             }
+            AppState::Declined => {}
             _ => keep_link(&mut self.pending_links, url),
+        }
+    }
+
+    /// Hand the app the files picked for its ask `tag`. An app that isn't
+    /// built yet gets them once it is.
+    pub fn files_opened(&mut self, tag: &str, files: Vec<OpenedFile>, cx: &mut Context<Self>) {
+        match &self.state {
+            AppState::Open(app) => {
+                if let Err(error) = reports::panic::contain(|| app.files_opened(tag, files, cx)) {
+                    self.stopped(error, cx);
+                }
+            }
+            AppState::Declined => {}
+            _ => self.pending_files.push((tag.to_string(), files)),
         }
     }
 
@@ -220,17 +396,20 @@ impl AppTab {
     }
 
     /// The tab was closed: unload the app if it is built, and forget a
-    /// grant on its way, a failure and links still waiting. The next
+    /// grant on its way, a failure and links and files still waiting. The next
     /// activation starts over.
     pub fn close(&mut self, cx: &mut Context<Self>) {
         self.unload(cx);
         self.state = AppState::Closed;
         self.pending_links.clear();
+        self.pending_files.clear();
+        // Only the last waiter invalidates the pending grant.
+        self.waiter = None;
         cx.notify();
     }
 
     fn open(&mut self, client: AppClient, window: &mut Window, cx: &mut Context<Self>) {
-        self.client = Some(client.clone());
+        // Only the shared grant task may publish a token across tabs.
         let id = self.registration.manifest().id.clone();
         let (mut context, attention) =
             AppContext::new(&id, client, Arc::clone(&self.host.settings));
@@ -240,7 +419,16 @@ impl AppTab {
         // The shell's client mints, and only while the person acts here.
         context = context.with_user_actions(self.host.input.source(self.host.client.agents()));
         let registration = &self.registration;
-        let app = match reports::panic::contain(|| registration.open(context, window, cx)) {
+        let focused = window.focused(cx);
+        let built = reports::panic::contain(|| registration.open(context, window, cx));
+        if std::mem::take(&mut self.behind) {
+            // An app may take the keyboard as it is built; nobody opened it.
+            match focused {
+                Some(focused) => focused.focus(window, cx),
+                None => window.blur(cx),
+            }
+        }
+        let app = match built {
             Ok(app) => app,
             Err(error) => return self.stopped(error, cx),
         };
@@ -249,14 +437,12 @@ impl AppTab {
                 return self.stopped(error, cx);
             }
         }
-        self.state = AppState::Open(app);
-        if self.folders.is_none() && folders::offered(self.registration.manifest()) {
-            let (client, name) = (
-                self.host.client.clone(),
-                self.registration.manifest().name.clone(),
-            );
-            self.folders = Some(cx.new(|cx| Folders::new(&id, &name, client, cx)));
+        for (tag, files) in std::mem::take(&mut self.pending_files) {
+            if let Err(error) = reports::panic::contain(|| app.files_opened(&tag, files, cx)) {
+                return self.stopped(error, cx);
+            }
         }
+        self.state = AppState::Open(app);
         self.follow(attention, cx);
         cx.notify();
     }
@@ -297,8 +483,7 @@ impl Render for AppTab {
                 };
                 let (down, up) = (arm(&self.host.input, &id), arm(&self.host.input, &id));
                 let (key, key_up) = (arm(&self.host.input, &id), arm(&self.host.input, &id));
-                let host = host
-                    .capture_any_mouse_down(move |_, window, cx| down(window, cx))
+                host.capture_any_mouse_down(move |_, window, cx| down(window, cx))
                     .capture_any_mouse_up(move |_, window, cx| up(window, cx))
                     .capture_key_down(move |event, window, cx| {
                         if !event.is_held {
@@ -307,20 +492,13 @@ impl Render for AppTab {
                     })
                     // A focused button clicks on the release of Enter or Space.
                     .capture_key_up(move |_, window, cx| key_up(window, cx))
-                    .child(app.view());
-                // The folders bar is the window's, outside the app's root,
-                // so a click on it is never the person acting in the app. It
-                // sits below the app: an app that hosts the window's header
-                // keeps the top edge for it and the window's controls.
-                match &self.folders {
-                    Some(folders) => v_flex()
-                        .size_full()
-                        .child(host.flex_1().min_h_0())
-                        .child(folders::bar(folders, &name, cx))
-                        .into_any_element(),
-                    None => host.into_any_element(),
-                }
+                    .child(app.view())
+                    .into_any_element()
             }
+            AppState::Reviewing => host
+                .child(consent::asking(self.registration.manifest(), cx))
+                .into_any_element(),
+            AppState::Declined => host.child(consent::declined(&name, cx)).into_any_element(),
             AppState::Closed | AppState::Granting => host
                 .child(
                     h_flex()
@@ -339,7 +517,7 @@ impl Render for AppTab {
                     div().id("app-failed").test_support().p_6().child(
                         Alert::error(
                             "app-failed-alert",
-                            format!("{error}. Open it again from the rail to retry."),
+                            format!("{error}. Open it again to retry."),
                         )
                         .title(format!("{name} couldn't open")),
                     ),
