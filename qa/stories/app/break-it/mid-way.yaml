@@ -51,7 +51,7 @@ stories:
   - expect: {'off': {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
   - act: {click: {role: Switch, name: Share anonymous usage data to help improve Isonomic}}
   - open: settings/appearance
-  - expect: {selected: {role: Tab, name: Match system}}
+  - expect: {selected: {role: Tab, name: System}}
   - act: {click: {role: Tab, name: Dark}}
   - wait: {until: idle}
   - expect: {selected: {role: Tab, name: Dark}, theme: dark}
