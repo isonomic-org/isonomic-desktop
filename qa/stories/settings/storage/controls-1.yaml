@@ -11,7 +11,12 @@ stories:
   - act: {click: {role: TreeItem, name: Capsule & storage}}
   - wait: {until: idle}
   - expect: {present: settings.storage}
-  - expect: {text: {target: settings.storage, contains: [This computer, What takes space, By app, Location, Clean up, Protection, Your data]}}
+  - expect: {text: {target: settings.storage, contains: [What takes space, Location, Clean up, Protection, Your data]}}
+  - expect: {text: {target: settings.storage.models, contains: 7.0 GB in 2 models}}
+  - expect: {absent: settings.storage.isonomic-share}
+  - expect: {absent: settings.storage.what-takes-space}
+  - expect: {absent: settings.storage.by-app}
+  - expect: {absent: settings.storage.models-folder}
   - expect: {all_named: settings.window}
   backend:
   - engine_calls: reads
@@ -20,34 +25,6 @@ stories:
   title: 'Capsule & storage: settings.storage.disk in state "reading"'
   covers: {settings.storage.disk: [reading]}
   blocked: 'Not here: the disk is read before the first frame can be looked at.'
-- id: storage.isonomic-share
-  title: 'Capsule & storage, settings.storage.isonomic-share: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.storage.isonomic-share: [disabled]}
-  tags: [not-available]
-  steps:
-  - open: settings/storage
-  - expect: {present: settings.storage.isonomic-share, disabled: settings.storage.isonomic-share, text: {target: settings.storage.isonomic-share, contains: Not available yet}}
-  - act: {hover: settings.storage.isonomic-share}
-  - pass: 1
-  - expect: {present: settings.storage.isonomic-share.why, changed: {target: settings.storage, state: text}}
-  - act: {click: settings.storage.isonomic-share}
-  - wait: {until: idle}
-  - expect: {alive: true}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
-- id: storage.isonomic-share@not-available
-  title: 'Capsule & storage: settings.storage.isonomic-share in state "not-available"'
-  covers: {settings.storage.isonomic-share: [not-available]}
-  tags: [not-available]
-  steps:
-  - open: settings/storage
-  - expect: {present: settings.storage.isonomic-share, disabled: settings.storage.isonomic-share, text: {target: settings.storage.isonomic-share, contains: Not available yet}}
-  - act: {click: settings.storage.isonomic-share}
-  - wait: {until: idle}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
 - id: storage.models@reading
   title: 'Capsule & storage: settings.storage.models in state "reading"'
   covers: {settings.storage.models: [reading]}
@@ -71,97 +48,25 @@ stories:
   steps:
   - open: settings/storage
   - expect: {text: {target: settings.storage.models, contains: No models installed}}
-- id: storage.what-takes-space
-  title: 'Capsule & storage, settings.storage.what-takes-space: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.storage.what-takes-space: [disabled]}
-  tags: [not-available]
+- id: storage.models@unknown
+  title: 'Models with missing sizes do not show a partial total'
+  covers: {settings.storage.models: [unknown]}
+  given:
+    engine:
+      models:
+      - {id: small, name: Small model, capabilities: [chat], remote: false, recommended: true, size_bytes: 2000000000, state: ready, fits: true}
+      - {id: medium, name: Medium model, capabilities: [chat], remote: false, recommended: false, state: stopped, fits: true}
   steps:
   - open: settings/storage
-  - expect: {present: settings.storage.what-takes-space, disabled: settings.storage.what-takes-space, text: {target: settings.storage.what-takes-space, contains: Not available yet}}
-  - act: {hover: settings.storage.what-takes-space}
-  - pass: 1
-  - expect: {present: settings.storage.what-takes-space.why, changed: {target: settings.storage, state: text}}
-  - act: {click: settings.storage.what-takes-space}
   - wait: {until: idle}
-  - expect: {alive: true}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
-- id: storage.what-takes-space@not-available
-  title: 'Capsule & storage: settings.storage.what-takes-space in state "not-available"'
-  covers: {settings.storage.what-takes-space: [not-available]}
-  tags: [not-available]
-  steps:
-  - open: settings/storage
-  - expect: {present: settings.storage.what-takes-space, disabled: settings.storage.what-takes-space, text: {target: settings.storage.what-takes-space, contains: Not available yet}}
-  - act: {click: settings.storage.what-takes-space}
-  - wait: {until: idle}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
-- id: storage.by-app
-  title: 'Capsule & storage, settings.storage.by-app: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.storage.by-app: [disabled]}
-  tags: [not-available]
-  steps:
-  - open: settings/storage
-  - expect: {present: settings.storage.by-app, disabled: settings.storage.by-app, text: {target: settings.storage.by-app, contains: Not available yet}}
-  - act: {hover: settings.storage.by-app}
-  - pass: 1
-  - expect: {present: settings.storage.by-app.why, changed: {target: settings.storage, state: text}}
-  - act: {click: settings.storage.by-app}
-  - wait: {until: idle}
-  - expect: {alive: true}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
-- id: storage.by-app@not-available
-  title: 'Capsule & storage: settings.storage.by-app in state "not-available"'
-  covers: {settings.storage.by-app: [not-available]}
-  tags: [not-available]
-  steps:
-  - open: settings/storage
-  - expect: {present: settings.storage.by-app, disabled: settings.storage.by-app, text: {target: settings.storage.by-app, contains: Not available yet}}
-  - act: {click: settings.storage.by-app}
-  - wait: {until: idle}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
+  - expect: {text: {target: settings.storage.models, contains: 2 models · Total size unknown}}
 - id: storage.capsule-folder
   title: 'Capsule & storage, settings.storage.capsule-folder: read only: what it says'
   covers: {settings.storage.capsule-folder: [known]}
   steps:
   - open: settings/storage
   - expect: {present: settings.storage}
-  - expect: {text: {target: settings.storage, contains: [Capsule folder, /]}}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
-- id: storage.models-folder
-  title: 'Capsule & storage, settings.storage.models-folder: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.storage.models-folder: [disabled]}
-  tags: [not-available]
-  steps:
-  - open: settings/storage
-  - expect: {present: settings.storage.models-folder, disabled: settings.storage.models-folder, text: {target: settings.storage.models-folder, contains: Not available yet}}
-  - act: {hover: settings.storage.models-folder}
-  - pass: 1
-  - expect: {present: settings.storage.models-folder.why, changed: {target: settings.storage, state: text}}
-  - act: {click: settings.storage.models-folder}
-  - wait: {until: idle}
-  - expect: {alive: true}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
-- id: storage.models-folder@not-available
-  title: 'Capsule & storage: settings.storage.models-folder in state "not-available"'
-  covers: {settings.storage.models-folder: [not-available]}
-  tags: [not-available]
-  steps:
-  - open: settings/storage
-  - expect: {present: settings.storage.models-folder, disabled: settings.storage.models-folder, text: {target: settings.storage.models-folder, contains: Not available yet}}
-  - act: {click: settings.storage.models-folder}
-  - wait: {until: idle}
+  - expect: {text: {target: settings.storage, contains: [Capsule folder, "$CAPSULE"]}}
   backend:
   - engine_calls: reads
   - store_writes: 0
@@ -209,16 +114,6 @@ stories:
   title: 'Capsule & storage: settings.storage.encryption in state "off"'
   covers: {settings.storage.encryption: ['off']}
   blocked: 'Not here: only the system of a Mac says whether its disk is encrypted.'
-- id: storage.own-encryption
-  title: 'Capsule & storage, settings.storage.own-encryption: shown when it applies'
-  covers: {settings.storage.own-encryption: [drawn]}
-  steps:
-  - open: settings/storage
-  - expect: {present: settings.storage.own-encryption}
-  - expect: {text: {target: settings.storage.own-encryption, contains: Isonomic does not encrypt the Capsule itself.}}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
 - id: storage.delete-all@not-available
   title: 'Capsule & storage: settings.storage.delete-all in state "not-available"'
   covers: {settings.storage.delete-all: [not-available]}

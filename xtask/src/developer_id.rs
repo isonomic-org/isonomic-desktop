@@ -7,8 +7,10 @@
 //! release then signs it again with the Developer ID Application
 //! certificate in the keychain (`ISONOMIC_SIGN_IDENTITY` picks one of
 //! several): the hardened runtime and a secure timestamp on every program
-//! and library, nested code first, the engine and the app with the
-//! entitlements. The disk image is signed too.
+//! and library, nested code first, the engine's helper app and the app
+//! with their entitlements. The engine's carry its team's keychain access
+//! group, which its provisioning profile allows (`engine_app`). The disk
+//! image is signed too.
 //!
 //! Notarization runs when `ISONOMIC_NOTARY_PROFILE` names a `notarytool`
 //! keychain profile (`ISONOMIC_NOTARY_KEYCHAIN` says which keychain holds
@@ -22,7 +24,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::bundle::{ENGINE_BIN, WINDOW_BIN};
+use crate::bundle::WINDOW_BIN;
 use crate::release::{ENTITLEMENTS, ENV_NOTARY_PROFILE};
 use crate::util;
 
@@ -40,9 +42,10 @@ pub fn identity() -> Result<String, String> {
     })
 }
 
-/// The `codesign` calls for the app, in order: nested code, the engine,
-/// the app (which signs the window last), then a strict check. `code` is
-/// every program and library in the app.
+/// The `codesign` calls for the app, in order: nested code, the engine's
+/// helper app (which signs the engine), the app (which signs the window
+/// last), then a strict check. `code` is every program and library in the
+/// app.
 pub fn app_plan(
     app: &Path,
     identity: &str,
@@ -51,8 +54,8 @@ pub fn app_plan(
     window_entitlements: &Path,
 ) -> Vec<Vec<String>> {
     let text = |path: &Path| path.to_string_lossy().to_string();
-    let macos = app.join("Contents/MacOS");
-    let (window, engine) = (macos.join(WINDOW_BIN), macos.join(ENGINE_BIN));
+    let window = app.join("Contents/MacOS").join(WINDOW_BIN);
+    let engine = crate::engine_app::program(app);
     let hardened = |extra: &[String]| -> Vec<String> {
         let mut call: Vec<String> = ["--force", "--options", "runtime", "--timestamp", "--sign"]
             .iter()
@@ -71,7 +74,10 @@ pub fn app_plan(
         .map(|file| text(file))
         .collect();
     let mut plan: Vec<Vec<String>> = nested.chunks(CHUNK).map(hardened).collect();
-    plan.push(with_entitlements(entitlements, &engine));
+    plan.push(with_entitlements(
+        entitlements,
+        &crate::engine_app::bundle(app),
+    ));
     plan.push(with_entitlements(window_entitlements, app));
     plan.push(vec![
         "--verify".into(),
@@ -84,21 +90,26 @@ pub fn app_plan(
 
 /// Sign the built app with `identity`, replacing its ad-hoc signature.
 pub fn sign_app(app: &Path, identity: &str) -> Result<(), String> {
+    use crate::engine_app;
     let entitlements = util::desktop_root().join(ENTITLEMENTS);
     let read = |file: &Path| {
         std::fs::read_to_string(file).map_err(|error| format!("{}: {error}", file.display()))
     };
-    let window = crate::added::entitlements(
-        &read(&entitlements)?,
-        &read(&app.join("Contents/Info.plist"))?,
-    )?;
+    let base = read(&entitlements)?;
+    let window = crate::added::entitlements(&base, &read(&app.join("Contents/Info.plist"))?)?;
+    let team = engine_app::team(identity).ok_or_else(|| format!("\"{identity}\" names no team"))?;
+    let helper_id = engine_app::read_id(app)?;
+    engine_app::embed_profile(app, team, &helper_id)?;
+    let engine = engine_app::entitlements(&base, team, &helper_id)?;
     // Beside the app: the disk image takes only the app.
     let window_file = app.with_extension("entitlements");
-    std::fs::write(&window_file, window)
-        .map_err(|error| format!("{}: {error}", window_file.display()))?;
+    let engine_file = app.with_extension("engine-entitlements");
+    for (file, text) in [(&window_file, window), (&engine_file, engine)] {
+        std::fs::write(file, text).map_err(|error| format!("{}: {error}", file.display()))?;
+    }
     let mut code = Vec::new();
     crate::bundle::collect_mach_o(&app.join("Contents"), &mut code);
-    for call in app_plan(app, identity, &code, &entitlements, &window_file) {
+    for call in app_plan(app, identity, &code, &engine_file, &window_file) {
         util::run_quiet(
             Command::new("codesign").args(&call),
             "signing the app with the Developer ID",
@@ -187,10 +198,10 @@ mod tests {
     fn nested_code_is_signed_before_the_engine_and_the_app_is_last() {
         let app = Path::new("/x/Isonomic.app");
         let macos = app.join("Contents/MacOS");
-        let library = app.join("Contents/Resources/sidecars/db/lib/libdb.dylib");
+        let library = crate::engine_app::sidecars(app).join("db/lib/libdb.dylib");
         let code = [
             macos.join(WINDOW_BIN),
-            macos.join(ENGINE_BIN),
+            crate::engine_app::program(app),
             library.clone(),
         ];
         let plan = app_plan(
@@ -207,7 +218,10 @@ mod tests {
         assert!(!plan[0].iter().any(|part| part.contains("MacOS")));
         assert!(!plan[0].contains(&"--entitlements".to_string()));
 
-        assert!(plan[1].last().unwrap().ends_with(ENGINE_BIN));
+        assert!(plan[1]
+            .last()
+            .unwrap()
+            .ends_with(crate::engine_app::ENGINE_APP));
         assert_eq!(plan[2].last().unwrap(), "/x/Isonomic.app");
         for call in &plan[..3] {
             assert_eq!(

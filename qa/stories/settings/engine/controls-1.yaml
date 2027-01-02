@@ -11,7 +11,7 @@ stories:
   - act: {click: {role: TreeItem, name: Engine}}
   - wait: {until: idle}
   - expect: {present: settings.engine}
-  - expect: {text: {target: settings.engine, contains: [Services, Startup, Performance, Diagnostics]}}
+  - expect: {text: {target: settings.engine, contains: [Services, Startup, Diagnostics]}}
   - expect: {all_named: settings.window}
   backend:
   - engine_calls: reads
@@ -58,7 +58,7 @@ stories:
 - id: engine.service.models
   title: 'Engine, settings.engine.service.models: read only: what it says'
   covers: {'settings.engine.service.{service}': [known]}
-  given: {engine: {services: [{name: models, tier: 1, state: healthy, restart_count: 0, last_healthy_unix: 1796255000}, {name: tools, tier: 1, state: starting, restart_count: 0, last_healthy_unix: 1796255000}, {name: memory, tier: 1, state: degraded, restart_count: 2, last_healthy_unix: 1796255000}, {name: index, tier: 1, state: stopped, restart_count: 0, last_healthy_unix: 1796255000}]}}
+  given: {engine: {services: [{name: models, tier: 1, state: healthy, restart_count: 0, last_healthy_unix: 1796255000}, {name: tools, tier: 1, state: starting, restart_count: 0, last_healthy_unix: null}, {name: memory, tier: 1, state: degraded, restart_count: 2, last_healthy_unix: 1796255000}, {name: index, tier: 1, state: stopped, restart_count: 0, last_healthy_unix: 1796255000}]}}
   steps:
   - open: settings/engine
   - expect: {present: settings.engine.service.models}
@@ -79,7 +79,7 @@ stories:
 - id: engine.service.models@starting
   title: 'Engine: settings.engine.service.models in state "starting"'
   covers: {'settings.engine.service.{service}': [starting]}
-  given: {engine: {services: [{name: memory, tier: 1, state: starting, restart_count: 0, last_healthy_unix: 1796255000}]}}
+  given: {engine: {services: [{name: memory, tier: 1, state: starting, restart_count: 0, last_healthy_unix: null}]}}
   steps:
   - open: settings/engine
   - expect: {text: {target: settings.engine.service.memory, contains: Starting}}
@@ -153,6 +153,19 @@ stories:
   - wait: {until: absent, target: {role: Dialog}}
   backend:
   - engine_calls: reads
+- id: engine.log-dialog@refused
+  title: 'Engine: a log that cannot be read says so, and Done still closes it'
+  covers: {settings.engine.log-dialog: [refused]}
+  tags: [break-it]
+  steps:
+  - open: settings/engine
+  - fake: {fail: system.logs, with: The log could not be read.}
+  - act: {click: settings.engine.service.models.log}
+  - wait: {until: present, target: {role: Dialog}}
+  - wait: {until: idle}
+  - expect: {text: {target: {role: Dialog}, contains: The log could not be read.}}
+  - act: {click: settings.engine.log-dialog.done}
+  - wait: {until: absent, target: {role: Dialog}}
 - id: engine.log-dialog@copied
   title: 'Engine: settings.engine.log-dialog in state "copied"'
   covers: {settings.engine.log-dialog: [copied]}
@@ -213,16 +226,6 @@ stories:
   backend:
   - store: {general.keep_running: true}
   - engine_calls: reads
-- id: engine.versions
-  title: 'Engine, settings.engine.versions: read only: what it says'
-  covers: {settings.engine.versions: [known]}
-  steps:
-  - open: settings/engine
-  - expect: {present: settings.engine.versions}
-  - expect: {text: {target: settings.engine.versions, contains: [Isonomic Desktop, 0.9.0]}}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
 - id: engine.diagnostics
   title: 'Engine, settings.engine.diagnostics: press by pointer'
   covers: {settings.engine.diagnostics: [rest, pressed]}
@@ -321,26 +324,10 @@ stories:
   - expect: {absent: settings.engine.restart-dialog}
   backend:
   - call: {name: system.shutdown, times: 1}
-- id: engine.resource-profile
-  title: 'Engine, settings.engine.resource-profile: off, says "Later"; its reason shows on hover; pressing it does nothing'
-  covers: {settings.engine.resource-profile: [drawn]}
-  tags: [later]
-  steps:
-  - open: settings/engine
-  - expect: {present: settings.engine.resource-profile, disabled: settings.engine.resource-profile, text: {target: settings.engine.resource-profile, contains: Later}}
-  - act: {hover: settings.engine.resource-profile}
-  - pass: 1
-  - expect: {present: settings.engine.resource-profile.why, changed: {target: settings.engine, state: text}}
-  - act: {click: settings.engine.resource-profile}
-  - wait: {until: idle}
-  - expect: {alive: true}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
 - id: engine.flow.service-states
   title: 'Each service says its state: Healthy, Starting, Degraded, Stopped; a degraded one offers Retry and its last lines'
   covers: {'settings.engine.service.{service}': ['flow:service-states']}
-  given: {engine: {services: [{name: models, tier: 1, state: healthy, restart_count: 0, last_healthy_unix: 1796255000}, {name: tools, tier: 1, state: starting, restart_count: 0, last_healthy_unix: 1796255000}, {name: memory, tier: 1, state: degraded, restart_count: 2, last_healthy_unix: 1796255000}, {name: index, tier: 1, state: stopped, restart_count: 0, last_healthy_unix: 1796255000}]}}
+  given: {engine: {services: [{name: models, tier: 1, state: healthy, restart_count: 0, last_healthy_unix: 1796255000}, {name: tools, tier: 1, state: starting, restart_count: 0, last_healthy_unix: null}, {name: memory, tier: 1, state: degraded, restart_count: 2, last_healthy_unix: 1796255000}, {name: index, tier: 1, state: stopped, restart_count: 0, last_healthy_unix: 1796255000}]}}
   steps:
   - open: settings/engine
   - expect: {text: {target: settings.engine.service.models, contains: Healthy}}

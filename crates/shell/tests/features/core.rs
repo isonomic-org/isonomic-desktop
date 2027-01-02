@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The engine link and the services: start, status, the Home tab's data,
+//! The engine link and the services: start, status, the services' data,
 //! logs and Retry, a crashed engine started again with nothing lost, an
 //! engine that cannot start, and Quit.
 
@@ -73,7 +73,7 @@ fn engine_link_status_logs_and_quit() {
         ),
     );
 
-    // The Home tab opens a service's logs, and offers Retry.
+    // The engine gives each service's logs.
     for service in &status.services {
         let lines = rig.block_on(within(
             CALL,

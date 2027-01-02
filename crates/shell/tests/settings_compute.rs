@@ -48,7 +48,7 @@ fn open(
             ..Default::default()
         };
         ui::open_window(options, cx, |_, cx| {
-            cx.new(|cx| Settings::new(store, engine, cx))
+            cx.new(|cx| Settings::new(store, engine, cx).showing_left_out())
         })
         .expect("open test window")
     });

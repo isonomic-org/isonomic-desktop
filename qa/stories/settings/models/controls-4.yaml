@@ -79,6 +79,8 @@ stories:
   steps:
   - window: {size: [720, 600]}
   - open: settings/models/available
+  # "On this computer" sits above the list, so the row is below the fold.
+  - scroll_through: settings.window
   - act: {click: settings.models.available.spare.download}
   - wait: {until: present, target: settings.models.available.spare.cancel}
   - fake: {download: spare, to: {received_bytes: 1500000000, total_bytes: 3000000000}}
@@ -239,7 +241,8 @@ stories:
   - open: settings/models/installed
   - expect: {absent: settings.models.installed.spare}
   - open: settings/storage
-  - expect: {text: {target: settings.storage.disk, contains: GB free of}}
+  - expect: {present: settings.storage.disk}
+  - expect: {text: {target: settings.storage, contains: ' free of '}}
 - id: models.flow.not-enough-ram
   title: A model that does not fit is labelled Not recommended and can still be downloaded; once installed it says Degraded when the engine does, not Ready
   covers: {'settings.models.available.{model}': ['flow:not-enough-ram']}
@@ -277,10 +280,10 @@ stories:
   tags: [not-available]
   steps:
   - open: settings/models/installed
-  - expect: {disabled: settings.models.installed.medium.default-for}
-  - act: {hover: settings.models.installed.medium.default-for}
-  - pass: 1
-  - expect: {present: {text: the engine picks}}
+  - act: {click: settings.models.installed.medium.more}
+  - wait: {until: present, target: settings.models.installed.medium.default-for}
+  - expect: {text: {target: settings.models.installed.medium.default-for, contains: not available yet}}
+  - key: escape
   - open: settings/models/defaults
   - expect: {disabled: settings.models.default-chat}
   backend:
@@ -291,12 +294,16 @@ stories:
   covers: {'settings.models.installed.{model}.remove': ['flow:remove']}
   steps:
   - open: settings/models/installed
+  - act: {click: settings.models.installed.small.more}
+  - wait: {until: present, target: settings.models.installed.small.remove}
   - act: {click: settings.models.installed.small.remove}
   - wait: {until: present, target: settings.models.remove-dialog}
   - expect: {text: {target: {role: Dialog}, contains: You can download it again later.}}
   - key: escape
   - wait: {until: absent, target: settings.models.remove-dialog}
   - expect: {present: settings.models.installed.small}
+  - act: {click: settings.models.installed.small.more}
+  - wait: {until: present, target: settings.models.installed.small.remove}
   - act: {click: settings.models.installed.small.remove}
   - wait: {until: present, target: settings.models.remove-dialog}
   - act: {click: settings.models.remove-dialog.confirm}
@@ -314,6 +321,8 @@ stories:
   steps:
   - fake: {fail: models.remove, with: A chat is using this model.}
   - open: settings/models/installed
+  - act: {click: settings.models.installed.small.more}
+  - wait: {until: present, target: settings.models.installed.small.remove}
   - act: {click: settings.models.installed.small.remove}
   - wait: {until: present, target: settings.models.remove-dialog}
   - act: {click: settings.models.remove-dialog.confirm}

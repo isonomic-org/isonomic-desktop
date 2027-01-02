@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! "Setting up your workspace": everything clears, the laptop goes to the
+//! "Getting Isonomic ready": everything clears, the laptop goes to the
 //! middle, and its name and the pill come up. Under the pill is said what
 //! is being fetched, with the way on without waiting for it.
 
@@ -27,7 +27,7 @@ fn below(top: f32) -> f32 {
 }
 
 impl Onboarding {
-    /// "Setting up your workspace", `g` seconds in: everything clears, the
+    /// "Getting Isonomic ready", `g` seconds in: everything clears, the
     /// laptop goes to the middle, and its name and the pill come up.
     pub(super) fn setting_up(&self, g: f32, cx: &mut Context<Self>) -> impl IntoElement {
         let cleared = motion::progress(g, 0., at::CLEAR);
@@ -135,7 +135,7 @@ impl Onboarding {
                                     .border_color(design::accent()),
                             ),
                     )
-                    .child(div().flex_1().child("Setting up your workspace"))
+                    .child(div().flex_1().child("Getting Isonomic ready"))
                     .child(
                         Spinner::new()
                             .color(design::accent())

@@ -97,7 +97,7 @@ fn models() {
 #[test]
 fn memory() {
     suite("memory", |shared| {
-        let config = &suites::own_capsule(shared);
+        let config = &suites::own_capsule(shared, "memory");
         let results = config.results();
         let stack = Stack::start(config);
         let shell = stack.client();
@@ -134,10 +134,22 @@ fn memory() {
 
 #[test]
 fn connectors() {
-    suite("connector", |config| {
+    suite("connector", |shared| {
+        // Its own Capsule: Chat is approved here, which off macOS fails in
+        // a Capsule whose ID an earlier suite's engine made.
+        let config = &suites::own_capsule(shared, "connectors");
         let stack = Stack::start(config);
         let shell = stack.client();
+        // Its Chat turns need the default model, which a Capsule of its
+        // own may not have listed yet.
+        let workspace = backend(&stack);
+        let default = default_chat(&stack);
+        if let Err(e) = stack.runtime.block_on(suites::fetch(&*workspace, &default)) {
+            let results = config.results();
+            results.record("connector", "default model", stack::Verdict::Fail, &e, 0.0);
+        }
         stack.runtime.block_on(connectors::run(config, &shell));
         stack.stop();
+        let _ = std::fs::remove_dir_all(&config.capsule);
     });
 }

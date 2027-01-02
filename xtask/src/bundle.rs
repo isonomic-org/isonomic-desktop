@@ -9,10 +9,11 @@
 //! Isonomic.app/Contents/
 //!   Info.plist
 //!   MacOS/isonomic-desktop        the window, both architectures fused
-//!   MacOS/isonomic-capsule        the engine, both architectures fused
-//!   Resources/sidecars/postgres-x86_64-apple-darwin/{bin,lib,share,...}
-//!   Resources/sidecars/postgres-aarch64-apple-darwin/{bin,lib,share,...}
-//!   Resources/sidecars/<name>/<program>        single programs, both architectures fused
+//!   Helpers/Isonomic Engine.app/Contents/      the engine's own bundle (`engine_app`)
+//!     MacOS/isonomic-capsule      the engine, both architectures fused
+//!     Resources/sidecars/postgres-x86_64-apple-darwin/{bin,lib,share,...}
+//!     Resources/sidecars/postgres-aarch64-apple-darwin/{bin,lib,share,...}
+//!     Resources/sidecars/<name>/<program>      single programs, both architectures fused
 //!   Resources/NOTICES.txt                      licences of what is bundled, from the engine
 //! ```
 //!
@@ -24,11 +25,10 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::edition::{self, info_plist, Edition};
 use crate::profile;
 use crate::util::{self, megabytes};
 
-pub const APP_NAME: &str = "Isonomic";
-pub const BUNDLE_ID: &str = "com.isonomic.desktop";
 pub const WINDOW_BIN: &str = "isonomic-desktop";
 pub const ENGINE_BIN: &str = "isonomic-capsule";
 /// The oldest macOS the app declares: 13.3, the minimum the bundled model
@@ -49,6 +49,8 @@ pub struct Options {
     /// UI's test support and automation port, marked
     /// `Contents/Resources/check-build`. Never for a release.
     pub check_build: bool,
+    /// Which app: Isonomic, or the test version.
+    pub edition: &'static Edition,
 }
 
 /// What `bundle` produced.
@@ -70,7 +72,7 @@ impl Built {
                 app.display()
             ));
         }
-        let sidecars = app.join("Contents/Resources/sidecars");
+        let sidecars = crate::engine_app::sidecars(&app);
         let targets = APPLE_SLICES
             .iter()
             .filter(|t| {
@@ -89,14 +91,17 @@ impl Built {
 
     fn measure(app: PathBuf, targets: Vec<String>) -> Self {
         let mut parts = Vec::new();
-        for name in [WINDOW_BIN, ENGINE_BIN] {
-            let file = app.join("Contents/MacOS").join(name);
+        let window = app.join("Contents/MacOS").join(WINDOW_BIN);
+        for (name, file) in [
+            (WINDOW_BIN, window),
+            (ENGINE_BIN, crate::engine_app::program(&app)),
+        ] {
             // What the file really holds, not what was asked for.
             let arches = util::output("lipo", &["-archs", &file.to_string_lossy()], None)
                 .unwrap_or_else(|| "?".into());
-            parts.push((format!("MacOS/{name} ({arches})"), util::dir_size(&file)));
+            parts.push((format!("{name} ({arches})"), util::dir_size(&file)));
         }
-        let sidecars = app.join("Contents/Resources/sidecars");
+        let sidecars = crate::engine_app::sidecars(&app);
         let mut shipped: Vec<String> = std::fs::read_dir(&sidecars)
             .map(|entries| {
                 entries
@@ -150,16 +155,11 @@ pub fn host_target() -> String {
     format!("{}-apple-darwin", std::env::consts::ARCH)
 }
 
-pub fn app_path() -> PathBuf {
-    util::desktop_root()
-        .join("dist")
-        .join(format!("{APP_NAME}.app"))
-}
-
 pub fn run(options: &Options) -> Result<Built, String> {
     if !cfg!(target_os = "macos") {
         return Err("cargo xtask bundle builds a macOS app: run it on a Mac".to_string());
     }
+    options.edition.keep_out_updates();
     let desktop = util::desktop_root();
     let capsule = util::capsule_root()?;
     let targets: Vec<String> = if options.host_only {
@@ -169,18 +169,18 @@ pub fn run(options: &Options) -> Result<Built, String> {
     };
 
     for target in &targets {
-        let window_features: &[&str] = match (options.example_app, options.check_build) {
-            (true, true) => &["--features", "example-app,check-build"],
-            (true, false) => &["--features", "example-app"],
-            (false, true) => &["--features", "check-build"],
-            (false, false) => &[],
+        let window_features = window_features(options);
+        let engine_features: &[&str] = match options.edition.test_sign_in {
+            true => &["--features", edition::TEST_SIGN_IN],
+            false => &[],
         };
         // A problem report names the same build as the app's Info.plist,
         // from the window and from the engine.
         let number = crate::release::build_number(&desktop);
         std::env::set_var(crate::release::ENV_BUILD_NUMBER, &number);
         let profile = profile::window(options.check_build);
-        build(&desktop, WINDOW_BIN, target, profile, window_features, &[])?;
+        let window: Vec<&str> = window_features.iter().map(String::as_str).collect();
+        build(&desktop, WINDOW_BIN, target, profile, &window, &[])?;
         let engine_env = [
             (ENV_ENGINE_BUILD, number),
             (ENV_ENGINE_COMMIT, engine_commit(&capsule)?),
@@ -190,9 +190,20 @@ pub fn run(options: &Options) -> Result<Built, String> {
             ENGINE_BIN,
             target,
             profile::RELEASE,
-            &[],
+            engine_features,
             &engine_env,
         )?;
+        if options.edition.test_sign_in {
+            let service = edition::SIGN_IN_SERVICE;
+            build(
+                &sign_in_service(&capsule),
+                service,
+                target,
+                profile::RELEASE,
+                &[],
+                &[],
+            )?;
+        }
     }
     let mut fetch = util::cargo(&capsule);
     fetch.args(["xtask", "fetch-sidecars"]);
@@ -204,10 +215,10 @@ pub fn run(options: &Options) -> Result<Built, String> {
         "fetching PostgreSQL (cargo xtask fetch-sidecars)",
     )?;
 
-    let app = app_path();
+    let app = options.edition.app_path();
     same_version(&capsule)?;
     let profile = profile::window(options.check_build);
-    assemble(&app, &targets, &desktop, &capsule, profile)?;
+    assemble(options.edition, &app, &targets, &desktop, &capsule, profile)?;
     if options.check_build {
         crate::selfcheck::mark_check_build(&app)?;
     }
@@ -219,6 +230,28 @@ pub fn run(options: &Options) -> Result<Built, String> {
         crate::release::sign_dry_run(&app);
     }
     Ok(Built::measure(app, targets))
+}
+
+/// Cargo's arguments for the features the window is built with.
+fn window_features(options: &Options) -> Vec<String> {
+    let features: Vec<&str> = [
+        (options.example_app, "example-app"),
+        (options.check_build, "check-build"),
+        (options.edition.test_sign_in, edition::TEST_SIGN_IN),
+    ]
+    .into_iter()
+    .filter_map(|(on, feature)| on.then_some(feature))
+    .collect();
+    match features.is_empty() {
+        true => Vec::new(),
+        false => vec!["--features".into(), features.join(",")],
+    }
+}
+
+/// The checkout the stand-in sign-in service is built from: the identity
+/// library the engine itself builds against.
+fn sign_in_service(capsule: &Path) -> PathBuf {
+    capsule.with_file_name("isonomic-id")
 }
 
 /// What the engine's problem reports carry: the bundle's build number and
@@ -326,6 +359,7 @@ fn check_minimum(app: &Path) -> Result<(), String> {
 }
 
 fn assemble(
+    edition: &Edition,
     app: &Path,
     targets: &[String],
     desktop: &Path,
@@ -337,31 +371,45 @@ fn assemble(
     }
     let contents = app.join("Contents");
     let macos = contents.join("MacOS");
-    let sidecars = contents.join("Resources/sidecars");
-    for dir in [&macos, &sidecars] {
+    let engine_macos = crate::engine_app::contents(app).join("MacOS");
+    let sidecars = crate::engine_app::sidecars(app);
+    let resources = contents.join("Resources");
+    for dir in [&macos, &resources, &engine_macos, &sidecars] {
         std::fs::create_dir_all(dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
     }
 
-    for (repo, name, profile) in [
-        (desktop, WINDOW_BIN, window),
-        (capsule, ENGINE_BIN, profile::RELEASE),
-    ] {
+    let service = sign_in_service(capsule);
+    // The window starts the sign-in service from beside itself.
+    let mut programs = vec![
+        (desktop, WINDOW_BIN, window, &macos),
+        (capsule, ENGINE_BIN, profile::RELEASE, &engine_macos),
+    ];
+    if edition.test_sign_in {
+        let service = service.as_path();
+        programs.push((service, edition::SIGN_IN_SERVICE, profile::RELEASE, &macos));
+    }
+    for (repo, name, profile, into) in programs {
         let slices: Vec<PathBuf> = targets
             .iter()
             .map(|t| profile::built(repo, t, profile, name))
             .collect();
-        fuse(&slices, &macos.join(name))?;
+        fuse(&slices, &into.join(name))?;
     }
 
     crate::sidecars::ship(capsule, targets, &sidecars)?;
-    crate::sidecars::ship_notices(capsule, &contents.join("Resources"))?;
-    crate::selfcheck::ship_script(desktop, &contents.join("Resources"))?;
+    crate::sidecars::ship_notices(capsule, &resources)?;
+    crate::selfcheck::ship_script(desktop, &resources)?;
 
-    let icon = crate::release::icon(desktop, &contents.join("Resources"))?;
+    let icon = crate::release::icon(desktop, &resources)?;
     let build = crate::release::build_number(desktop);
     println!("version {} (build {build})", env!("CARGO_PKG_VERSION"));
     let added = crate::added::plist_lines(desktop)?;
-    let plist = info_plist(env!("CARGO_PKG_VERSION"), &build, icon, &added);
+    let version = env!("CARGO_PKG_VERSION");
+    let engine_plist = crate::engine_app::info_plist(edition.id, version, &build);
+    let engine_info = crate::engine_app::contents(app).join("Info.plist");
+    std::fs::write(engine_info, engine_plist)
+        .map_err(|e| format!("the engine's Info.plist: {e}"))?;
+    let plist = info_plist(edition, version, &build, icon, &added);
     std::fs::write(contents.join("Info.plist"), plist).map_err(|e| format!("Info.plist: {e}"))
 }
 
@@ -386,55 +434,16 @@ pub fn fuse(slices: &[PathBuf], out: &Path) -> Result<(), String> {
     )
 }
 
-pub fn info_plist(version: &str, build: &str, icon: bool, added: &str) -> String {
-    let entries = [
-        ("CFBundleDevelopmentRegion", "en"),
-        ("CFBundleDisplayName", APP_NAME),
-        ("CFBundleExecutable", WINDOW_BIN),
-        ("CFBundleIdentifier", BUNDLE_ID),
-        ("CFBundleInfoDictionaryVersion", "6.0"),
-        ("CFBundleName", APP_NAME),
-        ("CFBundlePackageType", "APPL"),
-        ("CFBundleShortVersionString", version),
-        ("CFBundleVersion", build),
-        ("LSMinimumSystemVersion", MINIMUM_MACOS),
-    ];
-    let mut body = String::new();
-    for (key, value) in entries {
-        body.push_str(&format!("  <key>{key}</key>\n  <string>{value}</string>\n"));
-    }
-    if icon {
-        body.push_str(&format!(
-            "  <key>CFBundleIconFile</key>\n  <string>{}</string>\n",
-            crate::release::ICON_NAME
-        ));
-    }
-    body.push_str("  <key>NSHighResolutionCapable</key>\n  <true/>\n");
-    body.push_str(added);
-    // Deep links: macOS opens isonomic:// URLs in this app.
-    body.push_str(&format!(
-        "  <key>CFBundleURLTypes</key>\n  <array>\n    <dict>\n      \
-         <key>CFBundleURLName</key>\n      <string>{BUNDLE_ID}</string>\n      \
-         <key>CFBundleURLSchemes</key>\n      <array>\n        \
-         <string>isonomic</string>\n      </array>\n    </dict>\n  </array>\n"
-    ));
-    format!(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
-         <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \
-         \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
-         <plist version=\"1.0\">\n<dict>\n{body}</dict>\n</plist>\n"
-    )
-}
-
 /// Ad-hoc signing: every nested Mach-O file first, then the bundle, which
 /// signs the main program last (codesign refuses a main program whose
 /// nested code is still unsigned). Apple Silicon refuses to run unsigned
 /// code, and an ad-hoc signature is enough on the machine that built it.
 fn sign(app: &Path) -> Result<(), String> {
     let main = app.join("Contents/MacOS").join(WINDOW_BIN);
+    let engine = crate::engine_app::program(app);
     let mut code = Vec::new();
     collect_mach_o(&app.join("Contents"), &mut code);
-    code.retain(|file| *file != main);
+    code.retain(|file| *file != main && *file != engine);
     for chunk in code.chunks(200) {
         util::run_quiet(
             Command::new("codesign")
@@ -443,12 +452,15 @@ fn sign(app: &Path) -> Result<(), String> {
             "signing the bundled programs",
         )?;
     }
-    util::run_quiet(
-        Command::new("codesign")
-            .args(["--force", "--sign", "-", "--timestamp=none"])
-            .arg(app),
-        "signing the app",
-    )?;
+    // A bundle signs its main program; the engine's goes before the app's.
+    for bundle in [crate::engine_app::bundle(app), app.to_path_buf()] {
+        util::run_quiet(
+            Command::new("codesign")
+                .args(["--force", "--sign", "-", "--timestamp=none"])
+                .arg(&bundle),
+            "signing the app",
+        )?;
+    }
     util::run_quiet(
         Command::new("codesign")
             .args(["--verify", "--strict"])
@@ -500,23 +512,6 @@ mod tests {
             workspace_version(&ours).as_deref(),
             Some(env!("CARGO_PKG_VERSION"))
         );
-    }
-
-    #[test]
-    fn plist_names_the_window_and_the_isonomic_id() {
-        let plist = info_plist("1.2.3", "42", true, "");
-        assert!(plist.contains("<key>CFBundleVersion</key>\n  <string>42</string>"));
-        assert!(plist.contains("<key>CFBundleIconFile</key>\n  <string>AppIcon</string>"));
-        assert!(!info_plist("1.2.3", "42", false, "").contains("CFBundleIconFile"));
-        assert!(plist
-            .contains("<key>CFBundleIdentifier</key>\n  <string>com.isonomic.desktop</string>"));
-        assert!(
-            plist.contains("<key>CFBundleExecutable</key>\n  <string>isonomic-desktop</string>")
-        );
-        assert!(plist.contains("<string>1.2.3</string>"));
-        assert!(plist.contains("<key>CFBundleURLSchemes</key>"));
-        assert!(plist.contains("<string>isonomic</string>"));
-        assert!(plist.trim_end().ends_with("</plist>"));
     }
 
     #[test]

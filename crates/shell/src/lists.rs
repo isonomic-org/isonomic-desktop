@@ -4,7 +4,8 @@
 //! The list rows onboarding and Settings share: a mark, a name with its
 //! line, what is said beside it, and its control. A model's row has its
 //! Recommended or Not recommended pill, whose "i" says why when pointed
-//! at; a connector's says where its connection stands.
+//! at, and "Licence limits" where its licence limits it; a connector's
+//! says where its connection stands.
 //!
 //! Every size and colour is onboarding's (`ui::onboarding`).
 
@@ -108,7 +109,26 @@ pub fn fit_pill(id: impl Into<ElementId>, model: &Model) -> AnyElement {
     } else {
         Tag::custom(design::warning(), design::warning_ink(), design::warning())
     };
-    let reason: SharedString = model.reason().into();
+    info_pill(id, tag, model.pill(), model.reason())
+}
+
+/// "Licence limits" beside a model whose licence limits its use; its "i"
+/// says what the licence limits when pointed at. `None` for one that
+/// limits nothing.
+pub fn licence_pill(id: impl Into<ElementId>, model: &Model) -> Option<AnyElement> {
+    let said = model.licence.clone()?;
+    let tag = Tag::custom(design::warning(), design::warning_ink(), design::warning());
+    Some(info_pill(id, tag, "Licence limits", said))
+}
+
+/// A pill that says `label`, with an "i" whose tooltip says `reason`.
+fn info_pill(
+    id: impl Into<ElementId>,
+    tag: Tag,
+    label: &'static str,
+    reason: impl Into<SharedString>,
+) -> AnyElement {
+    let reason: SharedString = reason.into();
     let info = div()
         .id(id)
         .flex_none()
@@ -116,13 +136,7 @@ pub fn fit_pill(id: impl Into<ElementId>, model: &Model) -> AnyElement {
         .tooltip(move |window, cx| Tooltip::new(reason.clone()).build(window, cx));
     div()
         .flex_none()
-        .child(
-            tag.py_0p5()
-                .gap_1()
-                .items_center()
-                .child(model.pill())
-                .child(info),
-        )
+        .child(tag.py_0p5().gap_1().items_center().child(label).child(info))
         .into_any_element()
 }
 

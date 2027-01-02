@@ -1,0 +1,69 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: app
+stories:
+- id: app.x.light
+  title: 'App page: whole page in light'
+  covers: {'settings.app.{app}': [light]}
+  tags: [visual]
+  steps:
+  - window: {theme: light}
+  - open: settings/app/com.isonomic.chat
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: light}
+  - expect: {contrast: settings}
+- id: app.x.dark
+  title: 'App page: whole page in dark'
+  covers: {'settings.app.{app}': [dark]}
+  tags: [visual]
+  steps:
+  - window: {theme: dark}
+  - open: settings/app/com.isonomic.chat
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings, theme: dark}
+  - expect: {contrast: settings}
+- id: app.x.narrow
+  title: 'App page: whole page in narrow'
+  covers: {'settings.app.{app}': [narrow]}
+  tags: [visual]
+  steps:
+  - window: {size: [900, 700]}
+  - open: settings/app/com.isonomic.chat
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: resizable-panel-1, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}}
+- id: app.x.wide
+  title: 'App page: whole page in wide'
+  covers: {'settings.app.{app}': [wide]}
+  tags: [visual]
+  steps:
+  - window: {size: [1920, 1200]}
+  - open: settings/app/com.isonomic.chat
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true}
+  - scroll_through: {in: resizable-panel-1, expect: {no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}}
+- id: app.x.large-text
+  title: 'App page: whole page in large-text'
+  covers: {'settings.app.{app}': [large-text]}
+  tags: [visual]
+  steps:
+  - window: {text_size: 24}
+  - open: settings/app/com.isonomic.chat
+  - wait: {until: idle}
+  - expect: {all_named: settings.window, no_overlap: settings.window, inside_the_window: true, no_cut_text: settings}
+- id: app.x.reduced-motion
+  title: 'App page: nothing moves by itself in reduced motion'
+  covers: {'settings.app.{app}': [reduced-motion]}
+  tags: [visual]
+  steps:
+  - window: {reduce_motion: true}
+  - open: settings/app/com.isonomic.chat
+  - expect: {still: true}
+- id: app.x.keyboard-only
+  title: 'App page: Tab reaches every control'
+  covers: {'settings.app.{app}': [keyboard-only]}
+  tags: [a11y]
+  steps:
+  - open: settings/app/com.isonomic.chat
+  - tab_through: settings.window

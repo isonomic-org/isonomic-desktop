@@ -1,35 +1,35 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Settings in the window: a gear at the foot of the rail (below the
-//! update button, when there is one), and the pages in the place of the
+//! Settings in the window: a gear at the end of the window's bar, and
+//! the pages in the place of the
 //! tabs until a tab is chosen again. Settings keeps its page while the
 //! window runs, so it opens where it was left.
 //!
 //! The window offers Settings once it is told what it is kept in
 //! (`offer_settings`), as the app does at every start.
 
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use futures::Stream;
-use isonomic_app::SettingsStore;
-use ui::component::button::{Button, ButtonVariants as _};
-use ui::component::{Selectable as _, Sizable as _};
-use ui::{
-    div, tokens, AnyElement, AppContext as _, Context, Entity, InteractiveElement as _,
-    IntoElement, ParentElement as _, Styled as _, TestSupportExt as _, Window,
-};
+use isonomic_app::{settings, Registration, SettingsStore};
+use ui::{AnyElement, AppContext as _, Context, Entity, IntoElement, Window};
 
 use reports::kept::Kept;
 
-use super::data_privacy::{InstalledApp, Shortcut};
+use super::app_pages::{app_of, AppPages, InstalledApp};
+use super::data_privacy::Shortcut;
 use super::engine::SettingsEngine;
+use super::files_ops;
 use super::model::{self, ModelEvent, SaveFailed, SettingsModel};
+use super::nav;
 use super::pages::about::AboutInputs;
 use super::pages::appearance;
 use super::states::Action;
-use super::{icons, Settings};
+use super::{DownloadEnded, Settings};
+use crate::apps::place_of;
 use crate::menubar::LoginToggle;
 use crate::Shell;
 
@@ -55,6 +55,8 @@ pub struct Slot {
     reports: Option<Arc<Kept>>,
     /// The Capsule folder, for Capsule & storage.
     capsule: Option<std::path::PathBuf>,
+    /// The apps in the window.
+    apps: Option<Entity<AppPages>>,
     /// Whether the pages stand in the tabs' place.
     pub(crate) shown: bool,
 }
@@ -64,12 +66,18 @@ impl Slot {
     pub(crate) fn offered(&self) -> bool {
         self.store.is_some()
     }
+
+    /// The apps in the window, once there is one.
+    pub(crate) fn apps(&self) -> Option<&Entity<AppPages>> {
+        self.apps.as_ref()
+    }
 }
 
 impl Shell {
-    /// Put the gear on the rail: Settings will keep its values in `store`.
+    /// Offer Settings in the bar: Settings will keep its values in `store`.
     /// The kept look (mode, text size, motion) is applied once it is read.
     pub fn offer_settings(&mut self, store: Arc<dyn SettingsStore>, cx: &mut Context<Self>) {
+        settings::init(Rc::new(settings::LocalKeeper::new(Arc::clone(&store))), cx);
         let model = cx.new(|cx| SettingsModel::new(Arc::clone(&store), cx));
         cx.subscribe(&model, |_, model, event, cx| {
             // The kept look, and again when a failed save puts it back.
@@ -158,19 +166,38 @@ impl Shell {
         self.settings.capsule = Some(capsule);
     }
 
-    /// The apps on the rail, in rail order, as their manifests name them.
-    fn installed_apps(&self, cx: &ui::App) -> Vec<InstalledApp> {
-        self.tabs
-            .iter()
-            .filter_map(|tab| tab.app.as_ref())
-            .map(|app| InstalledApp::from_manifest(app.read(cx).registration().manifest()))
-            .collect()
+    /// The apps in the window, as Settings lists them: made with the first.
+    fn app_pages(&mut self, cx: &mut Context<Self>) -> Entity<AppPages> {
+        let list = &mut self.settings.apps;
+        list.get_or_insert_with(|| cx.new(|_| AppPages::default()))
+            .clone()
+    }
+
+    /// Have Settings list the registered app, under the name and icon
+    /// the window has for it.
+    pub(crate) fn list_in_settings(
+        &mut self,
+        registration: &Registration,
+        tab: &Entity<crate::apps::AppTab>,
+        cx: &mut Context<Self>,
+    ) {
+        let mut app = InstalledApp::from_manifest(registration.manifest());
+        app.own_page = super::own_page::OwnPage::new(registration, tab, cx);
+        if let Some(place) = place_of(&app.id) {
+            (app.name, app.icon) = (place.name.into(), place.icon.into());
+        }
+        self.app_pages(cx).update(cx, |list, cx| list.add(app, cx));
     }
 
     /// Let Settings ask `engine` for what the engine knows. Given before
     /// Settings is first shown.
     pub fn offer_settings_engine(&mut self, engine: Arc<dyn SettingsEngine>) {
         self.settings.engine = Some(engine);
+    }
+
+    /// What Settings asks the engine, where it has been offered.
+    pub(crate) fn settings_engine(&self) -> Option<Arc<dyn SettingsEngine>> {
+        self.settings.engine.clone()
     }
 
     /// Show Settings in the place of the tabs, where it has been offered,
@@ -210,15 +237,35 @@ impl Shell {
             })
             .clone();
         if fresh {
+            let apps = self.app_pages(cx);
+            view.update(cx, |view, cx| view.use_apps(apps, cx));
             self.tell_settings_about(cx);
+            cx.subscribe(&view, |shell, _, ended: &DownloadEnded, cx| {
+                shell.tell_download(ended, cx)
+            })
+            .detach();
         }
-        let installed = self.installed_apps(cx);
-        view.update(cx, |view, cx| {
-            view.set_apps(installed, cx);
-            view.refresh(cx);
-        });
+        view.update(cx, |view, cx| view.refresh(cx));
         self.settings.shown = true;
         cx.notify();
+    }
+
+    /// Whether Settings has the page called `key`: one of the window's, or
+    /// the page of an app that has one.
+    pub(crate) fn has_settings_page(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
+        match app_of(key) {
+            None => nav::index(key).is_some(),
+            Some(id) => self.app_pages(cx).read(cx).paged().any(|app| app.id == id),
+        }
+    }
+
+    /// The folder the window's save dialogs open in: the one chosen on
+    /// General, or the home folder.
+    pub(crate) fn save_folder(&self, cx: &ui::App) -> PathBuf {
+        match &self.settings.model {
+            Some(model) => files_ops::save_folder(model, cx),
+            None => files_ops::home_folder(),
+        }
     }
 
     /// Show Settings open on the page called `key`.
@@ -252,35 +299,11 @@ impl Shell {
         self.settings.view.as_ref().filter(|_| self.settings.shown)
     }
 
-    /// The foot of the rail: the space that pushes it down, the update
-    /// button while there is an update, and the gear where Settings has
-    /// been offered.
-    pub(crate) fn rail_foot(&self, cx: &Context<Self>) -> Vec<AnyElement> {
-        let mut foot: Vec<AnyElement> = self.update_button(cx).into_iter().collect();
-        if self.settings.offered() {
-            let gear = Button::new("rail-button-settings")
-                .ghost()
-                .small()
-                .size(tokens::rail_button())
-                .selected(self.settings.shown)
-                .icon(icons::icon("settings"))
-                .tooltip("Settings")
-                .accessibility_label("Settings")
-                .on_click(cx.listener(|shell, _, window, cx| shell.show_settings(window, cx)));
-            let gear = div().id("rail-settings").test_support().child(gear);
-            foot.push(gear.into_any_element());
-        }
-        if !foot.is_empty() {
-            foot.insert(0, div().flex_1().into_any_element());
-        }
-        foot
-    }
-
-    /// What stands beside the rail: Settings, or the chosen tab.
+    /// What the window shows under its bar: Settings, or the chosen tab.
     pub(crate) fn shown(&self) -> AnyElement {
         match self.settings() {
             Some(settings) => settings.clone().into_any_element(),
-            None => self.tabs[self.selected].view.clone().into_any_element(),
+            None => self.open[self.selected].view.clone().into_any_element(),
         }
     }
 }

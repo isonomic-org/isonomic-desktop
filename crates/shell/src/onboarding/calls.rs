@@ -2,15 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Onboarding's calls on its backend, and what each answer changes: the
-//! terms kept as accepted, the models' list, and "Setting up your
-//! workspace", which keeps the choices and fetches the models switched on.
+//! terms kept as accepted, the models' list, and "Getting Isonomic
+//! ready", which keeps the choices and fetches the models switched on.
 //!
 //! No call blocks the foreground thread, and each gives up after
 //! [`WAIT`]: the engine may still be starting. What goes wrong is said
 //! under the step's buttons, in the engine's own words where it has them.
 
 use std::future::Future;
-use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -23,35 +22,12 @@ use super::backend::{Answer, Choices, Memory};
 use super::Onboarding;
 use crate::workspace::size;
 
-/// Write the kit's document so that only this person's account can read
-/// it: the file is half of what brings an ID back, and the folder it is
-/// saved in may be shared or synced. A file already there is narrowed too.
-pub(crate) fn write_kit_file(path: &Path, document: &str) -> std::io::Result<()> {
-    use std::io::Write as _;
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt as _;
-        options.mode(0o600);
-    }
-    let mut file = options.open(path)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt as _;
-        file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
-    }
-    file.write_all(document.as_bytes())
-}
-
 /// How long a call waits on the engine.
 pub(super) const WAIT: Duration = Duration::from_secs(30);
 /// How long to look again, after a call that failed, at what it changed.
 pub(crate) const LOOK_AGAIN: Duration = Duration::from_secs(5);
 pub(super) const NO_ANSWER: &str =
     "Isonomic\u{2019}s engine hasn\u{2019}t answered. It may still be starting: try again in a moment.";
-/// What the kit's document is saved as, unless the person renames it.
-pub const KIT_FILE: &str = "Isonomic Recovery Kit.json";
 /// How long a failed download is said before onboarding goes on.
 const SAID: Duration = Duration::from_secs(4);
 
@@ -105,7 +81,7 @@ impl Onboarding {
         }
     }
 
-    /// What is said under "Setting up your workspace", if anything is.
+    /// What is said under "Getting Isonomic ready", if anything is.
     pub fn setting_up_says(&self) -> Option<String> {
         self.setup.as_ref().map(|(says, _)| says.to_string())
     }
@@ -184,11 +160,11 @@ impl Onboarding {
         }
     }
 
-    /// "Setting up your workspace": keep the choices, connect the
+    /// "Getting Isonomic ready": keep the choices, connect the
     /// connectors switched on, then fetch the models switched on that
-    /// this Mac hasn't got. The rest are started
-    /// and left to the engine, whose downloads they are; the first is
-    /// followed to its end, with how far it is said under the pill.
+    /// this Mac hasn't got. Each is started and left to the engine, whose
+    /// downloads they are, and followed to its end in turn, with how far
+    /// it is said under the pill.
     pub(super) fn set_up(&mut self, cx: &mut Context<Self>) {
         let backend = Arc::clone(&self.backend);
         let choices = self.choices();
@@ -206,20 +182,32 @@ impl Onboarding {
                 reports::log::line(&format!("onboarding: choices not kept: {said}"));
             }
             super::links::connect_all(Arc::clone(&backend), connections, view.clone(), cx).await;
-            // The rest first: each is started, and its first event is
-            // enough to know the engine has it.
+            // Every one is started at once, the rest after the first once
+            // its first event says the engine has it; then each is
+            // followed to its end in turn, so a later one that fails is
+            // said too.
             let mut wanted = wanted.into_iter();
-            let first = wanted.next();
-            for (id, name) in wanted {
-                if let Some(Err(said)) = backend.download(&id).next().await {
-                    reports::log::line(&format!("onboarding: {name} wasn\u{2019}t downloaded: {said}"));
-                }
+            let mut started = Vec::new();
+            if let Some((id, name)) = wanted.next() {
+                started.push((backend.download(&id), name));
             }
-            let mut following = first.map(|(id, name)| (backend.download(&id), name));
-            while let Some((events, name)) = &mut following {
-                let Some(event) = events.next().await else {
-                    break;
+            for (id, name) in wanted {
+                let mut events = backend.download(&id);
+                let first = events.next().await;
+                started.push((futures::stream::iter(first).chain(events).boxed(), name));
+            }
+            'models: for (mut events, name) in started {
+                let failure = |reason: String| {
+                    // A transport error can include the full download URL.
+                    let why = if reason.contains("error sending request") {
+                        "The download couldn't reach the internet. Check the connection and try again."
+                    } else {
+                        &reason
+                    };
+                    format!("{name} wasn\u{2019}t downloaded: {why}")
                 };
+                let name = &name;
+                while let Some(event) = events.next().await {
                 let (says, failed, ended) = match event {
                     Ok(event) => match (event.outcome, event.total_bytes) {
                         (None, total) => {
@@ -233,13 +221,13 @@ impl Onboarding {
                         (Some(_), _) => (
                             event.error.map_or_else(
                                 || format!("{name} wasn\u{2019}t downloaded. Chat will offer it again."),
-                                |error| format!("{name} wasn\u{2019}t downloaded: {}", error.message),
+                                |error| failure(error.message),
                             ),
                             true,
                             true,
                         ),
                     },
-                    Err(said) => (format!("{name} wasn\u{2019}t downloaded: {said}"), true, true),
+                    Err(said) => (failure(said), true, true),
                 };
                 if failed {
                     reports::log::line(&format!("onboarding: {says}"));
@@ -258,7 +246,8 @@ impl Onboarding {
                     cx.background_executor().timer(SAID).await;
                 }
                 if ended {
-                    break;
+                    continue 'models;
+                }
                 }
             }
             let _ = view.update(cx, |view, cx| {
@@ -282,31 +271,5 @@ impl Onboarding {
             self.hand_over(cx);
         }
         cx.notify();
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::write_kit_file;
-
-    #[test]
-    fn the_kit_file_is_whole_and_only_its_owner_reads_it() {
-        let folder = tempfile::tempdir().unwrap();
-        let file = folder.path().join("kit.json");
-        // One left there by something else, longer and open to everyone.
-        std::fs::write(&file, "an older and longer file").unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt as _;
-            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
-        }
-        write_kit_file(&file, "{\"id\":\"x\"}\n").unwrap();
-        assert_eq!(std::fs::read_to_string(&file).unwrap(), "{\"id\":\"x\"}\n");
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt as _;
-            let mode = std::fs::metadata(&file).unwrap().permissions().mode();
-            assert_eq!(mode & 0o777, 0o600);
-        }
     }
 }

@@ -25,6 +25,8 @@ pub const START_AT_LOGIN: &str = "general.start_at_login";
 pub const MENU_BAR: &str = "general.menu_bar";
 pub const KEEP_RUNNING: &str = "general.keep_running";
 pub const CONFIRM_QUIT: &str = "general.confirm_quit";
+/// The folder save dialogs open in; not set, the home folder.
+pub const FILES_FOLDER: &str = "general.files_folder";
 
 /// The defaults of the switches above.
 pub const MENU_BAR_DEFAULT: bool = true;
@@ -32,7 +34,13 @@ pub const KEEP_RUNNING_DEFAULT: bool = true;
 pub const CONFIRM_QUIT_DEFAULT: bool = false;
 
 /// Every field General keeps.
-pub const FIELDS: [&str; 4] = [START_AT_LOGIN, MENU_BAR, KEEP_RUNNING, CONFIRM_QUIT];
+pub const FIELDS: [&str; 5] = [
+    START_AT_LOGIN,
+    MENU_BAR,
+    KEEP_RUNNING,
+    CONFIRM_QUIT,
+    FILES_FOLDER,
+];
 
 /// The control first on the page, for tests.
 pub const FIRST: &str = "start-at-login";
@@ -41,21 +49,25 @@ pub const FIRST: &str = "start-at-login";
 pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     let model = &inputs.model;
     let items = match title {
-        "Startup" => vec![
-            at_login(
+        "Startup" => {
+            let at_login = at_login(
                 inputs,
                 PAGE,
                 "Start Isonomic at login",
                 "Isonomic\u{2019}s services start when you sign in to this computer, with no window open.",
-            ),
-            switch(
-                model,
-                "Show Isonomic in the menu bar",
-                "Keeps an icon in the menu bar while Isonomic runs. Takes effect the next time Isonomic opens.",
-                MENU_BAR,
-                MENU_BAR_DEFAULT,
-            ),
-        ],
+            );
+            // Only where there is a menu bar icon to keep.
+            let menu_bar = crate::menubar::SHOWN.then(|| {
+                switch(
+                    model,
+                    "Show Isonomic in the menu bar",
+                    "Keeps an icon in the menu bar while Isonomic runs. Takes effect the next time Isonomic opens.",
+                    MENU_BAR,
+                    MENU_BAR_DEFAULT,
+                )
+            });
+            std::iter::once(at_login).chain(menu_bar).collect()
+        }
         "Window" => vec![
             keep_running(model),
             switch(
@@ -65,8 +77,8 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
                 CONFIRM_QUIT,
                 CONFIRM_QUIT_DEFAULT,
             ),
-            // The window does not remember the app used last yet, so only
-            // Home could be chosen.
+            // The window does not remember the app used last yet, so there
+            // is nothing to choose.
             states::not_available(
                 ids::control(PAGE, "open-on"),
                 "Open on",
@@ -91,13 +103,7 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
                 "Comes in a later version.",
             ),
         ],
-        // No app reads a save folder from the window yet, so choosing one
-        // would change nothing.
-        "Files" => vec![states::not_available(
-            ids::control(PAGE, "files-folder"),
-            "Where apps save files",
-            "Apps can\u{2019}t use a chosen folder yet. This needs an engine update.",
-        )],
+        "Files" => vec![files_folder(inputs)],
         "Power" => vec![states::later(
             ids::control(PAGE, "keep-awake"),
             "Keep this computer awake while a task runs",
@@ -106,6 +112,34 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
         _ => return None,
     };
     Some(items)
+}
+
+/// The folder the window's save dialogs open in, and Change.
+fn files_folder(inputs: &PageInputs) -> SettingItem {
+    let id = ids::control(PAGE, "files-folder");
+    let (view, picking) = (inputs.view.clone(), inputs.files.picking);
+    let field = SettingField::render(move |_, _, _| {
+        let view = view.clone();
+        states::findable(
+            id.clone(),
+            Button::new(ids::part(&id, "change"))
+                .label("Change\u{2026}")
+                .small()
+                .disabled(picking)
+                .on_click(move |_, _, cx| {
+                    let _ = view.update(cx, |view, cx| view.choose_files_folder(cx));
+                }),
+        )
+    });
+    let folder = inputs.files.folder.as_deref().unwrap_or("Your home folder");
+    let more = match &inputs.files.failed {
+        Some(why) => why.as_str(),
+        None => "Apps still choose their own.",
+    };
+    let line = format!("{folder}. {more}");
+    SettingItem::new("Where files are saved", field)
+        .description(SharedString::from(line))
+        .keywords(["Where files are saved", "Folder", "General"])
 }
 
 /// Start at login, on the system's login item. Shown on General and on
@@ -183,7 +217,6 @@ fn language() -> SettingItem {
             .label("English")
             .accessibility_label("Language: English")
             .small()
-            .outline()
             .disabled(true)
     });
     SettingItem::new("Language", field)

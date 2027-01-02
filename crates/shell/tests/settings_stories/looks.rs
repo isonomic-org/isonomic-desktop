@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{json, Value};
 
+use crate::in_view::in_view;
 use crate::paint::Run;
 use crate::steps;
 use crate::story::only;
@@ -167,7 +168,16 @@ pub fn check(run: &mut steps::Run, tree: &Tree, check: &str, with: &Value) -> Re
         // in an ellipsis is cut on purpose.
         "no_cut_text" => {
             let runs = painted(tree, &within?)?.into_iter();
-            let cut = runs.filter(|run| run.cut && !run.text.contains('…'));
+            // Navigation labels must stay readable even when the widget
+            // deliberately elides them. The search hint is not a label.
+            let sidebar = with.as_str() == Some("settings-sidebar");
+            let cut = runs.filter(|run| {
+                if sidebar {
+                    run.cut || (run.text.ends_with('…') && run.text != "Search…")
+                } else {
+                    run.cut && !run.text.contains('…')
+                }
+            });
             listed(cut.map(|run| format!("{:?}", run.text)).collect())
         }
         // Every word stands out 4.5 to 1 from what is behind it, or 3 to 1
@@ -275,7 +285,7 @@ pub fn check(run: &mut steps::Run, tree: &Tree, check: &str, with: &Value) -> Re
             for (n, a) in shown.iter().enumerate() {
                 for b in &shown[n + 1..] {
                     let nested = a.inside(b) || b.inside(a);
-                    if !nested && over(&a.bounds, &b.bounds) {
+                    if !nested && over(&in_view(tree, a), &in_view(tree, b)) {
                         wrong.push(format!("{} and {}", a.words(), b.words()));
                     }
                 }

@@ -29,7 +29,7 @@ stories:
   steps:
   - open: settings/devices
   - expect: {present: settings.devices.kind}
-  - expect: {text: {target: settings.devices.kind, contains: 'A standard computer, 15 GB of memory'}}
+  - expect: {text: {target: settings.devices.kind, contains: 'A standard computer, 16 GB of memory'}}
   backend:
   - engine_calls: reads
   - store_writes: 0

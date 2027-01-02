@@ -9,3 +9,21 @@ publish.workspace = true
 [dependencies]
 isonomic-app.workspace = true
 reports.workspace = true
+
+[dev-dependencies]
+isonomic-client.workspace = true
+isonomic-proto.workspace = true
+futures.workspace = true
+isonomic-chat.workspace = true
+isonomic-app = { workspace = true, features = ["test-support"] }
+isonomic-testkit.workspace = true
+shell.workspace = true
+ui = { workspace = true, features = ["test-support"] }
+tokio.workspace = true
+serde_json.workspace = true
+engine-link.workspace = true
+tempfile.workspace = true
+
+[[test]]
+name = "engine"
+harness = false

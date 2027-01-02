@@ -4,12 +4,17 @@
 # Stories in the running app: builds the check build with its engine, opens
 # its real window and plays the stories tagged `smoke` in it, over the
 # automation port (qa/stories/README.md). Then it goes through first use, from
-# the first screen to Chat, quits and starts again.
+# the first screen to Chat, quits and starts again. A quit before the engine
+# answers comes after it, and a start on a busy computer: the first press on
+# the window still works.
 #
 # When it runs
 # - nightly at 04:00 UTC;
 # - by hand (Actions > App stories > Run workflow), on any branch, with the
 #   stories you name or the smoke ones.
+#
+# - by hand with `test_version` ticked: Isonomic Test instead, signed in to
+#   with a test account. The app itself is kept nowhere.
 #
 # Where it runs
 # - On GitHub's own macOS and Linux machines, fresh ones that are thrown
@@ -28,6 +33,10 @@ on:
       stories:
         description: "Words from story ids, or pages, separated by commas; empty for the smoke stories"
         default: ""
+      test_version:
+        description: "Play signing in with a test account in the test version instead"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -56,7 +65,8 @@ jobs:
       matrix:
         # Not 26.04 yet: the engine's database needs libxml2.so.2, which that
         # one no longer has.
-        os: [macos-15, macos-26, ubuntu-24.04]
+        # macos-15-intel is an Intel Mac; the other two Macs are Apple Silicon.
+        os: [macos-15, macos-15-intel, macos-26, ubuntu-24.04]
     defaults:
       run:
         shell: bash
@@ -92,15 +102,27 @@ jobs:
           key: app-stories
           cache-on-failure: true
       - name: The check build
+        env:
+          ISONOMIC_TEST_VERSION: ${{ inputs.test_version }}
         run: |
-          app=$(qa/app/build.sh | tail -1)
+          which=()
+          if [ "$ISONOMIC_TEST_VERSION" = true ]; then which=(--test-version); fi
+          app=$(qa/app/build.sh ${which[@]+"${which[@]}"} | tail -1)
           echo "ISONOMIC_APP=$app" >> "$GITHUB_ENV"
       - name: What this Mac allows
         if: runner.os == 'macOS'
         run: qa/app/allowed.sh | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The test version, signed in to
+        if: inputs.test_version
+        run: |
+          run=(cargo test -p shell --all-features --test test_version_in_the_app -- --ignored --nocapture)
+          if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run -a -s "-screen 0 1920x1200x24" "${run[@]}"); fi
+          "${run[@]}"
       - name: The stories, built
+        if: ${{ !inputs.test_version }}
         run: cargo test -p shell --all-features --test settings_stories --no-run
       - name: The stories, in the app
+        if: ${{ !inputs.test_version }}
         env:
           ISONOMIC_STORIES: ${{ inputs.stories }}
         run: |
@@ -111,17 +133,11 @@ jobs:
           "${run[@]}"
       - name: First use, in the app
         # Also when a story failed: this one says something else.
-        if: ${{ !cancelled() && env.ISONOMIC_APP != '' && inputs.stories == '' }}
+        if: ${{ !cancelled() && env.ISONOMIC_APP != '' && inputs.stories == '' && !inputs.test_version }}
         run: |
-          run=(cargo test -p shell --all-features --test first_use_in_the_app -- --ignored --nocapture)
+          run=(cargo test -p shell --all-features --no-fail-fast --test first_use_in_the_app --test quit_in_the_app --test slow_start_in_the_app -- --ignored --nocapture)
           if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run -a -s "-screen 0 1920x1200x24" "${run[@]}"); fi
           "${run[@]}"
-      - name: What the app and engine said where it failed
-        if: failure()
-        run: |
-          for log in $(find target/settings-stories -type f \( -name '*.txt' -o -name '*.log' -o -name '*.jsonl' \) ! -name port.jsonl | head -8); do
-            echo "== $log"; tail -n 40 "$log" | cut -c1-400
-          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

@@ -17,7 +17,7 @@ stories:
   backend:
   - call: {name: connections.list, times: 2}
 - id: connectors.flow.empty-to-catalog
-  title: 'No connections: the empty panel offers Open Catalog, which opens the Catalog tab'
+  title: 'No connections: the empty panel offers See the catalog, which opens the Catalog tab'
   covers: {settings.connectors.connected.browse: ['flow:empty-to-catalog']}
   given: {engine: {connections: []}}
   steps:
@@ -41,7 +41,7 @@ stories:
   - type: $soon-1.name
   - wait: {until: idle}
   - expect: {present: settings.connectors.catalog.$soon-1, absent: settings.connectors.catalog.$token-1}
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - expect: {disabled: settings.connectors.custom.add-remote}
   backend:
   - engine_calls: none
@@ -98,7 +98,7 @@ stories:
   title: Add pressed twice quickly adds one connection
   covers: {settings.connectors.add-dialog.confirm: [pressed]}
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - act: {click: settings.connectors.custom.add-remote}
   - wait: {until: present, target: settings.connectors.add-dialog}
   - act: {click: {role: TextInput, name: Address}}
@@ -148,3 +148,12 @@ stories:
   - key: escape
   - wait: {until: absent, target: settings.connectors.remove-dialog}
   - expect: {focused: settings.connectors.connection.remove}
+- id: connectors.flow.catalog-says-the-state
+  title: An entry whose server can't be reached says Failed and why in the catalog, not Connected
+  covers: {'settings.connectors.catalog.{connector}': ['flow:catalog-says-the-state']}
+  given: {engine: {connections: [{id: one, name: One, key: $token-1, server: {kind: remote, url: 'https://one.example/mcp'}, state: failed, error: It could not be reached., tools: 0}]}}
+  steps:
+  - open: settings/connectors/catalog
+  - expect: {text: {target: settings.connectors.catalog.$token-1, contains: Failed}}
+  - expect: {text: {target: settings.connectors, contains: It could not be reached.}}
+  - expect: {absent: settings.connectors.catalog.$token-1.connect}

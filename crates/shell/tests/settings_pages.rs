@@ -42,7 +42,7 @@ fn open(cx: &mut TestAppContext, store: Arc<dyn SettingsStore>) -> Harness {
             ..Default::default()
         };
         ui::open_window(options, cx, |_, cx| {
-            cx.new(|cx| Settings::new(store, None, cx))
+            cx.new(|cx| Settings::new(store, None, cx).showing_left_out())
         })
         .expect("open test window")
     });
@@ -153,8 +153,8 @@ fn the_look_applies_at_once_and_when_it_is_read(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.update(|cx| {
         assert_eq!(cx.theme().font_size, base);
-        // Motion follows the computer again (the test scheduler has no
-        // reading of its own, so the flag itself is not checked).
+        // With no system reading the default is to allow motion.
+        assert!(!cx.reduce_motion());
         assert_eq!(
             ui::appearance::applied(cx).motion,
             ui::appearance::Motion::System
@@ -265,6 +265,26 @@ fn about_says_where_updates_stand(cx: &mut TestAppContext) {
     assert!(shows(cx, &h, &about::sub_page_id("about/terms")));
 }
 
+/// A later release whose download broke off is not "Up to date".
+#[test]
+fn about_names_a_release_whose_download_broke_off() {
+    let missed = AboutInputs {
+        updates_on: true,
+        status: UpdateStatus {
+            missed: "0.9.1 (231)".into(),
+            ..UpdateStatus::default()
+        },
+        relaunch: None,
+        acknowledgements: None,
+    };
+    let (word, _, line) = about::update_word(&missed);
+    assert_eq!(word, "Available");
+    assert!(
+        line.starts_with("Version 0.9.1 (231) is available"),
+        "{line}"
+    );
+}
+
 #[ui::test]
 fn waiting_for_writes_never_loses_the_last_change(cx: &mut TestAppContext) {
     let store = Arc::new(MemorySettings::default());
@@ -299,7 +319,7 @@ fn a_reset_before_loading_that_changes_nothing_writes_nothing(cx: &mut TestAppCo
         ui::init(cx);
         let kept: Arc<dyn SettingsStore> = store.clone();
         ui::open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|cx| Settings::new(kept, None, cx))
+            cx.new(|cx| Settings::new(kept, None, cx).showing_left_out())
         })
         .expect("open test window")
         .1

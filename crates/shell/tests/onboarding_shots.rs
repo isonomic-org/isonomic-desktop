@@ -97,6 +97,22 @@ impl Shots {
         self.cx.run_until_parked();
     }
 
+    /// Take `count` characters back where the focus is.
+    fn erase(&mut self, count: usize) {
+        for _ in 0..count {
+            let _ = self.cx.update_window(self.window, |_, window, cx| {
+                window.render_frame(cx);
+                let key = ui::Keystroke {
+                    modifiers: Default::default(),
+                    key: "backspace".to_owned(),
+                    key_char: None,
+                };
+                window.dispatch_keystroke(key, cx);
+            });
+            self.cx.run_until_parked();
+        }
+    }
+
     /// Type `text` where the focus is.
     fn keys(&mut self, text: &str) {
         for key in text.chars() {
@@ -244,21 +260,18 @@ fn main() {
     shots.act(|view, cx| view.skip_signing(cx));
     shots.act(|view, cx| view.skip_sign_in(cx));
     shots.shot("sign-in");
-    shots.press("onboarding-email");
-    shots.shot("sign-in-only-this-device");
-    shots.press("onboarding-only-here-off");
-    shots.shot("sign-in-email");
     shots.keys("offline@example.com");
     shots.press("onboarding-email-continue");
+    shots.shot("sign-in-only-this-device");
+    shots.press("onboarding-only-here-off");
     shots.shot("sign-in-email-refused");
-    shots.press("onboarding-email-cancel");
-    shots.press("onboarding-email");
+    shots.erase("offline@example.com".len());
     shots.keys("person@example.com");
     shots.press("onboarding-email-continue");
     shots.keys("000000");
     shots.shot("sign-in-email-wrong-code");
     if std::env::var_os("ONBOARDING_SHOTS_LOCAL").is_some() {
-        shots.act(|view, cx| view.cancel_email(cx));
+        shots.act(|view, cx| view.previous_step(cx));
         shots.act(|view, cx| view.stay_local(cx));
     } else {
         shots.keys("123456");

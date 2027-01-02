@@ -42,7 +42,6 @@ isonomic-client = { path = "../isonomic-sdk/crates/client" }
 isonomic-proto = { path = "../isonomic-sdk/crates/proto" }
 isonomic-reports = { path = "../isonomic-sdk/crates/reports" }
 isonomic-testkit = { path = "../isonomic-sdk/crates/testkit" }
-isonomic-words = { path = "../isonomic-sdk/crates/words" }
 # The SDK's contract as checks, run on the real engine by the feature tests.
 isonomic-conformance = { path = "../isonomic-sdk/crates/conformance" }
 # The app platform: the trait every first-party app crate implements.
@@ -56,23 +55,25 @@ isonomic-chat = { path = "../isonomic-chat/crates/chat" }
 conversation-ui = { path = "../isonomic-chat/crates/conversation-ui" }
 # Chat's rule for a model's name, so first run names it as Chat does.
 conversation-model = { path = "../isonomic-chat/crates/conversation-model" }
-# The editor apps embed for documents, comments and composers. Chat names a
-# newer one and doesn't use it yet; move this pin before it does, since two
-# editors in one window would register the same actions.
-isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.9" }
+# The editor apps embed for documents, comments and composers. Named exactly as
+# Chat names it, and moved with `CHAT_REF`: two editors in one window register
+# the same actions, and the window ends as it starts.
+isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", rev = "df84658bd725d5c35c03cb18d0a1a3c474192194" }
 # Views: documents drawn as native components, for previews.
 views-gpui = { git = "https://github.com/isonomic-org/isonomic-views", tag = "v1.0.0-rc.6" }
 # Grid: tables drawn and scrolled as native components, for data.
-grid-core = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.15" }
-grid-formats = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.15" }
-grid-interact = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.15" }
-grid-gpui = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0-rc.15" }
+grid-core = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.1.0" }
+grid-formats = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.1.0" }
+grid-interact = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.1.0" }
+grid-gpui = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.1.0" }
 futures = "0.3"
 # This computer's name, shown on Devices & sync.
 gethostname = "1"
 libc = "0.2"
 # Free and total space on the Capsule's disk, without unsafe code.
 rustix = { version = "1", default-features = false, features = ["std", "fs"] }
+# Free and total space on the Capsule's disk on Windows: one system call.
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
 # Menu bar status item on macOS. Pinned exactly: it drives native APIs.
 tray-icon = { version = "=0.26.1", default-features = false }
 # The system's sound player on macOS: the versions the lock already builds.
@@ -114,6 +115,8 @@ gpui-pre-macros = { path = "../isonomic-ui/vendor/gpui-pre-macros" }
 # Its copy of GPUI itself, which wraps right-to-left paragraphs in reading
 # order.
 gpui-pre = { path = "../isonomic-ui/vendor/gpui-pre" }
+# Decode Chinese and Korean composition text from X11 input methods.
+xim-ctext = { path = "../isonomic-ui/vendor/xim-ctext" }
 
 # The editor, Views and Grid take Isonomic UI from its repository; this build takes it from
 # the sibling checkout at UI_REF. Both have to be one copy: the library's

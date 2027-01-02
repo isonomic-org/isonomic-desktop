@@ -118,7 +118,10 @@ fn path_of(nodes: &Value, role: &str, name: &str) -> Option<Value> {
 fn names(nodes: &Value, role: &str) -> Vec<String> {
     let nodes = nodes.as_array().into_iter().flatten();
     let one = |node: &Value| {
-        let own = (node["role"] == role).then(|| node["name"].to_string());
+        let own = node["name"]
+            .as_str()
+            .filter(|_| node["role"] == role)
+            .map(str::to_owned);
         own.into_iter().chain(names(&node["children"], role))
     };
     nodes.flat_map(one).collect()
@@ -183,7 +186,7 @@ fn pages(running: &mut Running, sheet: &mut Sheet) -> Result<(), String> {
 
 /// What the window does while nobody touches it.
 fn alone(running: &mut Running, sheet: &mut Sheet) -> Result<(), String> {
-    running.press("Button", "Home")?;
+    running.press("TreeItem", "General")?;
     let before = processes::worked(running.app.id())?;
     std::thread::sleep(LEFT_ALONE);
     let worked = processes::worked(running.app.id())?.saturating_sub(before);
@@ -193,11 +196,14 @@ fn alone(running: &mut Running, sheet: &mut Sheet) -> Result<(), String> {
     Ok(())
 }
 
-/// A person who never stops: every page, words in the search field, Home,
+/// A person who never stops: several pages, words in the search field,
 /// another size, and round again.
 fn session(running: &mut Running, sheet: &mut Sheet) -> Result<(), String> {
     let minutes = number("ISONOMIC_STRESS_MINUTES", 5);
-    let whole = Duration::from_secs(60 * minutes);
+    let seconds = minutes
+        .checked_mul(60)
+        .ok_or("session duration is too large")?;
+    let whole = Duration::from_secs(seconds);
     let started = Instant::now();
     let mut warm = None;
     let mut rounds = 0;
@@ -207,11 +213,18 @@ fn session(running: &mut Running, sheet: &mut Sheet) -> Result<(), String> {
         }
         running.press("TextInput", SEARCH)?;
         running.call(json!({"call": "type", "text": "memory"}))?;
-        running.call(json!({"call": "key", "keys": ["cmd-a", "backspace"]}))?;
-        running.press("Button", "Home")?;
+        let select_all = if cfg!(target_os = "macos") {
+            "cmd-a"
+        } else {
+            "ctrl-a"
+        };
+        for key in [select_all, "backspace"] {
+            running.call(json!({"call": "key", "keys": key}))?;
+        }
+        running.press("TreeItem", "General")?;
         let (w, h) = SIZES[rounds % SIZES.len()];
         running.call(json!({"call": "window", "size": [w, h]}))?;
-        running.press("Button", "Settings")?;
+        running.press("TreeItem", "Appearance")?;
         rounds += 1;
         // The first part fills caches; growth is counted from there.
         if warm.is_none() && started.elapsed() > whole / 4 {
@@ -243,7 +256,7 @@ fn the_app_lasts() {
     match Running::start() {
         Err(why) => wrong.push(why),
         Ok(mut running) => {
-            for part in [pages, alone, back_in_settings, session] {
+            for part in [pages, alone, session] {
                 if let Err(why) = part(&mut running, &mut sheet) {
                     wrong.push(why);
                     break;
@@ -256,6 +269,16 @@ fn the_app_lasts() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
-fn back_in_settings(running: &mut Running, _: &mut Sheet) -> Result<(), String> {
-    running.press("Button", "Settings")
+#[test]
+fn a_nested_control_is_found_by_both_its_name_and_role() {
+    let nodes = json!([
+        {"name":"Settings", "role":"Label", "path":"title"},
+        {"role":"Group", "children":[
+            {"name":"Search", "role":"Button", "path":"search"},
+            {"name":"Settings", "role":"Button", "path":"gear"}
+        ]}
+    ]);
+    assert_eq!(path_of(&nodes, "Button", "Settings"), Some(json!("gear")));
+    assert_eq!(path_of(&nodes, "Button", "Missing"), None);
+    assert_eq!(names(&nodes, "Button"), ["Search", "Settings"]);
 }

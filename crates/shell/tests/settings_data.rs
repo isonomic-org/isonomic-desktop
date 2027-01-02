@@ -17,12 +17,11 @@ use std::sync::Arc;
 use futures::future::BoxFuture;
 use isonomic_app::{MemorySettings, SettingsStore};
 use isonomic_client::Live;
-use isonomic_proto::identity::KitStatus;
 use shell::logs::LogSource;
 use shell::settings::dialogs::delete_all;
 use shell::settings::dictionary::{self, Entry};
 use shell::settings::engine::{Answer, SettingsEngine};
-use shell::settings::pages::{backups, dictionary as page, memory, skills, storage};
+use shell::settings::pages::{backups, dictionary as page, storage};
 use shell::settings::{ids, Settings};
 use tokio::sync::watch;
 use ui::extra::typed_confirm_dialog::ConfirmEvent;
@@ -52,7 +51,7 @@ fn open(
             ..Default::default()
         };
         ui::open_window(options, cx, |_, cx| {
-            cx.new(|cx| Settings::new(store, engine, cx))
+            cx.new(|cx| Settings::new(store, engine, cx).showing_left_out())
         })
         .expect("open test window")
     });
@@ -172,7 +171,7 @@ fn reset_all_settings_keeps_the_dictionary(cx: &mut TestAppContext) {
     // Reset before the kept settings are read keeps the list too.
     let view = cx.update(|cx| {
         let (_, view) = ui::open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|cx| Settings::new(store.clone(), None, cx))
+            cx.new(|cx| Settings::new(store.clone(), None, cx).showing_left_out())
         })
         .expect("open test window");
         view.update(cx, |view, cx| view.reset_all(cx));
@@ -199,7 +198,7 @@ fn nothing_changes_the_list_before_it_is_read(cx: &mut TestAppContext) {
     let (refused, added) = cx.update(|cx| {
         ui::init(cx);
         let (_, view) = ui::open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|cx| Settings::new(store.clone(), None, cx))
+            cx.new(|cx| Settings::new(store.clone(), None, cx).showing_left_out())
         })
         .expect("open test window");
         view.update(cx, |view, cx| {
@@ -236,9 +235,6 @@ impl LogSource for Engine {
 impl SettingsEngine for Engine {
     fn live(&self) -> watch::Receiver<Live> {
         self.live.clone()
-    }
-    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
-        Box::pin(async { Ok(KitStatus::default()) })
     }
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
         Box::pin(async { Ok(()) })
@@ -301,17 +297,10 @@ fn delete_all_waits_for_an_engine_that_can(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
-fn pages_that_wait_say_not_available_yet(cx: &mut TestAppContext) {
+fn a_page_that_waits_says_not_available_yet(cx: &mut TestAppContext) {
     let (h, _) = with_engine(cx, false);
-    for (key, first) in [
-        (memory::PAGE, memory::FIRST),
-        (skills::PAGE, skills::FIRST),
-        (backups::PAGE, "automatic"),
-    ] {
-        go(cx, &h, key);
-        let row = ids::control(key, first);
-        assert!(shows(cx, &h, &ids::part(&row, "why")), "{key}");
-    }
     go(cx, &h, backups::PAGE);
+    let row = ids::control(backups::PAGE, "automatic");
+    assert!(shows(cx, &h, &ids::part(&row, "why")));
     assert!(shows(cx, &h, &ids::control(backups::PAGE, backups::FIRST)));
 }

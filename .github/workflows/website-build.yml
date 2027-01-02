@@ -1,0 +1,127 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# A one-off download for the website, on a branch of its own: the app's
+# universal disk image (Intel and Apple Silicon), built on a hosted Mac and
+# opened from the image there. Ad-hoc signed: no certificate is set here.
+# The files are kept as this run's artifact for two weeks. A Linux archive
+# is tried beside it and does not hold the Mac one up.
+name: Website build
+
+on:
+  push:
+    branches: [ci/website-build, ci/website-build-newest]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+  GIT_CONFIG_COUNT: "2"
+  GIT_CONFIG_KEY_0: url.https://github.com/isonomic-org/.insteadOf
+  GIT_CONFIG_VALUE_0: ssh://git@github.com/isonomic-org/
+  GIT_CONFIG_KEY_1: url.https://github.com/isonomic-org/.insteadOf
+  GIT_CONFIG_VALUE_1: ssh://git@github.com:22/isonomic-org/
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+        working-directory: isonomic-desktop
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          path: isonomic-desktop
+          # The build number is the commit count.
+          fetch-depth: 0
+      - name: Pinned sibling checkouts
+        run: |
+          echo "CARGO_TARGET_DIR=$PWD/target" >> "$GITHUB_ENV"
+          packaging/ci/prepare.sh --engine
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 15 Nov 2026
+        with:
+          toolchain: "1.98"
+          targets: x86_64-apple-darwin, aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: isonomic-desktop
+          key: website-build
+          cache-on-failure: true
+      - name: The disk image
+        run: |
+          cargo xtask release
+          ls -la dist/release
+          cat dist/release/*.json
+          shasum -a 256 dist/release/*.dmg
+      - name: Opened from the disk image
+        run: |
+          image=$(ls dist/release/*.dmg)
+          hdiutil attach -nobrowse -mountpoint /tmp/image "$image"
+          ls -la /tmp/image
+          app="/Applications/Isonomic.app"
+          cp -R /tmp/image/Isonomic.app "$app"
+          hdiutil detach /tmp/image
+          plutil -p "$app/Contents/Info.plist"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -dv "$app" 2>&1 | grep -i "signature\|authority\|teamidentifier" || true
+          for program in "$app"/Contents/MacOS/* "$app"/Contents/Helpers/*.app/Contents/MacOS/*; do echo "$program: $(lipo -archs "$program")"; done
+          open "$app"
+          sleep 45
+          pgrep -fl "MacOS/isonomic-desktop"
+          pgrep -fl "MacOS/isonomic-capsule" || echo "engine not seen running"
+          osascript -e 'tell application id "com.isonomic.desktop" to quit' || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: isonomic-macos-universal
+          path: isonomic-desktop/dist/release/
+          retention-days: 14
+          compression-level: 0
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    continue-on-error: true
+    defaults:
+      run:
+        shell: bash
+        working-directory: isonomic-desktop
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          path: isonomic-desktop
+          fetch-depth: 0
+      - name: System libraries
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
+            libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libasound2-dev libssl-dev \
+            libzstd-dev pkg-config protobuf-compiler cmake clang
+      - name: Pinned sibling checkouts
+        run: |
+          echo "CARGO_TARGET_DIR=$PWD/target" >> "$GITHUB_ENV"
+          packaging/ci/prepare.sh --engine
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 15 Nov 2026
+        with:
+          toolchain: "1.98"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: isonomic-desktop
+          key: website-build-linux
+          cache-on-failure: true
+      - name: The archive
+        run: |
+          packaging/ci/package.sh
+          ls -la dist/release
+          cat dist/release/*.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: isonomic-linux-x64
+          path: isonomic-desktop/dist/release/
+          retention-days: 14
+          compression-level: 0

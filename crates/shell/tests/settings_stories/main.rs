@@ -22,6 +22,7 @@ mod first_use;
 mod given;
 mod host;
 mod in_app;
+mod in_view;
 #[path = "../support/inventory.rs"]
 mod inventory;
 mod link_rows;

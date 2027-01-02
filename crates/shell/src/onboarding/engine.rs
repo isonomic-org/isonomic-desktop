@@ -1,9 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Onboarding over the engine: the Isonomic ID, and taking it back from a
-//! recovery kit, through the shell's client, and the models and connections
-//! through the workspace's (`crate::workspace::engine`); the choices kept in
+//! Onboarding over the engine: the Isonomic ID through the shell's client,
+//! and the models and connections through the workspace's (`crate::workspace::engine`); the choices kept in
 //! the Capsule's settings; and "Start Isonomic at login" through the login
 //! agent, where this build has one.
 //!
@@ -18,10 +17,9 @@ use futures::stream::BoxStream;
 use isonomic_app::SettingsStore;
 use isonomic_client::Client;
 use isonomic_proto::connections::{AddConnection, Connection};
-use isonomic_proto::identity::{KitRestore, RecoveryWords};
 use isonomic_proto::models::DownloadProgress;
 
-use super::backend::{kept, off_thread, Account, Answer, Backend, Catalog, Choices, Restored};
+use super::backend::{kept, off_thread, Account, Answer, Backend, Catalog, Choices};
 use crate::menubar::LoginToggle;
 use crate::settings::account_engine::EngineAccounts;
 use crate::settings::account_port::{self, AccountPort};
@@ -100,27 +98,6 @@ impl Backend for EngineBackend {
             Ok(Account {
                 id: identity.id,
                 created: identity.created,
-            })
-        })
-    }
-
-    fn restore_kit(&self, document: String, words: RecoveryWords) -> Answer<Restored> {
-        let client = self.client.clone();
-        Box::pin(async move {
-            connected(&client).await;
-            let restore = KitRestore {
-                kit: document,
-                words,
-                // An ID this computer made but never used may be set aside
-                // for the restored one: one made by an onboarding left
-                // before Finish, say. The engine refuses when the ID here
-                // already has apps, chats or files.
-                replace_unused: true,
-            };
-            let restored = client.kit_restore(restore).await.map_err(said)?;
-            Ok(Restored {
-                id: restored.id,
-                note: restored.note,
             })
         })
     }

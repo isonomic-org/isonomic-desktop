@@ -401,12 +401,15 @@ impl FirstRun {
                 match m.size_bytes {
                     Some(bytes) => {
                         format!(
-                            "{} ({}) will run on this Mac",
+                            concat!("{} ({}) will run on this ", computer!()),
                             self.shown(&m.model),
                             size(bytes)
                         )
                     }
-                    None => format!("{} will run on this Mac", self.shown(&m.model)),
+                    None => format!(
+                        concat!("{} will run on this ", computer!()),
+                        self.shown(&m.model)
+                    ),
                 },
             ),
             ModelStep::Downloading {
@@ -443,7 +446,10 @@ impl FirstRun {
     fn memory_line(&self) -> (&'static str, String) {
         let floor = gib(MEMORY_FLOOR_BYTES);
         match &self.memory {
-            Memory::Checking => ("memory-checking", "Checking this Mac's memory".into()),
+            Memory::Checking => (
+                "memory-checking",
+                concat!("Checking this ", computer!(), "'s memory").into(),
+            ),
             Memory::Enough(p) => (
                 "memory-enough",
                 format!(

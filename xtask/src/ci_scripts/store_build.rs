@@ -69,7 +69,7 @@ pub fn a_build_for(world: &World, channel: &str) -> String {
     };
     put(
         &format!("{mac}.json"),
-        &crate::dist::manifest("0.9.0", "225", &download),
+        &crate::dist::manifest("Isonomic", "0.9.0", "225", &download),
     );
     put("Opening Isonomic the first time.md", "the note");
     build

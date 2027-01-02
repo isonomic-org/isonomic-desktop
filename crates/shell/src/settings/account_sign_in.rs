@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Account's sign-in and account actions, all through the account port:
-//! signing in with an email code, connecting a wallet, signing out,
+//! signing in with an email code, signing out,
 //! closing the account, removing a sign-in method or a computer, and
 //! exporting the account's record. With an engine that has no
 //! account calls the buttons that lead here are disabled with a note.
@@ -12,9 +12,8 @@ use std::time::Instant;
 
 use ui::{Context, PathPromptOptions};
 
-use super::account_port::{EmailSignedIn, WalletStatus, WebPage, BAD_PAGE};
-use super::data::Loaded;
-use super::data_account::{well_formed, EmailFlow, SignOutFlow, WalletFlow};
+use super::account_port::EmailSignedIn;
+use super::data_account::{well_formed, EmailFlow, EmailFor, SignOutFlow};
 use super::engine::Answer;
 use super::Settings;
 use crate::onboarding::calls::in_time;
@@ -24,7 +23,7 @@ pub const PICTURE: &str = "account.picture";
 /// The display name, kept on this computer and never sent.
 pub const DISPLAY_NAME: &str = "account.display_name";
 
-/// How often a waiting wallet is asked again, and the countdown ticks.
+/// How often the countdown ticks.
 const TICK: std::time::Duration = crate::lifecycle::ASK_AGAIN;
 
 impl Settings {
@@ -55,6 +54,7 @@ impl Settings {
         if let Some(flow) = &mut self.account.email {
             flow.busy = false;
             flow.sent = None;
+            flow.new_code = None;
             flow.code_error = None;
             cx.notify();
         }
@@ -73,7 +73,7 @@ impl Settings {
         flow.busy = true;
         flow.error = None;
         cx.notify();
-        let sent = self.account_port.email_begin(email);
+        let sent = self.code_sent_by(email);
         let ask = self.account.flow_ask;
         cx.spawn(async move |view, cx| {
             let sent = sent.await;
@@ -91,12 +91,19 @@ impl Settings {
                 if view.account.flow_ask != ask {
                     return;
                 }
+                let current = view.account.signed_in().and_then(|a| a.email.clone());
                 if let Some(flow) = &mut view.account.email {
                     flow.busy = false;
                     match sent {
                         Ok(()) => {
                             flow.sent = Some(Instant::now());
                             flow.last_sent = flow.sent;
+                            flow.shown = view.account_port.code_to_show(&flow.email);
+                            flow.shown_too = current
+                                .filter(|_| flow.purpose == EmailFor::Change)
+                                .and_then(|current| view.account_port.code_to_show(&current));
+                            // New codes: changing, both are asked again.
+                            flow.new_code = None;
                             flow.code_error = None;
                             view.tick_resend(cx);
                         }
@@ -109,8 +116,17 @@ impl Settings {
         .detach();
     }
 
+    /// As if the wait for another code were over, as a test wants it.
+    pub fn skip_resend_wait(&mut self, cx: &mut Context<Self>) {
+        self.account.code_sent = None;
+        if let Some(flow) = &mut self.account.email {
+            flow.last_sent = None;
+        }
+        cx.notify();
+    }
+
     /// Redraw each second while Resend counts down.
-    fn tick_resend(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn tick_resend(&mut self, cx: &mut Context<Self>) {
         self.email_tick = Some(cx.spawn(async move |view, cx| loop {
             cx.background_executor().timer(TICK).await;
             let waiting = view.update(cx, |view, cx| {
@@ -134,12 +150,22 @@ impl Settings {
         if flow.busy || flow.sent.is_none() || code.len() != 6 {
             return;
         }
+        if self.kept_new_code(code, cx) {
+            return;
+        }
+        let Some(flow) = &mut self.account.email else {
+            return;
+        };
         flow.busy = true;
         flow.checking = true;
         flow.code_error = None;
         cx.notify();
-        let port = Arc::clone(&self.account_port);
-        let checked = in_time(port.email_verify(flow.email.clone(), code.to_string()), cx);
+        let (port, purpose, email) = (
+            Arc::clone(&self.account_port),
+            flow.purpose,
+            flow.email.clone(),
+        );
+        let checked = in_time(self.code_checked_by(code.to_string()), cx);
         let ask = self.account.flow_ask;
         cx.spawn(async move |view, cx| {
             let checked = match checked.await {
@@ -150,7 +176,12 @@ impl Settings {
                         return;
                     };
                     match read.await {
-                        Ok(Some(account)) => Ok(EmailSignedIn::among(account.computers)),
+                        Ok(Some(account)) => match purpose {
+                            EmailFor::SignIn => Ok(EmailSignedIn::among(account.computers)),
+                            _ if !account.has_email(&email) => Err(why),
+                            EmailFor::Add => Ok(EmailSignedIn::Added),
+                            EmailFor::Change => Ok(EmailSignedIn::Changed),
+                        },
                         _ => Err(why),
                     }
                 }
@@ -167,158 +198,16 @@ impl Settings {
                     flow.checking = false;
                     match checked {
                         Ok(done) => flow.done = Some(done),
-                        Err(why) => flow.code_error = Some(why),
+                        Err(why) => {
+                            // Changing: both codes are asked again.
+                            flow.new_code = None;
+                            flow.code_error = Some(why);
+                        }
                     }
                 }
                 view.load_account(cx);
                 cx.notify();
             });
-        })
-        .detach();
-    }
-
-    /// "Connect a wallet": our page in the browser, then its answers.
-    pub fn start_wallet(&mut self, cx: &mut Context<Self>) {
-        if !self.account.sign_in || !self.account.by_wallet {
-            return;
-        }
-        self.forget_wallet(cx);
-        self.account.wallet = Some(WalletFlow {
-            page: Loaded::Waiting,
-            status: WalletStatus::Waiting,
-        });
-        cx.notify();
-        let ask = self.wallet_ask;
-        let begun = self.account_port.wallet_begin();
-        cx.spawn(async move |view, cx| {
-            let begun = begun.await;
-            let id = begun.as_ref().ok().map(|page| page.id.clone());
-            let opened = view.update(cx, |view, cx| view.wallet_begun(ask, begun, cx));
-            let (Ok(true), Some(id)) = (opened, id) else {
-                return;
-            };
-            loop {
-                let Ok(asked) =
-                    view.update(cx, |view, _| view.account_port.wallet_status(id.clone()))
-                else {
-                    return;
-                };
-                let status = asked.await;
-                let waiting = view.update(cx, |view, cx| view.wallet_stands(ask, status, cx));
-                if !matches!(waiting, Ok(true)) {
-                    return;
-                }
-                cx.background_executor().timer(TICK).await;
-                let current = view.read_with(cx, |view, _| view.wallet_ask == ask);
-                if !matches!(current, Ok(true)) {
-                    return;
-                }
-            }
-        })
-        .detach();
-    }
-
-    /// The page for attempt `ask` came, or why not: open it, if it is still
-    /// wanted and one of ours to open. Whether to wait for its answer.
-    fn wallet_begun(
-        &mut self,
-        ask: u64,
-        begun: Result<WebPage, String>,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let flow = self.account.wallet.as_mut();
-        let Some(flow) = flow.filter(|_| self.wallet_ask == ask) else {
-            // Let go before its page came: nobody will finish it.
-            if let Ok(page) = begun {
-                self.cancel_wallet(page.id, cx);
-            }
-            return false;
-        };
-        let mut refused = None;
-        flow.page = match begun {
-            Ok(page) if page.is_secure() => {
-                cx.open_url(&page.url);
-                Loaded::Ready(page)
-            }
-            Ok(page) => {
-                refused = Some(page.id);
-                Loaded::Failed(BAD_PAGE.to_owned())
-            }
-            Err(why) => Loaded::Failed(why),
-        };
-        let opened = flow.page.ready().is_some();
-        if let Some(id) = refused {
-            self.cancel_wallet(id, cx);
-        }
-        cx.notify();
-        opened
-    }
-
-    /// Where attempt `ask` stands. Whether to ask again.
-    fn wallet_stands(
-        &mut self,
-        ask: u64,
-        status: Result<WalletStatus, String>,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let flow = self.account.wallet.as_mut();
-        let Some(flow) = flow.filter(|_| self.wallet_ask == ask) else {
-            return false;
-        };
-        cx.notify();
-        match status {
-            Ok(status) => {
-                flow.status = status;
-                let waiting = flow.status == WalletStatus::Waiting;
-                if matches!(flow.status, WalletStatus::Done(_)) {
-                    self.load_account(cx);
-                }
-                waiting
-            }
-            Err(why) => {
-                let failed = std::mem::replace(&mut flow.page, Loaded::Failed(why));
-                if let Loaded::Ready(page) = failed {
-                    self.cancel_wallet(page.id, cx);
-                }
-                false
-            }
-        }
-    }
-
-    pub fn close_wallet(&mut self, cx: &mut Context<Self>) {
-        self.forget_wallet(cx);
-        cx.notify();
-    }
-
-    /// "Open the page again": the browser's tab was closed, say.
-    pub fn open_wallet_page(&mut self, cx: &mut Context<Self>) {
-        let flow = self.account.wallet.as_ref();
-        if let Some(page) = flow.and_then(|flow| flow.page.ready()) {
-            cx.open_url(&page.url);
-        }
-    }
-
-    /// Stop waiting for a wallet. One still being connected is cancelled,
-    /// so finishing it later in the browser signs nothing in.
-    pub(super) fn forget_wallet(&mut self, cx: &mut Context<Self>) {
-        self.wallet_ask += 1;
-        let Some(flow) = self.account.wallet.take() else {
-            return;
-        };
-        if let (WalletStatus::Waiting, Loaded::Ready(page)) = (flow.status, flow.page) {
-            self.cancel_wallet(page.id, cx);
-        }
-    }
-
-    /// Forget attempt `id`, then read the account: a wallet that was
-    /// connected just before still shows on the page.
-    fn cancel_wallet(&mut self, id: String, cx: &mut Context<Self>) {
-        let cancelled = self.account_port.wallet_cancel(id);
-        cx.spawn(async move |view, cx| {
-            if let Err(why) = cancelled.await {
-                reports::log::line(&format!("settings: wallet not cancelled: {why}"));
-            }
-            let _ = view.update(cx, |view, cx| view.load_account(cx));
         })
         .detach();
     }
@@ -336,28 +225,9 @@ impl Settings {
 
     pub fn sign_out_deletes(&mut self, delete_data: bool, cx: &mut Context<Self>) {
         if let Some(flow) = &mut self.account.sign_out {
-            flow.delete_data = delete_data;
+            flow.delete_data = delete_data && self.account.serves.delete_data;
             cx.notify();
         }
-    }
-
-    /// Whether signing out must wait for the kit: the only computer of an
-    /// account made on a device, with the kit not saved. Never while the
-    /// kit is left out: there would be no way on.
-    pub fn kit_guard(&self) -> bool {
-        use super::account_port::AccountKind;
-        let Some(account) = self.account.signed_in().filter(|_| self.left_out) else {
-            return false;
-        };
-        account.kind == AccountKind::Device
-            && account.computers.is_none_or(|n| n <= 1)
-            && !self.recovery_kit_saved()
-    }
-
-    /// The engine said this identity's recovery kit is saved.
-    pub fn recovery_kit_saved(&self) -> bool {
-        use super::pages::account::KitRow;
-        matches!(&self.kit, Some(KitRow::Known(status)) if status.saved_at.is_some())
     }
 
     /// Sign out, keeping or deleting this computer's data as chosen. The
@@ -368,9 +238,6 @@ impl Settings {
             .sign_out
             .as_ref()
             .is_some_and(|f| f.delete_data);
-        if self.kit_guard() {
-            return;
-        }
         if self.account.busy.is_some() {
             if let Some(flow) = &mut self.account.sign_out {
                 flow.blocked = true;
@@ -408,9 +275,8 @@ impl Settings {
     }
 
     /// Remove a computer from the account, after its typed confirmation.
-    /// Never this computer, and never the only one while its kit is not
-    /// saved; not while another account change is under way. Whether it
-    /// went to the port.
+    /// Never this computer, and not while another account change is under
+    /// way. Whether it went to the port.
     pub fn remove_computer(&mut self, id: String, cx: &mut Context<Self>) -> bool {
         let computers = self
             .account
@@ -418,8 +284,7 @@ impl Settings {
             .ready()
             .map_or(&[][..], Vec::as_slice);
         let this = computers.iter().any(|c| c.id == id && c.this);
-        let only = computers.len() <= 1;
-        if this || (only && self.kit_guard()) || self.account.busy.is_some() {
+        if this || self.account.busy.is_some() {
             return false;
         }
         let call = self.account_port.remove_device(id);
@@ -444,7 +309,7 @@ impl Settings {
             let done = call.await;
             let _ = view.update(cx, |view, cx| {
                 view.account.busy = None;
-                view.account.failed = done.err();
+                view.account.failed = done.err().map(|why| (name, why));
                 view.load_account(cx);
                 cx.notify();
             });
@@ -462,10 +327,8 @@ impl Settings {
         self.account.busy = Some("export");
         self.account.failed = None;
         cx.notify();
-        let asked = cx.prompt_for_new_path(
-            &super::account_ops::documents(),
-            Some("Isonomic Account.json"),
-        );
+        let folder = super::files_ops::save_folder(&self.model, cx);
+        let asked = cx.prompt_for_new_path(&folder, Some("Isonomic Account.json"));
         cx.spawn(async move |view, cx| {
             let path = match asked.await {
                 Ok(Ok(Some(path))) => Some(path),
@@ -495,7 +358,7 @@ impl Settings {
                 view.account.busy = None;
                 match said {
                     Some(Ok(at)) => view.account.exported = Some(at),
-                    Some(Err(why)) => view.account.failed = Some(why),
+                    Some(Err(why)) => view.account.failed = Some(("export", why)),
                     None => {}
                 }
                 cx.notify();

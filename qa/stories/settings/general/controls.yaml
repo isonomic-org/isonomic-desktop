@@ -81,37 +81,48 @@ stories:
   - wait: {until: idle}
   - expect: {absent: {role: Menu}, store_writes: 0}
 - id: general.files-folder
-  title: 'General, settings.general.files-folder: off, says "Not available yet"; its reason shows on hover; pressing it does nothing'
-  covers: {settings.general.files-folder: [disabled]}
-  tags: [not-available]
+  title: A folder chosen is still the one after a restart (choosing it again saves nothing), and another can take its place
+  covers: {settings.general.files-folder: [rest], settings.general.files-folder.change: ['flow:choose']}
+  given: {system: true}
   steps:
   - open: settings/general
-  - expect: {present: settings.general.files-folder, disabled: settings.general.files-folder, text: {target: settings.general.files-folder, contains: Not available yet}}
-  - act: {hover: settings.general.files-folder}
-  - pass: 1
-  - expect: {present: settings.general.files-folder.why, changed: {target: settings.general, state: text}}
-  - act: {click: settings.general.files-folder}
+  - expect: {present: settings.general.files-folder, enabled: settings.general.files-folder.change}
+  - act: {click: settings.general.files-folder.change}
+  - expect: {disabled: settings.general.files-folder.change}
+  - pick: {file: Work}
   - wait: {until: idle}
-  - expect: {alive: true}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
-- id: general.files-folder@not-available
-  title: 'General: settings.general.files-folder in state "not-available"'
-  covers: {settings.general.files-folder: [not-available]}
-  tags: [not-available]
-  steps:
+  - expect: {enabled: settings.general.files-folder.change}
+  - expect: {store_writes: 1}
+  - restart: true
   - open: settings/general
-  - expect: {present: settings.general.files-folder, disabled: settings.general.files-folder, text: {target: settings.general.files-folder, contains: Not available yet}}
-  - act: {click: settings.general.files-folder}
+  - act: {click: settings.general.files-folder.change}
+  - pick: {file: Work}
   - wait: {until: idle}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
+  - expect: {store_writes: 1}
+  - act: {click: settings.general.files-folder.change}
+  - pick: {file: Other}
+  - wait: {until: idle}
+  - expect: {store_writes: 2}
 - id: general.files-folder.change
-  title: 'General, settings.general.files-folder.change: press Change, pick a folder in the system picker'
+  title: 'General, settings.general.files-folder.change: hover, press by pointer, focus and Enter; cancelling the picker changes nothing'
   covers: {settings.general.files-folder.change: [rest, hover, pressed, focused, disabled]}
-  blocked: 'Not built: a folder for the files that apps save waits for the engine to keep it.'
+  given: {system: true}
+  steps:
+  - open: settings/general
+  - expect: {role: {target: settings.general.files-folder.change, is: Button}, named: settings.general.files-folder.change, enabled: settings.general.files-folder.change}
+  - act: {hover: settings.general.files-folder.change}
+  - act: {click: settings.general.files-folder.change}
+  - expect: {disabled: settings.general.files-folder.change}
+  - pick: cancel
+  - wait: {until: idle}
+  - expect: {enabled: settings.general.files-folder.change, store_writes: 0}
+  - act: {focus: settings.general.files-folder.change}
+  - wait: {until: focused, target: settings.general.files-folder.change}
+  - key: enter
+  - expect: {disabled: settings.general.files-folder.change}
+  - pick: cancel
+  - wait: {until: idle}
+  - expect: {enabled: settings.general.files-folder.change, store_writes: 0}
 - id: general.apps-kept-loaded
   title: 'General, settings.general.apps-kept-loaded: off, says "Later"; its reason shows on hover; pressing it does nothing'
   covers: {settings.general.apps-kept-loaded: [drawn]}

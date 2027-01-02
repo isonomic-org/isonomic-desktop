@@ -10,8 +10,8 @@ stories:
   steps:
   - open: first-use
   - expect:
-      present: [onboarding-title, onboarding-new-account, onboarding-recover-link, {text: Welcome to Isonomic}, {text: Start new account}, {text: Recover existing account}]
-      absent: [onboarding-terms, onboarding-sign-in, recover]
+      present: [onboarding-title, onboarding-new-account, onboarding-recover-link, {text: Welcome to Isonomic}, {text: Get started}, {text: Recover existing account}]
+      absent: [onboarding-terms, onboarding-sign-in]
       no_overlap: {within: onboarding}
       inside_the_window: onboarding
       no_cut_text: onboarding
@@ -35,7 +35,6 @@ stories:
   title: Tab goes round the two ways to start
   covers: {onboarding-new-account: [focused]}
   tags: [a11y]
-  known: {why: 'Recover existing account cannot be reached with the keyboard', fails: Tab stays on window-backdrop/root/onboarding/onboarding-new-account}
   steps:
   - open: first-use
   - tab_through: {in: onboarding, from: onboarding-new-account}
@@ -49,6 +48,36 @@ stories:
   - key: enter
   - play_out: null
   - expect: {present: onboarding-terms}
+- id: first-use.keyboard-only
+  title: Without a pointer each screen's first control has the focus, from the first screen to signing in
+  covers: {onboarding-new-account: [first-focus], onboarding-accept: [first-focus], onboarding-wallet: [first-focus], onboarding-wallet-join: [first-focus], onboarding-next: [first-focus], onboarding-carry-on: [first-focus]}
+  tags: [a11y]
+  steps:
+  - open: first-use
+  - wait: {until: focused, target: onboarding-new-account}
+  - key: enter
+  - play_out: null
+  - wait: {until: focused, target: onboarding-accept}
+  - key: enter
+  - play_out: null
+  - expect: {present: onboarding-sign-in}
+  - wait: {until: focused, target: onboarding-email-address}
+  - key: tab
+  - wait: {until: focused, target: onboarding-wallet}
+  - key: enter
+  - wait: {until: focused, target: onboarding-wallet-join}
+  - key: tab
+  - wait: {until: focused, target: onboarding-wallet-new}
+  - key: enter
+  - wait: {until: idle}
+  - play_out: null
+  - wait: {until: focused, target: onboarding-next}
+  - act: {click: onboarding-back}
+  - play_out: null
+  - wait: {until: focused, target: onboarding-carry-on}
+  - key: enter
+  - play_out: null
+  - expect: {present: onboarding-created}
 - id: first-use.terms
   title: The terms, before anything is kept
   covers: {onboarding-terms: [open], onboarding-stepper: [step-1], onboarding-accept: [rest], onboarding-decline: [rest], onboarding-disclosure: [top]}
@@ -69,7 +98,7 @@ stories:
   - play_out: null
   - expect:
       absent: onboarding-terms
-      present: {text: Start new account}
+      present: {text: Get started}
   - act: {click: onboarding-new-account}
   - play_out: null
   - expect: {present: onboarding-terms}
@@ -89,7 +118,6 @@ stories:
   title: Tab stays on the terms' own buttons
   covers: {onboarding-accept: [focused], onboarding-decline: [focused]}
   tags: [a11y]
-  known: {why: 'Tab goes on to the buttons of the step underneath, which are out of sight', fails: Tab leaves it for Button None at window-backdrop/root/onboarding/onboarding-new-account}
   steps:
   - open: first-use/terms
   - tab_through: {in: onboarding-terms, from: onboarding-decline}
@@ -110,97 +138,22 @@ stories:
   - open: first-use/terms
   - scroll_through: {in: onboarding-disclosure, moves: true}
 - id: first-use.recover.signs-in
-  title: Where signing in is offered, recovering is signing in, by way of the terms
+  title: Recover existing account is signing in, by way of the terms
   covers: {onboarding-recover-link: [pressed]}
   steps:
   - open: first-use
   - act: {click: onboarding-recover-link}
   - play_out: null
-  - expect: {present: onboarding-terms, absent: recover}
+  - expect: {present: onboarding-terms}
   - act: {click: onboarding-accept}
   - play_out: null
-  - expect: {present: [onboarding-sign-in, onboarding-wallet, onboarding-email]}
-  backend:
-  - call: {name: setup.restore_kit, times: 0}
-- id: first-use.recover
-  title: Recovering opens its card, and Back closes it
-  covers: {recover: [open], recover-choose: [rest], recover-words: [empty], recover-count: ['0'], recover-spends: [known], recover-restore: [disabled], recover-back: [pressed]}
+  - expect: {present: [onboarding-sign-in, onboarding-wallet, onboarding-email-address]}
+- id: first-use.recover.not-offered
+  title: Where signing in is not offered, there is no Recover existing account
+  covers: {onboarding-recover-link: [not-offered]}
   given: {account: null}
   steps:
   - open: first-use
-  - act: {click: onboarding-recover-link}
   - expect:
-      present: [recover, recover-choose, recover-spends, {text: Recover your account}, {text: 0 of 24 words}]
-      disabled: recover-restore
-      all_named: recover
-      no_overlap: recover
-      no_cut_text: recover
-      contrast: recover
-  - act: {click: recover-back}
-  - expect:
-      absent: recover
-      present: {text: Start new account}
-  backend:
-  - call: {name: setup.restore_kit, times: 0}
-- id: first-use.recover.words
-  title: The card counts the words, and needs the kit file as well
-  covers: {recover-words: [filled], recover-count: [some, '24']}
-  given: {account: null}
-  steps:
-  - open: first-use
-  - act: {click: onboarding-recover-link}
-  - act: {click: recover-words}
-  - type: amber birch cedar
-  - expect: {present: {text: 3 of 24 words}, disabled: recover-restore}
-  - type: ' delta ember frost grove haven inlet jetty knoll lemon maple north olive plum quartz river stone tulip umber violet willow yarrow'
-  - expect: {present: {text: 24 of 24 words}, disabled: recover-restore}
-- id: first-use.recover.whole
-  title: A kit file and its 24 words bring the ID back, and the terms come next
-  covers: {recover-choose: [pressed], recover-kit: [chosen], recover-restore: [enabled, pressed], recover-note: [restored], recover-continue: [pressed]}
-  given: {account: null, system: true, files: {kit.json: '{"kit": "made for these stories"}'}}
-  steps:
-  - open: first-use
-  - act: {click: onboarding-recover-link}
-  - act: {click: recover-choose}
-  - pick: {file: kit.json}
-  - act: {click: recover-words}
-  - type: amber birch cedar delta ember frost grove haven inlet jetty knoll lemon maple north olive plum quartz river stone tulip umber violet willow yarrow
-  - expect: {enabled: recover-restore}
-  - act: {click: recover-restore}
-  - wait: {until: idle}
-  - expect: {present: recover-note, absent: onboarding-terms}
-  - act: {click: recover-continue}
-  - play_out: null
-  - expect: {present: [onboarding-terms, onboarding-accept], absent: recover}
-  backend:
-  - call: {name: setup.restore_kit, times: 1}
-- id: first-use.recover.refused
-  title: A kit the engine refuses brings up a note, and can be tried again
-  covers: {recover-trouble: [refused]}
-  given: {account: null, system: true, files: {kit.json: '{"kit": "made for these stories"}'}}
-  steps:
-  - open: first-use
-  - fake: {fail: setup.restore_kit, with: These words are not this kit's.}
-  - act: {click: onboarding-recover-link}
-  - act: {click: recover-choose}
-  - pick: {file: kit.json}
-  - act: {click: recover-words}
-  - type: amber birch cedar delta ember frost grove haven inlet jetty knoll lemon maple north olive plum quartz river stone tulip umber violet willow yarrow
-  - act: {click: recover-restore}
-  - wait: {until: idle}
-  - expect: {present: recover-trouble, enabled: recover-restore}
-  backend:
-  - call: {name: setup.restore_kit, times: 1}
-- id: first-use.recover.not-a-kit
-  title: A file that is no kit brings up a note, and cancelling the picker does not
-  covers: {recover-kit: [none], recover-trouble: [bad-file]}
-  given: {account: null, system: true, files: {empty.json: ''}}
-  steps:
-  - open: first-use
-  - act: {click: onboarding-recover-link}
-  - act: {click: recover-choose}
-  - pick: cancel
-  - expect: {absent: recover-trouble}
-  - act: {click: recover-choose}
-  - pick: {file: empty.json}
-  - expect: {present: recover-trouble, disabled: recover-restore}
+      present: [onboarding-title, onboarding-new-account]
+      absent: [onboarding-recover-link, {text: Recover existing account}]

@@ -18,15 +18,15 @@ use std::sync::Arc;
 use futures::future::BoxFuture;
 use isonomic_app::{MemorySettings, SettingsStore as _};
 use isonomic_client::{Client, Live};
-use isonomic_proto::identity::KitStatus;
 use isonomic_proto::manifest::{AgentsAccess, Capabilities, Manifest};
 use isonomic_proto::permissions::{GrantPermission, KitState, Permissions, Revocable, FILES_KIT};
 use isonomic_testkit::TestEngine;
 use reports::settings::Mode;
 use serde_json::{json, Value};
 use shell::logs::LogSource;
+use shell::settings::app_pages::InstalledApp;
 use shell::settings::data::Loaded;
-use shell::settings::data_privacy::{web, InstalledApp};
+use shell::settings::data_privacy::web;
 use shell::settings::engine::{Answer, SettingsEngine};
 use shell::settings::pages::connectors::DEVELOPER_TABS;
 use shell::settings::pages::{notifications, privacy};
@@ -72,10 +72,6 @@ impl LogSource for Relayed {
 impl SettingsEngine for Relayed {
     fn live(&self) -> watch::Receiver<Live> {
         self.live.clone()
-    }
-
-    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
-        Box::pin(async { Ok(KitStatus::default()) })
     }
 
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
@@ -191,7 +187,7 @@ fn folders_and_web_access_change_through_the_engine(cx: &mut TestAppContext) {
     assert_eq!(web(&held(cx, &h)), Some(KitState::NotAsked));
 
     h.view
-        .update(cx, |view, cx| view.open_app_permissions(CHAT.into(), cx));
+        .update(cx, |view, cx| assert!(view.open_app_page(CHAT, cx)));
     let folder = h.engine.permissions().scratch_root().join("Design");
     h.view
         .update(cx, |view, cx| view.link_folder(CHAT.into(), &folder, cx));
@@ -223,7 +219,7 @@ fn folders_and_web_access_change_through_the_engine(cx: &mut TestAppContext) {
     let failed = h
         .view
         .read_with(cx, |view, _| view.privacy_data().failed.clone());
-    assert!(failed.is_some_and(|why| !why.is_empty()));
+    assert!(failed.is_some_and(|(app, why)| app == CHAT && !why.is_empty()));
     assert!(held(cx, &h).folders.is_empty());
 
     // Nothing remembered to clear; clearing still asks every app.
@@ -235,6 +231,50 @@ fn folders_and_web_access_change_through_the_engine(cx: &mut TestAppContext) {
     });
     assert!(!clearing);
     assert_eq!(failed, None);
+}
+
+#[ui::test]
+fn a_folder_picked_in_the_system_picker_is_linked_once(cx: &mut TestAppContext) {
+    let h = open(cx);
+    h.view.update(cx, |view, cx| view.open(privacy::PAGE, cx));
+    cx.run_until_parked();
+    h.view
+        .update(cx, |view, cx| assert!(view.open_app_page(CHAT, cx)));
+    cx.run_until_parked();
+    let pick = |cx: &mut TestAppContext| {
+        h.view
+            .update(cx, |view, cx| view.choose_folder(CHAT.into(), cx));
+    };
+    let grants = || {
+        let calls = h.engine.calls();
+        calls
+            .iter()
+            .filter(|c| c.method == "permissions.grant")
+            .count()
+    };
+
+    // Cancelled: nothing is linked, and the picker opens again.
+    pick(cx);
+    cx.simulate_path_prompt_response(|_| None);
+    cx.run_until_parked();
+    assert!(held(cx, &h).folders.is_empty());
+    assert_eq!(grants(), 0);
+
+    // One picker, however often it is asked for while it is open.
+    pick(cx);
+    assert!(cx.did_prompt_for_paths());
+    pick(cx);
+    let picked = h.engine.permissions().scratch_root().join("Picked");
+    cx.simulate_path_prompt_response(move |options| {
+        assert!(options.directories && !options.files && !options.multiple);
+        Some(vec![picked])
+    });
+    cx.run_until_parked();
+    assert!(!cx.did_prompt_for_paths());
+    assert_eq!(grants(), 1);
+    let linked = held(cx, &h).folders;
+    assert_eq!(linked.len(), 1);
+    assert_eq!(linked[0].name, "Picked");
 }
 
 #[ui::test]
@@ -318,10 +358,6 @@ impl LogSource for Remembering {
 impl SettingsEngine for Remembering {
     fn live(&self) -> watch::Receiver<Live> {
         self.live.clone()
-    }
-
-    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
-        Box::pin(async { Ok(KitStatus::default()) })
     }
 
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
@@ -481,4 +517,29 @@ fn reset_all_before_the_kept_settings_are_read_keeps_none_of_them(cx: &mut TestA
     assert!(model.read_with(cx, |model, _| model.loaded()));
     assert!(!model.read_with(cx, |model, _| model.flag(DEVELOPER_TABS, false)));
     assert_eq!(store.get(APP, KEY), Some(json!({})));
+}
+
+#[ui::test]
+fn an_app_s_page_reads_what_it_holds_each_time_it_is_shown(cx: &mut TestAppContext) {
+    let h = open(cx);
+    h.view
+        .update(cx, |view, cx| assert!(view.open_app_page(CHAT, cx)));
+    cx.run_until_parked();
+    assert!(held(cx, &h).folders.is_empty());
+    h.view.update(cx, |view, cx| view.open("general", cx));
+    cx.run_until_parked();
+    // Linked in the bar under the app meanwhile.
+    let design = h.engine.permissions().scratch_root().join("Design");
+    let grant = shell::folders::link_grant(CHAT, &design);
+    let client = {
+        let _inside = h._runtime.enter();
+        h.engine.client()
+    };
+    h._runtime
+        .block_on(async { client.permissions().grant(grant).await })
+        .expect("linked");
+    h.view
+        .update(cx, |view, cx| assert!(view.open_app_page(CHAT, cx)));
+    cx.run_until_parked();
+    assert_eq!(held(cx, &h).folders.len(), 1);
 }

@@ -14,6 +14,7 @@ use ui::onboarding::steps::at as later;
 use ui::onboarding::terms::{self as design, at, signs};
 use ui::onboarding::OnboardingText as _;
 use ui::onboarding::{self as page};
+use ui::prelude::FluentBuilder as _;
 use ui::{
     div, motion, px, Context, FontWeight, HighlightStyle, InteractiveElement as _, IntoElement,
     ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, StyledText,
@@ -24,14 +25,13 @@ use super::flow_bodies::{held, icon};
 use super::{terms, Onboarding};
 
 /// The disclosure's clauses: the words in heavier type, then the rest.
-const CLAUSES: [(&str, &str); 9] = [
+const CLAUSES: [(&str, &str); 8] = [
     ("Early-stage software.", " Isonomic Desktop, its engine and its apps are new and still in active development. They may contain errors that cause data loss, interrupted service or unexpected behaviour. Keep your own backups."),
-    ("Your keys, your responsibility.", " Your account is secured by a passkey on this Mac and a recovery kit you keep. Anud Inc. cannot see, reset or recover your keys. If you lose both your devices and your recovery kit, your data and licences cannot be restored."),
+    ("Your keys, your responsibility.", concat!(" You sign in with an email or a wallet you control. If you stay local, your data is kept only on this ", computer!(), ". Anud Inc. cannot see, reset or recover your keys. If you lose access to your email, your wallet or this ", computer!(), ", your data and licences may not be restored.")),
     ("Local AI models.", " Models run on this machine and may produce inaccurate, incomplete or offensive output. Do not rely on them for medical, legal, financial or safety decisions. Model downloads use disk space and memory."),
     ("Payments and licences.", " App licences are paid in USDC and recorded on a public network. Network transactions are final once confirmed. The value of digital assets can change, and card payments go through a third-party onramp with its own terms and fees."),
     ("Third-party connections.", " Apps and integrations you connect act with the access you grant them. Review what each one can read and send before you allow it."),
     ("Availability and updates.", " Isonomic may change, pause or end features and apps. Updates can change how your data is stored; the engine migrates it, but you should keep a recent backup before you update."),
-    ("Backups and storage.", " Backups you choose to keep in iCloud or another cloud provider are stored under that provider\u{2019}s terms. Encrypted backups cannot be opened without your keys."),
     ("Regulatory change.", " Laws on digital assets, AI and data protection are changing. New rules could limit how Isonomic, its app store or its payments work where you live."),
     ("No advice.", " Nothing in Isonomic or its apps is financial, legal or tax advice."),
 ];
@@ -164,21 +164,30 @@ impl Onboarding {
             .child(div().w_full().flex().gap_2().children(bars))
     }
 
-    /// A footer button: its label with an arrow before or after it.
-    /// A footer button: back, or forward, and what a press does.
+    /// A button of the footer, at its size, before it is given a look and
+    /// a press.
+    pub(super) fn footer_button(id: &'static str, label: &'static str) -> Button {
+        Button::new(id)
+            .label(label)
+            .h(px(buttons::BUTTON))
+            .px(px(buttons::BUTTON_PAD))
+    }
+
+    /// A footer button: back, or forward, and what a press does. `live`
+    /// is false once a later screen is over its own: it is still drawn,
+    /// out of sight, but Tab no longer stops on it.
     pub(super) fn action(
         &self,
         id: &'static str,
         label: &'static str,
-        forward: bool,
+        (forward, live): (bool, bool),
         press: fn(&mut Self, &mut Context<Self>),
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let button = Button::new(id)
-            .label(label)
-            .h(px(buttons::BUTTON))
-            .px(px(buttons::BUTTON_PAD))
+        let button = Self::footer_button(id, label)
+            .tab_stop(live)
             .disabled(!forward && self.checking_code())
+            .when(forward && live, |button| button.track_focus(&self.start))
             .on_click(cx.listener(move |view, _, _, cx| press(view, cx)));
         // A press here is a press, not the start of moving the window.
         held(if forward {
@@ -189,6 +198,8 @@ impl Onboarding {
     }
 
     fn content(&self, t: f32, cx: &mut Context<Self>) -> impl IntoElement {
+        // Once the sign-in step is on, the terms' buttons are behind it.
+        let live = self.sign_in_at(t).is_none();
         let slid = motion::ease(
             motion::ARRIVE,
             motion::progress(t, at::CONTENT_SLIDES, at::SLIDE),
@@ -296,14 +307,14 @@ impl Onboarding {
                     .child(self.action(
                         "onboarding-decline",
                         "Decline",
-                        false,
+                        (false, live),
                         Onboarding::decline,
                         cx,
                     ))
                     .child(self.action(
                         "onboarding-accept",
                         "Accept and continue",
-                        true,
+                        (true, live),
                         Onboarding::accept,
                         cx,
                     )),

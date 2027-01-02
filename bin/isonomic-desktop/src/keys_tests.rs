@@ -17,8 +17,8 @@ use isonomic_testkit::TestEngine;
 use shell::apps::{lineup, AppHost, AppState, LINEUP};
 use shell::finder::{DIALOG, KEY};
 use shell::install::ModelSource;
-use shell::logs::LogSource;
 use shell::state::ReportState as _;
+use shell::tabs::NO_TABS;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::component::WindowExt as _;
@@ -29,23 +29,13 @@ use ui::{
 };
 
 use crate::commands::{
-    bind_keys, commands, offer, on_shell_keys, session_link, CLOSE_TAB_KEY, NEXT_TAB_KEY,
+    bind_keys, commands, offer, on_shell_keys, session_link, CLOSE_TAB_KEY, HIDE_KEY, NEXT_TAB_KEY,
     PREVIOUS_TAB_KEY, QUIT_KEY, SETTINGS_KEY,
 };
 use crate::window_settings::{ask_to_quit, closed};
-use crate::Quit;
+use crate::{Hide, Quit};
 
 struct Idle;
-
-impl LogSource for Idle {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 
 impl ModelSource for Idle {
     fn installed(&self, _: &str) -> BoxFuture<'static, Result<bool, String>> {
@@ -88,13 +78,13 @@ impl Keys {
             .unwrap();
         let engine = runtime.block_on(async { TestEngine::new() });
         let client = engine.client_on(runtime.handle());
-        let host = AppHost::new(client.clone(), Arc::new(MemorySettings::default()));
+        let host = AppHost::for_fixture(client.clone(), Arc::new(MemorySettings::default()));
         let (_, live) = watch::channel(Live::default());
         let (window, shell) = cx.update(|cx| {
             ui::init(cx);
             let (window, shell) = ui::open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|cx| {
-                    let mut shell = Shell::new(live, Arc::new(Idle), cx);
+                    let mut shell = Shell::new(live, cx);
                     shell.mount_lineup(lineup(&LINEUP, apps), &host, cx);
                     shell.offer_settings(Arc::new(MemorySettings::default()), cx);
                     shell.find_sessions(client.agents(), session_link);
@@ -116,12 +106,14 @@ impl Keys {
         for id in ["agent", "docs"] {
             cx.update_window(window, |_, window, cx| {
                 window.render_frame(cx);
-                window.click(SharedString::from(format!("rail-com.isonomic.{id}")), cx);
+                window.click("new-tab-button", cx);
+                window.render_frame(cx);
+                window.click(SharedString::from(format!("new-tab-com.isonomic.{id}")), cx);
                 window.render_frame(cx);
             })
             .unwrap();
         }
-        assert_eq!(keys.now(cx), ("docs".into(), 3));
+        assert_eq!(keys.now(cx), ("docs".into(), 2));
         keys
     }
 
@@ -160,7 +152,7 @@ impl Keys {
         let tab = self
             .shell
             .read_with(cx, |shell, _| shell.app("com.isonomic.chat").cloned())
-            .expect("Chat is on the rail");
+            .expect("Chat has a place in the window");
         for _ in 0..500 {
             cx.run_until_parked();
             let view = tab.read_with(cx, |tab, _| match tab.state() {
@@ -197,12 +189,15 @@ impl Keys {
 #[ui::test]
 fn the_keys_go_round_the_tabs_and_close_the_one_on_screen(cx: &mut TestAppContext) {
     let keys = Keys::new(cx);
-    assert_eq!(keys.press(cx, NEXT_TAB_KEY), ("home".into(), 3));
-    assert_eq!(keys.press(cx, PREVIOUS_TAB_KEY), ("docs".into(), 3));
-    assert_eq!(keys.press(cx, PREVIOUS_TAB_KEY), ("agent".into(), 3));
-    assert_eq!(keys.press(cx, CLOSE_TAB_KEY), ("docs".into(), 2));
-    assert_eq!(keys.press(cx, CLOSE_TAB_KEY), ("home".into(), 1));
-    assert_eq!(keys.press(cx, CLOSE_TAB_KEY), ("home".into(), 1));
+    assert_eq!(keys.press(cx, NEXT_TAB_KEY), ("agent".into(), 2));
+    assert_eq!(keys.press(cx, PREVIOUS_TAB_KEY), ("docs".into(), 2));
+    assert_eq!(keys.press(cx, PREVIOUS_TAB_KEY), ("agent".into(), 2));
+    assert_eq!(keys.press(cx, CLOSE_TAB_KEY), ("docs".into(), 1));
+    // The last: no tab is open, and the keys have none to move to.
+    assert_eq!(keys.press(cx, CLOSE_TAB_KEY), (NO_TABS.into(), 0));
+    assert_eq!(keys.press(cx, CLOSE_TAB_KEY), (NO_TABS.into(), 0));
+    assert_eq!(keys.press(cx, NEXT_TAB_KEY), (NO_TABS.into(), 0));
+    assert_eq!(keys.press(cx, PREVIOUS_TAB_KEY), (NO_TABS.into(), 0));
 }
 
 #[ui::test]
@@ -216,21 +211,21 @@ fn a_dialog_keeps_the_keys_from_the_tabs(cx: &mut TestAppContext) {
     keys.nothing_moves(cx);
     cx.update_window(keys.window, |_, window, cx| window.close_dialog(cx))
         .unwrap();
-    assert_eq!(keys.press(cx, CLOSE_TAB_KEY), ("agent".into(), 2));
+    assert_eq!(keys.press(cx, CLOSE_TAB_KEY), ("agent".into(), 1));
 }
 
 #[ui::test]
 fn a_drawer_keeps_the_keys_from_the_tabs(cx: &mut TestAppContext) {
     let keys = Keys::new(cx);
     cx.update_window(keys.window, |_, window, cx| {
-        window.open_drawer(cx, |drawer, _, _| drawer.title("Folders"));
+        window.open_drawer(cx, |drawer, _, _| drawer.title("Details"));
         window.render_frame(cx);
     })
     .unwrap();
     keys.nothing_moves(cx);
     cx.update_window(keys.window, |_, window, cx| window.close_drawer(cx))
         .unwrap();
-    assert_eq!(keys.press(cx, CLOSE_TAB_KEY), ("agent".into(), 2));
+    assert_eq!(keys.press(cx, CLOSE_TAB_KEY), ("agent".into(), 1));
 }
 
 #[ui::test]
@@ -247,14 +242,14 @@ fn the_search_box_opens_by_its_key_and_runs_the_windows_commands(cx: &mut TestAp
     let keys = Keys::new(cx);
     // A drawer goes first, or the tab would stay.
     cx.update_window(keys.window, |_, window, cx| {
-        window.open_drawer(cx, |drawer, _, _| drawer.title("Folders"));
+        window.open_drawer(cx, |drawer, _, _| drawer.title("Details"));
     })
     .unwrap();
     keys.press(cx, KEY);
     for key in "c l o s e space t h e enter".split(' ') {
         keys.press(cx, key);
     }
-    assert_eq!(keys.now(cx), ("agent".into(), 2));
+    assert_eq!(keys.now(cx), ("agent".into(), 1));
 }
 
 #[ui::test]
@@ -476,6 +471,55 @@ fn the_question_before_quitting_shows_when_a_key_asks_it(cx: &mut TestAppContext
     assert_eq!(quits.load(Ordering::SeqCst), 0);
 }
 
+/// From the menu, which holds the window: it asks, and only a yes marks the
+/// Capsule and quits.
+#[cfg(all(unix, feature = "test-sign-in"))]
+#[ui::test]
+fn starting_over_asks_first_and_then_quits(cx: &mut TestAppContext) {
+    use crate::test_version::{serve_start_over, StartOver};
+
+    let keys = Keys::new(cx);
+    let capsule = tempfile::tempdir().unwrap();
+    let marker = capsule.path().join("start-over");
+    let quits = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&quits);
+    let open = crate::window_settings::QuitWindow::default();
+    *open.borrow_mut() = Some(keys.window);
+    let quit = move |_: &mut ui::App| {
+        count.fetch_add(1, Ordering::SeqCst);
+    };
+    cx.update(|cx| serve_start_over(capsule.path(), &open, quit, cx));
+    for (button, times) in [("start-over.cancel", 0), ("start-over.confirm", 1)] {
+        cx.update_window(keys.window, |_, window, cx| {
+            window.activate_window();
+            window.dispatch_action(Box::new(StartOver), cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+        let asked = cx.update_window(keys.window, |_, window, cx| {
+            window.render_frame(cx);
+            window.has_active_dialog(cx)
+        });
+        assert!(asked.unwrap(), "no question was asked");
+        assert!(!marker.exists());
+        cx.update_window(keys.window, |_, window, cx| window.click(button, cx))
+            .unwrap();
+        cx.run_until_parked();
+        assert_eq!(quits.load(Ordering::SeqCst), times, "{button}");
+        assert_eq!(marker.exists(), times == 1, "{button}");
+    }
+    // In first use there is no window to ask in yet.
+    std::fs::remove_file(&marker).unwrap();
+    *open.borrow_mut() = None;
+    cx.update_window(keys.window, |_, window, cx| {
+        window.dispatch_action(Box::new(StartOver), cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    assert_eq!(quits.load(Ordering::SeqCst), 2);
+    assert!(marker.exists());
+}
+
 #[ui::test]
 fn closing_the_window_quits_when_it_is_not_kept_running(cx: &mut TestAppContext) {
     let keys = Keys::new(cx);
@@ -498,4 +542,23 @@ fn closing_the_window_quits_when_it_is_not_kept_running(cx: &mut TestAppContext)
     ui::VisualTestContext::from_window(keys.window, cx).simulate_close();
     cx.run_until_parked();
     assert_eq!(quits.load(Ordering::SeqCst), 1);
+}
+
+/// Off the Mac, Hide and Quit are the Ctrl keys Settings lists: Cmd there
+/// is the Super key, which the system keeps for itself.
+#[ui::test]
+fn hide_takes_its_key(cx: &mut TestAppContext) {
+    if !cfg!(target_os = "macos") {
+        assert_eq!((QUIT_KEY, HIDE_KEY), ("ctrl-q", "ctrl-w"));
+    }
+    let keys = Keys::new(cx);
+    let hides = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&hides);
+    cx.update(|cx| {
+        cx.on_action(move |_: &Hide, _| {
+            count.fetch_add(1, Ordering::SeqCst);
+        });
+    });
+    keys.press(cx, HIDE_KEY);
+    assert_eq!(hides.load(Ordering::SeqCst), 1);
 }

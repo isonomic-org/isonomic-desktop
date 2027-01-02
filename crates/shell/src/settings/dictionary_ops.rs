@@ -6,11 +6,10 @@
 //! written to a plain text file through the system's pickers, off the
 //! foreground thread.
 
-use std::path::PathBuf;
-
 use ui::{AppContext as _, Context, PathPromptOptions};
 
 use super::dictionary::{self, Entry, Merged};
+use super::files_ops::save_folder;
 use super::Settings;
 
 /// Said when a change is asked for before the kept list is read.
@@ -191,8 +190,8 @@ impl Settings {
         self.dictionary.said = None;
         cx.notify();
         let text = dictionary::to_text(&self.words(cx));
-        let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("."), PathBuf::from);
-        let asked = cx.prompt_for_new_path(&home, Some(EXPORT_FILE));
+        let folder = save_folder(&self.model, cx);
+        let asked = cx.prompt_for_new_path(&folder, Some(EXPORT_FILE));
         cx.spawn(async move |view, cx| {
             let said = match asked.await {
                 Ok(Ok(Some(path))) => {

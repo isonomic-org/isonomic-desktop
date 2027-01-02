@@ -1,10 +1,10 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The name this Mac was given, for "Setting up your workspace".
+//! The name this Mac was given, for "Getting Isonomic ready".
 
 /// What the Mac is called until its name is read, and when it can't be.
-pub const THIS_MAC: &str = "This Mac";
+pub const THIS_MAC: &str = concat!("This ", computer!());
 
 /// The name this Mac was given, or [`THIS_MAC`] when it can't be read. It
 /// runs a program and waits for it: keep it off the foreground thread.

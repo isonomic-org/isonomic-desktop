@@ -240,7 +240,7 @@ pub fn commands() -> Vec<Command> {
     ]
 }
 
-/// List them in the search box of `shell`, once its apps are on the rail:
+/// List them in the search box of `shell`, once its apps are in the lineup:
 /// a new chat needs Chat.
 pub fn offer(shell: &mut shell::Shell) {
     use isonomic_app::App as _;
@@ -272,14 +272,25 @@ pub fn set_menus(cx: &mut ui::App) {
         MenuItem::separator(),
         item(&Hide),
         MenuItem::separator(),
+        #[cfg(all(unix, feature = "test-sign-in"))]
+        MenuItem::action(
+            crate::test_version::START_OVER,
+            crate::test_version::StartOver,
+        ),
         item(&Quit),
     ])]);
 }
 
-/// The key that quits.
+/// The key that quits: Cmd-Q on the Mac, Ctrl-Q elsewhere.
+#[cfg(target_os = "macos")]
 pub const QUIT_KEY: &str = "cmd-q";
-/// The key that hides the window.
+#[cfg(not(target_os = "macos"))]
+pub const QUIT_KEY: &str = "ctrl-q";
+/// The key that hides the window: Cmd-W on the Mac, Ctrl-W elsewhere.
+#[cfg(target_os = "macos")]
 pub const HIDE_KEY: &str = "cmd-w";
+#[cfg(not(target_os = "macos"))]
+pub const HIDE_KEY: &str = "ctrl-w";
 
 /// The keys that show the open tab after and before the one on screen.
 pub const NEXT_TAB_KEY: &str = "ctrl-tab";

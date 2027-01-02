@@ -12,7 +12,7 @@
 //! the laptop somersaults up from the bottom edge as its display lights,
 //! and the title and the two buttons come up after it.
 //!
-//! Pressing "Start new account" brings the third screen, "Before you
+//! Pressing "Get started" brings the third screen, "Before you
 //! continue" (`terms`), which runs from its own clock.
 //!
 //! Everything is drawn from one clock that starts at the first frame. The
@@ -29,13 +29,13 @@ mod flow;
 mod flow_bodies;
 mod flow_lists;
 mod flow_view;
+mod focus_start;
 mod laptop;
 mod links;
 pub mod machine;
 mod machines;
 mod only_here;
 mod props;
-pub mod recover;
 mod rewind;
 mod setup_view;
 mod sign_in;
@@ -53,19 +53,20 @@ mod view;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ui::onboarding::{self as design, at};
+use ui::onboarding::at;
 use ui::{
     App, AppContext as _, Bounds, Context, Entity, EventEmitter, WindowBackgroundAppearance,
     WindowBounds, WindowOptions,
 };
 
-use crate::settings::account_port::{AccountInfo, AccountPort};
+use crate::settings::account_port::{AccountInfo, AccountPort, EmailSignedIn};
 use crate::settings::only_here::OnlyHere;
+use crate::settings::wallet_pairing::WalletFlow;
 use backend::Backend;
 pub use laptop::still;
 use laptop::Scene;
 use props::Props;
-use sign_in::{IdCard, Waiting};
+use sign_in::IdCard;
 use sound::Sound;
 use stage::Drawn;
 use ui::component::input::InputState;
@@ -75,8 +76,8 @@ use ui::component::input::InputState;
 /// rest.
 const FRAME: Duration = Duration::from_millis(13);
 
-/// What the person chose: to recover an account, on "Get started", or a
-/// new one, once they have finished the last step.
+/// What the person chose: an account they have, which signing in finds,
+/// or a new one, once they have finished the last step.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Chosen {
     NewAccount,
@@ -88,19 +89,23 @@ pub struct Onboarding {
     started: Option<Instant>,
     /// Pixels to a point on the window's screen, as of the last draw.
     scale: f32,
+    /// The page, drawn 1280 by 800, scrolls in a window that is smaller
+    /// (`view::fit`), and is first scrolled to its actions.
+    page: ui::ScrollHandle,
+    fitted: bool,
     /// The laptop's model, once read.
     scene: Option<Arc<Scene>>,
     /// The laptop's latest frame. It rests as the last one drawn.
     frame: Option<Drawn>,
     /// The mark's sound, in the window a person sees; none in a test's.
     sound: Option<Sound>,
-    /// When "Start new account" was pressed: the third screen's clock.
+    /// When "Get started" was pressed: the third screen's clock.
     terms: Option<Instant>,
     /// That clock running backward, while a press on "Decline" or
     /// "Previous step" is played.
     rewind: Option<rewind::Rewind>,
-    /// Have that screen's 3D frames been drawn ahead, and was "Start new
-    /// account" pressed before they were?
+    /// Have that screen's 3D frames been drawn ahead, and was "Get
+    /// started" pressed before they were?
     warmed: bool,
     wants_terms: bool,
     /// The clipboard's and the pen's models, once read.
@@ -117,15 +122,21 @@ pub struct Onboarding {
     card_frame: Option<Drawn>,
     /// When the fourth screen started, on the third screen's clock.
     sign_in_on: Option<f32>,
-    /// What answers for accounts; the sign-in under way in the browser,
+    /// The screen the keyboard's focus last started on, and the focus its
+    /// main button takes.
+    screen_on: Option<focus_start::Screen>,
+    start: ui::FocusHandle,
+    /// What answers for accounts; the wallet being connected,
     /// and which it is, so that a late answer to an earlier one is known;
     /// whether "Stay local" is being answered; and the account signed in
     /// to, if the person did.
     accounts: Arc<dyn AccountPort>,
-    waiting: Option<Waiting>,
+    wallet: Option<WalletFlow>,
     sign_in_ask: u64,
     staying: bool,
     signed_in: Option<AccountInfo>,
+    /// What the email code just checked did: a new account, or a join.
+    made: Option<EmailSignedIn>,
     /// "Only this device" is read, or asked about, before signing in.
     only_here: Option<OnlyHere>,
     only_here_ask: u64,
@@ -140,7 +151,7 @@ pub struct Onboarding {
     reading: bool,
     email_tick: Option<ui::Task<()>>,
     /// The later steps: their art, once read; where they are; when
-    /// "Setting up your workspace" began; and their lists' switches. All
+    /// "Getting Isonomic ready" began; and their lists' switches. All
     /// times are on the third screen's clock.
     art: Option<Arc<art::Art>>,
     flow: Option<flow::Flow>,
@@ -158,7 +169,7 @@ pub struct Onboarding {
     /// at the first draw.
     tabs: [usize; 2],
     search: Option<[Entity<InputState>; 2]>,
-    /// What this Mac is called, for "Setting up your workspace".
+    /// What this Mac is called, for "Getting Isonomic ready".
     device: ui::SharedString,
     /// What answers for the engine and this Mac, and what the last call
     /// that failed said, shown under the step's buttons.
@@ -172,18 +183,12 @@ pub struct Onboarding {
     catalog: Option<backend::Catalog>,
     catalog_asked: bool,
     catalog_trouble: Option<ui::SharedString>,
-    /// "Setting up your workspace": what is said under its pill, and
+    /// "Getting Isonomic ready": what is said under its pill, and
     /// whether that went wrong; whether its work is done; and whether its
     /// screen has played.
     setup: Option<(ui::SharedString, bool)>,
     set_up_done: bool,
     setup_shown: bool,
-    /// "Recover your account", while it is open.
-    recovering: Option<Entity<recover::Recover>>,
-    /// Was the account recovered from a kit? Then the later steps say so.
-    /// Never reset: once restored, the engine holds that ID, and declining
-    /// the terms and starting again reads the same ID back.
-    restored: bool,
 }
 
 impl EventEmitter<Chosen> for Onboarding {}
@@ -230,6 +235,8 @@ impl Onboarding {
         Self {
             started: None,
             scale: 1.,
+            page: ui::ScrollHandle::new(),
+            fitted: false,
             scene: None,
             frame: None,
             sound: None,
@@ -245,11 +252,14 @@ impl Onboarding {
             card: None,
             card_frame: None,
             sign_in_on: None,
+            screen_on: None,
+            start: cx.focus_handle(),
             accounts: backend.accounts(),
-            waiting: None,
+            wallet: None,
             sign_in_ask: 0,
             staying: false,
             signed_in: None,
+            made: None,
             only_here: None,
             only_here_ask: 0,
             email: None,
@@ -279,8 +289,6 @@ impl Onboarding {
             setup: None,
             set_up_done: false,
             setup_shown: false,
-            recovering: None,
-            restored: false,
         }
     }
 
@@ -313,13 +321,10 @@ impl Onboarding {
 
     /// A press on one of the two ways to start. A new account goes on to
     /// the third screen, and so does one the person has: signing in with its
-    /// email or its wallet finds it. Only where nothing can sign
-    /// in is it brought back from a saved kit ("Recover your account").
-    pub fn choose(&mut self, choice: Chosen, cx: &mut Context<Self>) {
-        match choice {
-            Chosen::Recover if !self.accounts.available() => self.begin_recover(cx),
-            Chosen::NewAccount | Chosen::Recover => self.begin_terms(cx),
-        }
+    /// email or its wallet finds it. Both start the same way; which was
+    /// pressed matters to nothing after.
+    pub fn choose(&mut self, _choice: Chosen, cx: &mut Context<Self>) {
+        self.begin_terms(cx);
     }
 
     /// Start the clock and the laptop's frames. Called at the first draw.
@@ -329,7 +334,7 @@ impl Onboarding {
             sound.play();
         }
         // While the mark plays, the laptop's flight is drawn ahead, and
-        // then what "Start new account" sets going.
+        // then what "Get started" sets going.
         cx.spawn(async move |view, cx| {
             let (scale, scene, props) = loop {
                 let Ok((scale, scene, props)) = view.update(cx, |view, _| {
@@ -439,10 +444,10 @@ impl Onboarding {
 /// How the onboarding window opens: centred, fixed, with no title bar. Its
 /// corners are the page's own, so the window behind them is clear.
 pub fn window_options(cx: &App) -> WindowOptions {
-    WindowOptions {
+    crate::lifecycle::name_untitled(WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
             None,
-            design::window_size(),
+            view::fitting(cx),
             cx,
         ))),
         titlebar: None,
@@ -451,7 +456,7 @@ pub fn window_options(cx: &App) -> WindowOptions {
         is_movable: true,
         window_background: WindowBackgroundAppearance::Transparent,
         ..Default::default()
-    }
+    })
 }
 
 /// Open onboarding. When the person has accepted the terms for a new
@@ -463,10 +468,11 @@ pub fn open(
 ) -> Option<Entity<Onboarding>> {
     let mut next = Some(next);
     let opened = ui::open_window(window_options(cx), cx, |window, cx| {
+        crate::lifecycle::title_untitled(window);
         let view = cx.new(|cx| Onboarding::over(backend, cx).with_sound());
         let handle = window.window_handle();
         cx.subscribe(&view, move |_, choice: &Chosen, cx| {
-            // Recovering an account ends as a new one does, with this.
+            // An account the person has ends as a new one does, with this.
             if *choice != Chosen::NewAccount {
                 return;
             }
