@@ -41,6 +41,18 @@ Typing into a field that a page keeps as it is typed, such as Display name, does
 
 `.github/workflows/app-stories.yml` runs them every night on GitHub's macOS (Apple Silicon and Intel) and Linux machines; the run's summary has the table, and its artifact what a failed story left: a picture of the window, the port's log and the app's. `crates/app-driver` starts and works the app, and is not tied to Settings or to this app's window.
 
+## Measuring a local check build on Linux or macOS
+
+This optional test starts and quits the check build and its engine with a new temporary Capsule for each start. It measures startup, Settings navigation, idle CPU, memory, open files and child processes. Run it on a test machine with `ISONOMIC_APP` set as above. It is ignored by default.
+
+```
+cargo test -p shell --all-features --test stress -- --ignored --exact the_app_lasts --nocapture
+```
+
+`ISONOMIC_STRESS_STARTS` defaults to 10 and `ISONOMIC_STRESS_MINUTES` to 5. The output at `target/qa/perf.tsv` records the measure, sample size, value and ratio to the optional file named by `ISONOMIC_PERF_BEFORE`. Use a baseline from the same machine and configuration. Each measure with a fixed limit is checked against that limit. Other measures fail if they exceed the baseline by more than 20 percent.
+
+The open file count and idle CPU are for the window process. The child memory total includes all its descendants.
+
 ## Layers
 
 | Layer | Runs | Over |
