@@ -1,0 +1,108 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: break-it-words
+stories:
+- id: break-it.words.dictionary
+  title: A dictionary word with right-to-left letters, a picture, a character of no width and no end is kept as typed, and the page stays whole
+  covers: {settings.dictionary: [worst-text]}
+  tags: [break-it]
+  steps:
+  - open: settings/dictionary
+  - window: {size: [900, 700]}
+  - act: {click: settings.dictionary.add}
+  - wait: {until: present, target: settings.dictionary.entry-dialog}
+  - act: {click: {role: TextInput, name: Word}}
+  - type: "שלום🧳\u200bWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+  - expect: {no_overlap: settings.dictionary.entry-dialog, whole_in_window: settings.dictionary.entry-dialog}
+  - act: {click: settings.dictionary.entry-dialog.save}
+  - wait: {until: absent, target: settings.dictionary.entry-dialog}
+  - expect: {inside_the_window: settings.window, no_overlap: settings.window, present: settings.dictionary.word-2, text: {target: settings.dictionary.count, contains: '3 of'}}
+  backend:
+  - store_writes: 1
+  - store: {dictionary.words: [{word: Isonomic, sounds_like: iso nomic}, {word: Capsule}, {word: "שלום🧳\u200bWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"}]}
+- id: break-it.words.name
+  title: A display name with right-to-left letters, pictures and no spaces is kept as typed
+  covers: {settings.account.display-name: [worst-text]}
+  tags: [break-it]
+  steps:
+  - open: settings/account
+  - act: {click: {role: TextInput, name: Display name}}
+  - key: cmd-a
+  - type: "שלום🧳\u200bWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+  - key: tab
+  - wait: {until: idle}
+  - restart: null
+  - open: settings/account
+  - expect: {inside_the_window: settings.window, no_overlap: settings.window, value: {target: {role: TextInput, name: Display name}, equals: "שלום🧳\u200bWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"}}
+- id: break-it.words.searches
+  title: The worst words in each search field of Settings find nothing, and the page stays whole
+  covers: {settings.window: [worst-text]}
+  tags: [break-it]
+  steps:
+  - open: settings/keyboard-shortcuts
+  - expect: {present: settings.keyboard-shortcuts.open-settings}
+  - act: {click: {role: TextInput, name: Search shortcuts}}
+  - type: "שלום🧳\u200b(*[\\"
+  - expect: {absent: settings.keyboard-shortcuts.open-settings, no_overlap: settings.window, inside_the_window: settings.window}
+  - open: settings/connectors/catalog
+  - expect: {present: {text: $token-1.name}}
+  - act: {click: {role: TextInput, name: Search the catalog}}
+  - type: "שלום🧳\u200b(*[\\"
+  - expect: {absent: {text: $token-1.name}, no_overlap: settings.window, inside_the_window: settings.window}
+  - open: settings/models/available
+  - expect: {present: settings.models.available.spare}
+  - act: {click: {role: TextInput, name: Search models}}
+  - type: "שלום🧳\u200b(*[\\"
+  - expect: {absent: settings.models.available.spare, no_overlap: settings.window, inside_the_window: settings.window}
+  - open: settings/dictionary
+  - expect: {present: settings.dictionary.word-0}
+  - act: {click: {role: TextInput, name: Search words}}
+  - type: "שלום🧳\u200b(*[\\\\"
+  - expect: {absent: settings.dictionary.word-0, no_overlap: settings.window, inside_the_window: settings.window}
+  - act: {click: {role: TextInput, name: Search...}}
+  - type: "שלום🧳\u200b(*[\\"
+  - expect: {absent: {role: TreeItem, name: General}}
+  - key: [cmd-a, backspace]
+  - expect: {present: {role: TreeItem, name: General}}
+- id: break-it.paste.search
+  title: Sixteen million characters pasted into the search find nothing, and the window goes on
+  covers: {settings.window: [huge-paste]}
+  tags: [break-it]
+  steps:
+  - open: settings/general
+  - act: {click: {role: TextInput, name: Search...}}
+  - paste: {text: 'word word ', times: 1600000}
+  - expect: {absent: {role: TreeItem, name: Models}}
+  - key: [cmd-a, backspace]
+  - expect: {present: {role: TreeItem, name: Models}}
+- id: break-it.paste.dictionary
+  title: A list of a million characters pasted into the dictionary comes down to its two words
+  covers: {settings.dictionary.paste-dialog: [huge-paste]}
+  tags: [break-it]
+  steps:
+  - open: settings/dictionary
+  - act: {click: settings.dictionary.paste}
+  - wait: {until: present, target: settings.dictionary.paste-dialog}
+  - act: {click: {role: MultilineTextInput, name: One per line}}
+  - paste: {text: "word\nanother\n", times: 80000}
+  - act: {click: settings.dictionary.paste-dialog.confirm}
+  - wait: {until: present, target: settings.dictionary.paste-dialog.review}
+  - expect: {present: [{text: '2 words found:'}, {text: Add 2 words}]}
+- id: break-it.paste.email
+  title: A huge paste is no email address, and nothing is sent
+  covers: {settings.account: [huge-paste]}
+  given: {account: {}}
+  tags: [break-it]
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.email}
+  - wait: {until: present, target: settings.account.email-dialog}
+  - act: {click: {role: TextInput, name: name@example.com}}
+  - paste: {text: 'word@', times: 200000}
+  - expect: {text: {target: settings.account.email-dialog, contains: 'word@word@'}}
+  - key: enter
+  - wait: {until: idle}
+  - expect: {present: settings.account.email-dialog}
+  backend:
+  - call: {name: account.email_begin, times: 0}

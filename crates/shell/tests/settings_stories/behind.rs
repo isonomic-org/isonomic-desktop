@@ -39,6 +39,13 @@ fn calls(run: &Run) -> Vec<Call> {
     engine.chain(account).chain(first_use).collect()
 }
 
+/// The calls that do something, and don't only read.
+pub fn acts(run: &Run) -> Vec<Call> {
+    let mut calls = calls(run);
+    calls.retain(|call| !READS.contains(&call.name.as_str()));
+    calls
+}
+
 fn named(calls: &[Call]) -> String {
     let names: Vec<&str> = calls.iter().map(|call| call.name.as_str()).collect();
     names.join(", ")
