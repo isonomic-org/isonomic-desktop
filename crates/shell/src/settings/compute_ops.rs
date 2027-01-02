@@ -8,6 +8,7 @@
 use serde_json::Value;
 use ui::Context;
 
+use super::model::ModelEvent;
 use super::nav;
 use super::pages::compute;
 use super::Settings;
@@ -81,15 +82,18 @@ impl Settings {
         }
     }
 
-    /// The kept settings were read. A view picked before that is kept;
-    /// otherwise the kept view is chosen now.
-    pub(super) fn compute_loaded(&mut self, cx: &mut Context<Self>) {
+    /// Preserve a tab picked before the first read. After a failed write
+    /// the store has the last saved view and the rejected pick must go.
+    pub(super) fn compute_read(&mut self, event: &ModelEvent, cx: &mut Context<Self>) {
         let page = self.page(cx);
         let Some(ix) = nav::index(compute::PAGE) else {
             return;
         };
         let tab = self.selection.read(cx).tab_ix(ix);
-        if page == compute::PAGE && self.compute.shown && tab != self.compute.arrived {
+        if *event == ModelEvent::Restored {
+            // On re-entry the current tab must not look like a fresh pick.
+            self.compute.tab = tab;
+        } else if page == compute::PAGE && self.compute.shown && tab != self.compute.arrived {
             self.keep_compute_view(tab, cx);
             return;
         }
