@@ -18,6 +18,10 @@ use futures::stream::BoxStream;
 use super::engine::Answer;
 use super::wallet_pairing::{PairFor, Pairing, PairingStep};
 
+/// The engine reports a durable departure through IdentityUnavailable.
+/// This text selects a retry prompt only. The engine checks every retry.
+pub const SIGN_OUT_PENDING: &str = "Sign-out is pending on this computer. Account access is blocked. Try signing out again when connected.";
+
 /// What a call this build cannot make says, in plain words.
 pub const NOT_YET: &str = "Not available yet: this needs an engine update.";
 
@@ -284,6 +288,11 @@ impl Serves {
 /// What Account's dialogs ask for. Every method answers "not available
 /// yet" unless an implementation says otherwise.
 pub trait AccountPort: Send + Sync {
+    /// Whether a previous sign-out still needs confirmation from the service.
+    fn sign_out_pending(&self) -> bool {
+        false
+    }
+
     /// Whether signing in can be offered at all. It may be known only once
     /// `get` answered, so ask again then; so with `offers_wallet`.
     fn available(&self) -> bool {

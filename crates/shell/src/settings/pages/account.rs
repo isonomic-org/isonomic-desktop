@@ -20,7 +20,9 @@ use ui::component::setting::{SettingField, SettingItem};
 use ui::component::{Disableable as _, Sizable as _};
 use ui::{App, IntoElement as _, ParentElement as _, SharedString, Styled as _, Window};
 
-use super::super::account_port::{test_accounts_note, ENGINE_WAITS, NO_SIGN_IN, NO_WALLET};
+use super::super::account_port::{
+    test_accounts_note, ENGINE_WAITS, NO_SIGN_IN, NO_WALLET, SIGN_OUT_PENDING,
+};
 use super::super::account_sign_in::{DISPLAY_NAME, PICTURE};
 use super::super::data::Loaded;
 use super::super::data_account::AccountData;
@@ -104,6 +106,9 @@ pub(super) fn opens_id(
 
 /// Why a way to sign in is off, if one is.
 pub fn sign_in_note(account: &AccountData) -> Option<&'static str> {
+    if account.sign_out_pending {
+        return Some(SIGN_OUT_PENDING);
+    }
     match (account.sign_in, account.by_wallet) {
         (false, _) if account.sign_in_unknown => Some(ENGINE_WAITS),
         (false, _) => Some(NO_SIGN_IN),
@@ -114,6 +119,20 @@ pub fn sign_in_note(account: &AccountData) -> Option<&'static str> {
 
 /// Signed out: a row for each way in, and why one is off.
 fn sign_in(inputs: &PageInputs) -> Vec<SettingItem> {
+    if inputs.account.sign_out_pending {
+        let retry = opens(
+            inputs,
+            "sign-out.retry",
+            "Retry sign-out",
+            inputs.account.busy.is_none(),
+            Which::SignOut,
+        );
+        return vec![SettingItem::new(
+            "Sign-out pending",
+            SettingField::render(move |_, _, _| retry()),
+        )
+        .description(SIGN_OUT_PENDING)];
+    }
     let usable = inputs.account.sign_in;
     let email = opens(
         inputs,
@@ -248,6 +267,7 @@ fn local_id(inputs: &PageInputs) -> SettingItem {
 fn no_password(inputs: &PageInputs) -> SettingItem {
     let says = match inputs.account.signed_in() {
         Some(_) => NO_PASSWORD,
+        None if inputs.account.sign_out_pending => SIGN_OUT_PENDING,
         None => NO_PASSWORD_LOCAL,
     };
     SettingItem::render(move |_, _, _| {

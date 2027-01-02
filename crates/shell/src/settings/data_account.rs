@@ -35,6 +35,8 @@ pub struct AccountData {
     pub computers: Loaded<Vec<AccountComputer>>,
     /// Whether this build can sign in at all.
     pub sign_in: bool,
+    /// Retry only at the person's request, including after a restart.
+    pub sign_out_pending: bool,
     /// The engine hasn't answered yet, so whether this build signs in
     /// isn't known: `sign_in` is not an answer.
     pub sign_in_unknown: bool,

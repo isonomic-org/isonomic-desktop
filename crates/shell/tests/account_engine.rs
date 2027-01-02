@@ -405,3 +405,54 @@ fn a_wallet_that_is_refused_says_why() {
         Ok(WalletStatus::Refused(why.to_owned()))
     );
 }
+
+#[test]
+fn a_pending_departure_survives_errors_until_the_engine_answers() {
+    use shell::settings::account_port::SIGN_OUT_PENDING;
+    let rig = Rig::new();
+    rig.wait(rig.accounts.get()).unwrap();
+    assert!(rig.accounts.available());
+    for (code, words, pending) in [
+        (ErrorCode::AccountRefused, SIGN_OUT_PENDING, false),
+        (ErrorCode::IdentityUnavailable, "Key unavailable", false),
+        (ErrorCode::IdentityUnavailable, SIGN_OUT_PENDING, true),
+        (ErrorCode::ServiceUnreachable, "Disconnected", true),
+    ] {
+        rig.engine
+            .fail_next("account.get", WireError::new(code, words));
+        assert_eq!(rig.wait(rig.accounts.get()), Err(words.to_owned()));
+        assert_eq!(rig.accounts.sign_out_pending(), pending);
+        assert_eq!(rig.accounts.available(), !pending);
+        assert_eq!(rig.accounts.offers_wallet(), !pending);
+    }
+    assert_eq!(rig.wait(rig.accounts.get()), Ok(None));
+    assert!(!rig.accounts.sign_out_pending());
+    assert!(rig.accounts.available());
+}
+
+#[test]
+fn a_pending_reply_to_sign_out_or_the_device_read_blocks_sign_in_at_once() {
+    use shell::settings::account_port::SIGN_OUT_PENDING;
+    for method in ["account.sign_out", "account.devices"] {
+        let rig = Rig::new();
+        rig.wait(rig.accounts.get()).unwrap();
+        rig.wait(rig.accounts.email_begin(PERSON.into())).unwrap();
+        rig.wait(rig.accounts.email_verify(PERSON.into(), RIGHT.into()))
+            .unwrap();
+        let pending = WireError::new(ErrorCode::IdentityUnavailable, SIGN_OUT_PENDING);
+        rig.engine.fail_next(method, pending);
+        let error = if method == "account.sign_out" {
+            rig.wait(rig.accounts.sign_out(false)).unwrap_err()
+        } else {
+            rig.wait(rig.accounts.get()).unwrap_err()
+        };
+        assert_eq!(error, SIGN_OUT_PENDING);
+        assert!(rig.accounts.sign_out_pending());
+        assert!(!rig.accounts.available());
+        let offline = WireError::new(ErrorCode::ServiceUnreachable, "Offline");
+        rig.engine.fail_next("account.get", offline);
+        assert!(rig.wait(rig.accounts.get()).is_err());
+        assert!(rig.accounts.sign_out_pending());
+        assert!(!rig.accounts.offers_wallet());
+    }
+}

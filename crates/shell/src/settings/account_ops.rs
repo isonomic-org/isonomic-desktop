@@ -10,7 +10,7 @@ use std::sync::Arc;
 use futures::StreamExt as _;
 use ui::Context;
 
-use super::account_port::{AccountPort, EmailSignedIn};
+use super::account_port::{AccountPort, EmailSignedIn, SIGN_OUT_PENDING};
 use super::data::Loaded;
 use super::data_account::EmailFor;
 use super::Settings;
@@ -47,9 +47,15 @@ impl Settings {
 
     /// Which ways to sign in can be offered, as far as the port knows.
     fn read_offers(&mut self) {
-        self.account.sign_in = self.account_port.available();
+        let pending = self.account_port.sign_out_pending();
+        self.account.sign_out_pending = pending;
+        if pending {
+            self.account.account = Loaded::Failed(SIGN_OUT_PENDING.to_owned());
+            self.account.computers = Loaded::Failed(SIGN_OUT_PENDING.to_owned());
+        }
+        self.account.sign_in = !pending && self.account_port.available();
         self.account.sign_in_unknown = !self.account_port.known();
-        self.account.by_wallet = self.account_port.offers_wallet();
+        self.account.by_wallet = !pending && self.account_port.offers_wallet();
         self.account.serves = self.account_port.serves();
     }
 
@@ -77,19 +83,29 @@ impl Settings {
     /// Read this computer's identity and hardware, and the account it is
     /// in. Only the answers to the latest read are kept.
     pub fn load_account(&mut self, cx: &mut Context<Self>) {
+        // The preceding action may already have locked the account.
+        // Show that even if the new read waits for a reconnect.
+        self.read_offers();
         self.account.asked = true;
         self.account.ask += 1;
         let ask = self.account.ask;
         let port = Arc::clone(&self.account_port);
         let (got, devices) = (port.get(), port.devices());
         cx.spawn(async move |view, cx| {
-            let (got, devices) = (got.await, devices.await);
+            let got = got.await;
+            let devices = if port.sign_out_pending() {
+                Err(SIGN_OUT_PENDING.to_owned())
+            } else {
+                devices.await
+            };
             let _ = view.update(cx, |view, cx| {
                 if view.account.ask == ask {
                     view.read_offers();
-                    view.account.account = Loaded::from(got);
-                    view.settle_email();
-                    view.account.computers = Loaded::from(devices);
+                    if !view.account.sign_out_pending {
+                        view.account.account = Loaded::from(got);
+                        view.settle_email();
+                        view.account.computers = Loaded::from(devices);
+                    }
                     cx.notify();
                 }
             });

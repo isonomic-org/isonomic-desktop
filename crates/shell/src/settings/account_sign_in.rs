@@ -225,7 +225,8 @@ impl Settings {
 
     pub fn sign_out_deletes(&mut self, delete_data: bool, cx: &mut Context<Self>) {
         if let Some(flow) = &mut self.account.sign_out {
-            flow.delete_data = delete_data && self.account.serves.delete_data;
+            flow.delete_data =
+                delete_data && !self.account.sign_out_pending && self.account.serves.delete_data;
             cx.notify();
         }
     }
@@ -233,11 +234,12 @@ impl Settings {
     /// Sign out, keeping or deleting this computer's data as chosen. The
     /// choice is asked each time and never kept.
     pub fn sign_out(&mut self, cx: &mut Context<Self>) {
-        let delete = self
-            .account
-            .sign_out
-            .as_ref()
-            .is_some_and(|f| f.delete_data);
+        let delete = !self.account.sign_out_pending
+            && self
+                .account
+                .sign_out
+                .as_ref()
+                .is_some_and(|f| f.delete_data);
         if self.account.busy.is_some() {
             if let Some(flow) = &mut self.account.sign_out {
                 flow.blocked = true;

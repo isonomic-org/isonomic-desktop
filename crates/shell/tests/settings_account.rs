@@ -374,3 +374,109 @@ fn one_account_change_at_a_time_and_never_this_computer(cx: &mut TestAppContext)
     cx.run_until_parked();
     assert!(port.calls().iter().any(|c| c.starts_with("sign_out")));
 }
+
+#[ui::test]
+fn a_pending_sign_out_waits_for_confirmation_and_keeps_data(cx: &mut TestAppContext) {
+    use shell::settings::account_port::{AccountInfo, Serves, SIGN_OUT_PENDING};
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    struct Pending(AtomicBool);
+    impl AccountPort for Pending {
+        fn available(&self) -> bool {
+            true
+        }
+        fn offers_wallet(&self) -> bool {
+            true
+        }
+        fn serves(&self) -> Serves {
+            Serves::ALL
+        }
+        fn sign_out_pending(&self) -> bool {
+            self.0.load(Ordering::SeqCst)
+        }
+        fn get(&self) -> Answer<Option<AccountInfo>> {
+            let pending = self.sign_out_pending();
+            Box::pin(async move {
+                if pending {
+                    Err(SIGN_OUT_PENDING.to_owned())
+                } else {
+                    Ok(None)
+                }
+            })
+        }
+        fn sign_out(&self, delete_data: bool) -> Answer<()> {
+            assert!(!delete_data);
+            assert!(self.0.swap(false, Ordering::SeqCst));
+            Box::pin(async { Ok(()) })
+        }
+    }
+    let port = Arc::new(Pending(AtomicBool::new(true)));
+    let h = open(cx, port.clone());
+    h.view.update(cx, |v, cx| {
+        assert_eq!(sign_in_note(v.account()), Some(SIGN_OUT_PENDING));
+        assert!(!v.account().sign_in && !v.account().by_wallet);
+        v.start_email(cx);
+        v.start_wallet(cx);
+        assert!(v.account().email.is_none() && v.account().wallet.is_none());
+        v.start_sign_out(cx);
+        v.sign_out_deletes(true, cx);
+        assert!(!v.account().sign_out.as_ref().unwrap().delete_data);
+        v.close_sign_out(cx);
+    });
+    cx.run_until_parked();
+    assert!(port.sign_out_pending());
+    h.view.update(cx, |v, cx| {
+        v.start_sign_out(cx);
+        v.sign_out(cx);
+    });
+    cx.run_until_parked();
+    let state = h.view.read_with(cx, |v, _| v.account().clone());
+    assert!(!state.sign_out_pending);
+    assert!(state.sign_in && state.by_wallet);
+}
+
+#[ui::test]
+fn a_departure_during_refresh_supersedes_the_earlier_account_read(cx: &mut TestAppContext) {
+    use shell::settings::account_port::{AccountComputer, AccountInfo, SIGN_OUT_PENDING};
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    struct Crossing(Arc<AtomicBool>);
+    impl AccountPort for Crossing {
+        fn available(&self) -> bool {
+            true
+        }
+
+        fn sign_out_pending(&self) -> bool {
+            self.0.load(Ordering::SeqCst)
+        }
+
+        fn get(&self) -> Answer<Option<AccountInfo>> {
+            Box::pin(async {
+                Ok(Some(AccountInfo {
+                    address: "an earlier account".to_owned(),
+                    kind: AccountKind::Device,
+                    created_at: 1,
+                    chain: ChainStatus::NotOnChainYet,
+                    email: None,
+                    wallet: None,
+                    computers: Some(2),
+                }))
+            })
+        }
+
+        fn devices(&self) -> Answer<Vec<AccountComputer>> {
+            let pending = Arc::clone(&self.0);
+            Box::pin(async move {
+                pending.store(true, Ordering::SeqCst);
+                Err(SIGN_OUT_PENDING.to_owned())
+            })
+        }
+    }
+
+    let h = open(cx, Arc::new(Crossing(Arc::new(AtomicBool::new(false)))));
+    let account = h.view.read_with(cx, |v, _| v.account().clone());
+    assert_eq!(sign_in_note(&account), Some(SIGN_OUT_PENDING));
+    assert!(account.signed_in().is_none());
+    assert!(!account.sign_in);
+    assert!(account.computers.ready().is_none());
+}
