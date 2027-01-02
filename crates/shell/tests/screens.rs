@@ -397,3 +397,40 @@ fn tab_goes_on_when_a_row_opens_a_page_of_its_own(cx: &mut TestAppContext) {
     keys(cx, &h, "tab");
     assert!(on_a_drawn_control(cx, &h));
 }
+
+/// A Settings control leaves the screen as the probe app replaces it.
+/// Shift-Tab must reach the previous stop from the active tab's host, even
+/// though the person has not pressed anything in the newly shown app.
+#[ui::test]
+fn shift_tab_goes_on_when_an_app_replaces_settings(cx: &mut TestAppContext) {
+    let h = settings_on(cx, "general");
+    keys(cx, &h, "tab");
+    assert!(on_a_drawn_control(cx, &h), "a Settings control has focus");
+
+    cx.update_window(h.window, |_, window, cx| {
+        h.shell.update(cx, |shell, cx| {
+            assert!(shell.open_app("com.isonomic.test-alpha", window, cx));
+        });
+        window.render_frame(cx);
+        let shell = h.shell.read(cx);
+        assert!(shell.settings().is_none());
+        assert_eq!(shell.selected_app(), "com.isonomic.test-alpha");
+    })
+    .unwrap();
+
+    // Unlike press(), keys() never supplies a missing focus.
+    keys(cx, &h, "shift-tab");
+    cx.update_window(h.window, |_, window, cx| {
+        let reached = window.focused(cx).expect("Shift-Tab reached a control");
+        // Use the current tab order, independent of which bar buttons are offered.
+        h.shell
+            .update(cx, |shell, cx| shell.focus_start(window, cx));
+        assert!(
+            !reached.is_focused(window),
+            "the host is only a starting point"
+        );
+        window.focus_prev(cx);
+        assert!(reached.is_focused(window), "the previous stop has focus");
+    })
+    .unwrap();
+}
