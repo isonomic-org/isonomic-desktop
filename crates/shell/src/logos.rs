@@ -10,6 +10,8 @@ use std::sync::{Arc, OnceLock};
 
 use ui::{Image, ImageFormat};
 
+use crate::workspace::MakerMark;
+
 macro_rules! logos {
     ($($name:literal),* $(,)?) => {
         [$(($name, include_bytes!(concat!("../../../assets/onboarding/logos/", $name, ".png")).as_slice()),)*]
@@ -53,16 +55,6 @@ const LOGOS: [(&str, &[u8]); 34] = logos![
     "zoom",
 ];
 
-/// How a model's name begins when it is that maker's, and its mark.
-const MAKERS: [(&str, &str); 6] = [
-    ("qwen", "qwen"),
-    ("mistral", "mistral"),
-    ("gemma", "gemma"),
-    ("phi", "microsoft"),
-    ("smol", "hugging-face"),
-    ("gpt", "openai"),
-];
-
 /// The logo kept as `name`. Each is read once and kept, so a row shows
 /// the same picture every time it is drawn.
 pub fn named(name: &str) -> Option<Arc<Image>> {
@@ -77,16 +69,12 @@ pub fn named(name: &str) -> Option<Arc<Image>> {
     Some(read[index].clone())
 }
 
-/// The mark of the maker of the model called `name`, or published by
-/// `publisher`, where there is one.
-pub fn model(name: &str, publisher: Option<&str>) -> Option<Arc<Image>> {
-    let lower = |text: &str| text.to_lowercase().replace(' ', "-");
-    let name = lower(name);
-    let publisher = publisher.map(lower).unwrap_or_default();
-    MAKERS
-        .iter()
-        .find(|(begins, mark)| name.starts_with(begins) || publisher.starts_with(mark))
-        .and_then(|(_, mark)| named(mark))
+/// The logo of a model's maker: only where the maker granted it and it
+/// is kept here. Otherwise the row draws the maker's first letter.
+pub fn maker(maker: Option<&MakerMark>) -> Option<Arc<Image>> {
+    maker
+        .filter(|maker| maker.granted)
+        .and_then(|maker| named(&maker.id))
 }
 
 #[cfg(test)]
@@ -100,8 +88,14 @@ mod tests {
                 assert!(named(logo).is_some(), "{logo}");
             }
         }
-        assert!(model("Qwen3.5 4B", None).is_some());
-        assert!(model("Chat Small", Some("Hugging Face")).is_some());
-        assert!(model("Chat Small", None).is_none());
+        let mark = |id: &str, granted| MakerMark {
+            id: id.into(),
+            name: "Maker".into(),
+            granted,
+        };
+        assert!(maker(Some(&mark("qwen", true))).is_some());
+        assert!(maker(Some(&mark("qwen", false))).is_none(), "not granted");
+        assert!(maker(Some(&mark("no-logo-kept", true))).is_none());
+        assert!(maker(None).is_none());
     }
 }

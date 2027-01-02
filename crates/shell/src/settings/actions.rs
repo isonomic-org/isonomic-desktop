@@ -6,16 +6,17 @@
 //! and shows its outcome on its row; a control waiting for an answer is
 //! disabled until it comes.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde_json::Value;
 use ui::{AppContext as _, Context};
 
+use super::files_ops::save_folder;
 use super::pages::general::START_AT_LOGIN;
 use super::pages::LoginRow;
 use super::{diagnostics, Settings};
 use crate::menubar::LoginToggle;
+use crate::requests::{no_dialog_words, saved_words};
 
 /// The file Collect diagnostics suggests.
 pub const DIAGNOSTICS_FILE: &str = "isonomic-diagnostics.txt";
@@ -141,8 +142,8 @@ impl Settings {
         self.ops.diagnostics = None;
         cx.notify();
         let live = self.live.clone();
-        let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("."), PathBuf::from);
-        let chosen = cx.prompt_for_new_path(&home, Some(DIAGNOSTICS_FILE));
+        let folder = save_folder(&self.model, cx);
+        let chosen = cx.prompt_for_new_path(&folder, Some(DIAGNOSTICS_FILE));
         cx.spawn(async move |view, cx| {
             let said = match chosen.await {
                 Ok(Ok(Some(path))) => {
@@ -152,13 +153,10 @@ impl Settings {
                         cx.background_spawn(async move { std::fs::write(&path, text) })
                             .await
                     };
-                    Some(match written {
-                        Ok(()) => format!("Saved to {}.", path.display()),
-                        Err(error) => format!("Could not save the file: {error}."),
-                    })
+                    Some(saved_words(&path, written))
                 }
                 Ok(Ok(None)) => None,
-                Ok(Err(error)) => Some(format!("Could not open the save dialog: {error}.")),
+                Ok(Err(error)) => Some(no_dialog_words(error)),
                 Err(_) => None,
             };
             let _ = view.update(cx, |view, cx| {

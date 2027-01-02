@@ -6,20 +6,21 @@
 # ids.rs); "{x}" stands for a row's own key (a model id, an app id).
 # Under a screen or sub-page, a control's id is written after its screen's
 # id and a dot: "remove" on settings.models is settings.models.remove. An
-# id that starts with "settings." or "rail-" is written whole.
+# id that starts with "settings." or "bar-" is written whole.
 #
 # status: built   the control is drawn and carries this id now
 #         pending the control is not built yet; the id is reserved for it
 #         kit     drawn by Isonomic UI's settings window, which gives it no
 #                 id of ours yet
 # A screen with `rows: own` draws its own rows in place of the shared
-# not-built sections. Its `later` rows are drawn too, each under its id.
-# An item with no status is pending. A row marked later is drawn dimmed
-# with its "Later" word and does nothing; a row marked not-available is
-# part of version 1 but waits on the engine ("Not available yet").
+# not-built sections. Its `later` rows are listed too, each under its id.
+# An item with no status is pending. A row marked later is left out of
+# the window and drawn, dimmed with its "Later" word, only by tests; a
+# row marked not-available is part of version 1 but waits on the
+# engine ("Not available yet").
 # Keyboard shortcuts and Notifications are in settings-window.yaml, Account
 # and Devices & sync in settings-account.yaml, the screens from Privacy &
-# safety on in settings-system.yaml, and Memory, Skills, Dictionary,
+# safety on in settings-system.yaml, and Dictionary,
 # Capsule & storage and Backups in settings-data.yaml, and Compute in
 # settings-compute.yaml.
 # crates/shell/tests/settings_inventory.rs reads the six and checks them.
@@ -53,7 +54,7 @@ shared:
   - {kind: state, name: undo, note: "a notice with Undo after forgetting or removing"}
 
 window:
-  - {id: rail-settings, kind: pressable, status: built, note: "the gear on the rail opens Settings (rail area)"}
+  - {id: bar-settings, kind: pressable, status: built, note: "the gear in the window's bar opens Settings"}
   - {id: settings, kind: screen, status: built}
   - {id: settings.window, kind: screen, status: built}
   - {id: settings.save-failed, kind: banner, status: built, states: [shown, hidden], note: "a change not saved: the reason over every page, the saved values back, until the next change"}
@@ -78,8 +79,8 @@ screens:
       - {id: confirm-quit, kind: switch, status: kit}
       - {id: open-on, kind: choice, status: built, states: [not-available]}
       - {id: language, kind: choice, status: kit, states: [read-only]}
-      - {id: files-folder, kind: value, status: built, states: [not-available]}
-      - {id: files-folder.change, kind: pressable}
+      - {id: files-folder, kind: value, status: built}
+      - {id: files-folder.change, kind: pressable, status: built}
     later: [apps-kept-loaded, time-format, first-day-of-week, keep-awake]
 
   appearance:
@@ -90,8 +91,7 @@ screens:
     controls:
       - {id: mode, kind: choice, status: built, states: [light, dark, match-system]}
       - {id: mode.segments, kind: choice, status: built}
-      - {id: accent, kind: choice, status: built, states: [not-available]}
-      - {id: text-size, kind: choice, status: kit}
+      - {id: text-size, kind: choice, status: built, note: "a slider with a stop for each of the four sizes"}
       - {id: reduce-motion, kind: switch, status: kit, states: [follows-system]}
       - {id: increase-contrast, kind: switch, status: built, states: [not-available]}
       - {id: reset, kind: pressable, status: built}
@@ -99,7 +99,6 @@ screens:
       - {id: reset-dialog, kind: dialog, states: [named]}
       - {id: reset-dialog.cancel, kind: pressable}
       - {id: reset-dialog.confirm, kind: pressable}
-    later: [code-font, code-text-size]
 
   models:
     id: settings.models
@@ -107,7 +106,7 @@ screens:
     engine: true
     rows: own
     tabs: {installed: kit, available: kit, providers: kit}
-    sections: [installed, available, providers, defaults, privacy-performance]
+    sections: [on-this-computer, installed, available, providers, defaults]
     controls:
       - {id: installed, kind: list, status: built, states: [ready, idle, downloading, loading, error, empty]}
       - {id: installed.loading, kind: value, status: built}
@@ -115,10 +114,10 @@ screens:
       - {id: installed.error.retry, kind: pressable, status: built}
       - {id: installed.empty, kind: value, status: built}
       - {id: "installed.{model}", kind: value, status: built}
-      - {id: "installed.{model}.remove", kind: pressable, status: built}
+      - {id: "installed.{model}.remove", kind: pressable, note: "in the row's menu, drawn while it is open"}
       - {id: remove-dialog, kind: dialog}
-      - {id: "installed.{model}.default-for", kind: pressable, status: built, states: [not-available]}
-      - {id: "installed.{model}.default-for-why", kind: tooltip, status: built}
+      - {id: "installed.{model}.more", kind: pressable, status: built, states: [opens-menu]}
+      - {id: "installed.{model}.default-for", kind: pressable, states: [not-available], note: "in the row's menu, drawn while it is open"}
       - {id: installed.pick-one, kind: pressable, status: built, states: [opens-available]}
       - {id: available, kind: list, status: built, states: [loading, error, empty]}
       - {id: available.loading, kind: value, status: built}
@@ -139,9 +138,10 @@ screens:
       - {id: providers.empty, kind: value, status: built}
       - {id: "providers.{provider}", kind: value, status: built, states: [ready, failed]}
       - {id: "providers.{provider}.remove", kind: pressable, status: built}
-      - {id: "providers.{provider}.test", kind: pressable, status: built, states: [not-available]}
-      - {id: "providers.{provider}.test-why", kind: tooltip, status: built}
-      - {id: "providers.{provider}.sent", kind: value, status: built, states: [not-available]}
+      - {id: "providers.{provider}.test", kind: pressable, status: built, states: [rest, running, passed, failed], note: "models.provider_test: the engine lists the provider's models again with its kept key"}
+      - {id: "providers.{provider}.test-running", kind: value, status: built, note: "the library's spinner while the test runs"}
+      - {id: "providers.{provider}.tested", kind: value, status: built, states: [passed, failed], note: "how the last test went; a failure's words are the row's description"}
+      - {id: "providers.{provider}.sent", kind: value, status: built, states: [loading, known, unknown], note: "models.usage: input tokens sent to the provider's models, every app's; when unknown, the engine's words on hover"}
       - {id: providers.add, kind: pressable, status: built}
       - {id: add-provider-dialog, kind: dialog, states: [refused, added]}
       - {id: add-provider-dialog.format, kind: choice}
@@ -149,6 +149,7 @@ screens:
       - {id: add-provider-dialog.cancel, kind: pressable}
       - {id: add-provider-dialog.confirm, kind: pressable, states: [busy]}
       - {id: remove-provider-dialog, kind: dialog}
+      - {id: licence-dialog, kind: dialog, note: "before a model whose licence limits it downloads"}
       - {id: providers.keys-note, kind: banner, status: built}
       - {id: default-chat, kind: choice, status: built, states: [not-available]}
       - {id: only-this-device, kind: switch, status: built, states: [not-available, "on", "off", unread]}
@@ -162,7 +163,7 @@ screens:
     status: built
     engine: true
     rows: own
-    tabs: {connected: kit, catalog: kit, custom: kit}
+    tabs: {connected: kit, catalog: kit}
     sections: [connected, catalog, custom]
     controls:
       - {id: connected, kind: list, status: built, states: [loading, error, empty]}
@@ -173,6 +174,8 @@ screens:
       - {id: connected.browse, kind: pressable, status: built, states: [opens-catalog]}
       - {id: "connected.{connection}", kind: pressable, status: built, states: [opens-sub-page, needs-sign-in]}
       - {id: "connected.{connection}.sign-in", kind: pressable, status: built, states: [opens-browser]}
+      - {id: "connected.{connection}.more", kind: pressable, status: built, states: [opens-menu]}
+      - {id: connected.note, kind: banner, status: built}
       - {id: catalog, kind: list, status: built, states: [no-match]}
       - {id: catalog.empty, kind: value}
       - {id: catalog.search, kind: field, status: kit}
@@ -205,4 +208,4 @@ screens:
     later: [open-bundle-file]
 
 # Keys kept for pages of a later version; none is in the sidebar.
-later-pages: [wallet, organization, voice, automations, sandbox]
+later-pages: [wallet, organization, voice, automations, sandbox, memory, skills]

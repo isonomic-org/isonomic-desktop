@@ -1,0 +1,108 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+page: main-window
+fixture: main-window
+stories:
+- id: main-window.sizes
+  title: With no tab open the window says so, in full, and lays nothing over anything
+  sizes: all
+  covers: {no-tabs: [shown], window-bar: [known]}
+  steps:
+  - open: window
+  - expect:
+      present: [window-bar, settings-button, new-tab-button, no-tabs, {text: No tabs open}, {text: Click the plus button to open an app.}]
+      all_named: shell
+      no_overlap: shell
+      inside_the_window: shell
+      no_cut_text: shell
+- id: main-window.contrast.light
+  title: Every word of the window with no tab open stands out in the light theme
+  covers: {no-tabs: [light]}
+  tags: [a11y]
+  steps:
+  - window: {theme: light}
+  - open: window
+  - expect: {contrast: shell}
+- id: main-window.contrast.dark
+  title: Every word of the window with no tab open stands out in the dark theme
+  covers: {no-tabs: [dark]}
+  tags: [a11y]
+  steps:
+  - window: {theme: dark}
+  - open: window
+  - expect: {contrast: shell}
+- id: main-window.bar.names
+  title: The bar's buttons say what they open
+  covers: {bar-settings: [named], settings-button: [named]}
+  tags: [a11y]
+  steps:
+  - open: window
+  - expect:
+      present: [{role: Button, name: Settings}, {role: Button, name: New tab}, {role: Button, name: Search}]
+      all_named: window-bar
+- id: main-window.bar.buttons
+  title: Back, forward and the sidebar are named and off, search opens the box, the plus offers the apps and the picture opens Account
+  covers: {back-button: [off], forward-button: [off], sidebar-button: [off], search-button: [pressed], new-tab-button: [pressed], profile-button: [named, pressed]}
+  tags: [a11y]
+  given: {tabs: [hello]}
+  steps:
+  - open: window
+  - expect:
+      present: [{role: Button, name: Back}, {role: Button, name: Forward}, {role: Button, name: Toggle sidebar}, {role: Button, name: Account}]
+      disabled: [back-button, forward-button, sidebar-button]
+  - act: {click: search-button}
+  - wait: {until: present, target: finder}
+  - key: escape
+  - expect: {absent: finder}
+  - act: {click: new-tab-button}
+  - wait: {until: present, target: {role: MenuItem, name: Hello}}
+  - key: escape
+  - act: {click: profile-button}
+  - wait: {until: present, target: settings}
+  - expect: {present: {text: Account}, absent: no-tabs}
+- id: main-window.bar.keyboard
+  title: Tab goes round the whole window from the plus
+  covers: {new-tab-button: [focused], settings-button: [focused]}
+  tags: [a11y]
+  steps:
+  - open: window
+  - tab_through: {in: shell, from: new-tab-button}
+- id: main-window.bar.settings
+  title: The gear opens Settings, and choosing a tab puts it away
+  covers: {settings-button: [pressed]}
+  given: {tabs: [hello]}
+  steps:
+  - open: window
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.hello}
+  - wait: {until: present, target: app-com.isonomic.hello}
+  - act: {click: settings-button}
+  - expect: {present: settings, absent: app-com.isonomic.hello}
+  - act: {click: {role: Tab, name: Hello}}
+  - expect: {present: app-com.isonomic.hello, absent: settings}
+- id: main-window.bar.settings.keyboard
+  title: Space on the gear opens Settings
+  covers: {settings-button: [focused, pressed]}
+  tags: [a11y]
+  steps:
+  - open: window
+  - act: {focus: settings-button}
+  - key: space
+  - expect: {present: settings, absent: no-tabs}
+- id: main-window.close-the-last
+  title: Closing the last tab says no tab is open, and the plus still opens an app
+  covers: {no-tabs: [after-the-last], tab-close-0: [pressed]}
+  given: {tabs: [hello]}
+  steps:
+  - open: window
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.hello}
+  - wait: {until: present, target: app-com.isonomic.hello}
+  - expect: {absent: no-tabs}
+  - act: {click: {role: Button, name: Close Hello}}
+  - expect: {present: [no-tabs, {text: No tabs open}], absent: [app-com.isonomic.hello, {role: Tab, name: Hello}]}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.hello}
+  - wait: {until: present, target: app-com.isonomic.hello}
+  - expect: {absent: no-tabs}

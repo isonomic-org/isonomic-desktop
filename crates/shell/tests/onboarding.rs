@@ -9,10 +9,12 @@ extern crate ui as gpui;
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 
+use shell::onboarding::backend::Sample;
 use shell::onboarding::{self, Chosen, Onboarding};
 use ui::test::TestWindowExt as _;
-use ui::{AnyWindowHandle, AppContext as _, Entity, TestAppContext};
+use ui::{AnyWindowHandle, AppContext as _, Entity, TestAppContext, VisualTestContext};
 
 fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Onboarding>) {
     cx.update(|cx| {
@@ -46,13 +48,12 @@ fn once_settled_it_offers_the_two_ways_to_start(cx: &mut TestAppContext) {
     assert!(shown(cx, window, "onboarding"));
     view.update(cx, |view, cx| view.skip(cx));
     assert!(view.read_with(cx, |view, _| view.settled()));
-    for id in [
-        "onboarding-title",
-        "onboarding-new-account",
-        "onboarding-recover",
-    ] {
+    for id in ["onboarding-title", "onboarding-new-account"] {
         assert!(shown(cx, window, id), "{id}");
     }
+    // "Recover existing account" leads to signing in, which this build
+    // doesn't offer.
+    assert!(!shown(cx, window, "onboarding-recover"));
 }
 
 #[ui::test]
@@ -75,14 +76,6 @@ fn a_button_says_what_was_chosen(cx: &mut TestAppContext) {
         .unwrap();
         cx.run_until_parked();
     };
-    // Recovering opens its card over the page; Back closes it, and
-    // nothing is chosen.
-    click(cx, "onboarding-recover");
-    assert!(shown(cx, window, "recover"));
-    click(cx, "recover-back");
-    assert!(!shown(cx, window, "recover"));
-    assert!(chosen.borrow().is_empty());
-
     // A new account goes to the third screen first, and is only chosen
     // once its terms are accepted.
     click(cx, "onboarding-new-account");
@@ -146,4 +139,80 @@ fn a_button_says_what_was_chosen(cx: &mut TestAppContext) {
     view.update(cx, |view, cx| view.skip_flow(cx));
     cx.run_until_parked();
     assert_eq!(*chosen.borrow(), [Chosen::NewAccount]);
+}
+
+/// On a screen smaller than the page, the window is smaller, and the page
+/// is scrolled to where each step keeps its buttons, so the steps can be
+/// finished by pointer.
+#[ui::test]
+fn a_smaller_window_shows_the_buttons_of_each_step(cx: &mut TestAppContext) {
+    let (wide, tall) = (1024., 678.);
+    let (window, view) = cx.update(|cx| {
+        ui::init(cx);
+        let mut options = onboarding::window_options(cx);
+        options.window_bounds = Some(ui::WindowBounds::Windowed(ui::Bounds::new(
+            ui::point(ui::px(0.), ui::px(0.)),
+            ui::size(ui::px(wide), ui::px(tall)),
+        )));
+        ui::open_window(options, cx, |_, cx| cx.new(Onboarding::new)).expect("open test window")
+    });
+    let within = |cx: &mut TestAppContext, id: &'static str| {
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            window.render_frame(cx);
+            let bounds = window.try_find(id).expect(id).bounds();
+            bounds.origin.x >= ui::px(0.)
+                && bounds.origin.y >= ui::px(0.)
+                && bounds.origin.x + bounds.size.width <= ui::px(wide)
+                && bounds.origin.y + bounds.size.height <= ui::px(tall)
+        })
+        .unwrap()
+    };
+    view.update(cx, |view, cx| view.skip(cx));
+    assert!(within(cx, "onboarding-new-account"));
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        window.click("onboarding-new-account", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    view.update(cx, |view, cx| view.skip_terms(cx));
+    for id in ["onboarding-accept", "onboarding-decline"] {
+        assert!(within(cx, id), "{id}");
+    }
+}
+
+/// Without a pointer, the first screen's button has the focus: keys reach
+/// nothing until something has it. The story first-use.keyboard-only goes on.
+#[ui::test]
+fn the_keyboard_starts_on_the_welcome_screens_button(cx: &mut TestAppContext) {
+    let (window, view) = open(cx);
+    view.update(cx, |view, cx| view.skip(cx));
+    let focused = |cx: &mut TestAppContext| {
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            window.render_frame(cx);
+            window
+                .try_find("onboarding-new-account")
+                .and_then(|e| e.focus_state())
+        })
+        .unwrap()
+    };
+    cx.run_until_parked();
+    assert_eq!(focused(cx), Some(true));
+}
+
+/// It has no title bar of the system's, but is named as the main window
+/// is: by its title, and on Linux by its class too.
+#[ui::test]
+fn the_window_is_named_as_the_app(cx: &mut TestAppContext) {
+    let options = cx.update(|cx| onboarding::window_options(cx));
+    assert_eq!(options.app_id.as_deref(), Some(shell::APP_ID));
+    cx.update(|cx| {
+        ui::init(cx);
+        onboarding::open(cx, Arc::new(Sample::default()), |_| {}).expect("opened");
+    });
+    let window = cx.update(|cx| cx.windows()[0]);
+    let title = VisualTestContext::from_window(window, cx).window_title();
+    assert_eq!(title.as_deref(), Some(shell::lifecycle::TITLE));
 }

@@ -13,10 +13,13 @@ mod data_view;
 mod engine_notices;
 #[cfg(test)]
 mod keys_tests;
+mod one_copy;
 mod parts;
 mod problems;
 mod self_check;
 mod setup;
+#[cfg(all(unix, feature = "test-sign-in"))]
+mod test_version;
 mod updates;
 mod window_settings;
 mod window_size;
@@ -27,7 +30,7 @@ use engine_link::settings::FileSettings;
 use engine_link::{EngineLink, LinkConfig};
 use futures::StreamExt as _;
 use isonomic_app::SettingsStore;
-use parts::{app_crates, first_party, notices, report_sender, AtLogin, CapsuleSettings};
+use parts::{app_crates, first_party, notices, report_sender, AtLogin, CapsuleSettings, Starts};
 use setup::FirstRunSetup;
 use shell::apps::{lineup, AppHost, LINEUP};
 use shell::finder::SettingsSearch;
@@ -61,6 +64,11 @@ ui::actions!(
 );
 
 fn main() {
+    #[cfg(all(unix, feature = "test-sign-in"))]
+    {
+        test_version::use_own_capsule();
+        test_version::use_hosted_sign_in();
+    }
     let config = LinkConfig::from_environment().unwrap_or_else(|error| {
         eprintln!("[isonomic-desktop] fatal: {error}");
         std::process::exit(1);
@@ -68,10 +76,16 @@ fn main() {
     // Before the link and the event loop: a missing Capsule is created, so
     // the engine starts in it and first run knows it is new.
     let capsule = config.capsule();
+    let launch_links: Vec<String> = std::env::args()
+        .skip(1)
+        .filter(|arg| arg.starts_with("isonomic://"))
+        .collect();
     let state = capsule.prepare().unwrap_or_else(|error| {
         eprintln!("[isonomic-desktop] fatal: cannot create the Capsule: {error}");
         std::process::exit(1);
     });
+    // Before anything else starts: a second copy hands over to the first.
+    let held = one_copy::claim(&config.root, config.user_id, &launch_links);
     // Before the link and before the event loop: a missing engine is then
     // started through the agent, and nothing here blocks a frame.
     // A self-check runs in a scratch Capsule: it must never install or
@@ -98,12 +112,6 @@ fn main() {
     } else {
         config.login_agent().map(Arc::new)
     };
-    // `isonomic://` links given as launch arguments, so a link can be opened
-    // without going through the system's URL handling.
-    let launch_links: Vec<String> = std::env::args()
-        .skip(1)
-        .filter(|arg| arg.starts_with("isonomic://"))
-        .collect();
     if let Some(agent) = &agent {
         match agent.sync() {
             Ok(change) => reports::log::line(&format!("start at login: {change:?}")),
@@ -147,6 +155,9 @@ fn main() {
             let _ = links.unbounded_send(url.clone());
         }
     }
+    if let Some(held) = held {
+        held.serve(links.clone());
+    }
     app.on_open_urls(move |urls| {
         for url in urls {
             let _ = links.unbounded_send(url);
@@ -154,7 +165,12 @@ fn main() {
     });
     app.run(move |cx| {
         ui::init(cx);
+        #[cfg(all(unix, feature = "test-sign-in"))]
+        test_version::serve(&size_root, cx);
         let client = link.client().clone();
+
+        // Also when the system ends the app: the Dock's Quit, logging out.
+        lifecycle::stop_engine_at_exit(client.clone(), Arc::new(Starts(link)), cx);
 
         commands::bind_keys(cx);
         let quit_client = client.clone();
@@ -168,21 +184,18 @@ fn main() {
             move |cx| window_settings::saved_in(&quit_saves, &quit_file, cx),
             cx,
         );
+        let quit = move |cx: &mut ui::App| {
+            // A clean quit is a good launch.
+            quit_guard.survived();
+            lifecycle::quit(quit_client.clone(), cx)
+        };
+        #[cfg(all(unix, feature = "test-sign-in"))]
+        test_version::serve_start_over(&size_root, &quit_window, quit.clone(), cx);
         cx.on_action(move |_: &Quit, cx| {
-            let (client, guard) = (quit_client.clone(), Arc::clone(&quit_guard));
-            window_settings::quit(
-                quit_settings.as_ref(),
-                &quit_window,
-                move |cx| {
-                    // A clean quit is a good launch.
-                    guard.survived();
-                    lifecycle::quit(client.clone(), cx)
-                },
-                cx,
-            )
+            window_settings::quit(quit_settings.as_ref(), &quit_window, quit.clone(), cx)
         });
         parts::keep_time(beat, Arc::clone(&guard), cx);
-        cx.on_action(|_: &Hide, cx| cx.hide());
+        cx.on_action(|_: &Hide, cx| lifecycle::hide(cx));
         commands::set_menus(cx);
 
         // A new person meets the onboarding window first; the app's window
@@ -203,12 +216,16 @@ fn main() {
         let open_app = move |cx: &mut ui::App| {
             let options = lifecycle::window_options(cx, remembered);
             let live = client.live();
-            let logs = client.clone();
             // Settings live in the Capsule until the engine stores them.
             // Apps' window requests (installing a model) queue here until the
             // shell exists to serve them.
-            let (requests, queued) = shell::install::requests();
-            let host = AppHost::new(client.clone(), Arc::clone(&settings)).with_requests(requests);
+            let (requests, queued) = shell::requests::requests();
+            let host = if check.is_some() && self_check::scratch_build() {
+                AppHost::for_fixture
+            } else {
+                AppHost::new
+            };
+            let host = host(client.clone(), Arc::clone(&settings)).with_requests(requests);
             let request_client = client.clone();
             let host_client = client.clone();
             let profile_client = client.clone();
@@ -223,7 +240,7 @@ fn main() {
                         sizes.keep(window.bounds().size)
                     })
                     .detach();
-                    let mut shell = Shell::new(live, Arc::new(logs), cx);
+                    let mut shell = Shell::new(live, cx);
                     // Edits in the Data tab are kept in the engine.
                     shell.keep_data_in(Arc::new(shell::data_store::EngineTables::new(data_client)));
                     window_settings::offer(
@@ -243,11 +260,11 @@ fn main() {
                     shell.serve_requests(queued, Arc::new(request_client), cx);
                     let problems = link.problems();
                     shell
-                        .home()
-                        .update(cx, |home, cx| home.follow_problems(problems, cx));
+                        .no_tabs()
+                        .update(cx, |no_tabs, cx| no_tabs.follow_problems(problems, cx));
                     if translocated {
-                        shell.home().update(cx, |home, cx| {
-                            home.add_notice(
+                        shell.no_tabs().update(cx, |no_tabs, cx| {
+                            no_tabs.add_notice(
                                 "Move Isonomic to Applications",
                                 "Move Isonomic to the Applications folder and open it from there. \
                              Until then it can't start at login."
@@ -257,13 +274,16 @@ fn main() {
                         });
                     }
                     if safe {
-                        // The crash-loop guard: no app this time, and Home says why.
-                        shell.home().update(cx, |home, cx| {
-                            home.add_notice(problems::SAFE_TITLE, problems::SAFE_NOTICE.into(), cx)
+                        // The crash-loop guard: no app this time, and the window says why.
+                        shell.no_tabs().update(cx, |no_tabs, cx| {
+                            let notice = problems::SAFE_NOTICE.into();
+                            no_tabs.add_notice(problems::SAFE_TITLE, notice, cx)
                         });
                     } else {
                         shell.mount_lineup(lineup(&LINEUP, first_party()), &host, cx);
-                        shell.keep_tabs_in(Arc::new(SettingsTabs(Arc::clone(&settings))), cx);
+                        shell.load_at_start(&more_apps::at_start(), window, cx);
+                        let kept_tabs = Arc::new(SettingsTabs(Arc::clone(&settings)));
+                        shell.keep_tabs_in(kept_tabs, window, cx);
                     }
                     shell.find_sessions(search_client.agents(), commands::session_link);
                     shell.keep_search_in(Arc::new(SettingsSearch(Arc::clone(&settings))));
@@ -289,6 +309,7 @@ fn main() {
                             cx,
                         );
                     }
+                    shell.send_notices(profile_client.live(), window, cx);
                     if check.is_none() && !translocated {
                         updates::start(&size_root, link.client().clone(), guard.clone(), cx);
                     }
@@ -336,9 +357,9 @@ fn main() {
             })
             .expect("failed to open the window");
             automation::start(window, cx);
-            // Keyboard focus starts on the rail (or first run).
+            // Keyboard focus starts on the tab on screen (or first run).
             let _ = window.update(cx, |_, window, cx| {
-                shell.update(cx, |shell, cx| shell.focus_rail(window, cx))
+                shell.update(cx, |shell, cx| shell.focus_start(window, cx))
             });
             // "Show developer tabs" (Advanced) opens both with their samples
             // where their environment variables name nothing.
@@ -381,8 +402,8 @@ fn main() {
                     .await;
                 if let Some(message) = found {
                     notice_shell.update(cx, |shell, cx| {
-                        shell.home().update(cx, |home, cx| {
-                            home.add_notice(engine_notices::SET_ASIDE_TITLE, message, cx)
+                        shell.no_tabs().update(cx, |no_tabs, cx| {
+                            no_tabs.add_notice(engine_notices::SET_ASIDE_TITLE, message, cx)
                         })
                     });
                 }
@@ -393,6 +414,9 @@ fn main() {
                 while let Some(url) = opened_links.next().await {
                     let _ = cx.update_window(window, |_, window, cx| {
                         lifecycle::show(cx);
+                        if url == one_copy::SHOW {
+                            return;
+                        }
                         let handled =
                             link_shell.update(cx, |shell, cx| shell.open_link(&url, window, cx));
                         if !handled {

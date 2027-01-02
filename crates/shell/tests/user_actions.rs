@@ -9,7 +9,6 @@ extern crate ui as gpui;
 
 use std::sync::{Arc, Mutex};
 
-use futures::future::BoxFuture;
 use isonomic_app::testing::wait_until;
 use isonomic_app::{register, App, AppContext, Manifest, MemorySettings};
 use isonomic_client::Live;
@@ -19,7 +18,6 @@ use isonomic_proto::manifest::AgentsAccess;
 use isonomic_proto::Capabilities;
 use isonomic_testkit::TestEngine;
 use shell::apps::{AppHost, AppState};
-use shell::logs::LogSource;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::test::TestWindowExt as _;
@@ -37,18 +35,6 @@ static ANSWERS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 /// The approval the app asks for, once one waits.
 static WAITING: Mutex<Option<(SessionId, ApprovalId)>> = Mutex::new(None);
-
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 
 /// An app with one Allow button that asks for the token as it is clicked.
 struct Asker {
@@ -154,7 +140,7 @@ fn a_token_is_given_only_inside_the_persons_click(cx: &mut TestAppContext) {
         .build()
         .unwrap();
     let engine = runtime.block_on(async { TestEngine::new() });
-    let host = AppHost::new(
+    let host = AppHost::for_fixture(
         engine.client_on(runtime.handle()),
         Arc::new(MemorySettings::default()),
     );
@@ -170,7 +156,7 @@ fn a_token_is_given_only_inside_the_persons_click(cx: &mut TestAppContext) {
         };
         ui::open_window(options, cx, |_, cx| {
             cx.new(|cx| {
-                let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                let mut shell = Shell::new(live, cx);
                 shell.mount(register::<Asker>(), host, cx);
                 shell
             })
@@ -186,7 +172,11 @@ fn a_token_is_given_only_inside_the_persons_click(cx: &mut TestAppContext) {
         .unwrap();
     };
 
-    click(cx, "rail-com.isonomic.asker");
+    // The person opens the app from the plus.
+    click(cx, "new-tab-button");
+    cx.run_until_parked();
+    click(cx, "new-tab-com.isonomic.asker");
+    cx.run_until_parked();
     let tab = shell.read_with(cx, |s, _| s.app(ASKER).cloned()).unwrap();
     wait_until(cx, &tab, |tab| matches!(tab.state(), AppState::Open(_)));
     let asker = tab

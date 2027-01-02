@@ -1,18 +1,18 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! How the shell draws: the rail of apps down the left, the strip of
-//! open tabs, and the selected tab, first run, a model install or Settings beside it.
+//! How the shell draws: the window's bar across the top ([`crate::bar`]),
+//! and under it the selected tab, first run, a model install or Settings.
 
-use isonomic_app::Attention;
-use ui::base::{h_flex, v_flex};
-use ui::component::badge::Badge;
-use ui::component::button::{Button, ButtonVariants as _};
+use ui::base::v_flex;
+use ui::component::empty::{
+    Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyMediaVariant, EmptyTitle,
+};
 use ui::component::theme::ActiveTheme as _;
-use ui::component::{Icon, Selectable as _, Sizable as _};
+use ui::component::Icon;
 use ui::{
-    div, tokens, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
-    SharedString, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window,
+    div, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString,
+    Styled as _, TestSupportExt as _, Window,
 };
 
 use crate::Shell;
@@ -26,125 +26,91 @@ pub(crate) fn catalog_icon(name: &str) -> Option<ui::assets::IconName> {
         .find(|icon| icon.path().as_ref() == path)
 }
 
+/// The kit's empty state, centred in what it fills and findable as `id`:
+/// the catalog icon `icon` when there is one, `title`, and `description`.
+pub(crate) fn empty_state(
+    id: impl Into<SharedString>,
+    icon: &str,
+    title: impl Into<SharedString>,
+    description: impl Into<SharedString>,
+) -> impl IntoElement {
+    let mut header = EmptyHeader::new();
+    if let Some(icon) = catalog_icon(icon) {
+        header = header.media(
+            EmptyMedia::new()
+                .with_variant(EmptyMediaVariant::Icon)
+                .child(Icon::from(icon)),
+        );
+    }
+    let header = header
+        .title(EmptyTitle::new().child(title.into()))
+        .description(EmptyDescription::new().child(description.into()));
+    div()
+        .id(id.into())
+        .test_support()
+        .size_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(Empty::new().header(header))
+}
+
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.listen_for_tab(window, cx);
-        if let Some(first_run) = &self.first_run {
-            return div().id("shell").size_full().child(first_run.clone());
-        }
         // Notices wait until first run is over; a dialog opens outside the draw.
-        if let Some(reports) = self.reports.clone().filter(|_| self.reports_due) {
-            self.reports_due = false;
-            window.defer(cx, move |window, cx| {
-                reports.update(cx, |r, cx| r.review(window, cx));
-            });
-        }
-        self.tell_update_failure(window, cx);
-        // A rail button that takes keyboard focus is scrolled into view,
-        // which GPUI and Isonomic UI don't do on their own.
-        let focused = self
-            .tabs
-            .iter()
-            .position(|tab| tab.focus.is_focused(window));
-        if focused.is_some() && focused != self.rail_followed {
-            if let Some(index) = focused {
-                self.rail_scroll.scroll_to_item(index);
-                window.refresh();
+        if let Some(reports) = self.reports.clone().filter(|_| self.first_run.is_none()) {
+            if self.reports_due {
+                self.reports_due = false;
+                window.defer(cx, move |window, cx| {
+                    reports.update(cx, |r, cx| r.review(window, cx));
+                });
             }
         }
-        self.rail_followed = focused;
+        self.listen_for_tab(window, cx);
+        self.answer_window_asks(window, cx);
+        if self.first_run.is_none() {
+            self.tell_update_failure(window, cx);
+        }
+        let alerts = match self.first_run {
+            Some(_) => None,
+            None => {
+                let no_tabs = self.no_tabs.read(cx);
+                no_tabs.alerts(&self.no_tabs).map(|a| a.into_any_element())
+            }
+        };
         let theme = cx.theme();
-        let rail_items: Vec<_> = self
-            .tabs
-            .iter()
-            .enumerate()
-            .map(|(index, tab)| {
-                let selected = index == self.selected;
-                let attention = tab
-                    .app
-                    .as_ref()
-                    .map_or(Attention::None, |app| app.read(cx).attention());
-                // An icon-only button, named by its tooltip; the tab order
-                // follows the rail.
-                // The design's collapsed rail: 28 px ghost icon buttons.
-                let mut button = Button::new(SharedString::from(format!("rail-button-{}", tab.id)))
-                    .ghost()
-                    .small()
-                    .size(tokens::rail_button())
-                    .selected(selected && !self.settings.shown)
-                    .tooltip(tab.title.clone())
-                    .accessibility_label(tab.title.clone())
-                    .track_focus(&tab.focus)
-                    .on_click(
-                        cx.listener(move |shell, _, window, cx| shell.select(index, window, cx)),
-                    );
-                button = match catalog_icon(&tab.icon) {
-                    Some(icon) => button.icon(Icon::from(icon)),
-                    // No such icon: the app's initial stands in.
-                    None => button.label(tab.title.chars().take(1).collect::<String>()),
-                };
-                let marked = match attention {
-                    Attention::None => button.into_any_element(),
-                    Attention::Dot => div()
-                        .id(SharedString::from(format!("attention-{}", tab.id)))
-                        .test_support()
-                        .child(Badge::new().dot().child(button))
-                        .into_any_element(),
-                    Attention::Count(n) => div()
-                        .id(SharedString::from(format!("attention-{}", tab.id)))
-                        .test_support()
-                        .child(Badge::new().count(n as usize).child(button))
-                        .into_any_element(),
-                };
-                div()
-                    .id(SharedString::from(format!("rail-{}", tab.id)))
-                    .test_support()
-                    .child(marked)
-            })
-            .collect();
-
-        h_flex()
+        let shown = match (&self.first_run, &self.install) {
+            (Some(first_run), _) => first_run.clone().into_any_element(),
+            (None, Some(install)) => install.clone().into_any_element(),
+            (None, None) => self.shown(),
+        };
+        // The keyboard starts on what is shown, and keys reach the window
+        // from there.
+        let of = self.open[self.selected].of;
+        v_flex()
             .id("shell")
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
+            .child(self.bar(cx))
+            // Notices and problems, over a tab or "No tabs open" alike.
+            .children(alerts)
             .child(
-                v_flex()
-                    .id("rail")
+                div()
+                    .id("tab-host")
                     .test_support()
-                    .w(tokens::rail_width())
-                    .h_full()
-                    .flex_shrink_0()
-                    .items_center()
-                    .gap_1()
-                    .py_3()
-                    .px_2()
-                    .overflow_y_scroll()
-                    .track_scroll(&self.rail_scroll)
-                    .bg(theme.sidebar)
-                    .border_r_1()
-                    .border_color(theme.sidebar_border)
-                    .children(rail_items)
-                    .children(self.rail_foot(cx)),
-            )
-            .child(
-                v_flex()
                     .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .child(self.strip(cx))
+                    .min_h_0()
+                    .w_full()
+                    .overflow_hidden()
+                    // The keyboard's place sits inside, unseen by the test
+                    // port, so the host never claims the focus of a control
+                    // in the app that doesn't report its own.
                     .child(
                         div()
-                            .id("tab-host")
-                            .test_support()
-                            .flex_1()
-                            .min_h_0()
-                            .w_full()
-                            .overflow_hidden()
-                            .child(match &self.install {
-                                Some(install) => install.clone().into_any_element(),
-                                None => self.shown(),
-                            }),
+                            .track_focus(&self.listed[of].focus)
+                            .size_full()
+                            .child(shown),
                     ),
             )
     }

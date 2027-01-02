@@ -85,7 +85,7 @@ stories:
   tags: [break-it]
   steps:
   - open: first-use/models
-  - expect: {present: {text: This Mac can’t run local models yet}, 'off': onboarding-switch-16}
+  - expect: {present: {text: can’t run local models yet}, 'off': onboarding-switch-16}
   - act: {click: onboarding-switch-16}
   - expect: {'off': onboarding-switch-16}
   - act: {click: onboarding-next}
@@ -111,10 +111,9 @@ stories:
   title: Tab stays on the models' step
   covers: {onboarding-switch-16: [focused]}
   tags: [a11y]
-  known: {why: 'Tab goes on to the buttons of the steps underneath, which are out of sight', fails: Tab leaves it for Button None at window-backdrop/root/onboarding/onboarding-new-account}
   steps:
   - open: first-use/models
-  - tab_through: {in: onboarding-models, from: {role: TextInput, name: Search}}
+  - tab_through: {in: onboarding-models, from: {role: Tab, name: All models}}
 - id: steps.integrations
   title: The integrations are listed under their tabs, and none is chosen for the person
   covers: {onboarding-links: [listed], onboarding-connect-0: [rest], onboarding-tabs-1: [first], onboarding-list-2: [many]}
@@ -206,8 +205,8 @@ stories:
   - expect: {present: onboarding-setting-up, first_use_over: false}
   - act: {click: onboarding-leave-downloading}
   - expect: {first_use_over: true}
-  - open: home
-  - expect: {present: [rail, home]}
+  - open: window
+  - expect: {present: [window-bar, no-tabs]}
   - fake: {release: setup.download}
 - id: steps.setting-up.refused
   title: A model that cannot be downloaded does not keep the person out
@@ -219,10 +218,11 @@ stories:
   - act: {click: onboarding-next}
   - wait: {until: idle}
   - expect: {present: {text: 'wasn’t downloaded: There is no room on the disk.'}, call: {name: setup.download, least: 1}}
-  - pass: 6
+  # Each model that fails is said for 4 s, and both models on fail here.
+  - pass: 9
   - play_out: null
-  - open: home
-  - expect: {present: [rail, home]}
+  - open: window
+  - expect: {present: [window-bar, no-tabs]}
 - id: steps.setting-up.choices-lost
   title: Choices the engine refuses to keep do not keep the person out
   covers: {onboarding-setting-up: [choices-refused]}
@@ -234,17 +234,17 @@ stories:
   - pass: 6
   - expect: {call: {name: setup.finish, times: 1}}
   - play_out: null
-  - open: home
-  - expect: {present: [rail, home]}
+  - open: window
+  - expect: {present: [window-bar, no-tabs]}
 - id: steps.whole
-  title: From the first screen to Home, by pressing nothing but the way on
-  covers: {onboarding: [whole-flow], home: [first-seen]}
+  title: From the first screen to the main window, by pressing nothing but the way on
+  covers: {onboarding: [whole-flow], no-tabs: [first-seen]}
   steps:
   - open: first-use/finish
   - act: {click: onboarding-next}
   - play_out: null
-  - open: home
-  - expect: {present: [rail, home, rail-button-home, rail-button-settings], absent: onboarding}
+  - open: window
+  - expect: {present: [window-bar, no-tabs, new-tab-button, settings-button], absent: onboarding}
   backend:
   - call: {name: setup.accept_terms, times: 1}
   - call: {name: setup.create_id, times: 1}

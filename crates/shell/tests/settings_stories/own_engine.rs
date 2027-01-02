@@ -42,6 +42,20 @@ impl OwnEngine {
         })
     }
 
+    /// The email of the account it says this computer is signed in to. Only
+    /// the test version signs in.
+    #[allow(dead_code)]
+    pub fn account(&self) -> Result<Option<String>, String> {
+        let link = self.link()?;
+        let account = link.client().account();
+        let methods = async { account.methods().await };
+        self.runtime
+            .block_on(async { timeout(ANSWERS_IN, methods).await })
+            .map_err(|_| "the app's engine did not say who is signed in".to_owned())?
+            .map(|methods| methods.email)
+            .map_err(|e| e.to_string())
+    }
+
     /// Wait until it answers a connection.
     pub fn answers(&self) -> Result<(), String> {
         let link = self.link()?;
@@ -88,6 +102,24 @@ impl OwnEngine {
             (false, _) => Err("the app's engine still runs".into()),
             (_, true) => Err("the app quit and left its engine running".into()),
             _ => Ok(()),
+        }
+    }
+
+    /// Watch for `long` that no engine answers here: one that was still
+    /// starting as its app quit would come up only now.
+    #[allow(dead_code)]
+    pub fn stays_away(&self, long: Duration) -> Result<(), String> {
+        let came = self.within(long, async {
+            let connect = self.config.engine_connector();
+            while connect().await.is_err() {
+                tokio::time::sleep(TRY_AGAIN).await;
+            }
+        });
+        // Stops the one that came, and says so.
+        self.ends()?;
+        match came {
+            true => Err("an engine came up after its app had quit".into()),
+            false => Ok(()),
         }
     }
 

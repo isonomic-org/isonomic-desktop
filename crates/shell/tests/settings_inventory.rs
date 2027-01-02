@@ -20,11 +20,13 @@ use std::sync::Arc;
 use futures::future::BoxFuture;
 use isonomic_app::MemorySettings;
 use isonomic_client::Live;
-use isonomic_proto::identity::KitStatus;
+use isonomic_proto::connections::Connection;
+use isonomic_proto::models::CatalogueEntry;
+use isonomic_proto::providers::ModelProvider;
 use shell::logs::LogSource;
 use shell::settings::engine::SettingsEngine;
 use shell::settings::pages::connectors::DEVELOPER_TABS;
-use shell::settings::pages::slug;
+use shell::settings::pages::{app_page, slug};
 use shell::settings::{ids, nav, Settings};
 use tokio::sync::watch;
 use ui::test::{TestQueryExt as _, TestWindowExt as _};
@@ -80,7 +82,11 @@ fn listed(items: &[Item], id: &str) -> bool {
 fn the_inventory_lists_every_page_as_settings_has_it() {
     let inventory = inventory();
     let screens = inventory["screens"].as_hash().expect("screens");
-    assert_eq!(screens.len(), nav::pages().count(), "one screen per page");
+    // The apps' pages are one screen more.
+    assert_eq!(screens.len(), nav::pages().count() + 1, "one screen a page");
+    let app = inventory["screens"][app_page::PAGE]["id"].as_str();
+    let drawn = ids::page(&app_page::screen("com.example.notes"));
+    assert!(app.is_some_and(|app| matches(app, &drawn)), "{app:?}");
     for page in nav::pages() {
         let screen = &inventory["screens"][page.key];
         assert_eq!(
@@ -139,10 +145,7 @@ fn every_id_settings_builds_is_in_the_inventory() {
             built.push(("section", section.to_string()));
         }
     }
-    built.push((
-        "control",
-        ids::control("account", "recovery-kit").to_string(),
-    ));
+    built.push(("control", ids::control("account", "close").to_string()));
     for (_, id) in &built {
         assert!(listed(&items, id), "{id} is not in the inventory");
     }
@@ -170,7 +173,7 @@ fn the_pattern_rule_is_strict() {
         "settings.{page}.offline",
         "settings.models.offline"
     ));
-    assert!(matches("{row}.why", "settings.account.recovery-kit.why"));
+    assert!(matches("{row}.why", "settings.account.erase-identity.why"));
     assert!(!matches("settings.{page}.offline", "settings..offline"));
     assert!(!matches("settings.{page}", "settings.models.offline.x"));
     assert!(matches("settings.{page}", "settings.models"));
@@ -186,12 +189,21 @@ impl SettingsEngine for Engine {
         self.live.clone()
     }
 
-    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
-        Box::pin(async { Ok(KitStatus::default()) })
-    }
-
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
         Box::pin(async { Ok(()) })
+    }
+
+    // The lists are never answered: connected, their rows stay loading.
+    fn catalogue(&self) -> BoxFuture<'static, Result<Vec<CatalogueEntry>, String>> {
+        Box::pin(futures::future::pending())
+    }
+
+    fn providers(&self) -> BoxFuture<'static, Result<Vec<ModelProvider>, String>> {
+        Box::pin(futures::future::pending())
+    }
+
+    fn connections(&self) -> BoxFuture<'static, Result<Vec<Connection>, String>> {
+        Box::pin(futures::future::pending())
     }
 }
 
@@ -311,6 +323,10 @@ fn every_built_id_is_drawn_and_every_drawn_id_is_listed(cx: &mut TestAppContext)
     let engine: Arc<dyn SettingsEngine> = Arc::new(Engine { live });
     let (window, view) = open(cx, Some(engine));
     let mut drawn = drawn(cx, window, &view);
+    // Connected, with lists not answered yet: their rows are loading.
+    let (_waits, live) = fake::connected();
+    let (window, view) = open(cx, Some(Arc::new(Engine { live })));
+    drawn.extend(self::drawn(cx, window, &view));
     let (window, view) = open(cx, None);
     drawn.extend(self::drawn(cx, window, &view));
     // A change that could not be saved.
@@ -319,10 +335,17 @@ fn every_built_id_is_drawn_and_every_drawn_id_is_listed(cx: &mut TestAppContext)
             .update(cx, |model, cx| model.write_failed(None, "full".into(), cx))
     });
     drawn.extend(drawn_now(cx, window));
-    // Models and Connectors with their lists filled, empty, and from an
-    // engine too old to answer; and one connection's sub-page.
+    // Models and Connectors with their lists filled, empty, from an engine
+    // too old to answer, and from one that cannot test a provider or count
+    // what was sent; and one connection's sub-page.
     let (_kept, live) = fake::connected();
-    for lists in [fake::Lists::Filled, fake::Lists::Empty, fake::Lists::Old] {
+    let every = [
+        fake::Lists::Filled,
+        fake::Lists::Empty,
+        fake::Lists::Old,
+        fake::Lists::Partial,
+    ];
+    for lists in every {
         let engine: Arc<dyn SettingsEngine> = Arc::new(fake::Fake {
             live: live.clone(),
             lists,
@@ -359,7 +382,7 @@ fn every_built_id_is_drawn_and_every_drawn_id_is_listed(cx: &mut TestAppContext)
             cx.run_until_parked();
             drawn.extend(drawn_now(cx, window));
         }
-        // The sub-pages of Privacy & permissions and of Apps; Capsule &
+        // An app's page and the sub-pages of Privacy & permissions; Capsule &
         // storage's and Dictionary's, and their dialogs.
         if lists != fake::Lists::Empty {
             drawn.extend(fake::sub_pages(cx, window, &view, drawn_now));
@@ -393,8 +416,8 @@ fn every_built_id_is_drawn_and_every_drawn_id_is_listed(cx: &mut TestAppContext)
         .map(|item| item.id.as_str())
         .collect();
     for item in items.iter().filter(|item| item.status == "built") {
-        // The rail's gear is drawn by the window, outside Settings.
-        if item.id.starts_with("rail-") {
+        // The bar's gear is drawn by the window, outside Settings.
+        if item.id.starts_with("bar-") {
             continue;
         }
         match expand(item, &own) {

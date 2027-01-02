@@ -64,7 +64,7 @@ stories:
   title: 'Connectors, settings.connectors.custom.add-remote: what it does on hover, press, Enter, Space and Escape'
   covers: {settings.connectors.custom.add-remote: [rest, hover, pressed, focused]}
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - expect: {role: {target: settings.connectors.custom.add-remote, is: Button}, named: settings.connectors.custom.add-remote, enabled: settings.connectors.custom.add-remote}
   - act: {hover: settings.connectors.custom.add-remote}
   - act: {click: settings.connectors.custom.add-remote}
@@ -89,7 +89,7 @@ stories:
   covers: {settings.connectors.custom.add-local: [rest, hover, pressed, focused]}
   given: {store: {advanced.developer_tabs: true}}
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - expect: {role: {target: settings.connectors.custom.add-local, is: Button}, named: settings.connectors.custom.add-local, enabled: settings.connectors.custom.add-local}
   - act: {hover: settings.connectors.custom.add-local}
   - act: {click: settings.connectors.custom.add-local}
@@ -113,13 +113,13 @@ stories:
   title: 'Connectors: settings.connectors.custom.add-local in state "developer-tabs-only"'
   covers: {settings.connectors.custom.add-local: [developer-tabs-only]}
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - expect: {absent: settings.connectors.custom.add-local, present: settings.connectors.custom.add-remote}
 - id: connectors.add-dialog
   title: 'Connectors, settings.connectors.add-dialog: what it does on press and Escape'
   covers: {settings.connectors.add-dialog: [open, cancel, escape]}
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - act: {click: settings.connectors.custom.add-remote}
   - wait: {until: present, target: settings.connectors.add-dialog}
   - expect: {text: {target: {role: Dialog}, contains: [Add a server by address, Address, Token (optional)]}}
@@ -135,7 +135,7 @@ stories:
   title: 'Connectors: settings.connectors.add-dialog in state "refused"'
   covers: {settings.connectors.add-dialog: [refused]}
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - fake: {fail: connections.add, with: The server did not answer.}
   - act: {click: settings.connectors.custom.add-remote}
   - wait: {until: present, target: settings.connectors.add-dialog}
@@ -150,7 +150,7 @@ stories:
   title: 'Connectors: settings.connectors.add-dialog in state "added"'
   covers: {settings.connectors.add-dialog: [added]}
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - act: {click: settings.connectors.custom.add-remote}
   - wait: {until: present, target: settings.connectors.add-dialog}
   - act: {click: {role: TextInput, name: Address}}
@@ -166,7 +166,7 @@ stories:
   covers: {settings.connectors.add-dialog: [unsandboxed-warning]}
   given: {store: {advanced.developer_tabs: true}}
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - act: {click: settings.connectors.custom.add-local}
   - wait: {until: present, target: settings.connectors.add-dialog}
   - expect: {text: {target: settings.connectors.add-dialog.unsandboxed, contains: outside any sandbox}}
@@ -175,7 +175,7 @@ stories:
   covers: {settings.connectors.add-dialog.unsandboxed: [drawn]}
   given: {store: {advanced.developer_tabs: true}}
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - act: {click: settings.connectors.custom.add-local}
   - wait: {until: present, target: settings.connectors.add-dialog}
   - expect: {text: {target: settings.connectors.add-dialog.unsandboxed, contains: 'A local server runs on this computer as you, outside any sandbox.'}}
@@ -183,7 +183,7 @@ stories:
   title: 'Connectors, settings.connectors.add-dialog.refused: shown when it applies'
   covers: {settings.connectors.add-dialog.refused: [drawn]}
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - act: {click: settings.connectors.custom.add-remote}
   - wait: {until: present, target: settings.connectors.add-dialog}
   - act: {click: settings.connectors.add-dialog.confirm}
@@ -195,7 +195,7 @@ stories:
   title: 'Connectors, settings.connectors.add-dialog.cancel: hover, press by pointer, focus, Enter and Space'
   covers: {settings.connectors.add-dialog.cancel: [rest, hover, pressed, focused]}
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - act: {click: settings.connectors.custom.add-remote}
   - wait: {until: present, target: settings.connectors.add-dialog}
   - act: {click: {role: TextInput, name: Address}}
@@ -227,7 +227,7 @@ stories:
   title: 'Connectors, settings.connectors.add-dialog.confirm: what it does on hover, press and type'
   covers: {settings.connectors.add-dialog.confirm: [rest, hover, pressed]}
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - act: {click: settings.connectors.custom.add-remote}
   - wait: {until: present, target: settings.connectors.add-dialog}
   - act: {click: {role: TextInput, name: Address}}
@@ -245,7 +245,7 @@ stories:
   title: 'Connectors: settings.connectors.add-dialog.confirm in state "busy"'
   covers: {settings.connectors.add-dialog.confirm: [busy]}
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - act: {click: settings.connectors.custom.add-remote}
   - wait: {until: present, target: settings.connectors.add-dialog}
   - act: {click: {role: TextInput, name: Address}}

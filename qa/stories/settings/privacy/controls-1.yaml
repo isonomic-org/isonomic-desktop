@@ -11,7 +11,7 @@ stories:
   - act: {click: {role: TreeItem, name: Privacy & permissions}}
   - wait: {until: idle}
   - expect: {present: settings.privacy}
-  - expect: {text: {target: settings.privacy, contains: [Summary, By app, Remembered approvals, Your account, Problem reports, Usage analytics, Activity]}}
+  - expect: {text: {target: settings.privacy, contains: [Summary, What each app can reach, Remembered approvals, Reports and analytics, What is kept where]}}
   - expect: {all_named: settings.window}
   backend:
   - engine_calls: reads
@@ -29,6 +29,7 @@ stories:
 - id: privacy.summary.only-this-device
   title: 'Privacy & permissions, settings.privacy.summary.only-this-device: what it does on hover, press, Enter and Space'
   covers: {settings.privacy.summary.only-this-device: [rest, hover, pressed, focused]}
+  given: {engine: {remote: false}}
   steps:
   - open: settings/privacy
   - expect: {role: {target: settings.privacy.summary.only-this-device, is: Button}, named: settings.privacy.summary.only-this-device, enabled: settings.privacy.summary.only-this-device}
@@ -51,14 +52,25 @@ stories:
 - id: privacy.summary.only-this-device@opens-models
   title: 'Privacy & permissions: settings.privacy.summary.only-this-device in state "opens-models"'
   covers: {settings.privacy.summary.only-this-device: [opens-models]}
+  given: {engine: {remote: false}}
   steps:
   - open: settings/privacy
   - act: {click: settings.privacy.summary.only-this-device}
   - wait: {until: idle}
   - expect: {present: settings.models}
-- id: privacy.by-app
-  title: 'Privacy & permissions, settings.privacy.by-app: what it lists'
-  covers: {settings.privacy.by-app: [many]}
+- id: privacy.summary.only-this-device@engine-lacks-it
+  title: 'Privacy & permissions: settings.privacy.summary.only-this-device is off, with its reason, while the engine does not keep the setting'
+  covers: {settings.privacy.summary.only-this-device: [disabled]}
+  steps:
+  - open: settings/privacy
+  - expect: {disabled: settings.privacy.summary.only-this-device}
+  - expect: {present: settings.privacy.summary.only-this-device.why}
+  - act: {click: settings.privacy.summary.only-this-device}
+  - wait: {until: idle}
+  - expect: {route: settings/privacy}
+- id: privacy.what-each-app-can-reach
+  title: 'Privacy & permissions, settings.privacy.what-each-app-can-reach: what it lists'
+  covers: {settings.privacy.what-each-app-can-reach: [many]}
   steps:
   - open: settings/privacy
   - expect: {present: settings.privacy}
@@ -67,35 +79,37 @@ stories:
   - engine_calls: reads
   - store_writes: 0
 - id: privacy.app.chat
-  title: 'Privacy & permissions, settings.privacy.app.com-isonomic-chat: what it does on hover, press, Enter and Space'
+  title: 'Privacy & permissions, settings.privacy.app.com-isonomic-chat: a link row: hover, press, Tab to it, Enter and Space'
   covers: {'settings.privacy.app.{app}': [rest, hover, pressed, focused]}
   steps:
   - open: settings/privacy
-  - expect: {role: {target: settings.privacy.app.com-isonomic-chat, is: Button}, named: settings.privacy.app.com-isonomic-chat, enabled: settings.privacy.app.com-isonomic-chat}
+  - expect: {role: {target: settings.privacy.app.com-isonomic-chat, is: Link}, enabled: settings.privacy.app.com-isonomic-chat}
   - act: {hover: settings.privacy.app.com-isonomic-chat}
   - act: {click: settings.privacy.app.com-isonomic-chat}
   - wait: {until: idle}
-  - expect: {route: settings/privacy/app}
+  - expect: {route: settings/app/com.isonomic.chat}
   - open: settings/privacy
-  - act: {focus: settings.privacy.app.com-isonomic-chat}
-  - wait: {until: focused, target: settings.privacy.app.com-isonomic-chat}
+  - act: {focus: settings.privacy.clear-approvals}
+  - wait: {until: focused, target: settings.privacy.clear-approvals}
+  - key: shift-tab
   - key: enter
   - wait: {until: idle}
-  - expect: {route: settings/privacy/app}
+  - expect: {route: settings/app/com.isonomic.chat}
   - open: settings/privacy
-  - act: {focus: settings.privacy.app.com-isonomic-chat}
-  - wait: {until: focused, target: settings.privacy.app.com-isonomic-chat}
+  - act: {focus: settings.privacy.clear-approvals}
+  - wait: {until: focused, target: settings.privacy.clear-approvals}
+  - key: shift-tab
   - key: space
   - wait: {until: idle}
-  - expect: {route: settings/privacy/app}
-- id: privacy.app.chat@opens-sub-page
-  title: 'Privacy & permissions: settings.privacy.app.com-isonomic-chat in state "opens-sub-page"'
-  covers: {'settings.privacy.app.{app}': [opens-sub-page]}
+  - expect: {route: settings/app/com.isonomic.chat}
+- id: privacy.app.chat@opens-app-page
+  title: 'Privacy & permissions: settings.privacy.app.com-isonomic-chat in state "opens-app-page"'
+  covers: {'settings.privacy.app.{app}': [opens-app-page]}
   steps:
   - open: settings/privacy
   - act: {click: settings.privacy.app.com-isonomic-chat}
   - wait: {until: idle}
-  - expect: {route: settings/privacy/app, present: settings.privacy.app.folders}
+  - expect: {route: settings/app/com.isonomic.chat, present: settings.app.com-isonomic-chat.folders}
 - id: privacy.app.chat@loading
   title: 'Privacy & permissions: settings.privacy.app.com-isonomic-chat in state "loading"'
   covers: {'settings.privacy.app.{app}': [loading]}
@@ -183,7 +197,7 @@ stories:
   - open: settings/privacy
   - act: {click: settings.privacy.clear-approvals}
   - wait: {until: present, target: settings.privacy.clear-approvals-dialog}
-  - expect: {text: {target: {role: Dialog}, contains: ['Clear all remembered approvals?', Every app asks again before it does what you had allowed.]}}
+  - expect: {text: {target: {role: Dialog}, contains: ['Clear all remembered approvals?', Your apps ask again the next time they need something you allowed before.]}}
   - key: escape
   - wait: {until: absent, target: settings.privacy.clear-approvals-dialog}
   - act: {click: settings.privacy.clear-approvals}
@@ -241,7 +255,7 @@ stories:
   steps:
   - open: settings/privacy
   - expect: {present: settings.privacy.your-account}
-  - expect: {text: {target: settings.privacy.your-account, contains: You are not signed in.}}
+  - expect: {text: {target: settings.privacy, contains: [What is kept where, Not signed in, You are not signed in.]}}
   backend:
   - engine_calls: reads
   - store_writes: 0
@@ -250,33 +264,35 @@ stories:
   covers: {settings.privacy.your-account: [signed-out]}
   steps:
   - open: settings/privacy
-  - expect: {text: {target: settings.privacy.your-account, contains: Everything you keep stays on this computer.}}
+  - expect: {text: {target: settings.privacy, contains: Everything you keep stays on this computer.}}
 - id: privacy.your-account@signed-in
   title: 'Privacy & permissions: settings.privacy.your-account in state "signed-in"'
   covers: {settings.privacy.your-account: [signed-in]}
   given: {account: {signed_in: email}}
   steps:
   - open: settings/privacy
-  - expect: {text: {target: settings.privacy.your-account, contains: [On this computer only, 'On the Isonomic chain, in public', sign-in service]}}
+  - expect: {text: {target: settings.privacy, contains: [On this computer only, 'On the Isonomic chain, in public', sign-in service]}}
 - id: privacy.open-account
-  title: 'Privacy & permissions, settings.privacy.open-account: hover, press by pointer, focus, Enter and Space'
+  title: 'Privacy & permissions, settings.privacy.open-account: a link row: hover, press, Tab to it, Enter and Space'
   covers: {settings.privacy.open-account: [rest, hover, pressed, focused]}
   steps:
   - open: settings/privacy
-  - expect: {role: {target: settings.privacy.open-account, is: Button}, named: settings.privacy.open-account, enabled: settings.privacy.open-account}
+  - expect: {role: {target: settings.privacy.open-account, is: Link}, enabled: settings.privacy.open-account}
   - act: {hover: settings.privacy.open-account}
   - act: {click: settings.privacy.open-account}
   - wait: {until: idle}
   - expect: {route: settings/account}
   - open: settings/privacy
-  - act: {focus: settings.privacy.open-account}
-  - wait: {until: focused, target: settings.privacy.open-account}
+  - act: {focus: settings.privacy.analytics-sent}
+  - wait: {until: focused, target: settings.privacy.analytics-sent}
+  - key: tab
   - key: enter
   - wait: {until: idle}
   - expect: {route: settings/account}
   - open: settings/privacy
-  - act: {focus: settings.privacy.open-account}
-  - wait: {until: focused, target: settings.privacy.open-account}
+  - act: {focus: settings.privacy.analytics-sent}
+  - wait: {until: focused, target: settings.privacy.analytics-sent}
+  - key: tab
   - key: space
   - wait: {until: idle}
   - expect: {route: settings/account}

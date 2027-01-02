@@ -249,7 +249,7 @@ stories:
   steps:
   - open: settings/compute
   - expect: {text: {target: settings.compute, contains: [Inspector, '1, this one']}}
-  - expect: {text: {target: settings.compute.inspector.memory, contains: 16.0 GB · 9.0 GB free}}
+  - expect: {text: {target: settings.compute.inspector.memory, contains: 16 GB · 9 GB free}}
   - expect: {text: {target: settings.compute.inspector.disk, not_empty: true}}
   - act: {click: settings.compute.chip.small}
   - wait: {until: idle}
@@ -327,7 +327,7 @@ stories:
   steps:
   - open: settings/compute/list
   - expect: {text: {target: settings.compute.list.device, contains: [standard profile, this device]}}
-  - expect: {text: {target: settings.compute.list.memory, contains: 16.0 GB · 9.0 GB free}}
+  - expect: {text: {target: settings.compute.list.memory, contains: 16 GB · 9 GB free}}
   - expect: {text: {target: settings.compute.list.disk, contains: free of}}
   - expect: {text: {target: settings.compute.list.models, contains: 2 models}}
   - expect: {text: {target: settings.compute.list.model.small, contains: 2.0 GB · Ready}}

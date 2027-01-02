@@ -41,7 +41,7 @@ stories:
   layer: l3
   steps:
   - open: settings/appearance
-  - act: {click: {role: RadioButton, name: Match system}}
+  - act: {click: {role: RadioButton, name: System}}
   - system: {appearance: dark}
   - wait: {until: idle}
   - expect: {window_theme: dark}

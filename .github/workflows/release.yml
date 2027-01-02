@@ -49,7 +49,10 @@
 #   ISONOMIC_SIGN_P12_PASSWORD sign the app and the disk image.
 #   ISONOMIC_NOTARY_KEY (a notary API key, the .p8 file, base64),
 #   ISONOMIC_NOTARY_KEY_ID and ISONOMIC_NOTARY_ISSUER also notarize and
-#   staple it. Without the certificate the app is ad-hoc signed.
+#   staple it. ISONOMIC_ENGINE_PROFILE_DATA (the engine's Developer ID
+#   provisioning profile, base64) lets the engine keep the account's key
+#   in the Secure Enclave; signing stops without it. Without the
+#   certificate the app is ad-hoc signed.
 # - Windows: ISONOMIC_WINDOWS_PFX (base64), ISONOMIC_WINDOWS_PFX_PASSWORD
 #   and the variable ISONOMIC_WINDOWS_TIMESTAMP_URL sign the program.
 # - Each manifest says what was done ("signed", "notarized").
@@ -187,6 +190,7 @@ jobs:
           ISONOMIC_NOTARY_KEY: ${{ secrets.ISONOMIC_NOTARY_KEY }}
           ISONOMIC_NOTARY_KEY_ID: ${{ secrets.ISONOMIC_NOTARY_KEY_ID }}
           ISONOMIC_NOTARY_ISSUER: ${{ secrets.ISONOMIC_NOTARY_ISSUER }}
+          ISONOMIC_ENGINE_PROFILE_DATA: ${{ secrets.ISONOMIC_ENGINE_PROFILE_DATA }}
         run: packaging/ci/mac-keychain.sh add
 
       - name: The release folder

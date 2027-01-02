@@ -49,7 +49,8 @@ stories:
   - wait: {until: idle}
   - fake: {connection: tracker, to: {state: ready}}
   - wait: {until: absent, target: settings.connectors.connected.tracker.sign-in}
-  - expect: {count: {text: Tracker, is: 1}}
+  # Its name, and its tile's, once each: one row.
+  - expect: {count: {text: Tracker, is: 2}}
   backend:
   - call: {name: connections.add, times: 0}
 - id: connectors.flow.token-expired
@@ -88,7 +89,7 @@ stories:
   covers: {settings.connectors.custom.add-remote: ['flow:custom-remote-add']}
   given: {engine: {connections: []}}
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - act: {click: settings.connectors.custom.add-remote}
   - wait: {until: present, target: settings.connectors.add-dialog}
   - act: {click: {role: TextInput, name: Address}}
@@ -110,7 +111,7 @@ stories:
   title: 'Custom, by address: "http://tools.example.test/mcp" is refused with "The address starts with https://." before any call'
   covers: {settings.connectors.add-dialog.refused: ['flow:custom-remote-no-https']}
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - act: {click: settings.connectors.custom.add-remote}
   - wait: {until: present, target: settings.connectors.add-dialog}
   - act: {click: {role: TextInput, name: Address}}
@@ -127,7 +128,7 @@ stories:
   title: 'Custom, by address: "https://" is refused with "The address names no server." before any call'
   covers: {settings.connectors.add-dialog.refused: ['flow:custom-remote-no-host']}
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - act: {click: settings.connectors.custom.add-remote}
   - wait: {until: present, target: settings.connectors.add-dialog}
   - act: {click: {role: TextInput, name: Address}}
@@ -144,7 +145,7 @@ stories:
   title: 'Custom, by address: "https://user:tok@tools.example.test/mcp" is refused with "Put the token in its own field, not in the address." before any call'
   covers: {settings.connectors.add-dialog.refused: ['flow:custom-remote-token-in-address']}
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - act: {click: settings.connectors.custom.add-remote}
   - wait: {until: present, target: settings.connectors.add-dialog}
   - act: {click: {role: TextInput, name: Address}}
@@ -161,7 +162,7 @@ stories:
   title: 'Custom, by address: "https://tools.example.test/mcp?key=abc" is refused with "Put the token in its own field, not in the address." before any call'
   covers: {settings.connectors.add-dialog.refused: ['flow:custom-remote-query-in-address']}
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - act: {click: settings.connectors.custom.add-remote}
   - wait: {until: present, target: settings.connectors.add-dialog}
   - act: {click: {role: TextInput, name: Address}}
@@ -178,7 +179,7 @@ stories:
   title: 'Custom, by address: "https://tools.example.test/mcp#abc" is refused with "Put the token in its own field, not in the address." before any call'
   covers: {settings.connectors.add-dialog.refused: ['flow:custom-remote-fragment-in-address']}
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - act: {click: settings.connectors.custom.add-remote}
   - wait: {until: present, target: settings.connectors.add-dialog}
   - act: {click: {role: TextInput, name: Address}}
@@ -195,7 +196,7 @@ stories:
   title: Custom, by address, with the token left empty sends no secret at all (not an empty one)
   covers: {settings.connectors.custom.add-remote: ['flow:custom-remote-no-token']}
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - act: {click: settings.connectors.custom.add-remote}
   - wait: {until: present, target: settings.connectors.add-dialog}
   - act: {click: {role: TextInput, name: Address}}
@@ -210,14 +211,14 @@ stories:
   title: Add a local server is not offered while developer tabs are off
   covers: {settings.connectors.custom.add-local: ['flow:custom-local-hidden']}
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - expect: {absent: settings.connectors.custom.add-local, present: settings.connectors.custom.add-remote}
 - id: connectors.flow.custom-local-add
   title: 'With developer tabs on: the local form warns that it runs outside any sandbox, and a command with arguments is split into the two'
   covers: {settings.connectors.custom.add-local: ['flow:custom-local-add']}
   given: {store: {advanced.developer_tabs: true}}
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - act: {click: settings.connectors.custom.add-local}
   - wait: {until: present, target: settings.connectors.add-dialog}
   - expect: {text: {target: settings.connectors.add-dialog.unsandboxed, contains: outside any sandbox}}
@@ -234,7 +235,7 @@ stories:
   covers: {settings.connectors.add-dialog.refused: ['flow:custom-local-empty']}
   given: {store: {advanced.developer_tabs: true}}
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - act: {click: settings.connectors.custom.add-local}
   - wait: {until: present, target: settings.connectors.add-dialog}
   - act: {click: settings.connectors.add-dialog.confirm}

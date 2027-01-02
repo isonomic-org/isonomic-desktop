@@ -192,12 +192,16 @@ pub fn sign_dry_run(app: &Path) {
 /// The commands, nested code first and the app last, with the hardened
 /// runtime and a secure timestamp, as notarization requires.
 pub fn sign_commands(app: &Path, identity: &str) -> Vec<String> {
-    let app = app.display();
+    let (sidecars, engine) = (
+        crate::engine_app::sidecars(app),
+        crate::engine_app::bundle(app),
+    );
+    let (sidecars, engine, app) = (sidecars.display(), engine.display(), app.display());
     vec![
         format!(
-            "find \"{app}/Contents/Resources/sidecars\" -type f -perm +111 -exec codesign --force --options runtime --timestamp --sign \"{identity}\" {{}} +"
+            "find \"{sidecars}\" -type f -perm +111 -exec codesign --force --options runtime --timestamp --sign \"{identity}\" {{}} +"
         ),
-        format!("codesign --force --options runtime --timestamp --entitlements {ENTITLEMENTS} --sign \"{identity}\" \"{app}/Contents/MacOS/isonomic-capsule\""),
+        format!("codesign --force --options runtime --timestamp --entitlements <the engine's, with its keychain group> --sign \"{identity}\" \"{engine}\""),
         format!("codesign --force --options runtime --timestamp --entitlements {ENTITLEMENTS} --sign \"{identity}\" \"{app}\""),
         format!("codesign --verify --strict --deep \"{app}\""),
     ]

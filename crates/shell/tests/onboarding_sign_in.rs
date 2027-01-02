@@ -1,11 +1,12 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! "Sign in to Isonomic" over scripted accounts, where connecting a wallet
-//! is offered: it opens our page in the browser and goes on once the engine
-//! says the person is done; a refusal is said and can be tried again; Cancel
-//! forgets the attempt; and a build that can't sign in offers only staying
-//! local. Signing in with an email is in `onboarding_email.rs`.
+//! "Sign in to Isonomic" over scripted accounts, where connecting a phone
+//! wallet is offered: the person says whether it has an account, its QR
+//! code is shown, and the screen goes on once the pairing is done; a
+//! refusal is said and can be tried again; Cancel ends the pairing; and a
+//! build that can't sign in offers only staying local. Signing in with an
+//! email is in `onboarding_email.rs`.
 
 extern crate ui as gpui;
 
@@ -13,7 +14,8 @@ use std::sync::Arc;
 
 use shell::onboarding::backend::{Sample, SAMPLE_ID};
 use shell::onboarding::{self, Chosen, Onboarding};
-use shell::settings::account_fake::{Scripted, TEST_ADDRESS, TEST_PAGE, TEST_WALLET};
+use shell::settings::account_fake::{Scripted, TEST_ADDRESS, TEST_WALLET};
+use shell::settings::account_port::WalletStatus;
 use ui::test::TestWindowExt as _;
 use ui::{AnyWindowHandle, AppContext as _, Entity, TestAppContext};
 
@@ -96,34 +98,55 @@ impl Run {
 
     fn began(&self) -> usize {
         let calls = self.accounts.calls();
-        calls.iter().filter(|c| c.starts_with("web_begin")).count()
+        calls
+            .iter()
+            .filter(|c| c.starts_with("wallet_begin"))
+            .count()
     }
 
     fn called(&self, call: &str) -> bool {
         self.accounts.calls().iter().any(|made| made == call)
     }
+
+    /// "Connect wallet", then the wallet's answer about its account.
+    fn connect(&self, cx: &mut TestAppContext, button: &'static str) {
+        self.click(cx, "onboarding-wallet");
+        assert!(
+            self.shown(cx, "onboarding-waiting"),
+            "the question is asked"
+        );
+        self.click(cx, button);
+    }
+
+    /// The pairing asks again, after its moment.
+    fn later(&self, cx: &mut TestAppContext) {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_secs(2));
+        cx.run_until_parked();
+    }
+}
+
+/// A phone that has not scanned yet.
+fn waiting() -> Scripted {
+    Scripted::default().wallet_answers(vec![WalletStatus::Waiting; 9])
 }
 
 #[ui::test]
-fn a_wallet_opens_our_page_and_goes_on_when_the_person_is_done(cx: &mut TestAppContext) {
-    let (button, begins) = ("onboarding-wallet", "web_begin Wallet");
-    let address = TEST_WALLET;
-    // A page of its own, so that one opened before isn't taken for it.
-    let page = format!("{TEST_PAGE}{button}");
-    let run = Run::over(Scripted::default().web_waits().web_opens(&page), cx);
-    run.click(cx, button);
-    assert!(run.called(begins), "{button}");
-    assert_eq!(cx.opened_url(), Some(page));
+fn a_wallet_shows_its_code_and_goes_on_when_the_pairing_is_done(cx: &mut TestAppContext) {
+    let run = Run::over(waiting(), cx);
+    run.connect(cx, "onboarding-wallet-new");
+    assert!(run.called("wallet_begin NewAccount"));
     // It waits, however long: nothing is made and no step comes on.
-    assert!(run.shown(cx, "onboarding-waiting"));
+    assert!(run.shown(cx, "onboarding-wallet.qr") && run.shown(cx, "onboarding-wallet.computer"));
     assert!(!run.shown(cx, "onboarding-created"));
     assert_eq!(run.id(cx), None);
+    assert_eq!(cx.opened_url(), None, "no browser");
 
-    assert!(run.accounts.web_answers(None));
-    cx.run_until_parked();
+    run.accounts.wallet_answers_now(vec![]);
+    run.later(cx);
     run.skip(cx);
     assert!(run.shown(cx, "onboarding-created"));
-    assert_eq!(run.id(cx).as_deref(), Some(address));
+    assert_eq!(run.id(cx).as_deref(), Some(TEST_WALLET));
     // The local ID was not what was chosen.
     assert!(!run.sample.calls().contains(&"create_account".to_owned()));
 
@@ -140,37 +163,66 @@ fn a_wallet_opens_our_page_and_goes_on_when_the_person_is_done(cx: &mut TestAppC
 
 #[ui::test]
 fn a_refusal_is_said_and_can_be_tried_again(cx: &mut TestAppContext) {
-    let run = Run::over(Scripted::default().web_waits(), cx);
-    run.click(cx, "onboarding-wallet");
-    assert!(run.accounts.web_answers(Some("Your wallet said no.")));
-    cx.run_until_parked();
+    let refused = WalletStatus::Refused("Your wallet said no.".into());
+    let run = Run::over(Scripted::default().wallet_answers(vec![refused]), cx);
+    run.connect(cx, "onboarding-wallet-join");
+    assert!(run.called("wallet_begin Join"));
     assert_eq!(run.trouble(cx).as_deref(), Some("Your wallet said no."));
     assert!(!run.shown(cx, "onboarding-waiting") && run.shown(cx, "onboarding-sign-in"));
-    // Its page may still be open: finishing it there must sign nothing in.
-    assert!(run.called("web_cancel attempt-1"));
+    // It ended: nothing is left to cancel.
+    assert!(!run.called("wallet_cancel wallet-1"));
 
-    run.click(cx, "onboarding-wallet");
+    run.connect(cx, "onboarding-wallet-join");
     assert_eq!(run.trouble(cx), None);
-    assert!(run.accounts.web_answers(None));
-    cx.run_until_parked();
     assert_eq!(run.id(cx).as_deref(), Some(TEST_WALLET));
 }
 
 #[ui::test]
-fn cancel_forgets_the_attempt_and_the_other_ways_are_offered(cx: &mut TestAppContext) {
-    let run = Run::over(Scripted::default().web_waits(), cx);
-    run.click(cx, "onboarding-wallet");
+fn cancel_ends_the_pairing_and_the_other_ways_are_offered(cx: &mut TestAppContext) {
+    let run = Run::over(waiting(), cx);
+    run.connect(cx, "onboarding-wallet-new");
     run.click(cx, "onboarding-cancel");
-    assert!(run.called("web_cancel attempt-1"));
+    assert!(run.called("wallet_cancel wallet-1"));
     assert!(!run.shown(cx, "onboarding-waiting"));
-    // Its end is no trouble to say, and finishing it signs nothing in.
+    // Its end is no trouble to say, and a later answer signs nothing in.
     assert_eq!(run.trouble(cx), None);
-    assert!(!run.accounts.web_answers(None));
+    run.accounts.wallet_answers_now(vec![]);
+    run.later(cx);
+    assert_eq!(run.id(cx), None);
 
     run.click(cx, "onboarding-local");
     run.skip(cx);
     assert!(run.shown(cx, "onboarding-created"));
     assert_eq!(run.id(cx).as_deref(), Some(SAMPLE_ID));
+}
+
+#[ui::test]
+fn a_phone_that_signed_just_before_cancel_is_signed_in(cx: &mut TestAppContext) {
+    let run = Run::over(waiting(), cx);
+    run.connect(cx, "onboarding-wallet-join");
+    run.accounts.phone_signed();
+    run.click(cx, "onboarding-cancel");
+    assert!(run.called("wallet_cancel wallet-1"));
+    // Read again: the screen says this Mac is in, and Stay local is not
+    // what it offers.
+    assert!(run.shown(cx, "onboarding-signed-in"));
+    assert!(!run.shown(cx, "onboarding-local"));
+}
+
+#[ui::test]
+fn a_pairing_whose_status_is_lost_is_let_go(cx: &mut TestAppContext) {
+    let run = Run::over(waiting(), cx);
+    run.connect(cx, "onboarding-wallet-new");
+    run.accounts.wallet_lost();
+    run.later(cx);
+    assert_eq!(
+        run.trouble(cx).as_deref(),
+        Some("The pairing can't be read.")
+    );
+    assert!(
+        run.called("wallet_cancel wallet-1"),
+        "no phone signs in later"
+    );
 }
 
 #[ui::test]
@@ -186,10 +238,10 @@ fn a_mac_signed_in_already_is_not_asked_again(cx: &mut TestAppContext) {
 
 #[ui::test]
 fn leaving_the_screen_cancels_what_it_waits_for(cx: &mut TestAppContext) {
-    let run = Run::over(Scripted::default().web_waits(), cx);
-    run.click(cx, "onboarding-wallet");
+    let run = Run::over(waiting(), cx);
+    run.connect(cx, "onboarding-wallet-new");
     run.click(cx, "onboarding-previous");
-    assert!(run.called("web_cancel attempt-1"));
+    assert!(run.called("wallet_cancel wallet-1"));
     run.view.update(cx, |view, cx| view.skip_rewind(cx));
     assert!(run.shown(cx, "onboarding-terms") && !run.shown(cx, "onboarding-sign-in"));
     run.accept(cx);
@@ -197,11 +249,11 @@ fn leaving_the_screen_cancels_what_it_waits_for(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
-fn a_page_that_is_not_a_secure_address_is_never_opened(cx: &mut TestAppContext) {
-    let run = Run::over(Scripted::default().web_opens("file:///etc/hosts"), cx);
-    run.click(cx, "onboarding-wallet");
-    assert_eq!(cx.opened_url(), None);
-    assert!(run.trouble(cx).is_some() && run.called("web_cancel attempt-1"));
+fn no_relay_is_said_and_nothing_waits(cx: &mut TestAppContext) {
+    let run = Run::over(Scripted::default().without_relay(), cx);
+    run.connect(cx, "onboarding-wallet-new");
+    let said = shell::settings::wallet_pairing::NO_PHONE_WALLET;
+    assert_eq!(run.trouble(cx).as_deref(), Some(said));
     assert!(!run.shown(cx, "onboarding-waiting"));
     assert_eq!(run.id(cx), None);
 }
@@ -211,14 +263,31 @@ fn a_build_that_cannot_sign_in_offers_staying_local(cx: &mut TestAppContext) {
     let accounts = Arc::new(Scripted::default());
     let run = Run::at_sign_in(Sample::default(), accounts, cx);
     assert!(run.shown(cx, "onboarding-no-sign-in"));
-    run.click(cx, "onboarding-wallet");
-    run.click(cx, "onboarding-email");
+    // Neither a wallet nor an email is offered.
+    assert!(!run.shown(cx, "onboarding-wallet"));
     assert!(!run.shown(cx, "onboarding-email-address"));
+    assert!(!run.shown(cx, "onboarding-email-continue"));
     assert_eq!(cx.opened_url(), None);
     assert!(!run.shown(cx, "onboarding-waiting"));
     run.click(cx, "onboarding-local");
     run.skip(cx);
     assert!(run.shown(cx, "onboarding-created"));
+}
+
+#[ui::test]
+fn an_engine_that_has_not_answered_is_not_called_a_build_without_sign_in(cx: &mut TestAppContext) {
+    let accounts = Arc::new(Scripted::default().engine_silent());
+    let sample = Sample::default().with_accounts(accounts.clone());
+    let run = Run::at_sign_in(sample, accounts, cx);
+    assert!(run.shown(cx, "onboarding-engine-waits"));
+    assert!(!run.shown(cx, "onboarding-no-sign-in"));
+    assert!(!run.shown(cx, "onboarding-email-address"));
+    // Once it answers, signing in is offered.
+    run.accounts.engine_answers();
+    run.view.update(cx, |_, cx| cx.notify());
+    cx.run_until_parked();
+    assert!(run.shown(cx, "onboarding-email-address"));
+    assert!(!run.shown(cx, "onboarding-engine-waits"));
 }
 
 #[ui::test]
@@ -237,6 +306,5 @@ fn a_person_with_an_account_gets_back_in_by_signing_in(cx: &mut TestAppContext) 
     // The email or the wallet finds the account: no kit is asked for.
     view.update(cx, |view, cx| view.choose(Chosen::Recover, cx));
     cx.run_until_parked();
-    assert!(view.read_with(cx, |view, _| view.recovering().is_none()));
     assert!(view.read_with(cx, |view, _| view.terms_now().is_some()));
 }

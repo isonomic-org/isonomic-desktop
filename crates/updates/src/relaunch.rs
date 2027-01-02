@@ -109,6 +109,12 @@ mod tests {
             .collect()
     }
 
+    /// `dir` and `name` joined by the system the test runs on, as the
+    /// app's own paths are.
+    fn joined(dir: &str, name: &str) -> String {
+        Path::new(dir).join(name).display().to_string()
+    }
+
     fn installed(os: Os, exe: &str) -> Install {
         let exe = Path::new(exe);
         Install::at(os, exe.parent().unwrap(), exe.file_name().unwrap())
@@ -131,7 +137,7 @@ mod tests {
         let linux = installed(Os::Linux, "/opt/isonomic/isonomic-desktop");
         assert_eq!(
             words(&waiter(&linux, 42))[3..],
-            ["42", "/opt/isonomic/isonomic-desktop"]
+            ["42".to_owned(), joined("/opt/isonomic", "isonomic-desktop")]
         );
 
         let windows = installed(Os::Windows, "C:/Users/o'neil/Isonomic/isonomic-desktop.exe");
@@ -150,8 +156,8 @@ mod tests {
             .find(|(name, _)| *name == WINDOWS_OPEN)
             .and_then(|(_, value)| value);
         assert_eq!(
-            open.unwrap(),
-            "C:/Users/o'neil/Isonomic/isonomic-desktop.exe"
+            open.unwrap().to_string_lossy(),
+            joined("C:/Users/o'neil/Isonomic", "isonomic-desktop.exe")
         );
     }
 

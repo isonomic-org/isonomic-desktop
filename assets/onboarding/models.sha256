@@ -1,6 +1,6 @@
 # Every 3D model onboarding bundles, pinned. One line each:
 #   <SHA-256>  <mark>  <commit>  <path under assets/onboarding>  <source path>
-# The source is the 3D repository (isonomic-3d) at the `pin` commit below,
+# The source is the 3D repository at the `pin` commit below,
 # its `main`: <source path> is the file there, byte for byte, and <commit>
 # is the last commit up to the pin to change it.
 # <mark> is `logo` for a computer, whose model has a piece named `*_logo`,

@@ -83,6 +83,9 @@ stories:
   steps:
   - open: settings/advanced
   - tab_through: settings.window
+  - act: {focus: settings.advanced.local-tool-server}
+  - key: tab
+  - wait: {until: focused, target: settings.advanced.reset}
   - key: shift-tab
   - wait: {until: idle}
   - expect: {alive: true}

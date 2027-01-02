@@ -160,7 +160,13 @@ impl Settings {
     fn start_way(&mut self, with: SignInWith, cx: &mut Context<Self>) {
         self.account.only_here = None;
         match with {
-            SignInWith::Email => self.start_email(cx),
+            // Signed in, the email step adds one to the account, or
+            // changes the one it has.
+            SignInWith::Email => match self.account.signed_in().map(|a| a.email.is_some()) {
+                Some(true) => self.start_changing_email(cx),
+                Some(false) => self.start_adding_email(cx),
+                None => self.start_email(cx),
+            },
             SignInWith::Wallet => self.start_wallet(cx),
         }
     }

@@ -9,31 +9,21 @@ extern crate ui as gpui;
 
 use std::sync::Arc;
 
-use futures::future::BoxFuture;
 use isonomic_app::{register, App, AppContext, Capabilities, Manifest, MemorySettings};
 use isonomic_client::Live;
 use isonomic_testkit::TestEngine;
 use reports::kept::Kept;
 use reports::store::Store;
 use shell::apps::{AppHost, AppState};
-use shell::logs::LogSource;
+use shell::tabs::NO_TABS;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::component::WindowExt as _;
 use ui::test::TestWindowExt as _;
 use ui::{AnyView, AppContext as _, TestAppContext, Window, WindowOptions};
 
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
+#[path = "support/going.rs"]
+mod going;
 
 struct Broken;
 
@@ -62,7 +52,7 @@ fn an_app_that_panics_while_building_is_contained(cx: &mut TestAppContext) {
         .build()
         .unwrap();
     let engine = runtime.block_on(async { TestEngine::new() });
-    let host = AppHost::new(
+    let host = AppHost::for_fixture(
         engine.client_on(runtime.handle()),
         Arc::new(MemorySettings::default()),
     );
@@ -73,7 +63,7 @@ fn an_app_that_panics_while_building_is_contained(cx: &mut TestAppContext) {
         ui::init(cx);
         ui::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
-                let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                let mut shell = Shell::new(live, cx);
                 shell.mount(register::<Broken>(), host, cx);
                 shell.watch_reports(kept, cx);
                 shell
@@ -89,11 +79,7 @@ fn an_app_that_panics_while_building_is_contained(cx: &mut TestAppContext) {
         "component": { "id": "com.isonomic.test-broken", "version": "0.1.0" },
     });
     Store::in_capsule(capsule.path()).save(&failure, 1).unwrap();
-    cx.update_window(window, |_, window, cx| {
-        window.render_frame(cx);
-        window.click("rail-com.isonomic.test-broken", cx);
-    })
-    .unwrap();
+    going::go(cx, window, &shell, "com.isonomic.test-broken");
     let tab = shell
         .read_with(cx, |s, _| s.app("com.isonomic.test-broken").cloned())
         .unwrap();
@@ -116,15 +102,15 @@ fn an_app_that_panics_while_building_is_contained(cx: &mut TestAppContext) {
     );
     cx.update_window(window, |_, window, cx| window.close_dialog(cx))
         .unwrap();
-    // The window is still there: its rail draws and Home still opens.
+    // The window is still there: its bar draws and the tab still closes.
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
         assert!(window.try_find("app-failed").is_some_and(|e| e.visible()));
-        window.click("rail-home", cx);
     })
     .unwrap();
+    going::close(cx, window, &shell, "com.isonomic.test-broken");
     assert_eq!(
         shell.read_with(cx, |s, _| s.selected_tab().to_string()),
-        "home"
+        NO_TABS
     );
 }

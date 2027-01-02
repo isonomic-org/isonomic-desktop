@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What the window does with its own settings: Settings offered on the rail with the
+//! What the window does with its own settings: Settings offered in the bar with the
 //! engine, the login item and the acknowledgements; the look applied and
 //! following the system; closing the window and quitting as General says;
 //! the menu bar icon as General says, from the next start.
@@ -131,7 +131,8 @@ pub fn on_close(store: Arc<dyn SettingsStore>, window: &mut Window, cx: &mut App
 /// The window's close button was pressed.
 pub fn closed(keep_running: bool, cx: &mut App) {
     if keep_running {
-        cx.hide();
+        // Release the closing window before hide updates every window.
+        cx.defer(shell::lifecycle::hide);
     } else {
         dispatch(&crate::Quit, cx);
     }

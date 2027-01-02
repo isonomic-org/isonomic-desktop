@@ -1,55 +1,24 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What Privacy & permissions, Apps, Keyboard shortcuts and Notifications
-//! show: the apps on the rail as the window mounted them, what each app
-//! holds as the engine last said, the problem reports kept on this
+//! What Privacy & permissions, the apps' own pages and Keyboard shortcuts
+//! show: what each app holds as the engine last said, the problem reports kept on this
 //! computer, and the window's own keys.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use isonomic_proto::agents::kits::Remember;
-use isonomic_proto::manifest::Manifest;
 use isonomic_proto::permissions::{KitState, Permissions, RememberedApproval};
 use reports::settings::Mode;
 use reports::store::Pending;
 
 use super::data::Loaded;
 
+/// The kit that may be given folders.
+pub const FILES_KIT: &str = isonomic_proto::permissions::FILES_KIT;
+
 /// The kit whose switch is "Web access".
 pub const WEB_KIT: &str = "web";
-
-/// One app on the rail, as its manifest names it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InstalledApp {
-    pub id: String,
-    pub name: String,
-    pub version: String,
-    /// The tool kits its manifest names, in its order.
-    pub kits: Vec<String>,
-}
-
-impl InstalledApp {
-    pub fn from_manifest(manifest: &Manifest) -> Self {
-        let kits = manifest
-            .capabilities
-            .agents
-            .as_ref()
-            .map(|agents| agents.kits.clone())
-            .unwrap_or_default();
-        Self {
-            id: manifest.id.clone(),
-            name: manifest.name.clone(),
-            version: manifest.version.clone(),
-            kits,
-        }
-    }
-
-    /// Whether its manifest names the kit `kit`.
-    pub fn names_kit(&self, kit: &str) -> bool {
-        self.kits.iter().any(|k| k == kit)
-    }
-}
 
 /// A key the window handles: what it does, and its keys as the library
 /// writes them (`cmd-q`).
@@ -69,13 +38,11 @@ pub struct PrivacyData {
     pub asks: BTreeMap<String, u64>,
     /// What each app holds, by app id.
     pub held: BTreeMap<String, Loaded<Permissions>>,
-    /// The app whose permissions sub-page is open.
-    pub open: Option<String>,
-    /// Changes waiting for the engine: `link`, `web`, a folder's or an
-    /// approval's id.
-    pub busy: BTreeSet<String>,
-    /// The last change the engine refused, in its words.
-    pub failed: Option<String>,
+    /// Changes waiting for the engine, each with its app: `link`, `web`, a
+    /// folder's or an approval's id.
+    pub busy: BTreeSet<(String, String)>,
+    /// The last change the engine refused: whose, and the engine's words.
+    pub failed: Option<(String, String)>,
     /// Clearing every remembered approval is under way.
     pub clearing: bool,
     /// What clearing them left undone, in the engine's words.
@@ -98,6 +65,18 @@ impl PrivacyData {
     /// What `app` holds, once the engine has said.
     pub fn held(&self, app: &str) -> Option<&Permissions> {
         self.held.get(app).and_then(Loaded::ready)
+    }
+
+    /// The changes of `app` waiting for the engine.
+    pub fn busy_of(&self, app: &str) -> BTreeSet<String> {
+        let own = self.busy.iter().filter(|(of, _)| of == app);
+        own.map(|(_, what)| what.clone()).collect()
+    }
+
+    /// Why the last change of `app` was refused, if it was.
+    pub fn failed_of(&self, app: &str) -> Option<&str> {
+        let failed = self.failed.as_ref().filter(|(of, _)| of == app);
+        failed.map(|(_, why)| why.as_str())
     }
 
     /// Every remembered approval kept until revoked, by app.
