@@ -3,7 +3,7 @@
 
 //! Where files are saved: the folder the window's own save dialogs open
 //! in, chosen on General. The person still picks each file's place there.
-//! The recovery kit's dialog opens in Documents, whatever is chosen. Apps ask with dialogs of their own, and are not told this folder yet.
+//! An app's save opens here too; the app is never told the folder.
 
 use std::path::PathBuf;
 
@@ -30,9 +30,15 @@ pub struct FilesOps {
 /// where it can.
 pub(super) fn save_folder(model: &Entity<SettingsModel>, cx: &App) -> PathBuf {
     match model.read(cx).text(FILES_FOLDER, "") {
-        "" => std::env::var_os("HOME").map_or_else(|| PathBuf::from("."), PathBuf::from),
+        "" => home_folder(),
         chosen => PathBuf::from(chosen),
     }
+}
+
+/// The person's home folder, where a save dialog opens when no other is
+/// chosen.
+pub(super) fn home_folder() -> PathBuf {
+    std::env::var_os("HOME").map_or_else(|| PathBuf::from("."), PathBuf::from)
 }
 
 impl Settings {

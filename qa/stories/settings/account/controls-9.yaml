@@ -6,7 +6,7 @@ stories:
 - id: account.sign-out-dialog.result-escape
   title: 'Sign out with the mouse, then press Escape: the dialog that says how it went closes'
   covers: {settings.account.sign-out-dialog: [escape]}
-  given: {account: {signed_in: email}, engine: {kit_status: {saved_at: 1796256000}}}
+  given: {account: {signed_in: email}}
   steps:
   - open: settings/account
   - act: {click: settings.account.sign-out}
@@ -19,7 +19,7 @@ stories:
 - id: account.sign-out-dialog.result-tab
   title: 'Sign out with the mouse, then press Tab: it reaches Close, and Enter presses it'
   covers: {'settings.account.sign-out-dialog.{part}': [close]}
-  given: {account: {signed_in: email}, engine: {kit_status: {saved_at: 1796256000}}}
+  given: {account: {signed_in: email}}
   steps:
   - open: settings/account
   - act: {click: settings.account.sign-out}
@@ -132,7 +132,7 @@ stories:
   covers: {settings.account.address: [known], settings.account.address.copy: [rest, pressed]}
   given: {account: {signed_in: email}}
   steps:
-  # What the rail and the tabs leave Settings in the smallest window.
+  # What the window's bar leaves Settings in the smallest window.
   - window: {size: [664, 560]}
   - open: settings/account
   - expect: {inside_the_window: settings.account.address.copy}
@@ -147,7 +147,7 @@ stories:
   steps:
   - open: settings/account
   - expect: {disabled: [settings.account.email.remove, settings.account.wallet.unlink, settings.account.export, settings.account.close], enabled: settings.account.sign-out}
-  - expect: {text: {target: settings.account, contains: ['Changing or removing it: Not available yet', 'Unlinking it: Not available yet', 'No chats or files. Not']}}
+  - expect: {text: {target: settings.account, contains: ['It is how this account signs in.', 'Unlinking it: Not available yet', 'No chats or files. Not']}}
   - act: {click: settings.account.email.remove}
   - act: {click: settings.account.wallet.unlink}
   - act: {click: settings.account.export}
@@ -173,7 +173,7 @@ stories:
 - id: account.email.remove.refused
   title: 'Account: an email that could not be removed says why in its own row, not in another'
   covers: {settings.account.email.remove: [pressed]}
-  given: {account: {signed_in: email}}
+  given: {account: {signed_in: wallet, email: person@example.com}}
   steps:
   - open: settings/account
   - fake: {fail: account.email_remove, with: The service did not answer.}

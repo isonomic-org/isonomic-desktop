@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Problem reports, as the person sees them: a notice for each kept
-//! report, the review of its exact bytes, and the "Problem reports"
-//! setting on Home.
+//! report, and the review of its exact bytes. The "Problem reports"
+//! setting is on Settings' Privacy & permissions page.
 //!
 //! Send is offered only when the build is configured with a destination
 //! ([`reports::send::Destination`]): then [`deliver`] posts the report's
@@ -14,7 +14,6 @@
 pub(crate) mod by_hand;
 mod deliver;
 mod notice;
-mod setting;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -28,7 +27,6 @@ use ui::{AppContext as _, Context, Entity, Window};
 use crate::Shell;
 
 pub use deliver::{NOT_SENT, SENT};
-pub use setting::row as setting_row;
 
 pub struct ProblemReports {
     kept: Arc<Kept>,
@@ -56,6 +54,8 @@ pub struct ProblemReports {
     writer: Option<Arc<reports::panic::Context>>,
     /// A report the person described is being written.
     writing: bool,
+    /// Don't place a notice over a description the person is still editing.
+    composing: bool,
 }
 
 impl ProblemReports {
@@ -86,6 +86,7 @@ impl ProblemReports {
             names: HashMap::new(),
             writer: None,
             writing: false,
+            composing: false,
         }
     }
 
@@ -148,7 +149,7 @@ impl ProblemReports {
     /// oldest not yet asked, keep them all (Send automatically, with
     /// nowhere to send), or delete them (Never send).
     pub fn review(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.current.is_some() || self.writing {
+        if self.current.is_some() || self.writing || self.composing {
             return; // a notice is on screen or about to be; the next follows it
         }
         let kept = Arc::clone(&self.kept);
@@ -194,7 +195,8 @@ impl ProblemReports {
                     let body = kept::outgoing(&report, Some(&id), None);
                     this.deliver(report, body, id, false, window, cx);
                 }
-                let Some((report, id)) = next.filter(|_| this.current.is_none() && !this.writing)
+                let Some((report, id)) =
+                    next.filter(|_| this.current.is_none() && !this.writing && !this.composing)
                 else {
                     return;
                 };
@@ -318,22 +320,28 @@ prompts or files, and you can see exactly what it holds.";
 /// The same, for a report the person described.
 pub const PURPOSE_BY_HAND: &str = "Your description goes with the version, the system and the \
 window\u{2019}s last log lines. You can see exactly what the report holds.";
-pub const KEPT_HERE: &str = "This report is kept on this Mac. Nothing leaves it.";
-pub const SEND_OR_KEEP: &str = "Send it to help fix this, or keep it on this Mac.";
+pub const KEPT_HERE: &str = concat!(
+    "This report is kept on this ",
+    computer!(),
+    ". Nothing leaves it."
+);
+pub const SEND_OR_KEEP: &str = concat!(
+    "Send it to help fix this, or keep it on this ",
+    computer!(),
+    "."
+);
 pub const ID_LABEL: &str = "Include my Isonomic ID so you can contact me about this report";
 
 impl Shell {
     /// Show notices for kept problem reports, now and after any contained
-    /// app failure, and the setting on Home.
+    /// app failure.
     pub fn watch_reports(&mut self, kept: Arc<Kept>, cx: &mut Context<Self>) {
         let reports = cx.new(|cx| ProblemReports::new(kept, cx));
         reports.update(cx, |r, _| {
-            for tab in self.tabs.iter().filter(|tab| tab.app.is_some()) {
+            for tab in self.listed.iter().filter(|tab| tab.app.is_some()) {
                 r.name_app(&tab.id, &tab.title);
             }
         });
-        self.home
-            .update(cx, |home, cx| home.show_report_setting(reports.clone(), cx));
         self.reports = Some(reports);
         self.reports_due(cx);
     }

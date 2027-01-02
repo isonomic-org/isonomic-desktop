@@ -147,7 +147,7 @@ impl Shell {
                 None => format!("settings/{key}"),
             };
         }
-        format!("tab/{}", self.selected_tab())
+        format!("tab/{}", self.selected_app())
     }
 
     fn downloads(&self, cx: &App) -> Vec<Download> {
@@ -192,7 +192,7 @@ impl ReportState for Shell {
         AppState {
             route: shell.route(cx),
             dialog,
-            engine: EngineState::from_live(shell.home.read(cx).live()),
+            engine: EngineState::from_live(shell.no_tabs.read(cx).live()),
             downloads: shell.downloads(cx),
         }
     }

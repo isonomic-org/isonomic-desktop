@@ -3,8 +3,7 @@
 
 //! The pages, built from the sidebar's map (`nav`) with the library's
 //! settings parts. Each section is a group; a section whose rows are not
-//! built yet says so. The recovery kit's row on Account is on the engine's
-//! data.
+//! built yet is omitted from the window.
 //!
 //! On a page with tabs a group sits on one tab, so a section shown on every
 //! tab is one group on each; only the first carries the words search finds,
@@ -26,7 +25,6 @@ pub mod devices;
 pub mod dictionary;
 pub mod engine;
 pub mod general;
-pub mod memory;
 pub mod models;
 pub mod models_available;
 pub mod notifications;
@@ -34,7 +32,6 @@ pub mod privacy;
 pub mod privacy_reports;
 pub mod providers;
 pub mod shortcuts;
-pub mod skills;
 pub mod storage;
 
 use std::collections::BTreeSet;
@@ -46,6 +43,7 @@ use ui::component::setting::{SettingGroup, SettingItem, SettingPage, SettingsSel
 use ui::{Entity, WeakEntity};
 
 use super::app_pages::InstalledApp;
+use super::backup_ops::BackupData;
 use super::compute_ops::ComputeState;
 use super::data::{ConnectorsData, ModelsData};
 use super::data_account::AccountData;
@@ -60,7 +58,6 @@ use super::nav::{self, Page};
 use super::storage_ops::StorageData;
 use super::{states, Settings};
 use about::AboutInputs;
-use account::KitRow;
 
 /// What the pages are drawn from: the state the view holds.
 pub struct PageInputs {
@@ -75,9 +72,6 @@ pub struct PageInputs {
     pub offline: bool,
     /// What the engine last said about itself.
     pub live: Live,
-    /// The recovery kit's row, once the engine is asked; `None` when
-    /// Settings has no engine to ask.
-    pub kit: Option<KitRow>,
     /// Draw what this version leaves out (`Settings::show_left_out`).
     pub left_out: bool,
     /// Actions on the engine under way, and how the last ones went.
@@ -92,7 +86,7 @@ pub struct PageInputs {
     pub models: ModelsData,
     /// What Connectors shows from the engine.
     pub connectors: ConnectorsData,
-    /// The apps in the window, in rail order.
+    /// The apps in the window, in lineup order.
     pub apps: Vec<InstalledApp>,
     /// What Privacy & permissions shows.
     pub privacy: PrivacyData,
@@ -104,12 +98,12 @@ pub struct PageInputs {
     pub reports_kept: bool,
     /// What Account and Devices & sync show.
     pub account: AccountData,
-    /// Signing out must wait until the recovery kit is saved.
-    pub kit_guard: bool,
     /// What Dictionary shows.
     pub dictionary: DictionaryState,
     /// What Capsule & storage shows from the system.
     pub storage: StorageData,
+    /// What Backups shows from the engine.
+    pub backups: BackupData,
     /// The engine can delete all data on this computer.
     pub can_delete_all: bool,
     /// What is picked on Compute.
@@ -156,12 +150,18 @@ pub fn build(page: &'static Page, inputs: &PageInputs) -> SettingPage {
         .key(page.key)
         .icon(icons::icon(page.icon));
     match page.key {
+        appearance::PAGE => built = built.description(appearance::LINE),
         privacy::PAGE => built = built.description(privacy::LINE),
         connectors::PAGE => built = built.description(connectors::LINE),
         _ => {}
     }
     if !page.tabs.is_empty() {
         built = built.tabs(page.tabs.iter().copied());
+    }
+    // A page with a Reset section of its own has no second reset in its
+    // header.
+    if page.sections.contains(&"Reset") {
+        built = built.resettable(false);
     }
     let tabs = page.tabs.len().max(1);
     if page.engine && inputs.offline {
@@ -211,9 +211,8 @@ pub fn first_id(page: &Page) -> String {
     match page.key {
         general::PAGE => ids::control(page.key, general::FIRST).into(),
         appearance::PAGE => ids::control(page.key, appearance::FIRST).into(),
-        engine::PAGE => ids::control(page.key, engine::FIRST).into(),
         about::PAGE => ids::control(page.key, about::FIRST).into(),
-        models::PAGE => ids::section(page.key, "Installed").into(),
+        models::PAGE => ids::control(page.key, models::FIRST).into(),
         connectors::PAGE => ids::section(page.key, "Connected").into(),
         notifications::PAGE => ids::control(page.key, notifications::FIRST).into(),
         shortcuts::PAGE => ids::section(page.key, "Shortcuts").into(),
@@ -222,8 +221,6 @@ pub fn first_id(page: &Page) -> String {
         apps::PAGE => ids::section(page.key, "Installed").into(),
         account::PAGE => ids::control(page.key, "local-id").into(),
         devices::PAGE => ids::control(page.key, devices::FIRST).into(),
-        memory::PAGE => ids::control(page.key, memory::FIRST).into(),
-        skills::PAGE => ids::control(page.key, skills::FIRST).into(),
         dictionary::PAGE => ids::control(page.key, dictionary::FIRST).into(),
         storage::PAGE => ids::control(page.key, storage::FIRST).into(),
         backups::PAGE => ids::control(page.key, backups::FIRST).into(),
@@ -273,15 +270,18 @@ fn section_items(
         advanced::PAGE => advanced::items(title, inputs),
         account::PAGE => account::items(title, inputs),
         devices::PAGE => devices::items(title, inputs),
-        memory::PAGE => memory::items(title, inputs),
-        skills::PAGE => skills::items(title, inputs),
         dictionary::PAGE => dictionary::items(title, inputs),
         storage::PAGE => storage::items(title, inputs),
         backups::PAGE => backups::items(title, inputs),
         compute::PAGE => compute::items(title, inputs),
         _ => None,
     };
-    if let Some(items) = built {
+    if let Some(mut items) = built {
+        // Rows for a later version are left out, as the design has no
+        // such rows; only their tests draw them.
+        if !inputs.left_out {
+            items.retain(|item| !states::is_placeholder(item));
+        }
         // The search finds a section by its title: every row of it.
         return match searched {
             true => items
@@ -291,7 +291,11 @@ fn section_items(
             false => items,
         };
     }
-    vec![section_item(page, title, searched, inputs)]
+    if inputs.left_out {
+        vec![section_item(page, title, searched, inputs)]
+    } else {
+        Vec::new()
+    }
 }
 
 /// `item`, which the search also finds by `word`.

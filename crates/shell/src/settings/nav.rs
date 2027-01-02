@@ -114,15 +114,13 @@ pub const SECTIONS: &[Section] = &[
                 "Account",
                 "user-avatar",
                 &[
+                    "Profile",
                     "Sign in",
-                    "Account",
+                    "Your account",
                     "Sign-in methods",
                     "Computers",
+                    "This computer",
                     "Your data",
-                    "Profile",
-                    "This computer\u{2019}s identity",
-                    "Recovery kit",
-                    "Danger zone",
                 ],
                 true,
             ),
@@ -151,16 +149,18 @@ pub const SECTIONS: &[Section] = &[
                     "Models",
                     "machine-learning",
                     &[
+                        "On this computer",
                         "Installed",
                         "Available",
                         "Providers",
                         "Defaults",
-                        "Privacy & performance",
                     ],
                     true,
                 ),
                 &["Installed", "Available", "Providers"],
-                &[Some(0), Some(1), Some(2), None, None],
+                // The kit draws the tabs in the page's header, so "On this
+                // computer" is the first card of Installed.
+                &[Some(0), Some(0), Some(1), Some(2), Some(0)],
             ),
             tabbed(
                 page(
@@ -197,28 +197,9 @@ pub const SECTIONS: &[Section] = &[
                     &["Connected", "Catalog", "Custom"],
                     true,
                 ),
-                &["Connected", "Catalog", "Custom"],
-                &[Some(0), Some(1), Some(2)],
-            ),
-            page(
-                "memory",
-                "Memory",
-                "cognitive",
-                &[
-                    "Switches",
-                    "What Isonomic knows",
-                    "Per app",
-                    "Data",
-                    "Notes",
-                ],
-                true,
-            ),
-            page(
-                "skills",
-                "Skills",
-                "build-tool",
-                &["Saved skills", "Add a skill"],
-                true,
+                // Servers added by hand are listed under the catalogue.
+                &["Connected", "Catalog"],
+                &[Some(0), Some(1), Some(1)],
             ),
             page(
                 "dictionary",
@@ -239,11 +220,8 @@ pub const SECTIONS: &[Section] = &[
                 "Summary",
                 "What each app can reach",
                 "Remembered approvals",
-                "Your account",
-                "Screen and sound",
-                "Problem reports",
-                "Usage analytics",
-                "Activity",
+                "Reports and analytics",
+                "What is kept where",
             ],
             true,
         )],
@@ -263,9 +241,7 @@ pub const SECTIONS: &[Section] = &[
                 "Capsule & storage",
                 "data-base",
                 &[
-                    "This computer",
                     "What takes space",
-                    "By app",
                     "Location",
                     "Clean up",
                     "Protection",
@@ -295,28 +271,21 @@ pub const SECTIONS: &[Section] = &[
                 "engine",
                 "Engine",
                 "cpu",
-                &["Services", "Startup", "Performance", "Diagnostics"],
+                &["Services", "Startup", "Diagnostics"],
                 false,
             ),
             page(
                 "advanced",
                 "Advanced",
                 "settings-adjust",
-                &[
-                    "Developer",
-                    "Local API",
-                    "Catalogs",
-                    "Network",
-                    "Model tuning",
-                    "Reset",
-                ],
+                &["Developer", "Reset"],
                 false,
             ),
             page(
                 "about",
                 "About & updates",
                 "information",
-                &["Version", "Updates", "Legal", "Help"],
+                &["Updates", "Legal", "Help"],
                 false,
             ),
         ],
@@ -324,8 +293,18 @@ pub const SECTIONS: &[Section] = &[
 ];
 
 /// Keys kept for the pages that come later. None of them is in the
-/// sidebar yet, and nothing else may take their keys.
-pub const LATER: &[&str] = &["wallet", "organization", "voice", "automations", "sandbox"];
+/// sidebar yet, and nothing else may take their keys. Memory and Skills
+/// wait for the engine to serve them: until then they would only show
+/// switches that do nothing.
+pub const LATER: &[&str] = &[
+    "wallet",
+    "organization",
+    "voice",
+    "automations",
+    "sandbox",
+    "memory",
+    "skills",
+];
 
 /// The page Settings opens on.
 pub const FIRST: &str = "general";
@@ -353,6 +332,19 @@ impl Page {
     }
 }
 
+/// The design's window: the pages on an inset panel in a centred column, a
+/// flat sidebar, and the search key at the end of the search field.
+pub fn window(window: ui::component::setting::Settings) -> ui::component::setting::Settings {
+    window
+        .panel(true)
+        .column_width(ui::component::setting::SETTINGS_COLUMN_WIDTH)
+        .flat_sidebar(true)
+        .search_hint(|_, _| {
+            use ui::ParentElement as _;
+            ui::div().children(super::search_key::hint())
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::HashSet;
@@ -360,7 +352,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_sidebar_has_nineteen_pages_in_six_sections_in_order() {
+    fn the_sidebar_has_seventeen_pages_in_six_sections_in_order() {
         let titles: Vec<_> = SECTIONS.iter().map(|section| section.title).collect();
         assert_eq!(
             titles,
@@ -386,8 +378,6 @@ mod tests {
                 "models",
                 "compute",
                 "connectors",
-                "memory",
-                "skills",
                 "dictionary",
                 "privacy",
                 "apps",
@@ -409,8 +399,10 @@ mod tests {
             assert!(!page.sections.is_empty(), "{} has no sections", page.key);
         }
         assert_eq!(find(FIRST).map(|page| page.title), Some("General"));
-        assert_eq!(index("about"), Some(18));
+        assert_eq!(index("about"), Some(16));
         assert_eq!(find("wallet"), None);
+        // Memory and Skills wait for the engine to serve them.
+        assert_eq!((find("memory"), find("skills")), (None, None));
     }
 
     #[test]

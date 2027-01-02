@@ -47,11 +47,14 @@ fn a_problem_goes_when_the_release_is_withdrawn() {
     block_on(updater.round());
     assert_eq!(state(&updater), refused);
 
-    // A check that could not read the feed knows nothing new: it stays.
+    // A check that could not read the feed knows nothing new: it stays,
+    // and the state says the check could not be made.
     let signature = "/stable/updates.json.sig";
     site.serve(signature, Route::Body(b"not a signature".to_vec()));
     block_on(updater.round());
-    assert_eq!(state(&updater), refused);
+    let unread = state(&updater);
+    assert!(unread.unchecked);
+    assert_eq!(unread.problem, refused.problem);
 
     // The release is withdrawn: nothing later than what runs, and
     // nothing wrong any more. No new problem was said.

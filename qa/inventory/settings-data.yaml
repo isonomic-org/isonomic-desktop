@@ -2,50 +2,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Settings, version 1, continued: the pages that wait on the engine
-# (Memory, Skills, Capsule & storage, Backups) and Dictionary, which the
-# window keeps until the engine does. The rules are in settings.yaml; the
+# (Capsule & storage, Backups) and Dictionary, which the window keeps
+# until the engine does. Memory and Skills are left out until the engine
+# serves them. The rules are in settings.yaml; the
 # checks read every file as one.
 
 screens:
-  memory:
-    id: settings.memory
-    status: built
-    engine: true
-    rows: own
-    tabs: {everywhere: pending}
-    sections: [switches, what-isonomic-knows, per-app, data, notes]
-    controls:
-      - {id: use-memory, kind: switch, status: built, states: [not-available]}
-      - {id: list, kind: list, status: built, states: [not-available]}
-      - {id: add, kind: pressable, status: built, states: [not-available]}
-      - {id: never-stored, kind: banner, status: built}
-      - {id: "app.{app}", kind: switch, status: built, states: [not-available], note: "one per app on the rail"}
-      - {id: figures, kind: value, status: built, states: [not-available]}
-      - {id: reset, kind: pressable, status: built, states: [not-available]}
-      - {id: note, kind: banner, status: built}
-      - {id: search, kind: field}
-      - {id: "{memory}.edit", kind: pressable}
-      - {id: "{memory}.forget", kind: pressable, states: [undo]}
-      - {id: "{memory}.source", kind: pressable, states: [source-deleted]}
-      - {id: reset-dialog, kind: typed-dialog}
-    later: [suggest, behaviour, other-people, history, unused, per-project, export, import]
-
-  skills:
-    id: settings.skills
-    status: built
-    engine: true
-    rows: own
-    sections: [saved-skills, add-a-skill]
-    controls:
-      - {id: list, kind: list, status: built, states: [not-available]}
-      - {id: chat-saves-none, kind: banner, status: built}
-      - {id: add, kind: pressable, status: built, states: [not-available]}
-      - {id: import, kind: pressable, status: built, states: [not-available]}
-      - {id: search, kind: field}
-      - {id: "{skill}.switch", kind: switch}
-      - {id: "{skill}.edit", kind: pressable, states: [opens-sub-page]}
-      - {id: "{skill}.remove", kind: pressable, states: [undo]}
-
   dictionary:
     id: settings.dictionary
     status: built
@@ -81,19 +43,14 @@ screens:
     status: built
     engine: true
     rows: own
-    sections: [this-computer, what-takes-space, by-app, location, clean-up, protection, your-data]
+    sections: [what-takes-space, location, clean-up, protection, your-data]
     controls:
       - {id: disk, kind: value, status: built, states: [reading, unknown]}
-      - {id: isonomic-share, kind: value, status: built, states: [not-available]}
-      - {id: models, kind: value, status: built, states: [reading, failed, none]}
-      - {id: what-takes-space, kind: value, status: built, states: [not-available]}
-      - {id: by-app, kind: list, status: built, states: [not-available]}
+      - {id: models, kind: value, status: built, states: [reading, failed, none, unknown]}
       - {id: capsule-folder, kind: value, status: built, states: [unknown]}
       - {id: capsule-folder.show, kind: pressable, status: built}
-      - {id: models-folder, kind: value, status: built, states: [not-available]}
       - {id: unused-models, kind: pressable, status: built, states: [opens-sub-page]}
       - {id: encryption, kind: value, status: built, states: [on, off, unknown]}
-      - {id: own-encryption, kind: banner, status: built}
       - {id: delete-all, kind: pressable, status: built, states: [not-available, deleting]}
       - {id: delete-all.failed, kind: banner, note: "the engine's words when it refused"}
       - {id: delete-all.done, kind: banner, note: "once the engine says everything was deleted"}
@@ -108,7 +65,6 @@ screens:
           - {id: list, kind: list, status: built, states: [loading, empty, failed]}
           - {id: "{model}", kind: value, status: built, note: "one row per installed model, with its size"}
           - {id: "{model}.remove", kind: pressable, status: built, states: [asks-first, removing]}
-    later: [old-chats, old-logs, keep-logs-for, export-everything]
 
   backups:
     id: settings.backups
@@ -118,7 +74,7 @@ screens:
     sections: [automatic-backups, status, snapshots, restore, cloud-copy]
     controls:
       - {id: none-yet, kind: list, status: built, states: [empty]}
-      - {id: automatic, kind: switch, status: built, states: [asks-for-kit, not-available]}
+      - {id: automatic, kind: switch, status: built, states: [not-available]}
       - {id: how-often, kind: choice, status: built, states: [not-available]}
       - {id: destination, kind: pressable, status: built, states: [not-available]}
       - {id: keep, kind: value, status: built}
@@ -126,5 +82,7 @@ screens:
       - {id: now, kind: pressable, status: built, states: [not-available]}
       - {id: snapshots, kind: list, status: built, states: [not-available]}
       - {id: restore, kind: pressable, status: built, states: [not-available]}
+      - {id: conflict, kind: pressable, states: [shown], note: "drawn only by an engine that backs up; a newer snapshot in the folder: Keep it (conflict.keep) or Back up on top of it"}
+      - {id: restore-from, kind: list, states: [picking, fetching, fetched, failed], note: "drawn only by an engine that backs up; one button per snapshot (restore-from.N), .cancel, .restart"}
       - {id: restore-dialog, kind: dialog, states: [everything, one-app, one-document, last-step-names-what-is-replaced]}
     later: [move-to-another-computer, vault]

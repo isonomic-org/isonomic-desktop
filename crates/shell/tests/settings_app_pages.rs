@@ -44,6 +44,7 @@ fn app(id: &str, name: &str, kits: &[&str]) -> InstalledApp {
         name: name.into(),
         version: "1.0.0".into(),
         icon: "document".into(),
+        own_page: None,
         kits: kits.iter().map(|kit| (*kit).into()).collect(),
     }
 }

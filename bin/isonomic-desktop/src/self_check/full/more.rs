@@ -217,19 +217,20 @@ fn chosen(
     Err(super::super::screens::NOT_THIS_BUILD.to_string())
 }
 
-/// The bundled programs, by the names their folders carry under
-/// `Contents/Resources/sidecars`, and the notices the app ships.
+/// The bundled programs, by the names their folders carry under the
+/// engine helper's `Contents/Resources/sidecars`, and the notices the app
+/// ships.
 fn bundled() -> Result<(Vec<String>, String), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let resources = exe
+    let contents = exe
         .parent()
         .and_then(|p| p.parent())
-        .ok_or("not inside an app")?
-        .join("Resources");
-    let notices = std::fs::read_to_string(resources.join("NOTICES.txt"))
+        .ok_or("not inside an app")?;
+    let notices = std::fs::read_to_string(contents.join("Resources/NOTICES.txt"))
         .map_err(|e| format!("Resources/NOTICES.txt: {e}"))?;
-    let mut names: Vec<String> = std::fs::read_dir(resources.join("sidecars"))
-        .map_err(|e| format!("Resources/sidecars: {e}"))?
+    let engine = contents.join("Helpers").join(engine_link::ENGINE_APP);
+    let mut names: Vec<String> = std::fs::read_dir(engine.join("Contents/Resources/sidecars"))
+        .map_err(|e| format!("the engine's Resources/sidecars: {e}"))?
         .flatten()
         .map(|e| e.file_name().to_string_lossy().to_string())
         .map(|n| {

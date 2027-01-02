@@ -16,9 +16,10 @@ use shell::menubar::LoginToggle;
 use shell::settings::account_fake::{Scripted, TEST_WALLET};
 use shell::settings::account_port::{
     AccountComputer, AccountInfo, AccountKind, AccountPort, ChainStatus, EmailSignedIn, Serves,
-    SignInWith, WalletStatus, WebPage,
+    WalletStatus,
 };
 use shell::settings::engine::Answer;
+use shell::settings::wallet_pairing::{PairFor, Pairing, PairingStep};
 
 use crate::script::Script;
 use crate::story::only;
@@ -46,6 +47,11 @@ fn chain(name: &str) -> Result<ChainStatus, String> {
 fn wallet(name: &str) -> Result<WalletStatus, String> {
     Ok(match name {
         "waiting" => WalletStatus::Waiting,
+        "connected" => WalletStatus::Connected {
+            wallet: TEST_WALLET.into(),
+            name: "Test Wallet".into(),
+        },
+        "signing" => WalletStatus::Signing,
         "declined" => WalletStatus::Declined,
         "no-answer" => WalletStatus::NoAnswer,
         "refused" => {
@@ -58,10 +64,11 @@ fn wallet(name: &str) -> Result<WalletStatus, String> {
 
 impl Account {
     /// The service as a fixture's `account` writes it: `signed_in` is
-    /// `email`, `wallet` or absent, with `chain`, `wallet` (the answers a
+    /// `email`, `wallet`, `built-in` or absent, with `chain`, `wallet` (the answers a
     /// wallet gives, or `none` where no wallet is offered), `computers`
     /// (or `none` where the engine doesn't list them), `linked_wallet` for
-    /// an email account that a wallet also signs in to,
+    /// an email account that a wallet also signs in to, `email` for a
+    /// wallet account that added one,
     /// `only_this_device` where that setting is on, and `signing_only`
     /// where signing in and out is all the engine serves.
     pub fn new(has: &Value) -> Result<Arc<Self>, String> {
@@ -71,6 +78,7 @@ impl Account {
             "wallet",
             "computers",
             "linked_wallet",
+            "email",
             "only_this_device",
             "signing_only",
         ];
@@ -79,8 +87,13 @@ impl Account {
         let inner = match has["signed_in"].as_str() {
             Some("email") => Scripted::signed_in_with(AccountKind::Device, stands),
             Some("wallet") => Scripted::signed_in_with(AccountKind::Wallet, stands),
+            Some("built-in") => Scripted::signed_in_with(AccountKind::BuiltIn, stands),
             None => Scripted::default(),
             Some(other) => return Err(format!("no account {other:?}")),
+        };
+        let inner = match has["email"].as_str() {
+            Some(email) => inner.with_email(email),
+            None => inner,
         };
         let inner = match has["only_this_device"].as_bool() {
             Some(true) => inner.only_here(),
@@ -192,25 +205,6 @@ impl AccountPort for Account {
         })
     }
 
-    fn web_sign_in_begin(&self, with: SignInWith) -> Answer<WebPage> {
-        let how = json!({"with": format!("{with:?}").to_lowercase()});
-        self.call("account.web_sign_in_begin", how, move |a| {
-            a.web_sign_in_begin(with)
-        })
-    }
-
-    fn web_sign_in_finish(&self, id: String) -> Answer<AccountInfo> {
-        self.call("account.web_sign_in_finish", json!({"id": id}), |a| {
-            a.web_sign_in_finish(id)
-        })
-    }
-
-    fn web_cancel(&self, id: String) -> Answer<()> {
-        self.call("account.web_cancel", json!({"id": id}), |a| {
-            a.web_cancel(id)
-        })
-    }
-
     fn email_begin(&self, email: String) -> Answer<()> {
         self.call("account.email_begin", json!({"email": email}), |a| {
             a.email_begin(email)
@@ -224,23 +218,39 @@ impl AccountPort for Account {
         })
     }
 
+    fn email_change_begin(&self, email: String) -> Answer<()> {
+        self.call("account.email_change_begin", json!({"email": email}), |a| {
+            a.email_change_begin(email)
+        })
+    }
+
+    fn email_change_finish(&self, email: String, code: String, old_code: String) -> Answer<()> {
+        let with = json!({"email": email, "code": code, "old_code": old_code});
+        self.call("account.email_change_finish", with, |a| {
+            a.email_change_finish(email, code, old_code)
+        })
+    }
+
     fn email_remove(&self) -> Answer<()> {
         self.call("account.email_remove", Value::Null, |a| a.email_remove())
     }
 
-    fn wallet_begin(&self) -> Answer<WebPage> {
-        self.call("account.wallet_begin", Value::Null, |a| a.wallet_begin())
+    fn wallet_begin(&self, purpose: PairFor) -> Answer<Pairing> {
+        let what = json!({"purpose": format!("{purpose:?}")});
+        self.call("account.wallet_begin", what, move |a| {
+            a.wallet_begin(purpose)
+        })
     }
 
     fn wallet_cancel(&self, id: String) -> Answer<()> {
-        self.call("account.wallet_cancel", Value::Null, |a| {
+        self.call("account.wallet_cancel", json!({"id": id}), |a| {
             a.wallet_cancel(id)
         })
     }
 
-    fn wallet_status(&self, id: String) -> Answer<WalletStatus> {
-        self.call("account.wallet_status", Value::Null, |a| {
-            a.wallet_status(id)
+    fn wallet_status(&self, id: String, after: Option<u32>) -> Answer<PairingStep> {
+        self.call("account.wallet_status", Value::Null, move |a| {
+            a.wallet_status(id, after)
         })
     }
 

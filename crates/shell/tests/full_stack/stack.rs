@@ -187,7 +187,28 @@ impl Stack {
             wait(link.client(), "the engine to stop", |live| !live.connected).await;
         });
         drop(link);
-        self.runtime.shutdown_timeout(Duration::from_secs(5));
+    }
+}
+
+impl Drop for Stack {
+    /// A suite that panicked still stops its engine, and with it the
+    /// services the engine started, so the next suite and the machine are
+    /// left clean. Nothing here may panic: it can run while unwinding.
+    fn drop(&mut self) {
+        if let Some(link) = self.link.take() {
+            self.runtime.block_on(async {
+                let stopped = async {
+                    let _ = link.client().shutdown().await;
+                    let _ = link.client().live().wait_for(|live| !live.connected).await;
+                };
+                let _ = tokio::time::timeout(START, stopped).await;
+            });
+            drop(link);
+        }
+        let idle = tokio::runtime::Builder::new_current_thread().build();
+        if let Ok(idle) = idle {
+            std::mem::replace(&mut self.runtime, idle).shutdown_timeout(Duration::from_secs(5));
+        }
     }
 }
 

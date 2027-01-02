@@ -92,7 +92,7 @@ fn prepare(options: &Options) -> Result<(Engine, Option<Built>), String> {
             Built::existing(crate::edition::APP.app_path())?
         };
         let engine = Engine {
-            program: built.app.join("Contents/MacOS").join(bundle::ENGINE_BIN),
+            program: crate::engine_app::program(&built.app),
             bundle_dir: None,
         };
         return Ok((engine, Some(built)));

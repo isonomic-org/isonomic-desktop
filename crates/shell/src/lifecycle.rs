@@ -20,6 +20,7 @@ use std::time::Duration;
 
 use futures::future::{join, select, Either};
 use isonomic_client::Client;
+use ui::component::TitleBar;
 use ui::{
     tokens, App, AsyncApp, Bounds, Global, Pixels, Size, Task, TitlebarOptions, Window,
     WindowBounds, WindowOptions,
@@ -49,8 +50,9 @@ pub const ASK_AGAIN_MOST: Duration = Duration::from_secs(60);
 pub const SIGN_IN_STEP: Duration = Duration::from_secs(9);
 
 /// The window's title, as macOS shows it in the title bar, the Window menu
-/// and the app switcher.
-pub const TITLE: &str = "Isonomic";
+/// and the app switcher: the app's own name, so Isonomic Test's window
+/// can be told from Isonomic's.
+pub const TITLE: &str = app_name!();
 
 /// The size to open at: the one last kept, else the design's
 /// ([`tokens::window_size`], 1440 × 900), no smaller than
@@ -86,20 +88,50 @@ pub fn window_options(cx: &App, remembered: Option<Size<Pixels>>) -> WindowOptio
             cx,
         ))),
         window_min_size: Some(smallest_size(screen)),
+        // The window's bar draws the title bar, and moves the window.
         titlebar: Some(TitlebarOptions {
             title: Some(TITLE.into()),
-            ..Default::default()
+            ..TitleBar::title_bar_options()
         }),
-        ..Default::default()
+        app_id: Some(crate::APP_ID.into()),
+        ..TitleBar::window_options()
     }
+}
+
+/// Name a window that has no title bar of the system's, such as first
+/// use's, as the main window is named: the system still shows its title
+/// in the task switcher and window list, and groups it by its class.
+pub fn name_untitled(options: WindowOptions) -> WindowOptions {
+    WindowOptions {
+        app_id: Some(crate::APP_ID.into()),
+        ..options
+    }
+}
+
+/// The title of a window opened with [`name_untitled`], which can only
+/// be given once it is open.
+pub fn title_untitled(window: &mut Window) {
+    window.set_window_title(TITLE);
 }
 
 /// Make the close button hide the app instead of closing the window.
 pub fn hide_on_close(window: &mut Window, cx: &mut App) {
     window.on_window_should_close(cx, |_, cx| {
-        cx.hide();
+        cx.defer(hide);
         false
     });
+}
+
+/// Put the app's windows away while it keeps running. The Mac hides the
+/// app; elsewhere there is no hiding an app, so each window is minimised.
+pub fn hide(cx: &mut App) {
+    if cfg!(target_os = "macos") {
+        cx.hide();
+    } else {
+        for handle in cx.windows() {
+            let _ = handle.update(cx, |_, window, _| window.minimize_window());
+        }
+    }
 }
 
 /// Bring the app and its windows to the front.
@@ -296,6 +328,13 @@ async fn stop_engine(client: &Client, cx: &mut AsyncApp) {
 mod tests {
     use super::*;
     use ui::{px, size};
+
+    /// Isonomic Test's window says so, so it can be told from Isonomic's.
+    #[test]
+    fn the_title_is_the_apps_own_name() {
+        let test = cfg!(feature = "test-sign-in");
+        assert_eq!(TITLE, if test { "Isonomic Test" } else { "Isonomic" });
+    }
 
     #[test]
     fn the_window_opens_at_the_design_size_or_the_last_one_and_always_fits() {

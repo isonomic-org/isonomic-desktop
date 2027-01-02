@@ -11,7 +11,7 @@ use crate::Shell;
 
 /// What a row opens or runs.
 pub enum Target {
-    /// The tab with this id: an app, or the place of one.
+    /// A tab of what has this id: an app, or the place of one.
     Tab(SharedString),
     /// The Settings page with this key, on this tab of it.
     Page(SharedString, Option<usize>),
@@ -43,11 +43,11 @@ impl Shell {
     /// Open a link the person chose in the window. The focus leaves the
     /// field it was in, with what is typed there, and the app puts the
     /// cursor where it belongs once it is there. `false` if no app on the
-    /// rail opens it.
+    /// plus opens it.
     pub fn go_to_link(&mut self, link: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let opened = self.open_link(link, window, cx);
         if opened {
-            self.tabs[self.selected].focus.focus(window, cx);
+            self.focus_shown(window, cx);
         }
         opened
     }
@@ -67,9 +67,10 @@ impl Shell {
         }
         match chosen.target {
             Target::Tab(id) => {
-                if let Some(index) = self.tabs.iter().position(|tab| tab.id == id) {
-                    self.select(index, window, cx);
-                    self.tabs[index].focus.focus(window, cx);
+                if let Some(of) = self.openable(&id) {
+                    let at = self.tab_of(of, cx);
+                    self.select(at, window, cx);
+                    self.focus_shown(window, cx);
                 }
             }
             Target::Page(key, tab) => {

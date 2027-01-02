@@ -19,27 +19,16 @@ use isonomic_proto::{ErrorCode, WireError};
 use isonomic_testkit::TestEngine;
 use shell::apps::{loaded_cap, AppHost};
 use shell::lifecycle::ASK_AGAIN;
-use shell::logs::LogSource;
 use shell::Shell;
 use tokio::sync::watch;
-use ui::test::TestWindowExt as _;
 use ui::{
     div, px, size, AnyView, AnyWindowHandle, AppContext as _, Bounds, Context, Entity, FocusHandle,
     IntoElement, ParentElement as _, Point, Render, TestAppContext, Window, WindowBounds,
     WindowOptions,
 };
 
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
+#[path = "support/going.rs"]
+mod going;
 
 macro_rules! probe {
     ($name:ident, $id:literal, $unloads:ident) => {
@@ -103,7 +92,7 @@ fn open(cx: &mut TestAppContext) -> Harness {
         .unwrap();
     let engine = runtime.block_on(async { TestEngine::new() });
     let client = engine.client_on(runtime.handle());
-    let host = AppHost::new(client.clone(), Arc::new(MemorySettings::default()));
+    let host = AppHost::for_fixture(client.clone(), Arc::new(MemorySettings::default()));
     let (_, live) = watch::channel(Live::default());
     let (window, shell) = cx.update(|cx| {
         ui::init(cx);
@@ -116,7 +105,7 @@ fn open(cx: &mut TestAppContext) -> Harness {
         };
         ui::open_window(options, cx, |_, cx| {
             cx.new(|cx| {
-                let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                let mut shell = Shell::new(live, cx);
                 shell.mount(register::<Alpha>(), host.clone(), cx);
                 shell.mount(register::<Beta>(), host.clone(), cx);
                 shell.mount(register::<Gamma>(), host.clone(), cx);
@@ -140,12 +129,7 @@ fn open(cx: &mut TestAppContext) -> Harness {
 impl Harness {
     /// Open the tab of `id` and wait until its app is built.
     fn open_app(&self, cx: &mut TestAppContext, id: &str) {
-        let rail = ui::SharedString::from(format!("rail-{id}"));
-        cx.update_window(self.window, |_, window, cx| {
-            window.render_frame(cx);
-            window.click(rail.clone(), cx);
-        })
-        .unwrap();
+        going::go(cx, self.window, &self.shell, id);
         let tab = self.shell.read_with(cx, |s, _| s.app(id).cloned()).unwrap();
         isonomic_app::testing::wait_until(cx, &tab, |tab| {
             matches!(tab.state(), shell::apps::AppState::Open(_))

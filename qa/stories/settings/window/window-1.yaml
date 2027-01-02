@@ -71,20 +71,20 @@ stories:
   - wait: {until: idle}
   - expect: {route: settings/engine, present: settings.engine.services.offline}
 - id: shared.models.defaults
-  title: 'Settings window: a page that has nothing working yet (Skills) says "Not available yet"'
+  title: 'Settings window: a row the engine does not serve yet (automatic backups) says "Not available yet"'
   covers: {'settings.{page}.{section}': [drawn]}
   steps:
-  - open: settings/skills
-  - expect: {present: settings.skills.list, alive: true}
-  - expect: {text: {target: settings.skills, contains: Not available yet}}
+  - open: settings/backups
+  - expect: {present: settings.backups.automatic, alive: true}
+  - expect: {text: {target: settings.backups.automatic, contains: Not available yet}}
 - id: shared.models.defaults@not-available
   title: 'Settings window: settings.models.defaults in state "not-available"'
   covers: {'settings.{page}.{section}': [not-available]}
   tags: [not-available]
   steps:
-  - open: settings/skills
-  - expect: {disabled: settings.skills.list}
-  - expect: {text: {target: settings.skills, contains: ['Saved skills, with search', Not available yet]}}
+  - open: settings/backups
+  - expect: {disabled: settings.backups.automatic}
+  - expect: {text: {target: settings.backups.automatic, contains: Not available yet}}
 - id: shared.models.defaults.panel
   title: 'Settings window, settings.models.defaults.panel: section says ''This part of Settings is not built yet.'''
   covers: {'settings.{page}.{section}.panel': [drawn]}
@@ -114,9 +114,7 @@ stories:
   - open: settings/about
   - expect: {absent: {text: needs an update to the updater}}
   - act: {focus: settings.about.versions.copy}
-  - key: tab
-  - key: tab
-  - key: tab
+  - key: shift-tab
   - expect: {present: {text: needs an update to the updater}}
 - id: shared.models.installed.error.retry
   title: 'Settings window, settings.models.installed.error.retry: press by pointer'
@@ -184,14 +182,14 @@ stories:
   - act: {click: settings.dictionary.undo}
   - wait: {until: idle}
   - expect: {absent: settings.dictionary.undo, present: settings.dictionary.word-1}
-- id: rail-settings
-  title: 'Settings window, rail-settings: hover, press by pointer'
-  covers: {rail-settings: [rest, hover, pressed]}
+- id: bar-settings
+  title: 'Settings window, bar-settings: hover, press by pointer'
+  covers: {bar-settings: [rest, hover, pressed]}
   given: {window: whole}
   steps:
-  - expect: {named: rail-settings}
-  - act: {hover: rail-settings}
-  - act: {click: rail-settings}
+  - expect: {named: bar-settings}
+  - act: {hover: bar-settings}
+  - act: {click: bar-settings}
   - wait: {until: present, target: settings.general}
   - expect: {route: settings/general}
 - id: settings
@@ -199,10 +197,10 @@ stories:
   covers: {settings: [light]}
   given: {window: whole}
   steps:
-  - act: {click: rail-settings}
+  - act: {click: bar-settings}
   - wait: {until: present, target: settings.general}
-  - expect: {present: [{role: TreeItem, name: General}, {role: TreeItem, name: Appearance}, {role: TreeItem, name: Keyboard shortcuts}, {role: TreeItem, name: Notifications}, {role: TreeItem, name: Account}, {role: TreeItem, name: Devices & sync}, {role: TreeItem, name: Models}, {role: TreeItem, name: Compute}, {role: TreeItem, name: Connectors}, {role: TreeItem, name: Memory}, {role: TreeItem, name: Skills}, {role: TreeItem, name: Dictionary}, {role: TreeItem, name: Installed apps}, {role: TreeItem, name: Privacy & permissions}, {role: TreeItem, name: Capsule & storage}, {role: TreeItem, name: Backups}, {role: TreeItem, name: Engine}, {role: TreeItem, name: Advanced}, {role: TreeItem, name: About & updates}]}
-  - expect: {text: {target: settings.general, contains: [General, Startup]}}
+  - expect: {present: [{role: TreeItem, name: General}, {role: TreeItem, name: Appearance}, {role: TreeItem, name: Keyboard shortcuts}, {role: TreeItem, name: Notifications}, {role: TreeItem, name: Account}, {role: TreeItem, name: Devices & sync}, {role: TreeItem, name: Models}, {role: TreeItem, name: Compute}, {role: TreeItem, name: Connectors}, {role: TreeItem, name: Dictionary}, {role: TreeItem, name: Installed apps}, {role: TreeItem, name: Privacy & permissions}, {role: TreeItem, name: Capsule & storage}, {role: TreeItem, name: Backups}, {role: TreeItem, name: Engine}, {role: TreeItem, name: Advanced}, {role: TreeItem, name: About & updates}]}
+  - expect: {text: {target: settings.general, contains: [General, Window, Confirm before quitting]}}
   backend:
   - engine_calls: reads
   - store_writes: 0
@@ -211,7 +209,7 @@ stories:
   covers: {settings.window: [light]}
   given: {window: whole}
   steps:
-  - act: {click: rail-settings}
+  - act: {click: bar-settings}
   - wait: {until: present, target: settings.general}
   - expect: {present: settings.window, all_named: settings.window, inside_the_window: true}
   backend:
@@ -306,17 +304,20 @@ stories:
 - id: settings.state-opens-where-left
   title: 'Settings window, settings#state:opens-where-left: what it does on press'
   covers: {settings: [drawn]}
-  given: {window: whole}
+  given: {window: whole, tabs: [hello]}
   steps:
-  - act: {click: rail-settings}
+  - act: {click: new-tab-button}
+  - act: {click: new-tab-com.isonomic.hello}
+  - wait: {until: present, target: app-com.isonomic.hello}
+  - act: {click: bar-settings}
   - wait: {until: present, target: settings.general}
   - act: {click: {role: TreeItem, name: Backups}}
   - wait: {until: idle}
   - expect: {route: settings/backups}
-  - act: {click: {role: Button, name: Home}}
+  - act: {click: {role: Tab, name: Hello}}
   - wait: {until: idle}
   - expect: {absent: settings.window}
-  - act: {click: rail-settings}
+  - act: {click: bar-settings}
   - wait: {until: present, target: settings.window}
   - expect: {route: settings/backups}
 - id: settings.state-no-sign-up-password-or-fee
@@ -340,10 +341,6 @@ stories:
   - open: settings/compute
   - expect: {lacks_words: [Sign up, Password, fee]}
   - open: settings/connectors
-  - expect: {lacks_words: [Sign up, Password, fee]}
-  - open: settings/memory
-  - expect: {lacks_words: [Sign up, Password, fee]}
-  - open: settings/skills
   - expect: {lacks_words: [Sign up, Password, fee]}
   - open: settings/dictionary
   - expect: {lacks_words: [Sign up, Password, fee]}

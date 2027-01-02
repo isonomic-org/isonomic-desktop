@@ -18,25 +18,32 @@ use ui::{ParentElement as _, SharedString, Styled as _};
 
 use super::super::account_port::{leaving, AccountInfo, AccountKind, ChainStatus, NOT_YET};
 use super::super::dialogs::{account::Which, confirm};
-use super::super::{ids, states};
+use super::super::{icons, ids, states};
 use super::account::{button, day, opens, PAGE};
 use super::PageInputs;
+
+/// The section with the account's address and where it stands.
+pub const YOUR_ACCOUNT: &str = "Your account";
 
 /// Why a wallet account has no Unlink.
 pub const OWN_WALLET: &str =
     "This account lives at this wallet's address, so it can't be unlinked.";
+
+/// What the built-in wallet is.
+pub const BUILT_IN: &str =
+    "Isonomic\u{2019}s built-in wallet. This computer\u{2019}s own key signs for it.";
 
 /// The rows of the signed-in sections; `None` when `title` is not one.
 pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     let Some(account) = inputs.account.signed_in().cloned() else {
         return matches!(
             title,
-            "Account" | "Sign-in methods" | "Computers" | "Your data"
+            YOUR_ACCOUNT | "Sign-in methods" | "Computers" | "Your data"
         )
         .then(Vec::new);
     };
     Some(match title {
-        "Account" => account_rows(&account),
+        YOUR_ACCOUNT => account_rows(&account),
         "Sign-in methods" => methods(&account, inputs),
         "Computers" => vec![computers(&account, inputs)],
         "Your data" => your_data(inputs),
@@ -63,6 +70,7 @@ fn account_rows(account: &AccountInfo) -> Vec<SettingItem> {
                 )
         }),
     )
+    .icon(icons::icon("account"))
     .keywords(["Account address", "Account"]);
     let chain = account.chain;
     let tone = match chain {
@@ -81,8 +89,9 @@ fn account_rows(account: &AccountInfo) -> Vec<SettingItem> {
     )
     .keywords(["Status", "chain", "Account"]);
     let kind = match account.kind {
-        AccountKind::Device => "Made on a computer",
+        AccountKind::Device => "Email account",
         AccountKind::Wallet => "Wallet account",
+        AccountKind::BuiltIn => "Isonomic wallet",
     };
     let kind_line = format!("{kind}, created {}", day(account.created_at));
     let kind_row = SettingItem::new(
@@ -113,13 +122,15 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
     let serves = inputs.account.serves;
     let email = match &account.email {
         Some(address) => {
-            // Changing it needs `account.email_change`, which the engine
-            // does not have yet; the sign-in flow would sign in instead.
-            let change = opens(inputs, "email.change", "Change", false, Which::Email);
+            // Only a wallet account's email can change or go: an email
+            // account's is how it signs in, and the engine can't change it.
+            let own = account.kind == AccountKind::Wallet;
+            let (changes, removes) = (own && serves.change_email, own && serves.remove_email);
+            let change = opens(inputs, "email.change", "Change", changes, Which::Email);
             let remove = button(
                 ids::control(PAGE, "email.remove"),
                 "Remove",
-                serves.remove_email,
+                removes,
                 move |window, cx| {
                     let view = view.clone();
                     confirm::open(
@@ -143,16 +154,30 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
             )
             .description(match inputs.account.why_failed("email.remove") {
                 Some(why) => SharedString::from(format!("{address}. {why}")),
-                None if serves.remove_email => format!("{address}. Changing it: {NOT_YET}").into(),
-                None => format!("{address}. Changing or removing it: {NOT_YET}").into(),
+                None if changes && removes => {
+                    format!("{address}. Your wallet signs in without it.").into()
+                }
+                None if own => format!("{address}. Changing or removing it: {NOT_YET}").into(),
+                None => {
+                    format!("{address}. It is how this account signs in. Changing it: {NOT_YET}")
+                        .into()
+                }
             })
         }
         None => {
-            let add = opens(inputs, "email.add", "Add an email", false, Which::Email);
+            let add = opens(
+                inputs,
+                "email.add",
+                "Add an email",
+                serves.add_email,
+                Which::Email,
+            );
             SettingItem::new("Email", SettingField::render(move |_, _, _| add())).description(
-                SharedString::from(format!(
-                    "No email finds this account. Adding one: {NOT_YET}"
-                )),
+                SharedString::from(match serves.add_email {
+                    true => "No email finds this account yet. Adding one lets it sign in too."
+                        .to_owned(),
+                    false => format!("No email finds this account. Adding one: {NOT_YET}"),
+                }),
             )
         }
     };
@@ -168,7 +193,8 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
             }),
         )
         .description(SharedString::from(address.clone())),
-        (Some(address), AccountKind::Device) => {
+        // A wallet linked to an email account or a built-in wallet.
+        (Some(address), AccountKind::Device | AccountKind::BuiltIn) => {
             let unlink = button(
                 ids::control(PAGE, "wallet.unlink"),
                 "Unlink",
@@ -196,6 +222,16 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
                 },
             )
         }
+        (None, AccountKind::BuiltIn) => SettingItem::new(
+            "Wallet",
+            SettingField::render(|_, _, _| {
+                states::findable(
+                    ids::control(PAGE, "wallet.built-in"),
+                    ui::div().child(BUILT_IN),
+                )
+            }),
+        )
+        .description(SharedString::from(account.address.clone())),
         (None, _) => {
             // Linking needs `account.wallet_link`, not the sign-in flow.
             let link = opens(inputs, "wallet.link", "Link a wallet", false, Which::Wallet);
@@ -207,8 +243,12 @@ fn methods(account: &AccountInfo, inputs: &PageInputs) -> Vec<SettingItem> {
         }
     };
     vec![
-        email.keywords(["Email", "Sign-in methods", "Account"]),
-        wallet.keywords(["Wallet", "Sign-in methods", "Account"]),
+        email
+            .icon(icons::icon("email"))
+            .keywords(["Email", "Sign-in methods", "Account"]),
+        wallet
+            .icon(icons::icon("keychain"))
+            .keywords(["Wallet", "Sign-in methods", "Account"]),
     ]
 }
 
@@ -227,11 +267,9 @@ fn computers(account: &AccountInfo, inputs: &PageInputs) -> SettingItem {
         Some(1) => "1 computer in this account".to_string(),
         Some(n) => format!("{n} computers in this account"),
     };
-    SettingItem::new(count, SettingField::render(move |_, _, _| open())).keywords([
-        "Computers",
-        "devices",
-        "Account",
-    ])
+    SettingItem::new(count, SettingField::render(move |_, _, _| open()))
+        .icon(icons::icon("devices"))
+        .keywords(["Computers", "devices", "Account"])
 }
 
 fn your_data(inputs: &PageInputs) -> Vec<SettingItem> {
@@ -264,6 +302,7 @@ fn your_data(inputs: &PageInputs) -> Vec<SettingItem> {
             "Export account data",
             SettingField::render(move |_, _, _| export()),
         )
+        .icon(icons::icon("export"))
         .description(SharedString::from(said))
         .keywords(["Export account data", "Account"]),
         later("sign-in-with-isonomic", "Sign in with Isonomic"),
@@ -297,16 +336,18 @@ pub fn danger_zone(inputs: &PageInputs) -> Vec<SettingItem> {
             "Sign out on this computer",
             SettingField::render(move |_, _, _| sign_out()),
         )
-        .description(failed("sign-out").unwrap_or_else(|| leaving(account.computers).into()))
-        .keywords(["Sign out", "Danger zone", "Account"]),
+        .icon(icons::icon("logout"))
+        .description(failed("sign-out").unwrap_or_else(|| leaving(Some(account)).into()))
+        .keywords(["Sign out", "This computer", "Account"]),
         SettingItem::new(
             "Close account",
             SettingField::render(move |_, _, _| close()),
         )
+        .icon(icons::icon("trash-can"))
         .description(failed("close").unwrap_or_else(|| match closes {
             true => "Ends the account on every computer.".into(),
             false => format!("Ends the account on every computer. {NOT_YET}").into(),
         }))
-        .keywords(["Close account", "Danger zone", "Account"]),
+        .keywords(["Close account", "This computer", "Account"]),
     ]
 }

@@ -39,7 +39,7 @@ impl Mode {
         match self {
             Mode::Light => "Light",
             Mode::Dark => "Dark",
-            Mode::System => "Match system",
+            Mode::System => "System",
         }
     }
 

@@ -7,6 +7,7 @@
 //! engine with the settings interface. It works now: add, edit, remove
 //! with Undo, paste many, search, import and export.
 
+use ui::assets::IconName;
 use ui::component::alert::Alert;
 use ui::component::button::Button;
 use ui::component::setting::{SettingField, SettingItem};
@@ -44,7 +45,7 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
         "Import and export" => vec![tag(import_export(inputs), "Import and export")],
         "Notes" => vec![tag(
             SettingItem::render(|_, _, _| {
-                states::findable(ids::control(PAGE, "note"), Alert::info("note", NOTE))
+                states::findable(ids::control(PAGE, "note"), states::note("note", NOTE))
             }),
             "Notes",
         )],
@@ -61,7 +62,6 @@ fn button(
     Button::new(id)
         .label(label)
         .small()
-        .outline()
         .on_click(move |_, window, cx| act(window, cx))
 }
 
@@ -130,6 +130,7 @@ fn words(inputs: &PageInputs) -> Vec<SettingItem> {
         items.push(SettingItem::render(move |_, _, _| {
             states::empty(
                 id.clone(),
+                IconName::Book,
                 "No words yet",
                 "Add names and words apps that listen should know.",
                 None,
@@ -155,7 +156,13 @@ fn words(inputs: &PageInputs) -> Vec<SettingItem> {
     if shown.is_empty() {
         let id = ids::control(PAGE, "list");
         items.push(SettingItem::render(move |_, _, _| {
-            states::empty(id.clone(), "No match", "Try other words.", None)
+            states::empty(
+                id.clone(),
+                IconName::Search,
+                "No match",
+                "Try other words.",
+                None,
+            )
         }));
     }
     for (shown_ix, (place, entry)) in shown.into_iter().enumerate() {

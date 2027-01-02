@@ -155,8 +155,13 @@ fn a_feed_without_its_signers_signature_is_never_acted_on() {
     );
     block_on(updater.round());
 
-    // None of it is the person's problem, and nothing was downloaded.
-    assert_eq!(state(&updater), State::default());
+    // None of it is the person's problem, and nothing was downloaded:
+    // only that the check could not be made.
+    let unread = State {
+        unchecked: true,
+        ..State::default()
+    };
+    assert_eq!(state(&updater), unread);
     assert_eq!(site.asked(&archive), 0);
     assert_eq!(install.staged(), None);
 }
@@ -248,12 +253,22 @@ fn a_server_that_cannot_be_reached_is_tried_again_and_not_said() {
     site.publish(vec![new.manifest.clone()]);
     let updater = site.updater(&install, ("0.9.0", "225"), dir.path());
     block_on(updater.round());
-    assert_eq!(state(&updater), State::default());
+    // Not said, but not up to date either: the release it found is known.
+    let missed = State {
+        missed: "0.9.1 (231)".into(),
+        ..State::default()
+    };
+    assert_eq!(state(&updater), missed);
 
-    // No feed at all.
+    // No feed at all: not said as a problem, only that the check could
+    // not be made.
     site.serve("/stable/updates.json", Route::RedirectTo("/nowhere".into()));
     block_on(updater.round());
-    assert_eq!(state(&updater), State::default());
+    let unread = State {
+        unchecked: true,
+        ..State::default()
+    };
+    assert_eq!(state(&updater), unread);
 
     // It comes back: the next round takes the release.
     site.release(&new);

@@ -11,9 +11,6 @@ engine:
   - {name: memory, tier: 1, state: healthy, restart_count: 0, last_healthy_unix: 1796255000}
   log: [The service started., It is ready.]
   profile: {profile: standard, total_memory_bytes: 17179869184, available_memory_bytes: 9663676416}
-  words: [amber, birch, cedar, delta, ember, frost, grove, haven, inlet, jetty, knoll, lemon, maple, north, olive, plum, quartz, river, stone, tulip, umber, violet, willow, yarrow]
-  kit: made for these stories
-  kit_status: {saved_at: null, exported_at: null}
   # Whether online models may be used; null for an engine that can't say.
   remote: null
   sign_in_url: https://sign-in.example/start
@@ -24,6 +21,10 @@ engine:
   - {id: large, name: Large model, capabilities: [chat], remote: false, recommended: false, size_bytes: 40000000000, license: Open, state: not_installed, about: Needs a bigger computer., publisher: Lab, fits: false, fit_reason: Needs more memory than this computer has.}
   providers:
   - {id: lab, name: Lab, format: chat, url: "https://lab.example/v1", state: ready, models: 2}
+  # What remote models used, one row per app, project and model.
+  usage:
+  - {model: lab/chat, replies: 4, input_tokens: 12345, output_tokens: 6789, reasoning_tokens: 0, cached_input_tokens: 0}
+  - {app: com.isonomic.chat, model: lab/chat, replies: 1, input_tokens: 655, output_tokens: 120, reasoning_tokens: 0, cached_input_tokens: 0}
   connections:
   - {id: tracker, name: Tracker, key: tracker, server: {kind: remote, url: "https://tracker.example/mcp"}, state: ready, tools: 2}
   - {id: notes, name: Notes, key: notes, server: {kind: remote, url: "https://notes.example/mcp"}, state: needs_sign_in, tools: 0}

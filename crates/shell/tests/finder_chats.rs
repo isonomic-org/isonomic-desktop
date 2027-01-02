@@ -10,7 +10,6 @@ extern crate ui as gpui;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use futures::future::BoxFuture;
 use isonomic_app::{
     register, App, AppContext, Capabilities, Manifest, MemorySettings, Registration, SettingsStore,
 };
@@ -18,27 +17,16 @@ use isonomic_client::Live;
 use isonomic_proto::agents::{CreateSession, PresetId, SessionId};
 use isonomic_testkit::{Interface, TestEngine};
 use shell::apps::{lineup, AppHost, LINEUP};
-use shell::logs::LogSource;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::test::TestWindowExt as _;
 use ui::{
     div, px, size, AnyView, AnyWindowHandle, AppContext as _, Bounds, Context, Entity, IntoElement,
-    ParentElement as _, Point, Render, SharedString, TestAppContext, Window, WindowBounds,
-    WindowOptions,
+    ParentElement as _, Point, Render, TestAppContext, Window, WindowBounds, WindowOptions,
 };
 
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
+#[path = "support/going.rs"]
+mod going;
 
 /// The links the apps were handed, by any test.
 static LINKS: Mutex<Vec<String>> = Mutex::new(Vec::new());
@@ -102,7 +90,7 @@ fn open(cx: &mut TestAppContext) -> Harness {
     let engine = runtime.block_on(async { TestEngine::new() });
     let kept: Arc<dyn SettingsStore> = Arc::new(MemorySettings::default());
     let client = engine.client_on(runtime.handle());
-    let host = AppHost::new(client.clone(), kept);
+    let host = AppHost::for_fixture(client.clone(), kept);
     let (_, live) = watch::channel(Live::default());
     let (window, shell) = cx.update(|cx| {
         ui::init(cx);
@@ -115,7 +103,7 @@ fn open(cx: &mut TestAppContext) -> Harness {
         };
         ui::open_window(options, cx, |_, cx| {
             cx.new(|cx| {
-                let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                let mut shell = Shell::new(live, cx);
                 let apps: Vec<Registration> = vec![register::<Chat>(), register::<Docs>()];
                 shell.mount_lineup(lineup(&LINEUP, apps), &host, cx);
                 shell.find_sessions(client.agents(), link);
@@ -133,6 +121,12 @@ fn open(cx: &mut TestAppContext) -> Harness {
 }
 
 impl Harness {
+    /// Close the tab of `id` from its close button.
+    fn close(&self, cx: &mut TestAppContext, id: &str) {
+        going::close(cx, self.window, &self.shell, id);
+        cx.run_until_parked();
+    }
+
     /// A session of `app`, made outside the window.
     fn made<A: App>(&self, title: Option<&str>) -> SessionId {
         let client = self
@@ -166,13 +160,9 @@ impl Harness {
         cx.simulate_keystrokes(self.window, keys);
     }
 
-    fn click(&self, cx: &mut TestAppContext, id: &str) {
-        cx.update_window(self.window, |_, window, cx| {
-            window.render_frame(cx);
-            window.click(SharedString::from(id.to_owned()), cx);
-            window.render_frame(cx);
-        })
-        .unwrap();
+    /// Go to the tab of `id` shown last, or open one, as search does.
+    fn go(&self, cx: &mut TestAppContext, id: &str) {
+        going::go(cx, self.window, &self.shell, id);
         cx.run_until_parked();
     }
 
@@ -244,7 +234,7 @@ fn a_chat_is_found_by_its_title_and_opened_by_its_link(cx: &mut TestAppContext) 
     assert!(!h.listed(cx).contains(&"Launch plan".to_owned()));
     h.keys(cx, "escape");
     cx.run_until_parked();
-    h.click(cx, "rail-home");
+    h.close(cx, "com.isonomic.chat");
     h.find(cx);
     h.answered(cx);
     assert_eq!(h.listed(cx)[0], "Launch plan");
@@ -265,8 +255,8 @@ fn what_an_app_on_screen_may_have_deleted_is_not_shown_from_before(cx: &mut Test
     assert_eq!(h.listed(cx), ["Launch plan"], "what it said last");
     h.keys(cx, "escape escape");
     cx.run_until_parked();
-    h.click(cx, "rail-com.isonomic.chat");
-    h.click(cx, "rail-home");
+    h.go(cx, "com.isonomic.chat");
+    h.close(cx, "com.isonomic.chat");
     h.find(cx);
     h.keys(cx, "l a u");
     assert!(h.listed(cx).is_empty());

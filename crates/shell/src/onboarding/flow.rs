@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Onboarding's later steps, from "Sign in to Isonomic" to the handover:
-//! the steps from "Your Isonomic ID" to "Finish", and "Setting up your
-//! workspace".
+//! the steps from "Your Isonomic ID" to "Finish", and "Getting Isonomic
+//! ready".
 //!
 //! Every step comes on the same way: the last step's art turns over and
 //! leaves by the left edge, the next panel slides over the last from the
@@ -94,8 +94,8 @@ pub fn arrived(f: f32) -> f32 {
     )
 }
 
-/// How far the laptop is toward the middle `g` seconds into "Setting up
-/// your workspace" (0 to 1), and the turn it has left to make, in degrees.
+/// How far the laptop is toward the middle `g` seconds into "Getting
+/// Isonomic ready" (0 to 1), and the turn it has left to make, in degrees.
 pub fn centring(g: f32) -> (f32, f32) {
     let there = motion::ease(
         motion::CARRY,
@@ -222,7 +222,7 @@ impl Onboarding {
     }
 
     /// A step's forward button: the next step, or after the last,
-    /// "Setting up your workspace" and the handover.
+    /// "Getting Isonomic ready" and the handover.
     pub fn next_step(&mut self, cx: &mut Context<Self>) {
         let (Some(flow), Some(t), None) = (self.flow, self.terms_now(), self.finishing) else {
             return;
@@ -334,12 +334,12 @@ impl Onboarding {
         cx.notify();
     }
 
-    /// Is "Setting up your workspace" up? It draws the laptop itself.
+    /// Is "Getting Isonomic ready" up? It draws the laptop itself.
     pub(super) fn is_setting_up(&self) -> bool {
         self.finishing.is_some()
     }
 
-    /// Count the "Setting up your workspace" screen's motion as played,
+    /// Count the "Getting Isonomic ready" screen's motion as played,
     /// as a test wants it, and to nothing more: the window is handed over
     /// only once the setup itself is done. False where the screen isn't up.
     pub fn skip_setting_up(&mut self, cx: &mut Context<Self>) -> bool {

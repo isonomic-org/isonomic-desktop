@@ -168,7 +168,16 @@ pub fn check(run: &mut steps::Run, tree: &Tree, check: &str, with: &Value) -> Re
         // in an ellipsis is cut on purpose.
         "no_cut_text" => {
             let runs = painted(tree, &within?)?.into_iter();
-            let cut = runs.filter(|run| run.cut && !run.text.contains('…'));
+            // Navigation labels must stay readable even when the widget
+            // deliberately elides them. The search hint is not a label.
+            let sidebar = with.as_str() == Some("settings-sidebar");
+            let cut = runs.filter(|run| {
+                if sidebar {
+                    run.cut || (run.text.ends_with('…') && run.text != "Search…")
+                } else {
+                    run.cut && !run.text.contains('…')
+                }
+            });
             listed(cut.map(|run| format!("{:?}", run.text)).collect())
         }
         // Every word stands out 4.5 to 1 from what is behind it, or 3 to 1

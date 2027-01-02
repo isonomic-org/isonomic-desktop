@@ -6,6 +6,7 @@
 //! mounted, with what their manifests say. How much space an app uses and
 //! when it was installed need the engine (G4, G14).
 
+use ui::assets::IconName;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::setting::{SettingField, SettingItem};
 use ui::component::Sizable as _;
@@ -46,7 +47,13 @@ fn installed(inputs: &PageInputs) -> Vec<SettingItem> {
     if inputs.apps.is_empty() {
         let id = ids::section(PAGE, "Installed");
         return vec![SettingItem::render(move |_, _, _| {
-            states::empty(id.clone(), "No apps", "No app is on the rail.", None)
+            states::empty(
+                id.clone(),
+                IconName::Apps,
+                "No apps",
+                "No app is installed.",
+                None,
+            )
         })
         .keywords(["Installed apps"])];
     }

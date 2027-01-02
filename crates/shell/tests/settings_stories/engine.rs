@@ -14,10 +14,11 @@ use futures::stream::BoxStream;
 use futures::StreamExt as _;
 use isonomic_client::{ConnectionStates, Live};
 use isonomic_proto::connections::{AddConnection, Connection, ConnectionTool};
-use isonomic_proto::identity::{Identity, KitRestore, KitRestored, KitStatus, RecoveryKit};
+use isonomic_proto::identity::Identity;
 use isonomic_proto::models::{CatalogueEntry, DownloadProgress};
 use isonomic_proto::permissions::{GrantPermission, Permissions, Revocable};
 use isonomic_proto::providers::{AddProvider, ModelProvider};
+use isonomic_proto::usage::ModelUsage;
 use isonomic_proto::HardwareProfile;
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
@@ -31,10 +32,10 @@ use crate::story::only;
 /// The calls that only read: what a page may ask by being shown.
 pub const READS: &[&str] = &[
     "identity.get",
-    "identity.kit_status",
     "models.catalogue",
     "models.providers",
     "models.remote_state",
+    "models.usage",
     "system.profile",
     "connections.list",
     "connections.tools",
@@ -45,9 +46,6 @@ pub const READS: &[&str] = &[
 /// The calls an engine of an earlier version may not know.
 pub const OPTIONAL: &[&str] = &[
     "identity.get",
-    "identity.kit_export",
-    "identity.kit_saved",
-    "identity.kit_restore",
     "models.catalogue",
     "models.download",
     "models.download_cancel",
@@ -57,6 +55,8 @@ pub const OPTIONAL: &[&str] = &[
     "models.remote_state",
     "models.provider_add",
     "models.provider_remove",
+    "models.provider_test",
+    "models.usage",
     "system.profile",
     "connections.list",
     "connections.add",
@@ -76,8 +76,6 @@ const HOLDS: &[&str] = &[
     "connected",
     "connections",
     "identity",
-    "kit",
-    "kit_status",
     "log",
     "models",
     "permissions",
@@ -87,8 +85,8 @@ const HOLDS: &[&str] = &[
     "services",
     "sign_in_url",
     "tools",
+    "usage",
     "version",
-    "words",
 ];
 
 /// Refuse anything in `has` that an engine does not hold.
@@ -260,6 +258,22 @@ impl Engine {
     }
 }
 
+/// Picker paths use the host's separator. Scripted paths may use either.
+fn folder_name(path: &str) -> &str {
+    path.rsplit(['/', '\\']).next().unwrap_or(path)
+}
+
+#[test]
+fn picked_folder_ids_use_only_the_last_component() {
+    for path in [
+        r"C:\Temp\Letters",
+        r"\\server\share\Letters",
+        "/tmp/Letters",
+    ] {
+        assert_eq!(minted(folder_name(path)), "letters");
+    }
+}
+
 /// An id from a name, as the engine mints one.
 fn minted(name: &str) -> String {
     name.to_lowercase().replace(' ', "-")
@@ -270,40 +284,9 @@ impl SettingsEngine for Engine {
         self.live.subscribe()
     }
 
-    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
-        self.call("identity.kit_status", Value::Null, |has| {
-            let held = &has["kit_status"];
-            Ok(json!({"saved_at": held["saved_at"], "exported_at": held["exported_at"]}))
-        })
-    }
-
     fn identity(&self) -> Answer<Identity> {
         self.call("identity.get", Value::Null, |has| {
             Ok(json!({"id": has["identity"], "created": false}))
-        })
-    }
-
-    fn kit_export(&self) -> Answer<RecoveryKit> {
-        self.call("identity.kit_export", Value::Null, |has| {
-            has["kit_status"]["exported_at"] = json!(1_796_255_000);
-            Ok(json!({"id": has["identity"], "words": has["words"], "kit": has["kit"]}))
-        })
-    }
-
-    fn kit_saved(&self) -> Answer<()> {
-        self.call("identity.kit_saved", Value::Null, |has| {
-            has["kit_status"]["saved_at"] = json!(1_796_256_000);
-            Ok(Value::Null)
-        })
-    }
-
-    fn kit_restore(&self, restore: KitRestore) -> Answer<KitRestored> {
-        let with = serde_json::to_value(&restore).unwrap_or_default();
-        self.call("identity.kit_restore", with, |has| {
-            Ok(json!({
-                "id": "restored-id-0001", "words": has["words"], "kit": has["kit"],
-                "kit_made": 1_796_000_000, "note": "The old kit no longer works.",
-            }))
         })
     }
 
@@ -416,6 +399,20 @@ impl SettingsEngine for Engine {
         self.drop_from("models.provider_remove", "providers", json!({"id": id}), id)
     }
 
+    /// The provider as the fixture holds it: a failed one fails again.
+    fn test_provider(&self, id: &str) -> Answer<ModelProvider> {
+        let id = id.to_string();
+        self.call("models.provider_test", json!({"id": id}), move |has| {
+            let listed = has["providers"].as_array().into_iter().flatten();
+            let found = listed.into_iter().find(|p| p["id"] == id.as_str());
+            found.cloned().ok_or("provider_not_found".into())
+        })
+    }
+
+    fn usage(&self) -> Answer<Vec<ModelUsage>> {
+        self.list("models.usage", "usage")
+    }
+
     fn connections(&self) -> Answer<Vec<Connection>> {
         self.list("connections.list", "connections")
     }
@@ -476,7 +473,7 @@ impl SettingsEngine for Engine {
             let held = held(has, &app);
             if let Some(folder) = with["grant"]["folder"].as_object() {
                 let path = folder["path"].as_str().unwrap_or_default();
-                let name = path.rsplit('/').next().unwrap_or(path);
+                let name = folder_name(path);
                 let made = json!({
                     "id": minted(name), "name": name, "path": path,
                     "access": folder["access"], "reachable": true,

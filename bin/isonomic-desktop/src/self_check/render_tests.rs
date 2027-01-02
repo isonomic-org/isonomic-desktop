@@ -4,7 +4,7 @@
 //! The check build's icon check, rendered for real: GPUI's headless
 //! renderer (Metal on macOS; on Linux a software Vulkan driver such as
 //! Mesa lavapipe) draws the real shell through first run, and the pixels
-//! of the rail's Home icon are counted the way the self-check counts them.
+//! of the plus's icon are counted the way the self-check counts them.
 //! Built only with `--features check-build`, and skipped where no headless
 //! renderer starts.
 
@@ -17,25 +17,12 @@ use isonomic_client::Live;
 use isonomic_proto::models::{DownloadProgress, Recommendation};
 use isonomic_proto::HardwareProfile;
 use shell::first_run::{Setup, MEMORY_FLOOR_BYTES};
-use shell::logs::LogSource;
 use shell::Shell;
 use tokio::sync::watch;
 use ui::test::TestWindowExt as _;
 use ui::{AnyWindowHandle, AppContext as _, AssetSource, Entity, HeadlessAppContext, SharedString};
 
 use super::screens::ink_in;
-
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 
 /// First run with everything in place: enough memory, an ID, the model.
 struct Ready;
@@ -131,7 +118,7 @@ fn open(
                 cx,
                 |_, cx| {
                     cx.new(|cx| {
-                        let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                        let mut shell = Shell::new(live, cx);
                         shell.start_first_run(Arc::new(Ready), true, cx);
                         shell
                     })
@@ -161,25 +148,25 @@ fn finish_first_run(cx: &mut HeadlessAppContext, window: AnyWindowHandle, shell:
 }
 
 #[test]
-fn the_rail_icon_draws_after_first_run_and_not_without_icons() {
+fn the_plus_icon_draws_after_first_run_and_not_without_icons() {
     let Some((mut cx, window, shell)) = open(Arc::new(ui::assets::AllAssets)) else {
         eprintln!("skipped: no headless renderer here");
         return;
     };
-    // While first run is up there is no rail: the check can't run yet,
+    // While first run is up there is no plus: the check can't run yet,
     // which is what failed on the Mac when it ran at connect.
-    let during = cx.update(|cx| ink_in(window, "rail-home", cx));
+    let during = cx.update(|cx| ink_in(window, "new-tab", cx));
     assert!(during.is_err(), "{during:?}");
     finish_first_run(&mut cx, window, &shell);
-    let ink = cx.update(|cx| ink_in(window, "rail-home", cx)).unwrap();
-    eprintln!("the rail's Home icon drew {ink} pixels");
-    assert!(ink > 0, "the Home icon drew nothing");
+    let ink = cx.update(|cx| ink_in(window, "new-tab", cx)).unwrap();
+    eprintln!("the plus's icon drew {ink} pixels");
+    assert!(ink > 0, "the plus's icon drew nothing");
 
     let (mut bare, window, shell) = open(Arc::new(NoIcons)).expect("a renderer, as above");
     finish_first_run(&mut bare, window, &shell);
-    let none = bare.update(|cx| ink_in(window, "rail-home", cx)).unwrap();
+    let none = bare.update(|cx| ink_in(window, "new-tab", cx)).unwrap();
     assert_eq!(
         none, 0,
-        "with no icons, nothing should draw in the rail's Home button"
+        "with no icons, nothing should draw in the plus's icon"
     );
 }

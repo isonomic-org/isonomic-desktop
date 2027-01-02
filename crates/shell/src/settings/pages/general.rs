@@ -49,21 +49,25 @@ pub const FIRST: &str = "start-at-login";
 pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     let model = &inputs.model;
     let items = match title {
-        "Startup" => vec![
-            at_login(
+        "Startup" => {
+            let at_login = at_login(
                 inputs,
                 PAGE,
                 "Start Isonomic at login",
                 "Isonomic\u{2019}s services start when you sign in to this computer, with no window open.",
-            ),
-            switch(
-                model,
-                "Show Isonomic in the menu bar",
-                "Keeps an icon in the menu bar while Isonomic runs. Takes effect the next time Isonomic opens.",
-                MENU_BAR,
-                MENU_BAR_DEFAULT,
-            ),
-        ],
+            );
+            // Only where there is a menu bar icon to keep.
+            let menu_bar = crate::menubar::SHOWN.then(|| {
+                switch(
+                    model,
+                    "Show Isonomic in the menu bar",
+                    "Keeps an icon in the menu bar while Isonomic runs. Takes effect the next time Isonomic opens.",
+                    MENU_BAR,
+                    MENU_BAR_DEFAULT,
+                )
+            });
+            std::iter::once(at_login).chain(menu_bar).collect()
+        }
         "Window" => vec![
             keep_running(model),
             switch(
@@ -73,8 +77,8 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
                 CONFIRM_QUIT,
                 CONFIRM_QUIT_DEFAULT,
             ),
-            // The window does not remember the app used last yet, so only
-            // Home could be chosen.
+            // The window does not remember the app used last yet, so there
+            // is nothing to choose.
             states::not_available(
                 ids::control(PAGE, "open-on"),
                 "Open on",
@@ -121,7 +125,6 @@ fn files_folder(inputs: &PageInputs) -> SettingItem {
             Button::new(ids::part(&id, "change"))
                 .label("Change\u{2026}")
                 .small()
-                .outline()
                 .disabled(picking)
                 .on_click(move |_, _, cx| {
                     let _ = view.update(cx, |view, cx| view.choose_files_folder(cx));
@@ -214,7 +217,6 @@ fn language() -> SettingItem {
             .label("English")
             .accessibility_label("Language: English")
             .small()
-            .outline()
             .disabled(true)
     });
     SettingItem::new("Language", field)

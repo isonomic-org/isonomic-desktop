@@ -9,10 +9,11 @@
 use futures::future::BoxFuture;
 use isonomic_client::Live;
 use isonomic_proto::connections::{Connection, ConnectionTool};
-use isonomic_proto::identity::{Identity, KitStatus};
+use isonomic_proto::identity::Identity;
 use isonomic_proto::models::CatalogueEntry;
 use isonomic_proto::permissions::Permissions;
 use isonomic_proto::providers::ModelProvider;
+use isonomic_proto::usage::ModelUsage;
 use isonomic_proto::HardwareProfile;
 use serde_json::json;
 use shell::logs::LogSource;
@@ -23,7 +24,7 @@ use shell::settings::Settings;
 use tokio::sync::watch;
 use ui::{AnyWindowHandle, Context, Entity, TestAppContext};
 
-/// The app on the fake rail.
+/// The app in the fake window.
 pub const APP: &str = "com.isonomic.chat";
 
 /// What the fake engine holds.
@@ -36,6 +37,9 @@ pub enum Lists {
     Empty,
     /// It answers none of these calls.
     Old,
+    /// As filled, from an engine that cannot yet test a provider or count
+    /// what was sent to one.
+    Partial,
 }
 
 pub struct Fake {
@@ -82,7 +86,7 @@ pub fn connection(state: &str) -> Connection {
 
 fn answer<T: Send + 'static>(lists: Lists, filled: impl FnOnce() -> T, empty: T) -> Answer<T> {
     let answer = match lists {
-        Lists::Filled => Ok(filled()),
+        Lists::Filled | Lists::Partial => Ok(filled()),
         Lists::Empty => Ok(empty),
         Lists::Old => Err("This needs an engine update.".to_string()),
     };
@@ -92,10 +96,6 @@ fn answer<T: Send + 'static>(lists: Lists, filled: impl FnOnce() -> T, empty: T)
 impl SettingsEngine for Fake {
     fn live(&self) -> watch::Receiver<Live> {
         self.live.clone()
-    }
-
-    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
-        Box::pin(async { Ok(KitStatus::default()) })
     }
 
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
@@ -129,6 +129,28 @@ impl SettingsEngine for Fake {
 
     fn providers(&self) -> Answer<Vec<ModelProvider>> {
         answer(self.lists, || vec![provider()], Vec::new())
+    }
+
+    /// A test that is still running, so its spinner is drawn; an older
+    /// engine refuses it, so the row says it failed.
+    fn test_provider(&self, _: &str) -> Answer<ModelProvider> {
+        match self.lists {
+            Lists::Partial => answer(Lists::Old, provider, provider()),
+            _ => Box::pin(futures::future::pending()),
+        }
+    }
+
+    fn usage(&self) -> Answer<Vec<ModelUsage>> {
+        if self.lists == Lists::Partial {
+            return answer(Lists::Old, Vec::new, Vec::new());
+        }
+        let row = || ModelUsage {
+            model: "lab/chat".into(),
+            replies: 3,
+            input_tokens: 12_345,
+            ..ModelUsage::default()
+        };
+        answer(self.lists, || vec![row()], Vec::new())
     }
 
     fn connections(&self) -> Answer<Vec<Connection>> {
@@ -190,6 +212,7 @@ pub fn window_parts(view: &mut Settings, cx: &mut Context<Settings>) {
         name: "Chat".into(),
         version: "1.0.0".into(),
         icon: "chat".into(),
+        own_page: None,
         kits: vec!["files".into(), "web".into()],
     };
     view.set_apps(vec![app], cx);
@@ -217,6 +240,8 @@ pub fn window_parts(view: &mut Settings, cx: &mut Context<Settings>) {
         view.put_word(None, entry, cx).expect("a new word");
     }
     view.remove_word("sandbox", cx);
+    // Test connection on the provider's row: running, or refused.
+    view.test_provider("lab".into(), cx);
 }
 
 /// What Capsule & storage's sub-page and dialog, and Dictionary's
@@ -303,6 +328,10 @@ pub fn signed_in() -> Vec<std::sync::Arc<dyn shell::settings::account_port::Acco
             AccountKind::Wallet,
             ChainStatus::OnChain,
         )),
+        std::sync::Arc::new(Scripted::signed_in_with(
+            AccountKind::BuiltIn,
+            ChainStatus::NotOnChainYet,
+        )),
         std::sync::Arc::new(Scripted::default()),
     ]
 }
@@ -319,8 +348,6 @@ pub fn account_dialogs(
     use ui::AppContext as _;
     let mut found = std::collections::BTreeSet::new();
     for which in [
-        Which::Kit,
-        Which::Restore,
         Which::Email,
         Which::Wallet,
         Which::SignOut,

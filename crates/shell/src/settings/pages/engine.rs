@@ -3,17 +3,17 @@
 
 //! Engine: its services as the engine reports them, live; Retry on a
 //! degraded one and its last lines; starting at login and staying when the
-//! window closes (the same settings as General's); the versions; a file of
-//! diagnostics; and restarting the engine.
+//! window closes (the same settings as General's); a file of diagnostics;
+//! and restarting the engine. The versions are on About.
 //!
 //! The services come from the client's watch on `system.subscribe`, so the
 //! page follows them without asking. Everything goes through the SDK's
 //! client: `system.retry`, `system.logs`, `system.shutdown`.
 
 use std::rc::Rc;
+use ui::assets::IconName;
 
 use isonomic_proto::{ServiceState, ServiceStatus};
-use ui::base::h_flex;
 use ui::component::alert::Alert;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::copy_button::CopyButton;
@@ -37,7 +37,6 @@ pub const PAGE: &str = "engine";
 pub const VERSIONS: &str = "versions";
 pub const DIAGNOSTICS: &str = "diagnostics";
 pub const RESTART: &str = "restart";
-pub const FIRST: &str = VERSIONS;
 
 /// The id the services are drawn under: `settings.engine.services`.
 pub fn services_id() -> SharedString {
@@ -46,6 +45,19 @@ pub fn services_id() -> SharedString {
 
 /// The window's version, as built.
 pub const WINDOW_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// This build's number, as releases are numbered; `None` in a build made
+/// without one.
+pub const WINDOW_BUILD: Option<&str> = option_env!("ISONOMIC_BUILD_NUMBER");
+
+/// The window's version as update messages write it, "0.9.0 (335)", so an
+/// update that was installed shows; the bare version without a number.
+pub fn window_version() -> String {
+    match WINDOW_BUILD.filter(|build| !build.is_empty() && *build != "dev") {
+        Some(build) => format!("{WINDOW_VERSION} ({build})"),
+        None => WINDOW_VERSION.to_string(),
+    }
+}
 
 /// What a person calls a service; the technical name when there is no
 /// plainer one.
@@ -61,10 +73,12 @@ pub fn plain_name(service: &str) -> String {
     }
 }
 
-/// A service's state in a word, and how it reads at a glance.
-pub fn state_word(state: ServiceState) -> (&'static str, Tone) {
-    match state {
+/// A service's state in a word, and how it reads at a glance. One starting
+/// again after it was healthy is restarting.
+pub fn state_word(status: &ServiceStatus) -> (&'static str, Tone) {
+    match status.state {
         ServiceState::Healthy => ("Healthy", Tone::Success),
+        ServiceState::Starting if status.last_healthy_unix.is_some() => ("Restarting", Tone::Info),
         ServiceState::Starting => ("Starting", Tone::Info),
         ServiceState::Degraded => ("Degraded", Tone::Danger),
         ServiceState::Stopped => ("Stopped", Tone::Neutral),
@@ -95,12 +109,7 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
             ),
             general::keep_running(&inputs.model),
         ],
-        "Performance" => vec![states::later(
-            ids::control(PAGE, "resource-profile"),
-            "Resource profile",
-            "Comes in a later version.",
-        )],
-        "Diagnostics" => vec![versions(PAGE, inputs), diagnostics(inputs), restart(inputs)],
+        "Diagnostics" => vec![diagnostics(inputs), restart(inputs)],
         _ => return None,
     };
     Some(items)
@@ -151,6 +160,7 @@ fn services(inputs: &PageInputs) -> Vec<SettingItem> {
                 .w_full()
                 .child(states::empty(
                     ids::part(&services_id(), "empty"),
+                    IconName::ServerDns,
                     "No services",
                     "The engine reports no services.",
                     None,
@@ -168,7 +178,7 @@ fn services(inputs: &PageInputs) -> Vec<SettingItem> {
 fn service_row(first: bool, status: &ServiceStatus, inputs: &PageInputs) -> SettingItem {
     let name = plain_name(&status.name);
     let service = status.name.clone();
-    let (word, tone) = state_word(status.state);
+    let (word, tone) = state_word(status);
     let degraded = status.state == ServiceState::Degraded;
     let retrying = inputs.ops.retrying.contains(&service);
     let failed = inputs
@@ -185,7 +195,6 @@ fn service_row(first: bool, status: &ServiceStatus, inputs: &PageInputs) -> Sett
             Button::new(service_id(&service, "retry"))
                 .label("Retry")
                 .small()
-                .outline()
                 .loading(retrying)
                 .disabled(retrying)
                 .on_click(move |_, _, cx| {
@@ -204,35 +213,38 @@ fn service_row(first: bool, status: &ServiceStatus, inputs: &PageInputs) -> Sett
                     logs::open(service.clone(), label.clone(), source, live, window, cx);
                 })
         });
-        let row = h_flex()
-            .id(service_id(&service, ""))
-            .test_support()
-            .gap_2()
-            .items_center()
-            .child(badge)
-            .children(retry)
-            .children(open_log);
-        if first {
-            div()
-                .id(services_id())
-                .test_support()
-                .child(row)
-                .into_any_element()
-        } else {
-            row.into_any_element()
-        }
+        let parts = std::iter::once(badge.into_any_element())
+            .chain(retry.map(IntoElement::into_any_element))
+            .chain(open_log.map(IntoElement::into_any_element));
+        states::row_end(
+            Some(service_id(&service, "")),
+            first.then(services_id),
+            parts,
+        )
     });
+    // The engine reports no start time yet, so there is no "Since".
     let description = match failed {
-        Some(why) => SharedString::from(why),
-        None if status.restart_count > 0 => SharedString::from(format!(
-            "Runs as {}. Restarted {} times.",
-            status.name, status.restart_count
-        )),
-        None => SharedString::from(format!("Runs as {}.", status.name)),
+        Some(why) => Some(SharedString::from(why)),
+        None if status.restart_count > 0 => Some(SharedString::from(format!(
+            "Restarted {} times.",
+            status.restart_count
+        ))),
+        None => None,
     };
-    SettingItem::new(name.clone(), field)
-        .description(description)
-        .keywords([name, status.name.clone(), "Services".into()])
+    let item = SettingItem::new(name.clone(), field).keywords([
+        name,
+        status.name.clone(),
+        "Services".into(),
+    ]);
+    match description {
+        Some(said) => item.description(said),
+        None => item,
+    }
+}
+
+/// The versions as Copy puts them on the clipboard, one a line.
+pub fn copied_versions(engine: &str) -> String {
+    format!("Isonomic Desktop {}\nEngine {engine}", window_version())
 }
 
 /// The window's and the engine's versions, with a way to copy them.
@@ -245,9 +257,9 @@ pub fn versions(page: &'static str, inputs: &PageInputs) -> SettingItem {
             .unwrap_or_else(|| states::NOT_AVAILABLE.to_string());
         let list = DescriptionList::new()
             .columns(1)
-            .item("Isonomic Desktop", WINDOW_VERSION.to_string(), 1)
+            .item("Isonomic Desktop", window_version(), 1)
             .item("Engine", engine.clone(), 1);
-        let copied = format!("Isonomic Desktop {WINDOW_VERSION}\nEngine {engine}");
+        let copied = copied_versions(&engine);
         div()
             .id(id.clone())
             .test_support()
@@ -279,8 +291,7 @@ fn diagnostics(inputs: &PageInputs) -> SettingItem {
             .test_support()
             .child(
                 Button::new(ids::part(&ids::control(PAGE, DIAGNOSTICS), "button"))
-                    .label("Collect diagnostics")
-                    .outline()
+                    .label("Collect\u{2026}")
                     .loading(busy)
                     .disabled(busy || !usable)
                     .on_click(move |_, _, cx| {
@@ -305,8 +316,8 @@ fn restart(inputs: &PageInputs) -> SettingItem {
         let view = view.clone();
         div().id(ids::control(PAGE, RESTART)).test_support().child(
             Button::new(ids::part(&ids::control(PAGE, RESTART), "button"))
-                .label("Restart the engine")
-                .outline()
+                .label("Restart\u{2026}")
+                .danger()
                 .loading(busy)
                 .disabled(busy || !usable)
                 .on_click(move |_, window, cx| {
@@ -332,4 +343,29 @@ fn restart(inputs: &PageInputs) -> SettingItem {
     SettingItem::new("Restart the engine", field)
         .description(description)
         .keywords(["Restart", "Engine"])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn status(state: ServiceState, last_healthy: Option<i64>) -> ServiceStatus {
+        ServiceStatus {
+            name: "postgres".into(),
+            tier: 1,
+            state,
+            restart_count: 0,
+            last_healthy_unix: last_healthy,
+        }
+    }
+
+    #[test]
+    fn starting_again_after_being_healthy_reads_as_restarting() {
+        let word = |state, last_healthy| state_word(&status(state, last_healthy)).0;
+        assert_eq!(word(ServiceState::Starting, None), "Starting");
+        assert_eq!(word(ServiceState::Starting, Some(1)), "Restarting");
+        assert_eq!(word(ServiceState::Healthy, Some(1)), "Healthy");
+        assert_eq!(word(ServiceState::Degraded, Some(1)), "Degraded");
+        assert_eq!(word(ServiceState::Stopped, Some(1)), "Stopped");
+    }
 }

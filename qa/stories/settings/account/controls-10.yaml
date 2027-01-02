@@ -1,0 +1,48 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Connecting a phone wallet by its QR code: the question first, the code
+# with this computer's name, and the steps once it is scanned.
+page: account
+stories:
+- id: account.wallet-dialog.copy
+  title: 'Account: dialog part settings.account.wallet-dialog.copy is drawn while the code waits, and named'
+  covers: {'settings.account.wallet-dialog.{part}': [copy]}
+  given: {account: {signed_in: null, wallet: [waiting, waiting, waiting, waiting, waiting, waiting, waiting, waiting, waiting]}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.wallet}
+  - wait: {until: present, target: settings.account.wallet-dialog}
+  - act: {click: settings.account.wallet-dialog.new}
+  - wait: {until: present, target: settings.account.wallet-dialog.waiting}
+  - expect: {text: {target: settings.account.wallet-dialog.computer, contains: 'This computer: Test Mac, key TEST-FINGERPRINT'}}
+  - expect: {named: settings.account.wallet-dialog.copy}
+  - act: {click: settings.account.wallet-dialog.copy}
+  - expect: {present: settings.account.wallet-dialog.waiting}
+- id: account.wallet-dialog.choose
+  title: 'Account: dialog part settings.account.wallet-dialog.choose asks first, and join pairs for the wallet''s account'
+  covers: {'settings.account.wallet-dialog.{part}': [choose, join, new]}
+  given: {account: {signed_in: null}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.wallet}
+  - wait: {until: present, target: settings.account.wallet-dialog}
+  - expect: {text: {target: settings.account.wallet-dialog.choose, contains: Does this wallet already have an Isonomic Account?}}
+  - expect: {named: settings.account.wallet-dialog.new}
+  - expect: {named: settings.account.wallet-dialog.join}
+  - act: {click: settings.account.wallet-dialog.join}
+  - wait: {until: present, target: settings.account.wallet-dialog.done}
+  backend:
+  - call: {name: account.wallet_begin, with: {purpose: Join}, times: 1}
+- id: account.wallet-dialog.connected
+  title: 'Account: dialog parts settings.account.wallet-dialog.connected and .signing are drawn in their steps'
+  covers: {'settings.account.wallet-dialog.{part}': [connected, signing]}
+  given: {account: {signed_in: null, wallet: [waiting, connected, waiting, waiting, waiting, waiting, waiting]}}
+  steps:
+  - open: settings/account
+  - act: {click: settings.account.sign-in.wallet}
+  - wait: {until: present, target: settings.account.wallet-dialog}
+  - act: {click: settings.account.wallet-dialog.new}
+  - wait: {until: present, target: settings.account.wallet-dialog.connected}
+  - expect: {text: {target: settings.account.wallet-dialog.connected, contains: '“Test Wallet” connected. Approve the request in your wallet.'}}
+  - expect: {absent: settings.account.wallet-dialog.copy}

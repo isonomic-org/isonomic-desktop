@@ -6,6 +6,7 @@
 //! list theirs once they can report them (G12). A key that opens Isonomic
 //! from anywhere needs a system-wide key the window cannot register yet.
 
+use ui::assets::IconName;
 use ui::component::setting::{SettingField, SettingItem};
 use ui::extra::shortcut_keys::ShortcutKeys;
 use ui::{IntoElement as _, SharedString};
@@ -93,8 +94,9 @@ fn shortcuts(searched: bool, inputs: &PageInputs) -> Vec<SettingItem> {
         } else {
             ("No match", "Try other words.")
         };
-        let empty =
-            SettingItem::render(move |_, _, _| states::empty(id.clone(), none.0, none.1, None));
+        let empty = SettingItem::render(move |_, _, _| {
+            states::empty(id.clone(), IconName::Keyboard, none.0, none.1, None)
+        });
         items.push(if searched {
             empty.keywords(["Shortcuts", "Keyboard shortcuts"])
         } else {

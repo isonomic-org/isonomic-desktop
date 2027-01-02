@@ -118,7 +118,7 @@ stories:
   covers: {settings.connectors.open-bundle-file: [drawn]}
   tags: [later]
   steps:
-  - open: settings/connectors/custom
+  - open: settings/connectors/catalog
   - expect: {present: settings.connectors.open-bundle-file, disabled: settings.connectors.open-bundle-file, text: {target: settings.connectors.open-bundle-file, contains: Later}}
   - act: {hover: settings.connectors.open-bundle-file}
   - pass: 1

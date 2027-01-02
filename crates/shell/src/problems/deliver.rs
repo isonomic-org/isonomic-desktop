@@ -25,7 +25,7 @@ use super::ProblemReports;
 
 /// What the person sees after Send.
 pub const SENT: &str = "Sent";
-pub const NOT_SENT: &str = "Couldn't send; kept on this Mac";
+pub const NOT_SENT: &str = concat!("Couldn't send; kept on this ", computer!());
 
 impl ProblemReports {
     /// Send reports with `sender`, to `host` (shown on the setting).

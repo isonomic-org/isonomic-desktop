@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The apps a story mounts beside Home: Chat, and the SDK's smallest app,
+//! The apps a story mounts in the window: Chat, and the SDK's smallest app,
 //! against an engine in memory that grants their tokens and answers them.
 //! What it holds outlives the window, so a story can close and open it.
 
@@ -15,7 +15,7 @@ use isonomic_proto::{ErrorCode, WireError};
 use isonomic_testkit::{DownloadStep, TestEngine};
 use serde_json::Value;
 use shell::apps::AppHost;
-use shell::{install, Shell};
+use shell::Shell;
 use ui::Context;
 
 use crate::story::only;
@@ -28,7 +28,7 @@ pub struct Tabs {
 }
 
 impl Tabs {
-    /// The apps `names` lists, in the rail's order.
+    /// The apps `names` lists, in the plus menu's order.
     pub fn new(names: &Value) -> Result<Self, String> {
         let names: Vec<String> =
             serde_json::from_value(names.clone()).map_err(|e| format!("tabs: {e}"))?;
@@ -53,10 +53,11 @@ impl Tabs {
     }
 
     pub fn mount(&self, shell: &mut Shell, cx: &mut Context<Shell>) {
-        let (requests, queued) = install::requests();
+        let (requests, queued) = shell::requests::requests();
         for name in &self.names {
             let client = self.engine.client_on(self.runtime.handle());
-            let host = AppHost::new(client, self.settings.clone()).with_requests(requests.clone());
+            let host =
+                AppHost::for_fixture(client, self.settings.clone()).with_requests(requests.clone());
             let app = match name.as_str() {
                 "chat" => register::<Chat>(),
                 _ => register::<Hello>(),

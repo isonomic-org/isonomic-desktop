@@ -58,6 +58,10 @@ pub fn call(name: &str, format: usize, url: &str, key: &str) -> Result<AddProvid
     if authority.contains('@') || url.contains('?') || url.contains('#') {
         return Err("Put the key in its own field, not in the address.");
     }
+    // The engine takes no provider without a key.
+    if key.trim().is_empty() {
+        return Err("Enter the provider's API key.");
+    }
     Ok(AddProvider {
         name: name.to_string(),
         key: None,
@@ -252,6 +256,10 @@ mod tests {
         assert!(call("Lab", 0, "http://localhost:x@far.example/v1", "k").is_err());
         assert!(call("Lab", 0, "https://u:k@x.example/v1", "k").is_err());
         assert!(call("Lab", 0, "https://x.example/v1?key=k", "k").is_err());
+        assert_eq!(
+            call("Lab", 0, "https://x.example/v1", " ").unwrap_err(),
+            "Enter the provider's API key."
+        );
         let add = call(" Lab ", 1, "https://x.example/v1 ", " k ").unwrap();
         assert_eq!(add.name, "Lab");
         assert_eq!(add.format, ProviderFormat::Messages);

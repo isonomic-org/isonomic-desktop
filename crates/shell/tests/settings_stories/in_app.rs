@@ -21,7 +21,7 @@ use crate::tree::{Node, Target, Tree};
 
 /// Names the check build's window program.
 pub const PROGRAM: &str = "ISONOMIC_APP";
-/// The gear at the foot of the rail.
+/// The gear in the window's bar.
 const GEAR: &str = "Settings";
 /// How far one turn of the wheel goes, and how many it takes at most to
 /// bring a control into view.
@@ -45,6 +45,10 @@ fn file(home: &Home) -> PathBuf {
 }
 
 impl Real {
+    pub fn capsule(&self) -> PathBuf {
+        self.home.capsule()
+    }
+
     /// An app that starts out keeping `store`, the fixture's settings.
     pub fn new(store: &Value) -> Result<Self, String> {
         let program = std::env::var_os(PROGRAM).ok_or(format!("{PROGRAM} names no program"))?;
@@ -285,6 +289,15 @@ impl Real {
             if let Err(why) = app.call(&shot) {
                 eprintln!("no picture of the window: {why}");
             }
+        }
+        // In the run's own log too: a problem notice covers the window and
+        // takes the next press.
+        let pending = reports::store::Store::in_capsule(&self.home.capsule()).pending();
+        for report in pending {
+            eprintln!(
+                "the app kept a problem report: {}: {}",
+                report.document["kind"], report.document["message"]
+            );
         }
         if let Err(e) = self.home.keep_logs(folder) {
             eprintln!("{}: {e}", folder.display());

@@ -4,7 +4,7 @@
 //! The Data tab: a table of data in the grid, read only or kept by a
 //! store.
 //!
-//! The tab joins the rail the first time a table is shown and stays for
+//! The tab joins the lineup the first time a table is shown and stays for
 //! the rest of the window's life; a later table replaces the one on
 //! screen. Tables are read off the foreground thread by the caller (see
 //! [`ui::data_table::read_delimited`] and
@@ -25,9 +25,9 @@ use ui::data_table::{read_only, DataTable, Editable, Edited, ReadOnly};
 use ui::{AppContext as _, AsyncApp, Context, Entity, SharedString, WeakEntity, Window};
 
 use crate::data_store::{KeptTable, TableStore};
-use crate::{Shell, Tab};
+use crate::{Listed, Shell};
 
-/// The Data tab's id in the rail.
+/// The Data tab's id in the lineup.
 pub const DATA_TAB: &str = "data";
 
 /// A small sample table as comma-separated text, shown when the window is
@@ -70,8 +70,9 @@ impl Shell {
     }
 
     fn bring_data_on_screen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(index) = self.tabs.iter().position(|t| t.id == DATA_TAB) {
-            self.select(index, window, cx);
+        if let Some(of) = self.openable(DATA_TAB) {
+            let at = self.tab_of(of, cx);
+            self.select(at, window, cx);
         }
     }
 
@@ -145,7 +146,7 @@ impl Shell {
     fn add_data_tab(&mut self, cx: &mut Context<Self>) -> Entity<DataTable> {
         let data = cx.new(|cx| DataTable::new("", ReadOnly::empty(), cx));
         self.data = Some(data.clone());
-        self.tabs.push(Tab {
+        self.listed.push(Listed {
             id: DATA_TAB.into(),
             title: "Data".into(),
             icon: "layout-dashboard".into(),

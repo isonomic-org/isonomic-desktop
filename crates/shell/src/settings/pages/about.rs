@@ -1,9 +1,9 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! About & updates: the versions, where updates stand (the same status the
-//! rail's update button shows) with Restart to update once one is ready,
-//! the legal pages, and help.
+//! About & updates: where updates stand for this version (the same status
+//! the bar's update button shows) with Restart to update once one is
+//! ready, the versions with a way to copy them, the legal pages, and help.
 //!
 //! Terms and the privacy policy ship with placeholder text, marked as
 //! such, until the real text is given. What has no way to work yet (a
@@ -14,6 +14,7 @@ use std::rc::Rc;
 
 use ui::base::h_flex;
 use ui::component::button::{Button, ButtonVariants as _};
+use ui::component::copy_button::CopyButton;
 use ui::component::setting::{
     SettingField, SettingGroup, SettingItem, SettingPage, SettingsSelection,
 };
@@ -34,7 +35,7 @@ pub const PAGE: &str = "about";
 /// Controls by name.
 pub const UPDATE_STATUS: &str = "update-status";
 pub const RELAUNCH: &str = "restart-to-update";
-pub const FIRST: &str = engine::VERSIONS;
+pub const FIRST: &str = UPDATE_STATUS;
 
 /// What a build without an update feed says.
 pub const NOT_SET_UP: &str = "Updates are not set up in this build.";
@@ -74,6 +75,13 @@ pub struct AboutInputs {
     pub report: Option<Action>,
 }
 
+/// Said when the last check could not read the feed.
+pub const UNCHECKED: &str =
+    "Isonomic couldn\u{2019}t check for updates. It tries again in a few hours.";
+
+/// The word beside a problem with an update.
+pub const FAILED: &str = "Update failed";
+
 /// The status line and its word.
 pub fn update_word(about: &AboutInputs) -> (&'static str, Tone, String) {
     if !about.updates_on {
@@ -81,6 +89,18 @@ pub fn update_word(about: &AboutInputs) -> (&'static str, Tone, String) {
     }
     let version = &about.status.version;
     let (word, tone, line) = match about.status.stage {
+        UpdateStage::None if !about.status.missed.is_empty() => (
+            "Available",
+            Tone::Info,
+            format!(
+                "Version {} is available, but its download broke off. \
+                 Isonomic tries again at the next check.",
+                about.status.missed
+            ),
+        ),
+        UpdateStage::None if about.status.unchecked => {
+            ("Couldn\u{2019}t check", Tone::Warning, UNCHECKED.into())
+        }
         UpdateStage::None => (
             "Up to date",
             Tone::Success,
@@ -103,7 +123,9 @@ pub fn update_word(about: &AboutInputs) -> (&'static str, Tone, String) {
         ),
     };
     match &about.status.problem {
-        Some(problem) => (word, Tone::Warning, problem.clone()),
+        // The word says the same as the line: a release that was refused
+        // or could not be opened is not "Up to date" or "Ready".
+        Some(problem) => (FAILED, Tone::Warning, problem.clone()),
         None => (word, tone, line),
     }
 }
@@ -111,10 +133,6 @@ pub fn update_word(about: &AboutInputs) -> (&'static str, Tone, String) {
 /// The rows of the section `title`, or `None` when it is not About's.
 pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
     let items = match title {
-        "Version" => vec![
-            engine::versions(PAGE, inputs),
-            sub_page_link(&inputs.selection, 0),
-        ],
         "Updates" => vec![
             status(&inputs.about),
             // The updater checks on its own schedule and has no way to be
@@ -129,11 +147,8 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
                 "Check now",
                 "Isonomic checks for updates every few hours. Checking by hand needs an update to the updater.",
             ),
-            states::later(
-                ids::control(PAGE, "release-channel"),
-                "Release channel",
-                "Comes in a later version.",
-            ),
+            versions(inputs),
+            sub_page_link(&inputs.selection, 0),
         ],
         "Legal" => vec![
             sub_page_link(&inputs.selection, 1),
@@ -215,9 +230,36 @@ fn status(about: &AboutInputs) -> SettingItem {
             .children(button)
             .into_any_element()
     });
-    SettingItem::new("Status", field)
+    let title = format!("Isonomic Desktop {}", engine::window_version());
+    SettingItem::new(SharedString::from(title), field)
         .description(SharedString::from(line))
-        .keywords(["Updates", "Update", "Status"])
+        .keywords(["Updates", "Update", "Status", "Version", "About & updates"])
+}
+
+/// The window's and the engine's versions on one line, and Copy.
+fn versions(inputs: &PageInputs) -> SettingItem {
+    let engine = inputs
+        .live
+        .engine
+        .clone()
+        .unwrap_or_else(|| states::NOT_AVAILABLE.to_string());
+    let line = format!(
+        "Isonomic Desktop {} \u{b7} Engine {engine}",
+        engine::window_version()
+    );
+    let copied = engine::copied_versions(&engine);
+    let field = SettingField::render(move |_, _, _| {
+        let id = ids::control(PAGE, engine::VERSIONS);
+        states::findable(
+            id.clone(),
+            CopyButton::new(ids::part(&id, "copy"))
+                .label("Copy")
+                .value(copied.clone()),
+        )
+    });
+    SettingItem::new("Versions", field)
+        .description(SharedString::from(line))
+        .keywords(["Version", "Versions", "Engine version", "About & updates"])
 }
 
 fn acknowledgements(about: &AboutInputs) -> SettingItem {

@@ -16,6 +16,7 @@ use super::pages::general::START_AT_LOGIN;
 use super::pages::LoginRow;
 use super::{diagnostics, Settings};
 use crate::menubar::LoginToggle;
+use crate::requests::{no_dialog_words, saved_words};
 
 /// The file Collect diagnostics suggests.
 pub const DIAGNOSTICS_FILE: &str = "isonomic-diagnostics.txt";
@@ -152,13 +153,10 @@ impl Settings {
                         cx.background_spawn(async move { std::fs::write(&path, text) })
                             .await
                     };
-                    Some(match written {
-                        Ok(()) => format!("Saved to {}.", path.display()),
-                        Err(error) => format!("Could not save the file: {error}."),
-                    })
+                    Some(saved_words(&path, written))
                 }
                 Ok(Ok(None)) => None,
-                Ok(Err(error)) => Some(format!("Could not open the save dialog: {error}.")),
+                Ok(Err(error)) => Some(no_dialog_words(error)),
                 Err(_) => None,
             };
             let _ = view.update(cx, |view, cx| {

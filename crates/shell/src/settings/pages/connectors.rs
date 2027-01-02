@@ -8,18 +8,21 @@
 //! `connections.list`, `add`, `sign_in`, `remove` and `tools`.
 
 use isonomic_proto::connections::{Connection, ConnectionState};
-use ui::base::h_flex;
-use ui::component::button::{Button, ButtonVariants as _};
+use ui::assets::IconName;
+use ui::component::button::Button;
 use ui::component::setting::{SettingField, SettingItem};
 use ui::component::{Disableable as _, Sizable as _};
 use ui::extra::common::Tone;
 use ui::{div, IntoElement, ParentElement as _, SharedString, Styled as _};
 
 use super::super::dialogs::add_connection::{self, Kind};
-use super::super::{ids, nav, states};
+use super::super::listing::{self, Choice, Tile};
+use super::super::{icons, ids, nav, states};
+use super::connection;
 use super::models::{not_listed, Retry};
 use super::{slug, PageInputs};
 use crate::connectors::{self as catalogue, Access, Connector, Endpoint, CONNECTORS};
+use crate::logos;
 
 pub const PAGE: &str = "connectors";
 pub const FIRST: &str = "connected";
@@ -101,18 +104,19 @@ fn connected(inputs: &PageInputs) -> Vec<SettingItem> {
                 id.clone(),
                 ui::base::v_flex()
                     .w_full()
+                    .items_center()
                     .gap_2()
                     .child(states::empty(
                         ids::part(&id, "empty"),
+                        IconName::Plug,
                         "Nothing connected yet",
                         "Connect a tool and your apps can use it when you ask.",
                         None,
                     ))
                     .child(
                         Button::new(ids::control(PAGE, "connected.browse"))
-                            .label("Open Catalog")
+                            .label("See the catalog")
                             .small()
-                            .outline()
                             .on_click(move |_, window, cx| browse(window, cx)),
                     ),
             )
@@ -122,23 +126,46 @@ fn connected(inputs: &PageInputs) -> Vec<SettingItem> {
     list.iter()
         .enumerate()
         .map(|(ix, connection)| connected_row(ix == 0, connection, inputs))
+        .chain([safety_note()])
         .collect()
+}
+
+/// Said under the list of connections.
+pub const SAFETY: &str =
+    "Apps use a connector only when you ask them to, and you can remove it at any time.";
+
+/// The grey note under the list, with the design's shield.
+fn safety_note() -> SettingItem {
+    SettingItem::render(|_, _, _| {
+        states::findable(
+            ids::control(PAGE, "connected.note"),
+            states::note("note", SAFETY).icon(icons::icon("security")),
+        )
+    })
+}
+
+/// The logo of the catalogue entry `key`, from the logos onboarding shows.
+fn logo(key: Option<&str>) -> Tile {
+    let entry = key.and_then(|key| CONNECTORS.iter().find(|c| c.key == key));
+    Tile::logo(entry.and_then(|c| c.logo).and_then(logos::named))
 }
 
 fn connected_row(first: bool, connection: &Connection, inputs: &PageInputs) -> SettingItem {
     let id = connection.id.clone();
+    let name: SharedString = connection.name.clone().into();
     let (word, tone) = state_word(connection.state);
     let needs = connection.state == ConnectionState::NeedsSignIn;
     let signing = inputs.connectors.signing_in.contains(&id);
     let usable = !inputs.offline;
+    let removable = inputs.engine.is_some() && usable;
     let view = inputs.view.clone();
-    let field = SettingField::render(move |_, _, cx| {
+    let end_name = name.clone();
+    let end = move |window: &mut ui::Window, cx: &mut ui::App| {
         let sign_in = needs.then(|| {
             let (view, id) = (view.clone(), id.clone());
             Button::new(row_id(&id, "sign-in"))
                 .label("Sign in again")
                 .small()
-                .outline()
                 .loading(signing)
                 .disabled(signing || !usable)
                 .on_click(move |_, _, cx| {
@@ -146,29 +173,42 @@ fn connected_row(first: bool, connection: &Connection, inputs: &PageInputs) -> S
                     let _ = view.update(cx, |view, cx| view.sign_in(id, cx));
                 })
         });
-        let open = {
+        let open: states::Action = {
             let (view, id) = (view.clone(), id.clone());
-            Button::new(row_id(&id, ""))
-                .label("Details")
-                .small()
-                .ghost()
-                .on_click(move |_, _, cx| {
-                    let id = id.clone();
-                    let _ = view.update(cx, |view, cx| view.open_connection(id, cx));
-                })
+            std::rc::Rc::new(move |_, cx| {
+                let id = id.clone();
+                let _ = view.update(cx, |view, cx| view.open_connection(id, cx));
+            })
         };
-        let row = h_flex()
-            .gap_2()
-            .items_center()
-            .child(states::badge("state", word, tone, cx))
-            .children(sign_in)
-            .child(open);
-        if first {
-            states::findable(ids::section(PAGE, "Connected"), row).into_any_element()
-        } else {
-            row.into_any_element()
+        let mut choices = vec![Choice::new("Details", open.clone())];
+        if removable {
+            let (view, id, name) = (view.clone(), id.clone(), end_name.clone());
+            let remove: states::Action = std::rc::Rc::new(move |window, cx| {
+                connection::ask_remove(view.clone(), id.clone(), name.to_string(), window, cx)
+            });
+            choices.push(Choice::new("Remove\u{2026}", remove).destructive());
         }
-    });
+        let parts = [
+            Some(states::badge("state", word, tone, cx).into_any_element()),
+            sign_in.map(IntoElement::into_any_element),
+            Some(listing::more(
+                row_id(&id, "more"),
+                format!("More for {end_name}"),
+                choices,
+                window,
+                cx,
+            )),
+            Some(
+                listing::opens(row_id(&id, ""), format!("Open {end_name}"), open)
+                    .into_any_element(),
+            ),
+        ];
+        states::row_end(
+            None,
+            first.then(|| ids::section(PAGE, "Connected")),
+            parts.into_iter().flatten(),
+        )
+    };
     let failed = inputs
         .connectors
         .failed
@@ -180,13 +220,13 @@ fn connected_row(first: bool, connection: &Connection, inputs: &PageInputs) -> S
         n => format!("{n} tools"),
     };
     let description = failed.or_else(|| connection.error.clone()).unwrap_or(tools);
-    SettingItem::new(connection.name.clone(), field)
-        .description(SharedString::from(description))
-        .keywords([
-            connection.name.clone(),
-            "Connected".into(),
-            "Connectors".into(),
-        ])
+    listing::item(
+        name,
+        description,
+        logo(connection.key.as_deref()),
+        ["Connected".into(), "Connectors".into()],
+        end,
+    )
 }
 
 fn catalog(inputs: &PageInputs) -> Vec<SettingItem> {
@@ -209,6 +249,7 @@ fn catalog(inputs: &PageInputs) -> Vec<SettingItem> {
                 id.clone(),
                 states::empty(
                     ids::part(&id, "empty"),
+                    IconName::Search,
                     "No match",
                     "Try other words.",
                     None,
@@ -270,7 +311,7 @@ fn catalog_row(first: bool, connector: &'static Connector, inputs: &PageInputs) 
     let adding = inputs.connectors.adding.contains(connector.key);
     let usable = inputs.engine.is_some() && !inputs.offline;
     let view = inputs.view.clone();
-    let field = SettingField::render(move |_, window, cx| {
+    let end = move |window: &mut ui::Window, cx: &mut ui::App| {
         let id = entry_id(connector.key);
         let shown = if let Some((word, tone)) = state {
             states::badge("connected", word, tone, cx).into_any_element()
@@ -290,7 +331,6 @@ fn catalog_row(first: bool, connector: &'static Connector, inputs: &PageInputs) 
             Button::new(ids::part(&id, "connect"))
                 .label("Connect")
                 .small()
-                .outline()
                 .loading(adding)
                 .disabled(adding || !usable)
                 .on_click(move |_, window, cx| connect(connector, view.clone(), window, cx))
@@ -302,7 +342,7 @@ fn catalog_row(first: bool, connector: &'static Connector, inputs: &PageInputs) 
         } else {
             row.into_any_element()
         }
-    });
+    };
     let failed = inputs
         .connectors
         .failed
@@ -310,13 +350,15 @@ fn catalog_row(first: bool, connector: &'static Connector, inputs: &PageInputs) 
         .filter(|(key, _)| key == connector.key)
         .map(|(_, why)| why.clone());
     let error = connection.and_then(|connection| connection.error.clone());
-    SettingItem::new(connector.name, field)
-        .description(SharedString::from(
-            failed
-                .or(error)
-                .unwrap_or_else(|| connector.about.to_string()),
-        ))
-        .keywords([connector.name, connector.category, "Catalog"])
+    listing::item(
+        connector.name,
+        failed
+            .or(error)
+            .unwrap_or_else(|| connector.about.to_string()),
+        logo(Some(connector.key)),
+        [connector.category.into(), "Catalog".into()],
+        end,
+    )
 }
 
 /// Connect a catalogue entry: ask for its token first where it takes one.
@@ -347,7 +389,6 @@ fn custom(inputs: &PageInputs) -> Vec<SettingItem> {
         Button::new(ids::control(PAGE, "custom.add-remote"))
             .label("Add by address")
             .small()
-            .outline()
             .disabled(!usable)
             .on_click(move |_, window, cx| {
                 add_connection::open(view.clone(), Kind::Address, window, cx)
@@ -362,7 +403,6 @@ fn custom(inputs: &PageInputs) -> Vec<SettingItem> {
             Button::new(ids::control(PAGE, "custom.add-local"))
                 .label("Add a local server")
                 .small()
-                .outline()
                 .disabled(!usable)
                 .on_click(move |_, window, cx| {
                     add_connection::open(view.clone(), Kind::Local, window, cx)

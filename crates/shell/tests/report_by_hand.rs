@@ -9,13 +9,11 @@ extern crate ui as gpui;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
-use futures::future::BoxFuture;
 use isonomic_client::Live;
 use reports::kept::Kept;
 use reports::settings::{self, Mode, ReportSettings};
 use reports::store::Store;
 use serde_json::json;
-use shell::logs::LogSource;
 use shell::problems::ProblemReports;
 use shell::Shell;
 use tokio::sync::watch;
@@ -24,18 +22,6 @@ use ui::test::TestWindowExt as _;
 use ui::{
     AnyWindowHandle, AppContext as _, Entity, TestAppContext, VisualTestContext, WindowOptions,
 };
-
-struct NoLogs;
-
-impl LogSource for NoLogs {
-    fn last_lines(&self, _: &str) -> BoxFuture<'static, Result<Vec<String>, String>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn retry(&self, _: &str) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async { Ok(()) })
-    }
-}
 
 fn keep_report(capsule: &std::path::Path, kind: &str, at: u128) {
     let document = json!({ "format": 1, "kind": kind, "component": { "id": "window" } });
@@ -52,7 +38,7 @@ fn open(
         ui::init(cx);
         ui::open_window(WindowOptions::default(), cx, |_, cx| {
             cx.new(|cx| {
-                let mut shell = Shell::new(live, Arc::new(NoLogs), cx);
+                let mut shell = Shell::new(live, cx);
                 shell.watch_reports(kept, cx);
                 shell
             })
@@ -281,4 +267,28 @@ fn a_report_cancelled_while_it_is_written_is_not_kept(cx: &mut TestAppContext) {
     draw(cx, window);
     assert!(!shown(cx, window, "report-notice"));
     assert!(Kept::in_capsule(capsule.path()).pending().is_empty());
+}
+
+#[ui::test]
+fn a_description_is_never_replaced_by_a_new_notice(cx: &mut TestAppContext) {
+    let capsule = tempfile::tempdir().unwrap();
+    let (window, reports, shell) = open(cx, capsule.path());
+    reports.update(cx, |r, _| r.write_with(writer(capsule.path())));
+    start_by_hand(cx, window, &shell);
+    type_in(cx, window, "Only an unfinished description");
+    keep_report(capsule.path(), "panic", 1);
+    cx.update_window(window, |_, window, cx| {
+        reports.update(cx, |r, cx| r.review(window, cx))
+    })
+    .unwrap();
+    draw(cx, window);
+    assert!(shown(cx, window, "report-by-hand"));
+    assert!(!shown(cx, window, "report-notice"));
+    click(cx, window, "report-by-hand-cancel");
+    draw(cx, window);
+    assert!(shown(cx, window, "report-notice"));
+    let pending = Kept::in_capsule(capsule.path()).pending();
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending[0].document["kind"], "panic");
+    assert!(pending[0].document.get("description").is_none());
 }

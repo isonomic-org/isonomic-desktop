@@ -12,11 +12,9 @@ use std::sync::Arc;
 use futures::future::BoxFuture;
 use isonomic_app::{MemorySettings, SettingsStore};
 use isonomic_client::Live;
-use isonomic_proto::identity::KitStatus;
 use serde_json::{json, Value};
 use shell::logs::LogSource;
 use shell::settings::engine::SettingsEngine;
-use shell::settings::pages::account::KitRow;
 use shell::settings::pages::first_id;
 use shell::settings::{ids, nav, Settings, APP, KEY};
 use tokio::sync::watch;
@@ -35,10 +33,6 @@ struct Engine {
 impl SettingsEngine for Engine {
     fn live(&self) -> watch::Receiver<Live> {
         self.live.clone()
-    }
-
-    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
-        Box::pin(async { Ok(KitStatus::default()) })
     }
 
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
@@ -66,17 +60,49 @@ fn open_with(
     store: Arc<MemorySettings>,
     engine: Option<Arc<dyn SettingsEngine>>,
 ) -> Harness {
+    open_drawing(cx, store, engine, true)
+}
+
+/// The window as people get it, without what this version leaves out.
+fn open_shipped(cx: &mut TestAppContext) -> Harness {
+    open_drawing(cx, Arc::new(MemorySettings::default()), None, false)
+}
+
+/// The window; `left_out` draws what this version leaves out too, as most
+/// of these tests check those rows.
+fn open_drawing(
+    cx: &mut TestAppContext,
+    store: Arc<MemorySettings>,
+    engine: Option<Arc<dyn SettingsEngine>>,
+    left_out: bool,
+) -> Harness {
+    open_at(cx, store, engine, left_out, size(px(1376.), px(968.)))
+}
+
+fn open_at(
+    cx: &mut TestAppContext,
+    store: Arc<MemorySettings>,
+    engine: Option<Arc<dyn SettingsEngine>>,
+    left_out: bool,
+    dimensions: ui::Size<ui::Pixels>,
+) -> Harness {
     let (window, view) = cx.update(|cx| {
         ui::init(cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: Point::default(),
-                size: size(px(1376.), px(968.)),
+                size: dimensions,
             })),
             ..Default::default()
         };
         ui::open_window(options, cx, |_, cx| {
-            cx.new(|cx| Settings::new(store, engine, cx))
+            cx.new(|cx| {
+                let view = Settings::new(store, engine, cx);
+                match left_out {
+                    true => view.showing_left_out(),
+                    false => view,
+                }
+            })
         })
         .expect("open test window")
     });
@@ -191,9 +217,14 @@ fn listed(cx: &mut TestAppContext, h: &Harness) -> Vec<String> {
 
 #[ui::test]
 fn the_sidebar_lists_every_page_in_order(cx: &mut TestAppContext) {
-    let h = open(cx);
+    let h = open_shipped(cx);
+    let labels = listed(cx, &h);
+    assert_eq!(nav::pages().count(), 17);
+    for omitted in ["Memory", "Skills"] {
+        assert!(!labels.iter().any(|label| label == omitted));
+    }
     let titles: Vec<String> = nav::pages().map(|page| page.title.to_string()).collect();
-    let shown: Vec<String> = listed(cx, &h)
+    let shown: Vec<String> = labels
         .into_iter()
         .filter(|label| titles.contains(label))
         .collect();
@@ -317,7 +348,7 @@ fn a_change_made_before_the_kept_settings_arrive_wins(cx: &mut TestAppContext) {
         ui::init(cx);
         let kept = Arc::clone(&store);
         ui::open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|cx| Settings::new(kept, None, cx))
+            cx.new(|cx| Settings::new(kept, None, cx).showing_left_out())
         })
         .expect("open test window")
     });
@@ -342,7 +373,7 @@ fn nothing_kept_is_lost_to_a_change_before_it_is_read(cx: &mut TestAppContext) {
         ui::init(cx);
         let kept = Arc::clone(&store);
         ui::open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|cx| Settings::new(kept, None, cx))
+            cx.new(|cx| Settings::new(kept, None, cx).showing_left_out())
         })
         .expect("open test window")
         .1
@@ -370,7 +401,7 @@ fn a_reset_before_the_kept_settings_arrive_is_kept(cx: &mut TestAppContext) {
         ui::init(cx);
         let kept = Arc::clone(&store);
         ui::open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|cx| Settings::new(kept, None, cx))
+            cx.new(|cx| Settings::new(kept, None, cx).showing_left_out())
         })
         .expect("open test window")
         .1
@@ -386,31 +417,122 @@ fn a_reset_before_the_kept_settings_arrive_is_kept(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
-fn the_kit_row_says_the_engine_is_not_running_and_asks_once_it_is(cx: &mut TestAppContext) {
-    let (tell, live) = watch::channel(Live::default());
-    let engine: Arc<dyn SettingsEngine> = Arc::new(Engine { live });
-    let h = open_with(cx, Arc::new(MemorySettings::default()), Some(engine));
-    h.view.update(cx, |view, cx| view.refresh(cx));
-    cx.run_until_parked();
-    let row = h.view.read_with(cx, |view, _| view.kit().cloned());
-    assert_eq!(
-        row,
-        Some(KitRow::Failed("the engine is not running".into()))
+fn the_menu_bar_row_is_offered_only_where_there_is_a_menu_bar_icon(cx: &mut TestAppContext) {
+    // Kit switches have no window control ID. Search indexes the actual rows.
+    for (title, expected) in [
+        ("Keep Isonomic running when the window is closed", true),
+        ("Show Isonomic in the menu bar", cfg!(target_os = "macos")),
+    ] {
+        let h = open(cx);
+        search(cx, &h, title);
+        let pages = listed(cx, &h);
+        assert_eq!(
+            pages.iter().any(|page| page == "General"),
+            expected,
+            "searching {title}: {pages:?}"
+        );
+    }
+}
+
+#[ui::test]
+fn rows_for_a_later_version_are_left_out_of_the_window(cx: &mut TestAppContext) {
+    let h = open_shipped(cx);
+    assert!(shows(cx, &h, &ids::control("general", "files-folder")));
+    for later in [
+        "open-on",
+        "apps-kept-loaded",
+        "time-format",
+        "first-day-of-week",
+    ] {
+        let why = format!("{}.why", ids::control("general", later));
+        assert!(!shows(cx, &h, &why), "{later}");
+    }
+}
+
+#[gpui::test]
+fn only_this_device_is_left_out_of_the_window(cx: &mut TestAppContext) {
+    let link = ids::control("privacy", "summary.only-this-device");
+    // Drawn where the window shows what this version leaves out...
+    let h = open_with(cx, Arc::new(MemorySettings::default()), None);
+    go(cx, &h, "privacy");
+    assert!(shows(cx, &h, &link));
+    // ...and not in the window people get, though the note stays.
+    let h = open_shipped(cx);
+    go(cx, &h, "privacy");
+    assert!(!shows(cx, &h, &link));
+    assert!(shows(cx, &h, &ids::control("privacy", "summary")));
+}
+
+#[ui::test]
+fn notification_switches_stay_visible_in_both_tab_directions(cx: &mut TestAppContext) {
+    use shell::settings::pages::appearance;
+    let h = open_at(
+        cx,
+        Arc::new(MemorySettings::default()),
+        None,
+        false,
+        size(px(900.), px(700.)),
     );
-    assert_eq!(row.unwrap().status(), "Unknown");
-    // Drawn without asking again, while the engine is still not running.
-    go(cx, &h, "account");
-    assert_eq!(
-        h.view.read_with(cx, |view, _| view.kit().cloned()),
-        Some(KitRow::Failed("the engine is not running".into()))
-    );
-    tell.send_replace(Live {
-        connected: true,
-        ..Live::default()
+    let model = h.view.read_with(cx, |view, _| view.model().clone());
+    model.update(cx, |model, cx| {
+        model.set(appearance::MODE, json!("dark"), cx);
+        model.set(appearance::TEXT_SIZE, json!("larger"), cx);
+        model.set(appearance::REDUCE_MOTION, json!(true), cx);
     });
-    cx.run_until_parked();
-    assert_eq!(
-        h.view.read_with(cx, |view, _| view.kit().cloned()),
-        Some(KitRow::Known(KitStatus::default()))
-    );
+    cx.update(|cx| appearance::apply(&model, cx));
+    go(cx, &h, "notifications");
+    cx.update_window(h.window, |_, window, cx| {
+        h.view.read(cx).take_focus().focus(window, cx);
+    })
+    .unwrap();
+    let step = |back: bool, cx: &mut TestAppContext| {
+        cx.update_window(h.window, |_, window, cx| {
+            if back {
+                window.focus_prev(cx)
+            } else {
+                window.focus_next(cx)
+            }
+        })
+        .unwrap();
+        for _ in 0..4 {
+            frame(cx, &h);
+            cx.run_until_parked();
+        }
+        cx.update_window(h.window, |_, window, _| {
+            window
+                .find_all_by_role(Role::Switch)
+                .into_iter()
+                .find(|row| row.focused() == Some(true))
+                .map(|row| {
+                    assert!(
+                        row.visible(),
+                        "{:?} is clipped at {:?}",
+                        row.label(),
+                        row.bounds()
+                    );
+                    row.label().unwrap().to_owned()
+                })
+        })
+        .unwrap()
+    };
+    let labels = [
+        "Approvals waiting",
+        "Downloads finished or failed",
+        "Engine problems",
+        "Updates ready",
+        "Backups failed",
+        "Account changes",
+        "Play a sound",
+        "Show a badge on the icon",
+        "Show content in notifications",
+    ];
+    // Pass search and the sidebar, then require one key per switch.
+    let first = (0..32).find_map(|_| step(false, cx));
+    assert_eq!(first.as_deref(), Some(labels[0]));
+    for label in &labels[1..] {
+        assert_eq!(step(false, cx).as_deref(), Some(*label));
+    }
+    for label in labels.iter().rev().skip(1) {
+        assert_eq!(step(true, cx).as_deref(), Some(*label));
+    }
 }

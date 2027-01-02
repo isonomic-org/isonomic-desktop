@@ -1,8 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Account's sign-in dialogs: an email and its one-time code, connecting a
-//! wallet, signing out on this computer, and the typed confirmations of
+//! Account's sign-in dialogs: an email and its one-time code (connecting a
+//! wallet is in `wallet`), signing out on this computer, and the typed confirmations of
 //! closing the account and removing a computer. Each draws where its flow
 //! stands in the view and goes through the account port.
 
@@ -24,15 +24,12 @@ use ui::{
     ParentElement as _, SharedString, Styled as _, TestSupportExt as _, WeakEntity, Window,
 };
 
-use super::super::account_port::{
-    leaving, no_mail, EmailSignedIn, SignInWith, WalletStatus, NO_SIGN_IN,
-};
-use super::super::data::Loaded;
-use super::super::data_account::{well_formed, AccountData, ONE_AT_A_TIME};
+use super::super::account_port::{leaving, no_mail, NO_SIGN_IN};
+use super::super::data_account::{well_formed, AccountData, EmailFlow, EmailFor, ONE_AT_A_TIME};
 use super::super::{ids, only_here, Settings};
 use crate::dialog_keys::pressable;
 
-use super::account::{action, closing, leave, line, on, open, Shown, Which};
+use super::account::{action, closing, leave, line, on, Shown, Which};
 
 /// What these dialogs keep between frames.
 pub struct Parts {
@@ -46,8 +43,12 @@ pub struct Parts {
     /// What came of the typed confirmation.
     pub(super) confirmed: Arc<Mutex<Option<Typed>>>,
     /// What the code field was last told, so it is told once.
-    told: Arc<Mutex<(Option<String>, Option<u32>)>>,
+    told: Arc<Mutex<Told>>,
 }
+
+/// The code field's error, its wait to resend, and whether the code asked
+/// for is the one sent to the account's own address.
+type Told = (Option<String>, Option<u32>, bool);
 
 impl Parts {
     pub fn new(
@@ -155,12 +156,49 @@ fn typed_dialog(
 }
 
 /// Said at the code itself when it did not sign the person in.
-const CODE_FAILED: &str = "That didn\u{2019}t work.";
+const CODE_FAILED: &str = "You weren\u{2019}t signed in.";
+const NOT_ADDED: &str = "Your email wasn\u{2019}t added.";
+const NOT_CHANGED: &str = "Your email wasn\u{2019}t changed.";
 /// Said where signing out can't delete the data on this computer.
 pub const KEEPS_DATA: &str = "Deleting the data on this computer isn\u{2019}t available yet.";
 
 const EMAIL_TITLE: &str = "Sign in with email";
-const WALLET_TITLE: &str = "Connect a wallet";
+const ADD_TITLE: &str = "Add an email";
+const CHANGE_TITLE: &str = "Change your email";
+
+/// The email step's title: its flow's, or before one starts (while "Only
+/// this device" is asked), whether signed in.
+pub fn email_title(data: &AccountData) -> &'static str {
+    let purpose = match &data.email {
+        Some(flow) => flow.purpose,
+        None => match data.signed_in().map(|account| account.email.is_some()) {
+            Some(true) => EmailFor::Change,
+            Some(false) => EmailFor::Add,
+            None => EmailFor::SignIn,
+        },
+    };
+    match purpose {
+        EmailFor::SignIn => EMAIL_TITLE,
+        EmailFor::Add => ADD_TITLE,
+        EmailFor::Change => CHANGE_TITLE,
+    }
+}
+
+/// Where a code was sent: the address typed, or, changing once its code
+/// is in, the address the account has.
+fn code_sent_to(data: &AccountData, flow: &EmailFlow) -> String {
+    let current = data.signed_in().and_then(|account| account.email.clone());
+    match (flow.new_code.is_some(), current) {
+        (true, Some(current)) => match &flow.shown_too {
+            Some(code) => no_mail(&current, code),
+            None => format!("We also sent a 6-digit code to {current}, the address your account has now. Enter it to finish."),
+        },
+        _ => match &flow.shown {
+            Some(code) => no_mail(&flow.email, code),
+            None => format!("We sent a 6-digit code to {}.", flow.email),
+        },
+    }
+}
 
 /// The body of the dialog `which`.
 pub fn body(
@@ -172,22 +210,24 @@ pub fn body(
 ) -> Shown {
     if let Some(only) = &data.only_here {
         match which {
-            Which::Email => return only_here::body(which, EMAIL_TITLE.into(), view, only),
-            Which::Wallet => return only_here::body(which, WALLET_TITLE.into(), view, only),
+            Which::Email => return only_here::body(which, email_title(data).into(), view, only),
+            Which::Wallet => {
+                return only_here::body(which, super::wallet::TITLE.into(), view, only)
+            }
             _ => {}
         }
     }
     match which {
         Which::Email => email(view, data, parts, cx),
-        Which::Wallet => wallet(view, data),
-        Which::SignOut => sign_out(view, data, parts, cx),
+        Which::Wallet => super::wallet::body(view, data),
+        Which::SignOut => sign_out(view, data, parts),
         _ => typed(which, view, data, parts, cx),
     }
 }
 
 fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mut App) -> Shown {
     let id = Which::Email.id();
-    let title: SharedString = EMAIL_TITLE.into();
+    let title: SharedString = email_title(data).into();
     let Some(flow) = &data.email else {
         return (
             title,
@@ -196,13 +236,7 @@ fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mu
         );
     };
     if let Some(done) = flow.done {
-        let said = match done {
-            EmailSignedIn::NewAccount => {
-                "You\u{2019}re signed in. Your account is not on the chain yet."
-            }
-            EmailSignedIn::SignedIn => "You\u{2019}re signed in.",
-            EmailSignedIn::Joined => "You\u{2019}re signed in. This computer is in your account.",
-        };
+        let said = done.said(data.signed_in().map(|account| account.kind));
         return (
             title,
             line(ids::part(&id, "signed-in"), said),
@@ -256,11 +290,22 @@ fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mu
     // Tell the code field what changed, once each.
     let resend = flow.resend_in(Instant::now()) as u32;
     let mut told = parts.told.lock().unwrap();
+    // Changing: each address's code in turn, in an empty field.
+    let step = flow.new_code.is_some();
+    if told.2 != step {
+        told.2 = step;
+        parts.code.update(cx, |field, cx| field.set_code("", cx));
+    }
     if told.0 != flow.code_error {
         told.0 = flow.code_error.clone();
         // The field has one line and cuts a longer reason off: the whole
         // of it is said below.
-        let error = flow.code_error.as_ref().map(|_| CODE_FAILED.into());
+        let failed = match flow.purpose {
+            EmailFor::SignIn => CODE_FAILED,
+            EmailFor::Add => NOT_ADDED,
+            EmailFor::Change => NOT_CHANGED,
+        };
+        let error = flow.code_error.as_ref().map(|_| failed.into());
         parts
             .code
             .update(cx, |field, cx| field.set_error(error, cx));
@@ -276,11 +321,8 @@ fn email(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mu
         .update(cx, |field, cx| field.set_checking(flow.busy, cx));
     body = body
         .child(line(
-            ids::part(&id, "code-sent"),
-            match &flow.shown {
-                Some(code) => no_mail(&flow.email, code),
-                None => format!("We sent a 6-digit code to {}.", flow.email),
-            },
+            ids::part(&id, if step { "old-code-sent" } else { "code-sent" }),
+            code_sent_to(data, flow),
         ))
         .child(
             div()
@@ -313,73 +355,7 @@ fn closing_button(
     action(dialog, "cancel", "Cancel", leave(view))
 }
 
-fn wallet(view: &WeakEntity<Settings>, data: &AccountData) -> Shown {
-    let id = Which::Wallet.id();
-    let title: SharedString = WALLET_TITLE.into();
-    let Some(flow) = &data.wallet else {
-        return (
-            title,
-            line(ids::part(&id, "not-available"), NO_SIGN_IN),
-            closing(view, &id),
-        );
-    };
-    let again = || {
-        DialogFooter::new().child(closing_button(view, &id)).child(
-            action(
-                &id,
-                "again",
-                "Try again",
-                on(view, |v, cx| v.ask_to_sign_in(SignInWith::Wallet, cx)),
-            )
-            .primary(),
-        )
-    };
-    let code = match &flow.page {
-        Loaded::Ready(page) => page.code.as_ref(),
-        Loaded::Waiting => {
-            return (
-                title,
-                line(ids::part(&id, "starting"), "Starting\u{2026}"),
-                closing(view, &id),
-            );
-        }
-        Loaded::Failed(why) => {
-            return (title, line(ids::part(&id, "failed"), why.clone()), again())
-        }
-    };
-    let (name, said, footer) = match &flow.status {
-        WalletStatus::Waiting => (
-            "waiting",
-            format!(
-                "Connect your wallet in your browser.{} It will ask you to prove its address is \
-                 yours. Your Isonomic Account will be as safe as this wallet. Whoever controls \
-                 the wallet controls the account.",
-                code.map_or_else(String::new, |code| format!(
-                    " Check that the page shows {code}."
-                ))
-            ),
-            DialogFooter::new()
-                .child(closing_button(view, &id))
-                .child(action(
-                    &id,
-                    "page-again",
-                    "Open the page again",
-                    on(view, |v, cx| v.open_wallet_page(cx)),
-                )),
-        ),
-        WalletStatus::Declined => ("declined", "You declined in your wallet.".into(), again()),
-        WalletStatus::NoAnswer => ("no-answer", "No answer from the wallet.".into(), again()),
-        WalletStatus::Refused(why) => ("refused", why.clone(), closing(view, &id)),
-        WalletStatus::Done(address) => (
-            "done",
-            format!("You\u{2019}re signed in. Your account is {address}."),
-            closing(view, &id),
-        ),
-    };
-    (title, line(ids::part(&id, name), said), footer)
-}
-
-fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: &mut App) -> Shown {
+fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts) -> Shown {
     let id = Which::SignOut.id();
     let title: SharedString = "Sign out on this computer".into();
     let Some(flow) = &data.sign_out else {
@@ -394,7 +370,6 @@ fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: 
             closing(view, &id),
         );
     };
-    let guard = view.upgrade().is_some_and(|v| v.read(cx).kit_guard());
     let delete = flow.delete_data;
     let choice = |name: &str, label: &'static str, on_delete: bool| {
         let view = view.clone();
@@ -409,7 +384,7 @@ fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: 
     let mut body = v_flex()
         .gap_3()
         .w_full()
-        .child(leaving(data.signed_in().and_then(|a| a.computers)))
+        .child(leaving(data.signed_in()))
         .child(choice("keep-data", "Keep my data on this computer", false))
         .child(choice(
             "delete-data",
@@ -427,26 +402,9 @@ fn sign_out(view: &WeakEntity<Settings>, data: &AccountData, parts: &Parts, cx: 
     if flow.blocked {
         body = body.child(line(ids::part(&id, "blocked"), ONE_AT_A_TIME));
     }
-    let footer = DialogFooter::new().child(closing_button(view, &id).track_focus(&parts.cancel));
-    let footer = if guard {
-        body = body.child(line(
-            ids::part(&id, "kit-guard"),
-            "Save your recovery kit first. This is the only computer in your account.",
-        ));
-        let release = leave(view);
-        let view = view.clone();
-        footer.child(action(
-            &id,
-            "save-kit",
-            "Save recovery kit",
-            move |window, cx| {
-                release(window, cx);
-                open(view.clone(), Which::Kit, window, cx);
-            },
-        ))
-    } else {
-        footer.child(action(&id, "confirm", "Sign out", on(view, |v, cx| v.sign_out(cx))).primary())
-    };
+    let footer = DialogFooter::new()
+        .child(closing_button(view, &id).track_focus(&parts.cancel))
+        .child(action(&id, "confirm", "Sign out", on(view, |v, cx| v.sign_out(cx))).primary());
     (title, body.into_any_element(), footer)
 }
 

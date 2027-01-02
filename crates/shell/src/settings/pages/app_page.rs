@@ -1,15 +1,14 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! One app's page, under Apps in the sidebar: the folders linked to it,
-//! its web access and the approvals it remembers. No app is named here:
-//! what a page shows follows from the tool kits its app's manifest names.
+//! One app’s local settings and, where requested, its permission controls.
 //!
-//! Every change goes to the engine (`permissions.grant`,
+//! Every permission change goes to the engine (`permissions.grant`,
 //! `permissions.revoke`) and the app is read again after it. Unlinking and
 //! revoking need no dialog: the app asks again next time.
 
 use std::rc::Rc;
+use ui::assets::IconName;
 
 use isonomic_proto::agents::kits::Effect;
 use isonomic_proto::permissions::{
@@ -19,7 +18,7 @@ use ui::base::{h_flex, v_flex};
 use ui::component::alert::Alert;
 use ui::component::button::Button;
 use ui::component::setting::{SettingField, SettingGroup, SettingItem, SettingPage};
-use ui::component::{Disableable as _, Sizable as _};
+use ui::component::{ActiveTheme as _, Disableable as _, Sizable as _};
 use ui::{div, IntoElement, ParentElement as _, SharedString, Styled as _};
 
 use super::super::app_pages::InstalledApp;
@@ -47,12 +46,19 @@ pub fn part_id(id: &str, name: &str) -> SharedString {
 }
 
 /// The page of `app`.
-pub fn build(app: &InstalledApp, inputs: &PageInputs) -> SettingPage {
+pub fn build(app: &InstalledApp, inputs: &PageInputs, cx: &mut ui::App) -> SettingPage {
     let page = SettingPage::new(app.name.clone())
         .key(app.key())
         .icon(icons::icon(&app.icon))
         // What an app may reach has no default to go back to.
         .resettable(false);
+    let page = match &app.own_page {
+        Some(own) => own.draw(page, cx),
+        None => page,
+    };
+    if !app.has_permissions() {
+        return page;
+    }
     let held = match inputs.privacy.held.get(&app.id) {
         Some(Loaded::Ready(held)) => held,
         held => {
@@ -142,7 +148,6 @@ fn folders(app: &InstalledApp, held: &Permissions, inputs: &PageInputs) -> Vec<S
         Button::new(part_id(&id, "link-folder"))
             .label("Link a folder")
             .small()
-            .outline()
             .loading(picking)
             .disabled(picking || !usable)
             .on_click(move |_, _, cx| {
@@ -153,52 +158,47 @@ fn folders(app: &InstalledApp, held: &Permissions, inputs: &PageInputs) -> Vec<S
     let link = SettingItem::new("Link a folder", link)
         .description("The app reads it without asking, and asks before each change.")
         .keywords(words(app, FOLDERS));
-    let list: Vec<LinkedFolder> = held.folders.clone();
-    let (view, app_id) = (inputs.view.clone(), app.id.clone());
-    let shown = SettingItem::render(move |_, _, _| {
-        if list.is_empty() {
-            return states::empty(
+    if held.folders.is_empty() {
+        let app_id = app.id.clone();
+        let none = SettingItem::render(move |_, _, _| {
+            states::empty(
                 part_id(&app_id, "folders"),
+                IconName::Folder,
                 "No folders linked",
                 "The app can\u{2019}t read any of your files.",
                 None,
             )
-            .into_any_element();
-        }
-        let mut rows = v_flex().w_full().gap_2();
-        for folder in &list {
-            let unlink_id = part_id(&app_id, &format!("folders.{}.unlink", slug(&folder.id)));
-            let (view, app_id, folder_id) = (view.clone(), app_id.clone(), folder.id.clone());
-            let waiting = busy.contains(&folder.id);
-            let unlink = Button::new(unlink_id)
+            .into_any_element()
+        });
+        return vec![link, none.keywords(words(app, FOLDERS))];
+    }
+    let rows = held.folders.iter().enumerate().map(|(ix, folder)| {
+        let unlink_id = part_id(&app.id, &format!("folders.{}.unlink", slug(&folder.id)));
+        let (view, app_id, folder_id) = (inputs.view.clone(), app.id.clone(), folder.id.clone());
+        let waiting = busy.contains(&folder.id);
+        let field = SettingField::render(move |_, _, _| {
+            let (view, app, id) = (view.clone(), app_id.clone(), folder_id.clone());
+            let unlink = Button::new(unlink_id.clone())
                 .label("Unlink")
                 .small()
-                .outline()
                 .loading(waiting)
                 .disabled(waiting || !usable)
                 .on_click(move |_, _, cx| {
-                    let (app, id) = (app_id.clone(), folder_id.clone());
+                    let (app, id) = (app.clone(), id.clone());
                     let _ = view.update(cx, |view, cx| view.unlink_folder(app, id, cx));
                 });
-            rows = rows.child(
-                h_flex()
-                    .w_full()
-                    .gap_2()
-                    .justify_between()
-                    .child(
-                        // A long path wraps, so Unlink stays in view.
-                        v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .child(div().child(folder.name.clone()))
-                            .child(div().text_sm().child(folder_line(folder))),
-                    )
-                    .child(unlink),
-            );
-        }
-        states::findable(part_id(&app_id, "folders"), rows).into_any_element()
+            // The first row carries the list's id, so the search lands on it.
+            if ix == 0 {
+                states::findable(part_id(&app_id, "folders"), unlink).into_any_element()
+            } else {
+                unlink.into_any_element()
+            }
+        });
+        SettingItem::new(folder.name.clone(), field)
+            .description(folder_line(folder))
+            .keywords(words(app, FOLDERS))
     });
-    vec![link, shown.keywords(words(app, FOLDERS))]
+    std::iter::once(link).chain(rows).collect()
 }
 
 /// A folder's path, access and whether it can be reached now.
@@ -209,7 +209,7 @@ pub fn folder_line(folder: &LinkedFolder) -> String {
         _ => "Access from a newer engine",
     };
     let reach = if folder.reachable {
-        ""
+        " · Reachable"
     } else {
         " \u{b7} Can\u{2019}t be reached now"
     };
@@ -255,48 +255,70 @@ pub fn effect_words(approval: &RememberedApproval) -> String {
 }
 
 fn approvals(app: &InstalledApp, held: &Permissions, inputs: &PageInputs) -> SettingItem {
-    let list: Vec<RememberedApproval> = always(held).into_iter().cloned().collect();
+    let list: Vec<_> = always(held)
+        .into_iter()
+        .map(|approval| (approval.id.clone(), effect_words(approval)))
+        .collect();
+    let mut keywords = words(app, APPROVALS).to_vec();
+    keywords.extend(
+        list.iter()
+            .map(|(_, effect)| SharedString::from(effect.clone())),
+    );
     // Clear all is revoking them already.
     let usable = usable(inputs) && !inputs.privacy.clearing;
     let busy = inputs.privacy.busy_of(&app.id);
     let (view, app_id) = (inputs.view.clone(), app.id.clone());
-    SettingItem::render(move |_, _, _| {
+    SettingItem::render(move |_, _, cx| {
         if list.is_empty() {
             return states::empty(
                 part_id(&app_id, "approvals"),
+                IconName::CheckmarkOutline,
                 "Nothing remembered",
                 "The app asks each time it needs your yes.",
                 None,
             )
             .into_any_element();
         }
-        let mut rows = v_flex().w_full().gap_2();
-        for approval in &list {
-            let revoke_id = part_id(&app_id, &format!("approvals.{}.revoke", slug(&approval.id)));
-            let (view, app_id, id) = (view.clone(), app_id.clone(), approval.id.clone());
-            let waiting = busy.contains(&approval.id);
+        // The engine supplies an effect and scope, but no grant timestamp.
+        let header = h_flex()
+            .w_full()
+            .gap_2()
+            .text_sm()
+            .text_color(cx.theme().muted_foreground)
+            .child(div().flex_1().min_w_0().child("Action"))
+            .child(div().w_20().child("Approval"))
+            .child(div().w_20());
+        let mut rows = v_flex().w_full().child(header);
+        for (id, effect) in &list {
+            let revoke_id = part_id(&app_id, &format!("approvals.{}.revoke", slug(id)));
+            let (view, app_id, id) = (view.clone(), app_id.clone(), id.clone());
+            let waiting = busy.contains(&id);
             rows = rows.child(
                 h_flex()
                     .w_full()
                     .gap_2()
-                    .justify_between()
-                    .child(div().flex_1().min_w_0().child(effect_words(approval)))
+                    .py_2()
+                    .border_t_1()
+                    .border_color(cx.theme().border)
+                    .child(div().flex_1().min_w_0().child(effect.clone()))
+                    .child(div().w_20().child("Always"))
                     .child(
-                        Button::new(revoke_id)
-                            .label("Revoke")
-                            .small()
-                            .outline()
-                            .loading(waiting)
-                            .disabled(waiting || !usable)
-                            .on_click(move |_, _, cx| {
-                                let (app, id) = (app_id.clone(), id.clone());
-                                let _ =
-                                    view.update(cx, |view, cx| view.revoke_approval(app, id, cx));
-                            }),
+                        div().w_20().child(
+                            Button::new(revoke_id)
+                                .label("Revoke")
+                                .small()
+                                .loading(waiting)
+                                .disabled(waiting || !usable)
+                                .on_click(move |_, _, cx| {
+                                    let (app, id) = (app_id.clone(), id.clone());
+                                    let _ = view
+                                        .update(cx, |view, cx| view.revoke_approval(app, id, cx));
+                                }),
+                        ),
                     ),
             );
         }
         states::findable(part_id(&app_id, "approvals"), rows).into_any_element()
     })
-    .keywords(words(app, APPROVALS))
+    .keywords(keywords)
 }

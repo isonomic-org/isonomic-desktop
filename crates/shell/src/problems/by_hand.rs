@@ -34,7 +34,7 @@ const MESSAGE: &str = "A problem the person described";
 const EMPTY: &str = "Say what went wrong first.";
 /// Far under what a receiver takes.
 const MOST: usize = 5000;
-const TOO_LONG: &str = "Keep it under 5,000 characters.";
+const TOO_LONG: &str = "Use at most 5,000 characters.";
 const NOT_SAVED: &str = "The report could not be saved. Try again.";
 
 /// Whether the person wrote `document` themselves.
@@ -60,10 +60,13 @@ fn lines(words: &str) -> Vec<String> {
 fn with_apostrophes(words: &str) -> String {
     let mut out = String::with_capacity(words.len());
     for (at, c) in words.char_indices() {
+        if c != '\'' {
+            out.push(c);
+            continue;
+        }
         let after = &words[at + c.len_utf8()..];
         let end = after.find(|c: char| !c.is_alphanumeric());
-        let short = c == '\''
-            && out.ends_with(char::is_alphabetic)
+        let short = out.ends_with(char::is_alphabetic)
             && ENDINGS.contains(&&after[..end.unwrap_or(after.len())]);
         out.push(if short { '\u{2019}' } else { c });
     }
@@ -114,8 +117,11 @@ impl ProblemReports {
                 if form.read(cx).closed {
                     // Cancelled meanwhile: it is deleted before the
                     // others are looked at.
-                    this.current = written.map(|(report, _)| report);
-                    return this.dont_send(window, cx);
+                    if let Some((report, _)) = written {
+                        this.current = Some(report);
+                        return this.dont_send(window, cx);
+                    }
+                    return this.review(window, cx);
                 }
                 let Some((report, id)) = written else {
                     reports::log::line("report by hand not saved");
@@ -124,6 +130,8 @@ impl ProblemReports {
                         cx.notify();
                     });
                 };
+                this.composing = false;
+                form.update(cx, |form, _| form.closed = true);
                 window.close_dialog(cx);
                 (this.current, this.current_id) = (Some(report), id);
                 this.include_id = false;
@@ -135,8 +143,35 @@ impl ProblemReports {
     }
 }
 
+/// Cancel only the form being edited. Pending notices then take their turn.
+fn cancel(
+    form: &Entity<Words>,
+    reports: &Entity<ProblemReports>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    if form.read(cx).closed {
+        return;
+    }
+    form.update(cx, |form, _| form.closed = true);
+    reports.update(cx, |r, cx| {
+        r.composing = false;
+        r.review(window, cx);
+    });
+}
+
 /// Ask what went wrong, then write the report and ask about it.
 pub(crate) fn open(reports: Entity<ProblemReports>, window: &mut Window, cx: &mut App) {
+    let allowed = reports.update(cx, |r, _| {
+        if r.current.is_some() || r.composing || r.writing || !r.can_write() {
+            return false;
+        }
+        r.composing = true;
+        true
+    });
+    if !allowed {
+        return;
+    }
     let text = cx.new(|cx| TextareaState::new(window, cx).rows(6));
     let start = text.focus_handle(cx);
     let form = cx.new(|_| Words {
@@ -164,8 +199,12 @@ pub(crate) fn open(reports: Entity<ProblemReports>, window: &mut Window, cx: &mu
                 .child(Alert::error("refused", why))
         });
         let (closed, cancelled) = (form.clone(), form.clone());
+        let (close_reports, cancel_reports) = (reports.clone(), reports.clone());
         let (form, reports) = (form.clone(), reports.clone());
         let next = Rc::new(move |window: &mut Window, cx: &mut App| {
+            if form.read(cx).closed {
+                return;
+            }
             let words = form.read(cx).text.read(cx).value().trim().to_string();
             let refused = match words.chars().count() {
                 0 => Some(EMPTY),
@@ -186,7 +225,7 @@ pub(crate) fn open(reports: Entity<ProblemReports>, window: &mut Window, cx: &mu
                 .title("Report a problem")
                 .centered()
                 // Esc and the corner's button; Cancel says it itself.
-                .on_close(move |_, _, cx| closed.update(cx, |form, _| form.closed = true)),
+                .on_close(move |_, window, cx| cancel(&closed, &close_reports, window, cx)),
             div()
                 .id("report-by-hand")
                 .test_support()
@@ -197,8 +236,8 @@ pub(crate) fn open(reports: Entity<ProblemReports>, window: &mut Window, cx: &mu
                     Button::new("report-by-hand-cancel")
                         .label("Cancel")
                         .on_click(move |_, window, cx| {
-                            cancelled.update(cx, |form, _| form.closed = true);
                             window.close_dialog(cx);
+                            cancel(&cancelled, &cancel_reports, window, cx);
                         }),
                 )
                 .child(

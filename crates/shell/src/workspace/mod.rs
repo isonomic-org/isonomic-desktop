@@ -11,6 +11,7 @@
 //! connection's secret is never logged.
 
 pub mod engine;
+pub mod licence;
 
 use futures::future::BoxFuture;
 use futures::stream::BoxStream;
@@ -40,9 +41,35 @@ pub struct Model {
     /// Does this Mac's memory admit it, and why, in a sentence or two.
     pub fits: bool,
     pub fit_reason: Option<String>,
+    /// Who trained it, where the catalogue says.
+    pub maker: Option<MakerMark>,
+    /// What its licence limits, said before it is downloaded
+    /// ([`licence::limits`]); `None` when it limits nothing.
+    pub licence: Option<String>,
+}
+
+/// A model's maker, as its mark shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MakerMark {
+    /// The catalogue's id for it, the key of its kept logo.
+    pub id: String,
+    pub name: String,
+    /// The maker said yes to its logo being shown here. Without that
+    /// its first letter is drawn, whatever its own terms allow.
+    pub granted: bool,
 }
 
 impl Model {
+    /// The name whose first letter its mark shows: its maker's, else its
+    /// publisher's, else its own.
+    pub fn mark_name(&self) -> &str {
+        self.maker
+            .as_ref()
+            .map(|maker| maker.name.as_str())
+            .or(self.publisher.as_deref())
+            .unwrap_or(&self.name)
+    }
+
     /// The line under its name: its publisher, what it is, and its size.
     pub fn line(&self) -> String {
         let size = if self.installed {
@@ -73,9 +100,9 @@ impl Model {
     pub fn reason(&self) -> String {
         self.fit_reason.clone().unwrap_or_else(|| {
             if self.fits {
-                "This Mac has the memory it needs.".to_owned()
+                concat!("This ", computer!(), " has the memory it needs.").to_owned()
             } else {
-                "This Mac may not have the memory it needs.".to_owned()
+                concat!("This ", computer!(), " may not have the memory it needs.").to_owned()
             }
         })
     }
@@ -187,6 +214,8 @@ mod tests {
             downloading: false,
             fits,
             fit_reason: None,
+            maker: None,
+            licence: None,
         }
     }
 

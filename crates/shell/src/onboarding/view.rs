@@ -12,10 +12,12 @@ use ui::component::Icon;
 use ui::onboarding::terms::at as third;
 use ui::onboarding::OnboardingText as _;
 use ui::onboarding::{self as design, at};
+use ui::prelude::FluentBuilder as _;
 use ui::AppContext as _;
 use ui::{
     canvas, div, logo, motion, point, px, Context, FontWeight, InteractiveElement as _,
-    IntoElement, MouseButton, ParentElement as _, Render, Styled as _, TestSupportExt as _, Window,
+    IntoElement, MouseButton, ParentElement as _, Render, StatefulInteractiveElement as _,
+    Styled as _, TestSupportExt as _, Window,
 };
 
 use super::{laptop, terms, Chosen, Onboarding};
@@ -27,20 +29,20 @@ fn below(top: f32) -> f32 {
 }
 
 /// How far something that is leaving has gone, `t` seconds after the
-/// press on "Start new account"; nothing before it.
+/// press on "Get started"; nothing before it.
 fn departed(t: Option<f32>) -> f32 {
     t.map_or(0., |t| {
         motion::ease(motion::DEPART, motion::progress(t, 0., third::LEAVE))
     })
 }
 
-/// The same for "Start new account", which leaves a step later.
+/// The same for "Get started", which leaves a step later.
 fn departed_after(t: Option<f32>) -> f32 {
     departed(t.map(|t| t - third::LEAVE_STAGGER))
 }
 
 impl Onboarding {
-    /// "Start new account", which leaves to the right when pressed.
+    /// "Get started", which leaves to the right when pressed.
     fn new_account(&self, now: f32, cx: &mut Context<Self>) -> impl IntoElement {
         let (wide, tall) = design::BUTTON;
         let (pad_left, pad_right) = design::BUTTON_PAD;
@@ -71,6 +73,11 @@ impl Onboarding {
             .child(
                 Button::new("onboarding-new-account")
                     .outline()
+                    // Out of sight behind the terms, Tab no longer stops here.
+                    .tab_stop(self.terms_now().is_none())
+                    .when(self.terms_now().is_none(), |button| {
+                        button.track_focus(&self.start)
+                    })
                     .w(px(wide))
                     .h(px(tall))
                     .pl(px(pad_left))
@@ -86,13 +93,14 @@ impl Onboarding {
                             .justify_between()
                             .text_points(design::BUTTON_LABEL)
                             .font_weight(FontWeight::MEDIUM)
-                            .child("Start new account")
+                            .child("Get started")
                             .child(ring),
                     ),
             )
     }
 
-    /// "Recover existing account", a link under it, which drops out of
+    /// "Recover existing account", a link under it that leads to signing
+    /// in, so it is drawn only where signing in is offered. It drops out of
     /// the window when a new account is started.
     fn recover(&self, now: f32, cx: &mut Context<Self>) -> impl IntoElement {
         let (left, _, wide, _) = design::TITLE;
@@ -118,6 +126,7 @@ impl Onboarding {
                     .text_pair(size, line)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(design::ink())
+                    .tab_stop(self.terms_now().is_none())
                     .on_click(cx.listener(|view, _, _, cx| view.choose(Chosen::Recover, cx)))
                     .child("Recover existing account"),
             )
@@ -130,6 +139,7 @@ impl Render for Onboarding {
             self.start(cx);
         }
         self.scale = window.scale_factor();
+        self.focus_start(window, cx);
         if self.search.is_none() {
             self.search = Some([0, 1].map(|_| {
                 let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search"));
@@ -145,6 +155,11 @@ impl Render for Onboarding {
         }
         if self.fields.is_none() {
             self.fields = Some(self.make_fields(window, cx));
+        }
+        // The fourth screen comes on with its email field, the cursor in it.
+        if self.sign_in_on.is_some() && self.accounts.available() {
+            self.open_email(window, cx);
+            self.refocus_email(window, cx);
         }
         self.land();
         let now = self.now();
@@ -229,18 +244,17 @@ impl Render for Onboarding {
             .text_pair(design::TITLE_SIZE, title_tall)
             .font_weight(FontWeight::MEDIUM)
             .text_color(design::ink())
-            .child("Welcome to Isonomic");
+            .child(concat!("Welcome to ", app_name!()));
 
         let new_account = self.new_account(now, cx);
         let recover = self.recover(now, cx);
 
-        div()
-            .id("onboarding")
-            .test_support()
+        let page = div()
             .relative()
-            .size_full()
+            .flex_none()
+            .w(px(design::WIDTH))
+            .h(px(design::HEIGHT))
             .overflow_hidden()
-            .rounded(design::corner())
             .bg(design::page())
             // With no title bar, the page itself moves the window.
             .on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move())
@@ -249,8 +263,47 @@ impl Render for Onboarding {
             .children(laptop)
             .child(title)
             .child(new_account)
-            .child(recover)
-            .children(third_now.map(|t| self.terms_front(t, cx)))
-            .children(self.recovering.clone())
+            .when(self.accounts.available(), |page| page.child(recover))
+            .children(third_now.map(|t| self.terms_front(t, cx)));
+        self.fit(window);
+        div()
+            .id("onboarding")
+            .test_support()
+            .size_full()
+            .overflow_scroll()
+            .track_scroll(&self.page)
+            .rounded(design::corner())
+            .bg(design::page())
+            .child(page)
+    }
+}
+
+/// The window's size: the page's own 1280 by 800, or less on a screen
+/// that is smaller, so the whole window is on the screen.
+pub fn fitting(cx: &ui::App) -> ui::Size<ui::Pixels> {
+    let mut size = design::window_size();
+    if let Some(screen) = cx.primary_display().map(|display| display.bounds().size) {
+        size.width = size.width.min(screen.width);
+        size.height = size.height.min(screen.height);
+    }
+    size
+}
+
+impl Onboarding {
+    /// In a window smaller than the page, scroll it once to its bottom
+    /// right, where every step keeps its buttons; the rest is a scroll
+    /// away, by wheel or trackpad, and Tab scrolls to what it reaches.
+    fn fit(&mut self, window: &mut Window) {
+        if self.fitted {
+            return;
+        }
+        let over = self.page.max_offset();
+        if over.x > px(0.) || over.y > px(0.) {
+            self.page.set_offset(point(-over.x, -over.y));
+            self.fitted = true;
+        } else if window.viewport_size().width >= px(design::WIDTH) {
+            // The page fits: nothing to scroll, now or later.
+            self.fitted = window.viewport_size().height >= px(design::HEIGHT);
+        }
     }
 }

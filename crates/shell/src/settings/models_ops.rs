@@ -36,6 +36,7 @@ impl Settings {
         self.models.asked = true;
         self.read_catalogue(cx);
         self.read_providers(cx);
+        self.read_usage(cx);
         self.models.only_here_failed = None;
         self.read_only_here(cx);
         let profile = engine.profile();
@@ -170,10 +171,7 @@ impl Settings {
                 };
                 if let Some(outcome) = event.outcome {
                     if outcome == DownloadOutcome::Failed {
-                        failed = Some(event.error.map_or_else(
-                            || "The download failed.".to_string(),
-                            |error| error.message,
-                        ));
+                        failed = Some(download_failed(event.error.map(|error| error.message)));
                     }
                     installed = outcome == DownloadOutcome::Installed;
                     break;
@@ -305,7 +303,8 @@ impl Settings {
         })
     }
 
-    /// Disconnect the provider `id`, then read the providers again.
+    /// Disconnect the provider `id`, then read the providers again. What
+    /// was known of it goes with it.
     pub fn remove_provider(&mut self, id: String, cx: &mut Context<Self>) {
         let Some(engine) = self.engine.clone() else {
             return;
@@ -320,8 +319,9 @@ impl Settings {
             let answer = remove.await;
             let _ = view.update(cx, |view, cx| {
                 view.models.removing.remove(&id);
-                if let Err(why) = answer {
-                    view.models.remove_failed = Some((id, why));
+                match answer {
+                    Ok(()) => view.models.forget_provider(&id),
+                    Err(why) => view.models.remove_failed = Some((id, why)),
                 }
                 view.read_providers(cx);
                 view.read_catalogue(cx);
@@ -344,5 +344,46 @@ impl Settings {
     /// What the Models page shows, as last read.
     pub fn models_data(&self) -> &super::data::ModelsData {
         &self.models
+    }
+}
+
+/// What the engine says when a request never reached the server.
+const NOT_SENT: &str = "error sending request";
+
+/// Why a download failed, in words for its row. The engine's own reason is
+/// kept unless the request never reached the server: the network is then
+/// the cause, and the address it quotes means nothing to the person. A
+/// server's refusal, such as a missing model, keeps its own reason.
+fn download_failed(reason: Option<String>) -> String {
+    match reason {
+        Some(reason) if !reason.contains(NOT_SENT) => reason,
+        Some(_) => {
+            "The download couldn't reach the internet. Check the connection and try again.".into()
+        }
+        None => "The download failed.".into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::download_failed;
+
+    #[test]
+    fn a_failed_download_says_why_without_an_address() {
+        let broken =
+            "the download stopped: error sending request for url (https://x.example/m.gguf)";
+        let said = download_failed(Some(broken.into()));
+        assert!(!said.contains("://") && said.contains("internet"));
+        assert_eq!(
+            download_failed(Some("The disk is full.".into())),
+            "The disk is full."
+        );
+        assert_eq!(download_failed(None), "The download failed.");
+    }
+
+    #[test]
+    fn a_server_refusal_keeps_its_own_reason() {
+        let refused = "HTTP status client error (404 Not Found) for url (https://x.example/m.gguf)";
+        assert_eq!(download_failed(Some(refused.into())), refused);
     }
 }

@@ -23,7 +23,7 @@ stories:
   - type: '000000'
   - wait: {until: idle}
   - expect: {text: {target: settings.account.email-dialog.code-error, contains: That code is not right.}}
-  - expect: {text: {target: settings.account.email-dialog, contains: That didn’t work.}}
+  - expect: {text: {target: settings.account.email-dialog, contains: You weren’t signed in.}}
   - expect: {present: settings.account.email-dialog.code}
 - id: account.email-dialog@code-expired
   title: 'Account: settings.account.email-dialog in state "code-expired"'
@@ -129,7 +129,6 @@ stories:
   - type: '123456'
   - wait: {until: idle}
   - expect: {text: {target: settings.account.email-dialog.signed-in, contains: You’re signed in. Your account is not on the chain yet.}}
-  - expect: {absent: settings.account.email-dialog.save-kit}
   - act: {click: settings.account.email-dialog.close}
   - wait: {until: absent, target: settings.account.email-dialog}
   - expect: {text: {target: settings.account.address, contains: test-account-000…-address}}
@@ -246,7 +245,7 @@ stories:
   - type: 12a3
   - wait: {until: idle}
   - expect: {text: {target: settings.account.email-dialog.code, contains: ['1', '2', '3']}}
-  - expect: {text: {target: settings.account.email-dialog.code, lacks: a}}
+  - expect: {text: {target: settings.account.email-dialog.code, contains: ['3 of 6 digits']}}
 - id: account.email-dialog.code-sent
   title: 'Account: dialog part settings.account.email-dialog.code-sent is drawn in its step'
   covers: {'settings.account.email-dialog.{part}': [code-sent]}

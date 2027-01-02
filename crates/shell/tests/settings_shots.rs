@@ -36,6 +36,7 @@ fn apps() -> Vec<InstalledApp> {
         name: name.into(),
         version: "1.0.0".into(),
         icon: icon.into(),
+        own_page: None,
         kits: kits.iter().map(|kit| (*kit).into()).collect(),
     };
     vec![

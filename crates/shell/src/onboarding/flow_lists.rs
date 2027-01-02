@@ -1,13 +1,13 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The two list steps' panels: "Turn on local AI models", whose rows are
+//! The two list steps' panels: "Choose your AI models", whose rows are
 //! the engine's catalogue of local models, each with its Recommended or
 //! Not recommended pill; and "Integrations and connected apps", whose
 //! rows are the connector catalogue (`crate::connectors`).
 //!
 //! A model or a connector switched on is fetched or connected by
-//! "Setting up your workspace". A connector that takes a token asks for
+//! "Getting Isonomic ready". A connector that takes a token asks for
 //! it in its row before its switch goes on.
 
 use ui::assets::IconName;
@@ -114,12 +114,12 @@ impl Onboarding {
         )
     }
 
-    /// What a list step has in its header, beside and under its heading:
-    /// the button beside it, and its tabs with their search box.
-    pub(super) fn header_extras(&self, step: usize, cx: &mut Context<Self>) -> Option<(Div, Div)> {
-        let (which, add, names): (usize, _, Vec<SharedString>) = match step {
-            steps::MODELS => (0, "Import model", self.model_tabs()),
-            steps::LINKS => (1, "Custom integration", self.link_tabs()),
+    /// What a list step has under its heading: its tabs with their
+    /// search box.
+    pub(super) fn header_extras(&self, step: usize, cx: &mut Context<Self>) -> Option<Div> {
+        let (which, names): (usize, Vec<SharedString>) = match step {
+            steps::MODELS => (0, self.model_tabs()),
+            steps::LINKS => (1, self.link_tabs()),
             _ => return None,
         };
         let tabs = TabBar::new(("onboarding-tabs", which))
@@ -145,14 +145,7 @@ impl Onboarding {
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(div().flex_none().child(tabs))
             .children(search);
-        Some((
-            held(outlined(
-                ("onboarding-add", which),
-                add,
-                Some(IconName::Plus),
-            )),
-            filters,
-        ))
+        Some(filters)
     }
 
     /// What is in list `which`'s search box.
@@ -206,20 +199,23 @@ impl Onboarding {
         connectors::tabs().into_iter().map(Into::into).collect()
     }
 
-    /// "Turn on local AI models": the models this Mac may run.
+    /// "Choose your AI models": the models this Mac may run.
     pub(super) fn models_list(&self, cx: &mut Context<Self>) -> AnyElement {
         let Some(catalog) = &self.catalog else {
             return match &self.catalog_trouble {
                 Some(said) => instead(said.clone())
                     .text_color(fourth::wrong())
                     .child(held(
-                        outlined("onboarding-models-again", "Try again", None)
+                        outlined("onboarding-models-again", "Try again")
                             .on_click(cx.listener(|view, _, _, cx| view.load_models(cx))),
                     ))
                     .into_any_element(),
-                None => {
-                    instead("Looking for the models this Mac can run\u{2026}").into_any_element()
-                }
+                None => instead(concat!(
+                    "Looking for the models this ",
+                    computer!(),
+                    " can run\u{2026}"
+                ))
+                .into_any_element(),
             };
         };
         let sought = self.sought(0, cx);
@@ -231,13 +227,12 @@ impl Onboarding {
             .filter(|(_, model)| catalog.listed(model, self.tabs[0], &sought))
             .map(|(index, model)| Row {
                 key: index,
-                picture: lists::mark(
-                    logos::model(&model.name, model.publisher.as_deref()),
-                    &model.name,
-                ),
+                picture: lists::mark(logos::maker(model.maker.as_ref()), model.mark_name()),
                 name: model.name.clone().into(),
                 about: model.line().into(),
-                beside: vec![lists::fit_pill(("onboarding-fit", index), model)],
+                beside: std::iter::once(lists::fit_pill(("onboarding-fit", index), model))
+                    .chain(lists::licence_pill(("onboarding-licence", index), model))
+                    .collect(),
                 control: self
                     .switch(
                         steps::MODELS,
@@ -261,7 +256,7 @@ impl Onboarding {
             .child(note(
                 "onboarding-memory-note",
                 (
-                    "This Mac can\u{2019}t run local models yet",
+                    concat!("This ", computer!(), " can\u{2019}t run local models yet"),
                     format!(
                         "It has {} of memory. Isonomic needs at least {} to run its local models.",
                         gib(has),

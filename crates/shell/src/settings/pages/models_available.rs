@@ -5,9 +5,13 @@
 //! search and a tag filter. Each says whether it suits this computer and
 //! why, in the engine's words (`fit_reason`), and downloads with progress
 //! and Cancel. A failed download keeps the engine's reason on its row,
-//! with Retry.
+//! with Retry. A model whose licence limits its use says what it limits
+//! before it downloads, and downloads only once the person goes on.
+
+use std::rc::Rc;
 
 use isonomic_proto::models::CatalogueEntry;
+use ui::assets::IconName;
 use ui::base::h_flex;
 use ui::component::button::Button;
 use ui::component::setting::{SettingField, SettingItem};
@@ -16,8 +20,10 @@ use ui::extra::common::Tone;
 use ui::extra::explained_tooltip::ExplainedTooltip;
 use ui::{IntoElement, ParentElement as _, SharedString, Styled as _};
 
+use super::super::dialogs::confirm;
+use super::super::listing;
 use super::super::{ids, states};
-use super::models::{about, downloading, not_listed, row_id, LOAD, PAGE};
+use super::models::{downloading, line, not_listed, row_id, tile, LOAD, PAGE};
 use super::PageInputs;
 
 /// The tag filter's word for every tag.
@@ -52,7 +58,7 @@ pub fn items(inputs: &PageInputs) -> Vec<SettingItem> {
         items.push(SettingItem::render(move |_, _, _| {
             states::findable(
                 id.clone(),
-                states::empty(ids::part(&id, "empty"), title, body, None),
+                states::empty(ids::part(&id, "empty"), IconName::Model, title, body, None),
             )
         }));
     }
@@ -135,12 +141,19 @@ fn row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> SettingItem 
     let failed = inputs.models.download_failed.get(&model).cloned();
     let usable = !inputs.offline;
     let (view, data) = (inputs.view.clone(), inputs.models.clone());
+    let limits = entry
+        .facts
+        .licence_terms
+        .as_ref()
+        .and_then(crate::workspace::licence::limits);
     let shown = entry.clone();
-    let field = SettingField::render(move |_, _, cx| {
+    let called = name.clone();
+    let end = move |_: &mut ui::Window, cx: &mut ui::App| {
         let action = if following {
             downloading(&model, &data, view.clone()).into_any_element()
         } else {
             let (view, model) = (view.clone(), model.clone());
+            let (limits, called) = (limits.clone(), called.clone());
             let label = if failed.is_some() {
                 "Retry"
             } else {
@@ -149,11 +162,25 @@ fn row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> SettingItem 
             Button::new(row_id("available", &model, "download"))
                 .label(label)
                 .small()
-                .outline()
                 .disabled(!usable)
-                .on_click(move |_, _, cx| {
-                    let model = model.clone();
-                    let _ = view.update(cx, |view, cx| view.download_model(model, cx));
+                .on_click(move |_, window, cx| {
+                    let (view, model) = (view.clone(), model.clone());
+                    let download: states::Action = Rc::new(move |_, cx| {
+                        let model = model.clone();
+                        let _ = view.update(cx, |view, cx| view.download_model(model, cx));
+                    });
+                    match limits.clone() {
+                        Some(limits) => confirm::open(
+                            ids::control(PAGE, "licence-dialog"),
+                            format!("Download {called}?"),
+                            limits,
+                            "Download",
+                            download,
+                            window,
+                            cx,
+                        ),
+                        None => download(window, cx),
+                    }
                 })
                 .into_any_element()
         };
@@ -168,7 +195,7 @@ fn row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> SettingItem 
         } else {
             row.into_any_element()
         }
-    });
+    };
     let id = &entry.detail.info.id;
     let cancel_refused = inputs
         .models
@@ -178,8 +205,12 @@ fn row(first: bool, entry: &CatalogueEntry, inputs: &PageInputs) -> SettingItem 
         .map(|(_, why)| why.clone());
     let description = cancel_refused
         .or_else(|| inputs.models.download_failed.get(id).cloned())
-        .unwrap_or_else(|| about(entry));
-    SettingItem::new(name.clone(), field)
-        .description(SharedString::from(description))
-        .keywords([name, "Available".into(), "Download".into()])
+        .unwrap_or_else(|| line(entry));
+    listing::item(
+        name,
+        description,
+        tile(),
+        ["Available".into(), "Download".into()],
+        end,
+    )
 }

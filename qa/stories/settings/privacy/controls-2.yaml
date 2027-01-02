@@ -94,34 +94,6 @@ stories:
   - act: {click: settings.privacy.analytics-sent}
   - wait: {until: idle}
   - expect: {route: settings/privacy/analytics-sent, present: settings.privacy.analytics-sent.list}
-- id: privacy.open-activity
-  title: 'Privacy & permissions, settings.privacy.open-activity: read the row: off, says ''Not available yet'', reason on hover'
-  covers: {settings.privacy.open-activity: [hover, pressed, disabled]}
-  tags: [not-available]
-  steps:
-  - open: settings/privacy
-  - expect: {present: settings.privacy.open-activity, disabled: settings.privacy.open-activity, text: {target: settings.privacy.open-activity, contains: Not available yet}}
-  - act: {hover: settings.privacy.open-activity}
-  - pass: 1
-  - expect: {present: settings.privacy.open-activity.why, changed: {target: settings.privacy, state: text}}
-  - act: {click: settings.privacy.open-activity}
-  - wait: {until: idle}
-  - expect: {alive: true}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
-- id: privacy.open-activity@not-available
-  title: 'Privacy & permissions: settings.privacy.open-activity in state "not-available"'
-  covers: {settings.privacy.open-activity: [not-available]}
-  tags: [not-available]
-  steps:
-  - open: settings/privacy
-  - expect: {present: settings.privacy.open-activity, disabled: settings.privacy.open-activity, text: {target: settings.privacy.open-activity, contains: Not available yet}}
-  - act: {click: settings.privacy.open-activity}
-  - wait: {until: idle}
-  backend:
-  - engine_calls: reads
-  - store_writes: 0
 - id: privacy.reports-kept.page
   title: 'Privacy & permissions, settings.privacy.reports-kept#page: open; every section is drawn'
   covers: {settings.privacy.reports-kept: [light]}
@@ -135,7 +107,8 @@ stories:
   steps:
   - open: settings/privacy/reports
   - expect: {present: settings.privacy.reports-kept.list}
-  - expect: {text: {target: settings.privacy.reports-kept.list, contains: [Isonomic stopped, 'Nov 30, 2026']}}
+  - expect: {present: settings.privacy.reports-kept.0001796000000000-panic.show}
+  - expect: {text: {target: settings.privacy, contains: [Isonomic stopped, 'Nov 30, 2026']}}
   backend:
   - engine_calls: reads
   - store_writes: 0

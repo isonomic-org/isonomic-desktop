@@ -18,7 +18,6 @@ use std::sync::Arc;
 use futures::future::BoxFuture;
 use isonomic_app::{MemorySettings, SettingsStore as _};
 use isonomic_client::{Client, Live};
-use isonomic_proto::identity::KitStatus;
 use isonomic_proto::manifest::{AgentsAccess, Capabilities, Manifest};
 use isonomic_proto::permissions::{GrantPermission, KitState, Permissions, Revocable, FILES_KIT};
 use isonomic_testkit::TestEngine;
@@ -73,10 +72,6 @@ impl LogSource for Relayed {
 impl SettingsEngine for Relayed {
     fn live(&self) -> watch::Receiver<Live> {
         self.live.clone()
-    }
-
-    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
-        Box::pin(async { Ok(KitStatus::default()) })
     }
 
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
@@ -239,6 +234,50 @@ fn folders_and_web_access_change_through_the_engine(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
+fn a_folder_picked_in_the_system_picker_is_linked_once(cx: &mut TestAppContext) {
+    let h = open(cx);
+    h.view.update(cx, |view, cx| view.open(privacy::PAGE, cx));
+    cx.run_until_parked();
+    h.view
+        .update(cx, |view, cx| assert!(view.open_app_page(CHAT, cx)));
+    cx.run_until_parked();
+    let pick = |cx: &mut TestAppContext| {
+        h.view
+            .update(cx, |view, cx| view.choose_folder(CHAT.into(), cx));
+    };
+    let grants = || {
+        let calls = h.engine.calls();
+        calls
+            .iter()
+            .filter(|c| c.method == "permissions.grant")
+            .count()
+    };
+
+    // Cancelled: nothing is linked, and the picker opens again.
+    pick(cx);
+    cx.simulate_path_prompt_response(|_| None);
+    cx.run_until_parked();
+    assert!(held(cx, &h).folders.is_empty());
+    assert_eq!(grants(), 0);
+
+    // One picker, however often it is asked for while it is open.
+    pick(cx);
+    assert!(cx.did_prompt_for_paths());
+    pick(cx);
+    let picked = h.engine.permissions().scratch_root().join("Picked");
+    cx.simulate_path_prompt_response(move |options| {
+        assert!(options.directories && !options.files && !options.multiple);
+        Some(vec![picked])
+    });
+    cx.run_until_parked();
+    assert!(!cx.did_prompt_for_paths());
+    assert_eq!(grants(), 1);
+    let linked = held(cx, &h).folders;
+    assert_eq!(linked.len(), 1);
+    assert_eq!(linked[0].name, "Picked");
+}
+
+#[ui::test]
 fn problem_reports_are_the_reports_crate_s_own(cx: &mut TestAppContext) {
     let h = open(cx);
     let capsule = tempfile::tempdir().unwrap();
@@ -319,10 +358,6 @@ impl LogSource for Remembering {
 impl SettingsEngine for Remembering {
     fn live(&self) -> watch::Receiver<Live> {
         self.live.clone()
-    }
-
-    fn kit_status(&self) -> BoxFuture<'static, Result<KitStatus, String>> {
-        Box::pin(async { Ok(KitStatus::default()) })
     }
 
     fn shutdown(&self) -> BoxFuture<'static, Result<(), String>> {
