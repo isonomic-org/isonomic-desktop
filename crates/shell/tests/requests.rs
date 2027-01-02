@@ -454,3 +454,61 @@ fn a_refused_destination_leaves_nothing_behind(cx: &mut TestAppContext) {
     assert_eq!(notes[0].0, "Denied");
     assert!(notes[0].1.starts_with("Could not save the file"));
 }
+
+/// An app cannot choose the folder. After a failed change the save
+/// dialog uses the last saved folder until the person chooses Retry.
+#[ui::test]
+fn app_save_follows_the_restored_and_retried_folder(cx: &mut TestAppContext) {
+    use shell::settings::{ids, pages::general};
+
+    let h = open::<Saver>(cx);
+    let old = tempfile::tempdir().unwrap();
+    let next = tempfile::tempdir().unwrap();
+    let app = "com.isonomic.test-saver";
+    let opened_in = |cx: &mut TestAppContext, expected: &std::path::Path| {
+        assert!(h
+            .requests
+            .request(app, save("wrong/place/Poster.png", b"cancelled")));
+        h.settle(cx);
+        assert!(cx.did_prompt_for_new_path());
+        cx.simulate_new_path_selection(|folder| {
+            assert_eq!(folder, expected);
+            None
+        });
+        h.settle(cx);
+        assert!(h.notices(cx).is_empty());
+        assert!(!expected.join("Poster.png").exists());
+    };
+    h.settle(cx);
+    cx.update_window(h.window, |_, window, cx| {
+        h.shell.update(cx, |shell, cx| {
+            shell.show_settings_page(general::PAGE, window, cx)
+        })
+    })
+    .unwrap();
+    h.settle(cx);
+    let view = h
+        .shell
+        .read_with(cx, |shell, _| shell.settings().cloned())
+        .unwrap();
+    let model = view.read_with(cx, |view, _| view.model().clone());
+    view.update(cx, |view, cx| view.choose_files_folder(cx));
+    cx.simulate_path_prompt_response(|_| Some(vec![next.path().to_path_buf()]));
+    h.settle(cx);
+    model.update(cx, |model, cx| {
+        model.write_failed(
+            Some(serde_json::json!({ general::FILES_FOLDER: old.path() })),
+            "Read-only file system".into(),
+            cx,
+        );
+    });
+    h.settle(cx);
+    opened_in(cx, old.path());
+    cx.update_window(h.window, |_, window, cx| {
+        let id = ids::control(general::PAGE, "files-folder");
+        window.click(ids::part(&id, "retry"), cx);
+    })
+    .unwrap();
+    h.settle(cx);
+    opened_in(cx, next.path());
+}

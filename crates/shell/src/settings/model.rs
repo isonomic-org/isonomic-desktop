@@ -25,6 +25,8 @@ use isonomic_app::SettingsStore;
 use serde_json::{Map, Value};
 use ui::{App, AppContext as _, Context, Entity, EventEmitter, Task};
 
+use super::pages::general::FILES_FOLDER;
+
 /// Where the settings are kept.
 pub const APP: &str = "isonomic";
 pub const KEY: &str = "settings";
@@ -65,10 +67,17 @@ pub struct SettingsModel {
     /// the chain.
     writing: Option<Shared<Task<()>>>,
     /// Why the last change could not be saved, until the next change.
-    save_failed: Option<String>,
+    save_failed: Option<FailedSave>,
     /// How many writes have been asked for: a failure older than the
     /// latest is overtaken by it.
     issued: u64,
+}
+
+/// A failed folder choice may be retried without replaying any other
+/// changes that did not reach disk. Drop it with the failure on any edit.
+struct FailedSave {
+    reason: String,
+    folder: Option<String>,
 }
 
 /// A save that did not reach the disk, as the store says it.
@@ -268,6 +277,7 @@ impl SettingsModel {
         reason: String,
         cx: &mut Context<Self>,
     ) {
+        let previous = std::mem::take(&mut self.values);
         self.values = match restored {
             Some(Value::Object(kept)) => kept
                 .into_iter()
@@ -275,14 +285,26 @@ impl SettingsModel {
                 .collect(),
             _ => Map::new(),
         };
-        self.save_failed = Some(reason);
+        let folder = previous
+            .get(FILES_FOLDER)
+            .and_then(Value::as_str)
+            .filter(|path| !path.is_empty() && *path != self.text(FILES_FOLDER, ""))
+            .map(str::to_owned);
+        self.save_failed = Some(FailedSave { reason, folder });
         cx.emit(ModelEvent::Restored);
         cx.notify();
     }
 
     /// Why the last change could not be saved, if it could not.
     pub fn save_failed(&self) -> Option<&str> {
-        self.save_failed.as_deref()
+        self.save_failed
+            .as_ref()
+            .map(|failed| failed.reason.as_str())
+    }
+
+    /// Only a changed folder is eligible, never an unrelated failure or a reset.
+    pub(super) fn failed_folder(&self) -> Option<&str> {
+        self.save_failed.as_ref()?.folder.as_deref()
     }
 }
 

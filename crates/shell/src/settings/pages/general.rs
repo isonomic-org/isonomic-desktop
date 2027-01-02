@@ -118,28 +118,46 @@ pub fn items(title: &str, inputs: &PageInputs) -> Option<Vec<SettingItem>> {
 fn files_folder(inputs: &PageInputs) -> SettingItem {
     let id = ids::control(PAGE, "files-folder");
     let (view, picking) = (inputs.view.clone(), inputs.files.picking);
+    let retry = inputs.files.retry;
+    let (action, label) = if retry {
+        ("retry", "Retry")
+    } else {
+        ("change", "Change")
+    };
     let field = SettingField::render(move |_, _, _| {
         let view = view.clone();
         states::findable(
             id.clone(),
-            Button::new(ids::part(&id, "change"))
-                .label("Change\u{2026}")
+            Button::new(ids::part(&id, action))
+                .label(label)
                 .small()
                 .disabled(picking)
                 .on_click(move |_, _, cx| {
-                    let _ = view.update(cx, |view, cx| view.choose_files_folder(cx));
+                    let _ = view.update(cx, |view, cx| {
+                        if retry {
+                            view.retry_files_folder(cx);
+                        } else {
+                            view.choose_files_folder(cx);
+                        }
+                    });
                 }),
         )
     });
     let folder = inputs.files.folder.as_deref().unwrap_or("Your home folder");
     let more = match &inputs.files.failed {
         Some(why) => why.as_str(),
-        None => "Apps still choose their own.",
+        None if retry => "This change wasn\u{2019}t saved. The old folder is still in use.",
+        None => "Used when no folder is chosen.",
     };
     let line = format!("{folder}. {more}");
-    SettingItem::new("Where files are saved", field)
+    SettingItem::new("Where apps save files", field)
         .description(SharedString::from(line))
-        .keywords(["Where files are saved", "Folder", "General"])
+        .keywords([
+            "Where apps save files",
+            "Where files are saved",
+            "Folder",
+            "General",
+        ])
 }
 
 /// Start at login, on the system's login item. Shown on General and on
